@@ -59,6 +59,7 @@ val Todo.ownComments: List<Comment> get() {
             "moved", "line", "freed", "stopped", "cancelled", "restored" -> "event" to manager
             "undone", "returned" -> "event" to if (e.who == null) person else doer
             "started", "needs", "inquired", "waits", "runs" -> "event" to doer
+            "sorted" -> "event" to Author("chat")
             else -> "event" to Author("app")
         }
         Comment("$i-" + e.at.toLong().toString(36), e.at, e.by ?: by, kind, if (kind == "event") null else if (kind == "failed") ServerText.show(e.text.orEmpty()) else e.text, was = e.was, with = e.with, event = e.takeIf { kind == "event" })
@@ -107,6 +108,12 @@ fun Todo.eventWords(e: Todo.Event, by: Author, here: String): String {
         }
         "moved" -> with(moved(e.who, e.place, whole = true))
         "freed" -> tr("The project chat ended a hung process: $words", "Чат проекта завершил зависший процесс: $words")
+        "sorted" -> when (e.who) { // what the project's chat made of its report (backend/ledger.go)
+            "added" -> tr("The project chat read the report and added $words", "Чат проекта разобрал отчёт, завёл $words")
+            "later" -> tr("The project chat read the report and put off: $words", "Чат проекта разобрал отчёт, отложил: $words")
+            "said" -> tr("The project chat read the report: $words", "Чат проекта разобрал отчёт: $words")
+            else -> tr("The project chat read the report", "Чат проекта разобрал отчёт")
+        }
         else -> words // merged, joined, and what's from after this app
     }
 }

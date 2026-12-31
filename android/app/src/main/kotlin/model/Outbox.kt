@@ -44,6 +44,11 @@ class Outbox(private val world: World) {
     var all by mutableStateOf(world.disk.unsent().sortedBy { it.at }.map { if (it.error == null && it.place == null) it.copy(error = tr("Not sent", "Не отправлено")) else it }); private set
     /** The secrets' values, by the message, while the app lives. */
     private val values = HashMap<String, List<String>>()
+    /** The same of what the computer has, until its agent has read it: taken back without them, a message would be poorer. */
+    private val lately = HashMap<String, List<String>>()
+    fun hidden(id: String) = lately[id].orEmpty()
+    fun keepHidden(id: String, all: List<String>) { lately[id] = all }
+    fun wasRead(id: String) { lately -= id }
     /** Those being sent now. */
     private val going = HashSet<String>()
     /** Something shared has to wait: the system is asked to wake us once there's a network. */
@@ -92,6 +97,7 @@ class Outbox(private val world: World) {
             if (safe) kept()
             store.holding { post(m, store) }
             if (!safe) kept()
+            secrets(m).let { if (it.isNotEmpty()) lately[m.id] = it }
             got(m.id)
             store.opened(m.chat)?.taken(m)
             // It had got there the first time, and what's here of the chat doesn't have it: nothing more will come of it

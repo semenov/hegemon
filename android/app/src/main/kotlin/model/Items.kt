@@ -27,6 +27,8 @@ import java.util.UUID
     @SerialName("request_id") val requestId: String? = null, val answer: String? = null,
     @SerialName("duration_ms") val durationMs: Long? = null, @SerialName("cost_usd") val costUsd: Double? = null, val turns: Int? = null,
     val error: String? = null, val signin: String? = null, val until: Double? = null, val about: String? = null,
+    /** A limit broke the answer off; the chat goes on by itself at `goesOn`, in unix seconds. */ val limit: Boolean = false, @SerialName("goes_on") val goesOn: Double? = null,
+    /** The agent hasn't read it, and the computer can take it back. */ val takeable: Boolean = false,
     val summary: String? = null, val auto: Boolean = false, val chat: String? = null, val todo: Todo? = null,
     val question: String? = null, val replies: List<String>? = null, val tail: String? = null, val settled: String? = null,
 ) {

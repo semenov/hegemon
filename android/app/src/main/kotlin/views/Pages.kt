@@ -36,6 +36,7 @@ import kotlinx.serialization.Serializable
     /** Of one subscription, project, task or model, `name` of `axis`; of all there is, in more detail, with "". */
     @Serializable data class UsageOf(val axis: String, val name: String, val days: Int) : Route
     @Serializable data object Settings : Route
+    @Serializable data object Deleted : Route
     @Serializable data class Files(val project: String) : Route
     /** What's changed there since the last commit. */
     @Serializable data class FileChanges(val project: String) : Route

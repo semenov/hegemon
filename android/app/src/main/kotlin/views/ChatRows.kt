@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -106,7 +108,15 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
         }
         when (item.state) {
             "sending" -> Text(tr("Sending…", "Отправляется…"), style = small)
-            "queued" -> Queued(chat)
+            "queued" -> {
+                val open = LocalOpenChat.current; val back = open != null && open.canTakeBack(item); val going = open != null && item.id in open.taking
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Queued(chat, Modifier.weight(1f, false))
+                    if (back || going) Text(if (going) tr("Taking back…", "Забираем…") else tr("Take back", "Забрать"), Modifier.clip(CircleShape).clickable(!going, role = Role.Button) { open.takeBack(item) }.heightIn(min = 44.dp).wrapContentHeight().padding(horizontal = 8.dp),
+                        style = ui(13, FontWeight.Medium, if (going) Theme.muted else Theme.link))
+                }
+                open?.notTaken?.get(item.id)?.let { Text(it, style = ui(12, color = Theme.muted).airy()) }
+            }
             "failed" -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Sign(Glyph.Alert, 12, Theme.red, Modifier.padding(top = 1.dp))
                 Text(item.error?.let(ServerText::show) ?: tr("Not sent", "Не отправлено"), style = ui(12, color = Theme.red))
@@ -115,7 +125,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
         }
     }
 }
-@Composable fun Queued(chat: ChatModel) = Text(chat.meta.agent.title.let { tr("Queued, $it will read it next", "В очереди, $it прочтёт следующим") }, style = small)
+@Composable fun Queued(chat: ChatModel, modifier: Modifier = Modifier) = Text(chat.meta.agent.title.let { tr("Queued, $it will read it next", "В очереди, $it прочтёт следующим") }, modifier, style = small)
 
 @Composable private fun Attachment(glyph: Glyph, color: Color, name: String, more: String) = Row(bubble.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
     Sign(glyph, 17, color)
@@ -186,7 +196,11 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
             Sign(Glyph.Warning, 13, Theme.red, Modifier.padding(top = 1.dp))
             Text(ServerText.show(item.error), style = ui(13, color = Theme.red).airy())
         }
-        item.until?.let { Text(Times.back((it * 1000).toLong(), now(60_000)), style = ui(13, color = Theme.muted).airy()) }
+        val open = LocalOpenChat.current; val on = item.goesOn
+        if (on != null) {
+            Text(Times.goesOn((on * 1000).toLong(), item.until != null, now(60_000)), style = ui(13.5, color = Theme.muted).airy())
+            if (open != null) Text(tr("Don't go on", "Не продолжать"), Modifier.clip(CircleShape).clickable(!open.stopsWaiting, role = Role.Button, onClick = open::dontGoOn).heightIn(min = 44.dp).wrapContentHeight().padding(end = 20.dp).alpha(if (open.stopsWaiting) 0.5f else 1f), style = ui(13.5, FontWeight.SemiBold, Theme.link))
+        } else item.until?.let { Text(Times.back((it * 1000).toLong(), now(60_000)), style = ui(13, color = Theme.muted).airy()) }
     } else if ((item.durationMs ?: 0) > 0) Row(verticalAlignment = Alignment.CenterVertically) {
         val context = LocalContext.current; var copied by remember { mutableStateOf(false) }
         Text(listOfNotNull(item.at?.let(Times::clock), Times.duration(item.durationMs!!), item.costUsd?.takeIf { it >= 0.00005 }?.let(::dollars)).joinToString(" · "), Modifier.weight(1f, false), style = small)

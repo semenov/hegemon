@@ -6,12 +6,14 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -135,7 +137,8 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         if (p is ChatPush.Snap) whole = false else if (whole) return
         if (!model.apply(p)) return askWhole()
         refused = null
-        for (m in world.outbox.of(computer, id)) if (model.has("u-" + m.id)) world.outbox.got(m.id)
+        for (m in world.outbox.of(computer, id)) if (model.has("u-" + m.id)) { world.outbox.secrets(m).let { if (it.isNotEmpty()) world.outbox.keepHidden(m.id, it) }; world.outbox.got(m.id) }
+        forgetRead()
         if (front && (p is ChatPush.Snap || p is ChatPush.Events && p.all.any { it.op == "put" && it.item?.kind == "turn" })) read()
     }
     override fun refused(e: ServerError) { refused = e.shown }
@@ -207,6 +210,45 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         }
     }
     fun remove(it: Item) { world.outbox.got(it.id.removePrefix(LOCAL)); model.taken(it.id); model.remove(it.id) }
+
+    // Taking one back (TakeBack.swift; docs/chat-ui.md, Take back)
+
+    /** Those on their way back to the field, and why one didn't come. */
+    val taking = mutableStateMapOf<String, Boolean>()
+    val notTaken = mutableStateMapOf<String, String>()
+    private fun number(it: Item) = it.id.removePrefix("u-")
+    private fun forgetRead() { for (b in model.boxes) if (b.item.secrets != null && b.item.state != "queued" && b.id.startsWith("u-")) world.outbox.wasRead(number(b.item)) }
+    /** A secret's value is on this device only for as long as it was sent from here and not read. */
+    fun canTakeBack(it: Item) = it.takeable && it.state == "queued" && it.secrets.orEmpty().size == world.outbox.hidden(number(it)).size
+
+    fun takeBack(it: Item) {
+        if (!canTakeBack(it) || it.id in taking) return
+        taking[it.id] = true; notTaken -= it.id
+        store.act { try {
+            // What was attached first: once the message is gone, nothing of it may be missing
+            val with = enclosedOf(it)
+            try { askBack(it) } catch (e: IOException) { world.dropEnclosed(with); throw e }
+            field.putBack(Field.Taken(it.text.orEmpty(), with, world.outbox.hidden(number(it))))
+            world.outbox.wasRead(number(it)); model.remove(it.id)
+        } catch (e: ServerError) { notTaken[it.id] = if (e.code == "already_read") model.meta.agent.title.let { a -> tr("$a has read it already, it can't be taken back", "$a уже видит это сообщение, забрать нельзя") } else e.shown }
+        catch (e: IOException) { notTaken[it.id] = e.shown } finally { taking -= it.id } }
+    }
+    /** Till the computer says yes or no: with the connection gone in between it may have done it, and the words would be nowhere. Asked again it says the same. */
+    private suspend fun askBack(it: Item) { while (true) try { store.holding { store.call("POST", "/api/chats/$id/takeback", buildJsonObject { put("item", it.id) }) }; return } catch (e: RelayError) { if (!e.passes) throw e; delay(2_000) } }
+    private suspend fun enclosedOf(it: Item): List<Enclosure> {
+        val got = ArrayList<Enclosure>()
+        try {
+            it.images.orEmpty().forEachIndexed { n, small -> val b = of(it.id, n); got += withContext(world.writing) { val e = world.disk.enclose { o -> o.write(b) }; Enclosure(e, size = b.size.toLong(), thumb = small) } }
+            for (f in it.files.orEmpty()) { val from = store.passed.get("/api/chats/$id/file?item=${encoded(it.id)}&src=${encoded(f.name)}")
+                got += withContext(world.writing) { val e = world.disk.enclose { o -> from.inputStream().use { i -> i.copyTo(o) } }; Enclosure(e, f.name, f.size) } }
+            return got
+        } catch (e: IOException) { Log.add("couldn't take back what's attached: ${e.brief}"); world.dropEnclosed(got)
+            throw RelayError.Refused(tr("What's attached couldn't be fetched. The message stays in the queue", "Не удалось получить вложения. Сообщение осталось в очереди")) }
+    }
+
+    /** The chat doesn't go on by itself once the limit is back. */
+    var stopsWaiting by mutableStateOf(false); private set
+    fun dontGoOn() { if (!stopsWaiting) { stopsWaiting = true; store.act { try { call("POST", "/api/chats/$id/dontgoon") } finally { stopsWaiting = false } } } }
 
     // The model
 

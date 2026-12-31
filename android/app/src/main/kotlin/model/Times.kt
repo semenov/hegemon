@@ -72,9 +72,16 @@ object Times {
     /** When a used-up limit is back. */
     fun back(at: Long, now: Long): String {
         if (at <= now) return tr("It has reset: send the message again", "Лимит уже обновился: отправьте сообщение ещё раз")
-        val hour = if (is24()) "Hmm" else "hmm"
-        if (at - now >= 86400_000) return tr("Resets ", "Обновится: ") + Language.date((if (at - now < 6 * 86400_000) "EEEE" else "dMMMM") + hour, Date(at))
-        val m = (at - now) / 60000
-        return tr("Resets at ", "Обновится в ") + clock(at) + if (m < 1) "" else if (m < 60) tr(" · in $m min", " · через $m мин") else tr(" · in ${m / 60} h ${m % 60} min", " · через ${m / 60} ч ${m % 60} мин")
+        return if (at - now >= 86400_000) tr("Resets ", "Обновится: ") + far(at, now) else tr("Resets at ", "Обновится в ") + clock(at) + inTime(at, now)
+    }
+    private fun far(at: Long, now: Long) = Language.date((if (at - now < 6 * 86400_000) "EEEE" else "dMMMM") + if (is24()) "Hmm" else "hmm", Date(at))
+    private fun inTime(at: Long, now: Long): String { val m = (at - now) / 60000; return if (m < 1) "" else if (m < 60) tr(" · in $m min", " · через $m мин") else tr(" · in ${m / 60} h ${m % 60} min", " · через ${m / 60} ч ${m % 60} мин") }
+
+    /** Under an answer that a limit broke off: when the chat goes on by itself. `known`: when the limit resets; else the computer only looks again then. */
+    fun goesOn(at: Long, known: Boolean, now: Long): String {
+        if (at <= now) return tr("Goes on by itself any moment now", "Сейчас продолжу сам")
+        val days = at - now >= 86400_000; val time = if (days) far(at, now) else clock(at) + inTime(at, now)
+        return (if (!known) tr("When the limit resets isn't known. It tries again by itself at ", "Когда обновится лимит, неизвестно. Попробую сам в ")
+            else if (days) tr("Goes on by itself: ", "Продолжу сам: ") else tr("Goes on by itself at ", "Продолжу сам в ")) + time
     }
 }

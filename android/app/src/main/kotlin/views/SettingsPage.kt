@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,9 +26,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.IOException
 
 /** The settings: only what differs between people and can't be found out (SettingsSheet.swift; docs/settings.md, Settings). */
 @Composable fun SettingsPage(store: Store, back: () -> Unit, go: (Route) -> Unit, forget: () -> Unit) = Page(tr("Settings", "Настройки"), back) {
+    var gone by remember { mutableIntStateOf(0) }
+    Every(30_000, store.connection == Connection.Online) { if (store.server?.can("deleted") == true) try { gone = store.deletedChats().size } catch (_: IOException) {} }
     var forgetting by rememberSaveable { mutableStateOf(false) }; var tied by remember { mutableStateOf<DeviceList?>(null) }
     // Anew each time the page is come back to
     Every(30_000, store.connection == Connection.Online) { try { store.devices()?.let { tied = it } } catch (_: RelayError) {} catch (_: ServerError) {} }
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.dp
         Between(); Opens(tr("Agents and usage", "Агенты и расход"), if (ready == null) "" else if (ready.isEmpty()) tr("None connected", "Не подключены") else if (ready.size < 3) ready.joinToString() else tr("${ready.size} connected", "Подключено: ${ready.size}")) { go(Route.Usage) }
         Between(); Opens(tr("Devices", "Устройства"), tied?.let { "${it.devices.size}" }.orEmpty()) { go(Route.Devices) }
         Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not signed in", "Не введена") }.orEmpty()) { go(Route.Account) }
+        if (gone > 0) { Between(); Opens(tr("Deleted chats", "Удалённые чаты"), "$gone") { go(Route.Deleted) } }
         Between(); Opens(trc("Forget this Mac", "Забыть этот Мак"), null, Theme.red) { forgetting = true }
     }
     store.list?.settings?.let { Section(tr("New chats", "Новые чаты")) { NewChats(store, it) } }
