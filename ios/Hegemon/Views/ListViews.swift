@@ -649,6 +649,14 @@ struct ChatListView: View {
             .map(\.0)
         let slug = ProjectName.slug(query)
         ForEach(found) { row($0) }
+        // A name in Russian gives no folder's name either, and the screen stayed empty.
+        if found.isEmpty {
+            Text(tr("Nothing found", "Ничего не нашлось"))
+                .font(.ui(16)).foregroundStyle(Theme.muted)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        }
         if ProjectName.valid(slug), !all.contains(where: { $0.name.lowercased() == slug }) {
             Button { open(name: slug) } label: {
                 Label(tr("New project \u{201C}\(slug)\u{201D}", "Новый проект «\(slug)»"), systemImage: "folder.badge.plus")
