@@ -1496,6 +1496,7 @@
 "The site doesn't answer": "사이트가 응답하지 않아요",
 "The site is updated at 20:00, in a minute.": "사이트는 20시에 업데이트되고 1분쯤 걸려요.",
 "The site isn't running": "사이트가 실행되고 있지 않아요",
+"The site isn't running. Open its link in {app} again.": "사이트가 실행 중이 아닙니다. {app}에서 링크를 다시 여세요.",
 "The site opens in the browser.": "사이트는 브라우저에서 열려요.",
 "The sound stays on this computer and isn't kept.": "소리는 이 컴퓨터 밖으로 나가지 않고 저장되지도 않아요.",
 "The task has it": "작업에 전달했어요",

@@ -56,6 +56,8 @@ internal const val HEARS = true
 internal const val REOPENS = false
 /** Whether a code is scanned with a camera here. */
 internal const val SCANS = true
+/** Who may come to a site's port on this device, where the system's own browser shows sites; null: we show them ourselves (SitePage.kt). */
+internal val browserLets: ((java.net.Socket) -> Boolean)? = null
 
 /** Where the computer with this ID listens, if it's the very one the app runs on: a phone never is. */
 internal fun portHere(@Suppress("unused") computer: String): Int? = null

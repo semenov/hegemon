@@ -1496,6 +1496,7 @@
 "The site doesn't answer": "Die Website antwortet nicht",
 "The site is updated at 20:00, in a minute.": "Die Website wird um 20:00 Uhr aktualisiert, das dauert eine Minute.",
 "The site isn't running": "Die Website läuft nicht",
+"The site isn't running. Open its link in {app} again.": "Die Website läuft nicht. Öffne den Link dazu noch einmal in {app}.",
 "The site opens in the browser.": "Die Website öffnet sich im Browser.",
 "The sound stays on this computer and isn't kept.": "Der Ton bleibt auf diesem Computer und wird nicht gespeichert.",
 "The task has it": "Die Aufgabe hat es",

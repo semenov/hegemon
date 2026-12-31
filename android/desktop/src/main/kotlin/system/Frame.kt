@@ -101,5 +101,5 @@ internal fun placeKept(): WindowState {
             if (at.isSpecified) ThisComputer["window"] = listOf(at.x.value, at.y.value, own.width.value, own.height.value).joinToString(" ") { "${it.toInt()}" } + if (how == WindowPlacement.Floating) " 0" else " 1"
         }
     }
-    CompositionLocalProvider(LocalDensity provides Density(d.density * s, d.fontScale), LocalTextContextMenu provides TextMenu) { Box(Modifier.fillMaxSize().mouse()) { content() } }
+    CompositionLocalProvider(LocalDensity provides Density(d.density * s, d.fontScale), LocalTextContextMenu provides TextMenu) { Box(Modifier.fillMaxSize().mouse().takesDrops()) { content(); DropHere() } }
 }

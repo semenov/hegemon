@@ -71,6 +71,8 @@ dependencies {
     implementation("com.github.hypfvieh:dbus-java-core:5.2.2") // notifications and the icon in the panel, on Linux; all Java
     implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
     implementation("com.microsoft.onnxruntime:onnxruntime:1.23.2") // speech; the same as Android's, and not newer for the same reason
+    implementation("org.apache.pdfbox:pdfbox:3.0.8") // draws a PDF; all Java too, so the same for each processor
+    runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.5") // scanned ones often have their pages packed so
     runtimeOnly("org.slf4j:slf4j-nop:2.0.17") // else it says on every start that it has nowhere to log
     testImplementation("junit:junit:4.13.2")
 }

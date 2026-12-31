@@ -25,6 +25,8 @@ internal class Bus private constructor(val conn: DBusConnection) {
     private val names: DBus = conn.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java)
     /** The program that has the name now, null: none. */
     fun owner(name: String): String? = asked("who is $name") { if (names.NameHasOwner(name)) names.GetNameOwner(name) else null }
+    /** Starts the program that has that name, if the desktop knows one. */
+    fun wake(name: String) { names.StartServiceByName(name, UInt32(0)) }
     fun <T : DBusInterface> at(name: String, path: String, type: Class<T>): T = conn.getRemoteObject(name, path, type)
     /** A name has come, gone, or is another program's. On a thread of the bus's. */
     fun watch(name: String, changed: () -> Unit) { asked("watching $name") { conn.addSigHandler(DBus.NameOwnerChanged::class.java) { if (it.name == name) changed() } } }

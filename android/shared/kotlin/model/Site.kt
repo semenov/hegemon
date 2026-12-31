@@ -24,6 +24,8 @@ object SiteLink {
     }
     fun port(url: String) = Regex("^https?://[^/?#:]*:(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull() ?: if (url.startsWith("https")) 443 else 80
     fun isPage(src: String) = src.substringBefore('#').substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase() in listOf("html", "htm")
+    /** The same page at another port. */
+    fun at(url: String, port: Int) = url.replaceFirst(Regex("^(https?://localhost)(:\\d+)?"), "$1:$port")
     /** A page among a project's files, as an address: what's beyond plain letters in its path goes as percents. */
     fun page(path: String, src: String) = "http://localhost" + URI(null, null, "/$path", null).rawPath.replace("?", "%3F") + src.substringAfter('#', "").let { if (it.isEmpty()) "" else "#$it" }
 }
@@ -37,6 +39,8 @@ class Site(private val store: Store, private val at: Route.Site) {
         data object Starting : Phase
         /** Through the proxy at `port`. */
         data class Web(val url: String, val proxy: Int, val pipe: SitePipe) : Phase
+        /** It's the browser's to show, at this address: on a computer. */
+        data class Out(val url: String) : Phase
         /** With the command that starts it, if it's known. */
         data class Stopped(val s: State) : Phase
         data class Failed(val s: State) : Phase
@@ -103,8 +107,11 @@ class Site(private val store: Store, private val at: Route.Site) {
     }
 
     private suspend fun show(s: State) {
+        val lets = browserLets
+        if (lets != null && at.url != null && portHere(store.computer.id) != null) { phase = Phase.Out(at.url); return } // it runs on this very computer
         val (url, source) = if (at.url != null) at.url to SitePipe.Source.Port(at.chat.orEmpty())
             else SiteLink.page(s.page.orEmpty(), at.src.orEmpty()) to SitePipe.Source.Page(if (at.project == null) at.chat else null, at.project, s.page.orEmpty(), s.copy)
+        if (lets != null) { phase = Phase.Out(SiteLink.at(url, store.stand(source, port ?: 80, lets))); return }
         pipe?.close(); why = null
         val p = SitePipe(store.another(), source) { port, w -> why = port to w }
         pipe = p

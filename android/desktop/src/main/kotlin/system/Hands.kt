@@ -193,7 +193,7 @@ internal object TextMenu : TextContextMenu {
 internal object Hears {
     class One(val keys: Set<Key>, val bare: Boolean, var does: (Key) -> Unit)
     val all = ArrayList<One>()
-    class Box(val state: TextFieldState, val focus: () -> Unit)
+    class Box(val state: TextFieldState, val focus: () -> Unit) { fun put(s: String) = state.edit { val at = selection; replace(at.min, at.max, s); selection = androidx.compose.ui.text.TextRange(at.min + s.length) } }
     var box: Box? = null
     /** How many panels, menus and questions are open. */
     var covers = 0
@@ -220,19 +220,20 @@ internal object Hears {
     /** What nobody wanted: a letter typed while the chat was clicked goes into the box. */
     fun last(e: KeyEvent): Boolean {
         val b = box ?: return false; val typed = e.awtEventOrNull ?: return false
+        if (covers == 0 && e.pastes) { if (Drops.last?.paste() != true) Shell(null).pasted()?.let(b::put); b.focus(); return true }
         if (covers > 0 || typed.id != java.awt.event.KeyEvent.KEY_TYPED || typed.isControlDown || typed.isAltDown || typed.isMetaDown || typed.keyChar.isISOControl() || typed.keyChar == java.awt.event.KeyEvent.CHAR_UNDEFINED) return false
-        b.state.edit { val at = selection; replace(at.min, at.max, typed.keyChar.toString()); selection = androidx.compose.ui.text.TextRange(at.min + 1) }
+        b.put(typed.keyChar.toString())
         b.focus(); return true
     }
 }
 
 /** The key by its place, whatever letters are on: with a Russian layout alone Java says the letter. */
-private val KeyEvent.latin: Key get() {
+internal val KeyEvent.latin: Key get() {
     val typed = awtEventOrNull ?: return key
     val i = cyrillic.indexOf((typed.extendedKeyCode - 0x1000000).toChar().lowercaseChar()); return if (typed.extendedKeyCode < 0x1000000 || i < 0) key else places[i]
 }
-private const val cyrillic = "йтакбьв"
-private val places = listOf(Key.Q, Key.N, Key.F, Key.K, Key.Comma, Key.M, Key.D)
+private const val cyrillic = "йтакбьвм"
+private val places = listOf(Key.Q, Key.N, Key.F, Key.K, Key.Comma, Key.M, Key.D, Key.V)
 
 @Composable internal fun OnKeys(keys: List<Key>, bare: Boolean = false, does: (Key) -> Unit) {
     val now by rememberUpdatedState(does)

@@ -1496,6 +1496,7 @@
 "The site doesn't answer": "サイトが応答しません",
 "The site is updated at 20:00, in a minute.": "20:00にサイトを更新します。1分ほどで終わります。",
 "The site isn't running": "サイトは動いていません",
+"The site isn't running. Open its link in {app} again.": "サイトは動いていません。{app}でリンクをもう一度開いてください。",
 "The site opens in the browser.": "サイトはブラウザで開きます。",
 "The sound stays on this computer and isn't kept.": "音声はこのコンピュータの外に出ず、保存もされません。",
 "The task has it": "タスクに渡しました",
