@@ -258,6 +258,7 @@ func TestTogetherLastAsks(t *testing.T) {
 	r.add("C")
 	r.doing("A", "C")
 	r.reportIn("C", "done", "nothing to do")
+	r.doneTodo("C") // the server looks into git first, and till then C is the first of those being done
 	r.c.mu.Lock()
 	r.c.setAuto(func(a *Auto) { a.AtOnce = 1 }) // so that the next one waits
 	r.c.mu.Unlock()
@@ -267,7 +268,7 @@ func TestTogetherLastAsks(t *testing.T) {
 	dir := r.room("A").projectDir()
 	r.mustCmd("A", "done", k[0], "there was nothing to do")
 	commit(t, dir, "d", "half", "half of D\n\nTask: "+k[1])
-	r.report("blocked", "Which?")
+	r.reportIn("D", "blocked", "Which?")
 	for i := 0; i < 150 && r.running() != ""; i++ {
 		r.c.autoStep()
 	}

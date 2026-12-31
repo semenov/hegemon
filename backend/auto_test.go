@@ -79,6 +79,7 @@ func (r *autoRig) quiet() {
 	r.c.autoStep()
 }
 
+// report is from the first of the tasks being done, whichever that is just now: with several sessions at once, reportIn.
 func (r *autoRig) report(how, text string) {
 	r.t.Helper()
 	c := r.at()
