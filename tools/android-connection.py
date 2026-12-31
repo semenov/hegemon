@@ -61,6 +61,7 @@ def tap(text):
 def shot(name): os.makedirs(S + '/shots', exist_ok=True); sh(here + '/android.sh', 'shot', f'{S}/shots/{name}.png')
 def kept(b='a'): return json.loads(shell(f'run-as {APP} cat no_backup/lists/{ID[b]}.json', quiet=True))
 def rows(): return {c['id']: c for c in kept()['list']['chats']}
+def folder(name): return any(p['name'] == name for p in kept()['projects']) # without a chat it's folded away on the screen
 def same():
     """The list made of changes is the whole one: the app asks for that itself and compares."""
     l = log()
@@ -90,13 +91,13 @@ def main():
     call('a', dict(TOWER_SEND_TEXT='<<<[{"cmd":"sleep 1"},{"say":"The first change."}]>>>'))
     fits('an answer changes the list', lambda: rows()[CHAT['a']].get('preview', '').startswith('The first change') and seen('The first change'))
     fits('what came as changes is what the whole has', same)
-    os.makedirs(S + '/a/projects/newcomer'); fits('a new folder on the computer', lambda: seen('newcomer'))
+    os.makedirs(S + '/a/projects/newcomer'); fits('a new folder on the computer', lambda: folder('newcomer') and seen('Other projects · '))
 
     n = connected(); off('a'); fits('the server is gone: the reason is said, the list stays', lambda: seen('MacBook Pro is offline', 'city-bike'), 30); shot('offline')
     shell('input keyevent HOME'); fits('Android has ended the app', lambda: shell(f'am kill {APP}') is not None and not shell(f'pidof {APP}', quiet=True).strip())
     os.makedirs(S + '/a/projects/while-away'); start(*DEBUG)
-    fits('started without a connection: the last list', lambda: seen('MacBook Pro', 'city-bike', 'newcomer'))
-    n = connected(); on('a'); fits('the server is back: what was missed', lambda: seen('while-away') and connected() > n, 30)
+    fits('started without a connection: the last list', lambda: seen('MacBook Pro is offline', 'city-bike'))
+    n = connected(); on('a'); fits('the server is back: what was missed', lambda: connected() > n and folder('while-away'), 30)
 
     n = connected(); off('relay'); time.sleep(2); on('relay'); fits('the relay was started anew', lambda: connected() > n, 30)
     n = connected(); shell('svc wifi disable'); fits('from Wi-Fi to mobile: connected anew at once', lambda: connected() > n)
@@ -114,7 +115,7 @@ def main():
     shell('input text ' + code.replace(' ', '')); time.sleep(1); shot('digits'); tap('Connect')
     fits('tied by the digits, over to it', lambda: seen('base', 'backups', 'monitoring'), 30)
     tap('base'); fits('both in the menu, each with how it is', lambda: seen('MacBook Pro', 'base', 'Waiting for you')); shot('two')
-    tap('MacBook Pro'); fits('back to the first', lambda: seen('MacBook Pro', 'while-away'))
+    tap('MacBook Pro'); fits('back to the first', lambda: seen('MacBook Pro', 'city-bike'))
 
     # The background
     socket = lambda: log().count('letting the connection go: nobody looks') == 2 # the other computer's, left a moment ago, and this one's

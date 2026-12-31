@@ -42,8 +42,8 @@ class Pages private constructor(was: Kept) {
     fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = now + r }
     fun back(computer: String) { val now = of(computer); if (now.size > 1) open[computer] = now.dropLast(1) }
     fun home(computer: String) { open.remove(computer) }
-    /** A computer was tied: the page that did it goes, wherever it was open. */
-    fun tied() { for ((c, all) in open.toMap()) open[c] = all.filter { it !is Route.Pair } }
+    /** A computer was tied: the page that did it goes, and the settings it was opened from. */
+    fun tied() { for ((c, all) in open.toMap()) if (all.any { it is Route.Pair }) home(c) }
 
     fun onTopics(computer: String) = halves[computer] == true
     fun turn(computer: String, topics: Boolean) { halves[computer] = topics }
