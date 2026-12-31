@@ -35,6 +35,8 @@ class World(
     val timing: RelayConnection.Timing = RelayConnection.Timing(),
     val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
     val told: Told = object : Told {},
+    /** What this phone can do for speech; the tests give another. */
+    val phone: Phone = object : Phone {},
     val local: LocalNetwork = LocalNetwork(),
     /** A new one for each time it's opened. */
     var mic: () -> Mic = { throw MicTrouble("", "none") },
@@ -313,6 +315,7 @@ class Store(val computer: Paired, private val world: World) {
         loadProjects()
         if (modelsJson == null) loadModels()
         world.scope.launch { world.outbox.resume(this@Store) }
+        world.speech.own.goOn(this)
         tellPage()
         scope.launch { tellAddress(again = true) }
     }

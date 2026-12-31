@@ -56,6 +56,18 @@ internal class Pretend : Net {
         return puts(url).also { if (it == 200) files[url] = b } to null
     }
 
+    /** What's to be had by its address, for whoever has the leave "t"; a read gives at most so many bytes and then breaks off. */
+    val shelf = HashMap<String, ByteArray>()
+    var gives = Int.MAX_VALUE
+    val reads = ArrayList<Pair<String, Long>>()
+    override suspend fun <T> read(url: String, token: String, from: Long, take: (Int, java.io.InputStream) -> T): T {
+        if (!online) throw RelayError.NoInternet()
+        reads += url.substringAfterLast('/') to from
+        val none = java.io.ByteArrayInputStream(ByteArray(0)); if (token != "t") return take(401, none)
+        val b = shelf[url] ?: return take(404, none); val to = minOf(b.size.toLong(), from + gives).toInt()
+        return take(if (from > 0) 206 else 200, java.io.ByteArrayInputStream(b, from.toInt(), to - from.toInt()))
+    }
+
     /** The network the phone is in, and what's at the computer's address there. Null: nobody answers. */
     override var near: Any? = null
     var home: ((Wire) -> Unit)? = {}

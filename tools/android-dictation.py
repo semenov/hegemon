@@ -4,7 +4,7 @@ first one, the model loaded onto the computer, the words as they come, sent, tur
   tools/android.sh run && tools/android-dictation.py <dir with relayd, hegemon, client.test and one.wav> [port]
 As android-connection.py; some three minutes, or half of that with `end` after the port: only the questions, the settings and large letters. one.wav: 16 kHz, mono, 16 bits, played in place of the microphone (nothing is played aloud):
   say -v Milena -o <dir>/one.wav --data-format=LEI16@16000 "Купить новые шины для городского велосипеда. Проверить тормоза и смазать цепь. ..."
-The models come from ~/.hegemon/speech-model through the scratch relay."""
+What the phone recognizes itself: tools/android-speech.py. The models come from ~/.hegemon/speech-model through the scratch relay."""
 import os, re, sys, time
 sys.dont_write_bytecode = True
 os.environ['TOWER_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
@@ -30,7 +30,8 @@ def main():
     adb('push', S + '/one.wav', '/data/local/tmp/one.wav'); shell(f'chmod 644 /data/local/tmp/one.wav; run-as {APP} mkdir -p no_backup; run-as {APP} cp /data/local/tmp/one.wav no_backup/one.wav; rm /data/local/tmp/one.wav')
     start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike')); tap('city-bike')
     fits('the microphone says that it needs a download', lambda: seen('Dictate, needs a download')); shot('mic')
-    tap('Dictate, needs a download'); fits('asked, with where the sound goes', lambda: seen('Download speech recognition to the computer?', "isn't kept")); shot('ask')
+    tap('Dictate, needs a download'); fits('the emulator has too little memory for its own, and the computer is offered', lambda: seen('too little memory', 'On this phone', "isn't kept")); shot('weak')
+    tap('On the computer'); fits('asked, with where the sound goes', lambda: seen('Download speech recognition to the computer?', "isn't kept")); shot('ask')
     tap('Download'); fits('its screen', lambda: seen('Downloading speech recognition') or seen('Getting it ready') or seen('Ready')); shot('loading')
     fits('the model is there', lambda: seen('Ready', 'Dictate'), 90); shot('ready')
     tap('Dictate'); fits('Android asks for the microphone', lambda: seen('record audio')); shot('leave')

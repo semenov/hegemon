@@ -68,9 +68,11 @@ import kotlin.math.sin
 /** The settings' page: which model turns the voice into text (SpeechModels.swift; docs/dictation.md, Models to choose from). */
 @Composable fun SpeechPage(store: Store, back: () -> Unit) = Page(tr("Dictation", "Диктовка"), back) { SpeechModels(store) }
 
-/** The computer's speech models, each with what it's good for, its languages and its size. On the settings' page and in a panel over a chat. */
+/** The speech models, this phone's own and the computer's, each with what it's good for, its languages and its size. On the settings' page and in a panel over a chat. */
 @Composable fun SpeechModels(store: Store) {
-    val speech = store.speech; val all = speech.models(store); val online = store.connection == Connection.Online; val can = store.server?.can("hearing") != false
+    val speech = store.speech; val own = speech.own; val online = store.connection == Connection.Online; val can = store.server?.can("hearing") != false
+    // Without a computer's word there's still the one here
+    val all = speech.models(store).let { l -> if (l.any { it.id == Speech.OWN }) l else listOf(own.model) + l }.filter { it.id != Speech.OWN || speech.phones || speech.state(store, it.id) != null }
     var loading by remember { mutableStateOf<SpeechModel?>(null) }; var removing by remember { mutableStateOf<SpeechModel?>(null) }
     LaunchedEffect(store, online) { if (online && can) speech.watch(store) }
     Text(tr("Choose what turns your voice into text. It runs on your own device or computer, the sound goes nowhere else and isn't kept.",
@@ -78,12 +80,16 @@ import kotlin.math.sin
     for (m in all) ModelCard(store, m, online, { loading = m }) { removing = m }
     if (!can) Text(Update.cannot(store.server), style = quiet(14))
     else if (!online) Text(tr("What the models are doing shows once there's a connection to the computer.", "Что с моделями, будет видно, когда появится связь с компьютером."), style = quiet(13))
-    loading?.let { m -> Ask(tr("Download the model?", "Скачать модель?"), tr("${m.name}: ${m.mb} MB to the computer, once. ", "${m.name}: ${m.mb} МБ на компьютер, один раз. ") + Speech.goes, tr("Download", "Скачать"), false) { yes -> loading = null; if (yes) { speech.agree(); speech.pick(m.id); speech.load(store, m.id) } } }
-    removing?.let { m -> Ask(tr("Remove the model?", "Удалить модель?"), tr("It's deleted from the computer, for all your devices.", "Она удалится с компьютера, для всех ваших устройств."), tr("Remove", "Удалить"), true) { yes -> removing = null; if (yes) speech.remove(store, m.id) } }
+    fun here(m: SpeechModel) = m.id == Speech.OWN && speech.ownPlace == Speech.Place.Phone
+    val mb = own.model.mb
+    loading?.let { m -> val here = here(m); Ask(tr("Download the model?", "Скачать модель?"), if (here) tr("$mb MB to this device, once.", "$mb МБ на это устройство, один раз.") else tr("${m.name}: ${m.mb} MB to the computer, once. ", "${m.name}: ${m.mb} МБ на компьютер, один раз. ") + Speech.goes, tr("Download", "Скачать"), false) { yes ->
+        loading = null; if (yes) { speech.pick(m.id); if (here) own.load(store) else { speech.agree(); speech.load(store, m.id) } } } }
+    removing?.let { m -> val here = here(m); Ask(tr("Remove the model?", "Удалить модель?"), if (here) tr("$mb MB come free on this device.", "На этом устройстве освободится $mb МБ.") else tr("It's deleted from the computer, for all your devices.", "Она удалится с компьютера, для всех ваших устройств."), tr("Remove", "Удалить"), true) { yes ->
+        removing = null; if (yes) if (here) own.remove() else speech.remove(store, m.id) } }
 }
 
-@Composable private fun ModelCard(store: Store, m: SpeechModel, online: Boolean, load: () -> Unit, remove: () -> Unit) {
-    val speech = store.speech; val on = speech.model == m.id; val shape = RoundedCornerShape(18.dp); var full by rememberSaveable(m.id) { mutableStateOf(false) }; var speaking by rememberSaveable { mutableStateOf(false) }
+@Composable private fun ModelCard(store: Store, its: SpeechModel, online: Boolean, load: () -> Unit, remove: () -> Unit) {
+    val speech = store.speech; val both = its.id == Speech.OWN && speech.phones; val here = both && speech.ownPlace == Speech.Place.Phone; val m = if (here) speech.own.model else its; val on = speech.model == m.id; val shape = RoundedCornerShape(18.dp); var full by rememberSaveable(m.id) { mutableStateOf(false) }; var speaking by rememberSaveable { mutableStateOf(false) }; var moving by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(shape).background(Theme.raised).then(if (on) Modifier.border(1.5.dp, Theme.accent.copy(alpha = 0.55f), shape) else Modifier)
         .clickable(m.state != "cannot", role = Role.RadioButton) { if (m.ready || m.going) speech.pick(m.id) else if (online) load() }.semantics { selected = on }.padding(16.dp), Arrangement.spacedBy(9.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,16 +103,24 @@ import kotlin.math.sin
             append((if (whole) m.languages else m.languages.take(some)).joinToString { Speech.language(it, false) }.replaceFirstChar { it.uppercase() })
             if (!whole) withStyle(SpanStyle(Theme.accent)) { append(tr(" and\u00A0$rest\u00A0more", " и\u00A0ещё\u00A0$rest")) }
         }, if (whole) Modifier else Modifier.clickable { full = true }, style = quiet(13))
-        Text(tr("On the computer", "На компьютере") + ". " + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
+        if (both) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.surface).padding(3.dp)) {
+            for ((words, p) in listOf(Speech.here to Speech.Place.Phone, Speech.there to Speech.Place.Computer)) (speech.ownPlace == p).let { now ->
+                Text(words, Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).then(if (now) Modifier.background(Theme.raised) else Modifier).clickable(role = Role.Tab) { if (p == Speech.Place.Computer && !speech.agreed) moving = true else speech.choose(p) }.semantics { selected = now }.padding(horizontal = 6.dp, vertical = 11.dp),
+                    style = ui(13.5, FontWeight.Medium, if (now) Theme.accent else Theme.muted), textAlign = TextAlign.Center)
+            }
+        }
+        if (both && speech.own.trouble != null) Text(speech.own.troubleText, style = ui(13, color = Theme.attention).airy())
+        Text((if (both) "" else Speech.there + ". ") + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
         if (!m.why.isNullOrEmpty()) Text(ServerText.show(m.why), style = ui(13, color = Theme.attention).airy())
         if (m.going) Bar(m.progress, 5)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             if (m.ready) Small(tr("Remove", "Удалить"), Theme.red, remove)
-            else if (m.state == "loading") (m.progress * 100).toInt().let { n -> Small(tr("Stop, $n %", "Остановить, $n %"), Theme.accent) { speech.remove(store, m.id) } }
+            else if (m.state == "loading") (m.progress * 100).toInt().let { n -> Small(tr("Stop, $n %", "Остановить, $n %"), Theme.accent) { if (here) speech.own.remove() else speech.remove(store, m.id) } }
             else if (online && (m.state == "absent" || m.state == "failed")) Small(if (m.state == "failed") tr("Try again", "Попробовать снова") else tr("Download", "Скачать"), Theme.accent, load)
             if (on && m.id != Speech.OWN && m.languages.size > 1) speech.languages(m.id).let { l -> Small(if (l.isEmpty()) tr("Any language", "Любой язык") else l.joinToString { Speech.language(it) }, Theme.accent, Glyph.UpDown) { speaking = true } }
         }
     }
+    if (moving) Ask(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), Speech.goes, Speech.there, false) { yes -> moving = false; if (yes) speech.choose(Speech.Place.Computer) }
     if (speaking) Panel({ speaking = false }) { leave ->
         val now = speech.languages(m.id); val own = Language.spoken.filter { it in m.languages }
         @Composable fun One(words: String, yes: Boolean, does: () -> Unit) = Choice(if (yes) Glyph.Check else Glyph.Circle, words, if (yes) Theme.accent else Theme.text, press = does)
@@ -125,10 +139,10 @@ import kotlin.math.sin
 
 @Composable private fun Bar(progress: Float, high: Int) = Box(Modifier.fillMaxWidth().height(high.dp).clip(CircleShape).background(Theme.surface)) { Box(Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(high.dp).clip(CircleShape).background(Theme.aurora)) }
 
-/** The model on its way to the computer, over the whole screen (VoiceModelScreen.swift). It can be left: the loading goes on there, and a tap on the microphone brings it back. */
-@Composable fun SpeechLoading(store: Store, close: () -> Unit, speak: () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    val speech = store.speech; val m = speech.state(store); val ready = m?.ready == true; val state = m?.state ?: "absent"; val failed = state == "failed" || state == "cannot"
-    LaunchedEffect(store) { speech.watch(store) }
+/** The model on its way to this phone or to the computer, over the whole screen (VoiceModelScreen.swift). It can be left: the loading goes on there, and a tap on the microphone brings it back. */
+@Composable fun SpeechLoading(store: Store, to: Speech.Place, close: () -> Unit, speak: () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val speech = store.speech; val own = speech.own; val here = to == Speech.Place.Phone; val coming = if (here) own.coming else speech.coming; val m = if (here) own.model else speech.state(store); val ready = m?.ready == true; val state = m?.state ?: "absent"; val failed = state == "failed" || state == "cannot"
+    LaunchedEffect(store) { if (!here) speech.watch(store) }
     Box(Modifier.fillMaxSize().background(Theme.ground).background(Brush.radialGradient(listOf(Theme.violet.copy(alpha = 0.2f), Color.Transparent), radius = 1200f)).safeDrawingPadding()) {
         Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 56.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
             VoiceOrb(if (ready) 1f else m?.progress ?: 0f, ready, ready || m?.going == true)
@@ -140,6 +154,8 @@ import kotlin.math.sin
                 else -> tr("Speech recognition", "Распознавание речи")
             }, style = ui(25, FontWeight.Bold), textAlign = TextAlign.Center)
             Text(when {
+                state == "loading" && here -> tr("You can close this screen or go to another app, the download goes on.", "Можно закрыть этот экран или уйти в другое приложение, загрузка продолжится.")
+                ready && here -> if (own.trouble != null && speech.ownPlace != to) own.troubleText else tr("Your voice turns into text on this device, without the network.", "Голос превращается в текст прямо на устройстве, без сети.")
                 state == "loading" -> tr("The computer downloads it. You can close this screen, it goes on there.", "Скачивает компьютер. Этот экран можно закрыть, загрузка там продолжится.")
                 state == "preparing" -> tr("A few seconds more.", "Ещё несколько секунд.")
                 ready -> tr("Your voice turns into text on your computer. The sound isn't kept.", "Голос превращается в текст на вашем компьютере. Звук не сохраняется.")
@@ -150,17 +166,17 @@ import kotlin.math.sin
                 Bar(m.progress, 8)
                 var now by remember { mutableLongStateOf(store.clock) }
                 LaunchedEffect(Unit) { while (true) { now = store.clock; delay(1_000) } }
-                val done = if (state == "preparing") m.mb else m.done / 1_000_000; val left = if (speech.speed > 20_000) (m.size - m.done) / speech.speed else null
+                val done = if (state == "preparing") m.mb else m.done / 1_000_000; val left = if (coming.speed > 20_000) (m.size - m.done) / coming.speed else null
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     val small = ui(13.5, FontWeight.Medium, Theme.muted).figures
                     Text(tr("$done of ${m.mb} MB", "$done из ${m.mb} МБ"), style = small)
-                    Text(if (state != "loading") "" else if (now - speech.lastByte > 8_000) tr("Waiting for the network", "Жду сеть") else if (left == null) "" else if (left < 60) tr("less than a minute", "меньше минуты")
+                    Text(if (state != "loading") "" else if (now - coming.lastByte > 8_000) tr("Waiting for the network", "Жду сеть") else if (left == null) "" else if (left < 60) tr("less than a minute", "меньше минуты")
                         else (left / 60).toInt().plus(1).let { tr("about $it min", "около $it мин") }, style = small)
                 }
             }
             if (ready) MainButton(tr("Dictate", "Диктовать"), press = speak)
-            else if (state == "loading") QuietButton(tr("Stop the download", "Остановить загрузку")) { speech.remove(store); close() }
-            else if (state == "failed" || state == "absent") MainButton(tr("Try again", "Попробовать снова")) { speech.load(store) }
+            else if (state == "loading") QuietButton(tr("Stop the download", "Остановить загрузку")) { if (here) own.remove() else speech.remove(store); close() }
+            else if (state == "failed" || state == "absent") MainButton(tr("Try again", "Попробовать снова")) { if (here) own.load(store) else speech.load(store) }
         }
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Theme.raised)) { IconPress(Glyph.Cross, tr("Close", "Закрыть"), size = 16, press = close) }
     }

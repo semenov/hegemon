@@ -82,14 +82,14 @@ import kotlin.math.sin
     val store = field.store; val speech = store.speech; val said = field.dictation; val context = LocalContext.current; val activity = LocalActivity.current; val scope = rememberCoroutineScope()
     val begins by rememberUpdatedState(begin)
     var ask by remember { mutableStateOf<SpeechAsk?>(null) }; var asking by remember { mutableStateOf(false) }
-    var loading by rememberSaveable { mutableStateOf(false) }; var models by rememberSaveable { mutableStateOf(false) }; var refused by rememberSaveable { mutableStateOf(false) }
+    /* where to, while its screen is open */ var loading by rememberSaveable { mutableStateOf<Speech.Place?>(null) }; var models by rememberSaveable { mutableStateOf(false) }; var refused by rememberSaveable { mutableStateOf(false) }
 
     val leave = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         // A plain no needs no word from us; after the second one Android doesn't ask any more, and only the settings help
         if (yes) begins() else refused = activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) != true
     }
     fun allowed() { if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begins() else leave.launch(Manifest.permission.RECORD_AUDIO) }
-    fun tap() { if (asking) return; asking = true; scope.launch { try { when (val a = speech.before(store)) { SpeechAsk.Go -> allowed(); SpeechAsk.Loading -> loading = true; else -> ask = a } } finally { asking = false } } }
+    fun tap() { if (asking) return; asking = true; scope.launch { try { when (val a = speech.before(store)) { SpeechAsk.Go -> allowed(); SpeechAsk.Loading -> loading = if (speech.own.model.going) Speech.Place.Phone else Speech.Place.Computer; else -> ask = a } } finally { asking = false } } }
 
     // Whether it's on the computer already: the microphone looks otherwise if not
     val online = store.connection == Connection.Online && store.server != null
@@ -102,9 +102,20 @@ import kotlin.math.sin
 
     val title = tr("Dictation", "Диктовка"); val no = tr("No", "Нет"); val close = { ask = null }
     val load = tr("Download speech recognition to the computer?", "Скачать распознавание речи на компьютер?")
-    fun download(m: SpeechModel) { ask = null; speech.agree(); speech.load(store, m.id); loading = true }
+    fun download(m: SpeechModel) { ask = null; speech.agree(); speech.load(store, m.id); loading = Speech.Place.Computer }
+    /** The computer is to do it, and they've read where the sound goes. */
+    fun there() { ask = null; speech.choose(Speech.Place.Computer); tap() }
+    fun fetch() { ask = null; if (speech.own.trouble != null) speech.choose(Speech.Place.Phone); speech.own.load(store); loading = Speech.Place.Phone }
     when (val a = ask) {
         null, SpeechAsk.Go, SpeechAsk.Loading -> {}
+        SpeechAsk.Fetch -> {
+            val mb = speech.own.model.mb; val other = store.server?.can("hearing") == true
+            val one = tr("To dictate, the app needs a speech model for Russian: $mb MB, once. Then it works on this device, without the network.", "Для диктовки нужна модель русской речи: $mb МБ, один раз. Дальше всё работает на самом устройстве, без сети.")
+            Asked(tr("Download speech recognition?", "Скачать распознавание речи?"), if (other) one + "\n\n" + tr("Or your computer can do it: nothing to download here. ", "Или это может делать компьютер: сюда ничего скачивать не нужно. ") + Speech.goes else one, close,
+                *listOfNotNull(tr("Download", "Скачать") to ::fetch, if (other) Speech.there to ::there else null, if (other) tr("Other models", "Другие модели") to { ask = null; models = true } else null, no to close).toTypedArray())
+        }
+        SpeechAsk.Weak -> Asked(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), speech.own.troubleText + " " + Speech.goes, close,
+            Speech.there to ::there, Speech.here to { ask = null; speech.choose(Speech.Place.Phone); if (speech.own.model.ready) tap() else fetch() }, tr("Cancel", "Отмена") to close)
         SpeechAsk.Consent -> Ask(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), Speech.goes, tr("Dictate", "Диктовать"), false) { yes -> ask = null; if (yes) { speech.agree(); allowed() } }
         is SpeechAsk.Download -> Asked(load, tr("${a.model.mb} MB, once. Then your devices can dictate through it.", "${a.model.mb} МБ, один раз. После этого ваши устройства смогут диктовать через него.") + " " + Speech.goes, close,
             tr("Download", "Скачать") to { download(a.model) }, tr("Other models", "Другие модели") to { ask = null; models = true }, no to close)
@@ -115,7 +126,7 @@ import kotlin.math.sin
     }
     if (refused) Asked(title, tr("Hegemon can't use the microphone. Allow it in the app's settings.", "У Hegemon нет доступа к микрофону. Разрешите его в настройках приложения."), { refused = false },
         tr("Open the settings", "Открыть настройки") to { refused = false; context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }, tr("Cancel", "Отмена") to { refused = false })
-    if (loading) SpeechLoading(store, { loading = false }) { loading = false; speech.agree(); allowed() }
+    loading?.let { to -> SpeechLoading(store, to, { loading = null }) { loading = null; if (to == Speech.Place.Computer) speech.agree(); tap() } }
     if (models) Panel({ models = false }) { Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) { SpeechModels(store) } }
     said.error?.let { Said(title, it) { said.error = null } }
     if (said.stuck) Asked(title, said.stuckWhy?.let { if (it.endsWith(".")) "$it " else "$it. " }.orEmpty() + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз."), {},
@@ -128,9 +139,9 @@ import kotlin.math.sin
     Column(horizontalAlignment = Alignment.End) { answers.forEachIndexed { i, (words, does) -> TextButton(does) { Text(words, style = ui(15.5, if (i == 0) FontWeight.SemiBold else FontWeight.Medium, if (i == 0) Theme.accent else Theme.text)) } } }
 }, containerColor = Theme.raised, title = { Text(title, style = ui(19, FontWeight.SemiBold)) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) })
 
-/** `bright`: it's the main button here. Without a model on the computer it's violet with a small arrow, the loading round its edge: not the mint of the one that listens, nor the pink of what's wrong. */
+/** `bright`: it's the main button here. Without a model it's violet with a small arrow, the loading round its edge: not the mint of the one that listens, nor the pink of what's wrong. */
 @Composable fun MicButton(field: Field, bright: Boolean, tap: () -> Unit) {
-    val touch = LocalHapticFeedback.current; val model = field.store.speech.state(field.store); val lacks = model != null && !model.ready
+    val touch = LocalHapticFeedback.current; val model = field.store.speech.shown(field.store); val lacks = model != null && !model.ready
     val name = if (lacks) tr("Dictate, needs a download", "Диктовать, нужна загрузка") else tr("Dictate", "Диктовать")
     Box(Modifier.size(48.dp).clip(CircleShape).then(if (lacks) Modifier.background(Theme.raised).background(Theme.violet.copy(alpha = 0.2f)).border(1.5.dp, Theme.violet.copy(alpha = 0.55f), CircleShape) else if (bright) Modifier.background(Theme.aurora) else Modifier.background(Theme.raised))
         .clickable(role = Role.Button) { touch.performHapticFeedback(HapticFeedbackType.ContextClick); tap() }.semantics { contentDescription = name }, Alignment.Center) {

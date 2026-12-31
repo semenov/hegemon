@@ -1,0 +1,2 @@
+# ONNX Runtime's native half finds its Java classes by their names, and its AAR brings no rules of its own.
+-keep class ai.onnxruntime.** { *; }

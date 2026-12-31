@@ -1,6 +1,7 @@
 # Dictation in the app for Android
 
-First version: **on the computer**, there since Dec 31 (`docs/protocol.md`, Dictation on the computer; how the iPhone does it: `docs/dictation.md`); the app sends 16 kHz sound over its ordinary connection. The models to choose from come from the computer as a ready list, with
+Two ways, as on the iPhone: **on the phone itself**, for one that manages (below), and **on the computer**, there since Dec 31 (`docs/protocol.md`, Dictation on the computer; how the iPhone does it: `docs/dictation.md`); the app sends 16 kHz sound over its ordinary connection. The models to
+choose from come from the computer as a ready list, with
 their texts and languages (`GET /api/hearing`): show it as it is. Android's own recognition isn't used: it may send the voice to Google.
 
 **How it is** (step 7, hgm-3wp42z, Dec 31). What the iPhone does with the computer's recognition holds here too (`docs/dictation.md`, On the computer; Cut off). `model/Dictation.kt` (one field's dictation), `Microphone.kt`, `Speech.kt` (which model, its loading, what's asked
@@ -14,11 +15,41 @@ before), `Splice.kt`; `views/Dictating.kt` (the composer's box), `SpeechViews.kt
 - **The source is `VOICE_RECOGNITION`** at 16 kHz, which Android converts to by itself, and the phone's own microphone also with a Bluetooth headset on. Music is paused meanwhile (audio focus).
 - **The sound is in memory only**, a third of what the app may have at most: about half an hour with 192 MB. Then the dictation ends with its text and says so.
 - **No dictionary**: Android gives none that says whether a word is a name, so a Russian word dictated into the middle of a sentence always gets a small letter ("в москве"), where the iPhone looks it up.
-- **The model on the phone, later**: `talk()` is the only place that speaks with the computer; `Speech.before` is where the phone's own model comes in. The server's text about GigaAM v4 says it "runs on the phone too": on Android not yet.
 - **To try it**: `DictationTest` (a pretend microphone and computer), on the emulator `tools/android-dictation.py <dir>`, two to three minutes. `--es dictateFile <wav>` plays a file in place of the microphone in a debug build, `--ez dictateHeld true` a call. The emulator runs
   without sound, so its real microphone hears silence.
 
-On the phone itself, later. What the probe says, for a step that hears 640 ms, on this Mac's cores through the emulator:
+## On the phone itself
+
+Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` and the relay's folder `gigaam-v4-rnnt-640-int8`, 252 MB. No cloud, nothing paid; the sound doesn't leave the phone.
+
+- **`model/Giga.kt`**: `voice/giga.go` step for step in Kotlin (spectrum, encoder, greedy decoder), and `VoiceGate` after `VoiceGate.swift`. A change to the search or the gate is made in all three places. What goes from a step into the next stays in the library's memory, not copied.
+- **`model/OwnSpeech.kt`**: the loading, the model in memory, whether the phone manages. `Speech.kt`: who does it now (`here`, `ownPlace`, `before`). `Dictation.hear()` is the phone's half, `talk()` the computer's.
+- **The library is ONNX Runtime 1.23.2, on purpose not newer**: from 1.29 on its AAR has Microsoft's telemetry (a content provider that starts with the app, and an HTTP client). Checked in the archives of 1.23.2 to 1.32.0. A newer one: look for `Telemetry` in its manifest first.
+- It comes in the APK, for arm64 only, compressed: some 7 MB. Not loaded later: Play forbids an app to download programs. `keep.txt` keeps its Java names, or a release build crashes at the first dictation. Its licence: `assets/licenses/onnxruntime.txt`.
+- **A phone with another processor** (32-bit, x86) installs the app all the same (so no `abiFilters`) and has the computer only, with no word about it.
+
+**Who does it.** Nobody chose: this phone, if it manages; one who had already agreed to the computer keeps that. Chosen by hand it's always as chosen: in the settings, on the card of GigaAM v4. Before the first one the person is asked: download here, or the computer, or other models.
+
+- **Manages**: 5.2 GB of memory or more by Android's word (one sold with 6 GB says some 5.5); a step of 640 ms takes 400 ms at most. That's measured on silence after the download and again in every dictation of 3 s and more, so it's taken back when the phone is faster.
+- **The app ended in the middle of a dictation, twice in a row**: too little memory, whatever it says it has. `trying` in `speech.json` is on the disk before the model is taken into memory.
+- **A weak phone** is told why and offered the computer, with where the sound goes; "On this phone" is there too, for one who wants it.
+- **The computer can't just now** (no connection for 2 s, no model, its engine failed) and the phone has the model and knows the language: it goes on here, from the start of the sound. The other way round never by itself: the sound leaves the phone only after a yes.
+- A failure here: once more from the start with the model loaded anew, then the question "Try again / Leave it so".
+
+**The loading.** The computer gives the address and a leave for a day (`GET /api/speech`), the relay the files. Into `no_backup/speech/<version>.new`, on from the byte where it broke off; the size and SHA-256 of each are in the code, and only when all are right the folder gets its name.
+
+- It goes on by itself: after a break, with a connection to the computer, and by `SpeechJob` when the app is out of sight or was ended. Stop deletes what has come.
+- The model stays in memory ten minutes after a dictation, and goes as soon as the app is out of sight.
+
+**To try it**: `DictationTest` (a pretend model and relay), and on the emulator with the real one `tools/android-speech.py <dir>`. A debug build takes `--ei speechMemory <MB>` and `--ei speechStep <ms>`: the emulator has 2 GB, so without the first it's a weak phone. `tools/android-dictation.py`
+counts on that.
+
+**Measured** on the emulator (this Mac's cores, 4 threads), also in a build shrunk as a release is: a step takes 31 to 34 ms, the app with the model in memory 372 MB, the text is word for word the computer's. The release APK is 14.5 MB, 7 of them the library.
+Not tried: a real phone's speed and memory, a real microphone.
+
+## What the probe showed
+
+For a step that hears 640 ms, on this Mac's cores through the emulator:
 
 | | file | a step, 4 threads | 2 threads | memory of the app |
 |---|---|---|---|---|
@@ -28,7 +59,5 @@ On the phone itself, later. What the probe says, for a step that hears 640 ms, o
 - A step has to take well under 640 ms. By the same guess of 8 to 15 times slower: some 200 to 500 ms on a weak phone, 100 on a middling one. So **new and middling phones very likely manage it, weak ones hardly**, and there the 400 MB are as bad as the time: Android ends other
   apps, then ours. INT4 saves the download, hardly time or memory.
 - On a slowed emulator, with the Mac busy, 24 steps weren't done in 15 s after loading, which itself took 14 s.
-- So: offered from 6 GB of memory up, and only after the phone has heard a test recording fast enough, the same measuring as `hgm-xdr5m9` makes for iPhones. All others stay with the computer.
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/pull/4329), the usual library for this, can't do this streaming model yet (the change is open): ONNX Runtime directly, as in the probe, and the search over it written in Kotlin after `GigaEngine.swift`. Its library is 36 MB in
-  the installed app, so it should be loaded with the model, not come with the first version.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/pull/4329), the usual library for this, couldn't do this streaming model (the change was open): so ONNX Runtime directly.
 - The quality of these compressed files is compared by `hgm-xdr5m9`, on the computer; the numbers are the same everywhere.

@@ -64,7 +64,7 @@
   the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
 - `docs/android-attach.md`: what goes with a message on Android: pictures, files, secrets, the model in the composer, "Share" from other apps; what is kept on disk of it and what never, how to try it.
 - `docs/android-consent.md`: the card before the first words to an agent on Android: what asks, "Share", trying it.
-- `docs/android-dictation.md`: dictation in the app for Android: through the computer, what Android does with the microphone, how to try it; what is known for the model on the phone itself.
+- `docs/android-dictation.md`: dictation in the app for Android: through the computer and on the phone itself (which phones manage, the loading, why ONNX Runtime stays at 1.23.2), what Android does with the microphone, how to try both.
 - `docs/similar-apps.md`: other apps in the same niche (Dec 31): what they have, what their users complain of, what was taken from them and what wasn't, with why.
 - `docs/history.md`: the rename from Tower.
 - `docs/architecture.html`: slides for the user, in Russian: how it all works from above (what lies where, how chats and tasks are tied, the markup, the paths of a message and of a task). Told from the code of Dec 29; when one of those changes, so does its slide.

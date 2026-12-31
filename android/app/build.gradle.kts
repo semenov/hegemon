@@ -28,7 +28,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.txt")
             signingConfig = signingConfigs.getByName("debug") // our own key comes with the first release (docs/android.md, step 9)
         }
         // The small, fast build with the recorded chats in it (DemoActivity): frames are measured in this one, a debug build is several times slower
@@ -38,6 +38,9 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Speech on the phone (docs/android-dictation.md, On the phone itself): only 64-bit ARM manages it, the others dictate through the computer. Compressed
+    // in the APK: 7 MB instead of 19. Not by abiFilters: a 32-bit phone could not install the app then.
+    packaging.jniLibs { useLegacyPackaging = true; for (abi in listOf("armeabi-v7a", "x86", "x86_64")) excludes += "lib/$abi/libonnxruntime*.so" }
     // What only shows and measures the chat with recorded messages: never in what people get
     for (name in listOf("debug", "measure")) sourceSets.getByName(name) {
         kotlin.directories.add("src/demo/kotlin")
@@ -91,6 +94,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.6.0")
     implementation("com.google.firebase:firebase-messaging:26.0.3") // notifications; nothing of Google Analytics comes with it
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2") // speech on the phone; not 1.29 or later: Microsoft's telemetry is in those (docs/android-dictation.md)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }

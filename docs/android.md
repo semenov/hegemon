@@ -11,7 +11,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 - A native app, Kotlin and Jetpack Compose, in `android/`, written from `docs/protocol.md`. The iPhone's app stays as it is.
 - Android 10 and newer: 94% of the phones in use. Everything in our encryption works on Android 8 already.
 - Notifications go through Google, free, encrypted as now. The user has to make a Firebase project.
-- Dictation in the first version is on the computer (`hgm-xdr5m9`); on the phone itself later, on those that manage it. The model does run on Android.
+- Dictation in the first version is on the computer (`hgm-xdr5m9`); on the phone itself, on those that manage it, since Dec 31 too (hgm-c9wg8p).
 - Friends get a file (APK) from our own server at first. **From 2027 Google wants to know who made any app, also one installed from a file**: a free account covers 50 devices.
 - What can't be cured by us: phones with no Google services get no notifications, and some makers' power savers hold them back.
 
@@ -311,7 +311,7 @@ It's a preview with a client library for trying only, and may change. The old wa
 
 ## Dictation
 
-On the computer, there since Dec 31; on the phone itself later: `docs/android-dictation.md`.
+On the computer, and on the phone itself, both there since Dec 31: `docs/android-dictation.md`.
 
 ## Building and checking
 
@@ -372,7 +372,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
 | 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive | 8; **the limited account**; the user's yes for the release |
-| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables; dictation on the phone. The direct way at home: done Dec 31 (Directly, above) | | 8 |
+| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
 
 **At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
 1 goes alone, since all stand on it. Two tasks that both build and run an emulator are the most this Mac bears.

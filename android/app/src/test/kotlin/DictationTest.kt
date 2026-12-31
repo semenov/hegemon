@@ -65,6 +65,7 @@ class DictationTest {
             path == "/chats/a" -> 200 to "{}".also { if (m.text("method") == "SUB") w.say("""{"t":"snap","chat":"a","seq":5,"items":[],"state":{},"meta":{"id":"a","project":"p"}}""") }
             path == "/api/projects" -> 200 to "[]"
             path == "/api/version" -> 200 to """{"api":16,"can":["worked_out","hearing","hearing_models"]}"""
+            path == "/api/speech" -> 200 to """{"url":"https://r/v1/model/","token":"$leave"}"""
             path == "/api/hearing" -> 200 to """{"models":$models}"""
             path.startsWith("/api/hearing/") && m.text("method") == "POST" -> instead?.invoke(m) ?: hear(path, m.obj("body")!!)
             else -> 200 to """{"ok":true}"""
@@ -81,16 +82,116 @@ class DictationTest {
     /** All of the sound, in its order, none of it twice. */
     private fun whole(b: ByteArray, seconds: IntRange) { assertTrue("${b.size / 32_000} s", b.size / 32_000 in seconds); assertArrayEquals(ByteArray(b.size) { i -> ((i / 2) shr (8 * (i % 2))).toByte() }, b) }
 
-    private fun test(most: Int = Dictation.most(1L shl 30), body: suspend TestScope.(Store, OpenChat) -> Unit) = runTest {
+    private fun test(most: Int = Dictation.most(1L shl 30), phone: Phone = object : Phone {}, body: suspend TestScope.(Store, OpenChat) -> Unit) = runTest {
         far.answer = ::serve
         Disk(folder.root).save(Disk.Computers(listOf(far.paired), far.id))
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
-        val world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, mic = { Pretended { currentTime } }, mostSound = most, asksConsent = false)
+        val world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, mic = { Pretended { currentTime } }, mostSound = most, asksConsent = false, phone = phone)
         val all = Computers(world) { "Anna's phone" }
         try { all.start(); wait(); val s = all.current!!; val c = s.chat("a"); s.enter(c); wait(); body(s, c) } finally { scope.cancel(); runCurrent() }
     }
     private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
     private fun drafts() = folder.root.resolve("drafts").walkTopDown().filter { it.extension == "json" }.joinToString { it.readText() }
+
+    // On the phone itself
+
+    private var leave = "t"
+    private val files = mapOf("a.txt" to ByteArray(10) { 1 }, "b.onnx" to ByteArray(3_000) { it.toByte() })
+    /** Hears a word in each second, and says what it was given. */
+    private inner class Able(override val memory: Long = 7_500_000_000, var takes: Int? = 100) : Phone {
+        override val able = true
+        override val parts = files.map { (n, b) -> OwnSpeech.Part(n, b.size.toLong(), java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }) }
+        var space = 1L shl 40; var fails = 0; var opened = 0; var closed = 0; var over = 0; val heard = ArrayList<ByteArrayOutputStream>()
+        override fun room(at: java.io.File) = space
+        override fun open(model: java.io.File): Ears = object : Ears {
+            init { opened++; assertTrue(model.resolve("b.onnx").length() == 3_000L) }
+            override fun close() { closed++ }
+            override fun begin() = object : Hearing {
+                val all = ByteArrayOutputStream().also { heard += it }; var end = false
+                override fun hear(pcm: ByteArray, last: Boolean) { if (fails > 0 && all.size() > 32_000) { fails--; throw IllegalStateException("broke") }; all.write(pcm); end = last }
+                override fun silence() {}
+                override val text get() = words(all.size()) + if (end) "." else ""
+                override val pace get() = takes
+                override fun close() { over++ }
+            }
+        }
+    }
+    private fun shelve() { for ((n, b) in files) far.shelf["https://r/v1/model/${OwnSpeech.VERSION}/$n"] = b }
+    private fun put() { val d = folder.root.resolve("speech/${OwnSpeech.VERSION}").apply { mkdirs() }; for ((n, b) in files) d.resolve(n).writeBytes(b) }
+    private val byComputer get() = far.asked.any { it.text("path")!!.startsWith("/api/hearing/") }
+
+    @Test fun loadedAndHeardHere() { shelve(); val phone = Able(); test(phone = phone) { s, c ->
+        val own = s.speech.own; far.gives = 1_000
+        assertEquals(SpeechAsk.Fetch, s.speech.before(s)); own.load(s); wait(500); assertEquals(SpeechAsk.Loading, s.speech.before(s)); wait(10_000)
+        assertEquals("goes on where it broke off", listOf("a.txt" to 0L, "b.onnx" to 0L, "b.onnx" to 1_000L, "b.onnx" to 2_000L), far.reads)
+        assertEquals("ready", own.model.state); assertEquals(100, s.speech.kept.pace); assertFalse(s.speech.kept.wanted); assertNull(s.speech.kept.token); assertEquals(SpeechAsk.Go, s.speech.before(s))
+        far.online = false; far.wires.forEach { it.close() }; wait(100)
+        val d = c.field.dictation; d.start(); wait(2_600); assertEquals("without the network", "word1 word2", d.heard); assertFalse(d.waiting)
+        wait(600); d.finish(); wait(500); assertEquals("word1 word2 word3.", c.field.text); assertFalse(byComputer); assertFalse(s.speech.kept.trying)
+        assertEquals("every session is closed", phone.heard.size, phone.over); assertEquals("in memory for the next one", 1 to 0, phone.opened to phone.closed)
+        wait(700_000); assertEquals("and not for ever", 1, phone.closed)
+    } }
+
+    @Test fun damagedAndNoRoom() { shelve(); val phone = Able(); test(phone = phone) { s, _ ->
+        val own = s.speech.own; val url = far.shelf.keys.first { it.endsWith("onnx") }
+        far.shelf[url] = ByteArray(3_000); own.load(s); wait(3_000)
+        assertEquals("failed", own.model.state); assertTrue(own.model.why!!.contains("damaged")); assertFalse(folder.root.resolve("speech/${OwnSpeech.VERSION}").exists()); assertEquals(0, phone.opened)
+        far.shelf[url] = files.getValue("b.onnx"); far.reads.clear(); own.load(s); wait(3_000)
+        assertEquals("only the damaged one anew", listOf("b.onnx" to 0L), far.reads); assertEquals("ready", own.model.state)
+        own.remove(); wait(); assertEquals("absent", own.model.state); assertEquals(0, folder.root.resolve("speech").listFiles()!!.size); assertEquals(1, phone.closed)
+        phone.space = 5_000_000; own.load(s); wait(1_000); assertTrue(own.model.why, own.model.why!!.contains("96 MB more"))
+    } }
+
+    @Test fun aLeaveThatRanOutAndAStop() { shelve(); test(phone = Able()) { s, _ ->
+        val own = s.speech.own; leave = "old"; own.load(s); wait(2_500); assertEquals("loading", own.model.state)
+        leave = "t"; wait(20_000); assertEquals("ready", own.model.state)
+        own.remove(); wait(); far.gives = 100; own.load(s); wait(1_500); own.remove(); wait(); val n = far.reads.size; wait(60_000)
+        assertEquals("absent", own.model.state); assertEquals("nothing goes on", n, far.reads.size); assertEquals(0, folder.root.resolve("speech").listFiles()!!.size)
+    } }
+
+    @Test fun goesOnAfterTheAppWasEnded() { shelve(); Disk(folder.root).saveSpeech(Speech.Kept(wanted = true, url = "https://r/v1/model/", token = "t")); test(phone = Able()) { s, _ -> wait(3_000); assertEquals("ready", s.speech.own.model.state) } }
+
+    @Test fun failsOnceAndTwice() { put(); val phone = Able(); test(phone = phone) { _, c ->
+        val d = c.field.dictation; phone.fails = 1; d.start(); wait(3_600); assertEquals("word1 word2 word3", d.heard); assertFalse(d.stuck); assertEquals("loaded anew", 2, phone.opened)
+        d.cancel(); wait(); phone.fails = 2; d.start(); wait(5_000); assertTrue(d.stuck); assertNull(d.stuckWhy)
+        d.again(); wait(500); assertFalse(d.active); assertEquals("the microphone stopped there, and all it heard is in the text", "word1.", c.field.text); assertEquals(phone.heard.size, phone.over)
+    } }
+
+    @Test fun aWeakPhone() { shelve(); test(phone = Able(memory = 3_800_000_000)) { s, c ->
+        assertEquals(SpeechAsk.Weak, s.speech.before(s)); assertEquals(OwnSpeech.Trouble.Memory, s.speech.own.trouble)
+        s.speech.choose(Speech.Place.Computer); assertEquals(SpeechAsk.Go, s.speech.before(s)); c.field.dictation.start(); wait(1_200); assertTrue(byComputer); c.field.dictation.cancel()
+        s.speech.choose(Speech.Place.Phone); assertEquals("chosen all the same", SpeechAsk.Fetch, s.speech.before(s))
+    } }
+
+    @Test fun aSlowPhone() { put(); val phone = Able(takes = 900); test(phone = phone) { s, c ->
+        val d = c.field.dictation; d.start(); wait(1_200); d.finish(); wait(500); assertFalse(byComputer)
+        assertEquals(OwnSpeech.Trouble.Slow, s.speech.own.trouble); assertEquals(SpeechAsk.Weak, s.speech.before(s))
+        s.speech.choose(Speech.Place.Phone); phone.takes = 90; d.start(); wait(1_200); d.finish(); wait(500); assertNull("faster now", s.speech.own.trouble)
+    } }
+
+    @Test fun endedInTheMiddleTwice() { put(); Disk(folder.root).saveSpeech(Speech.Kept(trying = true, strained = 1)); test(phone = Able()) { s, _ -> assertEquals(OwnSpeech.Trouble.Memory, s.speech.own.trouble); assertEquals(SpeechAsk.Weak, s.speech.before(s)) } }
+
+    @Test fun oneWhoHasTheComputerKeepsIt() { shelve(); Disk(folder.root).saveSpeech(Speech.Kept(agreed = true)); test(phone = Able()) { s, _ -> assertEquals(SpeechAsk.Go, s.speech.before(s)); assertEquals(Speech.Place.Computer, s.speech.ownPlace) } }
+
+    @Test fun thePhoneStepsInForTheComputer() { put(); Disk(folder.root).saveSpeech(Speech.Kept(agreed = true)); test(phone = Able()) { s, c ->
+        val d = c.field.dictation; d.start(); wait(1_500); assertTrue(byComputer); assertEquals("word1", d.heard)
+        far.online = false; far.wires.forEach { it.close() }; wait(8_000); assertTrue(d.heard, d.heard.startsWith("word1 word2 word3")); assertFalse(d.waiting)
+        d.finish(); wait(1_000); assertFalse(d.active); assertTrue(c.field.text.endsWith("."))
+    } }
+
+    @Test fun theGate() {
+        fun tone(ms: Int, loud: Int) = ByteArray(ms * 32) { i -> val v = if (i / 2 % 32 < 16) loud else -loud; (v shr (8 * (i % 2))).toByte() }
+        fun through(b: ByteArray, by: Int) = VoiceGate().let { g -> val o = ByteArrayOutputStream(); var at = 0; while (true) { val to = minOf(at + by, b.size); o.write(g.feed(b.copyOfRange(at, to), to == b.size)); at = to; if (at == b.size) break }; o.toByteArray() }
+        val said = tone(1_000, 3_000); val hush = tone(5_000, 10)
+        assertArrayEquals("too quiet all through: all of it", hush, through(hush, 4_800))
+        val one = through(hush + said + hush, 4_800)
+        assertEquals("the lead, the voice, its tail and a second of pure silence", (300 + 1_000 + 800 + 1_000) * 32, one.size); assertArrayEquals(said, one.copyOfRange(9_600, 9_600 + said.size))
+        assertArrayEquals("whatever the pieces", one, through(hush + said + hush, 77_776))
+        val two = through(tone(200_000, 10) + said, 4_800); assertEquals("after a long silence too", (300 + 1_000) * 32, two.size); assertArrayEquals(said, two.copyOfRange(9_600, two.size))
+        assertArrayEquals("the click isn't a voice", tone(150, 9_000), through(tone(150, 9_000), 4_800))
+    }
+    @Test fun bytesInTheWords() { assertEquals("Да, €5 x", Giga.written(listOf("▁Да", ",", "▁", "<0xE2>", "<0x82>", "<0xAC>", "5", "<unk>", "▁x"), (0..8).toList())) }
+
     @After fun back() { Language.spoken = emptyList() }
 
     @Test fun wordsComeAsOneSpeaks() = test { _, c ->

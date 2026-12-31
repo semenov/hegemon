@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -34,8 +35,8 @@ private class Sound {
 }
 
 /**
- * One field's dictation (Dictation.swift): the microphone's sound goes to the computer piece by piece, and each answer has the text so far. All of the
- * sound stays here until the final text, so a lost connection or a server started anew loses nothing; it's never written to the disk. It belongs to the
+ * One field's dictation (Dictation.swift): the microphone's sound goes piece by piece to this phone's own model or to the computer (Speech), and each
+ * answer has the text so far. All of the sound stays here until the final text, so a lost connection or a server started anew loses nothing; it's never written to the disk. It belongs to the
  * field, not to the screen: a phone that's turned goes on listening.
  */
 class Dictation(private val world: World, private val store: Store, private val field: Field) {
@@ -51,7 +52,7 @@ class Dictation(private val world: World, private val store: Store, private val 
     var cut by mutableStateOf(false); private set
     /** The computer doesn't answer just now; what's said is kept here and goes there later. */
     var waiting by mutableStateOf(false); private set
-    /** The computer takes its time to load the model. */
+    /** The model is being taken into memory, here or there. */
     var preparing by mutableStateOf(false); private set
     /** It couldn't be recognized; all of the sound is still here (`again`, `leave`). `stuckWhy`: the computer's word. */
     var stuck by mutableStateOf(false); private set
@@ -76,17 +77,19 @@ class Dictation(private val world: World, private val store: Store, private val 
     private var broken: String? = null
     private var word: CompletableDeferred<Boolean>? = null
     private var then: (() -> Unit)? = null
+    /** The computer has something of it. */
+    private var told = false
 
     /** The microphone may be used by now. `from`, `to`: what's selected in the field, or the cursor; null is the end. */
     fun start(from: Int? = null, to: Int? = from) {
         if (active) return
         splice = Splice.of(field.text, from, to)
         heard = ""; error = null; sound = Sound(); allIn = false; tappedAt = world.clock(); startedAt = tappedAt
-        session = UUID.randomUUID().toString()
+        session = UUID.randomUUID().toString(); told = false
         phase = Phase.Starting
         world.dictating = this
         job = world.scope.launch {
-            launch { talk() } // at once, with nothing yet: the computer takes its model into memory meanwhile
+            launch { recognize() } // at once, with nothing yet: the model is taken into memory meanwhile
             launch { delay(400); preparing = heard.isEmpty() && !answered }
             val m = world.mic(); mic = m
             try { withContext(world.io) { m.open() } } catch (e: MicTrouble) { return@launch fail(e.text) }
@@ -116,11 +119,11 @@ class Dictation(private val world: World, private val store: Store, private val 
     /** Drops what was said. */
     fun cancel() {
         if (!active) return
-        val id = session
-        store.quietly { call("DELETE", "/api/hearing/$id") }
+        drop()
         over()
         field.typed()
     }
+    private fun drop() { val id = session; if (told) store.quietly { call("DELETE", "/api/hearing/$id") } }
 
     private fun over() {
         mic?.let { m -> world.scope.launch(world.io) { m.close() } }
@@ -138,7 +141,7 @@ class Dictation(private val world: World, private val store: Store, private val 
         field.said(text, words)
         if (why == null) next?.invoke()
     }
-    private fun fail(why: String) { Log.add("dictation: $why"); error = why; val t = heard; val s = splice; val id = session; store.quietly { call("DELETE", "/api/hearing/$id") }; over(); field.said(t, s) }
+    private fun fail(why: String) { Log.add("dictation: $why"); error = why; val t = heard; val s = splice; drop(); over(); field.said(t, s) }
 
     // The microphone
 
@@ -172,28 +175,78 @@ class Dictation(private val world: World, private val store: Store, private val 
     /** It's gone for good: what it heard until then is still recognized to the end, and the reason is said with the text. */
     private fun broke(why: String) { Log.add("dictation: $why"); if (sound.size == 0) return fail(why); broken = why; finish() }
 
+    // Who recognizes it
+
+    /** Here or by the computer; one that can't leaves it to the other, which hears all of it from the start. */
+    private suspend fun recognize() {
+        var here = world.speech.here(store)
+        while (if (here) hear() else talk()) { here = !here; Log.add("dictation: goes on ${if (here) "here" else "by the computer"}") }
+    }
+    /** What's understood so far. Heard again from the start, it's shorter than what's shown until it has caught up. */
+    private fun shows(text: String) { answered = true; preparing = false; if (text.length >= heard.length && text != heard) { heard = text; field.typed() } }
+    /** The person is asked, and the sound stays. True: all of it once more. */
+    private suspend fun asked(why: String?): Boolean {
+        waiting = false
+        Log.add("dictation: stuck")
+        if (phase != Phase.Finishing) { phase = Phase.Finishing; cut = false; level = 0f; close() }
+        val answer = CompletableDeferred<Boolean>()
+        word = answer; stuckWhy = why; stuck = true
+        val again = answer.await()
+        stuck = false; stuckWhy = null
+        if (!again) end(heard)
+        return again
+    }
+    private val done get() = phase == Phase.Finishing && allIn
+
+    /** On this phone, nothing leaves it. A failure begins from the start with the model loaded anew, the second one is said. */
+    private suspend fun hear(): Boolean {
+        val own = world.speech.own; var failures = 0
+        while (true) {
+            try {
+                val text = own.using { h ->
+                    val gate = VoiceGate(); var at = 0
+                    while (true) {
+                        while (!done && sound.size - at < STEP) delay(TICK)
+                        val to = minOf(sound.size, at + MOUTHFUL); val last = done && to == sound.size
+                        val piece = sound.part(at, to); at = to
+                        val text = own.feed(h, withContext(world.work) { gate.feed(piece, last) }, last)
+                        if (last) return@using text
+                        shows(text)
+                    }
+                    @Suppress("UNREACHABLE_CODE") ""
+                }
+                end(text); return false
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                Log.add("dictation: here: ${e.brief}")
+                if (++failures < 2) continue
+            }
+            failures = 0
+            if (!asked(null)) return false
+        }
+    }
+
     // The computer
 
     @Serializable private data class Heard(val text: String = "", val have: Int = 0, val final: Boolean = false)
 
-    /** One request at a time, each with all that was said since the last: on a slow connection they're fewer and longer. What's there is what the answer says. */
-    private suspend fun talk() {
+    /** True: this phone is to go on with it. One request at a time, each with all that was said since the last: on a slow connection they're fewer and longer. What's there is what the answer says. */
+    private suspend fun talk(): Boolean {
         val speech = world.speech; val model = speech.model; val languages = speech.languages(model).joinToString("-"); val id = session
         var handed = 0; var failures = 0; var lost: Long? = null; var warm = true
+        told = true
         while (true) {
-            while (!warm && !(phase == Phase.Finishing && allIn) && sound.size - handed < STEP) delay(TICK)
+            while (!warm && !done && sound.size - handed < STEP) delay(TICK)
             warm = false
-            val to = minOf(sound.size, handed + BITE); val last = phase == Phase.Finishing && allIn && to == sound.size
+            val to = minOf(sound.size, handed + BITE); val last = done && to == sound.size
             val why: String? = try {
                 val piece = sound.part(handed, to)
                 val body = withContext(world.work) { buildJsonObject { put("model", model); put("language", languages); put("offset", handed); put("audio", piece.base64()); put("final", last) } }
                 val r = store.call("POST", "/api/hearing/$id", body, 40_000).read(Heard.serializer()) ?: throw RelayError.Protocol("no text")
-                lost = null; waiting = false; preparing = false; answered = true
-                if (r.final) return end(r.text)
+                lost = null; waiting = false
+                if (r.final) { end(r.text); return false }
                 failures = if (r.have > handed || piece.isEmpty()) 0 else failures + 1
                 handed = minOf(r.have, sound.size)
-                // Heard again from the start, it's shorter than what's shown until it has caught up
-                if (r.text.length >= heard.length && r.text != heard) { heard = r.text; field.typed() }
+                shows(r.text)
                 if (failures <= 3) continue
                 null
             } catch (e: ServerError) {
@@ -204,19 +257,14 @@ class Dictation(private val world: World, private val store: Store, private val 
                 e.shown
             } catch (e: RelayError) {
                 val since = lost ?: world.clock(); lost = since
+                if (speech.spare && world.clock() - since >= 2_000) { waiting = false; return true }
                 waiting = true
                 if (e.passes && !(phase == Phase.Finishing && world.clock() - since > 12_000)) { delay(1_000); warm = sound.size == 0; continue }
                 e.shown
             }
-            // The person is asked, and the sound stays
-            waiting = false; lost = null; failures = 0
-            Log.add("dictation: stuck")
-            if (phase != Phase.Finishing) { phase = Phase.Finishing; cut = false; level = 0f; close() }
-            val answer = CompletableDeferred<Boolean>()
-            word = answer; stuckWhy = why; stuck = true
-            val again = answer.await()
-            stuck = false; stuckWhy = null
-            if (!again) return end(heard)
+            if (speech.spare) { waiting = false; return true }
+            lost = null; failures = 0
+            if (!asked(why)) return false
         }
     }
     /** After it failed: all of it once more, or what was understood until then. */
@@ -230,6 +278,8 @@ class Dictation(private val world: World, private val store: Store, private val 
         /** What goes at least, 0.15 s of it, and at most. */
         private const val STEP = 4_800
         private const val BITE = 10 * BYTES
+        /** Here, after the time the model took to load: the words don't come all at once. */
+        private const val MOUTHFUL = 2 * BYTES
         /** How long somebody else may have the microphone: nobody expects to be recorded again after a long call. And how long it's tried when nobody has it. */
         private const val PATIENCE = 120_000L
         private const val EFFORT = 10_000L
