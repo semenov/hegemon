@@ -59,7 +59,7 @@ END""", what = "Завести задачу" },
 # ---- the game: its tasks ----
 
 [[play]] # the answer to the question, in the same session
-when = 'answer to what you asked here.*Захваченный квартал\s*$'
+when = 'answer to what you asked here.*Квартал\s*$'
 steps = [
   { say = "Берём захваченный квартал. Он и в игре такой: загорается и вырастает." },
   { cmd = "cp design/block.png icon.png && git add -A && git commit -qm 'The icon: a captured block' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
@@ -126,12 +126,12 @@ steps = [
 happened: Нарисовал три значка для «Захвати город». Все три хорошо видны на домашнем экране.
 need: decide Выбрать один.
 then: Поставлю его на приложение.
-advice: Захваченный квартал: сразу видно, в чём суть игры.
+advice: Квартал: сразу видно, в чём суть игры.
 question: Какой значок берём для «Захвати город»?
 
-- → Башни под луной ![](design/towers.png)
+- → Башни ![](design/towers.png)
 - → Комета ![](design/comet.png)
-- → Захваченный квартал ![](design/block.png)
+- → Квартал ![](design/block.png)
 END""", what = "Спросить о значке" },
   { say = "Жду ответа." },
 ]

@@ -56,7 +56,7 @@ export const Big: React.FC<{text: string; tone: string; size: number; center?: b
   );
 };
 
-/** The film's own cut: the moon flies across and its two tracks close the picture, then open it. `at` 0..1; the middle is closed. */
+/** The film's own cut: the moon flies across and its two tracks close the picture, then open it. `at` 0..1; closed only for a moment in the middle, where the scenes change. */
 export const Wipe: React.FC<{at: number}> = ({at}) => {
   if (at <= 0 || at >= 1) return null;
   const wide = 470, long = 3400, bars = [-1, 0, 1, 2]; // four bands side by side fill the frame, one after another
@@ -64,7 +64,7 @@ export const Wipe: React.FC<{at: number}> = ({at}) => {
     <svg width={1920} height={1080} style={{position: 'absolute', overflow: 'visible'}}>
       <g transform="translate(960 540) rotate(-45)">
         {bars.map((b, i) => {
-          const late = Math.abs(b - 0.5) * 0.07, head = interpolate(at, [late, 0.42 + late], [-long / 2, long / 2], {...clamp, easing: inout}), tail = interpolate(at, [0.5 + late, 0.9 + late], [-long / 2, long / 2], {...clamp, easing: inout});
+          const late = Math.abs(b - 0.5) * 0.07, head = interpolate(at, [late, 0.6 + late], [-long / 2, long / 2], {...clamp, easing: inout}), tail = interpolate(at, [0.3 + late, 0.9 + late], [-long / 2, long / 2], {...clamp, easing: inout});
           return <rect key={i} x={tail} y={(b - 1) * wide} width={Math.max(0, head - tail)} height={wide + 2} fill={i % 2 ? C.mint : C.deep} />;
         })}
         <circle cx={interpolate(at, [0.02, 0.5], [-long / 2 - 200, long / 2 + 400], {...clamp, easing: inout})} cy={0} r={250} fill={C.cream} />

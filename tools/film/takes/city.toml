@@ -28,7 +28,7 @@ step = [
   { wait = "Какой значок берём", for = 120, mark = "question", sleep = 1.5 },
   { tap = "Какой значок берём", mark = "asked", sleep = 2 },
   { tap = "task.toQuestion", maybe = true, for = 4, sleep = 1.5 },
-  { tap = "reply.Захваченный квартал", mark = "reply", sleep = 3 },
+  { tap = "reply.Квартал", mark = "reply", sleep = 3 },
   { mark = "answer", sleep = 1 },
   { tap = "today.feed", mark = "feed", sleep = 3 },
   { swipe = "up", by = 0.3, sleep = 2.5 },
