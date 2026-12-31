@@ -63,6 +63,7 @@
 - `docs/android.md`: the app for Android, begun (`android/`): how to build and check it (`tools/android.sh`), what there is, the connection, the main screen and the settings (with the pages and their navigation), reading a chat (and the demo with recorded messages), tasks and the inbox, why Kotlin and Compose,
   the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
 - `docs/android-attach.md`: what goes with a message on Android: pictures, files, secrets, the model in the composer, "Share" from other apps; what is kept on disk of it and what never, how to try it.
+- `docs/android-chat.md`: what a chat on Android has got after the rest: search in it, quotes, taking a message back, going on after a limit, deleted chats, another agent and signing in, a place on a site; `tools/android-chat.py`.
 - `docs/android-files.md`: a project's files, what a task changed and undoing it, sites on Android: the proxy of its web view, files for other apps; `tools/android-more.py`, which tries all of it.
 - `docs/android-usage.md`: usage, limits, the tasks' pace, the history's charts and statistics on Android.
 - `docs/android-consent.md`: the card before the first words to an agent on Android: what asks, "Share", trying it.

@@ -112,9 +112,9 @@ The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames o
 - At a font of 200% on 320 dp: buttons side by side break words in the middle, a row pushes its last icon out. Buttons go into `Grid`, which puts them under each other; a text beside an icon has a `weight(1f, false)`.
 - A manifest given to a source set by `srcFile` replaces its own: the debug one has the demo's line in itself.
 
-**Not there yet**: when a chat goes on by itself after a limit (a turn's `goes_on`) and "Don't go on" (`/dontgoon`; the iPhone's `LimitWait`); it shows only when the limit resets.
-
 **Checked** on Android 16 and 10, both languages, turned in the middle of an answer, 200% on 320 dp. **Not yet**: TalkBack, a picture from the web, a real phone.
+
+Search, quotes, taking a message back, a chat that goes on after a limit, signing an agent in: `docs/android-chat.md`.
 
 **Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models. A short chat is pushed up by a card nobody waited for.
 
@@ -137,7 +137,7 @@ Step 4, its first part (hgm-caftcf, Dec 31): the composer, sending, the queue, S
 
 **Checked** on Android 16: all of it, turned, 200% on a narrow phone, the app ended with a draft, with a message that wasn't sent and in the middle of sending; on Android 10 a project's first message with the keyboard. **Not yet**: a real phone, other makers' keyboards (the emulator has Google's), TalkBack.
 
-**Not there yet**: the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
+**Not there yet**: the list of slash commands; task numbers in violet in the field; the chat's panel and the ring of the limits; stopping what runs in the background; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
 
 ## Tasks and the inbox
 
@@ -162,8 +162,7 @@ The rest of step 5 (hgm-cdxwxf, Dec 31). The words, the order of a page's parts 
   All passed on Android 16 (Dec 31), looked at with the largest font and on its side too. Not tried: a real phone, TalkBack, Android 10.
   With the keyboard open the first back only puts it away, the second leaves the page: a script has to press twice.
 
-**Not there yet**, each says so or isn't shown: who does it, another agent after
-a limit; signing an agent in; the talk of a task from before rooms.
+**Not there yet**: the talk of a task from before rooms.
 
 ## The main screen and the settings
 

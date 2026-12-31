@@ -23,7 +23,7 @@ What each page shows and why is the iPhone's: `docs/files.md`, `docs/task-store.
 - "Back" goes back in the page first, then closes it. A file that a page gives to download says that it's for the browser on the computer.
 - **Links** in answers, reports and comments: `views/PaperPage.kt` (`rememberTaps`) for all pages: a site or a page opens as one, something to read is read here, the rest goes to another app.
 
-Not there: "Show a place" on a site and writing about lines of a file (hgm-4uzh44).
+"Show a place" on a site and writing about lines of a file: `docs/android-chat.md`.
 
 ## Trying it
 
