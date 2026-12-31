@@ -66,8 +66,8 @@ struct PairView: View {
                     command
                     step(2, mac ? tr("Type the digits it shows", "Введите цифры, которые она покажет") : tr("Connect this device", "Подключите это устройство"),
                          mac ? tr("Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `~/.local/bin/hegemon pair`.")
-                         : tr("By the code or its digits. Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.",
-                              "По коду или по цифрам под ним. Hegemon там уже стоит? Новые даёт `~/.local/bin/hegemon pair`."))
+                         : tr("Point the camera at the code, or type the digits under it.",
+                              "Наведите камеру на код или введите цифры под ним."))
                         .padding(.top, 10)
                 }
                 if UIDevice.current.userInterfaceIdiom == .phone { Spacer(minLength: 8) } // on the phone the buttons are below, by the thumb
@@ -121,6 +121,10 @@ struct PairView: View {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("pair.error")
+                }
+                if again == nil, !mac { // not in the way of the first time
+                    Text(LocalizedStringKey(tr("Hegemon is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Hegemon на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`.")))
+                        .font(.ui(13.5)).foregroundStyle(Theme.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 if again == nil, !adding { // elsewhere there are the settings
                     Button { Haptics.tap(); typing = false; report = true } label: {

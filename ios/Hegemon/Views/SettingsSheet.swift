@@ -139,8 +139,8 @@ struct SettingsSheet: View {
                         Text(ServerText.show(why) + "." + (on == model ? "" : tr(" New chats start on ", " Новые чаты пока начинаются на ") + (Engine(on) == engine ? Models.label((on, nil), list: store.models) : Engine(on).name) + "."))
                             .foregroundStyle(Theme.attention)
                     }
-                    Text(tr("Every new project starts with it, also one made from another chat. Each chat's own is by its message box, and its tasks go on that one.",
-                            "С ней начинается каждый новый проект, и созданный из другого чата тоже. У каждого чата своя, рядом с полем ввода, на ней идут и его задачи."))
+                    Text(tr("New projects start with it. In a chat already begun, change it beside the message box.",
+                            "С ней начинаются новые проекты. В начатом чате она меняется рядом с полем ввода."))
                     if engine == .antigravity { Text(Engine.googleKeeps) }
                 }
                 .font(.ui(13)).foregroundStyle(Theme.muted)

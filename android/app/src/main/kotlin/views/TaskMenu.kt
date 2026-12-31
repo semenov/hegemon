@@ -103,8 +103,8 @@ import kotlinx.serialization.json.add
             if (ways(t, all, store.auto(chat)).isNotEmpty()) Choice(Glyph.Gear, tr("How to do it", "Как выполнять")) { asks = "ways" }
         }
         if (t.running && t.room != null) t.together(all).let { n -> Choice(Glyph.Stop, if (n > 1) tr("Stop all $n", "Остановить все $n") else tr("Stop", "Остановить")) { leave { store.stopTask(t.room) } } }
-        t.key?.let { Choice(Glyph.Copy, tr("Copy number", "Скопировать номер")) { leave { context.copy(it) } } }
-        if (onPage && t.text.isNotEmpty()) Choice(Glyph.Doc, tr("Copy text", "Скопировать текст")) { leave { context.copy(t.text) } }
+        t.key?.let { Choice(Glyph.Copy, tr("Copy number", "Копировать номер")) { leave { context.copy(it) } } }
+        if (onPage && t.text.isNotEmpty()) Choice(Glyph.Doc, tr("Copy text", "Копировать текст")) { leave { context.copy(t.text) } }
         if (undo != null && t.canUndo && store.server?.can("undo") == true) Choice(if (t.isUndone) Glyph.Forth else Glyph.Back, undoName(t.isUndone)) { leave(undo) }
         if (here && t.canCancel) Choice(Glyph.Cross, tr("Cancel the task", "Отменить задачу")) { asks = "cancel" }
         if (!t.running && (here || t.done != null)) Choice(Glyph.Trash, tr("Delete", "Удалить"), Theme.red) { asks = "delete" }

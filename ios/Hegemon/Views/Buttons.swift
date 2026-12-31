@@ -5,9 +5,9 @@ struct AmberButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.ui(16, .semibold))
-            .foregroundStyle(Theme.ground)
+            .foregroundStyle(enabled ? Theme.ground : Theme.muted) // dark on a dimmed gradient couldn't be read
             .padding(.vertical, 12)
-            .background(Theme.aurora.opacity(enabled ? 1 : 0.35), in: .rect(cornerRadius: 12, style: .continuous))
+            .background(enabled ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: .rect(cornerRadius: 12, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }

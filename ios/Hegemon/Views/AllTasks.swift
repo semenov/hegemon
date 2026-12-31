@@ -141,7 +141,7 @@ struct AllTasksView: View {
                     }
                 }
                 section(Todo.Stage.reviewName, .review, of(.review))
-                if !done.isEmpty {
+                if !done.isEmpty || store.taskDays != nil { // with nothing done today too: the way to the history
                     // By the minute: left open over 5:00, the day starts anew here as in the main screen's count.
                     TimelineView(.everyMinute) { ctx in
                         let today = done.filter { $0.today(at: ctx.date) }

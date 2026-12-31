@@ -183,7 +183,7 @@ extension ExampleComputer {
         c.items = [
             user("h-1", 40, tr("The maps work on my phone. Send it to GitHub.", "Карты на моём телефоне работают. Отправь на GitHub.")),
             tool("h-2", 39, "Bash", ["command": "swift test", "description": tr("Run the tests", "Запустить тесты")], "Test Suite 'All tests' passed.\n\tExecuted 31 tests, with 0 failures"),
-            text("h-3", 38, tr("All 31 tests pass. Three commits go to the public repository, so I ask first.", "Все 31 тест проходят. В открытый репозиторий уйдут три коммита, поэтому сначала спрошу.")),
+            text("h-3", 38, tr("All 31 tests pass. Three commits go to the public repository, so I ask first.", "Тесты проходят, все 31. В открытый репозиторий уйдут три коммита, поэтому сначала спрошу.")),
             ["id": "h-4", "kind": "ask", "state": "pending", "tool": "Bash", "tool_id": "h-4", "request_id": "h-4", "ts": Self.time(26), "at": Self.ms(26),
              "input": ["command": command, "description": tr("Send three commits to GitHub", "Отправить три коммита на GitHub")],
              "brief": ["happened": tr("The offline maps are ready, 31 tests pass.", "Карты без интернета готовы, 31 тест проходит."), "need": tr("Allow sending three commits to the public repository.", "Разрешить отправку трёх коммитов в открытый репозиторий.")],

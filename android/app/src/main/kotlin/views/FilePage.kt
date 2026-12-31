@@ -136,7 +136,7 @@ import kotlinx.coroutines.withContext
     }
     if (menu) Panel({ menu = false }) { leave ->
         if (SiteLink.isPage(r.path) && !r.was && store.server?.can("sites") == true) Choice(Glyph.Globe, tr("Open as a page", "Открыть как страницу")) { leave { go(Route.Site(project = r.project, src = r.path)) } }
-        if (part?.kind == "text" && f.text.isNotEmpty()) Choice(Glyph.Copy, tr("Copy the text", "Скопировать текст")) { leave { if (f.next == null) context.copy(f.text) else fetch { context.copy(it.readText()) } } }
+        if (part?.kind == "text" && f.text.isNotEmpty()) Choice(Glyph.Copy, tr("Copy the text", "Копировать текст")) { leave { if (f.next == null) context.copy(f.text) else fetch { context.copy(it.readText()) } } }
         Choice(Glyph.Copy, tr("Copy the path", "Скопировать путь")) { leave { context.copy(r.path) } }
         if (part?.kind != null && part.kind != "secret") {
             Choice(Glyph.Open, tr("Open in another app", "Открыть в другом приложении")) { leave { fetch { context.hand(it, share = false) } } }

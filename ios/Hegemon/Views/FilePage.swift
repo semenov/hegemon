@@ -147,7 +147,7 @@ struct FilePage: View {
     private var menu: some View {
         Menu {
             if file.part?.kind == "text", !file.text.isEmpty {
-                Button(tr("Copy the text", "Скопировать текст"), systemImage: "doc.on.doc") {
+                Button(tr("Copy the text", "Копировать текст"), systemImage: "doc.on.doc") {
                     if file.next == nil { UIPasteboard.general.string = file.text; Haptics.tap() } else {
                         fetch { url in UIPasteboard.general.string = try String(contentsOf: url, encoding: .utf8); Haptics.tap() }
                     }

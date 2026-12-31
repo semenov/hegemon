@@ -85,7 +85,7 @@ import java.io.IOException
         }
         Text(name, style = ui(14.5, FontWeight.Medium))
         start?.why?.let { why -> Text(ServerText.show(why) + "." + if (start.model == model) "" else tr(" New chats start on ", " Новые чаты пока начинаются на ") + (if (Engine.running(start.model) == engine) models.label(start.model) else Engine.running(start.model).title) + ".", style = ui(13, color = Theme.attention).airy()) }
-        Text(tr("Every new project starts with it, also one made from another chat. Each chat's own is by its message box, and its tasks go on that one.", "С ней начинается каждый новый проект, и созданный из другого чата тоже. У каждого чата своя, рядом с полем ввода, на ней идут и его задачи."), style = quiet(13))
+        Text(tr("New projects start with it. In a chat already begun, change it beside the message box.", "С ней начинаются новые проекты. В начатом чате она меняется рядом с полем ввода."), style = quiet(13))
         if (engine == Engine.Antigravity) Text(Engine.googleKeeps, style = quiet(13))
     }
     if (choosing) ModelPanel(store, pick, false, { null }, { choosing = false }) { store.setStart(it) }

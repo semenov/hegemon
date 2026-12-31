@@ -157,12 +157,14 @@ extension AppStore {
 
 // MARK: The panel over the list
 
-/// A card's title that is a button: a tile with an icon, the title, how things are, an arrow in a circle. The same over both cards on the
-/// main screen, the usage and the tasks (the user, Dec 31: "they're too small", "important elements": the ways there were a word of 13 points).
+/// A card's title that is a button: a tile with an icon, the title, how things are, an arrow in a circle. The same over the cards on the
+/// main screen, the inbox, the usage and the tasks (the user, Dec 31: "they're too small", "important elements": the ways there were a word of 13 points).
 struct HomeHead: View {
     let icon: String
     let title: String
     let tint: Color
+    /// How many wait, beside the title.
+    var count: Int?
     var note = ""
     var noteColor = Theme.muted
     private let k = ChatRow.k
@@ -175,6 +177,11 @@ struct HomeHead: View {
                 .frame(width: 30 * k * grown, height: 30 * k * grown)
                 .background(tint.opacity(0.15), in: .rect(cornerRadius: 9, style: .continuous))
             Text(title).font(.ui(17 * k, .semibold)).foregroundStyle(Theme.text).fixedSize()
+            if let count {
+                Text("\(count)").font(.ui(14 * k, .bold).monospacedDigit()).foregroundStyle(Theme.ground)
+                    .padding(.horizontal, 7).frame(minWidth: 22, minHeight: 21).background(tint, in: Capsule())
+                    .contentTransition(.numericText())
+            }
             Spacer(minLength: 6)
             Text(note).font(.ui(13.5 * k, .medium)).foregroundStyle(noteColor).lineLimit(1).minimumScaleFactor(0.6)
             Image(systemName: "chevron.right").font(.ui(11.5 * k, .bold)).foregroundStyle(Theme.text)
@@ -453,7 +460,7 @@ struct AgentRing: View {
                         .opacity((p.used ?? 0) > 0 ? 1 : 0)
                 }
             }
-            Text(inside).font(.ui(size * (two ? 0.25 : 0.29), .semibold).monospacedDigit()).foregroundStyle(gauge.color)
+            Text(inside).font(.ui(size * (two ? 0.23 : 0.27), .semibold).monospacedDigit()).foregroundStyle(gauge.color)
                 .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
                 .dynamicTypeSize(.large) // by the ring's size, which grows itself
                 .padding(.horizontal, line * (two ? 2 : 1) + 1)
@@ -464,7 +471,7 @@ struct AgentRing: View {
 
     private var inside: String {
         if gauge.metered { return "API" }
-        return gauge.worst?.used.map { "\(Int(($0 * 100).rounded()))" } ?? "—"
+        return gauge.worst?.used.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"
     }
 }
 

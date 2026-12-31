@@ -895,7 +895,7 @@ struct ChatListView: View {
     /// the button, no panel). One with a name of the user's comes from search.
     /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-        NewButton(few: store.fewProjects, topics: store.onTopics) { new() }
+        NewButton(topics: store.onTopics) { new() }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
     }
 
@@ -968,7 +968,7 @@ struct ListBar: View {
                 }
             } }
             ZStack {
-                NewButton(few: few, topics: topics, action: new)
+                NewButton(topics: topics, action: new)
                     .scaleEffect(searching ? 0.6 : 1)
                     .opacity(searching ? 0 : 1)
                     .allowsHitTesting(!searching)
@@ -1041,8 +1041,6 @@ struct ListBar: View {
 
 /// The New button: a gradient capsule that starts a project.
 struct NewButton: View {
-    /// With one project or none it says what is new: beside a list of many it's plain.
-    var few = false
     var topics = false
     /// The screen of all tasks'.
     var task = false
@@ -1055,7 +1053,7 @@ struct NewButton: View {
             Haptics.tap()
             action()
         } label: {
-            Label(task ? tr("New task", "Новая задача") : topics ? tr("New topic", "Новая тема") : few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
+            Label(task ? tr("New task", "Новая задача") : topics ? tr("New topic", "Новая тема") : tr("New project", "Новый проект"), systemImage: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.ground)
                 .padding(.horizontal, 22)
@@ -1356,8 +1354,13 @@ struct ChatRow: View {
 
     private var notSent: Bool { Outbox.shared.failed(in: chat.id) }
 
+    /// What it waits for, in its own words: the pink and the dot say that it waits.
+    private var asked: String? {
+        store.inbox?.open.first { $0.chat == chat.id && $0.waits && !store.closedHere.contains($0.id) }.map { MD.plain($0.asks) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     private var subtitle: String {
-        if chat.waiting == true { return tr("Waiting for your answer", "Ждёт вашего ответа") }
+        if chat.waiting == true { return asked ?? tr("Waiting for your answer", "Ждёт вашего ответа") }
         if notSent { return tr("Your message wasn't sent", "Ваше сообщение не отправлено") }
         if busy, let a = chat.words { return a }
         if busy { return chat.status == "thinking" ? tr("Thinking…", "Думает…") : tr("Working…", "Работает…") }
@@ -1605,7 +1608,7 @@ struct DraftChatView: View {
                     Text(ChatMeta.planningOf).font(.ui(16, .medium)).foregroundStyle(Theme.violet)
                 }
             }
-            Text(isFresh ? tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
+            Text(isFresh ? tr("Write what you want to build, research or try. The project gets its folder and its name from your first message.", "Напишите, что хотите сделать, исследовать или попробовать. Папку и название проект получит по первому сообщению.")
                  : isTopic ? aside.map { tr("\(agent) gets this message and what was said around it. The chat of \($0.from) goes on and hears nothing of this.", "\(agent) получит это сообщение и то, что было вокруг. Чат «\($0.from)» продолжит своё и ничего об этом не узнает.") } ?? TopicRows.about
                  : isPlanning ? tr("Ask what's going on and what waits for you, give work to any project or to several at once, talk over an idea. \(agent) here sees the tasks of all projects, hands work out and sees it through.", "Спросите, что сейчас идёт и что ждёт вас, дайте дело любому проекту или сразу нескольким, обсудите идею. \(agent) здесь видит задачи всех проектов, раздаёт работу и доводит её до конца.")
                  : create ? tr("A new folder in your projects. Tell \(agent) what to build in it.", "Новая папка среди ваших проектов. Скажите \(agent), что в ней сделать.")

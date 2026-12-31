@@ -358,7 +358,7 @@ typealias Fields = [String: Any]
         let id = p.count > 2 ? p[2] : "", last = p.count > 3 ? p[3] : ""
         switch (method, p.count > 1 ? p[1] : "") {
         case (_, "version"):
-            return ["api": 16, "app_api": AppVersion.api, "name": Example.name, "waiting": inbox().count, "unread": 0, "working": 1,
+            return ["api": 16, "version": AppVersion.number, "app_api": AppVersion.api, "name": Example.name, "waiting": inbox().count, "unread": 0, "working": 1,
                     "can": ["repeat", "agent_setup", "task_talk", "cancel", "topics", "files", "naming", "task_changes", "usage", "undo", "worked_out"]] as Fields
         case ("GET", "projects") where p.count == 2: return projects
         case (_, "schedules"): return try schedule(method, id, b)

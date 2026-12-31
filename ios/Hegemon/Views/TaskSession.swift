@@ -353,7 +353,7 @@ struct TaskSessionView: View {
                 Button(todo.map(chat.stopTitle) ?? "", systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
-                Button(tr("Copy number", "Скопировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy number", "Копировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
             }
         } label: {
             Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.text)

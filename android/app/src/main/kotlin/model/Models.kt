@@ -53,7 +53,7 @@ class Models(sent: List<ModelInfo>?) {
         if (!id.isNullOrEmpty()) return named.firstOrNull { it.resolvedModel == id || it.holds("ag:$id") }?.displayName ?: if (raw) id else parse(id)
         if (chosen.isEmpty() || chosen == "default") {
             val now = all.firstOrNull { it.value == "default" }?.resolvedModel?.ifEmpty { null }
-            return named.firstOrNull { now != null && it.resolvedModel == now }?.displayName ?: tr("Default", "По умолчанию")
+            return named.firstOrNull { now != null && it.resolvedModel == now }?.displayName ?: of("")?.note?.ifEmpty { null } ?: tr("Default", "По умолчанию")
         }
         return of(chosen)?.displayName ?: if (raw) chosen.drop(3) else if (chosen.startsWith("claude-")) parse(chosen) else chosen.replaceFirstChar { it.uppercase() }
     }

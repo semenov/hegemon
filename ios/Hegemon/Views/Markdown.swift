@@ -798,7 +798,7 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
         if let key = TaskKey.of(url) {
             return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
                 UIAction(title: tr("Open the task", "Открыть задачу"), image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
-                UIAction(title: tr("Copy \(key)", "Скопировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
+                UIAction(title: tr("Copy \(key)", "Копировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
             ]))
         }
         if let project = ProjectLink.of(url) {

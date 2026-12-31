@@ -1206,6 +1206,7 @@ enum Models {
         if chosen.isEmpty || chosen == "default" {
             if let d = list.first(where: { $0.value == "default" }),
                let m = named.first(where: { $0.resolvedModel == d.resolvedModel }) { return m.displayName }
+            if let now = list.of("")?.note, !now.isEmpty { return now } // the list names no other such: what the default is
             return tr("Default", "По умолчанию")
         }
         if let m = list.of(chosen) { return m.displayName }

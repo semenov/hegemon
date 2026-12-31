@@ -324,13 +324,18 @@ struct DoneStats: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A model comes by its id: "claude-opus-5-6" is "Opus 5.6" everywhere else.
+    private func named(_ r: TaskStats.Row, _ id: String) -> String {
+        id == "model" && (r.name.hasPrefix("claude-") || Engine(r.name) != .claude) ? Models.label((r.name, nil), list: store.models) : r.name
+    }
+
     private func rows(_ title: String, _ all: [TaskStats.Row], _ id: String, _ color: Color, _ more: String? = nil) -> some View {
         let most = Double(all.first?.n ?? 1), shown = allProjects || all.count <= 7 ? all : Array(all.prefix(6))
         return card(title, id, tr("done · usual work", "сделано · обычно работы")) {
             VStack(spacing: 8) {
                 ForEach(shown) { r in
                     HStack(spacing: 8) {
-                        Text(r.name).foregroundStyle(color).truncationMode(.middle).minimumScaleFactor(0.75)
+                        Text(named(r, id)).foregroundStyle(color).truncationMode(.middle).minimumScaleFactor(0.75)
                             .frame(width: width == .regular ? 220 : 128, alignment: .leading)
                         GeometryReader { g in
                             RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.45))
@@ -343,7 +348,7 @@ struct DoneStats: View {
                     }
                     .font(.ui(14.5)).lineLimit(1)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(r.name): \(r.n)" + (r.work > 0 ? ", " + TaskSpan.short(r.work) : ""))
+                    .accessibilityLabel("\(named(r, id)): \(r.n)" + (r.work > 0 ? ", " + TaskSpan.short(r.work) : ""))
                     .accessibilityIdentifier("stats.\(id)")
                 }
             }

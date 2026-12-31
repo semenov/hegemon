@@ -208,7 +208,7 @@ fun Context.web(url: String) {
                 Text(when {
                     what == Route.GeneralDraft -> tr("Ask what's going on and what waits for you, give work to any project or to several at once, talk over an idea. $agent here sees the tasks of all projects, hands work out and sees it through.", "Спросите, что сейчас идёт и что ждёт вас, дайте дело любому проекту или сразу нескольким, обсудите идею. $agent здесь видит задачи всех проектов, раздаёт работу и доводит её до конца.")
                     what == Route.NewTopic -> tr("A question, an idea to think through, something small to get done, apart from your projects.", "Вопрос, мысль, которую надо обдумать, мелкое дело: отдельно от проектов.")
-                    project.isEmpty() -> tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
+                    project.isEmpty() -> tr("Write what you want to build, research or try. The project gets its folder and its name from your first message.", "Напишите, что хотите сделать, исследовать или попробовать. Папку и название проект получит по первому сообщению.")
                     (what as? Route.Draft)?.create == true -> tr("A new folder in your projects. Tell $agent what to build in it.", "Новая папка среди ваших проектов. Скажите $agent, что в ней сделать.")
                     else -> info?.about?.ifEmpty { null } ?: tr("What should $agent do here?", "Что здесь сделать $agent?")
                 }, style = quiet(16))

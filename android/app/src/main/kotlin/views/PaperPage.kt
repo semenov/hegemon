@@ -73,7 +73,7 @@ private fun Store.openLinked(chat: String, task: String?, room: String?, item: S
         } }
     }
     if (menu) Panel({ menu = false }) { leave ->
-        text?.takeIf { it != "\u0000" }?.let { t -> Choice(Glyph.Copy, tr("Copy the text", "Скопировать текст")) { leave { context.copy(t) } } }
+        text?.takeIf { it != "\u0000" }?.let { t -> Choice(Glyph.Copy, tr("Copy the text", "Копировать текст")) { leave { context.copy(t) } } }
         Choice(Glyph.Open, tr("Open in another app", "Открыть в другом приложении")) { leave { context.hand(file, share = false) } }
         Choice(Glyph.Share, tr("Share", "Поделиться")) { leave { context.hand(file, share = true) } }
     }

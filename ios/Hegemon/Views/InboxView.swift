@@ -161,19 +161,9 @@ struct InboxBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { Haptics.tap(); all() } label: {
-                HStack(spacing: 7) {
-                    Text(tr("Inbox", "Входящие")).font(.ui(17 * ChatRow.k, .semibold)).foregroundStyle(Theme.text)
-                    Text("\(rows.count)").font(.ui(14 * ChatRow.k, .bold).monospacedDigit()).foregroundStyle(Theme.ground)
-                        .padding(.horizontal, 7).frame(minWidth: 22, minHeight: 21).background(Theme.attention, in: Capsule())
-                        .contentTransition(.numericText())
-                    Spacer(minLength: 8)
-                    Text(tr("All", "Все")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.text)
-                    Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
-                }
-                .padding(.leading, 16).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 6)
-                .contentShape(Rectangle())
+                HomeHead(icon: "tray.full.fill", title: tr("Inbox", "Входящие"), tint: Theme.attention, count: rows.count, note: tr("All", "Все"))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPress())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tr("Inbox: \(rows.count)", "Входящие: \(rows.count)"))
             .accessibilityAddTraits(.isButton)
@@ -211,7 +201,8 @@ struct InboxBlock: View {
             Color.clear.frame(height: 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(Theme.raised)
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.inboxBlock")
     }

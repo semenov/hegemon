@@ -151,7 +151,7 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                     }
                 }
             }
-            SearchBar(query, searching, if (topics) mine.isNotEmpty() || older > 0 else !home.few, topics, home.few, Modifier.align(Alignment.BottomCenter).onSizeChanged { under = it.height },
+            SearchBar(query, searching, if (topics) mine.isNotEmpty() || older > 0 else !home.few, topics, Modifier.align(Alignment.BottomCenter).onSizeChanged { under = it.height },
                 { searching = true }, ::leaveSearch) { go(if (topics) Route.NewTopic else Route.Draft("")) }
         }
     } }
@@ -370,7 +370,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
 // Under the list
 
 /** Search and New; a tap on search widens it into the field, over the keyboard, and New gives way to a button that closes it. */
-@Composable private fun SearchBar(query: TextFieldState, searching: Boolean, find: Boolean, topics: Boolean, few: Boolean, modifier: Modifier, search: () -> Unit, close: () -> Unit, new: () -> Unit) = Bounded {
+@Composable private fun SearchBar(query: TextFieldState, searching: Boolean, find: Boolean, topics: Boolean, modifier: Modifier, search: () -> Unit, close: () -> Unit, new: () -> Unit) = Bounded {
     val prompt = if (topics) tr("Find a topic", "Найти тему") else tr("Find or name a project", "Найти или назвать проект")
     Row(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Theme.ground.copy(alpha = 0f), Theme.ground.copy(alpha = 0.95f)))).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
@@ -390,7 +390,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
             if (find) Box(round.padding(2.dp)) { IconPress(Glyph.Search, tr("Search", "Поиск"), Theme.text, 18, search) }
             Row(Modifier.clip(CircleShape).background(Theme.aurora).clickable(role = Role.Button, onClick = new).heightIn(min = 52.dp).padding(horizontal = 22.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Sign(Glyph.Plus, 16, Theme.ground)
-                Text(if (topics) tr("New topic", "Новая тема") else if (few) tr("New project", "Новый проект") else tr("New", "Новый"), style = ui(17, FontWeight.SemiBold, Theme.ground), maxLines = 1)
+                Text(if (topics) tr("New topic", "Новая тема") else tr("New project", "Новый проект"), style = ui(17, FontWeight.SemiBold, Theme.ground), maxLines = 1)
             }
         }
     }

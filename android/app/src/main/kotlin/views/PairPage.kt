@@ -91,8 +91,8 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                         tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
                     Command(installCommand, send = true)
                     Step(2, tr("Connect this device", "Подключите это устройство"),
-                        tr("By the code or its digits. Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.",
-                            "По коду или по цифрам под ним. Hegemon там уже стоит? Новые даёт `~/.local/bin/hegemon pair`."))
+                        tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним.") + "\n" +
+                            tr("Hegemon is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Hegemon на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`."))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

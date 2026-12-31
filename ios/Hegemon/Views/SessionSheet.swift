@@ -100,7 +100,7 @@ struct SessionSheet: View {
                     .accessibilityIdentifier("session.compact")
                     divider
                     row(tr("Start fresh", "Начать заново"), icon: "arrow.counterclockwise", color: Theme.red,
-                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new conversation; the history stays here", "Новый разговор; история останется здесь")) {
+                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new conversation, the history stays", "Новый разговор, история останется")) {
                         confirmReset = true
                     }
                     .disabled(chat.state.busy)
@@ -324,8 +324,8 @@ struct SessionCost: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This conversation", "Этот разговор")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                if meta.engine != .codex, meta.engine != .antigravity, !openCode { // they name no price
-                    Text("≈ " + Self.money(meta.sessionCost ?? 0))
+                if meta.engine != .codex, meta.engine != .antigravity, !openCode, let paid = meta.sessionCost, paid > 0 { // they name no price
+                    Text("≈ " + Self.money(paid))
                         .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 }
             }

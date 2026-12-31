@@ -1012,10 +1012,10 @@ private struct TaskDetails: View {
                 Button(chat.stopTitle(t), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
-                Button(tr("Copy number", "Скопировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy number", "Копировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
             }
             if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
-                Button(tr("Copy text", "Скопировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
+                Button(tr("Copy text", "Копировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
             }
             if chat.store?.undoesTasks == true, t.canUndo {
                 Divider()
