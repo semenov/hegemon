@@ -102,6 +102,16 @@ export function pairsOf(lines: Line[]): Pair[] {
   return out
 }
 
+/** The lines between two rows, of one column where one is picked. One that stayed is the line it is now, whichever side it's picked on. */
+export function linesOf(rows: (Line | Pair)[], from: number, to: number, side?: "old" | "now"): Line[] {
+  return rows.slice(from, to + 1).flatMap(x => {
+    if ("text" in x) return [x]
+    if ("all" in x) return [x.all]
+    if (x.old?.diff === "same") return x.now ? [x.now] : []
+    return [side !== "now" && x.old, side !== "old" && x.now].filter(l => !!l)
+  })
+}
+
 /** Where a line of the old text is in the new one: what's before and after the change stays itself. */
 export function movedTo(line: number, a: string[], b: string[]): number {
   const most = Math.min(a.length, b.length)

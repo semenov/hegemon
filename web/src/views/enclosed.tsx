@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { type Shown, why } from "../app.ts"
+import { isDocument } from "../model/files.ts"
 import { type QuestionPicture } from "../model/inbox.ts"
 import { type Kind, kindOf, pictureName, placeOf, sizeWords } from "../model/kinds.ts"
 import { tr } from "../model/language.ts"
@@ -177,7 +178,7 @@ function OneFile({ of, close }: { of: Extract<Shown, { file: string }>; close():
 }
 
 function TextFile({ name, text, cut, line }: { name: string; text: string; cut: boolean; line?: number }) {
-  const mark = useRef<HTMLSpanElement>(null), doc = /\.(md|markdown)$/i.test(name) && !line && text.length < 300_000
+  const mark = useRef<HTMLSpanElement>(null), doc = isDocument(name) && !line && text.length < 300_000
   useEffect(() => { mark.current?.scrollIntoView({ block: "center" }) }, [])
   const lines = line ? text.split("\n") : []
   return <div className="viewer-in text"><div className="page-in">

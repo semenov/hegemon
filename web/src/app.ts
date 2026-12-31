@@ -74,7 +74,7 @@ const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID(
 /** What went wrong, for the person. */
 export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.message) : tr("No connection", "Нет связи")
 /** How long a message waits for the connection before it's said not to be sent. */
-const PATIENCE = 10 * 60_000
+export const PATIENCE = 10 * 60_000
 
 type Said = { answers?: string; shown?: string }
 /** Opened over the page: pictures, one of them first, or a file. `path`: the request that brings it. */
@@ -370,12 +370,24 @@ export class App extends Watched {
     if (here) return go({ at: "task", chat: here.chat ?? "", task: here.id })
     try {
       const t = await this.task(key)
-      if (t?.chat) go({ at: "task", chat: t.chat, task: t.id }); else this.tell(tr("There's no such task any more", "Такой задачи уже нет"))
+      if (t?.chat) { this.keep(t); go({ at: "task", chat: t.chat, task: t.id }) } else this.tell(tr("There's no such task any more", "Такой задачи уже нет"))
     } catch (e) { this.tell(why(e)) }
   }
   async task(key: string): Promise<Todo | undefined> {
     const b = await this.link.call("GET", `/api/tasks?key=${encodeURIComponent(key)}`)
     return (Array.isArray(b) ? b : b?.tasks ?? [])[0]
+  }
+  /** Finished long ago, so in no list: those opened by their number. Nothing of them comes by itself. */
+  readonly bygone = new Map<string, Todo>()
+  private keep(t: Todo) {
+    this.bygone.set(t.id, t)
+    try { if (t.key) sessionStorage.setItem("task " + t.id, t.key) } catch { /* then it isn't found once the page loads anew */ }
+  }
+  /** Such a one, as it is now. */
+  async findBygone(id: string, key?: string) {
+    try { key ??= this.bygone.get(id)?.key ?? sessionStorage.getItem("task " + id) ?? undefined } catch { /* unknown */ }
+    const t = key ? await this.task(key).catch(() => undefined) : undefined
+    if (t?.id === id) { this.keep(t); this.changed() }
   }
   openProject(name: string) {
     const c = this.list?.of(name)

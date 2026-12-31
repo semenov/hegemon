@@ -20,7 +20,7 @@ export type Todo = {
   model?: string; /** The model was named for it. */ chosen?: boolean; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
   until?: Ms; spare?: number; cap?: number; pace?: { until?: Ms }; merge?: string; long?: BgTask[]; background?: BgTask[]; keeps?: string
   skipped?: string; failed?: boolean; signin?: string; question?: string; answer?: string; enclosed?: Attached
-  steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }
+  steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; undoing?: { at?: Ms; back?: boolean; agent?: boolean; why?: string }; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }
   parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; finished?: Ms; stands?: string
   chat?: string; project?: string; room?: string; replies?: string[]; alone?: boolean; left?: string; things?: Thing[]; thread?: TaskEvent[]
   work?: { parts?: { repo?: string; branch?: string; commits?: { hash?: string; subject?: string }[]; more?: number }[] }

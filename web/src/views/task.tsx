@@ -7,9 +7,10 @@ import { entryWaits } from "../model/inbox.ts"
 import { tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
 import {
-  attachedWords, canCancel, canStart, isMarkdown, isParked, lastStep, leftWords, placeName, questionWords, report, standsLine, statusOf, taskAttached, thingWords, type Todo, waitsForRun,
+  attachedWords, canCancel, canStart, isMarkdown, isParked, isUndone, lastStep, leftWords, placeName, questionWords, report, standsLine, statusOf, taskAttached, thingWords, type Todo, waitsForRun,
 } from "../model/tasks.ts"
 import { clock, dated, dayLabel, running } from "../model/times.ts"
+import { canUndo, undoName } from "../model/undo.ts"
 import { Replies } from "./asks.tsx"
 import { ChangesCard } from "./changes.tsx"
 import { Composer } from "./composer.tsx"
@@ -21,17 +22,18 @@ import { SaidWords } from "./quotes.tsx"
 import { Changes, stepsWords } from "./tool.tsx"
 import { useClamp } from "./rows.tsx"
 import { Meta, Runs, tint } from "./tasks.tsx"
+import { Undone, UndoPanel } from "./undo.tsx"
 import { useApp, useChat, useNow, useWatched } from "./use.ts"
 
 /** A task's page: what was asked for, how it stands, what the agent says, and all that was said and happened. As TaskPage.kt. */
 export function TaskPage({ id }: { id: string }) {
   const app = useWatched(useApp()), open = useChat()!, chat = useWatched(open.model)
-  const row = app.list?.tasks.rows.find(t => t.id === id && t.chat === chat.id), live = chat.task(id) ?? row
+  const row = app.list?.tasks.rows.find(t => t.id === id && t.chat === chat.id), live = chat.task(id) ?? row, old = live ? undefined : app.bygone.get(id)
   // One finished long ago isn't in the lists: the computer has it by its number, which its comments' answers tell too
-  const [comments, set] = useState<Comment[]>(), [missing, miss] = useState(""), [mine, say] = useState<Comment[]>([]), [sure, ask] = useState(false), [busy, begin] = useState(false)
+  const [comments, set] = useState<Comment[]>(), [missing, miss] = useState(""), [mine, say] = useState<Comment[]>([]), [sure, ask] = useState(false), [busy, begin] = useState(false), [undoing, undo] = useState(false)
   const [kept, keep] = useState(live)
   useEffect(() => { if (live) keep(live) }, [live])
-  const t = live ?? kept, stamp = t && [t.stage, t.events?.length, t.events?.at(-1)?.at, t.steps?.at(-1)?.at, t.steps?.length, t.thread?.length, !!t.talking].join()
+  const t = live ?? old ?? kept, stamp = t && [t.stage, t.events?.length, t.events?.at(-1)?.at, t.steps?.at(-1)?.at, t.steps?.length, t.thread?.length, !!t.talking].join()
   const online = app.link.state === "online"
   useEffect(() => {
     if (!online || !chat.loaded) return
@@ -39,6 +41,8 @@ export function TaskPage({ id }: { id: string }) {
     open.comments(id).then(c => { if (!over) { set(c); say(m => m.filter(x => !c.some(y => y.id === x.id || y.text === x.text && (y.at ?? 0) >= (x.at ?? 0) - 5000))) } }, e => { if (!over && !t) miss(why(e)) })
     return () => { over = true }
   }, [id, stamp, online, chat.loaded])
+  const found = () => { if (!live) app.findBygone(id, t?.key) }
+  useEffect(() => { if (online && chat.loaded && !live) found() }, [id, !live, online, chat.loaded])
   if (!t) return <div className="wait">{missing || chat.loaded && comments ? <p className="muted">{missing || tr("There's no such task any more", "Такой задачи уже нет")}</p> : <span className="spinner big" />}</div>
 
   const s = statusOf(t), here = chat.meta.project, all = [...comments ?? [], ...mine], works = s === "running" && !waitsForRun(t) && !t.background?.length
@@ -48,7 +52,7 @@ export function TaskPage({ id }: { id: string }) {
     const c: Comment = { id: "local-" + newId(), at: Date.now(), by: { kind: "user" }, kind: "say", text, state: "sending" }, pictures = enclosed.filter(e => e.is === "picture").length
     if (enclosed.length) c.with = { pictures, files: enclosed.flatMap(e => e.is === "file" ? [{ name: e.name, size: e.file.size }] : []) }
     say(m => [...m, c])
-    try { await open.say(id, text, answer, enclosed); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
+    try { await open.say(id, text, answer, enclosed); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); found(); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
   }
   return <FromTask task={id}>
     <div className="page" data-reply={s === "cancelled" ? undefined : `${chat.id} ${id}`}><div className="page-in">
@@ -71,12 +75,15 @@ export function TaskPage({ id }: { id: string }) {
         {canCancel(t) && s !== "cancelled" && s !== "done" && <Press off={busy} onClick={() => ask(true)}>{tr("Cancel the task", "Отменить задачу")}</Press>}
       </div>
       <ChangesCard t={t} chat={chat.id} />
+      {s === "done" && <Undone t={t} open={() => undo(true)} drop={async () => { if (await open.act("undotodo", { id, drop: true })) found() }} />}
+      {canUndo(t) && !isUndone(t) && !(t.undoing && !t.undoing.agent) && <div className="presses left"><Press onClick={() => undo(true)}>{undoName(false)}</Press></div>}
       <Commits t={t} />
       <hr />
       <h2>{tr("Comments", "Комментарии")}</h2>
       <Comments all={all} t={t} here={here} above={now?.id} />
       {t.talking && <div className="line"><AuthorName of={{ kind: "agent", engine: t.engine }} /><span className="muted shimmer">{tr("is writing an answer", "пишет ответ")}</span></div>}
     </div></div>
+    {undoing && <UndoPanel t={t} close={() => undo(false)} done={found} />}
     {sure && <Sure title={tr("Cancel the task?", "Отменить задачу?")} yes={tr("Cancel the task", "Отменить задачу")} no={tr("Keep it", "Не отменять")} onNo={() => ask(false)} onYes={() => { ask(false); act("canceltodo") }} />}
     {s !== "cancelled" && <Composer key={"t " + id} keep={`${chat.id} ${id}`} hint={tr("Write a comment", "Написать комментарий")} send={(w, enclosed) => speak(w, false, enclosed)} />}
   </FromTask>

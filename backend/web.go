@@ -550,7 +550,7 @@ var webCalls = map[string]bool{
 	"POST chats": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true, "POST chats :id takeback": true,
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,
 	"POST chats :id answertodo": true, "POST chats :id saytodo": true, "POST chats :id starttodo": true, "POST chats :id canceltodo": true,
-	"POST chats :id restoretodo": true, "POST chats :id auto": true,
+	"POST chats :id restoretodo": true, "POST chats :id auto": true, "GET chats :id undo": true, "POST chats :id undotodo": true,
 	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,

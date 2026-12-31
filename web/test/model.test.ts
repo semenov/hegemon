@@ -89,6 +89,8 @@ test("Markdown brings no HTML, and only real addresses are links to the web", ()
   assert.deepEqual(parse("<b>x</b>\n\n- a\n- b").map(b => b.is), ["p", "li", "li"])
   assert.equal(plain("**a** `b`"), "a b")
   assert.equal(linkOf("https://example.org/").to, "web")
+  for (const f of ["main.go:12", "main.go:12:3", "main.go:12-20", "src/main.go:12", "a.md"]) assert.equal(linkOf(f).to, "file", f)
+  for (const w of ["mailto:a@b.co", "tel:123", "x.y:z"]) assert.equal(linkOf(w).to, "web", w)
 })
 
 test("where links lead, by protocol/links.json, and none runs anything", () => {

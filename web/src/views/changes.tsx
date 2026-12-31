@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react"
 import { go, hrefOf, type Route } from "../app.ts"
 import { changesOf, OpenedChange, type TaskChanges, type TouchedPart } from "../files.ts"
+import type { Enclosed } from "../model/enclosed.ts"
 import { sizeWords, splitPath } from "../model/files.ts"
 import { many, tr } from "../model/language.ts"
 import { diffOf } from "../model/sheet.ts"
@@ -12,12 +13,13 @@ import { Icon } from "./icons.tsx"
 import { Empty, IconPress } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { useApp, useOpenChat, useWatched, useWide } from "./use.ts"
+import { WritesAbout } from "./writes.tsx"
 
 // What a task changed (docs/files.md; TaskChangesPage.kt): a row on its page, the list of files, and a file with the lines put in and taken out, on a wide window
-// before and after beside each other. Only to look at.
+// before and after beside each other. Lines of it can be written about, to the task.
 
-const filesWords = (n: number) => tr(n === 1 ? "1 file" : `${n} files`, many(n, "файл", "файла", "файлов"))
-function Counts({ add, del }: { add: number; del: number }) {
+export const filesWords = (n: number) => tr(n === 1 ? "1 file" : `${n} files`, many(n, "файл", "файла", "файлов"))
+export function Counts({ add, del }: { add: number; del: number }) {
   if (!add && !del) return null
   const words = tr(`${add} lines added, ${del} taken out`, `Добавлено строк: ${add}, убрано: ${del}`)
   return <span className="line-counts" role="img" aria-label={words} title={words}>{add > 0 && <span className="git-added">+{add}</span>}{del > 0 && <span className="git-deleted">−{del}</span>}</span>
@@ -42,7 +44,7 @@ function Card({ t, chat }: { t: Todo; chat: string }) {
 }
 
 export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
-  const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat)
+  const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat) ?? app.bygone.get(route.task)
   const c = useChanges(route.chat, route.task, commitsOf(t)), two = useWide(900), all = c.all, { n } = route, at = n === undefined ? undefined : all[n]
   const to = (n: number): Route => ({ at: "changes", chat: route.chat, task: route.task, n })
   const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(!two && n !== undefined ? { ...route, n: undefined } : { at: "task", chat: route.chat, task: route.task })} />
@@ -57,7 +59,7 @@ export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
         </>}
       </div>
     </section>}
-    {at ? <ChangePane key={[at.part.repo, at.part.branch, at.file.path].join("\n")} c={c} part={at.part} file={at.file} back={two ? null : back} place={tr(`${n! + 1} of ${all.length}`, `${n! + 1} из ${all.length}`)}
+    {at ? <ChangePane key={[at.part.repo, at.part.branch, at.file.path].join("\n")} c={c} say={t && statusOf(t) !== "cancelled" ? (text, enclosed, id) => open.say(route.task, text, false, enclosed, id) : undefined} part={at.part} file={at.file} back={two ? null : back} place={tr(`${n! + 1} of ${all.length}`, `${n! + 1} из ${all.length}`)}
       before={n! > 0 ? () => go(to(n! - 1)) : undefined} next={n! + 1 < all.length ? () => go(to(n! + 1)) : undefined} />
       : n !== undefined && !two ? <main className="pane"><header>{back}</header>{c.parts ? <Note>{tr("No such file", "Такого файла нет")}</Note> : <div className="wait"><span className="spinner big" /></div>}</main>
         : two && <main className="pane empty-pane"><Empty title={tr("Choose a file", "Выберите файл")} words={tr("It opens here.", "Он откроется здесь.")} /></main>}
@@ -78,8 +80,8 @@ function PartOf({ p, t, many: several, on, href }: { p: TouchedPart; t?: Todo; m
 }
 
 /** One file, and from it to the next: a result is looked through without going back to the list each time. */
-function ChangePane({ c, part, file, back, place, before, next }: { c: TaskChanges; part: TouchedPart; file: OpenedChange["file"]; back: React.ReactNode; place: string; before?: () => void; next?: () => void }) {
-  const app = useWatched(useApp()), columns = useWide(1200), o = useWatched(useMemo(() => new OpenedChange(c, part, file), [c, file.path, part.repo, part.branch])), online = app.link.state === "online", [folder, name] = splitPath(file.path)
+function ChangePane({ c, say, part, file, back, place, before, next }: { c: TaskChanges; /** To the task: a comment. */ say?(text: string, enclosed: Enclosed[], id: string): Promise<unknown>; part: TouchedPart; file: OpenedChange["file"]; back: React.ReactNode; place: string; before?: () => void; next?: () => void }) {
+  const app = useWatched(useApp()), columns = useWide(1200), box = `changes:${c.chat} ${c.task}`, o = useWatched(useMemo(() => new OpenedChange(c, part, file), [c, file.path, part.repo, part.branch])), online = app.link.state === "online", [folder, name] = splitPath(file.path)
   useEffect(() => { if (online) o.load() }, [o, online])
   const later = tr("Later, after other work on this file", "Позже, после чужих изменений в этом файле")
   const lines = useMemo(() => o.text ? diffOf(o.text, langOf(file.path), later) : undefined, [o.text, file.path, later]), is = o.change
@@ -91,7 +93,7 @@ function ChangePane({ c, part, file, back, place, before, next }: { c: TaskChang
       case undefined: return o.problem ? <Note>{o.problem}</Note> : <div className="wait"><span className="spinner big" /></div>
       case "text": return !lines ? <Note>{runs || tr("The file is empty", "Файл пустой")}</Note>
         // One that's only new, or only gone, has nothing to stand beside it
-        : <>{runs && <p className="runs muted small">{runs}</p>}<CodeView lines={lines} two={columns && file.state === "changed"} more={o.next ? () => { o.loadNext() } : undefined} /></>
+        : <>{runs && <p className="runs muted small">{runs}</p>}<CodeView lines={lines} two={columns && file.state === "changed"} more={o.next ? () => { o.loadNext() } : undefined} write={say && { box, path: [part.repo, file.path].filter(Boolean).join("/") }} /></>
       case "picture": return o.old === undefined ? <div className="wait"><span className="spinner big" /></div> : !o.old && !o.now ? notText : <div className="page"><div className="sides">
         {o.old && <figure>{o.now && <figcaption>{tr("Before", "Было")}</figcaption>}<img src={o.old} alt={tr("Before", "Было")} /></figure>}
         {o.now && <figure>{o.old && <figcaption>{tr("Now", "Стало")}</figcaption>}<img src={o.now} alt={tr("Now", "Стало")} /></figure>}</div></div>
@@ -105,5 +107,6 @@ function ChangePane({ c, part, file, back, place, before, next }: { c: TaskChang
     <header>{back}<div className="head-name"><h1 className="cut">{name}</h1><span className="path-line"><span className="folder"><bdi>{[part.repo, folder].filter(Boolean).join("/")}</bdi></span><span className="faint">{place}</span></span></div>
       <Counts add={file.add} del={file.del} /><StateWord of={file.state} />{step("up", tr("The file before", "Предыдущий файл"), before)}{step("down", tr("The next file", "Следующий файл"), next)}</header>
     {body()}
+    {say && <WritesAbout at={box} hint={tr("Write a comment", "Написать комментарий")} went={tr("The task has it", "Передано в задачу")} send={say} />}
   </main>
 }

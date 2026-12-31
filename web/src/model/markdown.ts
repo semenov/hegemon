@@ -195,7 +195,8 @@ export type Run = { text: string; bold?: boolean; italic?: boolean; code?: boole
 const local = /^(https?):\/\/(?:[^/@]*@)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/?#]|$)/i
 export function linkOf(src: string): Link {
   const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(src)?.[1].toLowerCase()
-  if (!scheme || scheme === "file") return { to: "file", src }
+  // "main.go:12" is a line of a file, not an address
+  if (!scheme || scheme === "file" || /^[^/:]+\.[^/:]+(?::\d+(?:-\d+)?){1,2}$/.test(src)) return { to: "file", src }
   const m = local.exec(src)
   return m ? { to: "site", url: m[1].toLowerCase() + "://localhost" + src.slice(m[0].length) } : { to: "web", url: src }
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { go } from "../app.ts"
 import { tr } from "../model/language.ts"
 import { codeIn, codeQuote, quoteOf, splitQuotes } from "../model/quote.ts"
+import { pickedLines } from "./code.tsx"
 import { Icon } from "./icons.tsx"
 import { Typed } from "./prose.tsx"
 import { useApp } from "./use.ts"
@@ -24,18 +25,22 @@ export function SaidWords({ of }: { of: string }) {
   return <div className="said">{quotes.map((q, i) => <button key={i} aria-expanded={whole} onClick={() => { if (getSelection()?.isCollapsed !== false) set(!whole) }}><Quote of={q} whole={whole} /></button>)}{words && <div className="typed"><Typed of={words} /></div>}</div>
 }
 
-type Picked = { box: string; quote: string; x: number; y: number; under: boolean }
+type Picked = { box: string; quote: string; lines?: boolean; x: number; y: number; under: boolean }
 /** What's selected, if there's a box it can be answered in: whatever holds such texts says which by `data-reply`. */
 function picked(): Picked | undefined {
   const s = getSelection()
   if (!s?.rangeCount || s.isCollapsed) return
-  const r = s.getRangeAt(0), of = (n: Node) => n instanceof Element ? n : n.parentElement, common = of(r.commonAncestorContainer), room = common?.closest<HTMLElement>("[data-reply]"), text = quoteOf(s.toString())
-  if (!room || !text || common!.closest("textarea, input")) return
-  const code = common!.closest<HTMLElement>(".code"), all = [...r.getClientRects()].filter(b => b.width > 0), see = (room.closest(".feed, .page") ?? room).getBoundingClientRect(), shown = all.filter(b => b.bottom > see.top && b.top < see.bottom)
+  const r = s.getRangeAt(0), of = (n: Node) => n instanceof Element ? n : n.parentElement, common = of(r.commonAncestorContainer), room = common?.closest<HTMLElement>("[data-reply]")
+  if (!room || common!.closest("textarea, input")) return
+  // Of a file, lines: a long one isn't gone through letter by letter
+  const lines = pickedLines(room, r), code = common!.closest<HTMLElement>(".code"), text = lines ? undefined : quoteOf(s.toString())
+  const quote = lines ? lines.quote : text && code ? codeQuote(s.toString().replace(/^\n+|\n+$/g, ""), code.dataset.lang) : text
+  if (!quote) return
+  const see = (room.closest(".feed, .page") ?? room).getBoundingClientRect(), shown = (lines ? lines.at.map(l => l.getBoundingClientRect()) : [...r.getClientRects()].filter(b => b.width > 0)).filter(b => b.bottom > see.top && b.top < see.bottom)
   if (!shown.length) return
   // A phone has its own menu above what's selected
-  const under = matchMedia("(pointer: coarse)").matches || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0]
-  return { box: room.dataset.reply!, quote: code ? codeQuote(s.toString().replace(/^\n+|\n+$/g, ""), code.dataset.lang) : text, under, x: Math.max(80, Math.min(innerWidth - 80, at.left + at.width / 2)), y: Math.min(under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
+  const under = matchMedia("(pointer: coarse)").matches || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0], x = lines ? Math.min(at.left + 190, at.left + at.width / 2) : at.left + at.width / 2
+  return { box: room.dataset.reply!, quote, lines: !!lines, under, x: Math.max(110, Math.min(innerWidth - 110, x)), y: Math.min(under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
 }
 
 /** "Reply" at what's selected. */
@@ -55,5 +60,5 @@ export function ReplyOver() {
     // Out of a place that was found: the box is the chat's
     if (app.route.at === "found") go({ at: "chat", chat: at.box })
   }
-  return <button className={"reply-over" + (at.under ? " below" : "")} style={{ left: at.x, top: at.y }} onMouseDown={e => e.preventDefault()} onClick={reply}><Icon of="into" size={15} color="var(--violet)" />{tr("Reply", "Ответить")}</button>
+  return <button className={"reply-over" + (at.under ? " below" : "")} style={{ left: at.x, top: at.y }} onMouseDown={e => e.preventDefault()} onClick={reply}><Icon of="into" size={15} color="var(--violet)" />{at.lines ? tr("Write about it", "Написать об этом") : tr("Reply", "Ответить")}</button>
 }

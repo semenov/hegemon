@@ -16,6 +16,8 @@ function To({ link, children }: { link: Link; children: ReactNode }) {
   switch (link.to) {
     case "web": case "site": {
       const href = safeHref(link.url)
+      // Of the computer with the projects, not of the one with this page
+      if (href && link.to === "site" && app.remote) return <button className="link" onClick={e => { e.stopPropagation(); app.tell(tr("This site is on the computer: it opens there or in the app.", "Этот сайт на компьютере: он открывается там или в приложении.")) }}>{children}</button>
       return href ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a> : <>{children}</>
     }
     case "task": return <button className="number inline" onClick={e => { e.stopPropagation(); app.openTask(link.key) }}>◆ {children}</button>

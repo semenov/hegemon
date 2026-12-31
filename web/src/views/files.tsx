@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
-import { go, hrefOf, type Route, why } from "../app.ts"
+import { go, hrefOf, PATIENCE, type Route, why } from "../app.ts"
 import { filesOf, OpenedFile, type ProjectFiles } from "../files.ts"
 import { countOf, type FileRow, type FileState, isDocument, type RepoState, sizeWords, splitPath, stateLetter, stateWords } from "../model/files.ts"
 import { many, tr } from "../model/language.ts"
@@ -10,8 +10,9 @@ import { Icon, type Sign } from "./icons.tsx"
 import { copied, Empty, IconPress } from "./parts.tsx"
 import { Around, Text } from "./prose.tsx"
 import { useApp, useEvery, useWatched, useWide } from "./use.ts"
+import { Fresh, WritesAbout } from "./writes.tsx"
 
-// A project's files (docs/files.md; FilesPage.kt, FilePage.kt): the branch, the tree with what git says of each, a search by name, and the file itself. Only to look at.
+// A project's files (docs/files.md; FilesPage.kt, FilePage.kt): the branch, the tree with what git says of each, a search by name, and the file itself. Only to look at, and to write about its lines.
 
 export const FilesPill = ({ project }: { project: string }) => <a className="pill" href={hrefOf({ at: "files", project })} title={tr("Files", "Файлы")}><Icon of="folder" size={15} color="var(--violet)" /><span className="pill-word">{tr("Files", "Файлы")}</span></a>
 
@@ -137,7 +138,7 @@ export const Keys = () => <div className="wait"><div className="empty"><Icon of=
 export const StateWord = ({ of }: { of: FileState }) => <span className={"badge git-" + of}>{stateWords(of)}</span>
 
 function FilePane({ files, path, was, back }: { files: ProjectFiles; path: string; was: boolean; back: boolean }) {
-  const app = useApp(), { project } = files, f = useWatched(useMemo(() => new OpenedFile(app, project, path, was), [app, project, path, was])), part = f.part, state = was ? "deleted" : files.git.states.get(path)
+  const app = useWatched(useApp()), { project } = files, chat = app.list?.of(project)?.id, box = `files:${project}`, f = useWatched(useMemo(() => new OpenedFile(app, project, path, was), [app, project, path, was])), part = f.part, state = was ? "deleted" : files.git.states.get(path)
   const [source, see] = useState(false), reads = isDocument(path) && !source, [folder, name] = splitPath(path)
   useEvery(3000, f, () => f.load())
   // A commit under the same text: its marks are others
@@ -150,7 +151,7 @@ function FilePane({ files, path, was, back }: { files: ProjectFiles; path: strin
   const body = () => {
     switch (part?.kind) {
       case undefined: return f.problem ? <Note>{f.problem}</Note> : <Wait />
-      case "text": return !f.text && !f.next ? <Note>{tr("The file is empty", "Файл пустой")}</Note> : lines ? <CodeView lines={lines} more={more} /> : <Document f={f} more={more} />
+      case "text": return !f.text && !f.next ? <Note>{tr("The file is empty", "Файл пустой")}</Note> : lines ? <CodeView lines={lines} more={more} write={chat ? { box, path } : undefined} /> : <Document f={f} more={more} />
       case "picture": return f.picture ? <div className="page picture"><img src={f.picture} alt={name} /></div> : <Note>{tr("The picture can't be shown", "Картинку не показать")}</Note>
       case "secret": return <Keys />
       default: { const end = endingOf(path), kind = end ? end.toUpperCase() : tr("a program or data", "программа или данные"), size = sizeWords(part?.size ?? 0); return <Note>{tr(`It isn't text: ${kind}, ${size}`, `Это не текст: ${kind}, ${size}`)}</Note> }
@@ -166,7 +167,9 @@ function FilePane({ files, path, was, back }: { files: ProjectFiles; path: strin
       <IconPress of={donePath ? "check" : "clip"} label={donePath ? tr("Copied", "Скопировано") : tr("Copy the path", "Скопировать путь")} onClick={() => copyPath(path)} />
     </header>
     {body()}
-    {fresh && <div className="fresh" role="status"><Icon of="again" size={14} color="var(--accent)" />{tr("The file has changed: updated", "Файл изменился: показан новый")}</div>}
+    {fresh && <Fresh of="again">{tr("The file has changed: updated", "Файл изменился: показан новый")}</Fresh>}
+    {chat && <WritesAbout at={box} hint={tr("Message to the project's chat", "Сообщение в чат проекта")} went={tr("It's in the project's chat", "Сообщение в чате проекта")}
+      send={async (text, enclosed, id) => app.link.call("POST", `/api/chats/${chat}/messages`, { text, client_id: id, ...await app.pack(enclosed) }, { timeout: PATIENCE })} />}
   </main>
 }
 

@@ -2,8 +2,10 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { hrefOf, routeOf } from "../src/app.ts"
 import { type FileEntry, GitStates, near, seenOf, treeRows } from "../src/model/files.ts"
-import { diffOf, movedTo, pairsOf, sheetOf } from "../src/model/sheet.ts"
+import { linesQuote } from "../src/model/quote.ts"
+import { diffOf, linesOf, movedTo, pairsOf, sheetOf } from "../src/model/sheet.ts"
 import { lang, langOf, spans } from "../src/model/syntax.ts"
+import { canUndo, undoFollow, undoOf, undoReason, undoWaits } from "../src/model/undo.ts"
 
 const f = (name: string): FileEntry => ({ name, size: 1 }), d = (name: string): FileEntry => ({ name, dir: true })
 
@@ -54,4 +56,37 @@ test("addresses and paths", () => {
     assert.deepEqual({ ...routeOf(hrefOf(r)) }, { ...r })
   assert.equal(near("notes/a.md", "./img/a%20b.png#x"), "notes/img/a b.png"); assert.equal(near("notes/a.md", "../x.md"), "x.md"); assert.equal(near("notes/a.md", "/top.md"), "top.md")
   assert.equal(near("notes/a.md", "#x"), "")
+})
+
+test("lines of a file to write about", () => {
+  const s = sheetOf("a\n\n`b`\nc", undefined)
+  assert.equal(linesQuote("src/A.KT", s.slice(0, 3)), "`src/A.KT:1-3`\n```kt\na\n\n`b`\n```")
+  assert.equal(linesQuote("Makefile", s.slice(3)), "`Makefile:4`\n```\nc\n```")
+  assert.equal(linesQuote("a.kt", s.slice(1, 2)), undefined); assert.equal(linesQuote("a.kt", []), undefined)
+  const long = linesQuote("a.txt", sheetOf(Array(300).fill("x").join("\n"), undefined))!.split("\n")
+  assert.equal(long[0], "`a.txt:1-300`"); assert.equal(long.length, 200 + 4); assert.equal(long.at(-2), "…")
+  assert.equal(linesQuote("a.txt", sheetOf("x".repeat(9000), undefined))!.split("\n")[2].length, 8000)
+})
+
+test("lines of a change to write about, in one column and in two", () => {
+  const s = diffOf("@@ -5,2 +5,2 @@ f\n one\n-old\n+new\n@@ -20 +20 @@ g\n two\n@@ -40 +39,0 @@\n-z\n", undefined, "Later"), p = pairsOf(s)
+  assert.equal(linesQuote("a.kt", s), "`a.kt:5-20`\n```diff\n one\n-old\n+new\n@@\n two\n@@\n-z\n```")
+  // What only stayed is code as it is
+  assert.equal(linesQuote("a.kt", s.slice(0, 2)), "`a.kt:5`\n```kt\none\n```")
+  assert.equal(linesQuote("a.kt", s.slice(2, 3)), "`a.kt:6` (taken out, by the old numbers)\n```diff\n-old\n```")
+  assert.equal(linesQuote("a.kt", s.slice(0, 1)), undefined)
+  assert.deepEqual(linesOf(p, 1, 4, "old").map(l => l.text), ["one", "old", "g", "two"]); assert.deepEqual(linesOf(p, 1, 2, "now").map(l => l.text), ["one", "new"])
+  assert.deepEqual(linesOf(p, 1, 2).map(l => l.text), ["one", "old", "new"]); assert.equal(linesOf(p, 4, 4, "old")[0].number, 20)
+  assert.deepEqual(linesOf(s, 1, 2).map(l => l.text), ["one", "old"])
+})
+
+test("undoing: which tasks, and why not", () => {
+  const t = { id: "1", stage: "done", work: { parts: [{ commits: [] }] } }
+  assert.ok(canUndo(t)); assert.ok(!canUndo({ ...t, stage: "running" })); assert.ok(!canUndo({ ...t, work: { parts: [{ repo: "a" }, { branch: "b" }] } })); assert.ok(!canUndo({ id: "1", stage: "done" }))
+  assert.ok(!canUndo({ ...t, undoing: { at: 1 } })); assert.ok(undoWaits({ ...t, undoing: { at: 1 } }))
+  for (const undoing of [{ why: "changed" }, { agent: true }]) { assert.ok(canUndo({ ...t, undoing })); assert.ok(!undoWaits({ ...t, undoing })) }
+  const v = undoOf({ why: "", files: 2, next: [1, 2, 3, 4].map(i => ({ key: "a-" + i, name: "N" + i })), clash: null })
+  assert.equal(v.why, undefined); assert.deepEqual(v.clash, []); assert.equal(v.back, false)
+  assert.equal(undoFollow(v), "Other tasks go on from this one and may need its changes: a-1, “N1”, a-2, “N2”, a-3, “N3” and 1 more.")
+  assert.match(undoReason("nothing", true), /bring back/); assert.match(undoReason("gone", false), /Not all of its commits/); assert.match(undoReason("many", false), /Nothing was touched/)
 })
