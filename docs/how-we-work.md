@@ -102,7 +102,7 @@ If the deploy's build stops at "exec format error", Docker on this Mac has lost 
 
 A few that are easy to break without knowing:
 
-- Every text the user sees is in two languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's (`docs/language.md`).
+- Every text the user sees is in eight languages: `tr("English", "Русский")` in the app, `backend/russian.json` and `backend/words` for the others and the server's (`docs/language.md`).
 - A text in Swift that Android has too is changed in both: `tools/words.py` says where they differ (`tools/test.sh` runs it).
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
 - Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
