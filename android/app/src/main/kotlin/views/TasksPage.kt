@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -61,10 +62,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlin.math.max
+import java.time.LocalDate
 import kotlin.math.min
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 
 // The lists of tasks: of all the projects, of one, the finished ones, and what happened (AllTasks.swift, TaskList.swift, DoneHistory.swift, Feed.swift).
 
@@ -109,21 +109,24 @@ fun LazyListScope.nothing(title: String?, text: String?, waiting: Boolean = fals
 @Composable fun ListTitle(text: String, color: Color, modifier: Modifier = Modifier) = Text(text, modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp).semantics { heading() }, style = ui(13.5, FontWeight.Medium, color).figures)
 
 /** Where a project is named: not where it's the only one. */
-private val Store.several get() = (projects?.size ?: 2) > 1
+val Store.several get() = (projects?.size ?: 2) > 1
 
 private fun LazyListScope.tasks(lines: List<TaskLine>, store: Store, go: (Route) -> Unit, hold: (Todo) -> Unit) = items(lines, { it.key }, { it::class }) { l -> val named = store.several; when (l) {
     is TaskLine.Title -> ListTitle("${l.text} · ${l.n}", l.stage.color)
     is TaskLine.Of -> if (named) Row(Modifier.clip(CircleShape).clickable(role = Role.Button) { go(Route.ProjectTasks(l.chat)) }.heightIn(min = 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Text(l.project, style = ui(14, FontWeight.SemiBold, Theme.violet)); Sign(Glyph.Right, 10.5, Theme.faint) }
     is TaskLine.One -> TaskCard(l.task, project = l.task.project.takeIf { l.named && named && it.isNotEmpty() }, hold = { hold(l.task) }) { store.openTask(l.task, go) }
     is TaskLine.Shared -> SharedCard(l.tasks, l.tasks[0].project.takeIf { named && it.isNotEmpty() }, { store.openTask(it, go) }) { l.tasks[0].let { go(it.session ?: it.route) } }
-    is TaskLine.Today -> ToHistory(tr("Done today", "Готово сегодня") + " · ${l.n}", Theme.accent, tr("History", "История")) { go(Route.Done) }
+    is TaskLine.Today -> { val now by minute(); val days = store.daysNow(now)
+        ToHistory(tr("Done today", "Готово сегодня") + " · ${l.n}", Theme.accent, tr("History", "История"), days?.let { remember(it, now, l.n) { DoneDays(it, null, now).lately(l.n) } }) { go(Route.Done) } }
     is TaskLine.More -> ToHistory(tr("All ${l.n} done today", "Все ${l.n} за сегодня"), Theme.text, "") { go(Route.Done) }
 } }
 /** Its talk with the agent. */
 val Todo.session get() = room?.let { Route.Session(chat, id, it) }
 
-@Composable private fun ToHistory(words: String, color: Color, way: String, open: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).clickable(role = Role.Button, onClick = open).heightIn(min = 50.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-    Text(words, Modifier.weight(1f), style = ui(14.5, FontWeight.SemiBold, color).figures); Text(way, style = ui(13.5, FontWeight.Medium)); Sign(Glyph.Right, 11, Theme.muted)
+/** `bars`: the last two weeks. */
+@Composable private fun ToHistory(words: String, color: Color, way: String, bars: List<Int>? = null, open: () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp).padding(bottom = if (bars != null) 12.dp else 0.dp)) {
+    Row(Modifier.heightIn(min = if (bars != null) 42.dp else 50.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(words, Modifier.weight(1f), style = ui(14.5, FontWeight.SemiBold, color).figures); Text(way, style = ui(13.5, FontWeight.Medium)); Sign(Glyph.Right, 11, Theme.muted) }
+    if (bars != null) LatelyBars(bars, Modifier.fillMaxWidth().height(40.dp), 5.dp)
 }
 
 /** Every project's tasks: about now, from `stage` on; on top a search over all of them, the finished ones too. */
@@ -184,32 +187,15 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
 
 /** The day begins at five, as in the counts. */
 private fun day(at: Double) = at.toLong() - 5 * 3600_000
-/** Rows by the day, each under its name. */
-private fun <T> LazyListScope.byDay(rows: List<T>, at: (T) -> Double, id: (T) -> String, color: Color, row: @Composable (T) -> Unit) {
+/** Rows by the day, each under its name; `n`: how many that day had. */
+fun <T> LazyListScope.byDay(rows: List<T>, at: (T) -> Double, id: (T) -> String, color: Color, n: (LocalDate) -> Int = { 0 }, row: @Composable (T) -> Unit) {
     var last: Long? = null
     for (r in rows) {
         val d = day(at(r))
-        if (last?.let { Times.sameDay(it, d) } != true) item(" day ${id(r)}", "day") { ListTitle(Times.label(d, day(System.currentTimeMillis().toDouble())), color) }
+        if (last?.let { Times.sameDay(it, d) } != true) item(" day ${id(r)}", "day") { ListTitle(Times.label(d, day(System.currentTimeMillis().toDouble())) + n(TaskDays.of(at(r).toLong())).let { if (it > 0) " · $it" else "" }, color) }
         last = d
         item(id(r), "row") { row(r) }
     }
-}
-
-/** Every finished task, by the day, with a search over them. */
-@Composable fun DonePage(store: Store, back: () -> Unit, go: (Route) -> Unit) {
-    val done = store.fetched.done; val query = rememberTextFieldState(); val q = query.text.toString().trim(); val state = rememberLazyListState()
-    val ends = store.list?.tasks?.rows.orEmpty().filter { it.done != null }.map { it.id }; var held by remember { mutableStateOf<Todo?>(null) }
-    LaunchedEffect(q, ends, store.connection) { if (done.q != q) { delay(200); done.fresh(q); state.scrollToItem(0) } else if (!done.loaded || state.firstVisibleItemIndex == 0) done.fresh(q) }
-    ListPage(tr("Done tasks", "Сделанные задачи"), back, state, over = { SearchField(query, tr("Words or hgm-…", "Слова или hgm-…")) }) {
-        byDay(done.rows, { it.done ?: 0.0 }, { it.id }, Theme.accent) { t -> TaskCard(t, project = t.project.takeIf { store.several && it.isNotEmpty() }, hold = { held = t }) { store.openTask(t, go) } }
-        if (done.rows.isEmpty()) when {
-            !done.loaded -> nothing(null, done.problem, done.problem == null)
-            q.isNotEmpty() -> nothing(tr("Nothing found", "Ничего не нашлось"), tr("It looks in the names, texts, reports and numbers of done tasks.", "Поиск идёт по названиям, текстам, отчётам и номерам сделанных задач."))
-            else -> nothing(tr("Nothing done yet", "Сделанных задач пока нет"), tr("Once a task is done, it's here.", "Когда задача будет сделана, она появится здесь."))
-        }
-        older(done)
-    }
-    held?.let { h -> TaskMenu(h, h.chat, store, close = { held = null }, gone = { done.fresh(done.q) }) }
 }
 
 /** What happened in all the projects, the latest first. */

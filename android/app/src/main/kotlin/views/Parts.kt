@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -145,12 +147,13 @@ fun Modifier.wide() = widthIn(max = 700.dp).fillMaxWidth()
 fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em)
 
 /** A page over the main screen: the way back, its title, and what it's about, in one column. */
-@Composable fun Page(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+@Composable fun Page(title: String, back: () -> Unit, /** Stays on top. */ over: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
         Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back)
             Text(title, Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
         } }
+        over()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).wide().padding(start = 16.dp, end = 16.dp, top = 8.dp).imePadding().navigationBarsPadding().padding(bottom = 24.dp), Arrangement.spacedBy(20.dp), content = content)
     }
 
@@ -171,4 +174,13 @@ fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em
 @Composable fun Every(ms: Long, of: Any?, work: suspend () -> Unit) {
     val life = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(of, life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { work(); delay(ms) } } }
+}
+
+/** A card of figures. */
+@Composable fun Plate(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).then(modifier), content = content)
+/** Small print. */
+@Composable fun Fine(text: String, color: Color = Theme.muted, modifier: Modifier = Modifier) = Text(text, modifier, style = quiet(13).copy(color = color))
+/** Two words at the ends of a line; where they don't fit, the first goes on below. */
+@Composable fun Ends(modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit, start: @Composable RowScope.() -> Unit) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(7.dp), content = start); Row(Modifier.alignByBaseline(), Arrangement.spacedBy(7.dp), content = end)
 }

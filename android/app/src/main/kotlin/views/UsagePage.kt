@@ -105,14 +105,8 @@ import kotlinx.coroutines.launch
 }
 private fun LimitWindow.tint() = if (trouble > 0) color else Theme.muted
 private val LimitWindow.mark get() = cap?.let { it / 100.0 }
-@Composable private fun Note(text: String, color: Color = Theme.muted, modifier: Modifier = Modifier) = Text(text, modifier, style = quiet(13).copy(color = color))
 @Composable private fun Plain(text: String) = Text(text, style = quiet(14))
 @Composable private fun Group(title: String, modifier: Modifier = Modifier, color: Color = Theme.text) = Text(title, modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ui(19, FontWeight.SemiBold, color))
-@Composable private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).then(modifier), content = content)
-/** Two words at the ends of a line; where they don't fit, the first goes on below. */
-@Composable private fun Ends(modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit, start: @Composable RowScope.() -> Unit) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(7.dp), content = start); Row(Modifier.alignByBaseline(), Arrangement.spacedBy(7.dp), content = end)
-}
 
 @Composable fun UsagePage(store: Store, back: () -> Unit, go: (Route) -> Unit) = Page(tr("Agents and usage", "Агенты и расход"), back) { UsageParts(store, go) }
 
@@ -137,7 +131,7 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
             Pick(Usage.periods, days, Usage::period, tr("Period", "Период")) { days = it }
         }
         ChoiceBar(listOf("project", "task", "model"), axis, Usage::heading) { axis = it }
-        Card { if (report.total.n == 0) Text(tr("Nothing in this time", "За это время ничего"), Modifier.padding(16.dp), style = quiet(14)) else {
+        Plate { if (report.total.n == 0) Text(tr("Nothing in this time", "За это время ничего"), Modifier.padding(16.dp), style = quiet(14)) else {
             Ends(Modifier.padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 3.dp), { Text(report.total.compact("total") + tr(" tokens", " токенов"), style = quiet(14).figures) }) { Text(tr("Total", "Всего"), style = quiet(14)) }
             UsageRows(store, axis, report, { Usage.path(axis, days, offset = it) }) { go(Route.UsageOf(axis, it, days)) }
             Between()
@@ -156,12 +150,12 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
     if (all.here.isEmpty()) return Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Group(tr("Connect an agent", "Подключите агента"))
         Text(trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного."), Modifier.padding(horizontal = 4.dp), style = quiet(14))
-        for (a in all.absent) Card { AgentCard(a) }
+        for (a in all.absent) Plate { AgentCard(a) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val (verdict, color) = all.verdict
         Group(verdict, color = color)
-        Card { all.here.forEachIndexed { i, a -> if (i > 0) Between(); if (a.ready) AgentRow(a, now) { open(a.pools.firstOrNull()?.first()?.pool ?: a.engine.pools[0]) } else AgentCard(a) } }
+        Plate { all.here.forEachIndexed { i, a -> if (i > 0) Between(); if (a.ready) AgentRow(a, now) { open(a.pools.firstOrNull()?.first()?.pool ?: a.engine.pools[0]) } else AgentCard(a) } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             @Composable fun Small(text: String, press: () -> Unit) = Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = press).heightIn(min = 48.dp).padding(horizontal = 4.dp), Alignment.Center) { Text(text, style = ui(14, FontWeight.Medium, Theme.accent)) }
             if (all.absent.isNotEmpty()) Small(tr("Add an agent", "Добавить агента")) { adding = true } else Spacer(Modifier)
@@ -171,7 +165,7 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
     if (adding) Panel({ adding = false }) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), Arrangement.spacedBy(14.dp)) {
             Text(tr("Add an agent", "Добавить агента"), Modifier.padding(horizontal = 6.dp).semantics { heading() }, style = ui(22, FontWeight.SemiBold))
-            for (a in all.absent) Card { AgentCard(a) }
+            for (a in all.absent) Plate { AgentCard(a) }
         }
     }
 }
@@ -190,16 +184,16 @@ private val Agent.planName get() = plan?.replaceFirstChar { it.uppercase() }
         one?.let { Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { Share(it) } }
         Sign(Glyph.Right, 11, Theme.faint)
     }
-    a.endsSoon(now)?.let { val day = Language.date("dMMMM", Date(it)); Note(tr("Sign in again soon: this one ends by $day", "Скоро нужен новый вход: этот закончится не позже $day"), Theme.attention) }
-    if (a.metered) return@Column Note(tr("Paid by use, with an API key", "Оплата по расходу, по ключу API"))
-    if (a.pools.isEmpty()) Note(idle(emptyList()))
+    a.endsSoon(now)?.let { val day = Language.date("dMMMM", Date(it)); Fine(tr("Sign in again soon: this one ends by $day", "Скоро нужен новый вход: этот закончится не позже $day"), Theme.attention) }
+    if (a.metered) return@Column Fine(tr("Paid by use, with an API key", "Оплата по расходу, по ключу API"))
+    if (a.pools.isEmpty()) Fine(idle(emptyList()))
     for (p in a.pools) {
         val w = p.decides()
-        if (a.pools.size > 1) Ends(end = { if (w != null) Share(w) else Note(idle(p)) }) { Text(Usage.group(p[0].pool), style = ui(14, FontWeight.Medium, Theme.muted)) }
-        if (w == null) { if (a.pools.size == 1) Note(idle(p)); continue }
+        if (a.pools.size > 1) Ends(end = { if (w != null) Share(w) else Fine(idle(p)) }) { Text(Usage.group(p[0].pool), style = ui(14, FontWeight.Medium, Theme.muted)) }
+        if (w == null) { if (a.pools.size == 1) Fine(idle(p)); continue }
         Meter(w.used, w.color, mark = w.mark)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Note(w.words(now), w.tint())
+            Fine(w.words(now), w.tint())
             val rest = p.filter { it != w }
             if (rest.isNotEmpty()) Text(rich { rest.forEachIndexed { i, x -> if (i > 0) append(" · "); withStyle(SpanStyle(x.tint())) { append(x.brief) } } }, style = quiet(13))
         }
@@ -281,7 +275,7 @@ private const val FEW = 5
         }
         if (any.total.n > 0) parts.forEachIndexed { i, axis -> store.fetched.usage[paths[i]]?.let { p -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(Usage.heading(axis), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ui(15.5, FontWeight.SemiBold))
-            Card(Modifier.padding(top = 5.dp)) { UsageRows(store, axis, p, { Usage.path(axis, r.days, r.axis, name, it) }) }
+            Plate(Modifier.padding(top = 5.dp)) { UsageRows(store, axis, p, { Usage.path(axis, r.days, r.axis, name, it) }) }
         } } }
     }
 }
@@ -297,11 +291,11 @@ private const val FEW = 5
     if (pool == "OpenRouter") return Plain(tr("What was paid there until Dec 31. Hegemon doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Hegemon через OpenRouter не работает."))
     if (a.metered) return Plain(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Plate(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             for (w in windows) LimitBar(w, now)
-            if (windows.isEmpty()) { Text(tr("Limit", "Лимит"), style = ui(15, FontWeight.Medium)); Note(tr("Known after ${a.engine.title}'s next answer", "Станет известно после следующего ответа ${a.engine.title}")) }
+            if (windows.isEmpty()) { Text(tr("Limit", "Лимит"), style = ui(15, FontWeight.Medium)); Fine(tr("Known after ${a.engine.title}'s next answer", "Станет известно после следующего ответа ${a.engine.title}")) }
         } }
-        Note(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
+        Fine(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
             "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."), modifier = Modifier.padding(horizontal = 4.dp))
     }
     PaceCard(store, a.engine, windows)
@@ -312,9 +306,9 @@ private const val FEW = 5
     Ends(end = { Text(w.known?.let { UsageCard.percent(it) + tr(" used", " занято") } ?: "—", style = ui(14, color = Theme.muted).figures) }) { Text(w.title, style = ui(15, FontWeight.Medium)) }
     Meter(w.known ?: 0.0, w.color, mark = w.mark)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        w.words(now).ifEmpty { null }?.let { Note(it + w.soon(now), w.tint()) }
-        w.reset(now)?.let { Note(it) }
-        if (w.cap != null && w.state != "stops" && w.state != "capped") Note(tr("The mark is the ceiling for tasks, ${w.cap}%", "Отметка: потолок для задач, ${w.cap}%"))
+        w.words(now).ifEmpty { null }?.let { Fine(it + w.soon(now), w.tint()) }
+        w.reset(now)?.let { Fine(it) }
+        if (w.cap != null && w.state != "stops" && w.state != "capped") Fine(tr("The mark is the ceiling for tasks, ${w.cap}%", "Отметка: потолок для задач, ${w.cap}%"))
     }
 }
 
@@ -328,26 +322,26 @@ private const val FEW = 5
     fun set(to: TaskPace) { asked = to to store.setPace(e, to) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("The limit for tasks", "Лимит для задач"), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ui(17, FontWeight.SemiBold))
-        Card(Modifier.padding(16.dp)) {
+        Plate(Modifier.padding(16.dp)) {
             Text(tr("When to start them", "Когда начинать"), style = ui(15, FontWeight.Medium))
             ChoiceBar(listOf(false, true), p.even, { if (it) tr("Evenly", "Равномерно") else tr("At once", "Сразу") }, Modifier.padding(vertical = 8.dp), Theme.ground) { set(p.copy(even = it)) }
-            Note(if (p.even) tr("The limit is spread out until its reset. When it's being used faster, new tasks wait; those begun are finished.", "Лимит растягивается до сброса. Если он тратится быстрее, новые задачи ждут, начатые доделываются.")
+            Fine(if (p.even) tr("The limit is spread out until its reset. When it's being used faster, new tasks wait; those begun are finished.", "Лимит растягивается до сброса. Если он тратится быстрее, новые задачи ждут, начатые доделываются.")
                 else tr("Tasks go without waiting, until the limit is nearly used up.", "Задачи идут без ожидания, пока лимит почти не кончится."))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Ceiling for tasks", "Потолок для задач"), Modifier.weight(1f), style = ui(15, FontWeight.Medium))
                 Pick(TaskPace.steps(p.ceiling), p.ceiling ?: 100, TaskPace::name, tr("Ceiling for tasks", "Потолок для задач")) { set(p.copy(cap = it.takeIf { n -> n < 100 })) }
             }
-            Note(p.ceiling?.let { tr("When $it% of $of is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Hegemon too.",
+            Fine(p.ceiling?.let { tr("When $it% of $of is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Hegemon too.",
                 "Когда потрачено $it% $of, задачи встают на паузу до сброса. Остальное остаётся на чаты и другие дела. Считается весь расход, и вне Hegemon тоже.") }
                 ?: tr("Leaves a part of the limit for chats and whatever else you use it for.", "Оставляет часть лимита на чаты и другие дела."))
         }
-        Note(tr("This is for the tasks of all projects together. Chats never wait, and an urgent task can be started at once on its page.", "Это для задач всех проектов вместе. Чаты не ждут никогда, а срочную задачу можно начать сразу на её странице.") +
+        Fine(tr("This is for the tasks of all projects together. Chats never wait, and an urgent task can be started at once on its page.", "Это для задач всех проектов вместе. Чаты не ждут никогда, а срочную задачу можно начать сразу на её странице.") +
             if (e == Engine.Antigravity) tr(" Gemini and Claude / GPT are counted apart, each by the same rule.", " Gemini и Claude / GPT считаются отдельно, правило у них одно.") else "", modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
 /** What the tokens are made of, and the money where it's known. */
-@Composable private fun Sums(r: UsageReport, whole: Boolean) = Card(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+@Composable private fun Sums(r: UsageReport, whole: Boolean) = Plate(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
     @Composable fun Line(name: String, value: String) = Ends(Modifier.semantics(mergeDescendants = true) {}, { Text(value, style = ui(14).figures) }) { Text(name, style = quiet(14)) }
     val v = r.total.values; val input = v["input"] ?: 0.0; val cache = minOf(input, (v["read"] ?: 0.0) + (v["write"] ?: 0.0))
     Line(tr("Tokens", "Токенов"), r.total.exact("total"))
@@ -358,6 +352,6 @@ private const val FEW = 5
     if ((v["estimate"] ?: 0.0) > 0) Line(tr("Claude at API prices", "Claude по ценам API"), r.total.exact("estimate"))
     if ((v["usd"] ?: 0.0) > 0) Line(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), r.total.exact("usd"))
     if (whole && r.since > 0) Line(tr("Counted since", "Учёт ведётся с"), Times.moment(r.since.toLong()))
-    if (r.total.known["total"] != r.total.n) Note(tr("Some calls have no token counts", "Для части вызовов нет числа токенов"), Theme.yellow)
-    if (r.gap) Note(tr("Some records are missing", "Часть записей потеряна"), Theme.yellow)
+    if (r.total.known["total"] != r.total.n) Fine(tr("Some calls have no token counts", "Для части вызовов нет числа токенов"), Theme.yellow)
+    if (r.gap) Fine(tr("Some records are missing", "Часть записей потеряна"), Theme.yellow)
 } }

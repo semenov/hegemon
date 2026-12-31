@@ -133,7 +133,7 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                         if (list.agents.let { a -> a.any { it.ready } || a.none { it.state == "unknown" } }) card("agents") { AgentsCard(list.agents, now) { go(Route.Usage) } }
                         if (store.waiting.isNotEmpty()) card("inbox") { InboxCard(store.waiting, { go(Route.Inbox) }) { go(it.route) } }
                         // Nothing has been asked for yet with one project or none: a card of zeros says nothing
-                        if (!home.few || list.tasks.rows.isNotEmpty() || home.all.any { it.chat != null }) card("tasks") { TasksCard(list.tasks.rows, list.latest, now, go) }
+                        if (!home.few || list.tasks.rows.isNotEmpty() || home.all.any { it.chat != null }) card("tasks") { TasksCard(list.tasks.rows, list.latest, store.daysNow(now), now, go) }
                         if (!home.few || list.general != null) card("general") { GeneralCard(list.general, now) { go(list.general?.let { Route.Chat(it.id) } ?: Route.GeneralDraft) } }
                         if (home.total == 0 && projects != null) item("first") { Empty(tr("Your first project", "Первый проект"), tr("Say what to build, research or try. An agent does it on ${store.computer.name}, and you follow along here.",
                             "Скажите, что сделать, исследовать или попробовать. Агент сделает это на ${store.computer.name}, а вы следите за ним здесь.")) }

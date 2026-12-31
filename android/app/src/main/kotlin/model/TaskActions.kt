@@ -6,6 +6,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
 import javax.crypto.Mac
 import kotlinx.coroutines.Job
@@ -70,8 +71,11 @@ val InboxEntry.route get() = if (task != null) Route.Task(chat, task, key) else 
 
 class Page<T>(val rows: List<T>, /** What the next one is asked by; null at the end. */ val next: String?, /** Of a search over the tasks, those not finished. */ val open: List<T> = emptyList())
 
+/** What of the finished tasks is asked for: words, a project, those before that time. */
+data class DoneAsk(val q: String = "", val project: String? = null, val before: Long? = null) { val query get() = "q=${encoded(q)}&project=${encoded(project.orEmpty())}&before=${before ?: ""}" }
+
 /** Rows that come a page at a time, the latest first. It belongs to the store: a page of the app over it, or a turned phone, leaves it as it was. */
-class Pager<T>(private val store: Store, private val id: (T) -> String, private val get: suspend Store.(q: String, from: String) -> Page<T>) {
+class Pager<T>(private val store: Store, private val id: (T) -> String, /** What was asked for before stays until the answer comes. */ private val keeps: Boolean = false, private val get: suspend Store.(q: String, from: String) -> Page<T>) {
     var rows by mutableStateOf(emptyList<T>()); private set
     var open by mutableStateOf(emptyList<T>()); private set
     var next by mutableStateOf<String?>(null); private set
@@ -83,24 +87,27 @@ class Pager<T>(private val store: Store, private val id: (T) -> String, private 
     var q = ""; private set
     private var turn = 0
     private var going: Job? = null
+    private var old = false
 
     /** The first page anew. What came after it stays, if it goes on from there. */
     fun fresh(q: String = "") {
-        if (q != this.q) { this.q = q; rows = emptyList(); open = emptyList(); next = null; loaded = false }
+        if (q != this.q) { this.q = q; next = null; if (keeps && loaded) old = true else clear() }
         val mine = ++turn
         going?.cancel()
         going = store.act {
             try {
                 val p = get(q, "")
                 if (mine != turn) return@act
-                val at = p.rows.lastOrNull()?.let { l -> rows.indexOfFirst { id(it) == id(l) } } ?: -1
+                val at = p.rows.lastOrNull()?.takeIf { !old }?.let { l -> rows.indexOfFirst { id(it) == id(l) } } ?: -1
                 val rest = if (at >= 0) rows.drop(at + 1) else emptyList()
                 if (rest.isEmpty()) next = p.next
                 rows = (p.rows + rest).distinctBy(id); open = p.open
-                loaded = true; this@Pager.problem = null; failed = false
-            } catch (e: IOException) { if (mine == turn) this@Pager.problem = e.shown } // the store has one too
+                loaded = true; old = false; this@Pager.problem = null; failed = false
+            } catch (e: IOException) { if (mine == turn) { if (old) clear(); this@Pager.problem = e.shown } } // the store has one too
         }
     }
+
+    private fun clear() { rows = emptyList(); open = emptyList(); loaded = false; old = false }
 
     fun more() {
         val from = next ?: return
@@ -117,20 +124,21 @@ class Pager<T>(private val store: Store, private val id: (T) -> String, private 
     }
 }
 
-private suspend fun Store.history(q: String, from: String, open: Boolean): Page<Todo> {
-    val b = call("GET", "/api/tasks/history?q=${encoded(q)}&open=${if (open && q.isNotEmpty()) "1" else ""}&after=${encoded(from)}", timeout = 40_000)
+private suspend fun Store.history(asked: String, from: String): Page<Todo> {
+    val b = call("GET", "/api/tasks/history?$asked&after=${encoded(from)}", timeout = 40_000)
     return Page(b.of("tasks").readRows(Todo.serializer()), b.str("next").ifEmpty { null }, b.of("open").readRows(Todo.serializer()))
 }
 private fun JsonElement?.of(key: String) = (this as? JsonObject)?.get(key)
 
 /** The lists that are fetched, and what was typed under questions and tasks. */
 class Fetched(private val store: Store, private val field: (box: String) -> Field) {
-    /** Every finished task. */
-    val done = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, false) }
+    /** Every finished task: by a `DoneAsk`. */
+    val done = Pager<Todo>(store, { it.id }, keeps = true) { asked, from -> history(asked, from) }
     /** What's found among all the tasks. */
-    val found = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, true) }
+    val found = Pager<Todo>(store, { it.id }) { q, from -> history("q=${encoded(q)}&open=${if (q.isEmpty()) "" else "1"}", from) }
     /** What's spent, and how the tasks go. */
     val usage = Answers(store, UsageReport.serializer())
+    var daysOf: LocalDate? = null
     val days = Answers(store, TaskDays.serializer())
     val stats = Answers(store, TaskStats.serializer())
     val feed = Pager<FeedRow>(store, { it.id }) { _, from -> val b = call("GET", "/api/tasks/feed?after=" + encoded(from)); Page(b.of("rows").readRows(FeedRow.serializer()), b.str("next").ifEmpty { null }) }

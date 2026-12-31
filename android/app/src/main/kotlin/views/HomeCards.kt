@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,10 +43,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import javax.crypto.Mac
 import kotlin.math.min
-import kotlinx.coroutines.flow.first
 
 // The cards over the projects: what's used of the agents' limits, what waits for the person, the tasks. Each is the way to its page.
 
@@ -153,7 +155,7 @@ private const val most = 3
 
 // The tasks
 
-@Composable fun TasksCard(tasks: List<Todo>, latest: FeedRow?, now: Long, go: (Route) -> Unit) = HomeCard {
+@Composable fun TasksCard(tasks: List<Todo>, latest: FeedRow?, days: TaskDays?, now: Long, go: (Route) -> Unit) = HomeCard {
     Head(Glyph.Checklist, tr("Tasks", "Задачи"), Theme.violet, tr("All", "Все"), modifier = Modifier.press { go(Route.Tasks()) })
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         fun n(stage: String) = tasks.count { it.stage == stage }
@@ -167,6 +169,7 @@ private const val most = 3
     Between(); Row(Modifier.fillMaxWidth().press { go(Route.Done) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         Text("$done", style = ui(18, FontWeight.SemiBold, if (done == 0) Theme.faint else Theme.accent).tabular)
         Text(tr("done today", "готово сегодня"), Modifier.weight(1f), style = ui(13.5, color = Theme.muted))
+        if (days != null) LatelyBars(remember(days, now, done) { DoneDays(days, null, now).lately(done) }, Modifier.width(118.dp).height(24.dp))
         Sign(Glyph.Right, 11, Theme.muted)
     }
     if (latest != null) { Between(); Row(Modifier.fillMaxWidth().press { go(Route.Feed) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
