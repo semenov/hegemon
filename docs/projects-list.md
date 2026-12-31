@@ -753,7 +753,13 @@
   - The search there (`TasksFound`, Dec 25) is over all the tasks of all projects: those not done by state, then the done ones, the latest first, older pages on the way down. It's the
     history's call with `open=1`: the first page then has `open`, those not done yet (`foundOpen`), found by their whole texts and questions, which the app has only clipped. An older server sends none:
     then the app looks through what it has of them. The history's own search stays over the done ones. A search on the main screen that finds tasks too: left for later (the user, Dec 25).
-  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll`, `testDone` (the numbers agree) and `testSearch` on a staged server (`docs/testing.md`); `TestSearchOpen`.
+  - **A new task there** (hgm-yuhhgv, Dec 31; `NewTaskSheet.swift`, `Model/NewTask.swift`, `backend/new_task.go`): "New task" at the bottom opens a panel with the projects (the last one used here first, then by
+    recency, a search from nine on; none to choose with one project) and the chat's own box, so dictation, pictures and files work as there. The keyboard stays down, as in a new project's draft: the microphone is large and the projects are in sight.
+    - It's a message to the project's agent, who makes the task, as in the chat: `POST /api/chats` with `task: true` (the project's chat is found or made). That mark tells the agent a task is meant, keeps the chat's open
+      question from being taken for answered by these words (they weren't written under it), and leaves the chat unread.
+    - The panel stays till the computer has it; if it fails, the words are back in the box with the reason. Then a line on top of the tasks follows it (`AskedTask`): given, being written up, and it goes as a newer task of that chat comes. If the agent
+      ends its turn without one, the line says it answered in the chat; a tap leads there. Kept in memory only: the message is in the chat anyway.
+  - `AllTasks/testNew` (`tools/stage-new-task.py`), `NewTaskTests`, `TestNewTaskFromOutside`. `AllTasks/testAll`, `testDone` (the numbers agree) and `testSearch` on a staged server (`docs/testing.md`); `TestSearchOpen`.
 
 - The feed, "Activity" / "Лента" (`Views/Feed.swift`, `backend/feed.go`; hgm-3uv5rf, Dec 25). The user: "we lack a feed of updates... what tasks were created, what happened. For all projects at once", and
   "everything else has to be super simple", so no settings, filters or search; where and how it looks was left to us. The last line of the tasks' block is the latest thing that happened, live, and opens it.

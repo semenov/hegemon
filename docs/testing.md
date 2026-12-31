@@ -303,6 +303,7 @@ running (any height of screen: where the list ends before Open is at the top, it
 `TaskMarkdown` wants `stage-tasks.py` (its five tasks push rows off the screen for `TaskScreen/testAttached`), then `tools/stage-task-markdown.py`, and the sleeping `claude`; `TOWER_CHAT` is hegemon's.
 `TaskPictures` (UI) opens every picture on the pages of the tasks in `TOWER_TASKS` ("<title>=<how many>|...") full screen: tasks with
 `"by": "chat"` and `![name](/a/path.png)` in `text`, `skipped` or `result`; `TOWER_LINK`, the words of a link to an .md; `testSession` (`TOWER_TASK`, one being done): the first message of its session.
+`AllTasks/testNew` wants `python3 tools/stage-new-task.py $S` after `stage-tasks.py`, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
 `AllTasks/testDone`, `testSearch` (without `stage-task-page.py`, which renames the task it looks for) and `DoneHistory` want `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
 `Feed` wants `python3 tools/stage-feed.py $S [tasks]` after `stage-tasks.py`; `testSeen` also `TOWER_MAC` (the computer's id) and `TOWER_SEEN` (unix ms, a while ago). `testLive`: `TOWER_LIVE`, a task added from another simulator meanwhile (its comment).

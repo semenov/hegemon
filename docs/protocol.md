@@ -228,7 +228,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `POST /api/chats` | `{project, create?, model?, effort?, idea?, repos?}` and a message's fields → the chat's row, with `id`. `idea:true` with no project: a new one, named after the message. `create`: this name, if there's no such project. If the project has a chat already (another device was first), the message goes to it and its row comes back; `model` and `effort` are then nothing to it |
 | `POST /api/topics` | a message's fields and `{model?, effort?, about?: {chat, item, part?}}` → the row |
 | `GET /api/topics?q=` | those found, the older ones too |
-| `POST /api/chats/:id/messages` | `{text, client_id, images?: [{data, media_type, thumb}], files?: [{blob, key, name, size}], secrets?: [text], answers?, shown?}` → `{ok, id}` |
+| `POST /api/chats/:id/messages` | `{text, client_id, images?: [{data, media_type, thumb}], files?: [{blob, key, name, size}], secrets?: [text], answers?, shown?, task?}` → `{ok, id}`. `task:true`: written as a new task somewhere else than in the chat (the screen of all tasks): the agent is told to add it as one, no question of the chat's is taken for answered, and the chat stays unread. In `POST /api/chats` it goes to a project whether it has a chat or not |
 | `POST /api/chats/:id/interrupt` | stops the answer. `POST /api/chats/:id/stoptask` `{task}`: one thing in the background; `GET /api/chats/:id/bgoutput?task=` → `{output}` |
 | `POST /api/chats/:id/answer` | `{request_id, allow, answers?, message?}`: to an `ask` item |
 | `POST /api/chats/:id/question` | `{id}`: put a question away unanswered |

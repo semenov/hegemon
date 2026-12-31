@@ -394,10 +394,12 @@ type messageIn struct {
 	// The question it answers, by its button; the one that was before the user as they wrote (open_question.go).
 	Answers string `json:"answers,omitempty"`
 	Shown   string `json:"shown,omitempty"`
-	thread  string // the question it's a comment on (threads.go)
-	re      string // Item.Re
-	again   bool   // sent before, by the last server
-	resent  bool   // a failed one sent again by the app, without the question it was written under (send_again.go)
+	// Written on the screen of all tasks as a new one, without the chat before the user (new_task.go)
+	Task   bool   `json:"task,omitempty"`
+	thread string // the question it's a comment on (threads.go)
+	re     string // Item.Re
+	again  bool   // sent before, by the last server
+	resent bool   // a failed one sent again by the app, without the question it was written under (send_again.go)
 
 	// Written by Claude in another chat or session, not typed here (focus.go): where it comes
 	// from, and what Claude is told about it.
@@ -606,7 +608,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if !in.quiet {
 		c.unarchive() // writing to an archived chat brings it back
 	}
-	if !in.quiet && !in.byAgent {
+	if !in.quiet && !in.byAgent && !in.Task {
 		markRead(id) // whoever writes has read it
 	}
 	c.lookOneByOne() // it's told how its tasks work (tasksNote)
@@ -683,6 +685,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	open, dropped := c.meta.Questions, c.meta.Dropped
 	defer func() { delete(c.commenting, itemID) }()
+	in.asksForTask()
 	if c.answersQuestion(&in) {
 		defer func() {
 			if status != 200 {

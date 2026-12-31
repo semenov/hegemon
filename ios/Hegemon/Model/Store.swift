@@ -26,6 +26,8 @@ final class AppStore {
     var showsTopics = false
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
+    /// Written on the screen of all tasks, and not among them yet (NewTask.swift).
+    var askedTasks: [AskedTask] = []
     /// The last thing that happened in any project; the rest is behind it (FeedView).
     var latest: FeedRow?
     /// What waits for you, from all the projects (Inbox.swift); nil from a server that has none.
@@ -521,6 +523,7 @@ final class AppStore {
     /// goes at once here, without waiting for the Mac's list.
     func markRead(_ id: String) {
         guard active, let m = open[id]?.model, !m.borrowed else { return }
+        askedTasks.removeAll { $0.chat == id && $0.state == .answered }
         if let i = chats.firstIndex(where: { $0.id == id }), chats[i].unread == true { chats[i].unread = false }
         if let i = topics?.firstIndex(where: { $0.id == id }), topics?[i].unread == true { topics?[i].unread = false }
         Task { try? await call("POST", "/api/chats/\(id)/read") }
@@ -929,7 +932,7 @@ final class AppStore {
             #if DEBUG
             Frames.note("list came")
             #endif
-            withAnimation(.snappy) { chats = cs; allTasks = tasks }
+            withAnimation(.snappy) { chats = cs; allTasks = tasks; followAsked() }
         }
         if reload { Task { await loadProjects() } }
     }

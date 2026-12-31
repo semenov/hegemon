@@ -167,7 +167,7 @@ func (c *Chat) answersQuestion(in *messageIn) bool {
 		notes = append(notes, "The user has put away without an answer: "+strings.Join(c.meta.Dropped, ", ")+". Don't ask that again unless they come back to it.")
 		c.meta.Dropped, changed = nil, true
 	}
-	if in.From == "" && !in.byAgent && !in.quiet && !in.again && !in.resent && in.thread == "" {
+	if in.From == "" && !in.byAgent && !in.quiet && !in.again && !in.resent && !in.Task && in.thread == "" {
 		note, did := c.takeAnswer(in)
 		if changed = changed || did; note != "" {
 			notes = append(notes, note)

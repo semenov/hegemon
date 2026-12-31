@@ -44,7 +44,7 @@ on the same code is what "Continues the previous one" is for.
    one before stays in its session.~~ Built Dec 23, night (`docs/projects-list.md`, Rooms).
 Step 4 of the earlier plan (messages become tasks, auto by default) was built with these: the user wanted all at once.
 
-Left for later: adding a task from the all-tasks screen with a choice of project.
+~~Left for later: adding a task from the all-tasks screen with a choice of project.~~ Built Dec 31 (`docs/projects-list.md`, A new task there).
 
 ## Several tasks at once (agreed Dec 24)
 

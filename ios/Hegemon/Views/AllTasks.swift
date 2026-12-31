@@ -14,6 +14,8 @@ struct AllTasksView: View {
     @State private var query = ""
     @State private var placed = false
     @State private var found = DoneList()
+    /// The panel of a new task.
+    @State private var adding = false
     @FocusState private var typing: Bool
 
     /// The screen is about now and stays short: of a hundred done today the latest, the rest are in the history.
@@ -59,13 +61,15 @@ struct AllTasksView: View {
         .background(Theme.ground)
         .navigationTitle(tr("Tasks", "Задачи"))
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if words.isEmpty, !typing, canAdd { addButton } }
+        .panel(isPresented: $adding, height: 620) { NewTaskSheet().environment(store) }
         .taskOver($over)
         .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList).pushed(aside) }
         .overlay {
-            if store.allTasks.isEmpty, store.schedules.isEmpty {
+            if store.allTasks.isEmpty, store.schedules.isEmpty, store.askedTasks.isEmpty {
                 VStack(spacing: 10) {
                     Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                    Text(tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
+                    Text(tr("Ask for something here or in a project's chat, and it becomes a task.", "Попросите о чём-нибудь здесь или в чате проекта, и это станет задачей."))
                         .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(32)
@@ -76,6 +80,19 @@ struct AllTasksView: View {
     private func openFound(_ r: TaskRow) {
         open(r.chat, r.todo.id)
         over?.chat.rows[r.todo.id] = r.todo
+    }
+
+    /// There's a project to give it to.
+    private var canAdd: Bool { store.listLoaded && !store.taskPlaces.isEmpty }
+
+    private var addButton: some View {
+        NewButton(task: true) { typing = false; adding = true }
+            .padding(.top, 10).padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea().allowsHitTesting(false)
+            }
     }
 
     /// Why none of them starts just now.
@@ -94,6 +111,7 @@ struct AllTasksView: View {
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
                 SchedulesRow(store: store).padding(.horizontal, 4)
+                ForEach(store.askedTasks) { AskedTaskRow(asked: $0) }
                 section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
                 let works = Todo.works(of(.running), \.todo)
                 if !works.isEmpty {

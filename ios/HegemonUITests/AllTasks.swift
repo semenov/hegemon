@@ -61,6 +61,56 @@ final class AllTasks: XCTestCase {
         XCTAssertEqual(sw.value as? String, was)
     }
 
+    /// A new task from here: the project picked, the words, it's followed till the agent has made the task; then one that ends in words alone.
+    /// The server with claude-mock.py as `claude`, and tools/stage-new-task.py after stage-tasks.py. TOWER_RU=1: in Russian.
+    func testNew() throws {
+        let app = XCUIApplication()
+        if ProcessInfo.processInfo.environment["TOWER_RU"] != nil { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
+        app.launch()
+        Tasks.allowNotifications(app)
+        XCTAssertTrue(app.buttons["today.all"].waitForExistence(timeout: 20), "no block")
+        app.buttons["today.all"].tap()
+        let new = app.buttons["all.new"], field = app.descendants(matching: .any)["composer.field.newtask"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "no way to add one")
+        sleep(1)
+        Tasks.shot(app, "new-button")
+        new.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no field")
+        app.buttons["newtask.project.meds"].tap()
+        XCTAssertTrue(app.buttons["newtask.project.meds"].isSelected)
+        sleep(1)
+        Tasks.shot(app, "new-sheet")
+        field.tap()
+        field.typeText("Починить забор")
+        sleep(1)
+        Tasks.shot(app, "new-typed")
+        app.buttons["composer.send.newtask"].firstMatch.tap()
+        let asked = app.descendants(matching: .any)["all.asked"].firstMatch
+        XCTAssertTrue(asked.waitForExistence(timeout: 10), "it isn't followed")
+        XCTAssertFalse(field.exists, "the panel stays")
+        sleep(1)
+        Tasks.shot(app, "new-asked")
+        let made = app.buttons.matching(identifier: "all.task").matching(NSPredicate(format: "label CONTAINS %@", "Забор у дома")).firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 20), "no task")
+        XCTAssertTrue(asked.waitForNonExistence(timeout: 3), "still followed")
+        Tasks.shot(app, "new-made")
+
+        new.tap() // the same project is first now
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["newtask.project.meds"].isSelected, "the last one isn't kept")
+        app.buttons["newtask.project.hegemon"].tap()
+        field.tap()
+        field.typeText("What is here?")
+        app.buttons["composer.send.newtask"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["all.asked.drop"].waitForExistence(timeout: 20), "it isn't said that the agent only answered")
+        sleep(1)
+        Tasks.shot(app, "new-answered")
+        asked.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["composer.field"].firstMatch.waitForExistence(timeout: 10), "not in the chat")
+        sleep(1)
+        Tasks.shot(app, "new-chat")
+    }
+
     /// The block's Done, the card over the done ones and the history say the same number (the day starts at 5:00);
     /// the title opens all the tasks, the line of done ones the history at once. TOWER_RU=1: in Russian.
     func testDone() throws {

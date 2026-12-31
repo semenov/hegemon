@@ -1005,6 +1005,8 @@ struct NewButton: View {
     /// With one project or none it says what is new: beside a list of many it's plain.
     var few = false
     var topics = false
+    /// The screen of all tasks'.
+    var task = false
     let action: () -> Void
 
     static let height: CGFloat = 52
@@ -1014,7 +1016,7 @@ struct NewButton: View {
             Haptics.tap()
             action()
         } label: {
-            Label(topics ? tr("New topic", "Новая тема") : few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
+            Label(task ? tr("New task", "Новая задача") : topics ? tr("New topic", "Новая тема") : few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.ground)
                 .padding(.horizontal, 22)
@@ -1025,7 +1027,7 @@ struct NewButton: View {
         }
         .buttonStyle(.plain)
         .shadow(color: Theme.violet.opacity(0.45), radius: 18, y: 6)
-        .accessibilityIdentifier("list.new")
+        .accessibilityIdentifier(task ? "all.new" : "list.new")
     }
 }
 
