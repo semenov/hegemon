@@ -553,6 +553,17 @@ final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
         return Clipboard.clean(full.attributedSubstring(from: selectedRange)).string
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// A text selected in the chat keeps the focus, so that it can be copied; letters typed then are for the box.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let box = (delegate as? LinkHandler)?.replyBox
+        guard let key = presses.first?.key, key.modifierFlags.isDisjoint(with: [.command, .control]), let box,
+              let c = key.characters.unicodeScalars.first, key.characters.count == 1, !CharacterSet.controlCharacters.contains(c),
+              !(0xF700...0xF8FF).contains(c.value) else { return super.pressesBegan(presses, with: event) } // the arrows and the like
+        BoxFocus.back(box.components(separatedBy: "|").last, typed: key.characters)
+    }
+    #endif
+
     override func copy(_ sender: Any?) {
         guard selectedRange.length > 0, let full = attributedText else { return super.copy(sender) }
         let (plain, html) = Clipboard.render(full.attributedSubstring(from: selectedRange))

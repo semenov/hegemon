@@ -14,8 +14,6 @@ struct Composer: View {
     var chatID: String? = nil
     let busy: Bool
     var autofocus = false
-    /// The chat a draft has just become: on the Mac one goes on typing there, as after any other message.
-    static var begun: String?
     let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
     var onStop: () -> Void = {}
     /// Stop is on its way to the computer.
@@ -71,6 +69,8 @@ struct Composer: View {
     @State var choosing = false
     @State var picks: [PhotosPickerItem] = []
     @FocusState var focused: Bool
+    /// Among the commands after "/", by the Mac's arrows.
+    @State private var chosenCommand: String?
     /// `focused` for the Send button: goes off together with the keyboard, on its curve.
     @State private var focusShown = false
     /// The microphone was alone at the right edge when something was attached: it stays there (`micLast`).
@@ -150,6 +150,7 @@ struct Composer: View {
     var body: some View {
         VStack(spacing: 8) {
             if !suggestions.isEmpty {
+                ScrollViewReader { list in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(suggestions) { c in
@@ -165,11 +166,15 @@ struct Composer: View {
                                 }
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(c.name == litCommand ? Theme.raised : .clear)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(c.name == litCommand ? .isSelected : [])
                         }
                     }
+                }
+                .onChange(of: litCommand) { if let litCommand { list.scrollTo(litCommand) } }
                 }
                 .frame(maxHeight: 220)
                 .background(Theme.surface, in: .rect(cornerRadius: 16, style: .continuous))
@@ -261,21 +266,6 @@ struct Composer: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
                         .focused($focused)
-                        #if targetEnvironment(macCatalyst)
-                        // Return sends, Shift- or Option-Return starts a new line. The text view
-                        // takes Return before any key command or onKeyPress, so the new line is
-                        // caught once it's in: one "\n" more, typed without those keys (MacKeys).
-                        .onChange(of: text) { old, new in
-                            guard new.count == old.count + 1, !MacKeys.newlineHeld else { return }
-                            let i = zip(old, new).prefix { $0 == $1 }.count
-                            let at = new.index(new.startIndex, offsetBy: i)
-                            guard new[at] == "\n" else { return }
-                            var t = new
-                            t.remove(at: at)
-                            text = t
-                            send()
-                        }
-                        #endif
                         .frame(minWidth: Self.leastField)
                         // Collapsed, one line is exactly as tall as the buttons beside it, so
                         // the box's margin is the same above, below and around them.
@@ -439,14 +429,15 @@ struct Composer: View {
             fromDraft()
             if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }
             if autofocus { focused = true }
-            #if targetEnvironment(macCatalyst)
-            if let chatID, chatID == Self.begun { Self.begun = nil; focused = true }
-            #endif
         }
         .task(id: voice) {
             guard voice > 0 else { return }
             if dictation.phase == .recording { sendTapped() } else if dictation.phase == .idle { micTapped() }
         }
+        #if targetEnvironment(macCatalyst)
+        .modifier(BoxOnMac(box: draftKey, chat: draftID == nil ? dropKey : nil, away: covered || under || dictation.active, focused: $focused,
+                           picking: !suggestions.isEmpty, press: pressed))
+        #endif
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
         .onChange(of: covered, uncovered)
         .onChange(of: quotes, keepDraft)
@@ -704,6 +695,7 @@ struct Composer: View {
     private func keepDraft() {
         Drafts.keep(whole(dictation.active ? with(dictation.heard) : text), for: draftKey)
         if text.isEmpty { spoken = false }
+        if !text.hasPrefix("/") { chosenCommand = nil }
         if text.isEmpty { long = false } else if !long, isLong { withAnimation(.snappy(duration: 0.25)) { long = true } }
     }
 
@@ -788,6 +780,30 @@ struct Composer: View {
             .overlay { if micLast { Circle().strokeBorder(Theme.accent.opacity(0.5)) } } // one bright button, the mic
             .shadow(color: canSend && !micLast ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
     }
+
+    /// The command the keyboard would take; only on the Mac.
+    private var litCommand: String? {
+        #if targetEnvironment(macCatalyst)
+        slash.lit
+        #else
+        nil
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    private var slash: SlashPick { SlashPick(names: suggestions.map(\.name), chosen: chosenCommand) }
+
+    /// Return sends; Shift- or Option-Return comes to the field itself and makes a new line. Among the commands after "/" Tab and Return
+    /// take the one that's lit.
+    private func pressed(_ key: BoxKeys.Key) {
+        switch key {
+        case .up: chosenCommand = slash.moved(-1)
+        case .down: chosenCommand = slash.moved(1)
+        case .tab: if let lit = slash.lit { text = "/" + lit + " " }
+        case .enter: if let name = slash.onReturn(typed: text) { text = "/" + name + " " } else { send() }
+        }
+    }
+    #endif
 
     private var suggestions: [SlashCommand] {
         guard !dictation.active, text.hasPrefix("/"), !text.contains(" ") else { return [] }

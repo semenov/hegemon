@@ -74,6 +74,7 @@ struct MacPanel<Content: View>: View {
         .background(Dissolves())
         .presentationBackground(.clear)
         .onAppear { withAnimation(.easeOut(duration: 0.16)) { shown = true } }
+        .onDisappear { BoxFocus.panelGone() }
     }
 
     private var card: some View {

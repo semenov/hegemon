@@ -81,6 +81,9 @@ struct HegemonApp: App {
                 .onAppear(perform: MacWindow.setUp)
                 #endif
         }
+        #if targetEnvironment(macCatalyst)
+        .commands { MacCommands() }
+        #endif
     }
 }
 

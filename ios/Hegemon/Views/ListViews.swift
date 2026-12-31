@@ -579,6 +579,12 @@ struct ChatListView: View {
         #if targetEnvironment(macCatalyst)
         .modifier(Searched(on: store.onTopics ? searchesTopics : !store.fewProjects, topics: store.onTopics, ground: background, query: $query))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
+        .modifier(TellsMenu(rows: menuRows(over: all.first(where: \.isPlanning), recent + (showAll || recent.isEmpty ? rest : []) + (showArchived ? archived : [])),
+                            new: new, open: { r in
+            let there = path.last == r
+            go(r)
+            if there, case .chat(let id) = r { BoxFocus.back(id) } // the focus was elsewhere, in the search say
+        }))
         #else
         .scrollDismissesKeyboard(.immediately)
         // Behind the keyboard too: as it went down, the stack's own black showed there.
@@ -618,6 +624,20 @@ struct ChatListView: View {
             .environment(store)
         }
     }
+
+    #if targetEnvironment(macCatalyst)
+    /// The chats as they stand in the list, for the menu and ⌘1 to ⌘9.
+    private func menuRows(over: ListEntry?, _ shown: [ListEntry]) -> ListKeys.Rows {
+        func row(_ e: ListEntry) -> ListKeys.Row {
+            switch e {
+            case .chat(let c, _): .init(name: c.name, route: .chat(c.id))
+            case .project(let p): .init(name: p.name, route: .draft(p.name))
+            }
+        }
+        if store.onTopics { return .init(chats: (store.topics ?? []).prefix(9).map { .init(name: $0.name, route: .chat($0.id)) }, topics: true) }
+        return .init(over: over.map(row), chats: shown.prefix(9).map(row))
+    }
+    #endif
 
     /// Nothing to look for among none.
     private var searchesTopics: Bool { store.topics?.isEmpty == false || store.olderTopics > 0 }
@@ -1621,7 +1641,9 @@ struct DraftChatView: View {
         .readable()
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
+        #if !targetEnvironment(macCatalyst) // there the box keeps the focus
         .onTapGesture { hideKeyboard() }
+        #endif
     }
 
     /// For somebody who hasn't had a task done yet: for a project that's there, by what's in it, once that's known.
@@ -1678,7 +1700,6 @@ struct DraftChatView: View {
             self.repos = false
             // Left meanwhile, by Back or for another chat: what's on the screen stays (hgm-mqugmu; it crashed there).
             guard here.on, path.last == route else { return }
-            Composer.begun = made.id
             var p = path
             p.removeLast()
             p.append(.chat(made.id))

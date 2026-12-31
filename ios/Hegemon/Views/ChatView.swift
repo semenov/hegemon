@@ -269,7 +269,13 @@ struct ChatView: View {
             .padding(.top, chat.pad.lead)
             .coordinateSpace(.named(Self.column))
         }
-        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
+        .simultaneousGesture(TapGesture().onEnded {
+            #if targetEnvironment(macCatalyst)
+            BoxFocus.clicked(chat.id)
+            #else
+            hideKeyboard()
+            #endif
+        })
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
         .modifier(KeepsPlace(chat: chat, follow: follow, led: led, settle: settle) { (more, fresh) = (false, false) })

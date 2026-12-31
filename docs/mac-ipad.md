@@ -25,11 +25,7 @@ instead of the bar, the split view's "show the list" button is gone too: the hea
 (`macSidebar` in the environment, Ctrl-Cmd-S). XCUITest clicks on
 the Mac don't reach that header's pill (the user's real clicks do): for clicks there, launch the
 app, let the user click, and read the log.
-Return sends on the Mac, Shift- or Option-Return makes a new line. The text view takes Return
-before onKeyPress, keyboardShortcut, UIKeyCommand and even UIApplication.sendEvent, so the
-composer catches the "\n" once it's typed and reads Shift/Option from the keyboard
-(`MacKeys`, GameController). XCUITest's synthetic Shift doesn't show there, so `ReturnSends`
-checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` once, then
+Return and the rest of the keyboard: The keyboard, below. Iterate on a test with `xcodebuild build-for-testing` once, then
 `test-without-building` (no rebuild of the app and runner; `-derivedDataPath` with it too). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
 before pairing it with a scratch server, and import them after.
@@ -54,6 +50,19 @@ a restart of the Mac stopped at "Hegemon interrupted restart". `MacWindow.sheets
 sheet's window as it opens. Our panels aren't sheets of AppKit any more (quitting with the settings open works); the system's own windows still are. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:
 what a panel saves only there is lost by quitting (the model picked in `ModelSheet`). For a restart from ssh: `osascript -e 'tell application "loginwindow" to «event aevtrrst»'`,
 then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
+
+## The keyboard
+
+(hgm-mc2vu9, Dec 31; `MacKeyboard.swift`, the Mac only: on the iPhone the keyboard doesn't open by itself.)
+
+- **The menu**: ⌘N a new project (a new topic among the topics), and "Chats": ⌘1 to ⌘9 the chats as they stand in the list, unfolded parts too, ⌘0 the chat over all the projects. Commands of the menu, not hidden buttons: they work with the list put away, and are found in the menu by name.
+  The list tells them what it shows (`ListKeys`). Under a panel they do nothing.
+- **The chat's box has the focus**: from the opening of the chat, and again once a page, a panel or a dictation over it is done. A click in the chat gives it back (`BoxFocus.clicked`): the system hands the focus to the text clicked. Only a selected text keeps it, for ⌘C; letters typed then go to the box.
+  A task's page and other boxes take the focus by a click only.
+- **Return sends**, with text selected too; Shift- and Option-Return make a new line. The text view takes Return before onKeyPress, keyboardShortcut, a plain UIKeyCommand and even UIApplication.sendEvent, but not before a UIKeyCommand with `wantsPriorityOverSystemBehavior` at the screen's
+  controller (`BoxKeys`, as `EscapeKey`). Before Dec 31 the "\n" was caught once typed, and with a selection it wasn't.
+  SwiftUI ends the typing as the key is let go, whoever took the press (`VerticalTextView.pressesEnded`), so `onSubmit` gives the focus back.
+- **After "/"**: the arrows go round the commands, Tab and Return put the lit one into the box; one typed in full is sent by Return (`SlashPick`, tested). Only while they're shown: else the arrows are the field's.
 
 ## Looking through all the screens
 
@@ -135,11 +144,9 @@ Broken (seen in a test copy, unless said otherwise):
 5. Done Dec 31: no drop of files.
 6. Done: pairing froze the window ~35 s, `ProcessInfo.hostName` did a reverse DNS lookup on the main thread (`Store.swift` says what it asks now).
 
-Awkward, with what was suggested: right click on a row has Pin, Archive, About (add Rename, Delete, Show in Finder);
+Awkward, with what was suggested (the keys and the focus are done: The keyboard, above): right click on a row has Pin, Archive, About (add Rename, Delete, Show in Finder);
 none on tasks, pictures, message bubbles; Secret hides in the plus's right click (a small menu on a plain
-click); no ⌘N, ⌘1-9 (⌘F goes to the list's search since Dec 28); "/co" + Return sends "/co" (arrows, Tab, Return to pick); Return with text selected makes
-a new line instead of sending (`onChange` expects one character more); opening a chat doesn't focus the field, a
-click in the chat takes the focus away; no notifications; pictures are saved to Photos; a folder picked as a file is ignored silently.
+click); no notifications; pictures are saved to Photos; a folder picked as a file is ignored silently.
 
 Not checked: real clicks, trackpad swipes and scrolling, dragging tasks, Escape, the file picker's window, dictation. (Dictation didn't work at all; fixed Dec 27, `docs/dictation.md`, The microphone on the Mac.)
 

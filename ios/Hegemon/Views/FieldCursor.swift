@@ -6,11 +6,16 @@ import UIKit
 enum FieldCursor {
     fileprivate static weak var found: UIResponder?
 
-    /// The selection, if the view being typed in holds this very text.
-    static func range(in text: String) -> NSRange? {
+    /// What has the focus.
+    static var first: UIResponder? {
         found = nil
         UIApplication.shared.sendAction(#selector(UIResponder.hegemonFindFirst(_:)), to: nil, from: nil, for: nil)
-        guard let v = found as? UITextView, v.isEditable, v.text == text else { return nil }
+        return found
+    }
+
+    /// The selection, if the view being typed in holds this very text.
+    static func range(in text: String) -> NSRange? {
+        guard let v = first as? UITextView, v.isEditable, v.text == text else { return nil }
         return v.selectedRange
     }
 

@@ -1,19 +1,6 @@
 import SwiftUI
 
 #if targetEnvironment(macCatalyst)
-import GameController
-
-enum MacKeys {
-    /// Shift or Option is held on the keyboard: Return makes a new line instead of sending. Read
-    /// from the hardware, since the text view takes the Return press before the app sees it
-    /// (UI tests' synthetic Shift doesn't show here).
-    static var newlineHeld: Bool {
-        guard let k = GCKeyboard.coalesced?.keyboardInput else { return false }
-        let codes: [GCKeyCode] = [.leftShift, .rightShift, .leftAlt, .rightAlt]
-        return codes.contains { k.button(forKeyCode: $0)?.isPressed == true }
-    }
-}
-
 /// Escape for one text field while it's typed in: UIKit's own command at the screen the field is in. The field takes the key before
 /// onKeyPress, and a hidden button with `.cancelAction` took Escape from the panels and pages when it went away.
 @MainActor enum EscapeKey {
