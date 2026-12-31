@@ -98,8 +98,9 @@
   step behind and the last "queued" for good: after each answer the chat went back to Thinking
   and was never reaped (gallant-mole, a day, Dec 9). Now an echo is matched by its text
   (`markSent`), an answer that ends with messages queued and then 20 s of nothing from Claude
-  settles them (`settleQueued`), and at startup a queued message with an answer after it is
-  "sent", not "failed". `TestQueuedSettles` (under `-race` it fails on its own
+  settles them (`settleQueued`), and at startup a queued message is
+  "sent", not "failed", if an answer that began after it has ended (`unanswered`, `cut.go`; until Dec 31 any end of an answer after it was enough, and one written into an
+  answer that ended just before a crash looked delivered). `TestQueuedSettles` (under `-race` it fails on its own
   cleanup, `stateDir` put back while a save runs; not a bug of the server).
 
 - Background tasks (`backend/background.go`; the user asked, Dec 11): Claude Code reports what

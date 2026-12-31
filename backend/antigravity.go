@@ -585,7 +585,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	if strings.TrimSpace(in.Text) != "" {
 		blocks = append(blocks, agText(in.Text))
 	}
-	c.put(it)
+	c.putMessage(it, in.again)
 	if err := c.agTurn(blocks); err != nil {
 		cp := *it
 		cp.State = "failed"

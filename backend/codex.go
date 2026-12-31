@@ -622,7 +622,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 			return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 		}
 		it.State = "sent"
-		c.put(it)
+		c.putMessage(it, in.again)
 		if err := c.cxCompact(s); err != nil {
 			return 500, errBody("couldn't reach Codex: " + err.Error())
 		}
@@ -715,7 +715,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if !c.busy() && in.thread == "" {
 		c.dropReviews() // the user goes on in words
 	}
-	c.put(it)
+	c.putMessage(it, in.again)
 	c.queued = append(c.queued, itemID)
 	if err := c.cxPrompt(itemID, input); err != nil {
 		c.queued = c.queued[:len(c.queued)-1]

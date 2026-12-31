@@ -389,6 +389,9 @@ func lend(room, clientID string, paths []string) []string {
 		}
 		used[name] = true
 		out[i] = filepath.Join(dir, name)
+		if out[i] == p { // it's there: a word sent again after a restart
+			continue
+		}
 		os.Remove(out[i]) // from a try before
 		if err := os.Link(p, out[i]); err != nil {
 			log.Printf("a file for a task's session: %v", err)

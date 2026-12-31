@@ -602,8 +602,15 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	itemID := "u-" + in.ClientID
 	if in.ClientID == "" {
 		itemID = c.newID("u")
-	} else if c.find(itemID) != nil {
+	} else if old := c.find(itemID); old != nil && !in.again && !(linkItem(itemID) && old.State == "failed") {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
+	}
+	if cut := c.meta.Cut; cut != nil {
+		defer func() {
+			if status != 200 && c.meta.Cut == nil {
+				c.meta.Cut = cut // not told of it yet
+			}
+		}()
 	}
 	c.takeCut(&in)
 	if !in.quiet && !in.byAgent && !appSaid(in.From) {
@@ -734,7 +741,7 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
-	c.put(it)
+	c.putMessage(it, in.again)
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
 		// It has died, or is about to: the message isn't left waiting for it, and what's left of it goes.

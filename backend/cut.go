@@ -185,6 +185,7 @@ func goOnAfterRestart() {
 		}
 	}
 	for _, c := range list {
+		c.linksLeft()
 		c.goOn()
 	}
 }
@@ -204,15 +205,27 @@ func (c *Chat) goOn() {
 	c.meta.Cut = nil
 	old := time.Since(time.UnixMilli(cut.At)) > cutFresh
 	var again []messageIn
+	var lost []Item
 	if !(c.isRoom() && !c.meta.Started) { // a task not begun begins anew, by the queue
 		if !c.meta.Started && c.meta.Engine == "" {
 			c.meta.Session = newUUID() // Claude may have made a file for that one, and wouldn't start it again
 		}
 		for _, id := range cut.Queued {
-			if it := c.item(id); it != nil && (!old || linkItem(id)) { // what other agents wait for goes on all the same
-				again = append(again, c.sentAgain(it))
-				c.del(id)
+			it := c.item(id)
+			if it == nil || old && !linkItem(id) { // what other agents wait for goes on all the same
+				continue
 			}
+			in, whole := c.sentAgain(it)
+			if !whole {
+				lost = append(lost, c.notTaken(id, pictureGone))
+				continue
+			}
+			// It stays where it is until the agent takes it (putMessage). If this server ends before that, the next one finds it queued,
+			// and says that it wasn't answered (restore).
+			cp := *it
+			cp.State, cp.Error = "queued", ""
+			c.put(&cp)
+			again = append(again, in)
 		}
 	}
 	if room && (c.meta.Started || cut.To != "") && len(again) == 0 && cut.note(true) != "" {
@@ -220,6 +233,9 @@ func (c *Chat) goOn() {
 	}
 	c.writeLocked() // whatever comes of it, it isn't tried twice
 	c.mu.Unlock()
+	for _, it := range lost {
+		c.linkNotTaken(it, it.Error)
+	}
 	if old && len(again) == 0 {
 		return
 	}
@@ -235,8 +251,10 @@ func (c *Chat) goOn() {
 		}
 	}
 	log.Printf("chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
-	for i, in := range again {
-		if i == 0 && !old && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+	told := old
+	for _, in := range again {
+		tells := !told && !strings.HasPrefix(strings.TrimSpace(in.Text), "/")
+		if tells {
 			in.note = strings.TrimSpace(cut.note(room) + "\n\n" + in.note)
 		}
 		if room && in.note == "" || room && !linkItem("u-"+in.ClientID) {
@@ -244,8 +262,86 @@ func (c *Chat) goOn() {
 		}
 		if status, resp := c.send(in); status != 200 {
 			log.Printf("chat %s: couldn't go on with what was cut off: %v", c.meta.ID[:8], resp)
+			c.mu.Lock()
+			it := c.notTaken("u-"+in.ClientID, agentRefused)
+			c.mu.Unlock()
+			c.linkNotTaken(it, whyNot(status, resp))
+		} else if tells {
+			told = true
 		}
 	}
+	if room && !told && cut.note(true) != "" { // the session hears of it with the next message, whosever it is
+		c.mu.Lock()
+		if c.meta.Cut == nil {
+			c.meta.Cut = &Cut{At: cut.At, Turn: cut.Turn, Background: cut.Background, To: cut.To}
+			c.scheduleSave()
+		}
+		c.mu.Unlock()
+	}
+}
+
+// What stands under a message of the user's that no agent has answered, and that isn't sent again by itself.
+const (
+	serverStopped = "Not answered: the server stopped. Send it again"
+	agentRefused  = "Not answered: the agent couldn't take it. Send it again"
+	pictureGone   = "Not answered: its picture is gone. Attach it and send it again"
+)
+
+// notTaken leaves the message where it stands, with why it has no answer, and returns it. Caller holds c.mu.
+func (c *Chat) notTaken(id, why string) Item {
+	it := c.item(id)
+	if it == nil { // "Go on." is nobody's words
+		return Item{}
+	}
+	cp := *it
+	cp.State, cp.Error = "failed", why
+	c.put(&cp)
+	return cp
+}
+
+// putMessage puts a message as it goes to the agent. One that's sent again has stood where it was until now, and goes to the
+// end: both at once, so that no save finds the chat without it. Caller holds c.mu.
+func (c *Chat) putMessage(it *Item, again bool) {
+	if old := c.item(it.ID); old != nil && (again || old.State == "failed") {
+		it.Thread, it.Answers = old.Thread, old.Answers
+		c.del(it.ID)
+	}
+	c.put(it)
+}
+
+// unanswered are the messages still "queued" on the disk that no answer came to: the server ended without noting anything
+// (a crash). An answer that ends after a message is one to it only if it began after it: what's written into an
+// answer under way is taken after that, or its echo is still to come. An answer that broke off, or a turn that said nothing, is none.
+func unanswered(items []*Item) map[string]bool {
+	into := map[string]bool{} // waiting; true: written into an answer that goes on
+	going := false
+	for _, it := range items {
+		switch it.Kind {
+		case "user":
+			if it.State == "queued" {
+				into[it.ID] = going
+			}
+			going = going || it.State != "failed"
+		case "text", "thinking", "tool", "ask":
+			going = going || it.Parent == ""
+		case "fresh":
+			going = false
+		case "turn":
+			for id, inside := range into {
+				if inside {
+					into[id] = false
+				} else if it.State != "quiet" && it.Error == "" {
+					delete(into, id)
+				}
+			}
+			going = false
+		}
+	}
+	out := map[string]bool{}
+	for id := range into {
+		out[id] = true
+	}
+	return out
 }
 
 // takeCut is what a task's session is told of the restart, once, with the first message after it. Caller
@@ -258,9 +354,11 @@ func (c *Chat) takeCut(in *messageIn) {
 	c.meta.Cut = nil
 }
 
-// sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
-func (c *Chat) sentAgain(it *Item) messageIn {
-	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true, thread: it.Thread, Answers: it.Answers}
+// sentAgain is the message as it came, from what the chat keeps of it; not whole if a picture of it can't be read.
+// Caller holds c.mu.
+func (c *Chat) sentAgain(it *Item) (in messageIn, whole bool) {
+	whole = true
+	in = messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true, thread: it.Thread, Answers: it.Answers}
 	if root := c.find(it.Thread); it.Thread != "" && root != nil {
 		in.note = c.commentNote(root)
 	}
@@ -271,6 +369,7 @@ func (c *Chat) sentAgain(it *Item) messageIn {
 		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
 		if err != nil {
 			log.Printf("chat %s: a picture to send again: %v", c.meta.ID[:8], err)
+			whole = false
 			continue
 		}
 		in.Images = append(in.Images, imageIn{Data: base64.StdEncoding.EncodeToString(data), MediaType: http.DetectContentType(data), Thumb: thumb})
@@ -279,7 +378,7 @@ func (c *Chat) sentAgain(it *Item) messageIn {
 		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
 		in.paths = append(in.paths, filepath.Join(filesDir(c.meta.ID), safeName(it.ID), f.Name))
 	}
-	return in
+	return in, whole
 }
 
 // ---- when to stop ----

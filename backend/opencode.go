@@ -897,7 +897,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	if compact { // before what goes with a message, and what one takes out (ocForget): the task's rules stay
 		it := &Item{ID: itemID, Kind: "user", Text: in.Text, From: in.From, Re: in.re, State: "sent"}
-		c.put(it)
+		c.putMessage(it, in.again)
 		if err := c.ocCompact(s); err != nil {
 			cp := *it
 			cp.State = "failed"
@@ -938,7 +938,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		}
 	}
 	saveImages(c.meta.ID, itemID, in.Images)
-	c.put(it)
+	c.putMessage(it, in.again)
 	c.queued = append(c.queued, itemID)
 	var msg struct {
 		ID string `json:"id"`

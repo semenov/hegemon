@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -276,6 +277,69 @@ func linkItem(itemID string) bool {
 	return strings.HasPrefix(itemID, "u-"+askItem) || strings.HasPrefix(itemID, "u-"+replyItem)
 }
 
+// linkNotTaken: the agent didn't get a link's message after a restart. Who asked hears so; news is told again in a while, by
+// stepLinks. No lock held.
+func (c *Chat) linkNotTaken(it Item, why string) {
+	if id, ok := strings.CutPrefix(it.ID, "u-"+askItem); ok {
+		if l, ok := linkByID(id); ok && l.Closed == 0 && !l.Settled && len(l.Tasks) == 0 {
+			l.close(func(l *Link) { l.add("failed", why, LinkTask{}) })
+		}
+		return
+	}
+	id, ok := strings.CutPrefix(it.ID, "u-"+replyItem)
+	at := strings.LastIndex(id, "-")
+	if !ok || at < 0 {
+		return
+	}
+	first, err := strconv.Atoi(id[at+1:])
+	if err != nil {
+		return
+	}
+	next := time.Now().Add(time.Minute).UnixMilli()
+	l := editLink(id[:at], func(l *Link) {
+		for i := range l.Replies {
+			if i >= first {
+				l.Replies[i].Sent = false
+			}
+		}
+		l.Next = next
+	})
+	if l.From.Task == "" {
+		return
+	}
+	// The same message may have had the news of others in it, whose IDs it doesn't tell.
+	for _, o := range linksWhere(func(o *Link) bool {
+		n := len(o.Replies) - 1
+		return o.ID != l.ID && o.From.Task == l.From.Task && n >= 0 && o.Replies[n].Sent && o.Replies[n].Text != "" && strings.Contains(it.Text, o.Replies[n].Text)
+	}) {
+		editLink(o.ID, func(o *Link) { o.Replies[len(o.Replies)-1].Sent, o.Next = false, next })
+	}
+}
+
+// linksLeft: after a crash nothing was noted, and a link's message that wasn't taken yet stands there unanswered. No lock held.
+func (c *Chat) linksLeft() {
+	var left []Item
+	c.mu.Lock()
+	for _, it := range slices.Clone(c.items) {
+		if it.Kind == "user" && it.State == "failed" && it.Error == serverStopped && linkItem(it.ID) && time.Since(it.TS) < 24*time.Hour &&
+			(c.meta.Cut == nil || !slices.Contains(c.meta.Cut.Queued, it.ID)) {
+			left = append(left, c.notTaken(it.ID, agentRefused)) // seen to, once
+		}
+	}
+	c.mu.Unlock()
+	for _, it := range left {
+		c.linkNotTaken(it, "The server stopped before it was answered")
+	}
+}
+
+// whyNot is what a request was refused with.
+func whyNot(status int, resp any) string {
+	if e, ok := resp.(map[string]string); ok {
+		return e["error"]
+	}
+	return fmt.Sprint(status)
+}
+
 // ---- how things stand ----
 
 func (s LinkSide) chat() *Chat {
@@ -483,10 +547,7 @@ func stepAsk(l Link) {
 		}
 		status, resp := to.send(messageIn{Text: l.Text, ClientID: askItem + l.ID, From: "Question from task " + l.From.Key + " of " + l.From.Name, note: l.note(), quiet: true})
 		if status != 200 {
-			why := fmt.Sprint(status)
-			if e, ok := resp.(map[string]string); ok {
-				why = e["error"]
-			}
+			why := whyNot(status, resp)
 			to.mu.Lock()
 			to.askedNow, to.newsUpdated = false, time.Time{}
 			to.mu.Unlock()
@@ -920,7 +981,7 @@ func (c *Chat) linkTurn(turn *Item) {
 	}
 	for _, l := range open {
 		it := c.find("u-" + askItem + l.ID)
-		if it == nil || l.Kind == linkHandoff && it.State != "sent" {
+		if it == nil || it.State == "failed" || l.Kind == linkHandoff && it.State != "sent" {
 			continue
 		}
 		how, say := "done", cmp.Or(text, nothingToAdd)

@@ -184,7 +184,7 @@ func TestAnswerWithTask(t *testing.T) {
 	}
 	c := r.at()
 	c.mu.Lock()
-	again := c.sentAgain(&it) // as after a restart
+	again, _ := c.sentAgain(&it) // as after a restart
 	c.mu.Unlock()
 	for i, want := range []string{"the task's", "the answer's"} {
 		if data, _ := os.ReadFile(again.paths[i]); string(data) != want {

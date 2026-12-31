@@ -397,24 +397,18 @@ func readChats() {
 // restore gives the chat its saved items: whatever was in flight when the server stopped is over.
 func (c *Chat) restore(items []*Item) {
 	items = shownItems(c.restoreNews(items)) // what was veiled in a turn that was cut off goes
-	// A message still "queued" with an answer after it was taken, its echo missed.
-	answered := -1
-	for i, it := range items {
-		if it.Kind == "turn" {
-			answered = i
-		}
-	}
-	for i, it := range items {
+	waits := unanswered(items)
+	for _, it := range items {
 		it.nameCommand() // again each time: the names get better
 		if it.Kind == "text" && strings.HasPrefix(it.ID, cxItemID("")) {
 			it.Text = cxShown(it.Text, false) // saved before Dec 24 as Codex wrote it
 		}
 		// Whatever was in flight when tower stopped is over now.
 		switch {
-		case it.Kind == "user" && it.State == "queued" && i < answered:
+		case it.Kind == "user" && it.State == "queued" && !waits[it.ID]: // taken, its echo missed
 			it.State = "sent"
 		case it.Kind == "user" && it.State == "queued":
-			it.State, it.Error = "failed", "Not answered: the server stopped. Send it again"
+			it.State, it.Error = "failed", serverStopped
 		case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
 			it.State, it.InputRaw = "interrupted", ""
 		case it.Kind == "ask" && it.State == "pending" && it.Review == nil: // that one Codex doesn't wait for

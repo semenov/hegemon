@@ -43,7 +43,7 @@ const (
 	talkStuck = time.Minute // idle, and no answer was noted
 )
 
-const talkLost = "Not answered: the server stopped. Send it again"
+const talkLost = serverStopped
 
 // sayTodo: POST /api/chats/:id/saytodo, as answertodo: the user writes on the task's page.
 func sayTodo(id string, body json.RawMessage) (int, any) {
@@ -544,8 +544,7 @@ func resumeTalks() {
 					r.mu.Lock()
 					r.meta.Cut = nil // what it was cut off in is said anew
 					if it := r.item(w.Item); it != nil {
-						m = r.sentAgain(it)
-						r.del(w.Item)
+						m, _ = r.sentAgain(it) // it stays there until it's taken (putMessage)
 					}
 					r.mu.Unlock()
 				}

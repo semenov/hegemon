@@ -108,7 +108,7 @@ func TestQuestionStays(t *testing.T) {
 	r.wantOpen("Which  colour? Blue/Red")
 	r.c.mu.Lock()
 	it := *r.c.find("u-tap")
-	again := r.c.sentAgain(&it)
+	again, _ := r.c.sentAgain(&it)
 	r.c.mu.Unlock()
 	if it.Re != "And the fence?" || !strings.Contains(again.note, "«And the fence?»") {
 		t.Fatalf("%q %q", it.Re, again.note)

@@ -272,11 +272,7 @@ func (c *Chat) sayHeldNow() {
 		c.heldBack = c.heldBack[1:]
 		if status, resp := c.dispatch(h.id, h.in, h.paths); status != 200 {
 			log.Printf("chat %s: a message held back: %v", c.meta.ID[:8], resp)
-			if it := c.item(h.id); it != nil && it.State == "queued" {
-				cp := *it
-				cp.State = "failed"
-				c.put(&cp)
-			}
+			c.notTaken(h.id, agentRefused)
 		}
 	}
 	for _, note := range c.heldWords {

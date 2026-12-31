@@ -54,6 +54,14 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - a message not taken yet is sent again as it was, with its pictures, files and secrets, under its own id; into an answer cut off, with that note;
   - the turn is over but it waited for a command in the background: told that the command is gone (Codex too since it's woken by one, hgm-u5tgxu);
   - `/compact` is done anew; after Stop nothing goes on; a question that was being written is asked again; one the app holds stays (`docs/chat-ui.md`).
+- **A message stays in the chat until the agent has taken it** (Dec 31; before, `goOn` deleted it first, and one no agent took was nowhere). `goOn` marks it "queued" where it stands, takes `meta.cut` off and saves;
+  `putMessage` moves it to the end in the same moment as the agent gets it. So the disk always has the message, or `Cut` with it, or both.
+  - Refused (the folder gone or closed, no program, no server, no sign-in): "failed", with "Not answered: the agent couldn't take it. Send it again", pictures and files still there. It isn't tried twice by itself.
+    One whose picture can't be read isn't sent without it, and says so. The note on the cut goes with the first message that is taken; in a task's session it waits for the next one (`takeCut`).
+  - A crash in between: the next server finds it "queued" and says "Not answered: the server stopped".
+  - The same for a switch to another agent and going on after a sign-in (both by `goOn`), what was held during a compact (`sayHeldNow`), and words to a task (`resumeTalks`).
+  - A link's message (`linkNotTaken`): the task that asked hears that it didn't go through; news is marked untold and comes again in a minute, under the same ID. After a crash too (`linksLeft`). A question that wasn't taken is no longer "answered" by the chat's next turn.
+  - Tests: `TestCutKept*` (all four agents, a lost picture, a crash between the save and the sending, a task, links).
 - A task is the queue's to go on with, as before ("Go on with the task.", some 20-30 s after the start); only the user's words to it that weren't taken are sent again here.
   - **A restart is no silence** (Dec 24: after the third one in two hours a task that calmly waited in the background was failed, "ended it
     without saying what came of it", and the user didn't know what to do with it). At the stop each job is marked (`Job.Cut`), and the message to go on
