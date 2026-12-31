@@ -1,6 +1,6 @@
 # Privacy and security
 
-Your chats, tasks and files stay on your computer and your devices. What passes our server is encrypted, with one exception in version 0.1.1, [below](#what-reaches-us).
+Your chats, tasks and files stay on your computer and your devices. What passes our server is encrypted, with [one exception](#what-reaches-us) in version 0.1.1.
 
 ## Who sees what
 
