@@ -302,12 +302,22 @@ func TestRoomOrder(t *testing.T) {
 func TestTaskHeldWhileOverloaded(t *testing.T) {
 	r := newAutoRig(t)
 	reset := func() {
+		overload.Lock()
+		defer overload.Unlock()
 		overload.at, overload.since, overload.calm, overload.held = time.Time{}, time.Time{}, time.Time{}, nil
 	}
 	reset()
 	was := loadAfter
 	loadAfter = 0
-	t.Cleanup(func() { loadAfter = was; reset() })
+	r.c.autoMu.Lock() // the steps that adding leaves behind (`go autoStep`) wait here: they look at the load too, and would start a task before we do
+	t.Cleanup(func() {
+		r.c.mu.Lock()
+		r.c.deleted = true // and then find nothing to do
+		r.c.mu.Unlock()
+		r.c.autoMu.Unlock()
+		loadAfter = was
+		reset()
+	})
 	setMachine(t, func(m *machine) { m.Load = 100 })
 	r.look("a")
 	r.look("b")
