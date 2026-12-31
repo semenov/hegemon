@@ -34,6 +34,8 @@ struct DocumentMaker {
     let width: CGFloat
     /// A code block without its lines.
     let codeFrame: CGFloat
+    /// The size of the letters it's made for (`Fonts.grow`).
+    let grow = Fonts.grow
     private let ruler = Ruler()
 
     /// Letters of prose in a row: small enough to be laid out within a frame. A selection stays in its row.
@@ -90,7 +92,7 @@ struct DocumentMaker {
     private func add(_ run: MD.Run, quotes: Int, _ old: [String: DocumentRow], _ out: inout [DocumentRow]) {
         let w = width - CGFloat(quotes) * Self.indent
         func put(_ source: String, gap: CGFloat = Self.between, _ make: () -> (DocumentRow.Kind, CGFloat)) {
-            let source = "\(quotes) \(source)"
+            let source = "\(quotes) \(grow) \(source)"
             if var r = old[source] {
                 (r.gap, r.barGoesOn) = (gap, false)
                 out.append(r)
@@ -178,8 +180,13 @@ struct DocumentMaker {
                 var tall = ruler.size(title, w - 28).height + 20 + (first ? 2 : 0) + (last ? 2 : 0)
                 let lines = zip(head, row).dropFirst().filter { !$1.isEmpty }.map { (name: $0, text: TableBlock.cellString($1, head: false)) }
                 for l in lines {
-                    let name = ruler.exact(NSAttributedString(string: l.name, attributes: [.font: small]), 92).height
-                    tall += 5 + max(ruler.size(l.text, w - 28 - 100).height, Fonts.ui(14).ascender - small.ascender + name)
+                    let called = NSAttributedString(string: l.name, attributes: [.font: small])
+                    if CardLine<EmptyView>.stacked {
+                        tall += 5 + 2 + ruler.size(called, w - 28).height + ruler.size(l.text, w - 28).height
+                        continue
+                    }
+                    let beside = CardLine<EmptyView>.beside, name = ruler.exact(called, beside).height
+                    tall += 5 + max(ruler.size(l.text, w - 28 - 8 - beside).height, Fonts.ui(14).ascender - small.ascender + name)
                 }
                 return (.card(title: title, lines: lines, first: first, last: last), tall)
             }
@@ -227,6 +234,7 @@ final class DocumentRows {
     /// Those that are there: a screen or so beyond what's seen, so that they're ready before they come.
     private(set) var near: Range<Int> = 0..<0
     private(set) var width: CGFloat = 0
+    @ObservationIgnored private var grow: CGFloat = 0
     /// Where to scroll for what's on the screen to stay: something above it has another height now.
     @ObservationIgnored var keep: (CGFloat) -> Void = { _ in }
     /// What's seen, in the rows' own measure.
@@ -234,19 +242,20 @@ final class DocumentRows {
     @ObservationIgnored private var view: CGFloat = 0
     @ObservationIgnored var moving = false
     @ObservationIgnored private var making: Task<Void, Never>?
-    @ObservationIgnored private var made: (text: String, width: CGFloat)?
+    @ObservationIgnored private var made: (text: String, width: CGFloat, grow: CGFloat)?
     /// Heights that came with a picture.
     @ObservationIgnored private var grown: [String: CGFloat] = [:]
     @ObservationIgnored private var pictures: [String: ShownPicture] = [:]
     private static let ahead: CGFloat = 900
 
     func show(_ text: String, width: CGFloat) {
-        guard width > 40, made?.text != text || made?.width != width else { return }
-        let same = made?.width == width
-        made = (text, width)
+        let grow = Fonts.grow
+        guard width > 40, made?.text != text || made?.width != width || made?.grow != grow else { return }
+        let same = made?.width == width && made?.grow == grow
+        made = (text, width, grow)
         making?.cancel()
         let old = same ? Dictionary(rows.map { ($0.source, $0) }, uniquingKeysWith: { a, _ in a }) : [:]
-        let maker = DocumentMaker(width: width, codeFrame: Self.codeFrame), fresh = rows.isEmpty
+        let maker = DocumentMaker(width: width, codeFrame: Self.codeFrame(grow)), fresh = rows.isEmpty
         #if DEBUG
         let began = CACurrentMediaTime()
         #endif
@@ -262,7 +271,7 @@ final class DocumentRows {
                     guard !Task.isCancelled else { return }
                     // Not under a moving finger: rows changed above it would take the text along. What only goes on at the end does no harm.
                     while moving, !goesOn(r) { try? await Task.sleep(for: .milliseconds(100)); if Task.isCancelled { return } }
-                    set(r, width)
+                    set(r, width, grow)
                     #if DEBUG
                     Log.probe("document: \(r.count) rows, \(Int(height)) pt, made in \(Int((CACurrentMediaTime() - began) * 1000)) ms")
                     #endif
@@ -273,24 +282,24 @@ final class DocumentRows {
 
     private func goesOn(_ new: [DocumentRow]) -> Bool { width == made?.width && new.count >= rows.count && zip(rows.dropLast(), new).allSatisfy { $0.source == $1.source } }
 
-    private func set(_ new: [DocumentRow], _ width: CGFloat) {
+    private func set(_ new: [DocumentRow], _ width: CGFloat, _ grow: CGFloat) {
         var new = new
         if !grown.isEmpty {
             for i in new.indices { if let h = grown[new[i].source] { new[i].height = max(new[i].height, h) } }
             new = DocumentMaker.placed(new)
         }
-        let to = place(in: new, width)
-        (rows, self.width) = (new, width)
+        let to = place(in: new, relaid: width != self.width || grow != self.grow)
+        (rows, self.width, self.grow) = (new, width, grow)
         height = new.last.map { $0.y + $0.height } ?? 0
         if let to, abs(to - top) > 0.5 { top = to; keep(to) }
         look()
     }
 
     /// Where the row at the top of the screen is among the new ones: the same one, or the one after what was before it.
-    private func place(in new: [DocumentRow], _ width: CGFloat) -> CGFloat? {
+    private func place(in new: [DocumentRow], relaid: Bool) -> CGFloat? {
         guard top > 0, !rows.isEmpty, !new.isEmpty else { return nil }
         let i = row(at: top), into = top - rows[i].y
-        if width != self.width { // the same text otherwise laid out: the part of it that was read
+        if relaid { // the same text otherwise laid out: the part of it that was read
             let part = Double(i) / Double(rows.count), j = new.count == rows.count ? i : min(new.count - 1, Int(part * Double(new.count)))
             return new[j].y + into / max(1, rows[i].height) * new[j].height
         }
@@ -349,12 +358,16 @@ final class DocumentRows {
     }
 
     /// What a code block has around its lines, asked of one.
-    private static let codeFrame: CGFloat = {
+    private static func codeFrame(_ grow: CGFloat) -> CGFloat {
+        if let f = frames[grow] { return f }
         let ready = CodeText.Ready("a", nil)
-        let v = UIHostingController(rootView: CodeBlock(lang: "a", code: "a", ready: ready))
+        let v = UIHostingController(rootView: CodeBlock(lang: "a", code: "a", ready: ready).dynamicTypeSize(...Fonts.largest))
         v.safeAreaRegions = []
-        return v.sizeThatFits(in: CGSize(width: 300, height: 1e4)).height - ready.size.height
-    }()
+        let f = v.sizeThatFits(in: CGSize(width: 300, height: 1e4)).height - ready.size.height
+        frames[grow] = f
+        return f
+    }
+    private static var frames: [CGFloat: CGFloat] = [:]
 }
 
 struct DocumentView: View {
@@ -394,6 +407,7 @@ struct DocumentView: View {
         }
         .onChange(of: text) { doc.show(text, width: doc.width) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in doc.spare() }
+        .onChange(of: Fonts.grow) { doc.show(text, width: doc.width) }
         .onAppear { doc.keep = { y in
             var t = Transaction()
             t.disablesAnimations = true
@@ -450,8 +464,7 @@ private struct DocumentRowView: View, Equatable {
             VStack(alignment: .leading, spacing: 5) {
                 RichText(attributed: title, hugs: true)
                 ForEach(lines.indices, id: \.self) { i in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(lines[i].name).font(.ui(12, .medium)).foregroundStyle(Theme.muted).frame(width: 92, alignment: .leading)
+                    CardLine(name: lines[i].name) {
                         RichText(attributed: lines[i].text, hugs: true).alignmentGuide(.firstTextBaseline) { _ in Fonts.ui(14).ascender }
                     }
                 }

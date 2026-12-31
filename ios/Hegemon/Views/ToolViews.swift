@@ -438,7 +438,7 @@ struct OutputBox: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 Group {
                     if lang != nil {
-                        CodeText(code: shown.joined(separator: "\n"), lang: lang, font: Fonts.code(12),
+                        CodeText(code: shown.joined(separator: "\n"), lang: lang, font: Fonts.block(12),
                                  plain: UIColor(color), cursor: streaming)
                     } else {
                         Text(shown.joined(separator: "\n") + (streaming ? " ▍" : ""))
@@ -459,6 +459,7 @@ struct OutputBox: View {
                     .padding(.bottom, 8)
             }
         }
+        .dynamicTypeSize(...Fonts.largestCode)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
     }
@@ -491,6 +492,7 @@ struct DiffView: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.vertical, 8)
         }
+        .dynamicTypeSize(...Fonts.largestCode)
         .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
     }
 

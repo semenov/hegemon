@@ -42,7 +42,7 @@ enum TaskKey {
     /// the diamond is lifted to the middle of the key's letters.
     private static func look(_ text: CGFloat) -> (icon: CGFloat, key: CGFloat, gap: CGFloat, lift: CGFloat) {
         let key = text * 0.9, icon = key * 1.05
-        return (icon, key, text * 0.25 * Fonts.scale, (Fonts.code(key).capHeight - Fonts.code(icon).capHeight) / 2)
+        return (icon, key, text * 0.25 * Fonts.k, (Fonts.code(key).capHeight - Fonts.code(icon).capHeight) / 2)
     }
 
     /// A hyphen a line can't end at (the user, Dec 24: a key was split in two); in both fonts it looks as the plain one.

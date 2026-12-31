@@ -153,7 +153,7 @@ enum WrittenCheck {
         for n in 1...code.count {
             let part = String(code.prefix(n))
             _ = CodeText(code: part, lang: lang, cursor: true).write(v, c)
-            let whole = Syntax.attributed(part + " ▍", lang, font: Fonts.code(13), plain: UIColor(Theme.text.opacity(0.92)))
+            let whole = Syntax.attributed(part + " ▍", lang, font: Fonts.block(13), plain: UIColor(Theme.text.opacity(0.92)))
             if v.text != whole.string { bad.append("code at \(n)") }
             var off = 0
             for i in 0..<whole.length where whole.attribute(.foregroundColor, at: i, effectiveRange: nil) as? UIColor != v.textStorage.attribute(.foregroundColor, at: i, effectiveRange: nil) as? UIColor { off += 1 }

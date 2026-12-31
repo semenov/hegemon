@@ -59,7 +59,7 @@ struct TableBlock: View {
     }
 
     static func longestWord(_ s: String, head: Bool) -> CGFloat {
-        let key = (head ? "h " : "c ") + s as NSString
+        let key = "\(head ? "h" : "c") \(Fonts.grow) \(s)" as NSString
         if let w = words.object(forKey: key) { return CGFloat(w.doubleValue) }
         let w = measureLongestWord(s, head: head)
         words.setObject(NSNumber(value: Double(w)), forKey: key)
@@ -72,8 +72,8 @@ struct TableBlock: View {
         let code = Fonts.code(13)
         return plain.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { w in
             let s = String(w)
-            return (TaskKey.ranges(in: s).isEmpty ? 0 : 14 * Fonts.scale) + // its icon
-            (ProjectLink.known[s.lowercased()] != nil ? 10 * Fonts.scale : 0) + // inserted '#'
+            return (TaskKey.ranges(in: s).isEmpty ? 0 : 14 * Fonts.k) + // its icon
+            (ProjectLink.known[s.lowercased()] != nil ? 10 * Fonts.k : 0) + // inserted '#'
             max((s as NSString).size(withAttributes: [.font: font]).width,
                 (s as NSString).size(withAttributes: [.font: code]).width)
         }.max().map { ceil($0) + 2 } ?? 0
@@ -92,6 +92,7 @@ private struct FitTable: View {
     let rows: [[String]]
 
     var body: some View {
+        let _ = Fonts.grow
         let rows = TableBlock.padded(rows)
         let n = TableBlock.columns(rows)
         return ColumnsLayout(columns: n, spacing: 14) {
@@ -210,11 +211,29 @@ struct ColumnsLayout: Layout {
     }
 }
 
+/// A line of a card: the column's name beside the cell, over it when the letters are so large that there's no room beside.
+struct CardLine<Cell: View>: View {
+    let name: String
+    @ViewBuilder let cell: Cell
+    static var stacked: Bool { Fonts.grow > 1.4 }
+    static var beside: CGFloat { (92 * Fonts.grow).rounded() }
+
+    var body: some View {
+        let label = Text(name).font(.ui(12, .medium)).foregroundStyle(Theme.muted)
+        if Self.stacked {
+            VStack(alignment: .leading, spacing: 2) { label; cell }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) { label.frame(width: Self.beside, alignment: .leading); cell }
+        }
+    }
+}
+
 /// Each row a card: the first cell its title, the others under it with their column's name.
 private struct CardTable: View {
     let rows: [[String]]
 
     var body: some View {
+        let _ = Fonts.grow
         let rows = TableBlock.padded(rows)
         let head = rows.first ?? []
         VStack(alignment: .leading, spacing: 0) {
@@ -224,12 +243,7 @@ private struct CardTable: View {
                     TableBlock.text(row.first ?? "", font: Fonts.ui(15, .semibold), color: Theme.text, codeSize: 14)
                     ForEach(Array(row.enumerated().dropFirst()), id: \.offset) { c, cell in
                         if !cell.isEmpty {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(c < head.count ? head[c] : "")
-                                    .font(.ui(12, .medium)).foregroundStyle(Theme.muted)
-                                    .frame(width: 92, alignment: .leading)
-                                TableBlock.cell(cell, head: false)
-                            }
+                            CardLine(name: c < head.count ? head[c] : "") { TableBlock.cell(cell, head: false) }
                         }
                     }
                 }

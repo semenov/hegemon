@@ -140,7 +140,7 @@ enum ProjectLink {
         guard !found.isEmpty else { return }
         let linkColor = UIColor(color)
         let hashColor = linkColor.withAlphaComponent(0.65)
-        let hashKern = 0.5 * Fonts.scale
+        let hashKern = 0.5 * Fonts.k
 
         for m in found.sorted(by: { $0.range.location > $1.range.location }) {
             let r = m.range
@@ -188,7 +188,7 @@ enum ProjectLink {
     /// A project link as a SwiftUI Text (`LinkedText`).
     static func label(_ raw: String, name: String, size: CGFloat, links: Bool) -> Text {
         let display = whole(raw.hasPrefix("#") ? String(raw.dropFirst()) : raw)
-        let hash = Text("#").font(.ui(size, .medium)).kerning(0.5 * Fonts.scale).foregroundStyle(color.opacity(0.65))
+        let hash = Text("#").font(.ui(size, .medium)).kerning(0.5 * Fonts.k).foregroundStyle(color.opacity(0.65))
         if links {
             var k = AttributedString(display)
             k.link = url(name)
@@ -198,7 +198,7 @@ enum ProjectLink {
             h.link = url(name)
             h.foregroundColor = color.opacity(0.65)
             h.font = .ui(size, .medium)
-            return Text(h).kerning(0.5 * Fonts.scale) + Text(k)
+            return Text(h).kerning(0.5 * Fonts.k) + Text(k)
         }
         return hash + Text(display).font(.ui(size, .medium)).foregroundStyle(color)
     }

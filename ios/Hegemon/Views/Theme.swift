@@ -38,6 +38,17 @@ enum Fonts {
     static let scale: CGFloat = 1.12
     #endif
 
+    /// How much larger than usual the phone's settings ask the text to be; 1 at the usual size. `Font.ui` grows by itself, a `UIFont` by this.
+    /// A view that reads it, through any font here too, is drawn again when it changes.
+    static var grow: CGFloat { TypeSize.shared.grow }
+    /// What a size is multiplied by. Also for the measures that go with the letters.
+    static var k: CGFloat { scale * grow }
+    /// The largest size the app takes: beyond it a line of an answer has two words. The root view holds `Font.ui` to the same.
+    static let largest = DynamicTypeSize.accessibility3
+    /// Code that isn't wrapped (or is a file) stops earlier: a line has to have more than a word on the screen.
+    static let largestCode = DynamicTypeSize.accessibility1
+    static func block(_ size: CGFloat) -> UIFont { code(size * min(1, TypeSize.most(largestCode) / grow)) }
+
     static func name(_ w: Font.Weight) -> String {
         switch w {
         case .medium: "Exo2-Medium"
@@ -48,10 +59,28 @@ enum Fonts {
     }
     static func ui(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont {
         let n = w == .medium ? "Exo2-Medium" : w == .semibold ? "Exo2-SemiBold" : w == .bold ? "Exo2-Bold" : "Exo2-Regular"
-        return UIFont(name: n, size: size * scale) ?? .systemFont(ofSize: size * scale, weight: w)
+        return UIFont(name: n, size: size * k) ?? .systemFont(ofSize: size * k, weight: w)
     }
-    static func italic(_ size: CGFloat) -> UIFont { UIFont(name: "Exo2-Italic", size: size * scale) ?? .italicSystemFont(ofSize: size * scale) }
-    static func code(_ size: CGFloat) -> UIFont { UIFont(name: "JetBrainsMono-Regular", size: size * scale) ?? .monospacedSystemFont(ofSize: size * scale, weight: .regular) }
+    static func italic(_ size: CGFloat) -> UIFont { UIFont(name: "Exo2-Italic", size: size * k) ?? .italicSystemFont(ofSize: size * k) }
+    static func code(_ size: CGFloat) -> UIFont { UIFont(name: "JetBrainsMono-Regular", size: size * k) ?? .monospacedSystemFont(ofSize: size * k, weight: .regular) }
+}
+
+/// The text size of the phone's settings, for what's drawn by UIKit (`Fonts.grow`). The app sets it (`TypeSize.follow`), an extension leaves it at 1.
+@Observable final class TypeSize {
+    nonisolated(unsafe) static let shared = TypeSize()
+    private(set) var grow: CGFloat = 1
+
+    func set(_ size: UIContentSizeCategory) {
+        let new = min(Self.times(size), Self.most(Fonts.largest))
+        if new != grow { grow = new }
+    }
+
+    static func most(_ size: DynamicTypeSize) -> CGFloat { size == Fonts.largest ? largest : largestCode }
+    private static let largest = times(UIContentSizeCategory(Fonts.largest)), largestCode = times(UIContentSizeCategory(Fonts.largestCode))
+    /// As `Font.custom` grows: with the system's body text.
+    private static func times(_ size: UIContentSizeCategory) -> CGFloat {
+        UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: UITraitCollection(preferredContentSizeCategory: size)) / 17
+    }
 }
 
 extension Font {

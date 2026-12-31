@@ -653,7 +653,7 @@ enum Syntax {
 struct CodeText: UIViewRepresentable {
     let code: String
     let lang: Syntax.Lang?
-    var font: UIFont = Fonts.code(13)
+    var font: UIFont = Fonts.block(13)
     var plain: UIColor = UIColor(Theme.text.opacity(0.92))
     var cursor = false
     /// Colored and measured before.
@@ -668,7 +668,7 @@ struct CodeText: UIViewRepresentable {
 
         init(whole text: NSAttributedString, size: CGSize) { (self.text, self.size, parts) = (text, size, []) }
 
-        init(_ code: String, _ lang: Syntax.Lang?, font: UIFont = Fonts.code(13), plain: UIColor = UIColor(Theme.text.opacity(0.92)), cut: Bool = false) {
+        init(_ code: String, _ lang: Syntax.Lang?, font: UIFont = Fonts.block(13), plain: UIColor = UIColor(Theme.text.opacity(0.92)), cut: Bool = false) {
             text = Syntax.attributed(code, lang, font: font, plain: plain)
             func measured(_ s: NSAttributedString) -> CGSize {
                 s.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),

@@ -212,7 +212,7 @@ private struct ChangeView: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { await opened.load() }
-        .task(id: opened.text) { await draw() }
+        .task(id: "\(Fonts.grow) " + opened.text) { await draw() }
     }
 
     private func draw() async {

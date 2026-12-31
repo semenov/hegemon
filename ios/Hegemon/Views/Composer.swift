@@ -198,6 +198,7 @@ struct Composer: View {
                                                 .foregroundStyle(.white, .black.opacity(0.6))
                                                 .padding(4)
                                         }
+                                        .accessibilityLabel(tr("Remove the secret", "Убрать секрет"))
                                     }
                                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
@@ -211,6 +212,7 @@ struct Composer: View {
                                                 .foregroundStyle(.white, .black.opacity(0.6))
                                                 .padding(4)
                                         }
+                                        .accessibilityLabel(tr("Remove the file", "Убрать файл"))
                                     }
                                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
@@ -228,6 +230,7 @@ struct Composer: View {
                                                 .foregroundStyle(.white, .black.opacity(0.6))
                                                 .padding(4)
                                         }
+                                        .accessibilityLabel(tr("Remove the picture", "Убрать картинку"))
                                     }
                                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }

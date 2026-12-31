@@ -316,7 +316,7 @@ struct MarkdownView: View {
 
 /// Markdown prose as one attributed string for UITextView.
 enum Prose {
-    static let body = Fonts.ui(17)
+    static var body: UIFont { Fonts.ui(17) }
     static let text = UIColor(Theme.text)
     static let dimmed = text.withAlphaComponent(0.8)
     static let muted = UIColor(Theme.muted)
@@ -366,8 +366,8 @@ enum Prose {
             }
             if !last { out.append(NSAttributedString(string: "\n", attributes: [.font: body])) }
         case .item(let li, let after, let last):
-            let indent = CGFloat(li.indent) * 22
-            let markerW: CGFloat = li.marker.hasSuffix(".") ? 26 : 20
+            let indent = CGFloat(li.indent) * 22 * Fonts.grow
+            let markerW = (li.marker.hasSuffix(".") ? 26 : 20) * Fonts.grow
             let p = style(after: after)
             p.headIndent = indent + markerW
             p.firstLineHeadIndent = indent
@@ -378,10 +378,10 @@ enum Prose {
             let color = done ? UIColor(Theme.green) : amber
             if bullet {
                 // A solid dot, larger than the font's bullet, lifted to the middle of the x-height.
-                let dot = UIFont.systemFont(ofSize: 10 * Fonts.scale, weight: .black)
+                let dot = UIFont.systemFont(ofSize: 10 * Fonts.k, weight: .black)
                 out.append(NSAttributedString(string: "\u{25CF}", attributes: [
                     .font: dot, .foregroundColor: color, .paragraphStyle: p,
-                    .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.scale]))
+                    .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.k]))
                 out.append(NSAttributedString(string: "\t", attributes: [.font: body, .paragraphStyle: p]))
             } else {
                 // As a sign, not as the iPhone's grey emoji: after that one, with struck out words beside it, nothing of the text was drawn (hgm-kvhmrv).
@@ -430,7 +430,7 @@ enum Prose {
         for run in a.runs {
             let str = String(a[run.range].characters)
             var f = font
-            let size = font.pointSize / Fonts.scale // Fonts.* scale again
+            let size = font.pointSize / Fonts.k // Fonts.* scale again
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: color, .paragraphStyle: para]
             let intent = run.inlinePresentationIntent ?? []
             if intent.contains(.stronglyEmphasized) { f = Fonts.ui(size, .bold) }
@@ -456,8 +456,8 @@ enum Prose {
             if out.attribute(.inlineCode, at: r.location, longestEffectiveRange: &span, in: NSRange(location: 0, length: out.length)) != nil, span != r { continue } // a command
             out.addAttributes([.link: url, .foregroundColor: link, .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
         }
-        TaskKey.link(out, size: codeSize.map { $0 + 1 } ?? font.pointSize / Fonts.scale)
-        ProjectLink.link(out, size: font.pointSize / Fonts.scale)
+        TaskKey.link(out, size: codeSize.map { $0 + 1 } ?? font.pointSize / Fonts.k)
+        ProjectLink.link(out, size: font.pointSize / Fonts.k)
         return out
     }
 }
@@ -537,7 +537,7 @@ final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
         label.layer.cornerRadius = 9
         label.layer.masksToBounds = true
         label.sizeToFit()
-        label.frame.size = CGSize(width: label.frame.width + 16, height: 18 * Fonts.scale)
+        label.frame.size = CGSize(width: label.frame.width + 16, height: 18 * Fonts.k)
         label.center = CGPoint(x: min(max(first.midX, label.frame.width / 2), bounds.width - label.frame.width / 2),
                                y: first.minY - label.frame.height / 2 - 4)
         label.isUserInteractionEnabled = false

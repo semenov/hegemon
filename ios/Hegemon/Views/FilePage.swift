@@ -69,7 +69,7 @@ struct FilePage: View {
         .task { await file.watch() }
         // A commit under the same text: its marks are others.
         .onChange(of: files.state(path)) { if file.part?.kind == "text" { Task { await file.load(whole: true) } } }
-        .task(id: Drawn(text: file.text, marks: file.marks, on: file.part?.kind == "text" && !reads)) { await draw() }
+        .task(id: Drawn(text: file.text, marks: file.marks, on: file.part?.kind == "text" && !reads, grow: Fonts.grow)) { await draw() }
         .onChange(of: file.changedAt) {
             withAnimation { fresh = true }
             Task { try? await Task.sleep(for: .seconds(2.5)); withAnimation { fresh = false } }
@@ -102,7 +102,7 @@ struct FilePage: View {
         return nil
     }
 
-    private struct Drawn: Equatable { let text: String, marks: [LineMark], on: Bool }
+    private struct Drawn: Equatable { let text: String, marks: [LineMark], on: Bool, grow: CGFloat }
 
     private func draw() async {
         guard file.part?.kind == "text", !reads else { return }

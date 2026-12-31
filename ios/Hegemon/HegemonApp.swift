@@ -62,6 +62,7 @@ struct HegemonApp: App {
                 RootView()
                 #endif
             }
+                .dynamicTypeSize(...Fonts.largest)
                 .environment(store)
                 .onChange(of: store.connection, initial: true) {
                     guard store.connection == .online else { return }
@@ -79,6 +80,16 @@ struct HegemonApp: App {
                 .buttonStyle(.borderless) // the Mac's default draws a bezel behind every button
                 .onAppear(perform: MacWindow.setUp)
                 #endif
+        }
+    }
+}
+
+extension TypeSize {
+    /// Takes the size from the phone's settings, now and whenever it's changed there.
+    @MainActor static func follow() {
+        shared.set(UIApplication.shared.preferredContentSizeCategory)
+        NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { shared.set(UIApplication.shared.preferredContentSizeCategory) }
         }
     }
 }

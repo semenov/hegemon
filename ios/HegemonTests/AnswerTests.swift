@@ -12,6 +12,33 @@ import XCTest
         XCTAssertEqual(MD.parse("-5 degrees\n2026. A year\n-"), [.paragraph("-5 degrees\n2026. A year\n-")])
     }
 
+    /// The text size of the phone's settings: nothing changes at the usual one, and what's kept from before a change isn't shown after it.
+    func testTextSize() {
+        defer { TypeSize.shared.set(.large) }
+        let w = Written(), blocks = MD.parse("Some `code`, hgm-aaaaaa\n\n1. one\n2. two")
+        func sizes() -> [CGFloat] {
+            let s = w.prose(0, blocks, fade: 0, base: Prose.text).string
+            var out: [CGFloat] = []
+            s.enumerateAttribute(.font, in: NSRange(location: 0, length: s.length)) { f, _, _ in out.append((f as? UIFont)?.pointSize ?? 0) }
+            return out
+        }
+        TypeSize.shared.set(.large)
+        XCTAssertEqual(Fonts.grow, 1)
+        XCTAssertEqual(Fonts.ui(17).pointSize, 17 * Fonts.scale)
+        XCTAssertEqual(Fonts.block(13).pointSize, Fonts.code(13).pointSize)
+        let usual = sizes(), word = TableBlock.longestWord("Frankfurt", head: false)
+        TypeSize.shared.set(.accessibilityExtraLarge)
+        let grow = Fonts.grow
+        XCTAssertGreaterThan(grow, 1.7)
+        XCTAssertLessThan(Fonts.block(13).pointSize, Fonts.code(13).pointSize)
+        for (a, b) in zip(usual, sizes()) where a > 0 && b > 0 { XCTAssertEqual(b, a * grow, accuracy: 0.01) }
+        XCTAssertGreaterThan(TableBlock.longestWord("Frankfurt", head: false), word * 1.6)
+        TypeSize.shared.set(.accessibilityExtraExtraExtraLarge)
+        XCTAssertEqual(Fonts.grow, TypeSize.most(Fonts.largest))
+        TypeSize.shared.set(.large)
+        XCTAssertEqual(sizes(), usual)
+    }
+
     func testTables() {
         XCTAssertEqual(MD.parse("| a | b |\n|:--|--:|\n| 1 | |\n| `x \\| y` | 2\nAfter"), [.table([["a", "b"], ["1", ""], ["`x | y`", "2"]]), .paragraph("After")])
         XCTAssertEqual(MD.parse("| a | b |\n| 1 | 2 |"), [.paragraph("| a | b |\n| 1 | 2 |")], "no line under its head")

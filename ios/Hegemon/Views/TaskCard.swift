@@ -298,10 +298,10 @@ private struct CopiedKey: View {
         .overlay(alignment: .top) {
             if copied {
                 Text(tr("Copied", "Скопировано")).font(.ui(12, .medium)).foregroundStyle(Theme.ground)
-                    .padding(.horizontal, 8).frame(height: 18 * Fonts.scale)
+                    .padding(.horizontal, 8).frame(height: 18 * Fonts.k)
                     .background(Theme.accent, in: .rect(cornerRadius: 9))
                     .fixedSize()
-                    .offset(y: -18 * Fonts.scale - 4)
+                    .offset(y: -18 * Fonts.k - 4)
                     .transition(.opacity)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

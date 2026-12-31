@@ -119,6 +119,7 @@ struct AskCard: View {
                     if !multi, !own(key).isEmpty {
                         Button { submit() } label: { Image(systemName: "arrow.up").font(.ui(14, .bold)) }
                             .buttonStyle(AmberCircle())
+                            .accessibilityLabel(tr("Send the answer", "Отправить ответ"))
                     }
                 }
             }

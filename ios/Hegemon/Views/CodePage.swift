@@ -30,7 +30,7 @@ struct CodeSheet: @unchecked Sendable {
         var char: CGFloat { width(font) }
         private func width(_ f: UIFont) -> CGFloat { ("0" as NSString).size(withAttributes: [.font: f]).width }
 
-        @MainActor init(digits: Int, signs: Bool = false) { (self.digits, self.signs, font, small) = (max(signs ? 2 : 3, digits), signs, Fonts.code(12), Fonts.code(10)) }
+        @MainActor init(digits: Int, signs: Bool = false) { (self.digits, self.signs, font, small) = (max(signs ? 2 : 3, digits), signs, Fonts.block(12), Fonts.block(10)) }
     }
 
     /// Of one color: some megabytes of a log, or minified code in lines of thousands of letters.
