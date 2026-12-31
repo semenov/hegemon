@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tools/Icon.swift in Android's layers: the phone cuts its own shape out of them, and paints the last one in its colors if one wants that. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_ground" />
+    <foreground android:drawable="@drawable/icon_glyph" />
+    <monochrome android:drawable="@drawable/icon_one_color" />
+</adaptive-icon>

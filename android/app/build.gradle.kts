@@ -1,0 +1,58 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "ai.semenov.hegemon"
+    compileSdk { version = release(37) { minorApiLevel = 2 } } // the libraries want it
+    defaultConfig {
+        applicationId = "ai.semenov.hegemon" // as on the iPhone; it can never change
+        minSdk = 29 // Android 10
+        targetSdk = 36 // 37 has to ask before it touches the home network: docs/android.md
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug") // our own key comes with the first release (docs/android.md, step 9)
+        }
+    }
+    buildFeatures { compose = true }
+    testOptions.unitTests.all { it.systemProperty("backend", rootDir.resolve("../backend").path) }
+}
+
+/** What both apps share isn't copied into git: the fonts lie with the iPhone's app, the server's texts in Russian with the server. */
+abstract class Shared : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val fonts: DirectoryProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val texts: RegularFileProperty
+    @get:OutputDirectory abstract val res: DirectoryProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val font = res.get().dir("font").asFile.apply { deleteRecursively(); mkdirs() }
+        // A resource's name has only small letters: Exo2-SemiBold.ttf is R.font.exo2_semibold
+        fonts.get().asFile.listFiles { f -> f.extension == "ttf" }!!.forEach { it.copyTo(font.resolve(it.name.lowercase().replace('-', '_'))) }
+        texts.get().asFile.copyTo(assets.get().asFile.resolve("russian.json"), overwrite = true)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val shared = tasks.register<Shared>("shared" + variant.name.replaceFirstChar { it.uppercase() }) {
+        fonts = rootDir.resolve("../ios/Hegemon/Fonts")
+        texts = rootDir.resolve("../backend/russian.json")
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(shared, Shared::res)
+    variant.sources.assets?.addGeneratedSourceDirectory(shared, Shared::assets)
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    testImplementation("junit:junit:4.13.2")
+}
