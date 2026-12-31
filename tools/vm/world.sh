@@ -41,7 +41,12 @@ latest() { ln -sfn "../download/v$1" "$W/files/latest/download"; } # the version
 
 # The two ports in the virtual Mac; made at each start of it, so again after `reboot`. Ends by itself within a minute of the machine.
 tunnel() {
-  ssh "${opts[@]}" -f -N -o ExitOnForwardFailure=yes -R $RELAY:127.0.0.1:$RELAY -R $FILES:127.0.0.1:$FILES "admin@$(ip)" || die "no way from the virtual Mac to the trial relay"
+  local i
+  for i in 1 2 3 4 5 6; do # just started, on a busy Mac, it may be slower than one try waits
+    ssh "${opts[@]}" -f -N -o ExitOnForwardFailure=yes -R $RELAY:127.0.0.1:$RELAY -R $FILES:127.0.0.1:$FILES "admin@$(ip)" && return
+    sleep 5
+  done
+  die "no way from the virtual Mac to the trial relay"
 }
 
 world_ends() {

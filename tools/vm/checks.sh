@@ -62,7 +62,7 @@ app_quits() { into 'osascript -e "quit app \"Hegemon\""' ; soon 10 into '! pgrep
 past_agents() { # <Later|Done>: the button is under the agents, Done once one is ready; a wheel can't be turned there
   screen drag 2604,600 2604,1500; screen click "$1" 8
 }
-settings_end() { screen click 927,170; screen wait "Agent and model" 15 && screen drag 1952,560 1952,1500 && screen wait "The server works" 10; }
+settings_end() { screen click 927,170; screen wait "Agent and model" 15 && screen drag 1999,560 1999,1500 && screen wait "The server works" 10; }
 
 phone() { # <test> [VAR=value ...]: one of the UI tests on this folder's simulator
   local name=$1 v; shift
@@ -281,7 +281,7 @@ part_server() {
   is "mended, it starts" screen wait "The server works" 60
 
   relay_on; app_quits; into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -AppleLanguages '(ru)'" # to look at
-  screen wait "Лимиты сессии" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1952,560 1952,1500
+  screen wait "Лимиты сессии" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1999,560 1999,1500
   is "in Russian too" screen wait "Сервер работает" 15
   shot russian
   tell '<<<[{"cmd":"sleep 100"},{"say":"woke up"}]>>>' >/dev/null
@@ -312,7 +312,7 @@ part_other() {
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
-  screen click 927,170; screen wait "Agent and model" 15 >/dev/null; screen drag 1952,560 1952,1500
+  screen click 927,170; screen wait "Agent and model" 15 >/dev/null; screen drag 1999,560 1999,1500
   is "This Mac in the settings: no server, Install" screen wait "No server here" 15
   shot only-a-screen; screen key esc; sleep 1
   local me; me=$(there devices | grep -oE '[0-9a-f]{16}' | head -1)
