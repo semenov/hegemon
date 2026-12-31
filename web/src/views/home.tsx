@@ -11,17 +11,17 @@ import { Composer } from "./composer.tsx"
 import { FilesPill } from "./files.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { mod } from "./keys.tsx"
-import { Beacon, connectionWords, Empty, IconPress } from "./parts.tsx"
+import { Beacon, connectionWords, Empty, IconPress, Press } from "./parts.tsx"
 import { SearchField } from "./search.tsx"
 import { stageColor, tasksWords } from "./tasks.tsx"
-import { AgentsCard } from "./usage.tsx"
-import { useApp, useNow, useWatched } from "./use.ts"
+import { AgentsCard, useNoAgent } from "./usage.tsx"
+import { useApp, useNow, useWatched, useWide } from "./use.ts"
 
 /** Everything there is: what waits, the tasks, the projects, the topics. Beside a chat, or a page of its own where it's narrow. */
 export function Home({ route }: { route: Route }) {
   const app = useWatched(useApp()), now = useNow(30_000), list = app.list, state = app.link.state
   const at = "chat" in route ? route.chat : "", waiting = app.waiting
-  const [rest, showRest] = useState(false), [archived, showArchived] = useState(false), [all, showAll] = useState(false), [query, look] = useState(""), topicsFound = useTopics(query.trim()), [pick, move] = useState(0)
+  const [rest, showRest] = useState(false), [archived, showArchived] = useState(false), [all, showAll] = useState(false), [query, look] = useState(""), topicsFound = useTopics(query.trim()), [pick, move] = useState(0), room = useWide(800)
   if (!list) return <nav className="pane home"><Top on={route.at === "settings" || route.at === "devices"} /><div className="wait"><span className="spinner big" /></div></nav>
   const home = homeOf(list.chats.rows.filter(c => c.project), app.projects ?? [], now), general = list.general, topics = list.topics.rows
   const line = (e: Entry) => e.chat ? <ChatLine key={e.id} c={e.chat} name={e.name} on={at === e.chat.id} tasks={list.tasks.rows} asked={asks(waiting, e.chat.id)} now={now} />
@@ -42,8 +42,9 @@ export function Home({ route }: { route: Route }) {
       <AgentsCard on={route.at === "usage" || route.at === "usageOf"} now={now} />
       <TaskCounts all={list.tasks.rows} on={route.at === "tasks"} />
       {general ? <ChatLine c={general} name={chatName(general)} on={at === general.id} tasks={list.tasks.rows} asked={asks(waiting, general.id)} now={now} sign="hall" /> : null}
-      <h2 className="home-head">{tr("Projects", "Проекты")}</h2>
-      {app.projects && home.recent.length + home.rest.length === 0 && <p className="muted pad">{tr("No projects yet", "Проектов пока нет")}</p>}
+      <div className="line"><h2 className="home-head grow">{tr("Projects", "Проекты")}</h2><a className="new-project" href={hrefOf({ at: "new", project: "" })} aria-current={route.at === "new" && !route.project ? "page" : undefined}><Icon of="plus" size={14} />{tr("New project", "Новый проект")}</a></div>
+      {app.projects && home.recent.length + home.rest.length === 0 && <div className="pad none-yet"><p className="muted">{tr("No projects yet", "Проектов пока нет")}</p>
+        {!room && <><p className="muted small">{aboutFresh()}</p><Press main onClick={() => go({ at: "new", project: "" })}>{tr("New project", "Новый проект")}</Press></>}</div>}
       {home.recent.map(line)}
       {home.rest.length > 0 && (home.recent.length === 0 ? home.rest.map(line) : <><Fold sign="folder" name={tr("Other projects", "Остальные проекты")} n={home.rest.length} open={rest} turn={() => showRest(!rest)} />{rest && home.rest.map(line)}</>)}
       {home.archived.length > 0 && <><Fold sign="archive" name={tr("Archived", "Архив")} n={home.archived.length} open={archived} turn={() => showArchived(!archived)} />{archived && home.archived.map(line)}</>}
@@ -103,16 +104,25 @@ const ChatLine = memo(function ChatLine({ c, name, on, tasks, asked, now, sign }
     marks={<>{n > 0 && <span className="mark" title={tasksWords(n)} style={{ color: c.need_you ? "var(--attention)" : undefined }}><Icon of="list" size={13} />{n}</span>}{!!c.background && <span className="mark accent" title={tr(`${c.background} in the background`, `${c.background} в фоне`)}><Icon of="timer" size={13} />{c.background > 1 && c.background}</span>}</>} />
 })
 
-/** A project nothing has been said in yet. */
+const aboutFresh = () => tr("Write what you want to build, research or try. The project gets its folder and its name from your first message.", "Напишите, что хотите сделать, исследовать или попробовать. Папку и название проект получит по первому сообщению.")
+/** A project nothing has been said in yet; "" is one that will be made by the first message. */
 export function NewChat({ project, back }: { project: string; back: boolean }) {
-  const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project)
-  return <main className="pane chat"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}<div className="head-name"><h1 className="cut">{project}</h1></div><FilesPill project={project} /></header>
-    <div className="wait"><Empty title={project} words={projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.")} /></div>
-    <Composer key={project} keep={"new " + project} focus hint={tr("Message", "Сообщение")} send={async (text, enclosed) => {
-      try { await app.begin(project, text, enclosed, numberOf(project, [text, ...enclosed.map(e => e.id)].join("\n"))); return true } catch (e) { app.tell(why(e)); return false }
-    }} />
+  const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project), noAgent = useNoAgent(), name = project || tr("New project", "Новый проект")
+  return <main className="pane chat"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}<div className="head-name"><h1 className="cut">{name}</h1></div>{project && <FilesPill project={project} />}</header>
+    <div className="wait"><Empty title={name} words={project ? projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.") : aboutFresh()} /></div>
+    {noAgent ?? <Composer key={project} keep={"new " + project} focus hint={tr("Message", "Сообщение")} send={async (text, enclosed) => {
+      const said = project + "\n" + [text, ...enclosed.map(e => e.id)].join("\n")
+      try { await app.begin(project, text, enclosed, numberOf(said)); numbers.delete(said); return true } catch (e) { app.tell(why(e)); return false }
+    }} />}
   </main>
 }
-/** The same message sent again after a break has the same number: no second chat for it. */
+/** Beside the list with nothing chosen in it. Without a project the first message can be written right here; and it stays so while it's on its way, though the project is in the list by then. */
+export function Nothing() {
+  const app = useWatched(useApp()), [first, stay] = useState(false)
+  if (app.noProjects && !first) stay(true)
+  if (first) return <NewChat project="" back={false} />
+  return <main className="pane empty-pane">{app.noProjects !== undefined && <Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} />}</main>
+}
+/** The same message sent again after a break has the same number: no second chat for it. Once it's there, the same words begin another. */
 const numbers = new Map<string, string>()
-const numberOf = (project: string, text: string) => { const k = project + "\n" + text; numbers.set(k, numbers.get(k) ?? newId()); return numbers.get(k)! }
+const numberOf = (said: string) => { numbers.set(said, numbers.get(said) ?? newId()); return numbers.get(said)! }

@@ -20,7 +20,7 @@ import { Voice } from "./voice.ts"
 import { Notes } from "./notify.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
-export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
   /** The search in a chat, and the conversation around one of those found. */
   | { at: "search"; chat: string; q: string } | { at: "found"; chat: string; q: string; item: string }
   /** `n`: which of the files the task changed. */
@@ -36,7 +36,7 @@ export function routeOf(hash: string): Route {
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
   if (p[0] === "computer") return { at: "computer" }
   if (p[0] === "tasks") return { at: "tasks" }
-  if (p[0] === "new" && p[1]) return { at: "new", project: p[1] }
+  if (p[0] === "new") return { at: "new", project: p[1] ?? "" }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
   if (p[0] === "chat" && p[1] && p[2] === "search") return p[4] ? { at: "found", chat: p[1], q: p[3], item: p[4] } : { at: "search", chat: p[1], q: p[3] ?? "" }
@@ -56,7 +56,7 @@ export function hrefOf(r: Route): string {
     case "dictation": return "#/settings/dictation"
     case "usage": return "#/usage"
     case "usageOf": return `#/usage/${r.axis || "all"}/${e(r.name || "all")}/${r.days}`
-    case "new": return `#/new/${e(r.project)}`
+    case "new": return r.project ? `#/new/${e(r.project)}` : "#/new"
     case "chat": return `#/chat/${e(r.chat)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
     case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
@@ -71,6 +71,8 @@ export const go = (r: Route) => { location.hash = hrefOf(r) }
 export const goInstead = (r: Route) => { history.replaceState(null, "", hrefOf(r)); dispatchEvent(new HashChangeEvent("hashchange")) }
 
 const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
+/** The computer's Lunokod is from before this call. Those up to 0.1.1 have only the words for it. */
+const unknownCall = (e: unknown) => e instanceof CallError && e.status === 404 && (e.code === "unknown_call" || e.message.startsWith("no such call: "))
 /** What went wrong, for the person. */
 export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.message) : tr("No connection", "Нет связи")
 /** How long a message waits for the connection before it's said not to be sent. */
@@ -315,14 +317,24 @@ export class App extends Watched {
     try { await this.link.call("POST", "/api/agents", {}, { timeout: 60_000 }) } catch (e) { this.tell(why(e)) }
     this.looking = false; this.changed()
   }
+  private peeking = false
+  /** The same by itself, while one is being installed or signed in: nothing on the screen says so. */
+  async peekForAgents() {
+    if (this.looking || this.peeking) return
+    this.peeking = true
+    try { await this.link.call("POST", "/api/agents", {}, { timeout: 60_000 }) } catch { /* the next time */ }
+    this.peeking = false
+  }
+  /** The computer can't say what was used: its Lunokod is older than that. */
+  noReports = false
   /** Undefined: it didn't come, which is said. */
   async report(path: string): Promise<UsageReport | undefined> {
     try {
       const r = reportOf(await this.link.call("GET", path))
       if (this.reports.size > 60) this.reports.clear()
-      this.reports.set(path, r); this.changed()
+      this.reports.set(path, r); this.noReports = false; this.changed()
       return r
-    } catch (e) { this.tell(why(e)) }
+    } catch (e) { if (unknownCall(e)) { this.noReports = true; this.changed() } else this.tell(why(e)) }
   }
 
   /** The computer's settings, with what was changed here just now on top. */
@@ -358,9 +370,14 @@ export class App extends Watched {
 
   get waiting() { return this.list?.inbox.filter(entryWaits) ?? [] }
 
-  /** The first message of a project that has no chat yet. */
+  /** Undefined until it's known. With none, the first message can be written at once. */
+  get noProjects(): boolean | undefined {
+    return this.list && this.projects && !this.projects.some(p => !p.archived) && !this.list.chats.rows.some(c => c.project && !c.archived)
+  }
+
+  /** The first message of a project that has no chat yet; with `project` "" the computer makes one, with a folder and a name after the message. */
   async begin(project: string, text: string, enclosed: Enclosed[], id: string): Promise<void> {
-    const row = await this.link.call("POST", "/api/chats", { project, text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
+    const row = await this.link.call("POST", "/api/chats", { ...(project ? { project } : { idea: true }), text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
     goInstead({ at: "chat", chat: row.id })
   }
 

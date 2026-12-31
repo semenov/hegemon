@@ -8,7 +8,7 @@ import { ChangesPage } from "./changes.tsx"
 import { ChatPane } from "./chat.tsx"
 import { Viewer } from "./enclosed.tsx"
 import { FilesPage } from "./files.tsx"
-import { Home, NewChat } from "./home.tsx"
+import { Home, NewChat, Nothing } from "./home.tsx"
 import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
 import { ReplyOver } from "./quotes.tsx"
@@ -47,11 +47,11 @@ function Panes({ route, remote }: { route: Route; remote?: Remote }) {
 function Main({ route, back }: { route: Route; back: boolean }) {
   const app = useApp()
   switch (route.at) {
-    case "home": case "computer": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
+    case "home": case "computer": return <Nothing />
     case "tasks": return <Alone title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined}><AllTasks /></Alone>
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />
-    case "new": return <NewChat project={route.project} back={back} />
+    case "new": return <NewChat key={route.project} project={route.project} back={back} />
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
     case "dictation": return <Alone title={tr("Dictation", "Диктовка")} back={{ at: "settings" }}><DictationPage /></Alone>

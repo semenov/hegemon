@@ -6,8 +6,8 @@ import { plain } from "../model/markdown.ts"
 import { agentsNow, amount, type Axis, axisName, capName, capSteps, ceilingOf, compact, engineAbout, groupName, installing, isIdle, paceSpan, partsOf, periodName, periods, share, signIn, type TaskPace, usageLabel, usagePath, type UsageReport, type UsageRow, windowBrief, windowReset, windowSoon, windowTitle, windowWords } from "../model/usage.ts"
 import { dayMonth, dayTime, type Ms } from "../model/times.ts"
 import { Icon } from "./icons.tsx"
-import { Choices, copied, Panel, Pick } from "./parts.tsx"
-import { useApp, useNow, useWatched } from "./use.ts"
+import { Choices, CopyLine, Panel, Pick } from "./parts.tsx"
+import { useApp, useEvery, useNow, useWatched } from "./use.ts"
 
 // The agents and what they use (UsagePage.kt, UsageView.swift, Agents.swift, PaceCard.swift): does every agent work and will its limits last, and what they go on.
 
@@ -53,6 +53,20 @@ function useReports(paths: string[], anew: unknown = 0): (UsageReport | undefine
   return paths.map(p => app.reports.get(p))
 }
 
+/** None can work on this computer, and they've been looked for. */
+const noneReady = (app: App, now: Ms) => { const all = app.list && agentsNow(agentsOf(app.list.rest, now)); return !!all?.known && !all.here.some(isReady) }
+/** While none can work, whoever installs one or signs in sits in a terminal, perhaps of another computer: so the page looks by itself. */
+function Peeking() {
+  const app = useApp()
+  useEvery(15_000, app, () => app.peekForAgents())
+  return null
+}
+/** In place of the box where one would write to a project: there's nobody to read it yet. Undefined: there is. */
+export function useNoAgent(): ReactNode {
+  const app = useWatched(useApp()), now = useNow(30_000)
+  return noneReady(app, now) ? <div className="composer"><Peeking /><a className="field no-agent" href={hrefOf({ at: "usage" })}><span className="grow"><b>{tr("Connect an agent", "Подключите агента")}</b><span className="muted small">{trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")}</span></span><Icon of="right" size={14} color="var(--faint)" /></a></div> : undefined
+}
+
 // Kept while the page is open: back from one of them, it's as it was left
 let lastDays = 7, lastAxis: Axis = "project"
 
@@ -70,7 +84,7 @@ export function UsagePage() {
   const all = agentsNow(agentsOf(app.list.rest, now)), open = (axis: Axis, name: string) => hrefOf({ at: "usageOf", axis, name, days })
   return <>
     <Overview all={all} now={now} open={p => open("pool", p)} />
-    {!report ? all.known && <Waiting /> : (report.total.n > 0 || all.here.some(isReady)) && <section className="group">
+    {app.noReports ? null : !report ? all.known && <Waiting /> : (report.total.n > 0 || all.here.some(isReady)) && <section className="group">
       <div className="line"><h2 className="grow">{tr("What it goes on", "На что уходит")}</h2><Pick all={periods} picked={days} name={periodName} label={tr("Period", "Период")} pick={d => setDays(lastDays = d)} /></div>
       <Choices all={["project", "task", "model"] as Axis[]} picked={axis} name={axisName} pick={a => setAxis(lastAxis = a)} />
       <div className="plate">{report.total.n === 0 ? <div className="plate-row muted">{tr("Nothing in this time", "За это время ничего")}</div> : <>
@@ -84,13 +98,15 @@ export function UsagePage() {
 // The agents
 
 function Overview({ all, now, open }: { all: ReturnType<typeof agentsNow>; now: Ms; open(pool: string): string }) {
-  const app = useApp(), [adding, add] = useState(false)
+  const app = useApp(), [adding, add] = useState(false), again = app.looking ? <span className="spinner at-end" /> : <button className="accent strong at-end" onClick={() => app.lookForAgents()}>{tr("Check again", "Проверить снова")}</button>
+  const itself = <><Peeking /><p className="muted small">{tr("Once an agent is installed and signed in, this page notices it by itself.", "Когда вы установите агента и войдёте в аккаунт, страница заметит это сама.")}</p></>
   if (!all.known) return <Waiting />
-  if (!all.here.length) return <section className="group"><h2>{tr("Connect an agent", "Подключите агента")}</h2><p className="muted small">{trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")}</p>{all.absent.map(a => <div className="plate" key={a.engine}><AgentCard of={a} /></div>)}</section>
+  if (!all.here.length) return <section className="group"><h2>{tr("Connect an agent", "Подключите агента")}</h2><p className="muted small">{trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")}</p>{all.absent.map(a => <div className="plate" key={a.engine}><AgentCard of={a} /></div>)}{itself}<div className="line small under">{again}</div></section>
   return <section className="group"><h2 style={{ color: all.verdict.color }}>{all.verdict.text}</h2>
     <div className="plate">{all.here.map(a => isReady(a) ? <AgentRow key={a.engine} of={a} now={now} to={open(a.pools[0]?.[0].pool ?? poolsOf[a.engine][0])} /> : <AgentCard key={a.engine} of={a} />)}</div>
     <div className="line small under">{all.absent.length > 0 && <button className="accent strong" onClick={() => add(true)}>{tr("Add an agent", "Добавить агента")}</button>}
-      {app.looking ? <span className="spinner at-end" /> : <button className="accent strong at-end" onClick={() => app.lookForAgents()}>{tr("Check again", "Проверить снова")}</button>}</div>
+      {again}</div>
+    {!all.here.some(isReady) && itself}
     {adding && <Panel close={() => add(false)} wide label={tr("Add an agent", "Добавить агента")}><div className="model-panel"><h2>{tr("Add an agent", "Добавить агента")}</h2><div className="models">{all.absent.map(a => <div className="plate raised" key={a.engine}><AgentCard of={a} /></div>)}</div></div></Panel>}
   </section>
 }
@@ -110,10 +126,7 @@ function AgentRow({ of: a, now, to }: { of: Agent; now: Ms; to: string }) {
   </a>
 }
 
-function Command({ words, line }: { words: string; line: string }) {
-  const [done, copy] = copied()
-  return <><p className="muted small">{words}</p><button className="copy-line" onClick={() => copy(line)} aria-label={tr("Copy", "Скопировать")}><code>{line}</code><Icon of={done ? "check" : "copy"} size={15} color={done ? "var(--accent)" : "var(--muted)"} /></button></>
-}
+const Command = ({ words, line }: { words: string; line: string }) => <><p className="muted small">{words}</p><CopyLine line={line} /></>
 /** An agent that can't work yet, and what to do in a terminal there: the page itself neither installs nor signs in. */
 function AgentCard({ of: a }: { of: Agent }) {
   const e: Engine = a.engine, linux = isLinux(), quiet = (s: string) => <p className="muted small">{s}</p>, [command, page] = installing[e]
@@ -157,7 +170,7 @@ export function UsageOfPage({ of: r }: { of: UsageOf }) {
   const app = useWatched(useApp()), now = useNow(30_000), parts = partsOf(r.axis), got = useReports(parts.map(p => usagePath(p, r.days, r.axis, r.name))), any = got[0]
   const engine = r.axis === "pool" ? paying(r.name) : undefined, agent = engine && app.list && agentsOf(app.list.rest, now)[engines.indexOf(engine)]
   return <>{agent && <Pool of={agent} pool={r.name} now={now} turn={name => goInstead({ ...r, name })} />}
-    {!any ? <Waiting /> : <>
+    {app.noReports ? null : !any ? <Waiting /> : <>
       <section className="group"><div className="line"><h2 className="grow">{agent ? tr("What it goes on", "На что уходит") : tr("Usage", "Расход")}</h2><Pick all={periods} picked={periods.includes(r.days) ? r.days : 0} name={periodName} label={tr("Period", "Период")} pick={days => goInstead({ ...r, days })} /></div>
         {any.total.n === 0 ? <p className="muted small">{tr("Nothing went through Lunokod in this time", "Через Lunokod за это время ничего не шло")}</p> : <Sums of={any} whole={!r.axis} />}</section>
       {any.total.n > 0 && parts.map((axis, i) => got[i] && <section className="group" key={axis}><h2 className="lesser">{axisName(axis)}</h2><div className="plate"><Rows axis={axis} first={got[i]!} path={o => usagePath(axis, r.days, r.axis, r.name, o)} /></div></section>)}</>}

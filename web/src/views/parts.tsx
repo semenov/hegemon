@@ -12,6 +12,12 @@ export function copied(): [boolean, (s: string) => void] {
   return [done, s => { navigator.clipboard?.writeText(s).then(() => set(true), () => {}) }]
 }
 
+/** A line for the terminal, copied by a press. */
+export function CopyLine({ line }: { line: string }) {
+  const [done, copy] = copied()
+  return <button className="copy-line" onClick={() => copy(line)} aria-label={tr("Copy", "Скопировать")}><code>{line}</code><Icon of={done ? "check" : "copy"} size={15} color={done ? "var(--accent)" : "var(--muted)"} /></button>
+}
+
 export type Glow = "idle" | "busy" | "unread" | "waiting" | "offline"
 export const Beacon = ({ is, label }: { is: Glow; label?: string }) => <span className={"beacon " + is} role={label ? "img" : undefined} aria-label={label} title={label} />
 export const connectionWords = (s: State) => s === "online" ? tr("Connected", "На связи") : s === "connecting" ? tr("Connecting", "Подключение") : tr("Offline", "Не в сети")

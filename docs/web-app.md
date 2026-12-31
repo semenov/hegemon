@@ -16,6 +16,15 @@ Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/we
 - Texts are `tr("English", "Русский")` as in the apps, the other six languages from the same `backend/words`, given at `/words/<language>.json`. `tools/words.py` reads TypeScript too.
 - The page comes with the server, so they're always of one version: when the server goes over to a new one, the page sees another `page` in `welcome` and loads itself again.
 
+## The first project
+
+hgm-z9ddzw, Dec 31: somebody without the app has to get all the way here.
+
+- `#/new` is a project not made yet: `POST /api/chats` with `idea` (0.1.1 knows it too), the folder and the name come from the message. "New project" stands over the list; with no projects the box is at once in place of "Choose a project" (`Nothing`), on a narrow page a button.
+- No agent ready: a card leading to "Agents and usage" stands in the box's place (`useNoAgent`), for any project's first message. While it or that page is open, the agents are asked for every 15 s (`Peeking`), quietly: the terminal is often another computer's, so the page never gets hidden and shown.
+- Tried from the digits to the second project in Chromium, 1280 and 390 wide, on a scratch relay with this server and 0.1.1's, `tools/agent-mock.py` as `claude`.
+- A server without `GET /api/tasks/usage` (0.1.1): what the limits go on isn't shown (`App.noReports`); known by `unknown_call` or, from before that code, by the words.
+
 ## Files and changes
 
 As in the apps (`docs/files.md`), by the same calls; nothing for the page alone in the server. `web/src/files.ts` asks, `model/files.ts`, `model/syntax.ts`, `model/sheet.ts` are the tree, the colors, the lines of a file and

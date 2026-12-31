@@ -5,7 +5,7 @@ import { choose, type Computer, forget, type PairLink, pairLink } from "../net/c
 import { Digits } from "../net/digits.ts"
 import { browserName, linkOf, Refusal, tie } from "../net/relay.ts"
 import type { Remote } from "./root.tsx"
-import { IconPress, Press, Sure } from "./parts.tsx"
+import { CopyLine, IconPress, Press, Sure } from "./parts.tsx"
 import { useApp, useWatched } from "./use.ts"
 
 // What only the page for other devices has (remote.tsx): tying this browser to a computer, and the computers it's tied to.
@@ -31,6 +31,9 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
 
 /** Safari and what's made of it forget a page that isn't opened for a week, unless it's an app of its own there. */
 const forgets = () => /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Android/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches
+
+/** What a person runs on the computer first (FirstLaunch.swift has the same). */
+const INSTALL = "curl -fsSL https://lunokod.semenov.ai/install | sh"
 
 /** Digits or a link in a field. `asked`: a link the page was opened with: anybody could have sent it, so it's asked about first. */
 function Tie({ all, asked, over }: { all: Computer[]; asked?: PairLink; over?(): void }) {
@@ -70,6 +73,7 @@ function Tie({ all, asked, over }: { all: Computer[]; asked?: PairLink; over?():
       <p id="bad" className="bad" role="alert">{bad}</p>
       <div className="presses center">{over && <Press off={busy} onClick={over}>{tr("Cancel", "Отмена")}</Press>}<button className="press main" disabled={busy || !typed.trim()}>{busy ? tr("Connecting…", "Подключаюсь…") : tr("Connect", "Подключить")}</button></div>
     </form>
+    <div className="not-yet"><b>{tr("No Lunokod on the computer yet?", "Lunokod на компьютере ещё нет?")}</b><p className="small muted">{tr("Run this in its terminal, on a Mac or Linux. It installs Lunokod and shows the digits.", "Выполните это в его терминале, на Маке или Linux. Команда установит Lunokod и покажет цифры.")}</p><CopyLine line={INSTALL} /></div>
     {forgets() && <p className="small attention">{tr("Safari forgets a page that isn't opened for a week. To stay connected, add this page to the Home Screen (on a Mac: to the Dock) and connect there.", "Safari забывает страницу, которую не открывали неделю. Чтобы остаться на связи, добавьте её на экран «Домой» (на Маке: в Dock) и подключите уже там.")}</p>}
     <p className="small muted">{tr("The chats go through Lunokod's server encrypted: it can't read them. But the page itself comes from there too: whoever managed to replace it could see the chats of those who open it. The apps don't have this risk.", "Чаты идут через сервер Lunokod зашифрованными: прочитать их он не может. Но и сама страница приходит оттуда: тот, кто сумел бы её подменить, увидел бы чаты тех, кто её откроет. У приложений такого риска нет.")}</p>
   </>

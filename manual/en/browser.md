@@ -5,12 +5,23 @@ Open your chats and tasks on any computer or phone without installing anything, 
 ## Connect a browser
 
 1. Open [web.lunokod.app](https://web.lunokod.app).
-2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal.
+2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal. No Lunokod there yet? Run this instead: it installs Lunokod and shows the digits too.
+
+   ```sh
+   curl -fsSL https://lunokod.semenov.ai/install | sh
+   ```
+
 3. Type the nine digits it shows. They work once, for ten minutes.
 
 The computer has to be on, as for the app on your phone.
 
 Safari forgets a page that isn't opened for a week. Add it to the Home Screen first (on a Mac, to the Dock) and connect there.
+
+## Start a project
+
+Write what you want to build, research or try. With no projects yet, the box for it is there at once; later press **New project** over the list. The project gets its folder and its name from your first message.
+
+If no agent can work on the computer yet, the page leads to **Agents and usage**, with the commands to install one and sign it in. Run them on the computer: the page notices by itself when it's done.
 
 ## What you can do there
 
