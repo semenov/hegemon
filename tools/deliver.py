@@ -5,29 +5,41 @@
     tools/deliver.py              all of it, as far as it has changed since the last time
     tools/deliver.py ipad         the iPad only, when the matter is about it; also: push, phone, mac, server
 
-The Mac app, unless it's asked for by name, is built once an hour at most: what lands sooner goes there with the next, which comes by
-itself at the end of the hour (a process of its own waits for that; if it fails, the project's chat is told).
+Not with each landing, unless asked for by name: the Mac app is built once an hour at most, the server installed once in half an hour, as each
+new one cuts off all that work (docs/restart.md). What lands sooner goes there with the next, which comes by itself when the time is over
+(a process of its own waits for that; if it fails, the project's chat is told). A fix that can't wait, for lost messages or a crash:
+`tools/deliver.py server`, then the whole.
 
-One runs at a time (hegemon use hegemon-deliver). It takes main as it is when its turn comes, so what else has landed meanwhile goes
-along, and those who waited see that theirs is in place and build nothing. Nobody waits for tasks that aren't finished.
-It builds in a folder of its own, a clean worktree of main: nothing uncommitted gets in, neither the user's nor a task's.
+Three lanes, each one at a time, with a folder and a lock of its own (hegemon use): GitHub and the server, the iPhone and the iPad, the Mac app.
+So nobody waits for the server behind a build that waits for memory. Each takes main as it is when its turn comes, so what else has landed
+meanwhile goes along, and those who waited see that theirs is in place and build nothing. Nobody waits for tasks that aren't finished.
+The server goes first: it's in place in seconds, and it restarts minutes later. What's under way here then goes on, as it's nobody's child
+(detached); the session that waited for it runs this once more, and hears how it went.
+What it builds in is a clean worktree of main: nothing uncommitted gets in, neither the user's nor a task's.
 At the end a line for each says what came of it, and only that may go into a report; the exit code is 1 if anything isn't in place.
 """
-import fcntl, json, os, re, shutil, subprocess, sys, time
+import contextlib, fcntl, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 HOME = Path(os.environ.get("HEGEMON_DELIVER", Path.home() / ".hegemon/deliver"))
-TREE, STATE = HOME / "hegemon", HOME / "hegemon.json"
+STATE = HOME / "hegemon.json"
 APPS = Path(os.environ.get("HEGEMON_APPS", "/Applications"))
 SERVER = ["backend", "Makefile", "tools/sign.sh", "tools/go.sh"]
 # What the app is made of: not its tests, but the server's texts, which it has too (project.yml).
 APP = ["ios", "backend/russian.json", ":!ios/HegemonTests", ":!ios/HegemonUITests"]
 PATHS = {"push": None, "phone": APP, "ipad": APP, "mac": APP, "server": SERVER}
 NAMES = {"push": "GitHub", "phone": "iPhone", "ipad": "iPad", "mac": "Mac app", "server": "server"}
-USUAL = ["push", "phone", "mac", "server"]  # the server last: going over to it may cut off what still builds
+USUAL = ["push", "phone", "mac", "server"]
+# The lock, the folder, what goes there. The server gives room to a build under hegemon-deliver first (goesFirst, backend/line_move.go).
+LANES = {"server": ("hegemon-deliver-server", HOME / "hegemon-server", ["push", "server"]),
+         "app": ("hegemon-deliver", HOME / "hegemon", ["phone", "ipad"]),
+         "mac": ("hegemon-deliver-mac", HOME / "hegemon-mac", ["mac"])}
+TREE = None  # this lane's
 
-MAC_EVERY = float(os.environ.get("HEGEMON_MAC_EVERY", 3600))  # with many tasks at once each landing built it, minutes of all the cores
+# Seconds from one to the next. With many tasks at once each landing built the Mac app, minutes of all the cores, and restarted the server.
+EVERY = {"mac": float(os.environ.get("HEGEMON_MAC_EVERY", 3600)), "server": float(os.environ.get("HEGEMON_SERVER_EVERY", 1800))}
+OFTEN = {"mac": "it's built once an hour at most", "server": "it's installed once in half an hour at most"}
 
 
 class Failed(Exception):
@@ -48,12 +60,12 @@ def within(old, new):
 MAIN = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
-def run(what, *cmd, at=TREE, limit=1800):
+def run(what, *cmd, at=None, limit=1800):
     print(f"  {what}: {' '.join(map(str, cmd))[:160]}", flush=True)
     log = HOME / f"{re.sub('[^a-z]+', '-', what.lower())}.log"
     with open(log, "w") as f:
         try:
-            code = subprocess.run([str(c) for c in cmd], cwd=at, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=limit).returncode
+            code = subprocess.run([str(c) for c in cmd], cwd=at or TREE, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=limit).returncode
         except subprocess.TimeoutExpired:
             raise Failed(f"{what}: no end after {limit} s, see {log}")
     if code:
@@ -79,7 +91,7 @@ def app(kind, destination):
             config = MAIN / "ios/Local.xcconfig"
             if config.exists():
                 shutil.copy(config, TREE / "ios/Local.xcconfig")
-            run("xcodegen", "xcodegen", "generate", at=TREE / "ios")
+            run(f"xcodegen for {kind}", "xcodegen", "generate", at=TREE / "ios")
             run(f"build for {kind}", *heavy("xcodebuild", "-jobs", "6", "-scheme", "Hegemon", "-configuration", "Debug", "-destination", destination,
                 "-derivedDataPath", f"build/{kind}", "-allowProvisioningUpdates", "build"), at=TREE / "ios", limit=5400)
             built[kind] = None
@@ -143,10 +155,25 @@ def load():
         return {}
 
 
-def save(state):
-    aside = STATE.with_suffix(".new")
-    aside.write_text(json.dumps(state, indent=1))
-    aside.replace(STATE)
+@contextlib.contextmanager
+def locked(path, wait=True):
+    """Gives False if somebody has it and there's no waiting."""
+    with open(path, "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except OSError:
+            yield False
+            return
+        yield True
+
+
+def save(x, s):
+    with locked(HOME / "state.lock"):  # the lanes go at the same time
+        state = load()
+        state[x] = s
+        aside = STATE.with_suffix(".new")
+        aside.write_text(json.dumps(state, indent=1))
+        aside.replace(STATE)
 
 
 def changed(x, old, new):
@@ -160,79 +187,163 @@ def changed(x, old, new):
         return True
 
 
-def mac_later():
-    """Leaves a process that builds the Mac app when its hour is over, unless one waits already. It outlives the session and its folder."""
-    subprocess.Popen([sys.executable, "-u", str(MAIN / "tools/deliver.py"), "--later"], cwd="/", start_new_session=True,
-                     env={k: v for k, v in os.environ.items() if not k.startswith("HEGEMON_") or k in ("HEGEMON_DELIVER", "HEGEMON_APPS", "HEGEMON_LOCKS", "HEGEMON_MAC_EVERY")},
+def leave(x):
+    """Leaves a process that puts x in place when its time comes, unless one waits already. It outlives the session and its folder."""
+    subprocess.Popen([sys.executable, "-u", str(MAIN / "tools/deliver.py"), "--later", x], cwd="/", start_new_session=True,
+                     env={k: v for k, v in os.environ.items() if not k.startswith("HEGEMON_") or k in ("HEGEMON_DELIVER", "HEGEMON_APPS", "HEGEMON_LOCKS", "HEGEMON_MAC_EVERY", "HEGEMON_SERVER_EVERY")},
                      stdin=subprocess.DEVNULL, stdout=open(HOME / "later.log", "a"), stderr=subprocess.STDOUT)
 
 
-def later():
-    lock = open(HOME / "later.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return 0  # one waits already, and takes main as it is then
-    while (left := load().get("mac", {}).get("ended", 0) + MAC_EVERY - time.time()) > 0:
-        time.sleep(min(left, 60))  # in small steps: the Mac sleeps meanwhile
-    fcntl.flock(lock, fcntl.LOCK_UN)  # from here on a new one may wait: what lands while this one builds isn't in it
+def later(x):
+    with locked(HOME / f"later-{x}.lock", wait=False) as first:
+        if not first:
+            return 0  # one waits already, and takes main as it is then
+        while (left := load().get(x, {}).get("ended", 0) + EVERY[x] - time.time()) > 0:
+            time.sleep(min(left, 60))  # in small steps: the Mac sleeps meanwhile
+    # From here on a new one may wait: what lands while this one builds isn't in it.
+    os.environ["DELIVER_LATER"] = "1"
     mine = git("rev-parse", "refs/heads/main")
-    r = subprocess.run(["hegemon", "use", "hegemon-deliver", "--", sys.executable, "-u", str(HERE / "tools/deliver.py"), "--now", str(time.time()), mine, "mac"],
-                       env=os.environ | {"DELIVER_LATER": "1"})
-    if r.returncode:
-        error = load().get("mac", {}).get("error") or "see " + str(HOME / "later.log")
-        subprocess.run(["hegemon", "send", MAIN.name, "--from", "deliver.py", "--key", "mac-app"], text=True,
-                       input=f"The Mac app of main {mine[:7]} isn't in place, the one before it is. It needs a task:\n{error}")
-    return r.returncode
+    code = deliver(mine, [x], named=True)
+    if code:
+        error = load().get(x, {}).get("error") or "see " + str(HOME / "later.log")
+        subprocess.run(["hegemon", "send", MAIN.name, "--from", "deliver.py", "--key", f"{x}-app" if x == "mac" else x], text=True,
+                       input=f"The {NAMES[x]} of main {mine[:7]} isn't in place, the one before it is. It needs a task:\n{error}")
+    return code
 
 
-def deliver(asked, mine, want, named=False):
+def settled(x, asked, mine, head, named):
+    """What there is to say of x if nothing is to be done now, and whether that's bad; else None."""
+    s = load().get(x, {})
+    at = s.get("in", "")
+    if s.get("ended", 0) >= asked and within(mine, s.get("tried", "")):
+        # Somebody's run that began with mine in main ended while this one waited: its outcome is mine too.
+        return (f"NOT in place: {s['error']}", True) if s.get("error") else (f"{s['said']} (main {at[:7]}, together with others' work)", False)
+    if not changed(x, at, head):
+        return f"nothing of it has changed since main {at[:7]}, which is in place", False
+    if x in EVERY and not named and not s.get("error") and (left := s.get("ended", 0) + EVERY[x] - time.time()) > 0:
+        leave(x)
+        return (f"not yet, {OFTEN[x]}: main as it is then goes there by itself in {int(left / 60) + 1} minutes" + (f" (main {at[:7]} is there)" if at else ""), False)
+    return None
+
+
+def of_others(x, lane, mine):
+    """The tasks whose changes of x wait to be put in place, if they're all others' and somebody is at it: no reason to stand in line."""
+    s = load().get(x, {})
+    if x == "push" or not s.get("in") or s.get("error"):
+        return ""
+    with locked(HOME / f"{lane}.lock", wait=False) as free:
+        if free:
+            return ""
+    task = lambda *a: git("log", "--format=%(trailers:key=Task,valueonly,separator=%x20)|", *a).replace("\n", "").split("|")[:-1]
+    try:
+        me, those = task("-1", mine)[0], task(f"{s['in']}..{mine}", "--", *PATHS[x])
+    except (Failed, IndexError):
+        return ""
+    return ", ".join(sorted(set(those))) if me and those and all(those) and me not in those else ""
+
+
+def tree(head):
+    if not (TREE / ".git").exists():
+        git("worktree", "prune")
+        git("worktree", "add", "-q", "--detach", str(TREE), head)
+    git("checkout", "-q", "-f", "--detach", head, at=TREE)
+    git("clean", "-fdq", at=TREE)  # what git ignores stays: the builds
+
+
+def lane(name, asked, mine, named, result, want):
+    """One lane's part, with its lock held; what came of it goes into the file."""
+    global TREE
+    TREE = LANES[name][1]
+    said, bad, ready = {}, False, False
+    with locked(HOME / f"{name}.lock"):
+        head = git("rev-parse", "refs/heads/main")
+        for x in want:
+            if done := settled(x, asked, mine, head, named):
+                said[x], bad = done[0], bad or done[1]
+                continue
+            s = load().get(x, {})
+            at = s.get("in", "")
+            print(f"{NAMES[x]}: main {head[:7]}" + (f", before {at[:7]}" if at else ""), flush=True)
+            try:
+                if not ready and x != "push":
+                    tree(head)
+                    ready = True
+                how = DO[x]()
+                s.update({"in": head, "said": how, "error": ""})
+                said[x] = f"{how} (main {head[:7]})"
+            except (Failed, OSError) as e:
+                bad = True
+                s["error"] = str(e)
+                said[x] = "NOT in place" + (f", main {at[:7]} is there" if at else "") + f": {e}"
+            s.update({"tried": head, "ended": time.time()})
+            save(x, s)
+    aside = Path(result + ".new")
+    aside.write_text(json.dumps({"said": said, "bad": bad}))
+    aside.replace(result)
+    return 0
+
+
+def detached(cmd, log):
+    """Starts it as nobody's child and in a session of its own: a restart of the server ends all that its sessions have started."""
+    code = "import subprocess, sys; print(subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=open(sys.argv[1], 'w'), stderr=subprocess.STDOUT, start_new_session=True).pid)"
+    return int(subprocess.run([sys.executable, "-c", code, str(log), *cmd], check=True, capture_output=True, text=True, cwd=HERE).stdout)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def deliver(mine, want, named):
     HOME.mkdir(parents=True, exist_ok=True)
-    head, state, said, ready, bad = git("rev-parse", "refs/heads/main"), load(), [], False, False
-    for x in want:
-        s = state.setdefault(x, {})
-        at = s.get("in", "")
-        if s.get("ended", 0) >= asked and within(mine, s.get("tried", "")):
-            # Somebody's run that began with mine in main ended while this one waited: its outcome is mine too.
-            bad = bad or bool(s.get("error"))
-            said.append(f"{NAMES[x]}: " + (f"NOT in place: {s['error']}" if s.get("error") else f"{s['said']} (main {at[:7]}, together with others' work)"))
+    for old in HOME.glob("run-*"):  # of those whose session was cut off
+        if time.time() - old.stat().st_mtime > 86400:
+            old.unlink(missing_ok=True)
+    said, bad = {}, False
+    for name, (lock, _, has) in LANES.items():
+        asked, todo = time.time(), []
+        for x in [x for x in has if x in want]:
+            if done := settled(x, asked, mine, git("rev-parse", "refs/heads/main"), named):
+                said[x], bad = done[0], bad or done[1]
+            elif not named and (whose := of_others(x, name, mine)):
+                said[x] = f"not waited for: what's new for it is of {whose}, and is being put there by their own runs. If that's yours too: tools/deliver.py {x}"
+            else:
+                todo.append(x)
+        if not todo:
             continue
-        if not changed(x, at, head):
-            said.append(f"{NAMES[x]}: nothing of it has changed since main {at[:7]}, which is in place")
-            continue
-        if x == "mac" and not named and not s.get("error") and (left := s.get("ended", 0) + MAC_EVERY - time.time()) > 0:
-            mac_later()
-            said.append(f"Mac app: not yet, it's built once an hour at most: main as it is then goes there by itself in {int(left / 60) + 1} minutes"
-                        + (f" (main {at[:7]} is there)" if at else ""))
-            continue
-        print(f"{NAMES[x]}: main {head[:7]}" + (f", before {at[:7]}" if at else ""), flush=True)
+        log = HOME / f"run-{name}-{os.getpid()}.log"
+        result = log.with_suffix(".json")
+        pid = detached(["hegemon", "use", lock, "--", sys.executable, "-u", str(Path(__file__).resolve()), "--lane", name, str(asked), mine, "named" if named else "usual", str(result), *todo], log)
+        with open(log, errors="replace") as f:
+            going = True
+            while going:
+                going = alive(pid)  # before the reading, so that its last words are read
+                print(f.read(), end="", flush=True)
+                time.sleep(0.2 if going else 0)
         try:
-            if not ready and x != "push":
-                if not (TREE / ".git").exists():
-                    git("worktree", "prune")
-                    git("worktree", "add", "-q", "--detach", str(TREE), head)
-                git("checkout", "-q", "-f", "--detach", head, at=TREE)
-                git("clean", "-fdq", at=TREE)  # what git ignores stays: the builds
-                ready = True
-            how = DO["push"]() if x == "push" else DO[x]()
-            s.update({"in": head, "said": how, "error": ""})
-            said.append(f"{NAMES[x]}: {how} (main {head[:7]})")
-        except (Failed, OSError) as e:
-            bad = True
-            s["error"] = str(e)
-            said.append(f"{NAMES[x]}: NOT in place" + (f", main {at[:7]} is there" if at else "") + f": {e}")
-        s.update({"tried": head, "ended": time.time()})
-        save(state)
-    print("\nWhat came of it:\n" + "\n".join("- " + l for l in said), flush=True)
+            came = json.loads(result.read_text())
+        except (OSError, ValueError):
+            came = {"said": {x: f"NOT in place: its run ended without a word, see {log}" for x in todo}, "bad": True}
+        else:
+            log.unlink(missing_ok=True)
+            result.unlink(missing_ok=True)
+        said.update(came["said"])
+        bad = bad or came["bad"]
+    print("\nWhat came of it:\n" + "\n".join(f"- {NAMES[x]}: {said[x]}" for x in PATHS if x in said), flush=True)
     return 1 if bad else 0
 
 
 def main():
     args = sys.argv[1:]
-    if args[:1] == ["--now"]:
-        return deliver(float(args[1]), args[2], args[3:] or USUAL, named=len(args) > 3)
-    if args == ["--later"]:
-        return later()
+    if args[:1] == ["--lane"]:
+        return lane(args[1], float(args[2]), args[3], args[4] == "named", args[5], args[6:])
+    if args[:1] == ["--later"] and args[1:] in (["mac"], ["server"]):
+        return later(args[1])
+    if args[:1] == ["--now"] and args[3:] == ["mac"]:  # from a process of before the lanes (Dec 31), which still waited for the Mac app's hour
+        return deliver(args[2], ["mac"], named=True)
     if any(a not in PATHS for a in args):
         print(__doc__, file=sys.stderr)
         return 2
@@ -242,10 +353,9 @@ def main():
         return 2
     if git("status", "--porcelain"):
         print("What isn't committed here stays out of it.", flush=True)
-    want = [x for x in PATHS if x in args]  # none: the usual
     os.environ.pop("GIT_DIR", None)
     os.chdir(HERE)
-    os.execvp("hegemon", ["hegemon", "use", "hegemon-deliver", "--", sys.executable, "-u", str(Path(__file__).resolve()), "--now", str(time.time()), mine, *want])
+    return deliver(mine, args or USUAL, named=bool(args))
 
 
 if __name__ == "__main__":

@@ -370,7 +370,7 @@ hgm-mezupq, Dec 31: six tasks at once kept the 14 cores full, and builds stood i
 - **Gradle** gets four cores (`android/gradle.properties`): alone it took six and a half.
 - **`tools/test.sh`** remembers what has passed (`~/Library/Caches/hegemon-tests-passed`, a week), by the contents of all the project but the apps' own files, for all copies: after a rebase that brought only the app nothing runs. `--again` runs it all the same. A test that reads another file of `ios/`, `android/` or `docs/` has to have it in `state()` there (`TestPassedKey`).
   Of 65 runs of a day in the sessions' records 42 had failures (how many by the load isn't known; of two measured here, one had only that). Now up to five that fail are tried three times more by themselves, and only all three passes count; it names them, and such a run isn't remembered. Never after a data race, a crash or a hang.
-- **The Mac app** is built once an hour at most (`tools/deliver.py`), the last one goes there by itself. A change of the app's tests alone builds nothing for the devices any more; one of `backend/russian.json` does, the app has it inside.
+- **The Mac app** is built once an hour at most (`tools/deliver.py`), the last one goes there by itself; the server likewise, once in half an hour (`docs/restart.md`). A change of the app's tests alone builds nothing for the devices any more; one of `backend/russian.json` does, the app has it inside.
 - The gate itself (`backend/load.go`) goes by how busy the processors really are, not by the load average alone (`trueLoad`): 100% busy it was.
 
 ## What tests leave behind

@@ -300,7 +300,7 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 		return "", err
 	}
 	log.Printf("line: a command moved from %s", by)
-	if c := getChat(x.project); c != nil && x.task != "" && by != byMerge { // that is so with every merge, no news
+	if c := getChat(x.project); c != nil && x.task != "" && !byApp(by) { // that is so with every merge, no news
 		c.mu.Lock()
 		if i := c.todoAt(x.task); i >= 0 {
 			c.todos[i].event(evLine, strings.Join(x.Names, ", ")+": "+why)
@@ -317,27 +317,61 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 	return out, nil
 }
 
-// byMerge: the app itself has moved it, for its task merges.
-const byMerge = "merge"
+// The app itself has moved it: its task merges, or it puts the project's finished work in place.
+const (
+	byMerge  = "merge"
+	byDeploy = "deploy"
+)
 
-// mergesFirst: a command of the task that has the turn to merge waits for room (load.go). The others of its project can't merge until
-// it's done, so it goes before theirs, and as with a manager's move, never past another project's. "" if it doesn't merge. No lock held.
-func mergesFirst(r *Chat, ticket string) string {
+func byApp(by string) bool { return by == byMerge || by == byDeploy }
+
+// goesFirst: a command waits for room (load.go) that others of its project wait for: of the task that has the turn to merge, or one that
+// installs or deploys, for which only one can go at a time (deploys). So it goes before theirs, and as with a manager's move, never past
+// another project's. "" if it's neither. No lock held.
+func goesFirst(r *Chat, ticket string) string {
 	r.mu.Lock()
-	room, of, task := r.isRoom(), r.meta.Of, r.meta.Task
+	room, project, task := r.isRoom(), r.meta.ID, r.meta.Task
+	if room {
+		project = r.meta.Of
+	}
 	r.mu.Unlock()
-	c := getChat(of)
-	if !room || c == nil {
+	c := getChat(project)
+	if c == nil {
 		return ""
 	}
-	c.mu.Lock()
-	j, _ := c.auto().lead(task)
-	c.mu.Unlock()
-	if j.Merge != mergeNow {
+	by, why := "", ""
+	if room {
+		c.mu.Lock()
+		j, _ := c.auto().lead(task)
+		c.mu.Unlock()
+		if j.Merge == mergeNow {
+			by, why = byMerge, "its task is being merged, and the others wait for that"
+		}
+	}
+	if by == "" && deploys(ticket) {
+		by, why = byDeploy, "it puts the finished work in place, and the others wait for that"
+	}
+	if by == "" {
 		return ""
 	}
-	moveInLine(localRequest{Key: ticket, Place: "first", Text: "its task is being merged, and the others wait for that"}, of, byMerge) // an error: it's first already
-	return "merging"
+	moveInLine(localRequest{Key: ticket, Place: "first", Text: why}, project, by) // an error: it's first already
+	return by
+}
+
+// deploys: it was started by a command that holds <project>-deploy (deliverText), or <project>-deliver, as this project's own tools/deliver.py.
+func deploys(id string) bool {
+	all := readLine()
+	find := func(id string) int {
+		return slices.IndexFunc(all, func(t ticket) bool { return id != "" && t.ID == id })
+	}
+	i := find(id)
+	if i < 0 {
+		return false
+	}
+	i = find(all[i].Within)
+	return i >= 0 && all[i].Held > 0 && slices.ContainsFunc(all[i].Names, func(n string) bool {
+		return strings.HasSuffix(n, "-deploy") || strings.HasSuffix(n, "-deliver")
+	})
 }
 
 // ---- what the managers are told ----
@@ -380,7 +414,7 @@ type LineRow struct {
 	Key     string `json:"key,omitempty"`     // the task's, with its title; else the project's chat, or a terminal
 	Title   string `json:"title,omitempty"`
 	Cmd     string `json:"cmd,omitempty"`
-	By      string `json:"by,omitempty"` // moved by a manager (byChat, byPlanning), and why
+	By      string `json:"by,omitempty"` // moved by a manager (byChat, byPlanning) or the app (byMerge, byDeploy), and why
 	Why     string `json:"why,omitempty"`
 }
 

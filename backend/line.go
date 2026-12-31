@@ -56,7 +56,7 @@ type ticket struct {
 	Need   *need    `json:"need,omitempty"`  // for room on the computer (load.go): how much
 	Lacks  *lacks   `json:"lacks,omitempty"` // and what there isn't enough of yet
 
-	// Its task has the turn to merge, and no other can until it's done: nothing smaller goes past it while it waits for room.
+	// Its task has the turn to merge, or it installs what's finished, and no other can until it's done (goesFirst): nothing smaller goes past it while it waits for room.
 	Merging bool `json:"merging,omitempty"`
 
 	stale bool
@@ -351,7 +351,7 @@ func mover(by string) string {
 	switch by {
 	case byPlanning:
 		return "the chat over all projects"
-	case byMerge:
+	case byMerge, byDeploy:
 		return "the app"
 	}
 	return "the project's chat"

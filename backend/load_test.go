@@ -391,11 +391,11 @@ func TestMergeGoesFirst(t *testing.T) {
 		}
 		return ids
 	}
-	if s := mergesFirst(b, mine.ID); s != "" || !slices.Equal(order(), []string{other.ID, first.ID, mine.ID}) {
+	if s := goesFirst(b, mine.ID); s != "" || !slices.Equal(order(), []string{other.ID, first.ID, mine.ID}) {
 		t.Fatal("it doesn't merge yet", s, order())
 	}
 	r.mustSay("B", "merge", "", "your turn")
-	if s := mergesFirst(b, mine.ID); s == "" || !slices.Equal(order(), []string{other.ID, mine.ID, first.ID}) {
+	if s := goesFirst(b, mine.ID); s == "" || !slices.Equal(order(), []string{other.ID, mine.ID, first.ID}) {
 		t.Fatal(s, order())
 	}
 	// Nothing smaller goes past it, from the start.
@@ -407,5 +407,41 @@ func TestMergeGoesFirst(t *testing.T) {
 	mine.write()
 	if l, _ := inRoomLine(t, small, 0).takeRoom(); l == nil || l.What != "memory" {
 		t.Fatal("it went past the one that merges", l)
+	}
+}
+
+// A command that installs the project's finished work goes before its project's others too, whoever started it.
+func TestDeployGoesFirst(t *testing.T) {
+	r := newAutoRig(t)
+	t.Setenv("HEGEMON_LOCKS", t.TempDir())
+	setMachine(t, func(m *machine) { m.Free = m.keep() + 4*gb })
+	enter := func(names []string, within string, held int64, n *need, waited time.Duration) *ownTicket {
+		me, err := enterLine(ticket{Names: names, At: time.Now().Add(-waited).UnixNano(), Held: held, Within: within, Need: n, Chat: r.c.meta.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(me.leave)
+		return me
+	}
+	big := &need{Memory: 8 * gb}
+	build := enter([]string{roomName}, "", 0, big, 3*time.Minute)
+	for _, x := range []struct {
+		name  string
+		first bool
+	}{{"hegemon-deliver-mac", false}, {"hegemon-deliver", true}, {"shop-deploy", true}} {
+		holds := enter([]string{x.name}, "", 1, nil, time.Minute)
+		mine := enter([]string{roomName}, holds.ID, 0, big, time.Minute)
+		if s := goesFirst(r.c, mine.ID); (s == byDeploy) != x.first {
+			t.Errorf("%s: %q", x.name, s)
+		}
+		line := slices.DeleteFunc(readLine(), func(o ticket) bool { return o.Need == nil })
+		if (line[0].ID == mine.ID) != x.first {
+			t.Errorf("%s: its place", x.name)
+		}
+		mine.leave()
+		holds.leave()
+	}
+	if s := goesFirst(r.c, build.ID); s != "" {
+		t.Error("one that installs nothing", s)
 	}
 }

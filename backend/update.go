@@ -353,7 +353,7 @@ func (u *updater) cutIn() bool {
 	log.Printf("update: the time is up, cutting in; it goes on after the start: %s", strings.Join(ws, "; "))
 	waitIdle()
 	// Another file came in that minute, and it isn't tried yet; or the user has begun to dictate.
-	if st, err := stampOf(u.path); err != nil || st != u.seen || u.keeps(time.Since(time.Unix(0, updateSince.Load()))-updateCut) {
+	if u.untried() || u.keeps(time.Since(time.Unix(0, updateSince.Load()))-updateCut) {
 		restarting.Store(false)
 		return false
 	}
@@ -376,18 +376,33 @@ func updateLoop() {
 		log.Printf("update: %v; it won't restart by itself", err)
 		return
 	}
+	u.wait(time.Second)
+	if label != "" {
+		startReviver(u.path, label)
+	}
+	shutdown("update")
+}
+
+// wait returns once the server may stop for the new version.
+func (u *updater) wait(second time.Duration) {
 	for i := 0; ; i++ {
-		time.Sleep(time.Second)
-		if i%3 == 0 {
+		time.Sleep(second)
+		// The time is up, but the file is one that wasn't tried: that comes first, at every step, and only then does it cut in. On Dec 31 it
+		// cut in again and again instead, 50 s each, in which no task was begun: five and seven times in a row.
+		untried := u.due() && u.untried()
+		if i%3 == 0 || untried {
 			u.look()
 		}
-		if u.ready() || u.due() && u.cutIn() {
-			if label != "" {
-				startReviver(u.path, label)
-			}
-			shutdown("update")
+		if u.ready() || u.due() && !u.untried() && u.cutIn() {
+			return
 		}
 	}
+}
+
+// untried: the file isn't the one that was looked at last.
+func (u *updater) untried() bool {
+	st, err := stampOf(u.path)
+	return err != nil || st != u.seen
 }
 
 func newUpdater() (*updater, error) {

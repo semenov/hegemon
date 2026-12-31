@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks tools/deliver.py on a made-up project, with stand-ins for Xcode, the phone, make and /Applications: seconds, nothing real is
 touched. Needs the `hegemon` command, for the line. Run it after changing deliver.py."""
-import os, shutil, subprocess, tempfile, time
+import os, shutil, signal, subprocess, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -10,7 +10,7 @@ project, copy, bins, log, apps = top / "p", top / "copy", top / "bin", top / "lo
 for d in (project / "ios", project / "backend", project / "docs", bins, apps):
     d.mkdir(parents=True)
 env = {k: v for k, v in os.environ.items() if not k.startswith("HEGEMON")} | {
-    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps), "HEGEMON_MAC_EVERY": "0",
+    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps), "HEGEMON_MAC_EVERY": "0", "HEGEMON_SERVER_EVERY": "0",
     "TOWER_MACHINE": str(top / "machine.json")}  # an idle computer, whatever this one is doing
 (top / "machine.json").write_text('{"Memory": 34359738368, "Free": 30000000000, "Disk": 900000000000, "DiskFree": 800000000000, "Cores": 10}')
 
@@ -43,7 +43,7 @@ def commit(file, text, at=project):
 
 def start(at, *a):
     (at / "tools").mkdir(exist_ok=True)
-    return subprocess.Popen([str(at / "tools/deliver.py"), *a], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return subprocess.Popen([str(at / "tools/deliver.py"), *a], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
 
 def go(at=project, *a, code=0):
@@ -103,7 +103,8 @@ try:
     runs += [start(project) for _ in range(3)] + [start(copy)]
     outs = [p.communicate(timeout=90)[0] for p in runs]
     (top / "slow").unlink()
-    ok("two runs for five", all(p.returncode == 0 for p in runs) and count("xcodebuild") == 6, f"{count('xcodebuild')}\n" + "\n".join(outs))
+    # Two for the iPhone, and one for the Mac: its turn comes after that, when all have landed.
+    ok("two runs for five", all(p.returncode == 0 for p in runs) and count("xcodebuild") == 5, f"{count('xcodebuild')}\n" + "\n".join(outs))
     ok("those who waited are told so", sum("together with others' work" in o for o in outs) >= 3, "\n".join(outs))
     ok("the last is in place", (apps / "Hegemon.app/app.txt").read_text() == "later")
 
@@ -137,6 +138,49 @@ try:
     ok("the last one goes there by itself, once", (apps / "Hegemon.app/app.txt").read_text() == "sooner" and count("variant=Mac Catalyst") == n + 1, (top / "deliver/later.log").read_text())
     commit("ios/app.txt", "by name")
     ok("asked for by name it goes at once", "Mac app: installed" in go(project, "mac") and (apps / "Hegemon.app/app.txt").read_text() == "by name")
+
+    # The server: once in a while, the last one by itself, by name at once.
+    commit("backend/s.txt", "now\n")
+    go()  # its time counts from here
+    env["HEGEMON_SERVER_EVERY"] = "6"
+    n = count("make install")
+    for text in ("soon\n", "sooner\n"):
+        commit("backend/s.txt", text)
+        out = go()
+        ok("the server isn't installed with each landing, and it's said", "server: not yet" in out and count("make install") == n, out)
+    for _ in range(40):
+        if count("make install") > n:
+            break
+        time.sleep(0.5)
+    time.sleep(1)
+    ok("the last one goes there by itself, once", count("make install") == n + 1 and log.read_text().rstrip().endswith("sooner"), (top / "deliver/later.log").read_text())
+    commit("backend/s.txt", "urgent\n")
+    ok("asked for by name it goes at once", "server: in place" in go(project, "server") and log.read_text().rstrip().endswith("urgent"))
+    env["HEGEMON_SERVER_EVERY"] = env["HEGEMON_MAC_EVERY"] = "0"
+
+    # A build for the iPhone goes on for long: the server doesn't stand behind it, nor does one with nothing of its own for the iPhone.
+    go()
+    (top / "slow").touch()
+    n = count("make install")
+    commit("ios/app.txt", "long\n\nTask: hgm-a")
+    first = start(project, "phone")
+    time.sleep(1.5)
+    commit("backend/s.txt", "beside\n\nTask: hgm-b")
+    out = go(project, "server")
+    ok("the server doesn't wait for a build", count("make install") == n + 1 and first.poll() is None, out)
+    env["HEGEMON_MAC_EVERY"] = "3600"
+    out = go()
+    ok("nor does who has nothing for the iPhone", "iPhone: not waited for: what's new for it is of hgm-a" in out and first.poll() is None, out)
+    env["HEGEMON_MAC_EVERY"] = "0"
+
+    # The session is cut off, by a restart of the server say: the build goes on, and who asks again hears of it.
+    n = count("xcodebuild")
+    os.killpg(first.pid, signal.SIGKILL)
+    first.communicate()
+    out = go(project, "phone")
+    ok("a run that was cut off goes on by itself", "nothing of it has changed" in out or "together with others' work" in out, out)
+    ok("and isn't built twice", count("xcodebuild") == n and count("launch") > 0, out)
+    (top / "slow").unlink()
     print("all ok")
 finally:
     subprocess.run(["git", "-C", str(project), "worktree", "prune"], capture_output=True)

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -271,6 +274,52 @@ func TestUpdateDue(t *testing.T) {
 	defer serving.Unlock()
 	if !restarting.Load() || serving.TryRLock() || u.due() {
 		t.Fatal("something may still begin")
+	}
+}
+
+// Dec 31: a version installed in the very minute of cutting in made the server cut in again and again, up to seven times.
+func TestUpdateCutsInOnce(t *testing.T) {
+	r := newAutoRig(t)
+	u, install := testUpdater(t)
+	quickCut(t)
+	var tried []string
+	try := u.try
+	u.try = func(p string) error {
+		b, _ := os.ReadFile(p)
+		tried = append(tried, string(b))
+		return try(p)
+	}
+	install("good")
+	u.look()
+	u.look()
+	r.sayTo(r.c, "work", "a") // busy, so cutting in takes its whole time
+	r.c.mu.Lock()
+	r.c.state.Background = []BgTask{{Task: "b", Start: 1}}
+	r.c.mu.Unlock()
+	u.upSince(updateCut)
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	defer log.SetOutput(os.Stderr)
+	go func() {
+		for !restarting.Load() {
+			time.Sleep(time.Millisecond)
+		}
+		install("good two")
+	}()
+	over := make(chan bool)
+	go func() { u.wait(20 * time.Millisecond); close(over) }()
+	select {
+	case <-over:
+	case <-time.After(30 * time.Second):
+		t.Fatal("it never cuts in")
+	}
+	defer serving.Unlock()
+	log.SetOutput(os.Stderr)                                                 // others may still write there
+	if n := strings.Count(said.String(), "cutting in; it goes on"); n != 2 { // the one refused, and the one after it
+		t.Errorf("cut in %d times:\n%s", n, said.String())
+	}
+	if !slices.Equal(tried, []string{"good", "good two"}) || u.untried() {
+		t.Error("tried", tried)
 	}
 }
 

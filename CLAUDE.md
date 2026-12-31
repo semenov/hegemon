@@ -91,7 +91,8 @@ New notes go to the topic's file, not here; here only what every session needs.
 
 - The user tests on their iPhone. After every change that touches the app: build, check it in the
   simulator when it is visual, commit, then `tools/deliver.py`: it puts what's in main on GitHub, the phone, the Mac
-  (once an hour at most, the last one by itself) and the server, as far as it changed, and says of each whether it's in place. Say in a line what is installed, only what it says is; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
+  (once an hour at most, the last one by itself) and the server (once in half an hour, likewise), as far as it changed, and says of each whether it's in place.
+  A fix for lost messages or a crash doesn't wait: `tools/deliver.py server` first, at once, then the whole. Say in a line what is installed, only what it says is; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
 - Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
@@ -132,6 +133,7 @@ beside others. Then what's above and below holds with these differences:
 - Before `hegemon task merge`: rebase onto main and run all the checks, once. The turn is for the merge only: rebase if main has moved, a quick build of what changed (`../tools/go.sh vet .`, the app for the simulator), check again only where the others changed the same, `hegemon task land`. That frees the turn. No builds for the phone and the Mac here: `tools/deliver.py` has its own.
 - Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
 - After `hegemon task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.
+  "server: not yet" is no failure: it goes there by itself, and the report says so. Cut off by a restart: run it again, what was under way has gone on.
   Don't install by hand beside it. The report says "installed" only of what its last lines say is in place; what isn't, with why (`docs/projects-list.md`, Merging). If only the Mac app fails to build: a task for that, and report yours.
 - The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`), after landing, held: `hegemon use hegemon-relay -- ...`: the user's uncommitted `homebase.toml` is there.
 

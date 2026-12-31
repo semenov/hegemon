@@ -350,7 +350,7 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 		if time.Since(time.Unix(0, t.At)) >= roomWait {
 			return later("not run: no room on this %s for %s: %s. Something smaller, or say what it really needs with --memory and --disk; what's heavy now: hegemon load", computer, inWords(roomWait), s)
 		}
-		if said == "" { // the server knows whether its task has the turn to merge, and puts it first then (mergesFirst)
+		if said == "" { // the server knows whether others wait for it to merge or to install, and puts it first then (goesFirst)
 			go func(id string) {
 				a, err := askLocal(localRequest{Cmd: "merging", Chat: t.Chat, Key: id})
 				merging <- err == nil && a.Error == "" && a.Out != ""
