@@ -60,7 +60,7 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
  * How to connect a computer: the command that puts Lunokod there, then the code it shows is scanned or typed (PairView.swift). At the first launch,
  * for one more (`adding`), or for one this device was taken off (`again`).
  */
-@Composable fun PairPage(tying: Computers.Tying, again: Paired? = null, adding: Boolean = false) {
+@Composable fun PairPage(tying: Computers.Tying, again: Paired? = null, adding: Boolean = false, back: (() -> Unit)? = null) {
     var scanning by rememberSaveable { mutableStateOf(false) }
     var byHand by rememberSaveable { mutableStateOf(!SCANS) }
     val typed = rememberTextFieldState()
@@ -73,6 +73,7 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
         val height = maxHeight
         Column(Modifier.verticalScroll(scroll).heightIn(min = height).widthIn(max = 560.dp).padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.padding(top = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (back != null && !SCANS) IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back) // a phone has a gesture for it
                 Beacon(if (going != null) Beacon.Working else Beacon.Unread, 16.dp)
                 Text(if (again != null) tr("Connect again", "Подключить заново") else if (adding) tr("Add a computer", "Добавить компьютер")
                     else if (!SCANS) tr("Agents do the work, this window directs them", "Работают агенты, а управляют ими из этого окна") else tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет"), style = ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em))
@@ -85,13 +86,13 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
                         "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на вашем Маке или компьютере с Linux. Он должен быть включён и не спать."), style = quiet(16))
                     Step(1, tr("Run this command on the computer", "Выполните команду на компьютере"),
                         tr("In a terminal, on a Mac or Linux. It installs Lunokod and shows a code.", "В терминале, на Маке или Linux. Она поставит Lunokod и покажет код."))
-                    Command(installCommand, send = true)
+                    Command(installCommand, send = SCANS)
                     Step(2, tr("Connect this device", "Подключите это устройство"),
                         if (!SCANS) tr("Type the digits it shows under the code.", "Введите цифры, которые он покажет под кодом.") else tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним."))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PairHere(tying)
+                PairHere(tying, again)
                 if (scanning && going == null) Scanner(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 300.dp).clip(RoundedCornerShape(22.dp))) { code ->
                     if (PairLink.of(code) != null) { scanning = false; tying.typed(code) }
                 } else if (going == null && !byHand) MainButton(tr("Scan the code", "Сканировать код")) { scanning = true }

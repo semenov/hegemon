@@ -2,7 +2,7 @@
 # The Android app, android/ (docs/android.md, Building and checking). Everything goes through here: it knows where the SDK, Java and Gradle's
 # cache are, waits for room on the computer, and gives each copy of the project an emulator of its own.
 #   tools/android.sh build [release]     the app; prints where the APK is
-#   tools/android.sh test                the words of both apps, then the tests that need no emulator
+#   tools/android.sh test                the words of both apps, then the tests that need no emulator; the window for Linux too
 #   tools/android.sh emulator [29]       starts this copy's emulator (Android 16, or 29: Android 10, the oldest we take) and prints its serial
 #   tools/android.sh run [29]            builds, installs and opens the app there
 #   tools/android.sh shot <file.png>     a picture of its screen
@@ -82,7 +82,7 @@ emulator() { # an API level
 [ -f $ours/$serial ] && touch $ours/$serial
 case $1 in
   build) build ${2:-debug} ;;
-  test) $here/words.py && gradle :app:testDebugUnitTest ;;
+  test) $here/words.py && gradle :app:testDebugUnitTest :desktop:test ;; # what they share is built for both
   emulator) emulator ${2:-36} && echo $serial ;;
   run)
     build debug && emulator ${2:-36} && $adb -s $serial install -r $root/android/app/build/outputs/apk/debug/app-debug.apk &&

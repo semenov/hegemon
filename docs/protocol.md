@@ -107,8 +107,8 @@ Two JSON messages in the open, the device first; `key`, `eph`, `proof` in base64
 {"t":"error","code":"not_paired","error":"not paired"}
 ```
 
-- `kind`: `iphone`, `ipad`, `mac`, `android`. `name`: 40 characters at most, and a second "Anna's phone" becomes "Anna's phone 2". `proof` = HMAC-SHA256(secret, "hangar-pair-v1" ‖ key ‖ eph).
-- `client` is which app this is, `ios` (the iPad too), `mac`, `android`: a new app takes a name of its own, `a-z`, 16 at most. By it the computer knows which numbers and which releases are its (Versions). Without it (apps from before Dec 31) the computer goes by the device's kind.
+- `kind`: `iphone`, `ipad`, `mac`, `android`, `linux` (the window there). `name`: 40 characters at most, and a second "Anna's phone" becomes "Anna's phone 2". `proof` = HMAC-SHA256(secret, "hangar-pair-v1" ‖ key ‖ eph).
+- `client` is which app this is, `ios` (the iPad too), `mac`, `android`, `linux`: a new app takes a name of its own, `a-z`, 16 at most. By it the computer knows which numbers and which releases are its (Versions). Without it (apps from before Dec 31) the computer goes by the device's kind.
 - `api` in the welcome is what the server can do, in the hello what the app can show (Versions). `run` is new with each start of the server. `compress` is there only if the computer takes it.
 - **Errors** by their `code`: `not_paired`, the device was removed: say so, stop trying, offer to tie it again. `app_too_old`: the page that says to update the app (Versions). `pairing_over`: the link is used up or older than ten minutes. `wrong_digits`. `bad_handshake`: something in it can't be read. `failed`.
   Any other: show `error`, a sentence in English. A server from before Dec 31 gives no `code`: there "not paired" is the first, and what begins with "This app is too old" the second; both sentences stay as they are.

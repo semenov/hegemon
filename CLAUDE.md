@@ -71,7 +71,7 @@ What each holds in full: `docs/contents.md`.
 - `language.md`: the interface's eight languages, a new text, the tone and the app's words
 - `first-launch.md`, `few-projects.md`: the first launch; the app with one project
 - `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the card; the privacy policy is `relay/privacy.*.md` (what the relay keeps or sends changes: so does it)
-- `linux.md`: the server on Linux
+- `linux.md`: the server on Linux; `linux-app.md`: the window for Linux, of the same code as Android (`android/shared`): after a change there build both
 - `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-chat.md`: search, quotes, signing an agent in there; `android-dictation.md`: dictation there; `android-consent.md`: consent there; `android-release.md`: its file, signing, updating itself; `android-files.md`: files, changes, sites there; `android-usage.md`: usage, pace, charts there; `android-cases.md`: hard cases, sizes, the real phone
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)
 - `friends-plan.md`, `similar-apps.md`: Lunokod for friends; other apps like it

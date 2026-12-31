@@ -53,7 +53,7 @@ import androidx.navigation3.ui.NavDisplay
             Route.Devices -> DevicesPage(now, back) { go(Route.AddDevice) }
             Route.AddDevice -> AddDevicePage(now, back)
             Route.Account -> AccountPage(now, back)
-            is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true)
+            is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true, back = back)
             is Route.Chat -> ChatPage(now, r, back, go)
             is Route.Search -> ChatSearchPage(now, r, back, go)
             is Route.Found -> FoundPage(now, r, back, go)

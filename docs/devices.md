@@ -98,6 +98,7 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 - "Forget" in the app takes the device off the computer's list too: the request goes before the connection is dropped (it used to be cut off by that).
 - `identity.lock` (flock): the command and the server write the same files.
 - **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, which gives a link to the app alone, below). After "Forget" it doesn't, until asked (`forgotThisMac`).
+  The window for Linux does the same by `hegemon pair` (`docs/linux-app.md`, The same computer).
 - A `hegemon://` link opened while a computer is connected asks before switching.
 
 ## What agents can't get (hgm-jbhfj2, Dec 25)
@@ -106,9 +107,9 @@ Being tied to the computer means reading every chat and giving every agent work,
 a read-only task's agent included. `backend/keys_closed.go`; what's closed now:
 
 - **The socket gives a link only to our Mac app** (`askedByApp`, `isApp`, platform_darwin.go): the process at the other end is the one launchd started as `application.ai.semenov.hegemon…`, and it's signed as the app by our team. Both, because by the signature alone a program could
-  connect, leave the connection to its child and turn into the app by `exec`. On Linux, where there's no app, nobody gets one. By mail nobody does. A refusal is in the server's log: "no link given". A scratch server (`TOWER_STATE`) gives it to anybody; `TOWER_CHECK_PEER=1` makes it strict too.
+  connect, leave the connection to its child and turn into the app by `exec`. On Linux nobody gets one: the window there asks `hegemon pair`. By mail nobody does. A refusal is in the server's log: "no link given". A scratch server (`TOWER_STATE`) gives it to anybody; `TOWER_CHECK_PEER=1` makes it strict too.
   An app under another bundle id or team gets none from the real server: change `appID`, `appTeam` with them.
-- **The key files** (`keyFiles`: `identity.json`, `pairing.json`, `devices.json`, the Mac app's keys, which are a device's, and the folders with copies of them: `backups`, `damaged`, `before-restore-*`) are closed for reading and writing in the sandboxes: Codex's, chats and tasks (`cxAccess`), and ours, for the tasks that change nothing of Claude, OpenCode and Antigravity (`guarded`). Reading mattered most:
+- **The key files** (`keyFiles`: `identity.json`, `pairing.json`, `devices.json`, the keys of the app on this computer, a device's too, and the folders with copies of them: `backups`, `damaged`, `before-restore-*`) are closed for reading and writing in the sandboxes: Codex's, chats and tasks (`cxAccess`), and ours, for the tasks that change nothing of Claude, OpenCode and Antigravity (`guarded`). Reading mattered most:
   Codex reads the whole disk with the network open, so it could have sent `identity.json` away, and with that one passes for this computer. A new file of that kind goes into `keyFiles`.
 - **`hegemon pair` in an agent's session** (`HEGEMON_CHAT` is set) refuses and says where the user gets a code. For a scratch server it works.
 - **An answer by mail stays in the mail folder** (`mailbox`, by `os.Root`): the agent can write there too, and a link put under the answer's name led our write out of its sandbox, to any file of the user's. In Linux's shared /tmp the folder is taken only if it's this user's own, else another with a random name.

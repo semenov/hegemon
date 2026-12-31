@@ -726,8 +726,8 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 	return bwrap, append(append(a, "--", bin), args...), nil
 }
 
-// askedByApp: there's no app here to ask for a link on the socket (keys_closed.go).
-func askedByApp(net.Conn) error { return errors.New("there's no app on this " + computer) }
+// askedByApp: nobody here gets a link by the socket: the window takes one from `hegemon pair` (docs/linux-app.md).
+func askedByApp(net.Conn) error { return errors.New("no app gets one here") }
 
 // ---- the service: systemd's, of the user's own ----
 

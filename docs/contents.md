@@ -27,6 +27,7 @@
 - `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `hegemon.json`, `hegemon repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
   by one yes.
 - `docs/friends-plan.md`: Lunokod for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
+- `docs/linux-app.md`: Lunokod's window for Linux, made of the Android app (`android/shared`, `android/desktop`): where what lies, building and starting, tying on the same computer, what it keeps, what isn't there yet, trying it.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), the iPhone app's archive for TestFlight (`tools/archive.py`), Apple's signature.
 - `docs/protocol.md`: the protocol between an app, the relay and the computer, told so that another app (Android) can be written from it: connection, keys, requests, events, types, markup. `TestProtocolDoc` stops a path or a field that isn't in it: change it with the code.

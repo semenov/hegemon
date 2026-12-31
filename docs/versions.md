@@ -10,7 +10,7 @@ Friends' apps and servers are updated at different times. Each side says its ver
 **1. What exists is never changed.** Fits without a word: a new field that may be absent; a new path, `t`, `op`; a new value where the document says that values may come; a limit made wider.
 Doesn't fit: taking out or renaming a field, another type, unit or meaning; a field that has to be there in a request; a new value that an app must understand to be right. Then the new thing goes beside the old one, and the old one goes when rule 5 lets it.
 
-**2. A number for "too old", names for "has it".** The hello says which app it is, `client`: `ios` (the iPad too), `mac`, `android`. What each can is a list of names, `can`, told inside the encrypted connection: the server's in `GET /api/version`, the app's in `POST /api/device`, the relay's in `GET /v1/about`.
+**2. A number for "too old", names for "has it".** The hello says which app it is, `client`: `ios` (the iPad too), `mac`, `android`, `linux`. What each can is a list of names, `can`, told inside the encrypted connection: the server's in `GET /api/version`, the app's in `POST /api/device`, the relay's in `GET /v1/about`.
 A name is for a thing that one side has to know of the other before it acts. So a phone app without a files page says so, whatever its number.
 
 **3. Each app has numbers of its own**: the least and the wished (`appRules`), the version last released (`appsOut` in the relay). Android begins at 1.

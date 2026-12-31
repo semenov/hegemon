@@ -21,7 +21,7 @@ struct DeviceRow: Decodable, Identifiable, Equatable {
     var icon: String {
         switch kind {
         case "ipad": "ipad"
-        case "mac": "laptopcomputer"
+        case "mac", "linux": "laptopcomputer"
         default: "iphone"
         }
     }

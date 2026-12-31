@@ -71,7 +71,7 @@ import java.util.Date
     Section(null) { l.devices.forEachIndexed { i, d ->
         if (i > 0) Between(58)
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Sign(when (d.kind) { "ipad", "tablet" -> Glyph.Tablet; "mac" -> Glyph.Laptop; else -> Glyph.Phone }, 21, Theme.muted)
+            Sign(when (d.kind) { "ipad", "tablet" -> Glyph.Tablet; "mac", "linux" -> Glyph.Laptop; else -> Glyph.Phone }, 21, Theme.muted)
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(d.name, style = ui(15.5, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(here(d), style = ui(13, color = if (d.me || d.online) Theme.green else Theme.muted))

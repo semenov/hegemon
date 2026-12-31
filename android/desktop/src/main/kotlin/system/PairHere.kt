@@ -14,9 +14,10 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /** On the page that connects a computer: the one the window runs on, by a press, without a code to type. */
-@Composable internal fun PairHere(tying: Computers.Tying) {
+@Composable internal fun PairHere(tying: Computers.Tying, again: Paired?) {
     val there = remember { ThisComputer.there }; val scope = rememberCoroutineScope(); var trouble by remember { mutableStateOf<String?>(null) }; var asking by remember { mutableStateOf(false) }
-    if (!there || tying.going != null) return
+    // Not where it can only be another one: this one is tied, or it's another that's tied again
+    if (!there || tying.going != null || (if (again != null) again.id != ThisComputer.id else tying.tied.any { it.id == ThisComputer.id })) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         MainButton(tr("Connect to this computer", "Подключиться к этому компьютеру"), enabled = !asking) {
             asking = true; trouble = null; tying.error = null

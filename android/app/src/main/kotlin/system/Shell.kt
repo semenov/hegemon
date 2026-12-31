@@ -60,7 +60,7 @@ internal fun portHere(@Suppress("unused") computer: String): Int? = null
 /** Whether the server on this very device listens at that port. */
 internal fun isServerHere(@Suppress("unused") port: Int) = false
 /** On the page that connects a computer: a way to the one the app runs on. */
-@Composable internal fun PairHere(@Suppress("unused") tying: Computers.Tying) {}
+@Composable internal fun PairHere(@Suppress("unused") tying: Computers.Tying, @Suppress("unused") again: Paired?) {}
 
 /** The app's place in the system. */
 typealias Shell = Context

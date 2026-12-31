@@ -28,6 +28,7 @@ import java.net.InetAddress
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
+import java.nio.channels.AsynchronousCloseException
 import java.nio.channels.FileChannel
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
@@ -41,20 +42,27 @@ private object Only {
     val called = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val at = UnixDomainSocketAddress.of(ThisComputer.folder.resolve("window.sock").toPath())
     private var lock: FileChannel? = null // held to the end
+    @Volatile private var door: ServerSocketChannel? = null
+
+    /** This one is closing: who starts another now gets a new window. */
+    fun end() { try { door?.close() } catch (_: IOException) {} }
 
     /** False: there's one already, and it has heard. */
     fun begin(link: String): Boolean {
         ownFolder(ThisComputer.folder) // in it only this user can call
         val file = FileChannel.open(ThisComputer.folder.resolve("window.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
-        if (file.tryLock() == null) {
-            try { SocketChannel.open(at).use { it.write(ByteBuffer.wrap(link.toByteArray())) } } catch (e: IOException) { System.err.println("Lunokod is open already") }
-            return false
+        for (i in 1..60) { // one that's closing answers no more, and lets go in a moment
+            if (file.tryLock() != null) break
+            try { SocketChannel.open(at).use { it.write(ByteBuffer.wrap(link.toByteArray())) }; return false } catch (e: IOException) { if (i == 60) { System.err.println("Lunokod is open already"); return false } }
+            Thread.sleep(100)
         }
         lock = file
+        Runtime.getRuntime().addShutdownHook(Thread(::end)) // Java takes a second or two to go when it's told to
         Thread {
             try {
                 at.path.toFile().delete()
                 ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { door ->
+                    this.door = door
                     door.bind(at)
                     while (true) door.accept().use { c ->
                         val b = ByteBuffer.allocate(8 shl 10)
@@ -62,7 +70,7 @@ private object Only {
                         called.tryEmit(String(b.array(), 0, b.position()))
                     }
                 }
-            } catch (e: IOException) { Log.add("nobody can call this window: ${e.brief}") }
+            } catch (_: AsynchronousCloseException) { /* end() */ } catch (e: IOException) { Log.add("nobody can call this window: ${e.brief}") }
         }.apply { isDaemon = true }.start()
         return true
     }
@@ -78,6 +86,7 @@ private fun begin(args: Array<String>) {
     try { if (!Only.begin(link)) return } catch (e: IOException) { System.err.println("Lunokod can't write to ${ThisComputer.folder}: ${e.message}"); exitProcess(1) }
     if (System.getenv("HEGEMON_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
     Language.start()
+    if (BuildConfig.DEBUG) System.getenv("HEGEMON_RELAY")?.let(Relay::address)?.let { Relay.forCodes = it } // digits typed go to a scratch relay
     if (OS.here == OS.Linux) nameWindow()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val dir = ThisComputer.folder; var networks = Networks.now()
@@ -113,6 +122,7 @@ private fun begin(args: Array<String>) {
             CompositionLocalProvider(LocalShell provides Shell(world)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }
         }
     }
+    Only.end()
     // What was written last goes to the disk
     runBlocking { withTimeoutOrNull(3_000) { withContext(world.writing) {} } }
     exitProcess(0)

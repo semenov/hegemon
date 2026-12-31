@@ -98,6 +98,8 @@ class Computers(private val world: World, /** What this phone is called, for the
 
     /** Tying a computer. It goes on whatever becomes of the screen: turned, its page is built anew. */
     inner class Tying {
+        /** Those tied already. */
+        val tied get() = all
         /** The computer's name while it's being connected, "" while that isn't known. */
         var going by mutableStateOf<String?>(null); private set
         var error by mutableStateOf<String?>(null)
