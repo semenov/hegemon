@@ -80,7 +80,8 @@ func TestPush(t *testing.T) {
 		return s, string(b)
 	}
 	for name, change := range map[string]func(*pushRequest){
-		"google":      func(m *pushRequest) { m.Kind = "google" },
+		"kind":        func(m *pushRequest) { m.Kind = "huawei" },
+		"google's":    func(m *pushRequest) { m.Kind, m.To = "google", "no address" },
 		"env":         func(m *pushRequest) { m.Env = "" },
 		"address":     func(m *pushRequest) { m.To = "../" + phone },
 		"no box":      func(m *pushRequest) { m.Box = nil },

@@ -262,6 +262,7 @@ projects: new ones go to %s now, not to %s; %d stay where they are
 promote: %v
 ps: %v
 push %s: %d events, %d bytes
+push to %s: %d held back while it was on the screen, sent now
 push to %s: %q
 push to %s: %v
 push to phone failed: %v

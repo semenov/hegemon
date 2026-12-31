@@ -10,7 +10,7 @@
 //	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
 //	GET  /v1/model/<v>/<file>   the speech model for the phone, with a token its Mac signed (models.go)
-//	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
+//	POST /v1/push               a notification for a phone, encrypted, passed on to Apple or Google (push.go)
 //	POST /v1/computer/<op>      a computer's own requests: signing in by email, its devices, a code (accounts.go)
 //	POST /v1/computer/name      a name for a new project, from the start of its first message, for servers up to 0.1.1 (names.go)
 //	GET  /v1/code/<room>        which computer shows a code that begins so
@@ -376,6 +376,13 @@ func main() {
 		log.Print("push: off (no APNS_KEY)")
 	} else {
 		log.Printf("push: on (key %s)", rl.push.apple.keyID)
+	}
+	if rl.push.google, err = loadGoogle(); err != nil {
+		log.Printf("push to Android: off (%v)", err)
+	} else if rl.push.google == nil {
+		log.Print("push to Android: off (no GOOGLE_PUSH_KEY)")
+	} else {
+		log.Printf("push to Android: on (project %s)", rl.push.google.project)
 	}
 	if rl.accounts.send = loadMail(); rl.accounts.send == nil {
 		log.Print("letters: off (no RESEND_KEY and MAIL_FROM)")

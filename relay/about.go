@@ -25,7 +25,10 @@ func (rl *relay) serveAbout(w http.ResponseWriter, r *http.Request) {
 		a.Can = append(a.Can, "mail")
 	}
 	if rl.push.apple != nil {
-		a.Can = append(a.Can, "apple_push") // "google_push" is to come: the kind of a device's address, and "_push"
+		a.Can = append(a.Can, "apple_push") // the kind of a device's address, and "_push"
+	}
+	if rl.push.google != nil {
+		a.Can = append(a.Can, "google_push")
 	}
 	answer(w, a)
 }
@@ -43,7 +46,7 @@ func codeOf(status int) string {
 	case http.StatusConflict:
 		return "refused"
 	case http.StatusGone:
-		return "gone" // Apple: this address is no longer valid
+		return "gone" // Apple or Google: this address is no longer valid
 	case http.StatusRequestEntityTooLarge:
 		return "too_big"
 	case http.StatusTooManyRequests:

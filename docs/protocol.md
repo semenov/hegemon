@@ -62,7 +62,7 @@ a file's contents or name, or a notification's text.
 **Reports.** `POST /v1/report`, no token, so that it works with no computer: `{"id","words","mail"?,"attached"?}` → `{"ok":true}`. `id`: 32 random hex digits, the same when the same report is sent again (it's taken once). `words`: what the person wrote, up to 8000 characters. `mail`: where to answer.
 `attached`: versions and logs, just as the person was shown them, with no names, paths or messages. All together up to 256 KB. 400 something's wrong with it, 413, 429, 507; 404: a relay from before it. The relay reads this: it's the one thing an app sends it in the open, so only on the person's own tap.
 
-**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` notifications by Apple;
+**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` and `google_push` notifications by Apple and by Google;
 `frame` the longest message in bytes; `apps` the version last released of each app. 404: a relay from before Dec 31.
 
 ## Tying a device
@@ -171,7 +171,7 @@ What the computer sends by itself has `t` and no `id`.
 More may come: go by the status then. A server from before Dec 31 gives none; there "no such call: " at the beginning of `error` is the first one, and it stays so.
 
 **Sending again.** When the connection breaks before the answer, the app can't know whether it was done. So every request but a GET carries a `key`, new for each action and the same when it's repeated. The server keeps an answer 10 minutes, by device and key, and gives it again instead of doing it twice.
-It keeps them in memory: repeat only if the new welcome's `run` is the same as before, else show that it isn't known. Always safe to repeat: GET, SUB, UNSUB, `/read`, `/api/push`, `/api/device`, and whatever has a `client_id`, which is kept with the chat on disk.
+It keeps them in memory: repeat only if the new welcome's `run` is the same as before, else show that it isn't known. Always safe to repeat: GET, SUB, UNSUB, `/read`, `/api/push`, `/api/screen`, `/api/device`, and whatever has a `client_id`, which is kept with the chat on disk.
 
 `client_id` is a UUID the app gives to a message, an answer or a task. The message's item is then `u-<client_id>`: that's how an app that shows the message at once finds its own among what comes.
 A message under the ID of one that's there and `failed` is sent anew, in its place and at the chat's end (`del`, then `put`). `text` and `client_id` are enough then: pictures, files and secrets are taken from the failed one; 409, if they aren't there any more or it's too old. Under the ID of any other: 200, nothing is done.
@@ -189,6 +189,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `POST /api/pairing` | → `{id, link, digits?, until}`: to add another device from this one; `DELETE /api/pairing/:id` takes the code back |
 | `POST /api/account` | `{mail, lang}`: sends the letter; `DELETE /api/account` signs the computer out. The state is `account` in `GET /api/devices`; `check` is the number that the letter's page shows too |
 | `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
+| `POST /api/screen` | `{chat}`, `{task}`, `{entry}` or `{}`: the page on top, about which no notification is sent (Notifications). With `screen` in the server's `can` |
 | `POST /api/unpair` | this device leaves; the connection ends after the answer |
 | `PATCH /api/settings` | `{model?, effort?, push_done?}` → the settings |
 
@@ -538,7 +539,10 @@ The device gives its address on each connection: `POST /api/push {"kind":"apple"
 - What comes with Apple's message is `mac` (the computer's ID) and `box`: base64 of nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 with the ID's text as additional data. Inside: `{title, body, chat, task, entry?}`, in the device's language.
 - A tap: with `entry`, that page of the inbox; with `task`, the task; else the chat. First over to the computer `mac`.
 - A later note about the same task or chat replaces the last (`collapse`, which tells the relay nothing). Notes about the chat on the screen aren't shown, and those already seen are taken away by the app.
-- **Google isn't there yet**: the relay refuses any `kind` but "apple" (`docs/protocol-review.md`, 3).
+- **Google's** (`docs/android.md`, Notifications): `{"kind":"google","token":<Firebase's registration token>,"lang":…}`, no `env`. What comes is a data message, all of it strings: `mac` and `box` as above, `collapse`, and `quiet`: "1", no sound. There's no general text in it: the app is woken and shows the note itself, or "New message" if it can't open the box.
+  `collapse` is the tag to show it under, so that a later one replaces it.
+- **What's on the screen**: Google holds back the notifications of an app that gets some and shows none. So an app there doesn't hide them, it says what it shows, and the server sends nothing about that: `POST /api/screen` on each connection, as the page changes, and `{}` as the app leaves the screen.
+  The connection's end takes it back. A note held back so is sent after all if the connection ends before the app asked for anything more: ask for something every 15 s or so, as `GET /api/version`, while the app is in front.
 
 # Markup
 
@@ -566,7 +570,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review), `screen` (`POST /api/screen`, Notifications). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

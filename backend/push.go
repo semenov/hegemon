@@ -24,9 +24,9 @@ import (
 	"golang.org/x/crypto/hkdf"
 )
 
-// Push notifications: Apple takes them only with the team's key, which is on the relay (relay/push.go). Here a note is
+// Push notifications: Apple and Google take them only with our keys, which are on the relay (relay/push.go). Here a note is
 // encrypted for the phone, signed with this computer's key and posted to the relay, for each paired phone that gave its
-// address (POST /api/push). The phone decrypts it before it's shown (ios/HegemonNotify); if it can't, it shows
+// address (POST /api/push). The phone decrypts it before it's shown (ios/HegemonNotify, Notes.kt in android/); if it can't, it shows
 // a general text. The relay learns that a phone gets a notification, and how long it is, not what it's about.
 
 const pushCtx = "hegemon-push-v1" // in the key's derivation and before what is signed
@@ -87,7 +87,7 @@ type pushNote struct {
 
 var pushClient = &http.Client{Timeout: 30 * time.Second}
 
-// sendPush hands a note for one phone to the relay. gone: Apple says the phone's address is no longer valid;
+// sendPush hands a note for one phone to the relay. gone: Apple or Google says the phone's address is no longer valid;
 // again: it may work a little later.
 func sendPush(d pairedDevice, n pushNote) (gone, again bool, err error) {
 	id, err := loadIdentity()
@@ -163,7 +163,7 @@ func notify(n pushNote) {
 		(*f)(n)
 	}
 	for _, d := range loadDevices() {
-		if d.PushToken != "" {
+		if d.PushToken != "" && !holds(d, n) {
 			go pushTo(d, n)
 		}
 	}
@@ -176,7 +176,7 @@ func dropPushToken(pub []byte, token string) {
 	}
 }
 
-// setPushToken records a phone's address, Apple's device token ("" turns pushes off for it).
+// setPushToken records a phone's address, Apple's device token or Google's ("" turns pushes off for it).
 func setPushToken(pub []byte, kind, token, env, lang string) {
 	defer lockIdentity()()
 	ds := loadDevices()
@@ -375,7 +375,7 @@ func pushTest(text string) error {
 			fmt.Printf("%s: %v\n", d.Name, err)
 			continue
 		}
-		fmt.Printf("✓ %s (%s)\n", d.Name, d.PushEnv)
+		fmt.Printf("✓ %s (%s)\n", d.Name, cmp.Or(d.PushEnv, d.PushKind))
 		sent++
 	}
 	if sent == 0 {

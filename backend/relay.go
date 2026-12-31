@@ -187,6 +187,7 @@ func (pc *phoneChannel) stopSubs() {
 	if pc.tuns != nil {
 		pc.tuns.close()
 	}
+	go pc.goneFrom()
 }
 
 func (m *macMux) closeAll() {
@@ -419,6 +420,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
 	defer serving.RUnlock()
 	noteUser(req)
+	pc.heard()
 	if os.Getenv("TOWER_DEBUG") != "" {
 		log.Printf("req %d %s %s", req.ID, req.Method, req.Path)
 	}
@@ -472,16 +474,23 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	}
 	if req.Path == "/api/push" {
 		var args struct {
-			Kind  string `json:"kind"` // "apple"; none from an app before Dec 24
+			Kind  string `json:"kind"` // "apple" or "google"; none from an app before Dec 24
 			Token string `json:"token"`
 			Env   string `json:"env"`
 			Lang  string `json:"lang"` // the app's language there; none from an app before Dec 24
 		}
 		json.Unmarshal(req.Body, &args)
-		if args.Env != "sandbox" {
+		if args.Kind == "google" {
+			args.Env = "" // that's Apple's
+		} else if args.Env != "sandbox" {
 			args.Env = "production"
 		}
 		setPushToken(pc.phoneKey, args.Kind, args.Token, args.Env, args.Lang)
+		reply(200, map[string]bool{"ok": true})
+		return
+	}
+	if req.Path == "/api/screen" {
+		pc.looksAt(req.Body)
 		reply(200, map[string]bool{"ok": true})
 		return
 	}

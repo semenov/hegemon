@@ -21,8 +21,8 @@ import (
 	"time"
 )
 
-// Notifications: Apple takes them only with the team's key, which can't be given to every computer, so they are sent
-// from here. POST /v1/push, with a token the computer signed for this very message, has the phone's address and a box
+// Notifications: Apple and Google take them only with our keys, which can't be given to every computer, so they are sent
+// from here (Google's: google.go). POST /v1/push, with a token the computer signed for this very message, has the phone's address and a box
 // only that phone can open (backend/push.go, ios/Shared/PushBox.swift).
 //
 //   - What's in it isn't seen here: iOS gets a general text, which the phone replaces with the box's. The computer
@@ -62,9 +62,9 @@ type pushToken struct {
 }
 
 type pushRequest struct {
-	Kind     string `json:"kind"` // "apple"; "google" is to come
+	Kind     string `json:"kind"` // "apple" or "google"
 	Env      string `json:"env"`  // Apple's: "sandbox" for development builds, "production" for TestFlight and the App Store
-	To       string `json:"to"`   // the device token
+	To       string `json:"to"`   // the device's address: Apple's device token, Google's registration token
 	Box      []byte `json:"box"`
 	Collapse string `json:"collapse,omitempty"` // a later one with the same replaces it on the screen
 	Quiet    bool   `json:"quiet,omitempty"`
@@ -72,7 +72,8 @@ type pushRequest struct {
 }
 
 type pusher struct {
-	apple  *apple // nil: no key given
+	apple  *apple  // nil: no key given
+	google *google // the same
 	limits limits
 }
 
@@ -113,11 +114,11 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch {
-	case m.Kind != "apple":
-		err = fmt.Errorf("can't send to %q yet", m.Kind)
-	case m.Env != "sandbox" && m.Env != "production":
+	case m.Kind != "apple" && m.Kind != "google":
+		err = fmt.Errorf("can't send to %q", m.Kind)
+	case m.Kind == "apple" && m.Env != "sandbox" && m.Env != "production":
 		err = errors.New("bad env")
-	case !appleTokenRe.MatchString(m.To):
+	case !map[string]*regexp.Regexp{"apple": appleTokenRe, "google": googleTokenRe}[m.Kind].MatchString(m.To):
 		err = errors.New("bad address")
 	case len(m.Box) == 0 || len(m.Box) > maxPushBox*3/4:
 		err = errors.New("bad box")
@@ -133,8 +134,15 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		notKnown(w)
 		return
 	}
-	if p.apple == nil {
-		fail(w, http.StatusServiceUnavailable, errors.New("the relay has no key for Apple"))
+	var send func(string, pushRequest) (bool, error)
+	where := m.Env
+	switch {
+	case m.Kind == "google" && p.google != nil:
+		send, where = p.google.send, "google"
+	case m.Kind == "apple" && p.apple != nil:
+		send = p.apple.send
+	default:
+		fail(w, http.StatusServiceUnavailable, fmt.Errorf("the relay has no key for %s", map[string]string{"apple": "Apple", "google": "Google"}[m.Kind]))
 		return
 	}
 	if who := p.limits.take(mac, m.To, st); who != "" {
@@ -143,7 +151,7 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, errors.New("too many notifications, limit for "+who))
 		return
 	}
-	gone, err := p.apple.send(mac, m)
+	gone, err := send(mac, m)
 	if err != nil {
 		log.Printf("push from mac %s…: %v", mac[:8], err)
 		status := http.StatusBadGateway
@@ -153,7 +161,7 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		fail(w, status, err)
 		return
 	}
-	log.Printf("push from mac %s…: sent (%s, %d bytes)", mac[:8], m.Env, len(m.Box))
+	log.Printf("push from mac %s…: sent (%s, %d bytes)", mac[:8], where, len(m.Box))
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"ok":true}`))
 }

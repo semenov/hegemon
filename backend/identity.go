@@ -42,7 +42,7 @@ type pairedDevice struct {
 	Key      []byte    `json:"key"`            // phone's X25519 public key
 	AddedAt  time.Time `json:"added_at"`
 	LastSeen time.Time `json:"last_seen,omitempty"`
-	// Where its notifications go: "apple" ("google" is to come; "": Apple, from before Dec 24), Apple's device token, and
+	// Where its notifications go: "apple" ("": from before Dec 24) or "google", the address they gave, and for Apple
 	// "sandbox" (development builds) or "production"
 	PushKind  string `json:"push_kind,omitempty"`
 	PushToken string `json:"push_token,omitempty"`
