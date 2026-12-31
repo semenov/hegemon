@@ -64,7 +64,7 @@ func TestSetupInstall(t *testing.T) {
 	w.script, w.bin = srv.URL, func() string { return bin }
 	agentWays[agentClaude] = w
 	was := agentChecks
-	agentChecks = []agentCheck{{agentClaude, func() (agentInfo, error) { return agentInfo{State: agentOut}, nil }}}
+	agentChecks = []agentCheck{{agentClaude, func() string { return "" }, func() (agentInfo, error) { return agentInfo{State: agentOut}, nil }}}
 	defer func() { agentChecks = was }()
 
 	for _, c := range []struct {
@@ -111,7 +111,7 @@ func TestSetupSignInCodex(t *testing.T) {
 	logged := setupRig(t)
 	was := agentChecks
 	state := agentReady
-	agentChecks = []agentCheck{{agentClaude, checkClaude}, {engineCodex, func() (agentInfo, error) { cxNoLogin.Store(false); return agentInfo{State: state}, nil }}}
+	agentChecks = []agentCheck{{agentClaude, claudeBin, checkClaude}, {engineCodex, codexBin, func() (agentInfo, error) { cxNoLogin.Store(false); return agentInfo{State: state}, nil }}}
 	defer func() { agentChecks = was }()
 	at := t.TempDir()
 	standIn(t, "codex", codexSays+`while [ ! -f `+at+`/go ]; do sleep 0.05; done; exit $(cat `+at+`/go)`)
@@ -198,7 +198,7 @@ func TestSetupSignInOpenCode(t *testing.T) {
 	ocSrv = &ocServer{base: srv.URL}
 	ocMu.Unlock()
 	checks := agentChecks
-	agentChecks = []agentCheck{{engineOpenCode, func() (agentInfo, error) { return agentInfo{State: agentNoPlan}, nil }}}
+	agentChecks = []agentCheck{{engineOpenCode, func() string { return "" }, func() (agentInfo, error) { return agentInfo{State: agentNoPlan}, nil }}}
 	defer func() {
 		ocMu.Lock()
 		ocSrv = was
@@ -241,7 +241,7 @@ func TestClaudeSignedOutInTask(t *testing.T) {
 	})
 	// Signed in, in a terminal: the next check finds it.
 	was := agentChecks
-	agentChecks = []agentCheck{{agentClaude, func() (agentInfo, error) { claudeNoLogin.Store(false); return agentInfo{State: agentReady}, nil }}}
+	agentChecks = []agentCheck{{agentClaude, func() string { return "" }, func() (agentInfo, error) { claudeNoLogin.Store(false); return agentInfo{State: agentReady}, nil }}}
 	defer func() { agentChecks = was }()
 	setAgent(agentInfo{ID: agentClaude, State: agentReady})
 	checkAnew(agentClaude)

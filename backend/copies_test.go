@@ -471,15 +471,15 @@ func TestOneByOne(t *testing.T) {
 	}
 }
 
-// A new project has git from the start; where that can't be, it's made all the same.
+// A new project has git from the start, also where git knows no name for commits.
 func TestNewProjectGit(t *testing.T) {
 	focusSetup(t)
 	home := t.TempDir()
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	at := func(name string) string { return filepath.Join(conf().ProjectsDir, name) }
-	if err := newProjectFolder("nameless"); err != nil || there(filepath.Join(at("nameless"), ".git")) || oneByOne(at("nameless")) == "" {
-		t.Fatal("git without a name for commits", err)
+	if err := newProjectFolder("nameless"); err != nil || oneByOne(at("nameless")) != "" {
+		t.Fatal("no git without a name for commits", err)
 	}
 	write(t, filepath.Join(home, "gitconfig"), "[user]\n\tname = T\n\temail = t@localhost\n")
 	if err := newProjectFolder("fresh"); err != nil || oneByOne(at("fresh")) != "" || gitBranch(at("fresh")) != "main" || !isEmptyProject(at("fresh")) {

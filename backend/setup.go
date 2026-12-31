@@ -145,7 +145,7 @@ func setup(say setupSay, replace bool) error {
 		say.step("running", "✓ Hegemon "+cmp.Or(installed, "built from the sources")+" runs in the background now, "+startsAt+". Log: "+logPath())
 	}
 	if !gitThere() {
-		notes = append(notes, serviceNote{"git", "git isn't installed, and copies of projects need it: " + gitInstall})
+		notes = append(notes, serviceNote{"git", "git isn't installed. The agents keep their work in it, and without it a project's tasks go one at a time. To install it: " + gitInstall})
 	}
 	if say.json {
 		out := []map[string]string{}
@@ -164,12 +164,7 @@ func setup(say setupSay, replace bool) error {
 // firstSteps is for the first time: the first device. The email isn't asked for, everything works without it (the user, Dec 25:
 // "started it and off we go"): `hegemon login`, or Settings, Email.
 func firstSteps(path string) error {
-	name := path
-	if p, err := exec.LookPath("hegemon"); err == nil {
-		if p, _ = filepath.EvalSymlinks(p); p == path {
-			name = "hegemon"
-		}
-	}
+	name := calledAs(path)
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		if len(loadDevices()) == 0 {
 			fmt.Println("\nNext, in a terminal: " + name + " pair")
@@ -182,6 +177,29 @@ func firstSteps(path string) error {
 		}
 	}
 	return nil
+}
+
+// calledAs is what to type in this terminal for our program: its name, if that finds it. ~/.local/bin isn't in PATH on a new Mac, and on
+// Linux only after the next login.
+func calledAs(path string) string {
+	if p, err := exec.LookPath("hegemon"); err == nil {
+		if p, _ = filepath.EvalSymlinks(p); p == path {
+			return "hegemon"
+		}
+	}
+	return tildePath(path)
+}
+
+// calledHere is that for the installed program.
+func calledHere() string {
+	p := serviceProgram() // not this one's own path: at the installation that's the downloaded file's
+	if p == "" {
+		p, _ = os.Executable()
+	}
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real
+	}
+	return calledAs(p)
 }
 
 func signedIn() bool { return accountNow().Mail != "" }

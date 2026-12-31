@@ -57,8 +57,9 @@ final class Push: NSObject {
         #endif
     }
 
-    /// Asks once per launch for permission, then for a token (it can change between launches).
-    func enable() {
+    /// Asks once per launch for permission, then for a token (it can change between launches). `may` is false while nothing has been said to an
+    /// agent: at the first launch the question stood over the pages, before anybody could know what there'd be to hear of.
+    func enable(may: Bool) {
         #if !targetEnvironment(macCatalyst)
         guard !asked else { return }
         #if DEBUG
@@ -66,6 +67,7 @@ final class Push: NSObject {
         #endif
         asked = true
         Task {
+            if !may, await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined { asked = false; return }
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             UIApplication.shared.registerForRemoteNotifications()
         }

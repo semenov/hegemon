@@ -761,7 +761,7 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
 		notes = append(notes, serviceNote{"linger", "It ends when you log out, and doesn't start with the computer, until this is run once: sudo loginctl enable-linger " + u.Username})
 	}
 	if err := trySandbox(); err != nil {
-		notes = append(notes, serviceNote{"bubblewrap", fmt.Sprintf("Tasks that only look into something take turns with the others: %v. What to do: github.com/semenov/hegemon, docs/linux.md, Bubblewrap", err)})
+		notes = append(notes, serviceNote{"bubblewrap", fmt.Sprintf("If you like: tasks that only look into something could run beside the others, but %v. How: github.com/semenov/hegemon, docs/linux.md, Bubblewrap", err)})
 	}
 	return notes, nil
 }

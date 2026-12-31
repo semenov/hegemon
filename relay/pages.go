@@ -37,8 +37,8 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>On the computer</h2>
 <p>A Mac (macOS 13 or later) or Linux with systemd. In a terminal:</p>
 <pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
-<p>It installs Hegemon without root, asks for your email and shows a code for the phone. <code>hegemon pair</code> shows a new one at any
-time, <code>hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
+<p>It installs Hegemon without root and shows a code for the phone. <code>~/.local/bin/hegemon pair</code> shows a new one at any
+time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
 <h2>On the phone</h2>
 <p>Open the app and point it at the code, or type its digits.</p>
 <h2>What this server knows</h2>
@@ -53,7 +53,7 @@ here the start of a new project's first message (up to 600 characters) for its n
 <p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
 <pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
 <p>Команда поставит Hegemon без прав администратора, спросит вашу почту и покажет код для телефона. Новый код в любой момент даёт
-<code>hegemon pair</code>, удаляет Hegemon <code>hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
+<code>~/.local/bin/hegemon pair</code>, удаляет Hegemon <code>~/.local/bin/hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
 <h2>На телефоне</h2>
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
 <h2>Что знает этот сервер</h2>
@@ -75,8 +75,8 @@ const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
 <span class="ru">Откройте эту страницу на телефоне или планшете, где стоит Hegemon. Ссылка работает 10 минут, один раз.</span></p>
 <a id="open" class="button"><span class="en">Open in Hegemon</span><span class="ru">Открыть в Hegemon</span></a>
 </div>
-<p id="none"><span class="en">There's no code in this link. Run <code>hegemon pair</code> on the computer for a new one.</span>
-<span class="ru">В этой ссылке нет кода. Запустите на компьютере <code>hegemon pair</code>, он даст новую.</span></p>
+<p id="none"><span class="en">There's no code in this link. Run <code>~/.local/bin/hegemon pair</code> on the computer for a new one.</span>
+<span class="ru">В этой ссылке нет кода. Запустите на компьютере <code>~/.local/bin/hegemon pair</code>, он даст новую.</span></p>
 <script>
   const q = location.hash.slice(1);
   if (q) {
@@ -106,8 +106,8 @@ const signInHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 </div>
 <div id="old" hidden>
 <h1><span class="en">This link no longer works</span><span class="ru">Ссылка больше не работает</span></h1>
-<p><span class="en">It's good for 15 minutes, once. Ask for a new letter on the computer: <code>hegemon login</code>.</span>
-<span class="ru">Она действует 15 минут, один раз. Запросите новое письмо на компьютере: <code>hegemon login</code>.</span></p>
+<p><span class="en">It's good for 15 minutes, once. Ask for a new letter on the computer: <code>~/.local/bin/hegemon login</code>.</span>
+<span class="ru">Она действует 15 минут, один раз. Запросите новое письмо на компьютере: <code>~/.local/bin/hegemon login</code>.</span></p>
 </div>
 <p id="failed" hidden><span class="en">Something went wrong. Try again in a minute.</span><span class="ru">Что-то пошло не так. Попробуйте через минуту.</span></p>
 <script>

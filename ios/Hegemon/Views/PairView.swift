@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 import VisionKit
 
-/// How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (`hegemon pair`, or "Add a
+/// How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (`~/.local/bin/hegemon pair`, or "Add a
 /// device" on a device tied already). At the first launch (FirstLaunchView), for one more, or for one this device was taken off.
 struct PairView: View {
     @Environment(AppStore.self) private var store
@@ -49,9 +49,9 @@ struct PairView: View {
                         .padding(.top, 6)
                     command
                     step(2, mac ? tr("Type the digits it shows", "Введите цифры, которые она покажет") : tr("Connect this device", "Подключите это устройство"),
-                         mac ? tr("Hegemon is there already? `hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `hegemon pair`.")
-                         : tr("By the code or its digits. Hegemon is there already? `hegemon pair` gives new ones.",
-                              "По коду или по цифрам под ним. Hegemon там уже стоит? Новые даёт `hegemon pair`."))
+                         mac ? tr("Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `~/.local/bin/hegemon pair`.")
+                         : tr("By the code or its digits. Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.",
+                              "По коду или по цифрам под ним. Hegemon там уже стоит? Новые даёт `~/.local/bin/hegemon pair`."))
                         .padding(.top, 10)
                 }
                 if UIDevice.current.userInterfaceIdiom == .phone { Spacer(minLength: 8) } // on the phone the buttons are below, by the thumb
@@ -145,11 +145,11 @@ struct PairView: View {
 
     private func newCode(_ name: String) -> String {
         #if targetEnvironment(macCatalyst)
-        tr("Run `hegemon pair` on \(name) and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
-           "Запустите `hegemon pair` на \(name) и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».")
+        tr("Run `~/.local/bin/hegemon pair` on \(name) and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
+           "Запустите `~/.local/bin/hegemon pair` на \(name) и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».")
         #else
-        tr("Run `hegemon pair` on \(name), then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
-           "Запустите `hegemon pair` на \(name), затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")
+        tr("Run `~/.local/bin/hegemon pair` on \(name), then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
+           "Запустите `~/.local/bin/hegemon pair` на \(name), затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")
         #endif
     }
 

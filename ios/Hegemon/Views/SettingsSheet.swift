@@ -210,8 +210,8 @@ struct SettingsSheet: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.forget")
             .asks(trc("Forget this Mac?", "Забыть этот Мак?"), $confirmForget, yes: tr("Forget", "Забыть"),
-                  note: tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “hegemon pair” on the computer.",
-                           "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «hegemon pair» на компьютере.")) {
+                  note: tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.",
+                           "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/hegemon pair» на компьютере.")) {
                 dismiss()
                 guard let id = store.mac?.id else { return }
                 Task { // the panel goes first: with the other computer's screens it was drawn anew for a moment

@@ -12,6 +12,8 @@ struct AgentInfo: Codable, Equatable, Sendable {
     var plan: String?
     var metered: Bool?
     var openrouter: Bool?
+    /// What to type for it in a terminal there, where its name alone may not be found.
+    var program: String?
 }
 
 /// One agent with what's known of it.
@@ -798,7 +800,7 @@ private struct AgentCard: View {
             case .signedOut where store.setsUpAgents: go(tr("Sign in", "Войти"))
             case .signedOut:
                 step(linux ? tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.")
-                     : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), agent.engine.signInCommand)
+                     : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), agent.engine.signInCommand(store))
                 if linux { note(signInHow) }
                 if agent.engine == .openCode { key }
             case .noPlan where store.setsUpAgents: go(tr("What to do", "Что сделать"))
@@ -889,7 +891,13 @@ private struct AgentCard: View {
 }
 
 extension Engine {
-    @MainActor var signInCommand: String {
+    /// What to type in a terminal there. A new Mac's PATH doesn't have the folder the agents' installers put them into.
+    @MainActor func signInCommand(_ store: AppStore) -> String {
+        guard let p = store.agents?.first(where: { $0.id == agentID })?.program else { return signInLine }
+        return ([p] + signInLine.split(separator: " ").dropFirst().map(String.init)).joined(separator: " ")
+    }
+
+    @MainActor private var signInLine: String {
         switch self {
         case .claude: "claude auth login"
         case .codex: Computer.shared.linux ? "codex login --device-auth" : "codex login"

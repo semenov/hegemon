@@ -33,7 +33,7 @@ final class AppStore {
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     @ObservationIgnored private var taskDaysOf: Date?
-    var listLoaded = false { didSet { countProjects() } }
+    var listLoaded = false { didSet { countProjects(); if listLoaded, somethingSaid { Push.shared.enable(may: true) } } }
     /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
     @ObservationIgnored private var macList: (rev: Int, chats: SentRows<ChatSummary>, tasks: SentRows<TaskRow>, topics: SentRows<ChatSummary>?)?
     @ObservationIgnored private var listAgain: Task<Void, Never>?
@@ -253,7 +253,7 @@ final class AppStore {
         let push = Push.shared
         push.onToken = { _ in Computers.shared.current.sendPushToken() } // the others get it when they're next asked
         Push.keepKeys()
-        push.enable()
+        push.enable(may: somethingSaid)
         sendPushToken()
     }
 
@@ -800,6 +800,7 @@ final class AppStore {
             }
             #endif
             show(chats: cs.rows, tasks: ts.rows)
+            if somethingSaid { Push.shared.enable(may: true) } // the first message has gone
             show(topics: macList?.topics?.rows, older: l.rest.olderTopics ?? olderTopics)
             let r = l.rest
             if let f = r.forecast { forecast = f }

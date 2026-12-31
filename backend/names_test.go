@@ -227,3 +227,28 @@ func TestNameLive(t *testing.T) {
 		}
 	}
 }
+
+// A new computer's git knows no name for commits: the project gets git all the same, and nothing is set for the later commits.
+func TestGitWithoutName(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "none"))
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	dir := t.TempDir()
+	beginGit(dir)
+	if s, err := git(dir, "log", "--format=%an %s"); err != nil || strings.TrimSpace(s) != "Hegemon Start" {
+		t.Fatalf("%q, %v", s, err)
+	}
+	if s, _ := git(dir, "config", "user.name"); s != "" {
+		t.Fatalf("a name was set: %q", s)
+	}
+}
+
+func TestTypedAs(t *testing.T) {
+	was := homeDir
+	t.Cleanup(func() { homeDir = was })
+	homeDir = "/Users/boris"
+	for bin, want := range map[string]string{"/Users/boris/.local/bin/claude": "~/.local/bin/claude", "/opt/homebrew/bin/opencode": "", "opencode": "", "": "", "/Users/boris/my tools/agy": ""} {
+		if got := typedAs(bin); got != want {
+			t.Errorf("%q: %q, not %q", bin, got, want)
+		}
+	}
+}

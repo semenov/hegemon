@@ -107,15 +107,18 @@ func newProjectFolder(name string) error {
 }
 
 // beginGit gives a new project git with a first, empty commit, so that its tasks work in copies from the start (the user, Dec 25:
-// "yes, git at once in new ones"; those there already without it stay as they are). On this computer only, no remote. Without git,
-// or a name and an email for commits, there's none, and its tasks go one at a time.
+// "yes, git at once in new ones"; those there already without it stay as they are). On this computer only, no remote. Without git
+// there's none, and its tasks go one at a time. On a new computer git has no name and email for commits: ours are on this one commit,
+// and nothing is set for the later ones, so that the person's own hold as soon as there are any.
 func beginGit(dir string) {
 	if !gitThere() || there(filepath.Join(dir, ".git")) {
 		return
 	}
-	for _, k := range []string{"user.name", "user.email"} { // git would make one up from the computer's name
+	commit := []string{"-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start"}
+	for _, k := range []string{"user.name", "user.email"} { // git would make one up from the computer's name, or refuse
 		if s, _ := git(dir, "config", k); s == "" {
-			return
+			commit = append([]string{"-c", "user.name=Hegemon", "-c", "user.email=hegemon@localhost"}, commit...)
+			break
 		}
 	}
 	how := []string{"init", "-q"}
@@ -124,7 +127,7 @@ func beginGit(dir string) {
 	}
 	_, err := git(dir, how...)
 	if err == nil {
-		_, err = git(dir, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start")
+		_, err = git(dir, commit...)
 	}
 	if err != nil {
 		log.Printf("project %s: no git: %v", filepath.Base(dir), err)

@@ -6,6 +6,8 @@ import Foundation
 extension AppStore {
     /// Nothing said in any project yet, on the only computer there is. False until that's known.
     var nothingSaid: Bool { listLoaded && Computers.shared.all.count < 2 && !chats.contains { !$0.isPlanning } }
+    /// There's a conversation, or this isn't the first computer: then it's plain what a notification would be about (Push.enable).
+    var somethingSaid: Bool { listLoaded && (Computers.shared.all.count > 1 || !chats.isEmpty || topics?.isEmpty == false) }
 }
 
 /// The task under whose card it says that the work goes on apart and one can go on writing: the very first one, till it's over.

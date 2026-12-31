@@ -38,6 +38,7 @@ type agentInfo struct {
 	Plan       string `json:"plan,omitempty"`       // max, plus, as the program calls it
 	Metered    bool   `json:"metered,omitempty"`    // paid by use, with an API key: no limits to show
 	OpenRouter bool   `json:"openrouter,omitempty"` // OpenCode has a key of OpenRouter's: there's a balance
+	Program    string `json:"program,omitempty"`    // what to type for it in a terminal, if its name alone may not be found: ~/.local/bin/claude
 }
 
 const agentClaude = "claude"
@@ -47,12 +48,13 @@ var agentChecks []agentCheck
 
 type agentCheck struct {
 	id    string
+	bin   func() string
 	check func() (agentInfo, error)
 }
 
 // Not where it's declared: Codex's check leads to a chat's instructions, and these ask which agents there are (has.go).
 func init() {
-	agentChecks = []agentCheck{{agentClaude, checkClaude}, {engineCodex, checkCodex}, {engineOpenCode, checkOpenCode}, {engineAntigravity, checkAntigravity}}
+	agentChecks = []agentCheck{{agentClaude, claudeBin, checkClaude}, {engineCodex, codexBin, checkCodex}, {engineOpenCode, opencodeBin, checkOpenCode}, {engineAntigravity, agyBin, checkAntigravity}}
 }
 
 var (
@@ -150,6 +152,9 @@ func askAgent(i int, least time.Duration) {
 		log.Printf("%s: %v", c.id, err)
 	} else {
 		a.ID = c.id
+		if a.State != agentAbsent {
+			a.Program = typedAs(c.bin())
+		}
 		setAgent(a)
 		if was == agentOut && stateOf(c.id) == agentReady { // in a terminal too: the task's page says it goes on by itself
 			goOnSignedIn(c.id)
@@ -164,6 +169,21 @@ func every(d time.Duration) func(string) time.Duration {
 	return func(string) time.Duration { return d }
 }
 
+// typedAs is how a program under the home folder is called in any terminal: the agents' installers put it into ~/.local/bin, which on a
+// new Mac isn't in PATH at all, and on Linux only after the next login. "" where the name is enough.
+func typedAs(bin string) string {
+	if p := tildePath(bin); strings.HasPrefix(p, "~/") && !strings.ContainsAny(p, " '\"$") {
+		return p
+	}
+	return ""
+}
+
+const agentsPause = 15 * time.Second
+
+func noneReady() bool {
+	return !slices.ContainsFunc(currentAgents(), func(a agentInfo) bool { return a.State == agentReady })
+}
+
 // agentsLoop keeps them known while no app asks: Antigravity's plan and limits every half hour, since its
 // tasks may wait for them, the others, each a program to start, every 6 hours.
 func agentsLoop() {
@@ -174,7 +194,12 @@ func agentsLoop() {
 			}
 			return 6*time.Hour - time.Minute
 		})
-		time.Sleep(30 * time.Minute)
+		for end := time.Now().Add(30 * time.Minute); time.Now().Before(end); time.Sleep(agentsPause) {
+			// Somebody looks at the app and has no agent yet: installed or signed in in a terminal, it's there at once, not in 6 hours.
+			if listWatched() && noneReady() {
+				agentsAnew(every(agentsPause))
+			}
+		}
 	}
 }
 

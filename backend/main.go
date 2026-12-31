@@ -284,7 +284,7 @@ func cmdPair(noWait bool) error {
 		fmt.Println("\n  Or type these digits there:  " + inThrees(p.Digits))
 	}
 	if !fits {
-		fmt.Println("  Is the top of the code cut off? Make the window taller, then `hegemon pair` again.")
+		fmt.Println("  Is the top of the code cut off? Make the window taller, then again: " + calledHere() + " pair")
 	}
 	fmt.Println("  All of this works once, for 10 minutes.")
 	if noWait {
@@ -299,7 +299,7 @@ func cmdPair(noWait bool) error {
 			}
 		}
 	}
-	return fmt.Errorf("the code expired; run `hegemon pair` again")
+	return errors.New("the code expired; a new one: " + calledHere() + " pair")
 }
 
 // roomFor has the terminal's window made at least so many lines high; false if it stays lower, and what's printed will be cut.
@@ -352,7 +352,7 @@ func cmdDevices(args []string) error {
 	}
 	ds := loadDevices()
 	if len(ds) == 0 {
-		fmt.Println("No devices. `hegemon pair` adds one.")
+		fmt.Println("No devices. To add one: " + calledHere() + " pair")
 	}
 	for _, d := range ds {
 		seen := "never"
@@ -378,7 +378,7 @@ func cmdLogin(args []string) error {
 		fmt.Print("Your email: ")
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if mail = strings.TrimSpace(line); mail == "" {
-			return cmp.Or(err, errors.New("no email, not signed in; later: hegemon login"))
+			return cmp.Or(err, errors.New("no email, not signed in; later: " + calledHere() + " login"))
 		}
 	}
 	lang := ""
@@ -403,10 +403,10 @@ func cmdLogin(args []string) error {
 			fmt.Println("✓ This " + computer + " is signed in as " + now.Mail)
 			return nil
 		case now.Waiting == nil || now.Waiting.Check != w.Check:
-			return errors.New("that letter isn't waited for any more; again: hegemon login")
+			return errors.New("that letter isn't waited for any more; again: " + calledHere() + " login")
 		}
 	}
-	return errors.New("the link expired; again: hegemon login")
+	return errors.New("the link expired; again: " + calledHere() + " login")
 }
 
 func cmdLogout() error {

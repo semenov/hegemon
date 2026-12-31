@@ -177,7 +177,7 @@ struct ConnectAgent: View {
             VStack(alignment: .leading, spacing: 9) {
                 Text(Computer.shared.linux ? tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") : tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh"))
                     .font(.ui(15, .semibold)).foregroundStyle(Theme.text)
-                CommandBox(command: engine.signInCommand)
+                CommandBox(command: engine.signInCommand(store))
                 Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."))
                     .font(.ui(13.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
@@ -203,7 +203,7 @@ struct ConnectAgent: View {
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text(tr("By hand, in a terminal there", "Вручную, в терминале на нём")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
-                CommandBox(command: state == .absent ? engine.install.0 : engine.signInCommand)
+                CommandBox(command: state == .absent ? engine.install.0 : engine.signInCommand(store))
             }
             .connectBox()
         }

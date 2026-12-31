@@ -351,7 +351,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		}
 	case "pair":
 		if !checkPairing(h.Key, h.Eph, h.Proof) {
-			m.closeChan(ch, whyPairing, "pairing code expired or already used; run `hegemon pair` for a new one")
+			m.closeChan(ch, whyPairing, "pairing code expired or already used; run `~/.local/bin/hegemon pair` for a new one")
 			return
 		}
 		name := strings.TrimSpace(h.Name)
