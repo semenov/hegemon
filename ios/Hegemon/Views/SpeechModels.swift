@@ -29,6 +29,7 @@ struct SpeechModelRow: View {
         .accessibilityIdentifier("settings.speech")
         .panel(isPresented: $open) { SpeechModelsSheet().environment(store) }
         .onAppear {
+            place.look()
             #if DEBUG
             if UserDefaults.standard.string(forKey: "demoPanel") == "speech" { open = true } // with -demoSettings YES
             #endif

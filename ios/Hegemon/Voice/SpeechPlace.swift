@@ -9,12 +9,12 @@ import UIKit
 final class SpeechPlace {
     static let shared = SpeechPlace()
     enum Place: String { case device, computer }
-    /// What was measured here, not guessed by the model's name.
-    enum Trouble: String { case slow, memory }
 
     /// Chosen by the user; nil: nobody has asked, so this device, for as long as it manages.
     private(set) var chosen: Place?
-    private(set) var trouble: Trouble?
+    /// What was measured here (SpeechFit.swift).
+    private var fit = SpeechFit(.standard, version: VoiceModel.version)
+    var trouble: SpeechFit.Trouble? { fit.trouble }
     var place: Place { model != Self.own ? .computer : chosen ?? .device }
     /// It doesn't manage, and the user hasn't said what to do about it.
     var offers: Bool { trouble != nil && chosen == nil && model == Self.own }
@@ -35,33 +35,25 @@ final class SpeechPlace {
         return said.allSatisfy { $0 == "ru" || $0 == "en" }
     }
 
-    private static let placeKey = "speechPlace", troubleKey = "speechTrouble", tryingKey = "speechTrying", strainKey = "speechStrain", toldKey = "speechTold"
+    private static let placeKey = "speechPlace"
     private static let modelKey = "speechModel", languagesKey = "speechLanguages"
-
-    /// A step of the model is 640 ms of sound. One that takes longer than this leaves too little for the rest of the phone, and warm it gets slower.
-    static let slow = 400.0
-    /// What the app may still take, by iOS's word, before the model: it takes some 120 MB more, and its weights go through memory too.
-    static let room = 350
 
     private init() {
         let d = UserDefaults.standard
         #if !targetEnvironment(macCatalyst)
         chosen = d.string(forKey: Self.placeKey).flatMap(Place.init)
-        trouble = d.string(forKey: Self.troubleKey + "." + VoiceModel.version).flatMap(Trouble.init)
         #endif
         if let m = d.string(forKey: Self.modelKey), m != "none" { model = m; picked = true }
         languages = d.dictionary(forKey: Self.languagesKey) as? [String: [String]] ?? [:]
-        // The app ended in the middle of a dictation and not by the user's hand: they'd have left the screen first.
-        if d.bool(forKey: Self.tryingKey) {
-            d.set(false, forKey: Self.tryingKey)
-            Log.add("speech: the app ended while it was dictating")
-            strained()
+        note { f in
+            let last = f.started()
+            if last.cut { Log.add("speech: the app ended while it was dictating, \(ours: last.pressed ? "short of memory" : "with memory enough")") }
         }
         for n in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
-            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in UserDefaults.standard.set(false, forKey: Self.tryingKey) }
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.trying(false) } }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if d.bool(forKey: Self.tryingKey) { self?.strained() } }
+            MainActor.assumeIsolated { self?.fit.pressed(left: Memory.left, warned: true) }
         }
     }
 
@@ -87,37 +79,24 @@ final class SpeechPlace {
 
     // MARK: What this device manages
 
-    /// Before the download: 483 MB for nothing would be a poor way to find out.
-    func look() {
-        guard trouble == nil, Memory.left < Self.room else { return }
-        found(.memory)
-    }
+    /// Before anything that goes by `trouble`: memory seen short once is looked at again.
+    func look() { note { $0.look(left: Memory.left, here: VoiceModel.shared.ready) } }
 
     /// The model is at work here, or no more.
-    func trying(_ on: Bool) {
+    func trying(_ on: Bool) { note { $0.trying(on && UIApplication.shared.applicationState == .active) } }
+    /// It has heard a piece.
+    func heard() { note { $0.pressed(left: Memory.left) } }
+    func measured(_ ms: Double) { note { $0.measured(ms) } }
+    func finished(_ ms: Double) { note { $0.finished(ms) } }
+
+    /// Every Mac manages.
+    private func note(_ what: (inout SpeechFit) -> Void) {
         #if !targetEnvironment(macCatalyst)
-        UserDefaults.standard.set(on && UIApplication.shared.applicationState == .active, forKey: Self.tryingKey)
-        #endif
-    }
-
-    /// So long a step took, on the graphics chip. Every dictation says it: a phone may get slower with a new iOS, or faster.
-    func measured(_ ms: Double) {
-        if ms > Self.slow { found(.slow) } else if trouble == .slow { found(nil) }
-    }
-
-    /// iOS was short of memory because of it, or ended the app. Once may be another app's doing.
-    private func strained() {
-        let n = UserDefaults.standard.integer(forKey: Self.strainKey) + 1
-        UserDefaults.standard.set(n, forKey: Self.strainKey)
-        if n >= 2 { found(.memory) }
-    }
-
-    private func found(_ t: Trouble?) {
-        #if !targetEnvironment(macCatalyst)
-        guard t != trouble else { return }
-        trouble = t
-        UserDefaults.standard.set(t?.rawValue, forKey: Self.troubleKey + "." + VoiceModel.version)
-        Log.add("speech: this device \(ours: t.map { "doesn't manage: \($0.rawValue)" } ?? "manages"); \(ours: Memory.said)")
+        var f = fit
+        what(&f)
+        guard f.trouble != fit.trouble else { return } // the rest is kept in the defaults: no screen is drawn anew for it
+        fit = f
+        Log.add("speech: this device \(ours: f.trouble.map { "doesn't manage: \($0.rawValue)" } ?? "manages"); \(ours: Memory.said)")
         #endif
     }
 

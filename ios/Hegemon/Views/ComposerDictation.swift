@@ -45,6 +45,7 @@ extension Composer {
                 speechAsk = place.offers && ComputerVoice.shared.can(store) ? .weak : .download
             }
         }
+        place.look()
         if place.offers, ComputerVoice.shared.can(store) { return tap { speechAsk = .weak } }
         dictate()
     }

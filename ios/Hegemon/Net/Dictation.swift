@@ -295,9 +295,10 @@ final class Dictation {
             }
             handed = to
             preparing = false
+            SpeechPlace.shared.heard()
             let said = parts.with(text) // begun at the computer, it may have parts there
             if last {
-                if let ms = await Recognizer.shared.lastPace, !away { SpeechPlace.shared.measured(ms) }
+                if let ms = await Recognizer.shared.lastPace, !away { SpeechPlace.shared.finished(ms) }
                 guard self.run == run else { return }
                 end(said)
                 return
