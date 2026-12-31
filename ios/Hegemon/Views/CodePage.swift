@@ -178,6 +178,8 @@ struct CodeView: UIViewRepresentable {
         context.coordinator.more = more
         (context.coordinator.path, context.coordinator.write) = (path, write)
         context.coordinator.show(sheet)
+        let room = context.environment.boxRoom
+        if v.contentInset.bottom != room { (v.contentInset.bottom, v.verticalScrollIndicatorInsets.bottom) = (room, room) }
     }
 
     final class Holder: NSObject, UITextViewDelegate, NSTextLayoutManagerDelegate {

@@ -244,18 +244,24 @@ struct WritesAbout: ViewModifier {
     let went: String
     @Binding var on: Bool
     let send: (String, Enclosed) async -> String?
+    /// How high the box stands, with the keyboard: what's under it can be scrolled out.
+    @State private var room: CGFloat = 0
     @State private var said = false
     @State private var error: String?
 
     func body(content: Content) -> some View {
         let key = Composer.draftKey(Computers.shared.current.mac?.id, box)
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .environment(\.boxRoom, on ? room : 0)
+            .contentMargins(.bottom, on ? room : 0, for: .scrollContent)
+            // Over the page, not a `safeAreaInset`: with a UITextView under it that took the page 38 pt up beneath the bar once the keyboard was there.
+            .overlay(alignment: .bottom) {
                 if on {
                     Composer(project: project, chatID: chat, busy: false, onSend: { text, images, files, secrets in
                         go(text, Enclosed(images: images, files: files, secrets: secrets), key)
                     }, draftID: box, placeholderText: words, onEmpty: { withAnimation(.snappy) { on = false } })
                         .readable()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -290,4 +296,9 @@ struct PageNote: View {
             .background(Theme.raised, in: Capsule()).overlay(Capsule().strokeBorder(Theme.line))
             .padding(.bottom, 26).transition(.opacity).allowsHitTesting(false)
     }
+}
+
+extension EnvironmentValues {
+    /// What the box over a page of code covers of it (`WritesAbout`).
+    @Entry var boxRoom: CGFloat = 0
 }

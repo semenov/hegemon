@@ -25,6 +25,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A question comes with its context to the inbox; a comment under it is answered and leaves it open; words that decide close it (`docs/inbox.md`) | yes | yes | yes | yes |
 | An answer read aloud (by the app itself, the same for all; tried without an agent) | yes | yes | yes | yes |
 | Answered from a notification, the work on the lock screen (`docs/lock-screen.md`): the server's own, over the same questions and tasks | stand-in | stand-in | stand-in | stand-in |
+| A reply to a selected place, words about lines of a file (`docs/chat-ui.md`, Replying to a place): plain text with `> `, the same for all | stand-in | stand-in | stand-in | stand-in |
 | Stop, and on from there | yes | yes | yes | yes |
 | A message taken back before it's read (`docs/engines.md`, Queued messages) | yes | **no**, only while the app compacts | yes | **no**, only while the app compacts |
 | A message during the answer | yes | yes | yes | yes |

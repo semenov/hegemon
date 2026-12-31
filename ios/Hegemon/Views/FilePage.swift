@@ -36,8 +36,8 @@ struct FilePage: View {
             about
             Rectangle().fill(Theme.line).frame(height: 1)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .modifier(writes)
         }
+        .modifier(writes)
         .pageGround()
         .overlay(alignment: .bottom) {
             if fresh {
