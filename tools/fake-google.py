@@ -29,8 +29,10 @@ def deliver(m):
         cmd += ["-f", "0x10000000"]  # as a message of high priority comes: in the foreground's queue
     for k, v in extras.items():
         cmd += ["--es", k, v]
-    # Only Google's services may send this; root may too.
-    r = subprocess.run([adb, "-s", serial, "shell", "su 0 " + shlex.join(cmd)], capture_output=True, text=True, timeout=30)
+    # Only Google's services may send this; root may too. For one of high priority they let the app start its service from the background for a while. Without
+    # that Firebase's code gets it another way, but leaves it in its queue, and the next one, when a start works, waits behind it unseen.
+    let = f"cmd deviceidle tempwhitelist -d 10000 {app} >/dev/null; " if high == "high" else ""
+    r = subprocess.run([adb, "-s", serial, "shell", let + "su 0 " + shlex.join(cmd)], capture_output=True, text=True, timeout=30)
     return "delivered" if "Broadcast completed" in r.stdout else "NOT delivered: " + (r.stdout + r.stderr).strip()[-300:]
 
 
