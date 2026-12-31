@@ -14,7 +14,7 @@ said=$(git push -q --force origin ${sha}:refs/heads/$branch 2>&1) || { echo $sai
 trap 'git push -q --delete origin $branch 2>/dev/null' EXIT
 trap '[[ -n $id ]] && gh run cancel $id -R $repo >/dev/null 2>&1; exit 130' INT TERM HUP
 for i in {1..30}; do
-  id=${$(runs)%% *}; [[ -n $id && $id != ${was%% *} ]] && break; id=
+  id=$(runs); id=${id%% *}; [[ -n $id && $id != ${was%% *} ]] && break; id=
   sleep 3
 done
 [[ -n $id ]] || { echo "GitHub started nothing for $branch: tools/test.sh -race here instead"; exit 1; }
