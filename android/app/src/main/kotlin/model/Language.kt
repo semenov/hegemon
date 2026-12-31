@@ -35,7 +35,11 @@ object Language {
 
     private val own = Build.VERSION.SDK_INT >= 33
 
-    fun start(context: Context) = look(context)
+    /** Where the words lie comes first: which languages there are is found out by the files, once. */
+    fun start(context: Context) {
+        Wordbook.source = { name -> runCatching { context.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull() }
+        look(context)
+    }
 
     /** Reads anew what's chosen, and the system's languages. */
     fun look(context: Context) {

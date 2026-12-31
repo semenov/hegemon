@@ -42,7 +42,6 @@ class HegemonApp : Application() {
         super.onCreate()
         Language.start(this)
         Times.is24 = { DateFormat.is24HourFormat(this) }
-        Wordbook.source = { name -> runCatching { assets.open(name).bufferedReader().use { it.readText() } }.getOrNull() }
         // In a release too, once asked for over the cable: adb shell setprop log.tag.hegemon DEBUG; nothing private is in it
         if (BuildConfig.DEBUG || android.util.Log.isLoggable("hegemon", android.util.Log.DEBUG)) Log.also = { android.util.Log.i("hegemon", it) }
         val network = getSystemService(ConnectivityManager::class.java)
