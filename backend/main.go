@@ -98,6 +98,10 @@ func main() {
 		err = cmdUse(os.Args[2:])
 	case "make":
 		err = cmdMake(os.Args[2:])
+	case "heavy":
+		err = cmdHeavy(os.Args[2:])
+	case "load":
+		err = cmdLoad(os.Args[2:])
 	case "outside":
 		err = cmdOutside(os.Args[2:])
 	case "beyond": // outside.go; the server starts it
@@ -165,6 +169,8 @@ func main() {
   hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
                      echo "The backup failed" | hegemon send shop --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
+  hegemon heavy      [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once the computer has room for it
+  hegemon load       free memory, disk and processors, and what heavy things run
   hegemon make       -- <command>: in a task, runs it and notes what it makes outside the project, for the app to clean up
   hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
   hegemon push-test  send a test notification to the paired phones`)

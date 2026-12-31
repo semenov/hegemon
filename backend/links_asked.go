@@ -407,9 +407,11 @@ func (l Link) noteEnds(from taskAt, to []taskAt) {
 
 // stands is why a task that's to go on, or was asked for, doesn't start yet: hold (the list is), alone (it goes alone, and
 // waits for the others to end), one (the one under way goes alone), folder and merging (finished, to be merged after the one in
-// the project's folder itself, or the one that merges now), place (all are taken), "" when it's only its turn. Caller holds c.mu.
+// the project's folder itself, or the one that merges now), place (all are taken), busy (not begun yet: the computer is overloaded, load.go), "" when it's only its turn. Caller holds c.mu.
 func (c *Chat) stands(t Todo) string {
 	switch {
+	case c.tooBusy != "" && t.ID == c.tooBusy && !t.Running && t.Skipped == "":
+		return "busy"
 	case t.Running || t.Skipped != "" || t.Waits != "" || t.Parked && !t.asked() || !t.asked() && !(t.Auto && t.begun()):
 		return ""
 	case c.auto().Paused && !t.asked():

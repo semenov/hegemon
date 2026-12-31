@@ -5,11 +5,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -38,6 +36,9 @@ func cmdUse(args []string) error {
 		if !nameRe.MatchString(n) {
 			return fmt.Errorf("%q can't be a name: letters, digits, '.', '_' and '-'", n)
 		}
+		if n == roomName {
+			return fmt.Errorf("%s is the line for room on the computer: hegemon heavy -- <command>", n)
+		}
 		f, err := os.OpenFile(filepath.Join(locksDir(), n), os.O_RDWR|os.O_CREATE, 0o600)
 		if err != nil {
 			return err
@@ -65,13 +66,7 @@ func cmdUse(args []string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	sig := make(chan os.Signal, 4)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	go func() {
-		for s := range sig {
-			cmd.Process.Signal(s)
-		}
-	}()
+	passSignals(cmd)
 	err = cmd.Wait()
 	var ended *exec.ExitError
 	if errors.As(err, &ended) {

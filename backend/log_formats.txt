@@ -186,6 +186,7 @@ link %s (%s): %s is %q
 link %s: the chat it came from didn't take the news: %v
 link: the news didn't go to task %s: %v
 links: %s: %v
+load: the computer is overloaded, a task of %s waits, ten minutes at most
 loaded %d chats
 local socket: %v
 local socket: no link given: %v

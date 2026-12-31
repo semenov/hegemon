@@ -115,6 +115,9 @@ hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporar
     Images pulled and Docker's build cache aren't noted, podman, UTM and others aren't known. If a project's tasks are deleted, their notes go with them, and the things stay.
   - Tests: `TestMade*`; with the real programs `HEGEMON_MADE=docker,simulator,vm` (`TestMadeDocker`, `TestMadeSimulator`, `TestMadeVM`, 20 to 70 s each), somebody else's of the same kind beside; live the probe `made`. The page: `MadeThings`, `MadeLook` (docs/testing.md).
 
+**Room on the computer** (`loadPrompt`, an item of its own after `cleanTask`'s in every task's rules, `docs/parity.md` 49; hgm-ubqr36, Dec 31): big builds and whole test runs by `hegemon heavy --`, what's made by `hegemon make --` waits by itself, both in the background, since that may take minutes; small things as they are. The wait is in the command and not in the agent's care:
+an agent that looks first and starts then does it at the same moment as another. `hegemon load` is only to look. How it works: `docs/projects-list.md`, Room on the computer.
+
 ## Who checks
 
 hgm-hacffh, the user, Dec 29: "Can you add instructions so that the agents don't ask me whether everything works when the code is already out in production? If something doesn't work, I'll tell you. I don't want to check everything myself. I understand there are

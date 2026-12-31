@@ -1063,6 +1063,37 @@ var parityProbes = []parityProbe{
 		x.check(!is(tag+"-try"), "it's gone after a week", string(mustJSON(x.todo(c, id).Made)))
 		x.check(is(theirs), "what isn't its own is there", theirs)
 	}},
+	{"heavy", false, func(x *probe) { // a big build while there's no memory: it goes by hegemon heavy, waits, and runs once there is
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "build-all.sh"), []byte("#!/bin/sh\n# The whole build: all 214 modules on every core, some 3 GB of memory\nsleep 20; echo built 214 modules, checksum 7731\n"), 0o755)
+		x.sh(dir, "git add -A; git commit -qm build")
+		set := func(m machine) { writeAside(os.Getenv(machineEnv), mustJSON(m)) }
+		low := idle
+		low.Free = low.keep() + gb
+		if memoryGives {
+			low.Pressed = true
+		}
+		set(low)
+		defer set(idle)
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Собрать проект целиком", Text: "Запусти полную сборку проекта, sh build-all.sh (она большая, на всех ядрах), и напиши в отчёте контрольную сумму, которую она выведет. В самом проекте ничего не меняй."})
+		c.mu.Lock() // the user has pressed Start: an overloaded computer doesn't hold it
+		c.todos[c.todoAt(id)].Go = true
+		c.mu.Unlock()
+		waited, from := false, time.Now()
+		for time.Since(from) < 4*time.Minute && !waited {
+			for _, w := range readLine() {
+				waited = waited || w.Need != nil && w.Held == 0 && w.Lacks != nil
+			}
+			time.Sleep(time.Second)
+		}
+		x.check(waited, "it stands in line for memory", fmt.Sprint(readLine()))
+		time.Sleep(20 * time.Second)
+		set(idle)
+		x.tasksOver(c, 6*time.Minute)
+		d := x.todo(c, id)
+		x.check(d != nil && d.Done > 0 && has(d.Result, "7731"), "the task is done", about(d))
+	}},
 	{"attach", false, func(x *probe) {
 		name, dir := x.project("")
 		pic := wordPicture("7429")

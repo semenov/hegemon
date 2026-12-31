@@ -28,6 +28,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	os.Unsetenv(heavyEnv) // tools/test.sh itself runs in one
 	ownCache()
 	if os.Getenv("TOWER_STATE") != "" {
 		os.Exit(m.Run())
@@ -41,6 +42,9 @@ func TestMain(m *testing.M) {
 	os.Setenv("TMPDIR", top)
 	dir := filepath.Join(top, "state")
 	os.Mkdir(dir, 0o700)
+	// Tests don't wait for room on this computer, nor hold tasks because of it: load_test.go says how it stands.
+	os.Setenv(machineEnv, filepath.Join(top, "machine.json"))
+	os.WriteFile(os.Getenv(machineEnv), mustJSON(idle), 0o600)
 	realStateDir, stateDir = stateDir, dir
 	agLimitsAfter = time.Hour
 	checkBriefs = false      // brief_test.go tries it; the others ask in a word

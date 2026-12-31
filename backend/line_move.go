@@ -84,13 +84,14 @@ func thingsIn(all []inLine) (names []string) {
 	return names
 }
 
-func sorted(all []inLine, name string) (holds *inLine, waits []inLine) {
+// Room on the computer (load.go) several have at once.
+func sorted(all []inLine, name string) (holds, waits []inLine) {
 	for _, x := range all {
 		if !slices.Contains(x.Names, name) {
 			continue
 		}
 		if x.Held > 0 {
-			holds = &x
+			holds = append(holds, x)
 		} else {
 			waits = append(waits, x)
 		}
@@ -125,19 +126,27 @@ func lineText(project, only string) string {
 	for _, name := range thingsIn(all) {
 		holds, waits := sorted(all, name)
 		mine := func(x inLine) bool { return x.project == project }
-		if only != "" && !strings.EqualFold(only, name) || only == "" && project != "" && !slices.ContainsFunc(waits, mine) && (holds == nil || !mine(*holds)) {
+		if only != "" && !strings.EqualFold(only, name) || only == "" && project != "" && !slices.ContainsFunc(waits, mine) && !slices.ContainsFunc(holds, mine) {
 			continue
 		}
-		b.WriteString(name + "\n")
-		if holds != nil {
-			fmt.Fprintf(&b, "  held for %s by %s, %s: %s\n", since(holds.Held), holds.ID, holds.whose(), oneLine(holds.Cmd))
-		} else if old := oldHolder(name); old != "" {
+		b.WriteString(name)
+		if name == roomName {
+			b.WriteString(": room for what's heavy (hegemon load)")
+		}
+		b.WriteString("\n")
+		for _, h := range holds {
+			fmt.Fprintf(&b, "  held for %s by %s, %s: %s\n", since(h.Held), h.ID, h.whose(), oneLine(h.Cmd))
+		}
+		if old := oldHolder(name); len(holds) == 0 && old != "" {
 			fmt.Fprintf(&b, "  held by %s\n", old)
 		}
 		for i, x := range waits {
 			fmt.Fprintf(&b, "  %d. %s, %s: %s, waits for %s", i+1, x.ID, x.whose(), oneLine(x.Cmd), since(x.At/1e6))
 			if len(x.Names) > 1 {
 				b.WriteString(", for " + strings.Join(x.Names, " and ") + " together")
+			}
+			if x.Lacks != nil && x.Lacks.What != "turn" {
+				b.WriteString(", " + x.Lacks.String())
 			}
 			if x.stale {
 				b.WriteString(", its process is stopped: the others go past it")
@@ -334,6 +343,9 @@ func (c *Chat) tellLine() bool {
 type LineView struct {
 	Name string    `json:"name"`
 	Rows []LineRow `json:"rows"` // who has it, then who waits, in their order
+	// Room on the computer itself, for something heavy, and what there isn't enough of (load.go).
+	Room  bool   `json:"room,omitempty"`
+	Lacks *lacks `json:"lacks,omitempty"`
 }
 
 type LineRow struct {
@@ -368,13 +380,9 @@ func viewsOf(all []inLine) map[string][]LineView {
 		if len(waits) == 0 {
 			continue
 		}
-		var rows []inLine
-		if holds != nil {
-			rows = append(rows, *holds)
-		}
-		rows = append(rows, waits...)
+		rows := append(slices.Clone(holds), waits...)
 		old := ""
-		if holds == nil {
+		if len(holds) == 0 {
 			old = oldHolder(name)
 		}
 		for i, x := range rows {
@@ -382,6 +390,16 @@ func viewsOf(all []inLine) map[string][]LineView {
 				continue
 			}
 			v := LineView{Name: name}
+			if name == roomName {
+				i := slices.IndexFunc(waits, func(o inLine) bool { return o.task == x.task })
+				if i < 0 { // it has its room, and needn't know who hasn't
+					continue
+				}
+				v.Room = true
+				if l := waits[i].Lacks; l != nil && l.What != "turn" {
+					v.Lacks = l
+				}
+			}
 			if old != "" {
 				v.Rows = append(v.Rows, LineRow{ID: "old", Holds: true, Cmd: clip(old, 160)})
 			}

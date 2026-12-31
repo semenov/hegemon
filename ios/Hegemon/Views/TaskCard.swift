@@ -379,6 +379,7 @@ extension Todo {
         case "alone": tr("goes alone, once the others are done", "идёт одна, когда закончатся другие")
         case "one": tr("after the one that goes alone", "после той, что идёт одна")
         case "hold": tr("the tasks are on hold", "задачи на паузе")
+        case "busy": tr("the computer is overloaded", "компьютер перегружен")
         default: nil
         }
     }
@@ -390,6 +391,7 @@ extension Todo {
         case "alone": tr("It goes alone: it goes on by itself as soon as the tasks being done now end.", "Она идёт одна: продолжится сама, как только закончатся те, что сейчас в работе.")
         case "one": tr("It goes on by itself after the task that is being done now and goes alone.", "Продолжится сама после задачи, которая сейчас в работе и идёт одна.")
         case "hold": tr("The project's tasks are on hold. It goes on once you let them go.", "Задачи проекта на паузе. Продолжится, когда вы их отпустите.")
+        case "busy": tr("The computer is overloaded. The task starts by itself once that's over, in ten minutes at most.", "Компьютер перегружен. Задача начнётся сама, когда станет свободнее, но не позже чем через десять минут.")
         default: tr("It goes on by itself, next in turn.", "Продолжится сама, следующей в очереди.")
         }
     }

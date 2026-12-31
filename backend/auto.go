@@ -564,6 +564,7 @@ func (c *Chat) startNext() bool {
 	c.mu.Unlock()
 	if some {
 		c.lookOneByOne()
+		lookAtLoad(time.Now())
 	}
 	hold := holdTasks() // the server is about to go over to a new version; not for what the user asked for
 	c.mu.Lock()
@@ -575,13 +576,16 @@ func (c *Chat) startNext() bool {
 		c.mu.Unlock()
 		return true
 	}
-	id, held := "", (*Hold)(nil)
+	id, held, busy := "", (*Hold)(nil), ""
 	for _, aside := range []bool{true, false} {
 		if id = c.startable(aside); id != "" && hold != nil && !c.pressing(c.todos[c.todoAt(id)]) {
 			id, held = "", hold
 		}
+		if t := c.todoAt(id); id != "" && !c.todos[t].begun() && !c.pressing(c.todos[t]) && tooBusy(id, time.Now()) { // load.go
+			id, busy = "", id
+		}
 		if id != "" {
-			held = nil
+			held, busy = nil, ""
 			break
 		}
 	}
@@ -590,6 +594,13 @@ func (c *Chat) startNext() bool {
 			log.Printf("update: the tasks of %s wait for the restart until %s at most", c.name(), time.UnixMilli(held.Until).Format("15:04:05"))
 		}
 		c.setAuto(func(a *Auto) { a.Hold = held })
+	}
+	if busy != c.tooBusy {
+		if busy != "" {
+			log.Printf("load: the computer is overloaded, a task of %s waits, ten minutes at most", c.name())
+		}
+		c.tooBusy = busy
+		c.emitTodos()
 	}
 	if id == "" { // else it's asked again right after
 		if few := c.few(); !few.same(c.auto().Few) {

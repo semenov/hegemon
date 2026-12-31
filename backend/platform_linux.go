@@ -811,3 +811,73 @@ func folderBorn(dir string) int64 {
 	sec, _ := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
 	return max(sec, 0) * 1000
 }
+
+// ---- how busy it is (load.go) ----
+
+// memoryGives: MemAvailable has it all already.
+const memoryGives = false
+
+func memoryNow() (total, free int64, pressed bool, err error) { return memoryAt("/") }
+
+// memoryAt: the computer's memory, or less if this process may only have so much: in a container, or by its service's limit.
+func memoryAt(root string) (total, free int64, pressed bool, err error) {
+	in := func(path string) string { return textOf(filepath.Join(root, path)) }
+	for l := range strings.Lines(in("proc/meminfo")) {
+		if w := strings.Fields(l); len(w) >= 2 {
+			n, _ := strconv.ParseInt(w[1], 10, 64)
+			switch w[0] {
+			case "MemTotal:":
+				total = n << 10
+			case "MemAvailable:":
+				free = n << 10
+			}
+		}
+	}
+	if total == 0 {
+		return 0, 0, false, errors.New("the memory can't be told")
+	}
+	whole := total
+	for l := range strings.Lines(in("proc/self/cgroup")) {
+		w := strings.SplitN(strings.TrimSpace(l), ":", 3)
+		if len(w) != 3 {
+			continue
+		}
+		dir, most, now, files := "sys/fs/cgroup", "memory.max", "memory.current", "inactive_file "
+		if slices.Contains(strings.Split(w[1], ","), "memory") {
+			dir, most, now, files = "sys/fs/cgroup/memory", "memory.limit_in_bytes", "memory.usage_in_bytes", "total_inactive_file "
+		} else if w[1] != "" {
+			continue
+		}
+		for at := filepath.Clean("/" + w[2]); ; at = filepath.Dir(at) { // each one above may have a limit too
+			limit, err := strconv.ParseInt(strings.TrimSpace(in(filepath.Join(dir, at, most))), 10, 64) // "max" for none
+			if err == nil && limit > 0 && limit <= whole {
+				used, _ := strconv.ParseInt(strings.TrimSpace(in(filepath.Join(dir, at, now))), 10, 64)
+				for l := range strings.Lines(in(filepath.Join(dir, at, "memory.stat"))) {
+					if n, ok := strings.CutPrefix(l, files); ok { // files kept in memory, given back when needed
+						back, _ := strconv.ParseInt(strings.TrimSpace(n), 10, 64)
+						used -= back
+					}
+				}
+				total, free = min(total, limit), max(min(free, limit-used), 0)
+			}
+			if at == "/" {
+				break
+			}
+		}
+	}
+	for l := range strings.Lines(in("proc/pressure/memory")) { // the share of the time in which everything stood waiting for memory
+		if w := strings.Fields(l); len(w) > 1 && w[0] == "full" {
+			share, _ := strconv.ParseFloat(strings.TrimPrefix(w[1], "avg10="), 64)
+			pressed = share > 10
+		}
+	}
+	return total, free, pressed, nil
+}
+
+func loadNow() (float64, error) {
+	w := strings.Fields(textOf("/proc/loadavg"))
+	if len(w) == 0 {
+		return 0, errors.New("the load can't be told")
+	}
+	return strconv.ParseFloat(w[0], 64)
+}

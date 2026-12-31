@@ -1,6 +1,10 @@
 #!/bin/zsh
 # The backend's tests in 6 processes at once (each test has a state folder of its own): about 25 s instead
 # of a minute and more. tools/test.sh [-race]; if some fail, the output of each part stays in the folder it names.
+# In an agent's session it waits until the computer has room for it (backend/load.go).
+if [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; then
+  exec hegemon heavy --memory 3G --disk 2G -- "${0:A}" "$@"
+fi
 cd "${0:A:h}/../backend" || exit 1
 out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-parts.XXXXXX") || exit 1
 bad=1

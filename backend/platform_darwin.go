@@ -455,3 +455,63 @@ func folderBorn(dir string) int64 {
 	}
 	return time.Unix(st.Birthtimespec.Unix()).UnixMilli()
 }
+
+// ---- how busy it is (load.go) ----
+
+// memoryGives: macOS makes room by itself, packing what lies unused, and complains when it can't.
+const memoryGives = true
+
+// memoryNow counts as Activity Monitor does: used is what programs have (but for what they've marked as not needed), what the system holds
+// fast, and what's packed. The rest, files kept in memory say, is given back at once.
+func memoryNow() (total, free int64, pressed bool, err error) {
+	sizes, err := shortly("/usr/sbin/sysctl", "-n", "hw.memsize", "kern.memorystatus_vm_pressure_level")
+	if err != nil {
+		return 0, 0, false, err
+	}
+	pages, err := shortly("/usr/bin/vm_stat")
+	if err != nil {
+		return 0, 0, false, err
+	}
+	return readMemory(sizes, pages)
+}
+
+var pageSizeRe = regexp.MustCompile(`page size of (\d+) bytes`)
+
+func readMemory(sizes, pages string) (total, free int64, pressed bool, err error) {
+	w := strings.Fields(sizes)
+	size := pageSizeRe.FindStringSubmatch(pages)
+	if len(w) != 2 || size == nil {
+		return 0, 0, false, errors.New("the memory can't be told")
+	}
+	total, _ = strconv.ParseInt(w[0], 10, 64)
+	page, _ := strconv.ParseInt(size[1], 10, 64)
+	count := map[string]int64{}
+	for l := range strings.Lines(pages) {
+		if name, n, ok := strings.Cut(l, ":"); ok {
+			count[name], _ = strconv.ParseInt(strings.Trim(n, " .\n"), 10, 64)
+		}
+	}
+	used := count["Anonymous pages"] - count["Pages purgeable"] + count["Pages wired down"] + count["Pages occupied by compressor"]
+	if used <= 0 {
+		return 0, 0, false, errors.New("the memory can't be told")
+	}
+	return total, max(total-used*page, 0), w[1] == "2" || w[1] == "4", nil
+}
+
+func loadNow() (float64, error) {
+	s, err := shortly("/usr/sbin/sysctl", "-n", "vm.loadavg") // { 3.21 2.80 2.61 }
+	w := strings.Fields(s)
+	if err != nil || len(w) < 2 {
+		return 0, errors.New("the load can't be told")
+	}
+	return strconv.ParseFloat(strings.ReplaceAll(w[1], ",", "."), 64)
+}
+
+func shortly(name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = []string{"LC_ALL=C"}
+	out, err := cmd.Output()
+	return string(out), err
+}

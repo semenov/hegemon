@@ -53,6 +53,8 @@ type ticket struct {
 	Within string   `json:"within,omitempty"` // it was started by a command that holds something itself
 	Dir    string   `json:"dir"`
 	Cmd    string   `json:"cmd"`
+	Need   *need    `json:"need,omitempty"`  // for room on the computer (load.go): how much
+	Lacks  *lacks   `json:"lacks,omitempty"` // and what there isn't enough of yet
 
 	stale bool
 	move  lineMove
@@ -198,8 +200,9 @@ func (t ticket) who() string { return fmt.Sprintf("%s (%s: %s)", t.ID, t.Dir, cl
 // ownTicket is this process's.
 type ownTicket struct {
 	ticket
-	file *os.File
-	beat time.Time
+	file  *os.File
+	beat  time.Time
+	stays bool // grant.Stays
 }
 
 func enterLine(t ticket) (*ownTicket, error) {
@@ -260,6 +263,7 @@ func (t *ownTicket) alive() bool {
 	if err := os.Chtimes(filepath.Join(lineDir(), t.ID), now, now); errors.Is(err, os.ErrNotExist) { // somebody has cleaned up there
 		if again, err := enterLine(t.ticket); err == nil {
 			t.file.Close()
+			again.stays = t.stays
 			*t = *again
 		}
 	}

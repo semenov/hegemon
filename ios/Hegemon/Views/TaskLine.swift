@@ -5,7 +5,34 @@ struct ThingLine: Codable, Equatable, Sendable, Identifiable {
     var name: String
     /// Who has it, then who waits, in their order.
     var rows: [Row]
+    /// It's room on the computer itself, for something heavy (backend/load.go), and what there isn't enough of.
+    var room: Bool?
+    var lacks: Lacks?
     var id: String { name }
+
+    struct Lacks: Codable, Equatable, Sendable {
+        /// memory, disk, cpu
+        var what: String
+        var need: Double?
+        /// In bytes; for the processors how loaded they are, in percent.
+        var free: Double?
+
+        var words: String {
+            switch what {
+            case "memory": tr("Waits for memory: needs \(Self.size(need)), \(Self.size(free)) free", "Ждёт памяти: нужно \(Self.size(need)), свободно \(Self.size(free))")
+            case "disk": tr("Waits for disk space: needs \(Self.size(need)), \(Self.size(free)) free", "Ждёт места на диске: нужно \(Self.size(need)), свободно \(Self.size(free))")
+            case "cpu": tr("Waits: the processors are overloaded", "Ждёт: процессор перегружен")
+            default: ThingLine.forRoom
+            }
+        }
+        static func size(_ n: Double?) -> String {
+            let gb = (n ?? 0) / 1_073_741_824
+            let s = gb >= 10 || gb == gb.rounded() ? String(Int(gb.rounded())) : String(format: "%.1f", locale: Locale(identifier: tr("en_US", "ru_RU")), gb)
+            return s + tr(" GB", " ГБ")
+        }
+    }
+
+    static var forRoom: String { tr("Waits for room on the computer", "Ждёт, пока на компьютере освободится место") }
 
     struct Row: Codable, Equatable, Sendable, Identifiable {
         var id: String
@@ -48,7 +75,7 @@ struct LineNote: View {
         if let l = task.waitsInLine ?? task.things?.first {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "list.number").font(.ui(11, .semibold)).frame(width: 14).foregroundStyle(l.place == nil ? Theme.accent : Theme.muted)
+                    Image(systemName: l.room == true ? "memorychip" : "list.number").font(.ui(11, .semibold)).frame(width: 14).foregroundStyle(l.place == nil ? Theme.accent : Theme.muted)
                     Text(words(l)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 if l.place != nil, let m = l.waiting.first(where: { $0.me == true })?.moved {
@@ -62,6 +89,7 @@ struct LineNote: View {
     }
 
     private func words(_ l: ThingLine) -> String {
+        if l.room == true { return l.lacks?.words ?? ThingLine.forRoom }
         guard let place = l.place else {
             return tr("Uses \(l.name), \(l.waiting.count) waiting", "Занимает \(l.name), в очереди: \(l.waiting.count)")
         }
@@ -78,8 +106,9 @@ struct ThingLines: View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(lines) { l in
                 VStack(alignment: .leading, spacing: 11) {
-                    Text(tr("In line for \(l.name)", "Очередь на \(l.name)")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-                    if let h = l.holder { row(h, nil) }
+                    Text(l.room == true ? l.lacks?.words ?? ThingLine.forRoom : tr("In line for \(l.name)", "Очередь на \(l.name)")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(l.rows.filter { $0.holds == true }) { row($0, nil) }
                     ForEach(Array(l.waiting.enumerated()), id: \.element.id) { i, r in row(r, i + 1) }
                 }
                 .accessibilityElement(children: .contain)

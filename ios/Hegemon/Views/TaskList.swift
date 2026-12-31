@@ -869,7 +869,7 @@ private struct TaskDetails: View {
             LinkedText(t.mergeLine, size: 15).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task.toMerge")
-        } else if t.answered || t.go == true || t.goesOn {
+        } else if t.answered || t.go == true || t.goesOn || t.stands == "busy" {
             Text(t.standsLine).font(.ui(15)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !apart, let on = t.auto {

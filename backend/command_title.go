@@ -701,10 +701,12 @@ func (n *namer) hegemon(args []string) *step {
 			return one(21, "List the projects")
 		case "models":
 			return one(21, "Look at the models")
+		case "load":
+			return one(21, "Look how busy the computer is")
 		}
 	}
-	if len(args) > 2 && (args[0] == "outside" || args[0] == "make") && args[1] == "--" { // what it runs
-		return n.name(shellCommand{words: args[2:]})
+	if i := slices.Index(args, "--"); i > 0 && i+1 < len(args) && slices.Contains([]string{"outside", "make", "heavy"}, args[0]) { // what it runs
+		return n.name(shellCommand{words: args[i+1:]})
 	}
 	if len(args) > 1 && args[0] == "secret" {
 		return one(60, "Use a secret")

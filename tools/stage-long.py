@@ -1,6 +1,6 @@
 """Tasks that wait for a long command of theirs (LongRuns, docs/testing.md): one with a copy of its own, the next at work meanwhile, and one in a
 project without git, where the others wait too. The commands really run.
-Usage: stage-long.py <scratch dir with bin/hegemon>, its server stopped."""
+Usage: stage-long.py <scratch dir with bin/hegemon> [room], its server stopped; room: for stage-line.py's, where the next task isn't begun."""
 import json, os, subprocess, sys, time
 S = os.path.abspath(sys.argv[1]); now = int(time.time() * 1000); m = 60000
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
@@ -30,14 +30,18 @@ def run(link, chat, proj, key, title, then, what, steps, copy, minutes):
     json.dump(dict(id=link, kind='run', created=now - minutes * m, **{'from': dict(chat=chat, project=proj, name=proj, task='T-' + key, key='hgm-' + key, title=title)}, to={}, text=title,
                    run=dict(no=1, title=title, then=then, cmd='make test-all', dir=f'{S}/projects/{proj}', folder=folder, copy=copy)), open(f'{S}/state/links/{link}.json', 'w'), ensure_ascii=False)
 
+if sys.argv[2:] == ['room']: # overloaded, so a new task waits, ten minutes at most; 7 GB can still be used
+    G = 1 << 30
+    json.dump(dict(Memory=36 * G, Free=9 * G, Disk=900 * G, DiskFree=300 * G, Load=70, Cores=14), open(f'{S}/machine.json', 'w'))
+
 began = [dict(at=now - 90 * m, kind='added', text=''), dict(at=now - 80 * m, kind='started', text=''), dict(at=now - 70 * m, kind='step', text='Набор вопросов готов, 200 штук')]
 c = project('a1', 'speech', dict(at_once=1))
 task('aa11aa', 'speech', 0, 'Сравнить три модели речи', parked=True, sent=True, holds=1, runs=[dict(started=now - 80 * m, ended=now - 65 * m, how='waiting', repos=[dict(path='.', copy=1, branch='main')])],
      events=began + [dict(at=now - 66 * m, kind='runs', text='Прогон моделей на 200 вопросах')])
-task('aa22aa', 'speech', 1, 'Поправить отступы в отчёте', go=True)
+task('aa22aa', 'speech', 1, 'Поправить отступы в отчёте', go=sys.argv[2:] != ['room'])
 # The sections: begun and stopped, begun and in line, and two not begun, to be put in another order.
 task('aa33aa', 'speech', 2, 'Записать пример для новой модели', sent=True, auto=False)
-task('aa44aa', 'speech', 3, 'Описать, как запускать проверку', sent=True)
+task('aa44aa', 'speech', 3, 'Описать, как запускать проверку', sent=sys.argv[2:] != ['room'])
 task('aa55aa', 'speech', 4, 'Добавить график точности')
 task('aa66aa', 'speech', 5, 'Проверить модель на шумных записях')
 run('lnaaaaaaaa', c, 'speech', 'aa11aa', 'Прогон моделей на 200 вопросах', 'Сравнить точность трёх моделей и записать таблицу в `results.md`', 'верных 81%', 36, 1, 66)

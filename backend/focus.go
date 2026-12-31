@@ -246,6 +246,9 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "models" {
 		return modelsText(r.Key)
 	}
+	if r.Cmd == "load" { // load.go
+		return madeNowText(), nil
+	}
 	if r.Cmd == "hello" { // is it up (setup.go)
 		return versionText(), nil
 	}

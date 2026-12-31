@@ -1,18 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -21,7 +20,7 @@ import (
 // what the command itself names, by its arguments or its output, counts as made by it. Another task may be making the same kind of thing
 // at that moment; what isn't sure is only told, for the agent to say.
 
-const makeUsage = `usage: hegemon make -- <command>: runs it, and notes for this task what it makes: a container, an image, a volume, a network, a simulator, a virtual machine, or itself, if it goes on running`
+const makeUsage = `usage: hegemon make [--memory 4G] [--disk 10G] -- <command>: runs it once the computer has room for it, and notes for this task what it makes: a container, an image, a volume, a network, a simulator, a virtual machine, or itself, if it goes on running`
 
 // makeStays: a command that still runs after this is noted itself.
 var makeStays = 5 * time.Second
@@ -42,14 +41,19 @@ func (t *tail) Write(p []byte) (int, error) {
 }
 
 func cmdMake(args []string) error {
-	if len(args) < 2 || args[0] != "--" {
-		return errors.New(makeUsage)
+	said, argv, err := roomFlags(args, need{})
+	if err != nil {
+		return fmt.Errorf("%v\n%s", err, makeUsage)
 	}
-	argv := args[1:]
-	if len(argv) == 1 && strings.ContainsAny(argv[0], " \t\n;|&<>$") { // a whole line in quotes
-		argv = []string{"/bin/sh", "-c", argv[0]}
+	argv = wholeLine(argv)
+	say := sayErr
+	wants := needOf(argv)
+	wants.Memory, wants.Disk = cmp.Or(said.Memory, wants.Memory), cmp.Or(said.Disk, wants.Disk)
+	leave, err := enterRoom(wants, true, argv, say)
+	if err != nil {
+		return err
 	}
-	say := func(format string, a ...any) { fmt.Fprintf(os.Stderr, "hegemon: "+format+"\n", a...) }
+	defer leave()
 	noted := os.Getenv("HEGEMON_CHAT") != "" && os.Getenv("HEGEMON_TMP") != "" // a task's session
 	var tools []string
 	host := ""
@@ -73,16 +77,9 @@ func cmdMake(args []string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	sig := make(chan os.Signal, 4)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	go func() {
-		for s := range sig {
-			cmd.Process.Signal(s)
-		}
-	}()
+	passSignals(cmd)
 	ended := make(chan error, 1)
 	go func() { ended <- cmd.Wait() }()
-	var err error
 	if noted && through && len(tools) == len(madeTools) { // docker, multipass and the like take long for other reasons
 		select {
 		case err = <-ended:
@@ -117,6 +114,7 @@ func cmdMake(args []string) error {
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
+		leave()
 		os.Exit(max(exit.ExitCode(), 1))
 	}
 	return err

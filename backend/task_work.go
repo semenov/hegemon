@@ -839,6 +839,7 @@ const taskUsage = `usage, the text on standard input:
     hegemon task notify: something important that they have to know and needn't answer
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
+    hegemon heavy [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once there's room for it; hegemon load: what's free;
     hegemon make -- <command>: what it makes outside the project is noted for the task; hegemon task made [<kind> <ID>];
     hegemon task keep <ID> "<why>"; hegemon task gone "<what was elsewhere>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;

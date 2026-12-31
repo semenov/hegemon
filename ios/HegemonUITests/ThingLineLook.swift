@@ -24,4 +24,23 @@ final class ThingLineLook: XCTestCase {
         sleep(1)
         Tasks.shot(app, "line-history")
     }
+
+    /// Room on the computer (`stage-line.py $S room`): what waits for memory, and a new task that an overloaded computer holds. TOWER_ROOM=1.
+    func testRoom() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["TOWER_ROOM"] != nil, "a staged server")
+        let app = XCUIApplication()
+        app.launchArguments = (env["TOWER_RU"] != nil ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + ["-openChat", "a1000000-1111-4222-8333-444444444444"]
+        app.launch()
+        Tasks.open(app)
+        let note = app.descendants(matching: .any).matching(identifier: "task.lineNote").firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 15))
+        sleep(1)
+        Tasks.shot(app, "room-list")
+        note.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["line.this-computer"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        Tasks.shot(app, "room-page")
+    }
 }

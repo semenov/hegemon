@@ -103,6 +103,10 @@ What was learned of our server on the way:
   as a secret (`hegemon secret run CLAUDE_CODE -- ...` into the fifo, then `\r` separately). The code worked some minutes after it was given out.
 - `su` and `sudo -u` land outside those limits. Inside: `systemd-run --user --machine=<user>@.host --pty bash` as root, no ssh key needed.
 
+## How much memory there is
+
+For what's heavy (`docs/projects-list.md`, Room on the computer; `memoryAt` in `platform_linux.go`): `MemAvailable`, or less where this process may only have so much, in a container or by its service's limit. Every cgroup above it is looked at, version 2 (`memory.max`, `memory.current`) and 1 (`memory.limit_in_bytes`), files kept in memory counted as free. "The system complains": over 10% of the last ten seconds everything stood waiting for memory (`/proc/pressure/memory`, `full`). `TestMemoryAt`.
+
 ## Trying it
 
 - `tools/test-linux.sh`: the tests in a container, no systemd, no bubblewrap.
