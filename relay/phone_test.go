@@ -102,12 +102,10 @@ func TestLastWords(t *testing.T) {
 
 // With all the queues together past the limit, only those far behind go.
 func TestAllBehind(t *testing.T) {
-	was := roomForAll
-	roomForAll = 6 << 20
-	defer func() { roomForAll = was }()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_, ws := newTestRelay(t)
+	srv, ws := newTestRelay(t)
+	relayOf(srv).memory.limit(func(l *memoryLimits) { l.forAll = 6 << 20 })
 	key := newKey()
 	m, _ := signIn(t, ctx, ws, key, key)
 	var chans []uint32

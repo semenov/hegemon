@@ -16,11 +16,11 @@ import (
 	"github.com/coder/websocket"
 )
 
-// set changes a variable for this test.
-func set[T any](t *testing.T, v *T, to T) {
-	was := *v
-	*v = to
-	t.Cleanup(func() { *v = was })
+// limit changes the limits of this relay.
+func (r *memory) limit(change func(*memoryLimits)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	change(&r.most)
 }
 
 func ends(t *testing.T, what string, c *websocket.Conn) {
@@ -63,12 +63,11 @@ func TestUnsignedSaysLittle(t *testing.T) {
 // Messages that never end, from computers with keys of their own: they push out one another, not somebody else's, and
 // the count never passes the limit.
 func TestUnfinishedMessages(t *testing.T) {
-	set(t, &roomForAll, 12<<20)
-	set(t, &roomForNet, 8<<20)
 	ctx := t.Context()
 	srv, ws := newTestRelay(t)
-	mine := connect(t, ws, newKey()) // from 127.0.0.1
 	mem := relayOf(srv).memory
+	mem.limit(func(l *memoryLimits) { l.forAll, l.forNet = 12<<20, 8<<20 })
+	mine := connect(t, ws, newKey()) // from 127.0.0.1
 	for i := range 20 {
 		key := newKey()
 		m := signInFrom(t, ctx, ws, key, fmt.Sprintf("198.51.%d.7", i%4))
@@ -77,6 +76,22 @@ func TestUnfinishedMessages(t *testing.T) {
 		if n := mem.size(); n > 12<<20 {
 			t.Fatalf("%d bytes are held", n)
 		}
+	}
+	// And a long message of ours gets through, though no network holds as much as it takes.
+	p, _, err := websocket.Dial(ctx, ws+"/v1/phone?id="+mine.id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetReadLimit(maxFrame)
+	p.Write(ctx, websocket.MessageBinary, []byte("hello"))
+	_, f, err := mine.conn.Read(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine.conn.Read(ctx) // the hello
+	mine.conn.Write(ctx, websocket.MessageBinary, frame(binary.BigEndian.Uint32(f), frameData, make([]byte, 3<<20)))
+	if _, data, err := p.Read(ctx); err != nil || len(data) != 3<<20 {
+		t.Fatalf("%d bytes, %v", len(data), err)
 	}
 	if err := mine.conn.Ping(readingToo(ctx, mine.conn)); err != nil {
 		t.Fatal("ours is gone: ", err)
@@ -87,9 +102,9 @@ func readingToo(ctx context.Context, c *websocket.Conn) context.Context { c.Clos
 
 // One that has begun a message has a time to end it; one that says nothing has not.
 func TestMessageInTime(t *testing.T) {
-	set(t, &messageTime, 300*time.Millisecond)
 	ctx := t.Context()
-	_, ws := newTestRelay(t)
+	srv, ws := newTestRelay(t)
+	relayOf(srv).memory.limit(func(l *memoryLimits) { l.message = 300 * time.Millisecond })
 	quiet, slow := connect(t, ws, newKey()), connect(t, ws, newKey())
 	begun(ctx, slow.conn, 100<<10)
 	ends(t, "a message that has stopped", slow.conn)
@@ -100,10 +115,10 @@ func TestMessageInTime(t *testing.T) {
 
 // The same from devices of one's own, welcomed ones, which may send long messages.
 func TestUnfinishedFromDevices(t *testing.T) {
-	set(t, &roomForNet, 8<<20)
 	ctx := t.Context()
 	rl, d, ws := newDoor(t, ctx, 0)
 	mem := rl.memory
+	mem.limit(func(l *memoryLimits) { l.forNet = 8 << 20 })
 	for range 12 {
 		key := deviceKey()
 		d.mu.Lock()
@@ -131,10 +146,10 @@ func TestUnfinishedFromDevices(t *testing.T) {
 
 // One long frame for each of many devices that read nothing.
 func TestOneFrameEach(t *testing.T) {
-	set(t, &roomForNet, 16<<20)
 	ctx := t.Context()
 	srv, ws := newTestRelay(t)
 	mem := relayOf(srv).memory
+	mem.limit(func(l *memoryLimits) { l.forNet = 16 << 20 })
 	big := make([]byte, maxFrame)
 	for range 3 {
 		m := connect(t, ws, newKey())
@@ -165,9 +180,9 @@ func TestOneFrameEach(t *testing.T) {
 
 // A small request whose body doesn't come is ended, and counted meanwhile, also one that nobody asks for a body.
 func TestBodyInTime(t *testing.T) {
-	set(t, &bodyTime, 500*time.Millisecond)
 	srv, _ := newTestRelay(t)
 	rl := relayOf(srv)
+	rl.memory.limit(func(l *memoryLimits) { l.body = 500 * time.Millisecond })
 	for _, path := range []string{"/v1/push", "/v1/computer/account", "/v1/computer/name", "/v1/signin/look", "/nowhere"} {
 		c, err := net.Dial("tcp", srv.Listener.Addr().String())
 		if err != nil {
@@ -184,6 +199,8 @@ func TestBodyInTime(t *testing.T) {
 		}
 		until(t, path+" is still counted", func() bool { return rl.memory.size() == 0 })
 	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
 	if len(rl.open) != 0 {
 		t.Fatal(rl.open)
 	}
@@ -191,8 +208,8 @@ func TestBodyInTime(t *testing.T) {
 
 // The time is for the body only: the answer may take longer, and so may the next request on the same connection.
 func TestLongAnswer(t *testing.T) {
-	set(t, &bodyTime, 200*time.Millisecond)
 	rl := &relay{open: map[string]int{}, memory: newMemory()}
+	rl.memory.limit(func(l *memoryLimits) { l.body = 200 * time.Millisecond })
 	srv := httptest.NewServer(rl.countIn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.ReadAll(r.Body)
 		select {

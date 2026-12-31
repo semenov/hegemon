@@ -7,8 +7,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -17,28 +19,34 @@ import (
 // The container has 128 MB, and past that it's killed, with everybody's connections. So whatever can grow at somebody else's
 // will is counted here: each connection and request, the message that's being read from it, what waits for a phone (phone.go).
 //
-// Over the limit nobody waits and nobody new is turned away: the one who holds the most goes, of the network that holds the most.
-// So whoever fills it up pushes out their own, and somebody with an ordinary chat stays. Who was cut off comes back by itself.
+// Over the limit nobody waits and nobody new is turned away: the one who holds the most goes, of the network that holds the most,
+// and by that is meant how much and for how long: an ordinary message, a big one too, is through in a moment, and what
+// somebody wants to fill the memory with stays. By the size alone a chat with a message of 3 MB was cut off as soon as a dozen
+// networks had 4 MB each (tried). Who was cut off comes back by itself.
 
-// Variables for the tests.
-var (
-	roomForAll  = 56 << 20         // the rest is for the program, what it no longer needs but still has, and the system's buffers (smallBuffers)
-	roomForNet  = 32 << 20         // of it for one network, neighbours(): two devices as far behind as they may be
-	messageTime = time.Minute      // from a message's first byte to its last. One that takes longer than 40 s mostly fails anyway: a ping's answer can't get past it
-	bodyTime    = 20 * time.Second // for the body of a small request
-)
+// limits of the memory's; the tests have their own.
+type memoryLimits struct {
+	forAll  int           // the rest is for the program, what it no longer needs but still has, and the system's buffers (smallBuffers)
+	forNet  int           // of it for one network, neighbours(): two devices as far behind as they may be
+	message time.Duration // from a message's first byte to its last. One that takes longer than 40 s mostly fails anyway: a ping's answer can't get past it
+	body    time.Duration // for the body of a small request
+}
+
+var usualLimits = memoryLimits{48 << 20, 32 << 20, time.Minute, 20 * time.Second}
 
 const (
 	connCosts  = 32 << 10 // a connection that does nothing
 	frameCosts = 64       // a frame that waits, beside its bytes
 	authSays   = 4 << 10  // bytes in a computer's answer to the challenge: some 250
 	mostBody   = 64 << 10 // of a small request (accounts.go)
-	goLimit    = 96 << 20 // where Go begins to collect harder
-	sockBuffer = 32 << 10
+	goLimit    = 72 << 20 // where Go begins to collect harder
+	unsent     = 32 << 10 // smallBuffers
+	unread     = 128 << 10
 )
 
 type memory struct {
 	mu   sync.Mutex
+	most memoryLimits
 	all  int
 	nets map[string]*netMemory
 }
@@ -53,11 +61,13 @@ type hold struct {
 	of   *memory
 	net  string
 	size int
-	out  bool   // sent away, or done: counts nothing any more
-	end  func() // cuts it off; called in a goroutine of its own
+	idle int       // of it what it costs doing nothing
+	busy time.Time // since when it has had more than that
+	out  bool      // sent away, or done: counts nothing any more
+	end  func()    // cuts it off; called in a goroutine of its own
 }
 
-func newMemory() *memory { return &memory{nets: map[string]*netMemory{}} }
+func newMemory() *memory { return &memory{most: usualLimits, nets: map[string]*netMemory{}} }
 
 func (r *memory) open(net string, end func()) *hold {
 	return &hold{of: r, net: neighbours(net), end: end}
@@ -77,28 +87,43 @@ func (h *hold) take(n int) bool {
 		r.nets[h.net] = mine
 	}
 	mine.holds[h] = true
-	h.size, mine.size, r.all = h.size+n, mine.size+n, r.all+n
-	for mine.size > roomForNet {
-		r.cut(mine)
+	now := time.Now()
+	if h.size <= h.idle {
+		h.busy = now
 	}
-	for r.all > roomForAll {
+	h.size, mine.size, r.all = h.size+n, mine.size+n, r.all+n
+	for mine.size > r.most.forNet {
+		r.cut(mine, now)
+	}
+	for r.all > r.most.forAll {
 		var most *netMemory
+		weighs := -1.0
 		for _, x := range r.nets {
-			if most == nil || x.size > most.size {
-				most = x
+			all := 0.0
+			for h := range x.holds {
+				all += h.weight(now)
+			}
+			if all > weighs {
+				most, weighs = x, all
 			}
 		}
-		r.cut(most)
+		r.cut(most, now)
 	}
 	return !h.out
 }
 
-// cut sends away the one that holds the most of this network's. With r.mu held.
-func (r *memory) cut(of *netMemory) {
+// weight is how much it holds times how long; what's idle counts only when there's nothing else to go by.
+func (h *hold) weight(now time.Time) float64 {
+	return float64(max(0, h.size-h.idle))*now.Sub(h.busy).Seconds() + float64(h.size)/1000
+}
+
+// cut sends away the one that weighs the most of this network's. With r.mu held.
+func (r *memory) cut(of *netMemory, now time.Time) {
 	var most *hold
+	weighs := -1.0
 	for h := range of.holds {
-		if most == nil || h.size > most.size {
-			most = h
+		if x := h.weight(now); x > weighs {
+			most, weighs = h, x
 		}
 	}
 	r.forget(most)
@@ -146,6 +171,12 @@ func (h *hold) endsBy(end func()) {
 	}
 }
 
+func (r *memory) limits() memoryLimits {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.most
+}
+
 func (r *memory) size() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -172,7 +203,7 @@ func (r *reader) next(ctx context.Context, before int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer time.AfterFunc(messageTime, cancel).Stop()
+	defer time.AfterFunc(r.hold.of.limits().message, cancel).Stop()
 	// In pieces, and only then in one: a buffer that grows would have to be copied each time.
 	var pieces [][]byte
 	n, size := 0, 1<<10
@@ -219,12 +250,17 @@ func (rl *relay) countIn(next http.Handler) http.Handler {
 		ctl := http.NewResponseController(w)
 		small := r.Method != http.MethodPut && r.ContentLength != 0
 		if r.ContentLength != 0 { // also of one that's refused: its body is still read then, by net/http
-			ctl.SetReadDeadline(time.Now().Add(bodyTime))
+			ctl.SetReadDeadline(time.Now().Add(rl.memory.limits().body))
 			r.Body = &inTime{r.Body, ctl}
 		}
 		from := clientAddress(r)
-		if !rl.enter(from) {
+		refuse := func() { // without waiting for the rest of its body, which would lie in the system's buffers
+			w.Header().Set("Connection", "close")
 			tooMany(w, "this network")
+			ctl.SetReadDeadline(time.Now())
+		}
+		if !rl.enter(from) {
+			refuse()
 			return
 		}
 		defer rl.exit(from)
@@ -233,12 +269,9 @@ func (rl *relay) countIn(next http.Handler) http.Handler {
 			ctl.SetWriteDeadline(time.Now())
 		})
 		defer h.done()
-		costs := connCosts
-		if small {
-			costs += 2 * mostBody // as it's read, and what's made of it
-		}
-		if !h.take(costs) {
-			tooMany(w, "this network")
+		h.idle = connCosts
+		if !h.take(connCosts) || small && !h.take(2*mostBody) { // the body as it's read, and what's made of it
+			refuse()
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), holdKey{}, h)))
@@ -260,11 +293,14 @@ func (b *inTime) Read(p []byte) (int, error) {
 }
 
 // smallBuffers: the system's own buffers are of the container's memory too, and grow to some MB for each connection that isn't
-// read. The proxy is on the same machine, so small ones make nothing slower.
+// read. What goes out is held back by TCP_NOTSENT_LOWAT and not by the buffer's size: with a small buffer a message of 3 MB took 5 s
+// between programs on one machine (tried).
 func smallBuffers(ctx context.Context, c net.Conn) context.Context {
 	if t, ok := c.(*net.TCPConn); ok {
-		t.SetReadBuffer(sockBuffer)
-		t.SetWriteBuffer(sockBuffer)
+		t.SetReadBuffer(unread)
+		if raw, err := t.SyscallConn(); err == nil && runtime.GOOS == "linux" {
+			raw.Control(func(fd uintptr) { syscall.SetsockoptInt(int(fd), syscall.IPPROTO_TCP, 25, unsent) })
+		}
 	}
 	return ctx
 }
