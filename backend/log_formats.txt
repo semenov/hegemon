@@ -42,9 +42,11 @@ api: %s %s → %d (%s)
 chat %s (%s): NOT SAVED: %v
 chat %s can't be read, and stays where it is: %v
 chat %s: %d queued message(s) never echoed by Claude; marked sent
+chat %s: %d reports left unsorted
 chat %s: %d saves in its tail were cut off or are damaged
 chat %s: %s has another chat, %s, and it can't become a topic: %v
 chat %s: %s is in a page already, and stays as it is there
+chat %s: %s is sorted: %s
 chat %s: %s of %s sent to %s as %s, %s
 chat %s: %s of %s wasn't sent: %v
 chat %s: %s renamed to %s
@@ -149,6 +151,7 @@ chat %s: the compact is over (done: %v, messages held: %d)
 chat %s: the compact takes over %s: ending it
 chat %s: the conversation for the next agent: %v
 chat %s: the news of its tasks weren't taken: %s
+chat %s: the report of %s is sorted: %s
 chat %s: the session of %s wasn't told: %v
 chat %s: the sketch %s is now %s
 chat %s: the user's words have decided its question

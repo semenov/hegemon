@@ -20,7 +20,7 @@ var ownFields = map[reflect.Type]string{
 	reflect.TypeOf(Todo{}): `queued group changed after brief tries session runs answer_id answer_from asked reopened ran talked for agreed answer_by
 		permits need checked holds was undos no_copy drafts`,
 	reflect.TypeOf(ChatMeta{}): `idea effort_said started titled turn_costs resumed_costs session next_compact after_compact handoff left joined
-		prompt_rev moved_from was moving_to told heard thread_rev thread_told thread_heard tasks_told news telling telling_id by_itself
+		prompt_rev moved_from was moving_to told heard thread_rev thread_told thread_heard tasks_told news telling telling_id unsorted later later_n by_itself
 		question_n dropped permits authors cut becomes twin copy pages`,
 	reflect.TypeOf(Auto{}): "paused fails two now",
 }
