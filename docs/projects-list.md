@@ -144,7 +144,8 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   deleting for good) and the history to `chats/deleted/` (back from there: `docs/storage.md`, Deleted chats); pictures, files and Claude's
   transcript stay. Only a folder right under ~/Dev can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
-  `TOWER_SEND_DELETE=1` in `TestSend`. Before macOS 15 there's no `/usr/bin/trash`: a script asks the system's Foundation for the same (`moveToTrash`; AppleScript, as JavaScript crashed after the folder had gone). What can't go stays whole, nothing is erased instead. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
+  `TOWER_SEND_DELETE=1` in `TestSend`. Before macOS 15 there's no `/usr/bin/trash`: a script asks the system's Foundation for the same (`moveToTrash`; AppleScript, as JavaScript crashed after the folder had gone). What can't go stays whole, nothing is erased instead.
+  Tried on a clean macOS 13.7 (Dec 31), from ssh and as a LaunchAgent: there and back, and the system asks nothing. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
   asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
   project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
   An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was

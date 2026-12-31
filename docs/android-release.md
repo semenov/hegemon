@@ -21,6 +21,7 @@ Only with the user's yes, each time. In this order:
 2. The second copy of the key has to be off this Mac (`docs/mine.md`).
 3. `tools/android-release.py --publish`, from main, pushed: a release `android-v0.1.0` at GitHub, beside the server's.
 4. `"android": "0.1.0"` into `appsOut` (`relay/about.go`), commit, deploy the relay. **That makes it public**: the page, the file under `/dl`, the word on the start page and on the code's page, and "0.1.0 is out" in the apps. Before it all of them are 404 or silent, so the relay can be deployed for other reasons.
+   In the same commit `"/android"` and `"/.well-known/assetlinks.json"` go into `paths` of `relay/homebase.toml`: what isn't listed there never reaches the relay (404, seen Dec 31).
 5. From an Android phone: the page, the installation, and that a scanned code opens the app without the page (below).
 
 - **"Latest" at GitHub is the server's**: servers update themselves by it. Android's releases are made with `--latest=false` and tags of their own, and `/dl/latest/hegemon-android.apk` is answered from `appsOut`, not by GitHub (`relay/releases.go`). `tools/release.sh` looks at tags with `v` only. Never publish one for Android by hand without `--latest=false`: every server would look for its file there.
