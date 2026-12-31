@@ -20,12 +20,12 @@ import json, os, sys, time
 S = sys.argv[1] + '/state/'; now = int(time.time() * 1000); iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 for d in ('chats', 'tasks'): os.makedirs(S + d, exist_ok=True)
 id = 'aaaaaaaa-1111-4222-8333-444444444444'
-out = 'Claude is signed out: run `claude auth login` in a terminal on the Mac, then %s again'
+out = 'Claude is signed out: run `claude auth login` in a terminal on the Mac, %s'
 json.dump(dict(meta=dict(id=id, project='hegemon', title='hegemon', created=iso, updated=iso, started=True, prompt_rev=5), items=[
     dict(id='u1', kind='user', text='Привет', state='sent', ts=iso), dict(id='x1', kind='text', text='Привет! Чем займёмся?', state='done', ts=iso), dict(id='n1', kind='turn', ts=iso, duration_ms=2000),
-    dict(id='u2', kind='user', text='Добавь поиск по чатам', state='sent', ts=iso), dict(id='n2', kind='turn', ts=iso, error=out % 'send the message')]), open(S + 'chats/' + id + '.json', 'w'), ensure_ascii=False)
+    dict(id='u2', kind='user', text='Добавь поиск по чатам', state='sent', ts=iso), dict(id='n2', kind='turn', ts=iso, error=out % 'then send the message again')]), open(S + 'chats/' + id + '.json', 'w'), ensure_ascii=False)
 json.dump(dict(id='T-c6hd2p', key='hgm-c6hd2p', title='Поиск по чатам', text='Искать и по старым чатам.', auto=True, created=now, updated=now, project='hegemon', status='needs_you', failed=True, order=0,
-    skipped=out % 'start the task', events=[dict(at=now, kind='added', text='')]), open(S + 'tasks/hgm-c6hd2p.json', 'w'), ensure_ascii=False)
+    skipped=out % 'and the task goes on by itself', events=[dict(at=now, kind='added', text='')]), open(S + 'tasks/hgm-c6hd2p.json', 'w'), ensure_ascii=False)
 PY
 esac
 export HOME="$S/home" PATH="$S/bin:/usr/bin:/bin:/usr/sbin:/sbin" AGENTS_MOCK="$S/in" TOWER_STATE="$S/state" TOWER_CONFIG="$S/config.json"
