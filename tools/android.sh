@@ -67,11 +67,8 @@ emulator() { # an API level
   done
   touch $ours/$serial
   # Shut down when nobody wants it: outlives this session and this folder, one for each emulator.
-  pgrep -f "idle $serial\$" >/dev/null || (cd /; env -i HOME=$HOME PATH=$PATH nohup zsh -c '
-    while pgrep -f "qemu-system.* -port $3( |\$)" >/dev/null; do
-      sleep 15
-      [ $(( $(date +%s) - $(stat -f %m $1/$2) )) -lt 300 ] || pgrep -f "[ =]$2( |\$)" | grep -vx $$ | grep -q . || '$adb' -s $2 emu kill
-    done; : idle '$serial $ours $serial $port idle $serial </dev/null >/dev/null 2>&1 &!)
+  pgrep -f "hegemon-android-idle $serial " >/dev/null ||
+    (cd /; env -i HOME=$HOME PATH=$PATH nohup sh -c "$(<$here/android-idle.sh)" hegemon-android-idle $serial $port $adb $ours/$serial ${ANDROID_IDLE:-300} </dev/null >/dev/null 2>&1 &!)
 }
 
 [ -f $ours/$serial ] && touch $ours/$serial
