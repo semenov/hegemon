@@ -98,7 +98,7 @@ removed on the computer or on the phone goes from both lists.
 - ~~A new Mac has no git until Apple's command line tools are installed, and calling it opens a window that offers them. The server calls git in many places.~~ Tried Dec 31: no such window came by itself in a first project without git; the first launch has a button for it.
 - `/usr/bin/trash` is there only since macOS 15 (its man page): on an older one a project can't be deleted (`archive.go:71`, `copies.go:741`). Say which macOS is needed, or move to the Trash another way.
 - It builds for Intel Macs too (checked: the build only).
-- The Mac sleeps: `caffeinate` holds it only while tasks are there (`auto.go:954`). A friend's laptop with a closed lid is simply "Offline", so this has to be said.
+- The Mac sleeps: `caffeinate` holds it only while tasks are there, and, since Dec 31, always while plugged in if the settings say so (`docs/projects-list.md`, Settings). A friend's laptop with a closed lid is simply "Offline", so this has to be said.
 
 ### The folder of projects
 

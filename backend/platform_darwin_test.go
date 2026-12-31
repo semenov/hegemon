@@ -10,3 +10,15 @@ func TestParseJob(t *testing.T) {
 		t.Fatal(p, plist)
 	}
 }
+
+func TestSleepDisabled(t *testing.T) {
+	for text, want := range map[string]bool{
+		"System-wide power settings:\n SleepDisabled\t\t1\nCurrently in use:\n sleep 1\n": true,
+		"System-wide power settings:\n SleepDisabled\t\t0\n":                              false,
+		"Currently in use:\n sleep 1 (sleep prevented by caffeinate)\n":                   false,
+	} {
+		if sleepDisabled(text) != want {
+			t.Fatal(text)
+		}
+	}
+}

@@ -333,7 +333,7 @@ func TestExampleList(t *testing.T) {
 	list := func(chats []wireRow, tasks []wireTask) *listState {
 		return &listState{chats: rowsOf(chats, func(s wireRow) string { return s.ID }), tasks: rowsOf(tasks, func(t wireTask) string { return t.Chat + "/" + t.ID }),
 			topics: rowsOf([]wireRow{topic}, func(s wireRow) string { return s.ID }),
-			rest: map[string]string{"settings": `{"model":"haiku","push_done":true}`, "start": string(mustJSON(startsOn{Model: "haiku"}.wire())), "system": `"mac"`, "models": `"m1"`, "projects": `"p1"`,
+			rest: map[string]string{"settings": `{"model":"haiku","push_done":true,"stay_awake":true}`, "sleep": string(mustJSON(sleepState{Laptop: true})), "start": string(mustJSON(startsOn{Model: "haiku"}.wire())), "system": `"mac"`, "models": `"m1"`, "projects": `"p1"`,
 				"older_topics": "0", "dictation": "false", "inbox": string(mustJSON(map[string]any{"open": []Entry{entry}, "history": 0}))}}
 	}
 	numbered := func(msg []byte, l *listState, from, rev int64) json.RawMessage { // they're counted over all apps

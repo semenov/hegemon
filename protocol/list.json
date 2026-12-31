@@ -87,7 +87,12 @@
     "rev": 7,
     "settings": {
       "model": "haiku",
-      "push_done": true
+      "push_done": true,
+      "stay_awake": true
+    },
+    "sleep": {
+      "laptop": true,
+      "off": false
     },
     "start": {
       "engine": "claude",

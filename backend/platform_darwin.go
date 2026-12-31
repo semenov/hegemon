@@ -112,6 +112,39 @@ func stayAwake() (stop func(), err error) {
 	return func() { cmd.Process.Kill(); cmd.Wait() }, nil
 }
 
+// awakeOnPower holds the Mac from sleep while it's plugged in, until stop, or until we end; ended is closed when it holds no more.
+// That it's only then is the system's own doing (-s in caffeinate's man page), so a charger pulled out counts at once. The display
+// may go off. A closed lid still puts a laptop to sleep (AppleClamshellCausesSleep stays Yes); only `sudo pmset disablesleep` changes that.
+func awakeOnPower() (stop func(), ended <-chan struct{}, err error) {
+	cmd := exec.Command("/usr/bin/caffeinate", "-s", "-w", fmt.Sprint(os.Getpid()))
+	if err := cmd.Start(); err != nil {
+		return nil, nil, fmt.Errorf("caffeinate: %v", err)
+	}
+	done := make(chan struct{})
+	go func() { cmd.Wait(); close(done) }()
+	return func() { cmd.Process.Kill(); <-done }, done, nil
+}
+
+// sleepNow is what the app says beside the switch: whether there's a lid to close, and whether sleep is switched off altogether by
+// something else (`pmset disablesleep`, Amphetamine's helper). nil: the switch isn't there.
+func sleepNow() *sleepState {
+	batt, err := exec.Command("/usr/bin/pmset", "-g", "batt").Output()
+	if err != nil {
+		return &sleepState{}
+	}
+	all, _ := exec.Command("/usr/bin/pmset", "-g").Output()
+	return &sleepState{Laptop: strings.Contains(string(batt), "InternalBattery"), Off: sleepDisabled(string(all))}
+}
+
+func sleepDisabled(pmset string) bool {
+	for _, l := range strings.Split(pmset, "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[0] == "SleepDisabled" {
+			return f[1] == "1"
+		}
+	}
+	return false
+}
+
 // toJPEG writes a picture as a JPEG at most side pixels on a side; sips reads HEIC, TIFF and the rest.
 func toJPEG(from, to, side string) error {
 	out, err := exec.Command("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", side, from, "--out", to).CombinedOutput()

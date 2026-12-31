@@ -25,6 +25,7 @@ import (
 //	stateHome, logsDir, systemName               the state, the log, the computer's name
 //	lanName, madeNet, inCloud                    the network at hand, for devices that come directly (direct.go)
 //	moveToTrash, trashPlace, stayAwake, toJPEG   small services
+//	awakeOnPower, sleepNow                       no sleep while plugged in (stay_awake.go)
 //	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes
 //	programs, byXcode                            who works from a build, and whether it's Xcode's (builds.go)

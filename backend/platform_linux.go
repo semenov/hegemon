@@ -239,6 +239,14 @@ func stayAwake() (stop func(), err error) {
 	return func() {}, nil
 }
 
+// Not on Linux: a server there doesn't sleep, and a laptop's desktop has the same switch of its own; systemd-inhibit knows nothing of the
+// charger. sleepNow is nil, so the app has no switch.
+func awakeOnPower() (stop func(), ended <-chan struct{}, err error) {
+	return nil, nil, errors.New("not on Linux")
+}
+
+func sleepNow() *sleepState { return nil }
+
 func inhibit(what string) (stop func(), err error) {
 	cmd := exec.Command("systemd-inhibit", "--what="+what, "--who=Hegemon", "--why=Tasks are being done", "sh", "-c", "echo held; exec cat")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

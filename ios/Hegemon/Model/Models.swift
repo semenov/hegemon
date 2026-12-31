@@ -771,7 +771,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: SentRows<TaskRow>?
+struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let sleep: SleepState?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: SentRows<TaskRow>?
     /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
@@ -789,7 +789,7 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, schedules, rev
+        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, sleep, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, schedules, rev
         case olderTopics = "older_topics"
     }
 
@@ -800,7 +800,7 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
         tasks = c.ifReadable(.tasks); topics = c.ifReadable(.topics); olderTopics = c.ifReadable(.olderTopics); rev = c.ifReadable(.rev)
         limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance)
         codex = c.ifReadable(.codex); go = c.ifReadable(.go); antigravity = c.ifReadable(.antigravity)
-        agents = c.rows(.agents); system = c.ifReadable(.system); models = c.ifReadable(.models); settings = c.ifReadable(.settings)
+        agents = c.rows(.agents); system = c.ifReadable(.system); models = c.ifReadable(.models); settings = c.ifReadable(.settings); sleep = c.ifReadable(.sleep)
         start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched); dictation = c.ifReadable(.dictation)
         feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); schedules = c.rows(.schedules)
     }
@@ -840,14 +840,14 @@ struct ListChange: Decodable {
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?; let schedules: [Schedule]?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let sleep: SleepState?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?; let schedules: [Schedule]?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, switched, dictation, feed, inbox, projects, schedules, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, sleep, start, moves, switched, dictation, feed, inbox, projects, schedules, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance); codex = c.ifReadable(.codex); antigravity = c.ifReadable(.antigravity)
-            agents = c.rows(.agents); models = c.ifReadable(.models); settings = c.ifReadable(.settings); start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched)
+            agents = c.rows(.agents); models = c.ifReadable(.models); settings = c.ifReadable(.settings); sleep = c.ifReadable(.sleep); start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched)
             dictation = c.ifReadable(.dictation); feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); olderTopics = c.ifReadable(.olderTopics); schedules = c.rows(.schedules)
             go = (try? c.decodeNil(forKey: .go)) == true ? .some(nil) : (c.ifReadable(.go) as CodexLimits?).map { .some($0) } ?? .none
         }
@@ -894,8 +894,9 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var model = ""             // for new chats, of any agent; "" is Claude Code's default
     var effort: String?        // how hard it thinks there; nil from a server before Dec 25
     var pushDone: Bool?        // told of what's finished too; nil from a server before Dec 26
+    var stayAwake: Bool?       // the computer doesn't fall asleep while plugged in; nil from a server before Dec 31
 
-    enum CodingKeys: String, CodingKey { case model, effort, pushDone = "push_done" }
+    enum CodingKeys: String, CodingKey { case model, effort, pushDone = "push_done", stayAwake = "stay_awake" }
 
     init() {}
     init(from decoder: Decoder) throws {
@@ -904,7 +905,14 @@ struct ServerSettings: Codable, Equatable, Sendable {
         model = get(.model, model)
         effort = get(.effort, effort)
         pushDone = get(.pushDone, pushDone)
+        stayAwake = get(.stayAwake, stayAwake)
     }
+}
+
+/// How it is with the computer's sleep (stay_awake.go); none where the switch for it would do nothing: on Linux, on an older server.
+struct SleepState: Codable, Equatable, Sendable {
+    var laptop: Bool   // a closed lid puts it to sleep all the same
+    var off: Bool      // it's off altogether, without us
 }
 
 /// What is left on the OpenRouter account (balance.go): OpenCode chats show it where Claude's

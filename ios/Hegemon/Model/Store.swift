@@ -60,6 +60,7 @@ final class AppStore {
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
     var settings: ServerSettings?
+    var sleep: SleepState?
     /// The server's version and what it can do; nil until it has said.
     private(set) var server: ServerInfo?
     /// What new chats start on; nil from a server from before only Claude could be the default.
@@ -780,6 +781,7 @@ final class AppStore {
         foundTasks = []
         schedules = []
         settings = nil
+        sleep = nil
         switched = Switched()
         forgetLimits()
         listLoaded = false
@@ -849,6 +851,7 @@ final class AppStore {
             show(inbox: l.inbox)
             show(folders: l.projects)
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
+            if l.sleep != sleep { sleep = l.sleep }
             listLoaded = true
         case "list+":
             let l = try? Coding.decoder.decode(ListChange.self, from: data)
@@ -889,6 +892,7 @@ final class AppStore {
             show(inbox: r.inbox)
             show(folders: r.projects)
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
+            if let s = r.sleep, s != sleep { sleep = s }
         case "snap":
             do {
                 let s = try Coding.decoder.decode(SnapPush.self, from: data)

@@ -162,6 +162,28 @@ struct SettingsSheet: View {
         }
     }
 
+    /// The computer as a server (backend/stay_awake.go). What it can't do is said here: a closed lid.
+    private func awake(_ on: Bool, _ sleep: SleepState) -> some View {
+        let title = sleep.laptop ? tr("Don't sleep while plugged in", "Не засыпать на зарядке") : tr("Don't fall asleep", "Не засыпать")
+        let reach = trc("The Mac can always be reached from your phone; its display still goes off.", "Мак всегда доступен с телефона, экран при этом гаснет.")
+        let lid = sleep.laptop ? tr(" On battery or with the lid closed it sleeps as usual.", " От батареи и с закрытой крышкой он засыпает как обычно.") : ""
+        return Toggle(isOn: Binding(get: { on }, set: { save(\.stayAwake, .stayAwake, $0) })) {
+            VStack(alignment: .leading, spacing: 5) {
+                texts(title, reach + lid)
+                if sleep.off {
+                    Text(trc("Sleep on the Mac is already off right now, without Hegemon: it stays awake whatever is chosen here.",
+                             "Сейчас сон на Маке уже отключён без Hegemon: он не заснёт, что бы здесь ни было выбрано."))
+                        .font(.ui(13)).foregroundStyle(Theme.text)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(Theme.accent.opacity(0.7))
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .accessibilityIdentifier("settings.stayAwake")
+    }
+
     private var mac: some View {
         section(trc("Mac", "Мак")) {
             HStack(spacing: 12) {
@@ -185,6 +207,10 @@ struct SettingsSheet: View {
                     UpdateComputerNote(why: tr("The Hegemon there is older than this app, and some things don't work.", "Hegemon там старее этого приложения, и кое-что не работает."))
                         .padding(.horizontal, 16).padding(.vertical, 13)
                 }
+            }
+            if let on = store.settings?.stayAwake, let sleep = store.sleep {
+                divider
+                awake(on, sleep)
             }
             divider
             Button { Haptics.tap(); agents = true } label: {

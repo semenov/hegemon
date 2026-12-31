@@ -333,6 +333,7 @@ the agents of the server before are gone, after %.1f s
 the branch %s: %v
 the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)
 the computer may fall asleep during work: %v
+the computer may fall asleep while plugged in: %v
 the copy %s has no list of its files: %v
 the copy %s is removed: %d days are kept, %d MB at most
 the copy %s: %v

@@ -25,6 +25,9 @@ type Settings struct {
 	// A notification also when something is finished: an answer, a task. That somebody waits for the user, or that the
 	// work stopped, is always told. Whether the text shows on a locked screen is the phone's own setting.
 	PushDone bool `json:"push_done"`
+	// The computer doesn't fall asleep by itself while it's plugged in (stay_awake.go). Off: the user has a program of their own for
+	// it, and asked for a switch (Dec 31). Says nothing where the list's "sleep" is null.
+	StayAwake bool `json:"stay_awake"`
 }
 
 func defaultSettings() Settings { return Settings{PushDone: true} }
@@ -102,6 +105,9 @@ func patchSettings(body json.RawMessage) (int, any) {
 	settingsNow = &s
 	settingsMu.Unlock()
 	log.Printf("settings: %s", body)
+	if s.StayAwake != was.StayAwake {
+		go stayOnPower()
+	}
 	listChanged() // the other devices
 	return 200, s
 }

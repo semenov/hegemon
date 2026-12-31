@@ -191,7 +191,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
 | `POST /api/screen` | `{chat}`, `{task}`, `{entry}` or `{}`: the page on top, about which no notification is sent (Notifications). With `screen` in the server's `can` |
 | `POST /api/unpair` | this device leaves; the connection ends after the answer |
-| `PATCH /api/settings` | `{model?, effort?, push_done?}` → the settings |
+| `PATCH /api/settings` | `{model?, effort?, push_done?, stay_awake?}` → the settings |
 
 ## Agents and models
 
@@ -376,6 +376,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `agents` | `[{id, state, plan?, metered?, openrouter?, program?, signin_ends?}]`: which programs are there and signed in; `signin_ends`: when it has to be signed in to anew, unix ms, where the program says (Claude; it may end up to 3 days earlier); `program` is what to type for it in a terminal there, `~/.local/bin/claude`, where its name alone may not be found |
 | `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
 | `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, engine, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
+| `sleep` | `{laptop, off}`: the computer can be kept from falling asleep while plugged in (`stay_awake` in the settings). `laptop`: it has a lid, and a closed one puts it to sleep all the same; `off`: sleep is off there anyway, by something else. null, or absent before Dec 31: show no switch |
 | `switched` | what the person has gone over to before, on any device: `{before, paid, google}` (a chat to another agent, a model paid from OpenRouter, Antigravity). The app explains a switch, and warns of the other two, only the first time; absent before Dec 31 |
 | `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
 | `forecast` | the same windows of all subscriptions in one shape, with what will come of them (Limits); absent before Dec 31 |

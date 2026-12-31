@@ -1275,6 +1275,8 @@ func autoLoop() {
 		go stepSchedules(time.Now())
 		inboxNow() // what has ended is noted also with no app there
 		keepAwake()
+		stayOnPower()
+		lookAtSleep()
 	}
 }
 

@@ -31,7 +31,7 @@ final class SettingsScreen: XCTestCase {
         app.swipeDown()
         if env["TOWER_LOOK"] != nil { return }
         XCTAssertTrue(app.buttons["settings.model"].exists)
-        XCTAssertEqual(app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.'")).count, 1, "one way of working: docs/projects-list.md, Settings")
+        XCTAssertEqual(app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.'")).count, 2, "one way of working: docs/projects-list.md, Settings")
         XCTAssertEqual(done.value as? String, "1")
         done.switches.firstMatch.tap()
         sleep(2)
