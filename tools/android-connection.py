@@ -8,10 +8,11 @@ import json, os, re, shutil, sys, threading, time
 sys.dont_write_bytecode = True
 from android_check import *
 
+def names(): return [d['name'] for d in json.load(open(f'{S}/a/state/devices.json'))]
 def mine():
     """This phone as the computer calls it: "... 2" when one of the same name was there from an earlier run."""
     called = shell('settings get global device_name').strip()
-    return [d['name'] for d in json.load(open(f'{S}/a/state/devices.json')) if d['name'].startswith(called)][-1]
+    return [n for n in names() if n.startswith(called)][-1]
 
 def main():
     for d in ('newcomer', 'while-away'): shutil.rmtree(f'{S}/a/projects/{d}', ignore_errors=True) # of an earlier run
@@ -63,9 +64,9 @@ def main():
     name = mine(); cli('a', 'devices', 'revoke', name)
     fits('taken off the list: said at once', lambda: seen('no longer connected to MacBook Pro', 'Connect again', 'city-bike')); shot('removed')
     opens(link('a')); tap('Connect'); fits('a new code brings it back', lambda: seen('MacBook Pro', 'city-bike') and not seen('no longer'), 30)
-    tap('Settings'); tap('Forget this Mac'); tap('Forget')
+    name = mine(); tap('Settings'); tap('Forget this Mac'); tap('Forget')
     fits('forgotten: the other one is there', lambda: seen('base', 'backups'))
     left = shell(f'run-as {APP} ls no_backup/keys no_backup/lists', quiet=True); assert ID['a'] not in left and ID['b'] in left, left
-    fits('and the computer has taken this phone off', lambda: name not in cli('a', 'devices'))
+    fits('and the computer has taken this phone off', lambda: name not in names())
 
 if __name__ == '__main__': run(main) # tools/android-push.py takes what's above
