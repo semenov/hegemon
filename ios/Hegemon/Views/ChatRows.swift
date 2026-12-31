@@ -266,8 +266,11 @@ struct UserBubble: View {
                 }
                 switch item.state {
                 case "sending", "queued":
-                    Text(item.state == "queued" ? tr("Queued, \(chat.meta.agent) will read it next", "В очереди, \(chat.meta.agent) прочтёт следующим") : tr("Sending…", "Отправляется…"))
-                        .font(.ui(12)).foregroundStyle(Theme.faint)
+                    HStack(spacing: 10) {
+                        Text(item.state == "queued" ? tr("Queued, \(chat.meta.agent) will read it next", "В очереди, \(chat.meta.agent) прочтёт следующим") : tr("Sending…", "Отправляется…"))
+                            .font(.ui(12)).foregroundStyle(Theme.faint)
+                        if chat.canTakeBack(item) { TakeBack(item: item, chat: chat) }
+                    }
                 case "failed":
                     Label(item.error.map(ServerText.show) ?? tr("Not sent", "Не отправлено"), systemImage: "exclamationmark.circle")
                         .font(.ui(12)).foregroundStyle(Theme.red)
@@ -276,6 +279,10 @@ struct UserBubble: View {
                     if let ts = item.ts {
                         Text(TimeStamp.clock(ts)).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
                     }
+                }
+                if let why = chat.notTaken[item.id] {
+                    Text(why).font(.ui(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("message.notTaken")
                 }
             }
         }
@@ -298,6 +305,25 @@ struct UserBubble: View {
                 SelectableText(text: known, size: 16.5, spacing: 3)
             }
         }
+    }
+}
+
+/// Beside "Queued": back into the box, while the agent hasn't read it. In the line, so that nothing moves as it comes and goes.
+private struct TakeBack: View {
+    let item: Item
+    let chat: ChatModel
+
+    var body: some View {
+        let going = chat.taking.contains(item.id)
+        Button { Haptics.tap(); chat.takeBack(item) } label: {
+            Text(going ? tr("Taking back…", "Забираем…") : tr("Take back", "Забрать"))
+                .font(.ui(13, .medium)).foregroundStyle(going ? Theme.muted : Theme.link).fixedSize()
+                .padding(.vertical, 14).padding(.leading, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(going)
+        .padding(.vertical, -14).padding(.leading, -8)
+        .accessibilityIdentifier("message.takeBack")
     }
 }
 

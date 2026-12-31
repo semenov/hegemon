@@ -174,6 +174,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return dontGoOn(id)
 	case "POST chats :id interrupt":
 		return interrupt(id)
+	case "POST chats :id takeback":
+		return giveBack(id, req.Body)
 	case "POST chats :id stoptask":
 		return stopTask(id, req.Body)
 	case "GET chats :id bgoutput":
@@ -424,6 +426,8 @@ type messageIn struct {
 	// The first of a project named after it (naming.go): its agent is asked for a better name before it begins; or
 	// that name is waited for, since it's told to another agent at once.
 	unnamed, settled bool
+
+	takeable bool // can be taken back while it waits (take_back.go)
 
 	// A task from the chat's list (todos.go): its files are here already.
 	paths []string
@@ -699,7 +703,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	open, dropped := c.meta.Questions, c.meta.Dropped
 	defer func() { delete(c.commenting, itemID) }()
 	in.asksForTask()
-	if c.answersQuestion(&in) {
+	answered := c.answersQuestion(&in)
+	in.takeable = c.canTake(&in, answered)
+	if answered {
 		defer func() {
 			if status != 200 {
 				c.meta.Questions, c.meta.Dropped = open, dropped
@@ -795,9 +801,13 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
+	message := map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}
+	if l := c.loosen(itemID, &in); l != nil {
+		it.Takeable, message["uuid"] = true, l.uuid
+	}
 	c.putMessage(it, in.again)
 	c.queued = append(c.queued, itemID)
-	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
+	if err := c.proc.write(message); err != nil {
 		// It has died, or is about to: the message isn't left waiting for it, and what's left of it goes.
 		c.queued = c.queued[:len(c.queued)-1]
 		cp := *it

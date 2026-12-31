@@ -29,6 +29,8 @@ type Item struct {
 	// user: small JPEG previews of attached pictures (base64), and attached files
 	Images []string  `json:"images,omitempty"`
 	Files  []FileRef `json:"files,omitempty"`
+	// user, while it's queued: the agent can still give it back (take_back.go)
+	Takeable bool `json:"takeable,omitempty"`
 	// user: the IDs of attached secrets (secrets.go); never their values
 	Secrets []string `json:"secrets,omitempty"`
 	// user: written by Claude elsewhere, "Moved from hegemon"; notice: the chat it links to (focus.go)
@@ -297,6 +299,7 @@ type Chat struct {
 	queued       []string             // user item ids not yet picked up by Claude
 	lines        int                  // lines read from Claude, to tell whether anything came since
 	ocInbox      map[string]string    // opencode: its message id → our user item, until delivered
+	loose        map[string]*loose    // queued messages that can be taken back (take_back.go)
 	ocCost       float64              // opencode: what the turn has cost so far
 	ocForms      map[string][]ocField // opencode: open questions (forms) by id, to map answers back
 	oc           ocOwn                // OpenCode: where its session is open (opencode_tasks.go)
@@ -630,6 +633,7 @@ func (c *Chat) put(it *Item) {
 	if it.TS.IsZero() {
 		it.TS = time.Now()
 	}
+	it.Takeable = it.Takeable && it.State == "queued"
 	it.nameCommand()
 	if it.News == nil && it.ID == c.meta.TellingID && newsItem(it.ID) {
 		it.News = newsLines(c.meta.Telling)

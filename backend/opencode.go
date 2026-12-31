@@ -686,6 +686,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 	case "session.inbox.delivered":
 		if id := c.ocInbox[d.InboxID]; id != "" {
 			delete(c.ocInbox, d.InboxID)
+			delete(c.loose, id)
 			for i, q := range c.queued {
 				if q == id {
 					c.queued = append(c.queued[:i:i], c.queued[i+1:]...)
@@ -698,6 +699,10 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 				c.put(&cp)
 			}
 			c.emitState()
+		}
+	case "session.inbox.cancelled": // taken back (take_back.go)
+		if id := c.ocInbox[d.InboxID]; id != "" {
+			c.gaveBack(id, true)
 		}
 	case "session.execution.started":
 		c.startTurnIfIdle()
@@ -893,6 +898,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 	}
 	session, was := c.meta.Session, c.meta.Told
+	l := c.loosen(itemID, &in)
 	s, err := c.ocOpen()
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
@@ -938,6 +944,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
+	it.Takeable = l != nil
 	for _, im := range in.Images {
 		if im.Thumb != "" {
 			it.Images = append(it.Images, im.Thumb)
@@ -963,6 +970,9 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach OpenCode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
+	if l := c.loose[itemID]; l != nil {
+		l.inbox = msg.ID
+	}
 	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.TasksTold = "", "", "", tasksTold
 	c.gaveRules(in, itemID)
 	c.meta.Updated = time.Now()

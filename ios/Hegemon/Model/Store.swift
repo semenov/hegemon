@@ -360,7 +360,7 @@ final class AppStore {
             let msg = said?["error"] as? String, code = said?["code"] as? String
             // A server from before Dec 31 gives no codes: by the words it always used.
             if code == "unknown_call" || code == nil && msg?.hasPrefix("no such call: ") == true { throw StoreError.oldComputer(Update.cannot(server)) }
-            if let code, let msg, path.hasPrefix("/api/hearing") { throw StoreError.coded(code, ServerText.show(msg)) } // Dictation goes by the code
+            if let code, let msg, path.hasPrefix("/api/hearing") || path.hasSuffix("/takeback") { throw StoreError.coded(code, ServerText.show(msg)) } // Dictation goes by the code
             throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp
@@ -1056,6 +1056,9 @@ final class ChatModel: Identifiable {
     var gone: [String: OpenQuestion] = [:]
     /// Answers to requests that are on their way or didn't get there, by the request's item (Confirmed.swift).
     var answering: [String: Answering] = [:]
+    /// Queued messages on their way back into the box; and why one couldn't be (TakeBack.swift).
+    var taking: Set<String> = []
+    var notTaken: [String: String] = [:]
     /// Stop is on its way.
     var stopping = false
     /// Picked here, and the computer hasn't said yes yet: the old one works till then.
@@ -1517,6 +1520,7 @@ final class ChatModel: Identifiable {
     }
 
     private func put(_ it: Item) {
+        if it.kind == "user", it.state != "queued", it.id.hasPrefix("u-") { Outbox.shared.read(String(it.id.dropFirst(2))) }
         if it.kind == "ask", !it.asksNow { answering[it.id] = nil }
         if let i = index[it.id] {
             let b = boxes[i]

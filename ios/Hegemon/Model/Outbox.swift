@@ -84,7 +84,17 @@ import SwiftUI
     }
 
     /// The computer has it, or it isn't wanted any more.
-    func got(_ id: String) { drop { $0.id == id } }
+    func got(_ id: String) {
+        if var m = self[id] { // may be taken back while the agent hasn't read it
+            if m.with.files.reduce(0, { $0 + $1.data.count }) > Self.recentFiles { m.with.files = [] }
+            recent = recent.suffix(4) + [m]
+        }
+        drop { $0.id == id }
+    }
+    /// What the computer has got lately and no agent has read yet, with what was attached: a secret is nowhere else. In memory alone.
+    @ObservationIgnored private(set) var recent: [Message] = []
+    private static let recentFiles = 20 << 20
+    func read(_ id: String) { if recent.contains(where: { $0.id == id }) { recent.removeAll { $0.id == id } } }
     func forget(chat: String) { drop { $0.chat == chat } }
     func forget(computer: String) { drop { $0.computer == computer } }
 
@@ -235,6 +245,7 @@ extension ChatModel {
     func dropUnsent(_ it: Item) {
         guard let m = unsent(it) else { return }
         Outbox.shared.got(m.id)
+        Outbox.shared.read(m.id)
         withAnimation(.smooth(duration: 0.3)) { remove(it.id) }
     }
 

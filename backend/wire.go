@@ -26,6 +26,7 @@ type wireItem struct {
 	Images     []string        `json:"images,omitempty"`
 	Files      []FileRef       `json:"files,omitempty"`
 	Secrets    []string        `json:"secrets,omitempty"`
+	Takeable   bool            `json:"takeable,omitempty"`
 	From       string          `json:"from,omitempty"`
 	Re         string          `json:"re,omitempty"`
 	Chat       string          `json:"chat,omitempty"`
@@ -115,7 +116,7 @@ func roleOf(it *Item) string {
 // wire is the item as an app gets it: fold as folds has it.
 func (it *Item) wire(fold string) *wireItem {
 	w := &wireItem{
-		ID: it.ID, Kind: it.Kind, Text: it.Text, State: it.State, TS: it.TS, Images: it.Images, Files: it.Files, Secrets: it.Secrets,
+		ID: it.ID, Kind: it.Kind, Text: it.Text, State: it.State, TS: it.TS, Images: it.Images, Files: it.Files, Secrets: it.Secrets, Takeable: it.Takeable,
 		From: it.From, Re: it.Re, Chat: it.Chat, Tool: it.Tool, ToolID: it.ToolID, Input: it.Input, InputRaw: it.InputRaw,
 		Title: it.Title, TitleRu: it.TitleRu, Result: it.Result, Pictures: it.Pictures, Parent: it.Parent, Bg: it.Bg,
 		RequestID: it.RequestID, Answer: it.Answer, Summary: it.Summary, Auto: it.Auto, News: it.News, Settled: it.Settled,

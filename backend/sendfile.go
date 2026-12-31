@@ -65,8 +65,11 @@ func sendFile(chatID, itemID, src string) (int, any) {
 	if it != nil && (it.Kind == "text" || it.Kind == "tool") {
 		text = it.Text + "\n" + it.Result
 	}
-	dir := c.projectDir()
+	dir, sent := c.projectDir(), c.sentFile(it, src)
 	c.mu.Unlock()
+	if sent != "" {
+		return passFile(sent)
+	}
 	if !links(text, src) {
 		return 404, errBody("This file isn't linked in the answer")
 	}

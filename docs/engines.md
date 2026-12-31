@@ -61,6 +61,11 @@ What's the same for all of them is here. Each one's own, and what grew beside it
   "sent", not "failed", if an answer that began after it has ended (`unanswered`, `cut.go`; until Dec 31 any end of an answer after it was enough, and one written into an
   answer that ended just before a crash looked delivered). `TestQueuedSettles` (under `-race` it fails on its own
   cleanup, `stateDir` put back while a save runs; not a bug of the server).
+  - **Taken back** (`take_back.go`, hgm-x3bx4b). Claude: the control request `cancel_async_message {message_uuid}`, the `uuid` being one we give the message as we write it (a new one each time: Claude drops a second with the same); `cancelled: true` or
+    `false` (tried with 2.1.354 and Haiku; a message is read after the step under way, so there's as long as that step takes). Its echo has the `uuid` too. OpenCode: `DELETE /api/session/:id/inbox/:inboxID`, which says 204 in any case; what became of it
+    is the event, `session.inbox.cancelled` or `.delivered`. Codex: none for what `turn/start` put into a turn (`thread/queue/*` is another queue, which waits for the turn's end). Antigravity: none either, `session/cancel` stops all. While a conversation is compacted we hold the messages ourselves, and give them back with any agent.
+  - Notes of ours that went along (tasks, choices) count as not told again (`toldSo`). If the agent lets go when nobody waits for that any more, the message stays as "failed", with Send again.
+
 - Background tasks (`backend/background.go`; the user asked, Dec 11): Claude Code reports what
   it runs with `run_in_background` (commands and agents) as system events on stream-json:
   `background_tasks_changed` (the list), `task_started` (with the tool_use id and

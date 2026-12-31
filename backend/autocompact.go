@@ -229,7 +229,7 @@ func (c *Chat) compactStuck(k *compaction) {
 
 // hold keeps a message until the compact is over, or the project has its name. Caller holds c.mu.
 func (c *Chat) hold(itemID string, in messageIn, paths []string) {
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued", Takeable: in.takeable}
 	if strings.HasPrefix(strings.TrimSpace(in.Text), "/compact") { // it's being done
 		it.State = "sent"
 		c.put(it)

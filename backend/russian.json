@@ -55,6 +55,8 @@
  "A name is letters, digits, '.', '_' and '-'.": "Имя: латинские буквы, цифры, «.», «_» и «-».",
  "No project *": "Нет проекта *",
  "Empty message": "Пустое сообщение",
+ "It has been read already, so it can't be taken back": "Его уже прочли, забрать нельзя",
+ "The agent didn't answer. The message stays in the queue": "Агент не ответил. Сообщение осталось в очереди",
  "This message is too old to be sent again: copy its words into a new one": "Это сообщение слишком старое, чтобы отправить его ещё раз: скопируйте его текст в новое",
  "What was attached to this message isn't there any more: attach it again in a new one": "Вложений этого сообщения больше нет: приложите их заново к новому",
  "Empty task": "Пустая задача",

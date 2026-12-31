@@ -81,6 +81,11 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   - The first message of a project, a topic or the general chat goes back into its box with what was attached, as with a task's and a comment's (`Drafts.send`). The text of one under way is kept beside (`composerGoing`) and is in the box again if the app is closed meanwhile; pictures and files then aren't.
     Its `client_id` stays while the same is sent (`Drafts.clientID`): else a lost answer made a second chat. Left by Back while it's sent: the screen you're on stays (`DraftChatView.start`; it crashed).
   - Around each of these iOS is asked for time in the background (`Behind.finish`), some 30 s: Send and lock at once. `LostTests`, UI test `NotSent`.
+- **Take back** (hgm-x3bx4b, Dec 31): beside "Queued, … will read it next", for a message its agent hasn't read. It leaves the chat and is in the box again, before what's typed there, with pictures, files and secrets (`Model/TakeBack.swift`).
+  - The computer says which (`takeable`): one of the user's own to an agent already at work. Not the one an answer begins with, an answer to a question (that has closed it), a command, or a word in a task's talk. By agent: `docs/engines.md`, Queued messages.
+  - Read meanwhile: "… has read it already", and nothing changes. The connection breaks: asked again till there's a yes or no, else the words might be nowhere.
+  - What was attached is taken from memory (`Outbox.recent`, the last five), else fetched from the computer *before* the message is taken back. A secret is only in memory: sent from another device or before a new start, the button isn't there.
+  - In the caption's own line: a row of its own would move the chat as it comes and goes. Not on Android yet.
 - **One box everywhere a message is written** (the user, Dec 25: "why does a task have a different input from the chat's?"): the chat, a new
   project, a task's page, a task's session all use `Composer` whole. There was an `attachable` switch that hid the plus for tasks; don't bring one back.
   Not it, on purpose: a question card's "Something else…" (`AskCard`; the agents' question tools take only a text back, the chat's own box is right below), and the

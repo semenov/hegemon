@@ -69,6 +69,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var files: [FileRef]?
     /// The IDs of secrets attached to a message (their values are only on the Mac).
     var secrets: [String]?
+    /// user, while it's queued: its agent can still give it back (TakeBack.swift).
+    var takeable: Bool?
     /// user: written by Claude in another chat or session, "Moved from hegemon" (backend/focus.go).
     var from: String?
     /// user: the question it answers, when other messages stand between.
@@ -140,7 +142,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var words: String { question.map { rest.isEmpty ? $0 : rest + "\n\n" + $0 } ?? rest }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
+        case id, kind, title, text, state, ts, images, files, secrets, takeable, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd", goesOn = "goes_on"
     }

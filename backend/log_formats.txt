@@ -59,6 +59,7 @@ chat %s: a command of OpenCode's is stopped, its output had grown to %d MB
 chat %s: a command's output can't be cut: %v
 chat %s: a command's output has grown to %d MB, and what writes it can't be seen: %v
 chat %s: a message held back: %v
+chat %s: a message was taken back
 chat %s: a new task's place: %v
 chat %s: a picture to send again: %v
 chat %s: a question refused: %v
@@ -118,6 +119,7 @@ chat %s: read with its tail, after a stop that wasn't orderly
 chat %s: request %s: %v
 chat %s: saved again, after %s
 chat %s: signed in to %s again: %d tasks go on
+chat %s: taking a message back: %v
 chat %s: task %s answers a question of another project, out of turn
 chat %s: task %s didn't get the question: %v
 chat %s: task %s goes over to %s

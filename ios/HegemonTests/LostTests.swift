@@ -137,6 +137,52 @@ import XCTest
         }
     }
 
+    /// Taken back while it's queued: into the box with its secret, though the first answer is lost; and one that has been read stays.
+    func testTakeBack() async throws {
+        log = [put(1, item("u-1", "user", "Hello", "sent"))]
+        let s = await store()
+        let answers = computer.fate
+        var asked = 0, sent = 1
+        computer.fate = { [unowned self] r in
+            if r.path == "/api/chats/a/messages" {
+                sent += 1
+                var it = item("u-" + (r.body["client_id"] as! String), "user", r.body["text"] as! String, "queued")
+                it["takeable"] = true
+                if let v = r.body["secrets"] as? [String], !v.isEmpty { it["secrets"] = ["s-1"] }
+                log.append(put(sent, it))
+                computer.push(["t": "evs", "chat": "a", "events": [log.last!]])
+                return .answer(200, ["ok": true])
+            }
+            guard r.path == "/api/chats/a/takeback" else { return answers(r) }
+            asked += 1
+            return asked == 1 ? .doneAndLost(["ok": true]) : .answer(409, ["error": "It has been read", "code": "already_read"])
+        }
+        s.start()
+        let c = s.chat("a"), box = Composer.draftKey(computer.paired.id, "a")
+        _ = Drafts.take(box)
+        await until("the chat") { c.boxes.count == 1 && s.connection == .online }
+        c.send("Paint it", images: [], secrets: [SecretAttachment(value: "green")])
+        await until("queued") { c.boxes.last?.item.state == "queued" }
+        XCTAssertTrue(c.canTakeBack(try XCTUnwrap(c.boxes.last?.item)))
+        Drafts.keep("And", for: box)
+        c.takeBack(c.boxes.last!.item)
+        await until("it's back") { c.taking.isEmpty }
+        XCTAssertEqual(c.boxes.last?.item.text, "Hello")
+        let back = Drafts.take(box)
+        XCTAssertEqual(back.text, "Paint it\n\nAnd")
+        XCTAssertEqual(back.enclosed.secrets.map(\.value), ["green"])
+
+        c.send("Quickly", images: [])
+        await until("queued") { c.boxes.last?.item.text == "Quickly" && c.boxes.last?.item.state == "queued" }
+        let it = try XCTUnwrap(c.boxes.last?.item)
+        c.takeBack(it)
+        await until("refused") { c.taking.isEmpty }
+        XCTAssertNotNil(c.notTaken[it.id])
+        XCTAssertEqual(c.boxes.last?.id, it.id)
+        XCTAssertNil(Drafts.text(box))
+        s.pause()
+    }
+
     /// Not sent, and the chat left: it's there in the next one and after a new start, and goes under the same ID, once, to the chat's end.
     func testNotSentIsKept() async throws {
         log = [put(1, item("u-1", "user", "Hello"))]

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -206,7 +207,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 			c.put(&cp)
 		}
 	}
-	c.queued = nil
+	c.queued, c.loose = nil, nil
 	c.endBackground()
 	c.finishOpenItems("interrupted")
 	if !p.stopped {
@@ -279,6 +280,7 @@ type streamLine struct {
 	Message         *apiMessage     `json:"message"`
 	ParentToolUseID string          `json:"parent_tool_use_id"`
 	IsReplay        bool            `json:"isReplay"`
+	UUID            string          `json:"uuid"`
 	SessionID       string          `json:"session_id"`
 	Model           string          `json:"model"`
 	Status          string          `json:"status"`
@@ -565,7 +567,9 @@ func (c *Chat) onUser(d *streamLine) {
 		// otherwise leave every later one a step behind, and the last "queued" for good.
 		if len(c.queued) > 0 {
 			n := 1
-			if text := replayText(d); text != "" {
+			if i := slices.IndexFunc(c.queued, func(id string) bool { return d.UUID != "" && c.loose[id] != nil && c.loose[id].uuid == d.UUID }); i >= 0 {
+				n = i + 1
+			} else if text := replayText(d); text != "" {
 				for i, id := range c.queued {
 					if it := c.item(id); it != nil && strings.TrimSpace(it.Text) == text {
 						n = i + 1
@@ -798,6 +802,7 @@ func (c *Chat) emptyTurn() bool {
 // markSent marks the first n queued messages as picked up by Claude.
 func (c *Chat) markSent(n int) {
 	for _, id := range c.queued[:min(n, len(c.queued))] {
+		delete(c.loose, id)
 		if it := c.item(id); it != nil {
 			cp := *it
 			cp.State = "sent"
@@ -936,12 +941,16 @@ func (c *Chat) onControlResponse(raw json.RawMessage) {
 		Subtype   string `json:"subtype"`
 		RequestID string `json:"request_id"`
 		Response  struct {
-			Commands []Command `json:"commands"`
+			Commands  []Command `json:"commands"`
+			Cancelled *bool     `json:"cancelled"` // cancel_async_message
 		} `json:"response"`
 	}
 	json.Unmarshal(raw, &r)
 	if len(r.Response.Commands) > 0 {
 		setCommands(c.meta.Project, r.Response.Commands)
+	}
+	if r.Response.Cancelled != nil {
+		c.claudeGaveBack(r.RequestID, *r.Response.Cancelled)
 	}
 }
 

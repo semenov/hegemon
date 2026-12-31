@@ -165,6 +165,7 @@ What the computer sends by itself has `t` and no `id`.
 | `refused` | 409 | not now, or not here; `error` says why |
 | `bad_request` | 400 | |
 | `forbidden` | 403 | a file that may hold keys, or that may not be read |
+| `already_read` | 409 | the agent has the message, so it can't be taken back (`takeback`): say so |
 | `over` | 409 | the question was answered or taken back before this answer from a notification came: say so, don't repeat |
 | `too_big` | 413 | |
 | `failed` | 5xx | something broke, or what it takes doesn't answer |
@@ -229,6 +230,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `POST /api/topics` | a message's fields and `{model?, effort?, about?: {chat, item, part?}}` → the row |
 | `GET /api/topics?q=` | those found, the older ones too |
 | `POST /api/chats/:id/messages` | `{text, client_id, images?: [{data, media_type, thumb}], files?: [{blob, key, name, size}], secrets?: [text], answers?, shown?, task?}` → `{ok, id}`. `task:true`: written as a new task somewhere else than in the chat (the screen of all tasks): the agent is told to add it as one, no question of the chat's is taken for answered, and the chat stays unread. In `POST /api/chats` it goes to a project whether it has a chat or not |
+| `POST /api/chats/:id/takeback` | `{item}`: a message with `takeable` leaves the chat (`del`) before the agent has read it → `{ok}`; also when it's gone already, so asking again is safe. 409 `already_read`: too late, nothing has changed; 502, 504: the agent didn't answer, the message stays. The words and what was attached are the app's to put back into the box: fetch what it lacks first, pictures by `image`, files by `file` with the file's name as `src`; secrets can't be fetched, so don't offer it without them |
 | `POST /api/chats/:id/interrupt` | stops the answer. `POST /api/chats/:id/stoptask` `{task}`: one thing in the background; `GET /api/chats/:id/bgoutput?task=` → `{output}` |
 | `POST /api/chats/:id/answer` | `{request_id, allow, answers?, message?}`: to an `ask` item |
 | `POST /api/chats/:id/question` | `{id}`: put a question away unanswered |
@@ -288,7 +290,7 @@ They belong to a project's chat; `:id` is that chat's.
 
 Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at `since` (ms), `gap` marks a storage failure. Total, its service subtotal and each of up to 100 rows are `{name,n,values,known}`. Of n observations, known[k] reported values[k] (their sum). Token counts are total, input including read and write (write5m and write1h are subsets), output including reason. search counts web searches. estimate is Claude at API rates, usd what OpenRouter reported. Missing means unknown. Limits are the account's windows now, whatever the period and the filters, each `{pool,plan?,group?,minutes?,used,resets?,at,state,ends?,lately?,slower?,old?}`, used a fraction and times seconds, `at` when it was measured. `state` is the forecast (since Dec 30, absent before): `lasts`, `tight` or `short` at the window's average pace (short has `ends`, when it runs out), `full`, `unused`, `early` (too little of the window has passed), `stale` (measured too long ago), `over` (has reset, not measured since), `unknown`. `lately`: when it runs out at the pace of the last day, though the average says it lasts; `slower`: the average says short, the last day's pace would do.
 
-**A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `answer`, `question`, `search`, `around`, `reset`, `folder`, `goon`, PATCH and DELETE.
+**A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `takeback`, `answer`, `question`, `search`, `around`, `reset`, `folder`, `goon`, PATCH and DELETE.
 
 ## Schedules
 
@@ -430,7 +432,7 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 
 | `kind` | What, with its fields |
 |---|---|
-| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values); `state`: `queued`, `sent`, or `failed` with `error`. `role`, `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
+| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values), `takeable?` (while `queued`: it can be taken back, `takeback`; not every agent can); `state`: `queued`, `sent`, or `failed` with `error`. `role`, `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
 | `text` | the agent's words, Markdown. `state`: `streaming`, `done`. `settled?`: the task in which the question it ends with was answered. Once it's done and ends with ready answers: `question?`, `replies`, `tail`, How a question is shown |
 | `thinking` | `text?` may be empty; `state` as above, `duration_ms?` |
 | `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |

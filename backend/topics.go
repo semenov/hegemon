@@ -591,4 +591,4 @@ func trashTopic(dir string) ([]movedAway, error) {
 }
 
 // topicRoutes is what the app may do with a topic by its id.
-var topicRoutes = append([]string{"", "answer", "reset", "folder", "goon", "question", "search", "around"}, roomRoutes...)
+var topicRoutes = append([]string{"", "answer", "reset", "folder", "goon", "question", "search", "around", "takeback"}, roomRoutes...)
