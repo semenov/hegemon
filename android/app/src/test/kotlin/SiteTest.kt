@@ -22,7 +22,7 @@ class SiteTest {
         assertEquals("https://localhost:8443", SiteLink.of("HTTPS://[::1]:8443"))
         for (no in listOf("http://localhost.evil.com", "http://localhost@evil.com/", "ftp://localhost", "http://evil.com/#@localhost")) assertNull(no, SiteLink.of(no))
         assertEquals(5173, SiteLink.port("http://localhost:5173/a:80")); assertEquals(80, SiteLink.port("http://localhost/a:81")); assertEquals(443, SiteLink.port("https://localhost/"))
-        assertTrue(SiteLink.isPage("docs/a.HTML?x#y")); assertTrue(!SiteLink.isPage("docs/a.md"))
+        assertTrue(SiteLink.isPage("docs/a.HTML?x#y")); assertTrue(!SiteLink.isPage("notes/a.md"))
         assertEquals("http://localhost/docs/a%20b%3Fc%23.html#two", SiteLink.page("docs/a b?c#.html", "docs/x.html#two"))
         assertEquals("text", withoutFront("---\na: 1\n---\ntext"))
     }

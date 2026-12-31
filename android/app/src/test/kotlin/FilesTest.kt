@@ -82,12 +82,12 @@ class FilesTest {
 
     @Test fun long() = test { s ->
         takes = { p -> if ("since=" in p) """{"rev":"2","kind":"text","text":"new ","next":4,"size":9}""" else if ("from=4" in p) (if ("rev=2" in p) """{"text":"file","rev":"2"}""" else """{"changed":true}""") else """{"rev":"1","kind":"text","text":"old ","next":4,"size":8}""" }
-        val f = OpenedFile(s, "atlas", "docs/a.md"); f.load(); assertEquals("old ", f.text)
+        val f = OpenedFile(s, "atlas", "notes/a.md"); f.load(); assertEquals("old ", f.text)
         takes.let { was -> takes = { p -> if (p.contains("from=4") && !p.contains("rev=2")) """{"text":"file","rev":"1"}""" else was(p) } }
         f.loadNext(); assertEquals("old file", f.text); assertNull(f.next)
         // It changed meanwhile: as much of the new one as was read
         f.load(); assertEquals("new file", f.text); assertEquals(1, f.updates)
-        assertEquals("docs/img/a b.png", f.near("./img/a%20b.png#x")); assertEquals("x.md", f.near("../x.md")); assertEquals("top.md", f.near("/top.md"))
+        assertEquals("notes/img/a b.png", f.near("./img/a%20b.png#x")); assertEquals("x.md", f.near("../x.md")); assertEquals("top.md", f.near("/top.md"))
     }
 
     @Test fun whole() = test { s ->
