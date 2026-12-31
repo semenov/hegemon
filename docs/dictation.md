@@ -260,8 +260,9 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
   for dictation; it would help with large files, and at home when the relay is down.
 - **Models by an API**, with the person's own key (the user, Dec 31: "maybe later, if it's convenient for somebody"). Then the rule that no sound leaves the person's own computers gets an exception, to be said beside such a model and before the first dictation. An entry in `hearModels` of another kind.
 - **The two models for many languages on the phone itself**: nobody tried. Both have some three times the parameters of GigaAM v4, so first a Core ML version that streams, its memory and speed.
-- Talking to Claude hands-free, `gpt-live-1.2` as the voice ($0.05 a minute): a large project, and
-  what Claude says would go to OpenAI.
+
+**Turned down: talking to Claude hands-free** (the user, Dec 31, asked whether to make it: "Нет, хватит чтения вслух", no, reading aloud is enough). Don't offer it again. It was thought of with `gpt-live-1.2` as the voice
+($0.05 a minute, and what Claude says would go to OpenAI), then for free with GigaAM and the system's voice. Answers read aloud stay, below.
 
 ## Answers read aloud (Dec 31, hgm-uqu8pf)
 
