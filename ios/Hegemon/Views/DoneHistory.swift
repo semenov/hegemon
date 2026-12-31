@@ -284,7 +284,7 @@ final class DoneList {
             found = try d.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .found)
         }
     }
-    struct Page: Decodable { let tasks: [Row]; let next: String; let open: [Row]? }
+    struct Page: Decodable { @RowByRow var tasks: [Row]; let next: String; @RowByRowIfAny var open: [Row]? }
     struct Group: Identifiable { let day: Date; var rows: [Row]; var id: Date { day } }
 
     private(set) var rows: [Row] = []

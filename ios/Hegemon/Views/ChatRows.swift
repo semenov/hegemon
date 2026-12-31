@@ -68,7 +68,7 @@ struct ItemRow: View {
                     chat.continueOn(store)
                 }
             }
-        default: EmptyView()
+        default: UnknownRow(run: chat.unknownRun(box)) { AnyView(prose($0, streaming: false)) }
         }
     }
 
@@ -94,6 +94,48 @@ struct ItemRow: View {
             .environment(\.discuss, streaming ? nil : discuss)
             .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+    }
+}
+
+/// In place of what this app can't show: of a kind from after it, or with something in it that it can't read (`Item.isUnknown`). What of it has
+/// words of its own is shown, and under them all, once for those one after another, that the app is too old for it. The user, Dec 30: it's bad that
+/// it skips messages it doesn't understand; "message isn't supported by this version of the app".
+struct UnknownRow: View {
+    let run: [ItemBox]
+    let prose: (String) -> AnyView
+    @State private var open = false
+
+    static let icon = "questionmark.square.dashed"
+    static func words(_ n: Int) -> String {
+        n == 1 ? tr("This message isn’t supported by this version of the app.", "Это сообщение не поддерживается этой версией приложения.")
+            : tr("\(n) messages here aren’t supported by this version of the app.",
+                 many(n, "сообщение", "сообщения", "сообщений") + (n % 10 == 1 && n % 100 != 11 ? " здесь не поддерживается" : " здесь не поддерживаются") + " этой версией приложения.")
+    }
+
+    var body: some View {
+        let texts = run.filter { !($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(texts) { prose($0.visibleText) }
+            Button {
+                Haptics.tap()
+                withAnimation(.snappy) { open.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: Self.icon).font(.ui(12))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Self.words(run.count)).font(.ui(13.5))
+                        if open { Text(Update.appHow).font(.ui(13.5)) } else { Text(Update.appTitle).font(.ui(13.5, .medium)).foregroundStyle(Theme.link) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Theme.muted)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("item.unknown")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

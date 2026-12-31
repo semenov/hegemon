@@ -531,7 +531,7 @@ private func spoken(_ english: String?, _ russian: String?) -> String? {
     return Language.shared.russian ? russian ?? e : e
 }
 
-struct ChatState: Codable, Equatable, Sendable {
+struct ChatState: Decodable, Equatable, Sendable {
     var status: String = "idle"
     var activity: String?
     var activityRu: String?
@@ -543,7 +543,7 @@ struct ChatState: Codable, Equatable, Sendable {
     var outputTokens: Int?
     var running: Bool = false
     var queued: Int?
-    var background: [BgTask]?
+    @RowByRowIfAny var background: [BgTask]? = nil
     /// The conversation is being compacted by itself: what's sent now is answered after it.
     var compacting: Bool?
     /// The agent's own turn, not for a message of yours (ChatHold.swift). Nil from a server before Dec 27.
@@ -557,7 +557,7 @@ struct ChatState: Codable, Equatable, Sendable {
     var busy: Bool { status != "idle" }
 }
 
-struct ChatMeta: Codable, Equatable, Sendable {
+struct ChatMeta: Decodable, Equatable, Sendable {
     var id: String
     var project: String
     var title: String
@@ -582,7 +582,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     /// A topic's: the project of the message it was begun from.
     var topicOf: String?
     /// The chat's questions you haven't answered (QuestionCard.swift), and whether this Mac keeps them.
-    var questions: [OpenQuestion]?
+    @RowByRowIfAny var questions: [OpenQuestion]? = nil
     var holds: Bool?
 
     enum CodingKeys: String, CodingKey {
@@ -750,7 +750,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: [TaskRow]?
+struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: SentRows<TaskRow>?
     /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
@@ -760,7 +760,7 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     /// Changes when a project's folder came, went or was renamed; nil from a server before Dec 26.
     let projects: String?
     /// The topics (Topics.swift), the latest first, and how many older ones only a search finds; nil from a server before Dec 26.
-    let topics: [ChatSummary]?
+    let topics: SentRows<ChatSummary>?
     let olderTopics: Int?
     /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
     let rev: Int?
@@ -769,25 +769,40 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
         case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, rev
         case olderTopics = "older_topics"
     }
+
+    /// Only without the chats is there no list; any other part that can't be read is as one that didn't come.
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        chats = try c.decode(SentRows<ChatSummary>.self, forKey: .chats)
+        tasks = c.ifReadable(.tasks); topics = c.ifReadable(.topics); olderTopics = c.ifReadable(.olderTopics); rev = c.ifReadable(.rev)
+        limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance)
+        codex = c.ifReadable(.codex); go = c.ifReadable(.go); antigravity = c.ifReadable(.antigravity)
+        agents = c.rows(.agents); system = c.ifReadable(.system); models = c.ifReadable(.models); settings = c.ifReadable(.settings)
+        start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched); dictation = c.ifReadable(.dictation)
+        feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects)
+    }
 }
 
 /// What changed in a list since the Mac last sent it (backend/changes.go): the rows gone, and the new or changed ones with their place.
 struct RowsChange<Row: Decodable & Identifiable & Sendable>: Decodable, Sendable where Row.ID == String {
-    struct Placed: Decodable, Sendable { let at: Int; let row: Row }
+    struct Placed: Decodable, Sendable { let at: Int; let row: SentRows<Row>.Sent }
     let gone: [String]?
     let set: [Placed]?
     /// How many there are then.
     let n: Int
 
     /// The rows with the change made; nil if it doesn't fit them: the whole list has to come again.
-    func applied(to rows: [Row]) -> [Row]? {
+    func applied(to rows: SentRows<Row>) -> SentRows<Row>? {
         let out = Set(gone ?? []).union((set ?? []).map(\.row.id))
-        var now = rows.filter { !out.contains($0.id) }
+        var now = rows.all.filter { !out.contains($0.id) }
         for s in set ?? [] {
             guard s.at <= now.count else { return nil }
             now.insert(s.row, at: s.at)
         }
-        return now.count == n ? now : nil
+        guard now.count == n else { return nil }
+        var changed = rows
+        changed.all = now
+        return changed
     }
 }
 
@@ -808,11 +823,10 @@ struct ListChange: Decodable {
         enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, switched, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
-            func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
-            limits = try get(.limits); forecast = try get(.forecast); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
-            agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves); switched = try get(.switched)
-            dictation = try get(.dictation); feed = try get(.feed); inbox = try get(.inbox); projects = try get(.projects); olderTopics = try get(.olderTopics)
-            go = c.contains(.go) ? .some(try get(.go)) : .none
+            limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance); codex = c.ifReadable(.codex); antigravity = c.ifReadable(.antigravity)
+            agents = c.rows(.agents); models = c.ifReadable(.models); settings = c.ifReadable(.settings); start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched)
+            dictation = c.ifReadable(.dictation); feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); olderTopics = c.ifReadable(.olderTopics)
+            go = (try? c.decodeNil(forKey: .go)) == true ? .some(nil) : (c.ifReadable(.go) as CodexLimits?).map { .some($0) } ?? .none
         }
     }
     private enum Keys: String, CodingKey { case from, rev, chats, tasks, topics }
@@ -910,28 +924,38 @@ struct SnapPush: Decodable {
     let chat: String
     let seq: Int
     let items: [Item]
-    let state: ChatState
-    let meta: ChatMeta
+    /// Nil: it couldn't be read, and what the app has of the chat stays.
+    let state: ChatState?
+    let meta: ChatMeta?
     /// Messages before the first item sent, left on the Mac (the snapshot starts at the last compact).
     let earlier: Int?
-    let todos: [Todo]?
-    let doneTodos: [Todo]?
+    let todos: SentRows<Todo>?
+    let doneTodos: SentRows<Todo>?
 
     enum CodingKeys: String, CodingKey {
         case chat, seq, items, state, meta, earlier, todos, doneTodos = "done_todos"
     }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        chat = try c.decode(String.self, forKey: .chat)
+        seq = try c.decode(Int.self, forKey: .seq)
+        items = try c.decode(AllItems.self, forKey: .items).wrappedValue
+        state = c.ifReadable(.state); meta = c.ifReadable(.meta); earlier = c.ifReadable(.earlier)
+        todos = c.ifReadable(.todos); doneTodos = c.ifReadable(.doneTodos)
+    }
 }
 /// A task's conversation (GET /api/chats/:id/session). `active`: the chat is in that session now.
 struct TaskConversation: Decodable {
-    let items: [Item]
+    @AllItems var items: [Item]
     let earlier: Int
     let sessions: [String]
     let active: Bool
     let seq: Int
     let state: ChatState
 }
-struct EarlierItems: Decodable { let items: [Item]; let earlier: Int }
-struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }
+struct EarlierItems: Decodable { @AllItems var items: [Item]; let earlier: Int }
+struct EventsPush: Decodable { let chat: String; @RowByRow var events: [ChatEvent] }
 struct ChatEvent: Decodable {
     let seq: Int
     let op: String
@@ -941,14 +965,25 @@ struct ChatEvent: Decodable {
     let s: String?
     let state: ChatState?
     let meta: ChatMeta?
-    let todos: [Todo]?
-    let doneTodos: [Todo]?
+    let todos: SentRows<Todo>?
+    let doneTodos: SentRows<Todo>?
     /// op todos+: what changed in them.
     let todosNew: RowsChange<Todo>?
     let doneNew: RowsChange<Todo>?
 
     enum CodingKeys: String, CodingKey {
         case seq, op, item, id, field, s, state, meta, todos, doneTodos = "done_todos", todosNew = "todos_new", doneNew = "done_new"
+    }
+
+    /// Its number and what it is have to be there; a part that can't be read is as one that isn't there, an item becomes one to say so.
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        seq = try c.decode(Int.self, forKey: .seq)
+        op = try c.decode(String.self, forKey: .op)
+        item = (c.ifReadable(.item) as AnyItem?)?.item
+        id = c.ifReadable(.id); field = c.ifReadable(.field); s = c.ifReadable(.s)
+        state = c.ifReadable(.state); meta = c.ifReadable(.meta)
+        todos = c.ifReadable(.todos); doneTodos = c.ifReadable(.doneTodos); todosNew = c.ifReadable(.todosNew); doneNew = c.ifReadable(.doneNew)
     }
 }
 

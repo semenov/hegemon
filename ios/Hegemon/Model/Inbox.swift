@@ -119,7 +119,7 @@ struct InboxEntry: Codable, Equatable, Sendable, Identifiable {
 
 /// What comes with the list: all that's open, and when the history last grew.
 struct InboxRows: Decodable, Equatable, Sendable {
-    var open: [InboxEntry]
+    @RowByRow var open: [InboxEntry]
     var history: Double?
     var waiting: [InboxEntry] { open.filter(\.waits) }
 }
@@ -152,8 +152,16 @@ struct Comment: Decodable, Equatable, Identifiable, Sendable {
 }
 
 extension AppStore {
-    struct InboxPage: Decodable { let rows: [InboxEntry]; let more: Bool }
-    struct EntryWhole: Decodable { let entry: InboxEntry; let item: Item?; let comments: [Comment]? }
+    struct InboxPage: Decodable { @RowByRow var rows: [InboxEntry]; let more: Bool }
+    struct EntryWhole: Decodable {
+        let entry: InboxEntry, item: Item?, comments: [Comment]?
+        private enum Keys: String, CodingKey { case entry, item, comments }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: Keys.self)
+            entry = try c.decode(InboxEntry.self, forKey: .entry)
+            item = c.ifReadable(.item); comments = c.rows(.comments)
+        }
+    }
 
     /// Those that wait for you; `chat`: of that project alone.
     func waiting(in chat: String? = nil) -> [InboxEntry] {
@@ -171,7 +179,7 @@ extension AppStore {
     }
 
     func comments(chat: String, todo: String) async throws -> [Comment] {
-        struct R: Decodable { let comments: [Comment] }
+        struct R: Decodable { @RowByRow var comments: [Comment] }
         return try Coding.decoder.decode(R.self, from: try await call("GET", "/api/chats/\(chat)/comments?todo=" + query(todo), timeout: 40)).comments
     }
 

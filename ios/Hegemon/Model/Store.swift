@@ -35,10 +35,10 @@ final class AppStore {
     @ObservationIgnored private var taskDaysOf: Date?
     var listLoaded = false { didSet { countProjects() } }
     /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
-    @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow], topics: [ChatSummary]?)?
+    @ObservationIgnored private var macList: (rev: Int, chats: SentRows<ChatSummary>, tasks: SentRows<TaskRow>, topics: SentRows<ChatSummary>?)?
     @ObservationIgnored private var listAgain: Task<Void, Never>?
     #if DEBUG
-    @ObservationIgnored private var checking: (chats: [ChatSummary], tasks: [TaskRow], topics: [ChatSummary]?)?
+    @ObservationIgnored private var checking: (chats: SentRows<ChatSummary>, tasks: SentRows<TaskRow>, topics: SentRows<ChatSummary>?)?
     #endif
     var limits: Limits?
     var balance: Balance?
@@ -315,7 +315,7 @@ final class AppStore {
         projectsAsked += 1
         let n = projectsAsked
         guard let data = try? await call("GET", "/api/projects"),
-              let ps = try? Coding.decoder.decode([Project].self, from: data) else { projectsFailed = true; return }
+              let ps = try? Coding.decoder.rows(Project.self, from: data) else { projectsFailed = true; return }
         guard n > projectsShown else { return }
         projectsShown = n
         projectsLoaded = true
@@ -326,7 +326,7 @@ final class AppStore {
     /// Has the Mac ask every agent anew. What it finds comes with the list too.
     func refreshAgents() async {
         guard let data = try? await call("POST", "/api/agents", timeout: 60),
-              let a = try? Coding.decoder.decode([AgentInfo].self, from: data) else { return }
+              let a = try? Coding.decoder.rows(AgentInfo.self, from: data) else { return }
         agents = a
     }
 
@@ -337,14 +337,14 @@ final class AppStore {
 
     func loadModels() async {
         guard let data = try? await call("GET", "/api/models"),
-              let ms = try? Coding.decoder.decode([ModelInfo].self, from: data), !ms.isEmpty else { return }
+              let ms = try? Coding.decoder.rows(ModelInfo.self, from: data), !ms.isEmpty else { return }
         models = ms
     }
 
     func loadCommands(project: String) async {
         guard commands[project] == nil,
               let data = try? await call("GET", "/api/commands?project=" + (project.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")),
-              let cs = try? Coding.decoder.decode([SlashCommand].self, from: data) else { return }
+              let cs = try? Coding.decoder.rows(SlashCommand.self, from: data) else { return }
         commands[project] = cs
     }
 
@@ -486,7 +486,7 @@ final class AppStore {
     /// All the topics it finds, the old ones too, by their titles and what was said in them.
     func findTopics(_ q: String) async throws -> [ChatSummary] {
         let data = try await call("GET", "/api/topics?q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
-        let found = try Coding.decoder.decode([ChatSummary].self, from: data)
+        let found = try Coding.decoder.rows(ChatSummary.self, from: data)
         for t in found { foundTopics[t.id] = t }
         return found
     }
@@ -755,12 +755,12 @@ final class AppStore {
             #if DEBUG
             if let was = checking { // -demoCheckList: what came as changes against the whole
                 checking = nil
-                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? []) && was.topics == l.topics ? "same" : "APART"), \(l.chats.count) chats, \(l.tasks?.count ?? 0) tasks")
+                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? SentRows()) && was.topics == l.topics ? "same" : "APART"), \(l.chats.all.count) chats, \(l.tasks?.all.count ?? 0) tasks")
             }
             #endif
-            macList = (l.rev ?? 0, l.chats, l.tasks ?? [], l.topics)
-            show(chats: l.chats, tasks: l.tasks ?? [])
-            show(topics: l.topics, older: l.olderTopics)
+            macList = (l.rev ?? 0, l.chats, l.tasks ?? SentRows(), l.topics)
+            show(chats: l.chats.rows, tasks: l.tasks?.rows ?? [])
+            show(topics: l.topics?.rows, older: l.olderTopics)
             forecast = l.forecast
             show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
             if let s = l.system { Computer.shared.learn(s, of: mac) }
@@ -782,7 +782,7 @@ final class AppStore {
             guard let l, let m = macList, l.from == m.rev,
                   let cs = l.chats.map({ $0.applied(to: m.chats) }) ?? m.chats,
                   let ts = l.tasks.map({ $0.applied(to: m.tasks) }) ?? m.tasks,
-                  let tops = l.topics.map({ $0.applied(to: m.topics ?? []) }) ?? .some(m.topics ?? []) else {
+                  let tops = l.topics.map({ $0.applied(to: m.topics ?? SentRows()) }) ?? .some(m.topics ?? SentRows()) else {
                 Log.add("list: a change doesn't fit; asking for all of it")
                 askList()
                 return
@@ -797,8 +797,8 @@ final class AppStore {
                 }
             }
             #endif
-            show(chats: cs, tasks: ts)
-            show(topics: macList?.topics, older: l.rest.olderTopics ?? olderTopics)
+            show(chats: cs.rows, tasks: ts.rows)
+            show(topics: macList?.topics?.rows, older: l.rest.olderTopics ?? olderTopics)
             let r = l.rest
             if let f = r.forecast { forecast = f }
             show(limits: r.limits, balance: r.balance, codex: r.codex, antigravity: r.antigravity, models: r.models)
@@ -1043,7 +1043,7 @@ final class ChatModel: Identifiable {
     /// The finished ones, the latest first.
     var doneTodos: [Todo] = []
     /// Both as the Mac last sent them, without what was changed here meanwhile: changes go on top of these.
-    @ObservationIgnored private var macTodos: (open: [Todo], done: [Todo])?
+    @ObservationIgnored private var macTodos: (open: SentRows<Todo>, done: SentRows<Todo>)?
     /// Tasks opened by their key which the lists above may not have: finished long ago, or the chat
     /// is still loading.
     var found: [String: Todo] = [:]
@@ -1134,7 +1134,28 @@ final class ChatModel: Identifiable {
             if b.item.kind == "thinking", out.last?.item.kind == "thinking" { continue }
             out.append(b)
         }
-        return out.filter { $0.item.kind != "thinking" || ThinkingRow.shows(thinkingRun($0)) }
+        out = out.filter { $0.item.kind != "thinking" || ThinkingRow.shows(thinkingRun($0)) }
+        guard out.contains(where: { $0.item.isUnknown }) else { return out }
+        var told: Set<String> = [] // one row for those one after another
+        return out.filter { b in
+            guard b.item.isUnknown else { return true }
+            guard !told.contains(b.id) else { return false }
+            told.formUnion(unknownRun(b).map(\.id))
+            return true
+        }
+    }
+
+    /// The items this app can't show that follow each other from `box` on, with nothing drawn between them (UnknownRow).
+    func unknownRun(_ box: ItemBox) -> [ItemBox] {
+        guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return [box] }
+        var run = [box]
+        for b in boxes[(i + 1)...] where b.item.parent == nil {
+            if b.item.isUnknown { run.append(b); continue }
+            if b.item.kind == "turn", b.item.state == "quiet" { continue }
+            if b.item.kind == "thinking", !ThinkingRow.shows(thinkingRun(b)) { continue }
+            break
+        }
+        return run
     }
 
     /// Pictures as sent, fetched from the Mac when one is opened (the chat has thumbnails).
@@ -1142,10 +1163,11 @@ final class ChatModel: Identifiable {
 
     /// Brings the part of the chat before what's loaded (the snapshot starts at the last compact).
     func loadEarlier() async {
-        guard earlier > 0, let store, let first = boxes.first?.item.id,
+        guard earlier > 0, let store, let first = boxes.first(where: { $0.item.hasID })?.id,
               let data = try? await store.call("GET", (task.map { "/api/chats/\(id)/session?todo=\($0)&" } ?? "/api/chats/\(id)/earlier?") + "before=\(first)", timeout: 40),
               let e = try? Coding.decoder.decode(EarlierItems.self, from: data),
-              boxes.first?.item.id == first else { return }
+              let at = index[first] else { return }
+        boxes.removeFirst(at) // without an ID to ask by: they come again at the end of this part
         boxes.insert(contentsOf: e.items.map { ItemBox($0, revealed: true) }, at: 0)
         reindex()
         earlier = e.earlier
@@ -1282,18 +1304,19 @@ final class ChatModel: Identifiable {
     private func take(_ s: SnapPush) {
         boxes = s.items.map { ItemBox($0, revealed: true) }
         reindex()
-        state = s.state
-        meta = s.meta
+        if let st = s.state { state = st }
+        if let m = s.meta { meta = m }
         seq = s.seq
         earlier = s.earlier ?? 0
-        todos = s.todos ?? []
-        doneTodos = s.doneTodos ?? []
+        let (open, done) = (s.todos ?? SentRows(), s.doneTodos ?? SentRows())
+        todos = open.rows
+        doneTodos = done.rows
         #if DEBUG
         if let m = macTodos, UserDefaults.standard.bool(forKey: "demoCheckList") {
-            Log.add("tasks check: \(m.open == todos && m.done == doneTodos ? "same" : "APART"), \(todos.count) and \(doneTodos.count) done")
+            Log.add("tasks check: \(m.open == open && m.done == done ? "same" : "APART"), \(todos.count) and \(doneTodos.count) done")
         }
         #endif
-        macTodos = (todos, doneTodos)
+        macTodos = (open, done)
         loaded = true
         tick += 1
         if let part { Task { await part.loadConversation() } }
@@ -1334,9 +1357,9 @@ final class ChatModel: Identifiable {
             case "meta":
                 if let m = ev.meta { meta = m }
             case "todos":
-                if let t = ev.todos { showTodos(t, ev.doneTodos ?? []) }
+                if let t = ev.todos { showTodos(t, ev.doneTodos ?? SentRows()) }
             case "todos+":
-                if let parent { showTodos(parent.todos, parent.doneTodos); continue } // it has them already
+                if let parent { (todos, doneTodos) = (parent.todos, parent.doneTodos); continue } // it has them already
                 guard let m = macTodos, let t = ev.todosNew.map({ $0.applied(to: m.open) }) ?? m.open,
                       let d = ev.doneNew.map({ $0.applied(to: m.done) }) ?? m.done else {
                     Log.add("tasks: a change doesn't fit; asking for the chat again")
@@ -1363,15 +1386,15 @@ final class ChatModel: Identifiable {
         part?.applyPart(events)
     }
 
-    private func showTodos(_ open: [Todo], _ done: [Todo]) {
+    private func showTodos(_ open: SentRows<Todo>, _ done: SentRows<Todo>) {
         macTodos = (open, done)
         #if DEBUG
         Frames.note("tasks came")
         #endif
         // No withAnimation: it first draws what else has changed in this batch, and a view drawn there, a new task's card, then
         // doesn't hear of the change made inside (hgm-r9ggb5). The screens animate it themselves.
-        todos = open
-        doneTodos = done
+        todos = open.rows
+        doneTodos = done.rows
     }
 
     /// The chat's events, once the conversation is there (it's loaded as of an event).

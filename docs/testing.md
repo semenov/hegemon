@@ -108,6 +108,9 @@ message's picture full screen), `-demoSettings YES` (the settings open), `-demoT
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.
 
+`UnknownItems` (what the app can't show or read: `docs/protocol-review.md`, 9 and 10): `testDemo` and `testRussian` need no server, `-demoUnknown YES` reads broken lists and chats by itself and says on the screen what didn't come out as it should. With a server:
+`python3 tools/stage-unknown.py $S`, which also makes one that sends broken rows (how to build it stands in the script), `testReal` with `TOWER_CHAT=e0e0e0e0-1111-4222-8333-444444444444`, `TOWER_UNKNOWN=2` (how many lines there have to be; 0 for a copy of a real chat, `tools/stage-real-chat.py`, first), and `testList` with `TOWER_LIST=1`.
+
 `Topics` (chats outside the projects): `docs/topics.md`, Trying it. `ProjectFiles` (the tree, a file, git's changes): `docs/files.md`, Trying it.
 
 UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with

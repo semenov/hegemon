@@ -541,7 +541,12 @@ struct TodoList: View {
 
 /// A subagent's tool calls, compact, newest last.
 struct AgentSteps: View {
-    let children: [ItemBox]
+    /// Of those this app can't show, one line for several in a row.
+    private let children: [ItemBox]
+
+    init(children: [ItemBox]) {
+        self.children = children.indices.filter { !children[$0].item.isUnknown || $0 == 0 || !children[$0 - 1].item.isUnknown }.map { children[$0] }
+    }
 
     var body: some View {
         if !children.isEmpty {
@@ -552,8 +557,8 @@ struct AgentSteps: View {
                 ForEach(children.suffix(6)) { c in
                     let info = ToolInfo(c.item)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: info.icon).font(.ui(11)).foregroundStyle(Theme.muted).frame(width: 16)
-                        Text(info.title).font(.ui(13)).foregroundStyle(Theme.text.opacity(0.85))
+                        Image(systemName: c.item.isUnknown ? UnknownRow.icon : info.icon).font(.ui(11)).foregroundStyle(Theme.muted).frame(width: 16)
+                        Text(c.item.isUnknown ? UnknownRow.words(1) : info.title).font(.ui(13)).foregroundStyle(Theme.text.opacity(0.85))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if c.item.state == "running" { Beacon(mode: .working, size: 5) }

@@ -73,13 +73,13 @@ extension ChatModel {
 
     /// The answer that a limit broke off is the chat's last, so another agent can take it up.
     func canContinue(_ box: ItemBox) -> Bool {
-        guard box.item.limit == true, !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) }) else { return false }
+        guard box.item.limit == true, !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }) else { return false }
         return last === box
     }
 
     /// The chat's last answer broke off since its agent was signed out.
     var brokeOffSignedOut: Bool {
-        guard !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) }), last.item.kind == "turn" else { return false }
+        guard !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }), last.item.kind == "turn" else { return false }
         return Engine(signedOut: last.item.error) != nil
     }
 

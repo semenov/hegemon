@@ -37,7 +37,7 @@ struct DeviceList: Decodable, Equatable {
     var computer: String
     var kind: String?
     var account: AccountState
-    var devices: [DeviceRow]
+    @RowByRow var devices: [DeviceRow]
 }
 
 /// A code for one more device.

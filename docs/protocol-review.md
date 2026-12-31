@@ -4,7 +4,7 @@ Looked at while `docs/protocol.md` was written, with one question: what would hi
 **Tried**: shown by a test written for it. **Read**: seen in the code of both sides. **Assumed**: neither.
 Size: small, a place or two; middle, several files on one side or both; large, a task of its own with a trial of old apps.
 
-**Put off** (the user, Dec 29, asked whether to do the versions, the codes for errors and the broken rows now: "for now probably do nothing, just write it down in the list of improvements"). So this file is that list; nothing in it is begun without their word. Of it these three were advised first, also without Android: 2, 4 and 6 below.
+**Put off** (the user, Dec 29, asked whether to do the versions, the codes for errors and the broken rows now: "for now probably do nothing, just write it down in the list of improvements"). So this file is that list; nothing in it is begun without their word. Of it these three were advised first, also without Android: 2, 4 and 6 below. The sixth is done (Dec 31, hgm-de9zhq), the user having heard that unknown messages vanish: "Yes, probably it's bad that it skips messages it doesn't understand".
 
 ## The order proposed
 
@@ -15,7 +15,7 @@ Size: small, a place or two; middle, several files on one side or both; large, a
 3. Notifications through Google. Middle.
 4. Codes for errors. Middle.
 5. What's ours alone out of the messages, and what the app has to work out into them. Middle, the most useful of all for a second app.
-6. An unknown or broken row must not take the whole list with it. Small, in the app we have.
+6. An unknown or broken row must not take the whole list with it: done in our app (hgm-de9zhq).
 7. Examples of messages, which both apps' tests read. Small.
 
 **Later**, when something else is done there: one kind of time, one shape of limits, marks for `projects` and `models`, the dead paths. **Not to touch**: the last section.
@@ -60,10 +60,14 @@ Give the wire types of their own, filled in one place. Middle; old apps don't re
 
 Add the fields, leave the old way for apps from before. Middle, a rule at a time. The first two are worth most.
 
-**9. One broken row, and the list is empty. Read.** Our app reads a message as a whole or not at all (`handlePush`: "can't decode", in the log only): an item, an agent or a task without a field it holds for required (`agents[].state`, `todo.text`, `hold.for`) stops the list or the chat for good, with nothing on the screen.
-`Hold.for` is still sent empty for that reason alone. Read rows one by one, leave out those that don't fit, and count them in the log. Small, in the app; a new one should be made so from the start.
+**9. One broken row, and the list is empty. Read; mended Dec 31, hgm-de9zhq.** Our app read a message as a whole or not at all (`handlePush`: "can't decode", in the log only): an item, an agent or a task without a field it holds for required (`agents[].state`, `todo.text`, `hold.for`) stopped the list or the chat for good, with nothing on the screen.
+`Hold.for` is still sent empty for that reason alone, and has to be while such apps are about.
+Now rows are read one by one (`ios/Hegemon/Model/RowByRow.swift`): the projects, chats, topics, tasks, agents, models, inbox, feed, history, devices. One that doesn't fit is left out and stands in the log with the field, never what's in it; a part of the list that isn't rows (the limits, the settings) is as one that didn't come.
+In the lists that come as changes it keeps its place (`SentRows`): the changes count it, and without it none would fit, so the whole would be asked for each time. In a chat it's an item that says so (10). A new app should be made so from the start.
+Inside a row nothing is spared: a task with one broken step is left out whole. A project's files and what a task changed are still read as a whole.
 
-**10. An unknown kind vanishes. Read.** An item of a kind the app doesn't know isn't drawn (`ItemRow`, `default: EmptyView()`), and nobody learns that something was there. See Versions, rule 6.
+**10. An unknown kind vanishes. Read; mended Dec 31, hgm-de9zhq.** An item of a kind the app didn't know wasn't drawn, and nobody learned that something was there. Now there's a quiet line, "This message isn't supported by this version of the app" (the user's words), and "Update the app", which a tap turns into how (`UnknownRow`); its `text`, if it has one, above that. One line for those in a row, also with a quiet turn between them.
+What's known and drawn as nothing on purpose gets none: a turn with `state:"quiet"`, thinking without words under 10 s. The kinds the app knows stand in `Item.isUnknown`; `TestAppKnowsKinds` fails when the server makes one that isn't there. The chats kept on the user's Mac had no others (60,000 items).
 
 **11. The translation is a file inside the app. Read.** `russian.json` is built into the app and matched by the English text; what the server says newer than the app stays English. Good enough for Android too: it takes the same file. Better, once codes are there: the device says its `lang` in the hello, and the server
 sends the texts in it. Not at once: `_ru` fields and the file would both have to stay for old apps.
@@ -104,7 +108,7 @@ Two numbers (`docs/versions.md`): the server's `api`, 13 now, and the app's, 1. 
 - **The app's number is one for all.** Android's 1 would be the iPhone's 1. When the iPhone learns something and `appWanted` becomes 2, every Android is told to update, to a version there isn't. The hello doesn't say which app it is (`kind` comes later, in `POST /api/device`).
 - **One number is a ladder.** An app that can do 13 is taken to do 8 as well. Android will begin with chats and tasks and come to the files later: no number says that.
 - **The relay says no number at all.** What it can (sending through Google, the size of a frame) nobody can ask.
-- **An old app isn't told what it doesn't show**: unknown things vanish (10), and "Update the app" is on the settings page only.
+- **An old app isn't told what it doesn't show**: "Update the app" is on the settings page only, and since Dec 31 where an unknown item is (10).
 - **How long the old is kept is nowhere said**, so nothing is ever taken out.
 
 ## The rules proposed
@@ -134,9 +138,9 @@ Sealed, so that nobody on the way can change them. Middle.
 **6. What's unknown.**
 - A field: passed over. It's not sent back as if understood either: a request says only what's to change.
 - An event (`op`) or a message (`t`): passed over, its number counted.
-- **An item of an unknown kind**: a quiet line with its `text`, if there is one, else "The app is too old to show this", with "Update the app". So a new kind has to have a `text` that makes sense by itself.
+- **An item of an unknown kind**: its `text`, if there is one, and a quiet line, "This message isn't supported by this version of the app", with "Update the app". So a new kind has to have a `text` that makes sense by itself. Done, and a rule in `docs/protocol.md`.
 - A value: the document names the ordinary one it falls to (a task's `stage`: to do; an entry's `need`: decide). What asks for a yes or a no is always shown, however unknown: better a plain question than a computer that waits in silence.
-- A broken row: left out alone, and counted in the log (9).
+- A broken row: left out alone, and counted in the log (9). Done.
 
 **7. How long.** The server updates itself within a day, an app when its owner and the store please. So:
 - the *server* keeps what an app needs for **six months** after that app's successor was released;

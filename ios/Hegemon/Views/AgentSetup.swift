@@ -18,9 +18,9 @@ struct AgentSetup: Decodable, Equatable {
 }
 
 struct AgentSetups: Decodable {
-    var setups: [AgentSetup]
+    @RowByRow var setups: [AgentSetup]
     var signin: [String: String]
-    var agents: [AgentInfo]?
+    @RowByRowIfAny var agents: [AgentInfo]?
 }
 
 extension Engine {

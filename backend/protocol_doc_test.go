@@ -121,6 +121,36 @@ func TestProtocolDoc(t *testing.T) {
 	}
 }
 
+// TestAppKnowsKinds: an item of a kind that isn't in the app's list gets "This message isn't supported by this version of the app". A new kind goes
+// into `Item.isUnknown` with its case in `ItemRow`, and has a `text` for the apps from before it (docs/protocol.md, Item).
+func TestAppKnowsKinds(t *testing.T) {
+	b, err := os.ReadFile("../ios/Hegemon/Model/RowByRow.swift")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, s, _ := strings.Cut(string(b), "var isUnknown: Bool")
+	list, _, ok := strings.Cut(s, ": false")
+	if !ok {
+		t.Fatal("no list of kinds in Item.isUnknown")
+	}
+	files, _ := os.ReadDir(".")
+	n := 0
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".go") || strings.HasSuffix(f.Name(), "_test.go") {
+			continue
+		}
+		src, _ := os.ReadFile(f.Name())
+		for _, m := range regexp.MustCompile(`Item\{[^}\n]*?\bKind: "([a-z]+)"`).FindAllStringSubmatch(string(src), -1) {
+			if n++; !strings.Contains(list, `"`+m[1]+`"`) {
+				t.Errorf("%s: the app doesn't know items of the kind %q", f.Name(), m[1])
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("no items found in the code, the test looks for them in the wrong way")
+	}
+}
+
 // wireFields are the names a type's fields have in JSON.
 func wireFields(t reflect.Type) (out []string) {
 	for i := range t.NumField() {

@@ -242,6 +242,8 @@ Always say `"changes":true`: without it the whole is sent at every change (`docs
 
 **Rule for all of it**: a `t`, an `op` or a field the app doesn't know is passed over (an op with its `seq` counted). When something known doesn't fit, ask for the whole again.
 
+**Read rows one by one.** One row with a field missing or of another type must not take the list with it: leave it out, show the others, and write to the log which field it was. It keeps its place in what changes are put on, since `at` and `n` count it. An item of a chat isn't left out but shown as one of an unknown kind (Item).
+
 ## The list: `SUB /chats` `{"changes":true}`
 
 First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,"rev":42,…}` with what changed, at most every 0.5 s.
@@ -308,6 +310,11 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 | `compact` | the conversation was compacted: `summary?`; `auto?`: by the app itself, nothing folds |
 | `fresh` | a new session begins: `turns?`, `cost_usd?` of the last one, `session?` |
 | `task` | a task made here, as it is now: `todo`; `state`: `chat`, `deleted` when it's no longer on the list |
+
+**A kind the app doesn't know**, or an item it can't read: never nothing. Show its `text`, if it has one, as Markdown, and a quiet line, "This message isn't supported by this version of the app", with the way to update it; one line for several in a row.
+What's known and has nothing to show gets no such line: a `turn` with `state:"quiet"`, `thinking` without words.
+
+**Adding a kind**, on the server: it has to have a `text` that makes sense by itself, as Markdown in the chat's language, since that's all an app from before shows of it. What isn't worth such a line there isn't an item of a new kind, but a field of an old one, or an event.
 
 `parent?` is the `tool_id` of the subagent's tool whose step this is: shown inside that one's card, not in the feed. `thread?` ties words to a question they're a comment on. `review?` and `veiled?` are the server's own.
 

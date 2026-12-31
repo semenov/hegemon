@@ -303,7 +303,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
 /// The part of the feed that's here: from the latest, a page after a page.
 @MainActor @Observable
 final class FeedList {
-    struct Page: Decodable { let rows: [FeedRow]; let next: String }
+    struct Page: Decodable { @RowByRow var rows: [FeedRow]; let next: String }
     struct Group: Identifiable { let day: Date; var rows: [FeedRow]; var id: Date { day } }
 
     private(set) var rows: [FeedRow] = []
