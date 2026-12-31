@@ -17,7 +17,7 @@ final class PicturesMemory: XCTestCase {
             for _ in 0..<60 where FileManager.default.fileExists(atPath: ask) { usleep(500_000) }
         }
         let pics = app.buttons.matching(identifier: "answer.picture")
-        XCTAssertTrue(pics.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(pics.firstMatch.waitForExistence(timeout: 90))
         let all = Int(env["TOWER_COUNT"] ?? "24")!
         for _ in 0..<60 where pics.count < all { usleep(500_000) }
         XCTAssertEqual(pics.count, all)

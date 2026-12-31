@@ -18,8 +18,9 @@ TEST_RUNNER_TOWER_CHAT=ddddddd1-1111-4222-8333-444444444444 TEST_RUNNER_TOWER_SH
 while kill -0 $ui 2>/dev/null; do
   for f in "$S"/shots/ask-*; do
     [ -e "$f" ] || continue
-    [[ $f = *5-warned ]] && { xcrun simctl spawn "$SIM" notifyutil -p UISimulatedMemoryWarningNotification; sleep 2; }
-    pid=$(xcrun simctl spawn "$SIM" launchctl list | awk -v a="$APP" 'index($3, "UIKitApplication:" a "[") { print $1 }')
+        pid=$(xcrun simctl spawn "$SIM" launchctl list | awk -v a="$APP" 'index($3, "UIKitApplication:" a "[") { print $1 }')
+    # What the Simulator's "Simulate Memory Warning" does.
+    [[ $f = *5-warned ]] && { xcrun lldb --batch -p "$pid" -o 'expr -l objc -- (void)[(id)[(id)NSClassFromString(@"UIApplication") sharedApplication] _performMemoryWarning]' > "$S/lldb.log" 2>&1; sleep 3; }
     echo "${f##*/ask-}: $(footprint "$pid" | grep -E 'phys_footprint:|^ *phys_footprint_peak:' | tr -s ' ' | paste -sd' ' -)"
     rm -f "$f"
   done

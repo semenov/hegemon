@@ -29,7 +29,7 @@ struct ShownPicture {
         // The phone's width, or the reading column of an iPad and the Mac (`readable`).
         let screen = UIScreen.main, dots = max(screen.scale, 2)
         let column = UIDevice.current.userInterfaceIdiom == .phone ? min(screen.bounds.width, screen.bounds.height) : 820
-        guard let (small, size) = await Task.detached(operation: { Self.small(data, for: place, width: column, dots: dots) }).value else {
+        guard let (small, size) = await Unpacking.one.small(data, for: place, width: column, dots: dots) else {
             throw AppStore.StoreError.server(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может"))
         }
         (self.small, self.size, self.whole) = (small, size, whole)
@@ -45,6 +45,15 @@ struct ShownPicture {
         let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                     kCGImageSourceThumbnailMaxPixelSize: max(1, Int((side - 0.01).rounded(.up))), kCGImageSourceShouldCacheImmediately: true]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, how as CFDictionary).map { (UIImage(cgImage: $0), size) }
+    }
+}
+
+/// One at a time, off the main thread: a chat's pictures all come at once, and unpacked together they'd take for a moment what they no longer take after.
+private actor Unpacking {
+    static let one = Unpacking()
+
+    func small(_ data: Data, for place: ShownPicture.Place, width: CGFloat, dots: CGFloat) -> (UIImage, CGSize)? {
+        autoreleasepool { ShownPicture.small(data, for: place, width: width, dots: dots) }
     }
 }
 
