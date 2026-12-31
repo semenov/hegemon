@@ -5,8 +5,8 @@
 # more by itself, as a loaded computer makes some fail; only what passes all three counts, and it's named. docs/testing.md, What loads the Mac.
 # With -race rather tools/test-there.sh: on GitHub's machines, for nothing. In an agent's session it waits until the computer has room for it
 # (backend/load.go).
-cd "${0:A:h}/../backend" || exit 1
-me=${0:A} race= again=
+me=${0:A} race= again= # before the cd: after it a relative $0 leads elsewhere
+cd "${me:h}/../backend" || exit 1
 for a in "$@"; do
   case $a in -race) race=-race ;; --again) again=1 ;; *) echo "tools/test.sh [-race] [--again]" >&2; exit 2 ;; esac
 done
