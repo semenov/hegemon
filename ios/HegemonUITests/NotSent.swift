@@ -1,7 +1,7 @@
 import XCTest
 
-/// Sent without a connection (hgm-v4d2nd): the message stays in the chat after Back and after a new start, and Send again sends it, once; the first message of
-/// a project is in its box again. Beside tools/break-connection.sh with a chat from stage-chat.py: TOWER_CHAT=<its id>, TOWER_SHOTS=<dir>/shots, TOWER_RU=1.
+/// Sent without a connection (hgm-v4d2nd): the message waits in the chat after Back and after a new start, and goes by itself, once (docs/bad-network.md); one its
+/// agent never got goes by Send again; the first message of a project is in its box again. Beside tools/break-connection.sh with a chat from stage-chat.py: TOWER_CHAT=<its id>, TOWER_SHOTS=<dir>/shots, TOWER_RU=1.
 final class NotSent: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     override func setUp() { continueAfterFailure = false }
@@ -30,9 +30,7 @@ final class NotSent: XCTestCase {
         field.typeText("Paint the gate")
         app.buttons["composer.send"].tap()
         app.navigationBars.buttons.firstMatch.tap() // Back at once, while it's on its way
-        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ru ? "сообщение не отправлено" : "message wasn't sent")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 60), "the list doesn't say it")
-        Tasks.shot(app, "not-sent-list")
+        XCTAssertTrue(app.buttons["list.new"].waitForExistence(timeout: 10))
 
         // The first message of a project.
         app.buttons["list.new"].tap()
@@ -47,7 +45,8 @@ final class NotSent: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(again.waitForExistence(timeout: 20), "gone with the app")
+        let waits = app.descendants(matching: .any).matching(identifier: "message.waits")
+        XCTAssertTrue(waits.firstMatch.waitForExistence(timeout: 30), "gone with the app")
         sleep(1)
         Tasks.shot(app, "not-sent-chat")
         app.buttons["message.remove"].tap()
@@ -56,18 +55,13 @@ final class NotSent: XCTestCase {
         app.alerts.buttons[ru ? "Отмена" : "Cancel"].tap()
 
         try ask("server-on")
-        sleep(12)
-        // Beside it the one of stage-chat.py that the computer has and its agent never got.
-        let all = app.buttons.matching(identifier: "message.again")
-        XCTAssertEqual(all.count, 2, "gone with the connection")
-        Tasks.shot(app, "not-sent-both")
-        for left in [1, 0] {
-            all.element(boundBy: left).tap()
-            let fewer = NSPredicate { _, _ in all.count == left }
-            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: fewer, object: nil)], timeout: 30), .completed)
-            sleep(3)
-            XCTAssertEqual(all.count, left)
-        }
+        let gone = NSPredicate { _, _ in waits.count == 0 }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 40), .completed, "it doesn't go by itself")
+        // The one of stage-chat.py that the computer has and its agent never got: only by a tap.
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        again.tap()
+        let none = NSPredicate { _, _ in !again.exists }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: none, object: nil)], timeout: 30), .completed)
         Tasks.shot(app, "not-sent-sent")
         XCTAssertGreaterThan(mine.count, 0)
     }

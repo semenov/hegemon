@@ -101,9 +101,9 @@ It's CPace on P-256 with x-coordinates only (32 bytes each), so that a relay in 
 Two JSON messages in the open, the device first; `key`, `eph`, `proof` in base64:
 
 ```json
-{"t":"hello","key":"<device's permanent public key>","eph":"<a key for this connection>","compress":["deflate"],"client":"android","app":"0.1.0","api":1}
-{"t":"pair","key":"…","eph":"…","compress":["deflate"],"client":"android","app":"0.1.0","api":1,"name":"Anna's phone","kind":"android","proof":"…"}
-{"t":"welcome","eph":"<the computer's key for this connection>","name":"studio","api":15,"run":"k3j9…","compress":"deflate"}
+{"t":"hello","key":"<device's permanent public key>","eph":"<a key for this connection>","compress":["deflate"],"parts":true,"client":"android","app":"0.1.0","api":1}
+{"t":"pair","key":"…","eph":"…","compress":["deflate"],"parts":true,"client":"android","app":"0.1.0","api":1,"name":"Anna's phone","kind":"android","proof":"…"}
+{"t":"welcome","eph":"<the computer's key for this connection>","name":"studio","api":15,"run":"k3j9…","compress":"deflate","parts":true}
 {"t":"error","code":"not_paired","error":"not paired"}
 ```
 
@@ -120,6 +120,11 @@ Whoever holds only the relay can't make them; an old connection can't be read wi
 
 **A message**: nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 without additional data. The nonce is 4 zero bytes and a 64-bit big-endian counter, from 0, one for each direction. The receiver takes only a counter that isn't lower than the next expected one: decrypt each message once and in order.
 With `deflate` agreed, the plaintext begins with a byte: 0, the rest is as it is; 1, the rest is raw DEFLATE (no zlib header; `Inflater(true)` on Android). An app may always send 0. Without `deflate` that byte isn't there.
+
+**Parts** (since Dec 31), if the hello has `parts` and the welcome too; only with `deflate`. A long message goes in several frames: 2, a part and more follow; 3, the last part. What follows these bytes, put together, is the message with its own first byte (0 or 1).
+- To the device: in parts of 32 KB, one message after another; only `{"t":"got"}` may come between. Any part counts as a sign of life, and an answer behind a long message isn't late while parts come. The app may refuse more than 64 MB.
+- From the device: its parts up to 32 KB (ours 16), 48 MB in all, one long message at a time; short ones may go between. The computer says `{"t":"got"}` for each part. No more than a few without it (ours 4), or pings and short messages wait behind for minutes.
+- Without `parts` a message is one frame, 4 MB at most. An app with pictures needs parts: over 30 KB/s a picture in one frame looks like a dead connection to everybody. Why: `docs/bad-network.md`.
 
 **When the computer closes the channel** (the device was removed, a frame it couldn't read) it says so sealed, `{"t":"error","code":"not_paired","error":"not paired"}` with no `id`, then the same in the open for old apps, then closes. After the handshake only the sealed one counts; the open one may be anybody's, so it's a lost connection.
 
@@ -138,9 +143,11 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 
 ## Staying connected
 
-- **One connection a computer.** When it breaks: again after 0.5 s, doubling to 8 s, while the app is in front. Then subscribe again (below): what was missed comes by itself.
+- **One connection a computer.** When it breaks: again after 0.5 s, doubling to 3 s, while the app is in front, and at once when the network changes. An opening that hangs gets another beside it every 4 s, the first to come through is taken; 15 s for all. Then subscribe again (below): what was missed comes by itself.
   **All subscriptions on one connection**, none repeated over another by itself: broken in the middle, begin with the list again. Ours (till Dec 31) sent the chat's once more over the new one, said "connected", and the list stood still until the next break (hgm-eyszqm; `subscribeAll` in `Store.swift`, `LostTests/testBreaksWhileSubscribing`).
-- Before a request on a connection quiet for 12 s ours sends a ping and waits 4 s; phones hold on to dead sockets for minutes. While the app is in front it also asks `GET /api/version` every 15 s.
+- Before a request on a connection quiet for 12 s ours sends a ping and waits 4 s; phones hold on to dead sockets for minutes. While the app is in front it also asks `GET /api/version` every 15 s, and pings when an answer being written says nothing for 4 s.
+- **The relay answers pings for a computer that isn't there.** A request without an answer for 8 s, and nothing else from the computer: ask it `GET /api/version`, and after 6 s of silence open a new connection; then it's known.
+- A message that couldn't go for want of a connection goes again by itself with the same `client_id`, for 10 minutes; ours waits on the phone's disk (`docs/bad-network.md`).
 - A few seconds without a connection aren't worth a word on the screen: ours waits before it says so.
 - **In the background** ours stops asking and doesn't reconnect; iOS freezes it and the socket dies by itself, and notifications take over. Android may leave the process running: there the app has to close the socket itself, or everything goes on being sent to a screen nobody looks at.
   Nothing in the protocol needs a service that holds a connection.

@@ -86,6 +86,12 @@ actor RelayConnection {
         /// A connection unused for this long is checked with a ping before the next request:
         /// iOS kills sockets in the background, and a network change leaves them dead without a word.
         var idle: TimeInterval = 12
+        /// A connection being opened that says nothing for this long gets another beside it: one begun in a lift comes to life late, a new one at once.
+        var another: TimeInterval = 4
+        /// A request unanswered for this long, with not a word from the computer since: is it there at all?
+        var doubt: TimeInterval = 8
+        /// The computer's word on that takes this long at most.
+        var word: TimeInterval = 6
         /// Before the second try when the relay says the Mac is offline (the Mac reconnects).
         var offlinePause: TimeInterval = 2
     }
@@ -121,6 +127,24 @@ actor RelayConnection {
     /// server before Dec 25, 0.1.0 too: it said API 2, "I remember", and did it twice.
     private var run: String?
     private var lastHeard = Date.distantPast
+    /// The same of the computer itself: the relay answers pings for one that isn't there.
+    private var lastWord = Date.distantPast
+    /// How long a ping may take here, by how long connecting took.
+    private var patience: TimeInterval = 4
+    private var asking: Task<Bool, Never>?
+    private var doubting = false
+
+    // A long message goes in parts, each a frame (backend/parts.go), if the computer takes that: over a slow network a picture took the whole way
+    // for minutes, pings couldn't get past it, and the connection was given up as dead, time and again.
+    private var parts = false
+    /// The parts of a message that have come.
+    private var coming = Data()
+    private struct Long { let id: Int, timeout: TimeInterval; var rest: Data }
+    /// Long messages on their way, one after another, and how many parts of them the computer hasn't told of yet.
+    private var going: [Long] = []
+    private var untold = 0, toldAt = Date.distantPast
+    private var watching: Task<Void, Never>?
+    static let partBytes = 16 << 10, partsAhead = 4, mostComing = 64 << 20
     /// Last response per GET path, so the Mac can answer 304 instead of resending it.
     private var etags: [String: (etag: String, body: Data)] = [:]
     private var pendingPath: [Int: String] = [:]
@@ -244,10 +268,10 @@ actor RelayConnection {
         return o["client_id"] != nil
     }
 
-    private static func isConnectionError(_ error: Error) -> Bool {
+    static func isConnectionError(_ error: Error) -> Bool {
         switch error {
-        case RelayError.timeout, RelayError.offline, RelayError.connectionLost, RelayError.protocolError: true
-        case is URLError: true
+        case RelayError.timeout, RelayError.offline, RelayError.connectionLost, RelayError.protocolError, RelayError.noInternet, RelayError.noRelay: true
+        case let e as URLError: e.code != .cancelled
         default: (error as NSError).domain == NSPOSIXErrorDomain
         }
     }
@@ -282,18 +306,83 @@ actor RelayConnection {
         if let body, let json = try? JSONSerialization.jsonObject(with: body) { msg["body"] = json }
         if let key { msg["key"] = key }
         if method == "GET", let cached = etags[path] { msg["if_none_match"] = cached.etag }
-        let frame = try seal(JSONSerialization.data(withJSONObject: msg))
-        if method == "GET" { pendingPath[id] = path }
-        timers[id] = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(timeout))) != nil else { return }
-            await self?.fail(id, RelayError.timeout)
+        let data = try JSONSerialization.data(withJSONObject: msg)
+        if parts, data.count > Self.partBytes {
+            return try await withCheckedThrowingContinuation { cont in
+                pending[id] = cont
+                going.append(Long(id: id, timeout: timeout, rest: Data([0]) + data))
+                sendParts()
+            }
         }
+        let frame = try seal(data)
+        if method == "GET" { pendingPath[id] = path }
+        time(id, timeout)
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
             socket.send(frame) { error in
                 if let error { Task { await self.fail(id, error) } }
             }
         }
+    }
+
+    /// The time a request has, from when it has all gone. What's coming from the computer in parts goes before its answer: that isn't silence.
+    private func time(_ id: Int, _ timeout: TimeInterval) {
+        let sent = Date.now, doubt = timing.doubt
+        timers[id] = Task { [weak self] in
+            if timeout > doubt {
+                guard (try? await Task.sleep(for: .seconds(doubt))) != nil else { return }
+                await self?.doubts(since: sent)
+                guard !Task.isCancelled else { return }
+            }
+            guard (try? await Task.sleep(for: .seconds(timeout - Date.now.timeIntervalSince(sent)))) != nil else { return }
+            while await self?.isComing == true { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }
+            await self?.fail(id, RelayError.timeout)
+        }
+    }
+    private var isComing: Bool { !coming.isEmpty && Date.now.timeIntervalSince(lastHeard) < 6 }
+
+    /// Nothing from the computer since then, though it was asked something: it's asked for a word, and without one the connection is dropped. The relay
+    /// may be fine while the computer behind it went to sleep or lost its network without a word.
+    private func doubts(since: Date) async {
+        guard lastWord < since, !doubting, let s = socket, sendKey != nil else { return }
+        doubting = true
+        defer { doubting = false }
+        let asked = Date.now
+        _ = try? await exchange("GET", "/api/version", body: nil, key: nil, timeout: min(timing.word, timing.doubt))
+        guard s === socket, lastWord < asked else { return }
+        Log.add("the computer doesn't say a word")
+        s.close()
+        reset(RelayError.timeout, for: s)
+    }
+
+    /// As many parts as may be on the way at once, so that short messages and pings get through between them.
+    private func sendParts() {
+        while untold < Self.partsAhead, var m = going.first, let s = socket {
+            let last = m.rest.count <= Self.partBytes
+            let part = Data([last ? 3 : 2]) + m.rest.prefix(Self.partBytes)
+            guard let frame = try? sealed(part) else { return }
+            m.rest = Data(m.rest.dropFirst(Self.partBytes))
+            if untold == 0 { toldAt = .now }
+            untold += 1
+            if last { going.removeFirst(); time(m.id, m.timeout) } else { going[0] = m }
+            s.send(frame) { error in if error != nil { Task { await self.reset(RelayError.connectionLost, for: s) } } }
+        }
+        guard watching == nil, untold > 0 else { return }
+        watching = Task { [weak self] in
+            while (try? await Task.sleep(for: .seconds(2))) != nil { guard await self?.watchParts() == true else { return } }
+        }
+    }
+
+    /// Whether parts are still on their way. Nothing told of them for long: the way is dead, or the computer's.
+    private func watchParts() async -> Bool {
+        guard untold > 0, let s = socket else { watching = nil; return false }
+        let still = Date.now.timeIntervalSince(toldAt)
+        if still > 24 {
+            Log.add("a long message doesn't go through")
+            s.close()
+            reset(RelayError.connectionLost, for: s)
+        } else if still > 7 { _ = await alive() }
+        return !Task.isCancelled
     }
 
     private func fail(_ id: Int, _ error: Error) {
@@ -323,19 +412,36 @@ actor RelayConnection {
     }
 
     /// Whether the connection still answers a ping. A connection that doesn't is dropped, and
-    /// whatever was waiting on it fails as "connection lost".
+    /// whatever was waiting on it fails as "connection lost". One that brought something meanwhile is only slow.
     private func alive() async -> Bool {
+        if let asking { return await asking.value }
         guard let s = socket, sendKey != nil else { return false }
+        let t = Task { await answers(s) }
+        asking = t
+        defer { asking = nil }
+        return await t.value
+    }
+
+    private func answers(_ s: any RelaySocket) async -> Bool {
+        let began = Date.now
         do {
-            try await Self.within(timing.ping, on: s) { try await s.ping() }
+            try await Self.within(max(timing.ping, patience), on: s, closing: false) { try await s.ping() }
             if s === socket { lastHeard = .now }
-            return true
+            return s === socket
         } catch {
+            guard s === socket else { return false }
+            if case RelayError.timeout = error, lastHeard > began { return true }
             Log.add("connection is dead (\(Self.brief(error)))")
             s.close()
             reset(RelayError.connectionLost, for: s)
             return false
         }
+    }
+
+    /// Asks whether it's still there, if nothing was heard for so long: after a change of the network, or when an answer has stopped in the middle.
+    func check(quiet: TimeInterval = 0) async {
+        guard isConnected, Date.now.timeIntervalSince(lastHeard) >= quiet else { return }
+        _ = await alive()
     }
 
     private func connect() async throws {
@@ -347,6 +453,8 @@ actor RelayConnection {
         let started = Date.now
         do {
             let (opened, way) = try await open(relay: relay, macKey: macKey, phone: phone)
+            // A ping is one way there and back, opening took three or four.
+            patience = timing.ping < 1 ? timing.ping : min(max(timing.ping, Date.now.timeIntervalSince(started)), 10)
             take(opened, way, moved: false)
             Log.add("connected to \(mac.name) in \(Date.now.timeIntervalSince(started), "%.2f")s, \(ours: way.rawValue) (api \(opened.api))")
         } catch {
@@ -359,10 +467,11 @@ actor RelayConnection {
         socket = o.socket
         number += 1
         (sendKey, recvKey) = (o.send, o.receive)
-        deflate = o.deflate
+        (deflate, parts) = (o.deflate, o.parts)
+        noParts()
         run = o.run
         (sendN, recvN) = (o.sent, o.received)
-        lastHeard = .now
+        (lastHeard, lastWord) = (.now, .now)
         self.way = way
         Direct.went(way, mac.id)
         receiveLoop(o.socket)
@@ -371,10 +480,10 @@ actor RelayConnection {
 
     /// Both ways, the direct one a little ahead: whichever is open first, and the direct one is only once the computer has shown that it's itself. Away from home the direct one costs a moment, once for each network.
     private func open(relay: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey) async throws -> (Opened, Way) {
-        let id = mac.id, (deadline, connector, near) = (timing.handshake, connector, near)
+        let id = mac.id, (deadline, another, connector, near) = (timing.handshake, timing.another, connector, near)
         let ends = near.ends(id)
         guard !ends.isEmpty else {
-            return (try await Self.handshake(relay: relay, macID: id, macKey: macKey, phone: phone, pairing: nil, deadline: deadline, connector: connector), .relay)
+            return (try await Self.throughRelay(relay, macID: id, macKey: macKey, phone: phone, deadline: deadline, another: another, connector: connector), .relay)
         }
         tried = (.now, Direct.epoch)
         let (came, sink) = AsyncStream<(Way, Result<Opened, Error>)>.makeStream()
@@ -391,7 +500,7 @@ actor RelayConnection {
             await wait.value
             guard !Task.isCancelled else { return }
             do {
-                sink.yield((.relay, .success(try await Self.handshake(relay: relay, macID: id, macKey: macKey, phone: phone, pairing: nil, deadline: deadline, connector: connector))))
+                sink.yield((.relay, .success(try await Self.throughRelay(relay, macID: id, macKey: macKey, phone: phone, deadline: deadline, another: another, connector: connector))))
             } catch { sink.yield((.relay, .failure(error))) }
         }
         Task { await d.value; await r.value; sink.finish() }
@@ -409,6 +518,47 @@ actor RelayConnection {
             if let e = why[.relay], let d = why[.direct] { throw [RelayError.notPaired, .oldApp].contains(d as? RelayError) ? d : e }
         }
         throw why[.relay] ?? RelayError.connectionLost
+    }
+
+    /// The handshake through the relay, tried anew every few seconds beside the ones that hang: the first that comes through is taken.
+    private static func throughRelay(_ relay: String, macID: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey, deadline: TimeInterval,
+                                     another: TimeInterval, connector: @escaping Connector) async throws -> Opened {
+        let (came, sink) = AsyncStream<Result<Opened, Error>?>.makeStream() // nil: time for another
+        func begin() {
+            Task {
+                do {
+                    let o = try await handshake(relay: relay, macID: macID, macKey: macKey, phone: phone, pairing: nil, deadline: deadline, connector: connector)
+                    if case .enqueued = sink.yield(.success(o)) { return }
+                    o.socket.close() // nobody waits for it any more
+                } catch { sink.yield(.failure(error)) }
+            }
+        }
+        let clock = Task {
+            for _ in 1..<max(1, Int((deadline / another).rounded(.up))) {
+                guard (try? await Task.sleep(for: .seconds(another))) != nil else { return }
+                sink.yield(nil)
+            }
+        }
+        var going = 1
+        begin()
+        defer {
+            clock.cancel()
+            let left = going - 1
+            if left > 0 { Task { var n = left; for await r in came where r != nil { if case .success(let o)? = r { o.socket.close() }; n -= 1; if n == 0 { break } } } }
+        }
+        for await r in came {
+            switch r {
+            case nil:
+                begin()
+                going += 1
+            case .success(let o)?: return o
+            case .failure(let e)?:
+                // The first has had all its time, or somebody has said why not; the others know no better.
+                guard going > 1, isConnectionError(e), e as? RelayError != .timeout, e as? RelayError != .offline else { throw e }
+                going -= 1
+            }
+        }
+        throw RelayError.connectionLost
     }
 
     /// Goes over from the relay to the direct way, if there is one now (home again, or the permission has come): opened beside the connection there is, and
@@ -451,13 +601,28 @@ actor RelayConnection {
     private func deliver(_ frame: Data, from s: any RelaySocket) {
         guard s === socket else { return } // an old connection
         lastHeard = .now
-        let plain = sendKey == nil ? nil : try? open(frame)
+        var plain = sendKey == nil ? nil : try? opened(frame)
+        if plain != nil { lastWord = .now }
+        if parts, let p = plain, let flag = p.first, flag == 2 || flag == 3 {
+            coming.append(p.dropFirst())
+            guard coming.count <= Self.mostComing else {
+                s.close()
+                return reset(RelayError.connectionLost, for: s)
+            }
+            if flag == 2 { return }
+            (plain, coming) = (coming, Data())
+        }
+        if deflate { plain = plain.flatMap { try? Self.unpack($0) } }
         let obj = plain.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         if let obj, obj["id"] == nil, obj["t"] as? String == "error", let why = obj["error"] as? String { // sealed: the Mac's own word
             Log.add("the Mac closed the connection: \(why)")
             s.close()
             reset(Self.refusal(why, code: obj["code"] as? String))
             return
+        }
+        if let obj, obj["id"] == nil, obj["t"] as? String == "got" {
+            (untold, toldAt) = (max(0, untold - 1), .now)
+            return sendParts()
         }
         if let plain, let obj, obj["id"] == nil, obj["t"] != nil {
             eventSink.yield(.push(plain))
@@ -496,6 +661,7 @@ actor RelayConnection {
         socket = nil
         sendKey = nil
         recvKey = nil
+        noParts()
         let waiting = pending
         pending = [:]
         pendingPath = [:]
@@ -504,20 +670,30 @@ actor RelayConnection {
         for (_, c) in waiting { c.resume(throwing: error) }
     }
 
+    private func noParts() {
+        (coming, going, untold) = (Data(), [], 0)
+        watching?.cancel()
+        watching = nil
+    }
+
     // MARK: Encryption
 
     private func seal(_ message: Data) throws -> Data {
+        try sealed(deflate ? Data([0]) + message : message) // sent as is, not packed
+    }
+
+    private func sealed(_ plain: Data) throws -> Data {
         guard let sendKey else { throw RelayError.connectionLost }
-        let plain = deflate ? Data([0]) + message : message // requests are small: sent as is
         defer { sendN += 1 }
         return try Self.seal(plain, number: sendN, key: sendKey)
     }
 
-    private func open(_ frame: Data) throws -> Data {
+    /// What's in a frame: a message as it was packed, or a part of one.
+    private func opened(_ frame: Data) throws -> Data {
         guard let recvKey else { throw RelayError.protocolError("bad frame") }
         let plain: Data
         (plain, recvN) = try Self.open(frame, from: recvN, key: recvKey)
-        return deflate ? try Self.unpack(plain) : plain
+        return plain
     }
 
     // MARK: Handshake
@@ -533,6 +709,8 @@ actor RelayConnection {
         let receive: SymmetricKey
         /// Whether messages may be compressed.
         let deflate: Bool
+        /// Whether long ones may go in parts, both ways.
+        var parts = false
         /// The Mac's API version; 1 for Macs that don't say.
         let api: Int
         let run: String?
@@ -555,7 +733,7 @@ actor RelayConnection {
 
     /// Runs `op`, closing the socket if it takes longer than `seconds`. Closing is what ends the
     /// wait: a WebSocket's send and receive don't stop when their task is cancelled.
-    static func within<T: Sendable>(_ seconds: TimeInterval, on socket: any RelaySocket,
+    static func within<T: Sendable>(_ seconds: TimeInterval, on socket: any RelaySocket, closing: Bool = true,
                                     _ op: @escaping @Sendable () async throws -> T) async throws -> T {
         // A race, not "close the socket and wait for op to fail": a ping sent just before iOS
         // suspended the app never heard back, not even after the socket was closed, and the
@@ -577,7 +755,7 @@ actor RelayConnection {
             }
             watchdog = Task {
                 guard (try? await Task.sleep(for: .seconds(seconds))) != nil else { return }
-                if finish(.failure(RelayError.timeout)) { socket.close() }
+                if finish(.failure(RelayError.timeout)), closing { socket.close() }
             }
         }
     }
@@ -701,7 +879,7 @@ actor RelayConnection {
         let eph = Curve25519.KeyAgreement.PrivateKey()
         let phoneKey = phone.publicKey.rawRepresentation, ephKey = eph.publicKey.rawRepresentation
         var hello: [String: Any] = ["t": "hello", "key": phoneKey.base64EncodedString(), "eph": ephKey.base64EncodedString(),
-                                    "compress": ["deflate"], "client": AppVersion.client, "app": AppVersion.number, "api": AppVersion.api]
+                                    "compress": ["deflate"], "parts": true, "client": AppVersion.client, "app": AppVersion.number, "api": AppVersion.api]
         if direct { // that it knows whom it wants, without the ID itself for whoever listens (directSign)
             var h = SHA256()
             h.update(data: Data("hegemon-direct-v1".utf8))
@@ -736,7 +914,7 @@ actor RelayConnection {
             }
             let keys = try keys(phone: phone, eph: eph, macKey: macKey, macEph: e)
             return Opened(socket: socket, send: keys.send, receive: keys.receive,
-                          deflate: obj["compress"] as? String == "deflate", api: obj["api"] as? Int ?? 1, run: obj["run"] as? String)
+                          deflate: obj["compress"] as? String == "deflate", parts: obj["parts"] as? Bool == true, api: obj["api"] as? Int ?? 1, run: obj["run"] as? String)
         } catch {
             let code = socket.closeCode
             socket.close()

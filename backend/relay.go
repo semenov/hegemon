@@ -79,8 +79,8 @@ func runRelay(relay string) {
 			backoff = time.Second
 		}
 		log.Printf("relay: %v; reconnecting in %s", err, backoff)
-		time.Sleep(backoff)
-		backoff = min(backoff*2, 30*time.Second)
+		waitForRelay(backoff)
+		backoff = min(backoff*2, relayWaits)
 	}
 }
 
@@ -163,12 +163,15 @@ type macMux struct {
 }
 
 type phoneChannel struct {
-	mu       sync.Mutex // serializes sealing (the nonce counter); held while a message is written, so never by the reading loop
+	turn     sync.Mutex // one message after another, though in parts; held while it's written, so never by the reading loop
+	mu       sync.Mutex // serializes sealing (the nonce counter); held while a frame is written, so never by the reading loop
 	sc       *secureChannel
 	phoneKey []byte
 	hello    *handshakeMsg // what it said of itself, until its first message opens; the reading loop's alone
 	code     *codeRun // a device that typed digits is halfway (code.go)
 	deflate  bool
+	parts    bool   // long messages go in parts (parts.go)
+	coming   []byte // the parts of one that are here; the reading loop's alone
 	subMu    sync.Mutex
 	subs     map[string]*subscriber // by path
 	closed   bool
@@ -200,8 +203,8 @@ func (m *macMux) closeAll() {
 }
 
 func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) error {
-	pc.mu.Lock()
-	defer pc.mu.Unlock()
+	pc.turn.Lock()
+	defer pc.turn.Unlock()
 	if pc.sc == nil {
 		return errors.New("no channel")
 	}
@@ -212,6 +215,21 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) er
 		log.Printf("relay: %s of %d bytes is too big, not sent", kind, len(plain))
 		return errBigFrame
 	}
+	all := [][]byte{plain}
+	if pc.parts {
+		all = inParts(plain)
+	}
+	for _, p := range all {
+		if err := m.sendFrame(ch, pc, kind, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *macMux) sendFrame(ch uint32, pc *phoneChannel, kind string, plain []byte) error {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
 	sealed := pc.sc.seal(plain)
 	if !m.bare {
 		countSent(kind, len(sealed))
@@ -293,7 +311,11 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 			return
 		}
 		plain, err := pc.sc.open(payload) // the receiving side is this loop's alone, so without pc.mu
-		if err == nil && pc.deflate {
+		var got bool
+		if err == nil {
+			plain, got, err = pc.whole(plain)
+		}
+		if err == nil && pc.deflate && plain != nil {
 			plain, err = unpackMessage(plain)
 		}
 		if err != nil {
@@ -303,6 +325,12 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 		if h := pc.hello; h != nil { // only now is it known to be the device, and not somebody who repeats its hello
 			pc.hello = nil
 			touchDevice(h.Key, h.Client, h.App, h.API)
+		}
+		if got { // it sends the next ones only as it hears of these
+			go m.sendFrame(ch, pc, "other", append([]byte{0}, `{"t":"got"}`...)) // between the parts of what's going there
+		}
+		if plain == nil {
+			return
 		}
 		if m.tunnelMessage(ch, pc, plain) {
 			return
@@ -323,6 +351,7 @@ type handshakeMsg struct {
 	Share    []byte   `json:"share,omitempty"`  // code.go
 	App      string   `json:"app,omitempty"`    // its version, "0.1.0"
 	API      int      `json:"api,omitempty"`    // what it can show (appRule)
+	Parts    bool     `json:"parts,omitempty"`  // it takes long messages in parts, and sends them so (parts.go)
 	To       []byte   `json:"to,omitempty"`     // directSign, when it comes directly
 	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android"; none from before Dec 31
 }
@@ -387,6 +416,10 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 			pc.deflate = true
 			w["compress"] = "deflate"
 		}
+	}
+	if h.Parts && pc.deflate {
+		pc.parts = true
+		w["parts"] = true
 	}
 	welcome, _ := json.Marshal(w)
 	pc.mu.Lock()

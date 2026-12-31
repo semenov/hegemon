@@ -88,6 +88,10 @@ final class AppStore {
     @ObservationIgnored private var listenTask: Task<Void, Never>?
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var healthTask: Task<Void, Never>?
+    /// The pause between two tries to connect, and how long the next one is.
+    @ObservationIgnored private var pausing: Task<Void, Never>?
+    @ObservationIgnored private var nextPause = 0.0
+    private static let longestPause = 3.0
     @ObservationIgnored private var open: [String: WeakChat] = [:]
     @ObservationIgnored private var active = false
     /// The number of the connection all is subscribed on; nil while there's none, or it's being done.
@@ -173,17 +177,34 @@ final class AppStore {
             if case .offline(let t) = connection, t != .removed { connection = .connecting }
         }
         active = true
+        Outbox.shared.watch(self)
         reconnect()
         for id in open.keys where open[id]?.model != nil { markRead(id) } // back to a chat on the screen
         healthTask?.cancel()
         healthTask = Task { [weak self] in
+            var n = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(2))
+                n += 1
                 guard let self, self.active, self.connection == .online, let conn = self.conn else { continue }
+                // An answer that has stopped in the middle: the agent thinks, or the way is dead.
+                if self.open.values.contains(where: { $0.model?.state.busy == true }) { await conn.check(quiet: 4) }
+                guard n % 7 == 0, self.connection == .online else { continue }
                 // A request pings a connection that was quiet for a while; a dead one drops and reconnects.
                 if let (status, data) = try? await conn.request("GET", "/api/version", body: nil, timeout: 8), status == 200 { self.learn(version: data) }
                 await conn.tryDirect()
             }
+        }
+    }
+
+    /// Another network: what's open may be dead without a word, and a pause for the old one's sake is over.
+    func networkChanged() {
+        guard active, let conn else { return }
+        nextPause = 0
+        pausing?.cancel()
+        Task {
+            await conn.check()
+            tryDirect()
         }
     }
 
@@ -238,7 +259,7 @@ final class AppStore {
         guard reconnectTask == nil else { return }
         if lostAt == nil { lostAt = .now }
         reconnectTask = Task { [weak self] in
-            var delay = 0.0
+            self?.nextPause = 0
             while let self, self.active, !Task.isCancelled {
                 do {
                     try await self.subscribeAll()
@@ -248,6 +269,7 @@ final class AppStore {
                     self.lostAt = nil
                     withAnimation(.snappy) { self.connection = .online }
                     ShareInbox.shared.start()
+                    Outbox.shared.goOn(by: self)
                     break
                 } catch {
                     guard !Task.isCancelled else { return } // another connection by now
@@ -257,9 +279,12 @@ final class AppStore {
                     }
                     if trouble == .removed { break }
                     // The first time at once if it only broke: back from the background the old one is often dead.
-                    if delay == 0, trouble != .silent { delay = 0.5 }
-                    try? await Task.sleep(for: .seconds(delay))
-                    delay = min(max(delay * 2, 0.5), 8)
+                    if self.nextPause == 0, trouble != .silent { self.nextPause = 0.5 }
+                    let pause = self.nextPause
+                    self.nextPause = min(max(pause * 2, 0.5), Self.longestPause)
+                    let t = Task { _ = try? await Task.sleep(for: .seconds(pause)) }
+                    self.pausing = t
+                    await t.value
                 }
             }
             guard !Task.isCancelled else { return }
@@ -269,6 +294,7 @@ final class AppStore {
 
     private func stopReconnecting() {
         reconnectTask?.cancel()
+        pausing?.cancel()
         reconnectTask = nil
         lostAt = nil
     }

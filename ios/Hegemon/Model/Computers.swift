@@ -46,7 +46,7 @@ final class Computers {
 
     func start() {
         active = true
-        Direct.shared.changed = { Computers.shared.current.tryDirect() }
+        Direct.shared.changed = { Computers.shared.current.networkChanged() }
         current.start()
         ShareInbox.shared.learn()
         ShareInbox.shared.start()

@@ -17,6 +17,8 @@ import SwiftUI
         var re: String?
         /// Why it didn't go; nil while it's on its way.
         var error: String?
+        /// There was no connection for it: it goes by itself once there is.
+        var waits = false
         /// All its files and secrets; after a new start some may be gone from `with`.
         var files: [FileRef] = []
         var secrets = 0
@@ -35,6 +37,9 @@ import SwiftUI
         }
     }
 
+    /// How old one may be and still go by itself. Later the words may be out of date: then it's "Not sent", with a button.
+    static let fresh: TimeInterval = 600
+
     static let shared = Outbox()
     /// The oldest first.
     private(set) var messages: [Message] = []
@@ -48,9 +53,12 @@ import SwiftUI
     // MARK: Sending
 
     func send(_ m: Message, by store: AppStore?, from model: ChatModel) {
+        var m = m
+        // Behind those that wait: in the order they were written.
+        m.waits = messages.contains { $0.waits && $0.chat == m.chat && $0.computer == m.computer }
         messages.append(m)
         Self.keep(m, whole: true)
-        deliver(m, store, model)
+        if m.waits { goOn(by: store) } else { deliver(m, store, model) }
     }
 
     func again(_ id: String, by store: AppStore?, from model: ChatModel) {
@@ -62,24 +70,74 @@ import SwiftUI
         deliver(m, store, model, again: true)
     }
 
+    /// There's a connection: those that waited go, one after another.
+    func goOn(by store: AppStore?) {
+        guard let store, let computer = store.mac?.id, !goingOn.contains(computer), messages.contains(where: { $0.waits && $0.computer == computer }) else { return }
+        goingOn.insert(computer)
+        Task {
+            defer { goingOn.remove(computer) }
+            while store.connection == .online, let m = messages.first(where: { $0.waits && $0.computer == computer }) {
+                guard Date.now.timeIntervalSince(m.at) < Self.fresh else { failed(m.id, tr("Not sent", "Не отправлено"), store); continue }
+                await attempt(m, store, nil)
+                // No answer though there's a connection: not at once again.
+                if self[m.id]?.waits == true { try? await Task.sleep(for: .seconds(2)) }
+            }
+        }
+    }
+    @ObservationIgnored private var goingOn: Set<String> = []
+
+    /// Those left waiting by the last start.
+    func watch(_ store: AppStore) { for m in messages where m.waits && m.computer == store.mac?.id { watch(m.id, store) } }
+
+    /// One that has waited too long says so, though there's still no connection.
+    private func watch(_ id: String, _ store: AppStore) {
+        guard let m = self[id] else { return }
+        Task { [weak store] in
+            try? await Task.sleep(for: .seconds(max(0, Self.fresh - Date.now.timeIntervalSince(m.at)) + 1))
+            guard let now = self[id], now.waits, now.at == m.at, let store, !goingOn.contains(m.computer) else { return }
+            failed(id, tr("Not sent", "Не отправлено"), store)
+        }
+    }
+
+    private func failed(_ id: String, _ why: String, _ store: AppStore?, _ model: ChatModel? = nil) {
+        guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+        (messages[i].error, messages[i].waits) = (why, false)
+        Self.keep(messages[i])
+        tell(messages[i], store, model)
+    }
+    private func tell(_ m: Message, _ store: AppStore?, _ model: ChatModel?) {
+        let now = store?.model(m.chat)
+        for c in [model, now === model ? nil : now] { c?.notSent(m) }
+    }
+
     /// The model may be off the screen by the time it's over, and another one there.
     private func deliver(_ m: Message, _ store: AppStore?, _ model: ChatModel, again: Bool = false) {
-        Task { [weak model] in
-            do {
-                guard let store else { throw RelayConnection.RelayError.notPaired }
-                try await Behind.finish("message") { try await store.post(m) }
-                got(m.id)
-                // One that had got there the first time isn't told of anew.
-                if again { try? await Task.sleep(for: .seconds(2)) }
-                if again, let now = store.model(m.chat), now.index["local-" + m.id] != nil { store.askWhole(m.chat) }
-            } catch {
-                // Not here any more: the answer was lost, but the computer has it.
-                guard let i = messages.firstIndex(where: { $0.id == m.id }) else { return }
-                messages[i].error = error.localizedDescription
-                Self.keep(messages[i])
-                let now = store?.model(m.chat)
-                for c in [model, now === model ? nil : now] { c?.notSent(messages[i]) }
+        Task { [weak model] in await attempt(m, store, model, again: again) }
+    }
+
+    private func attempt(_ m: Message, _ store: AppStore?, _ model: ChatModel?, again: Bool = false) async {
+        do {
+            guard let store else { throw RelayConnection.RelayError.notPaired }
+            try await Behind.finish("message") { try await store.post(m) }
+            got(m.id)
+            // One that had got there the first time isn't told of anew.
+            guard again || m.waits else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                if let now = store.model(m.chat), now.index["local-" + m.id] != nil { store.askWhole(m.chat) }
             }
+        } catch {
+            // Not here any more: the answer was lost, but the computer has it.
+            guard let i = messages.firstIndex(where: { $0.id == m.id }) else { return }
+            guard let store, RelayConnection.isConnectionError(error), Date.now.timeIntervalSince(m.at) < Self.fresh else {
+                return failed(m.id, error.localizedDescription, store, model)
+            }
+            guard !messages[i].waits else { return }
+            messages[i].waits = true
+            Log.add("a message waits for the connection")
+            tell(messages[i], store, model)
+            watch(m.id, store)
+            goOn(by: store)
         }
     }
 
@@ -160,8 +218,10 @@ import SwiftUI
                 if !fm.fileExists(atPath: dir.appendingPathComponent("message.json").path) { try? fm.removeItem(at: dir) } // cut off before it was one
                 continue
             }
+            // On its way or waiting when the app was closed: it goes on, if it's all here and not too long ago.
+            let on = s.error == nil && s.secrets == 0 && Date.now.timeIntervalSince(s.at) < fresh
             var m = Message(id: s.id, computer: s.computer, chat: s.chat, text: s.text, at: s.at, question: s.question, tapped: s.tapped, re: s.re,
-                            error: s.error ?? tr("Not sent", "Не отправлено"), files: s.files, secrets: s.secrets)
+                            error: on ? nil : s.error ?? tr("Not sent", "Не отправлено"), waits: on, files: s.files, secrets: s.secrets)
             m.with.images = (0..<s.images).compactMap { n in
                 guard let d = try? Data(contentsOf: dir.appendingPathComponent("\(n).jpg")), let t = try? Data(contentsOf: dir.appendingPathComponent("\(n).thumb")) else { return nil }
                 return Attachment(data: d, thumb: t)
@@ -170,6 +230,7 @@ import SwiftUI
                 guard let d = try? Data(contentsOf: dir.appendingPathComponent("\(n).file"), options: .mappedIfSafe), d.count == f.size else { return nil }
                 return FileAttachment(name: f.name, data: d)
             }
+            if m.waits, !m.whole { (m.waits, m.error) = (false, tr("Not sent", "Не отправлено")) }
             out.append(m)
         }
         return out.sorted { $0.at < $1.at }
@@ -178,6 +239,7 @@ import SwiftUI
     #if DEBUG
     /// As after a new start (HegemonTests).
     func readAgain() { messages = Self.kept() }
+    func put(_ m: Message) { messages.append(m) }
     #endif
 }
 
@@ -243,6 +305,13 @@ extension ChatModel {
                 (boxes[i].item.state, boxes[i].item.error) = ("failed", error.localizedDescription)
             }
         }
+    }
+
+    /// It's here, and the computer can't be reached now; it goes by itself.
+    func waits(_ it: Item) -> Bool {
+        guard it.state == "sending", let m = unsent(it) else { return false }
+        if case .offline = store?.connection { return true }
+        return m.waits
     }
 
     /// Not wanted any more.

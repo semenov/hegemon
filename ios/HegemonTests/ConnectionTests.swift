@@ -96,6 +96,85 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(computer.sockets.count, 2)
     }
 
+    // MARK: A bad network (docs/bad-network.md)
+
+    /// The first one hangs, as one begun in a lift: another beside it comes through long before the first one's time is over.
+    func testAnotherBesideOneThatHangs() async throws {
+        computer.hangs = 1
+        let c = await computer.connection { $0.handshake = 5; $0.another = 0.1 }
+        let t = Date.now
+        _ = try await c.request("GET", "/api/x", body: nil, timeout: 2)
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 2)
+        XCTAssertEqual(computer.sockets.count, 2)
+    }
+
+    /// The relay answers pings, the computer behind it says nothing: the connection is given up long before the request's time is over.
+    func testComputerSaysNothing() async throws {
+        let c = await computer.connection { $0.doubt = 0.1; $0.word = 0.1; $0.handshake = 5; $0.another = 0.2 }
+        try await c.connectIfNeeded()
+        let one = computer.sockets.count
+        computer.mute = true
+        let mute = computer
+        Task { try? await Task.sleep(for: .seconds(0.5)); mute.mute = false }
+        let t = Date.now
+        _ = try await c.request("POST", "/api/x", body: body, timeout: 30)
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 8)
+        XCTAssertGreaterThan(computer.sockets.count, one)
+        XCTAssertEqual(computer.done.filter { $0.path == "/api/x" }.count, 1)
+    }
+
+    private func long(_ n: Int) -> Data { try! JSONSerialization.data(withJSONObject: ["text": String(repeating: "Paint the gate. ", count: n)]) }
+
+    func testLongOnesGoInParts() async throws {
+        computer.parts = true
+        computer.fate = { r in .answer(200, ["n": (r.body["text"] as? String)?.count ?? 0, "echo": r.body["text"] ?? ""]) }
+        let c = await computer.connection()
+        async let a = c.request("POST", "/api/x", body: long(20_000), timeout: 5)
+        async let b = c.request("POST", "/api/y", body: long(10_000), timeout: 5)
+        async let s = c.request("POST", "/api/z", body: body, timeout: 5)
+        for (d, n) in [(try await a, 320_000), (try await b, 160_000), (try await s, 14)] {
+            XCTAssertEqual((try JSONSerialization.jsonObject(with: d.1) as? [String: Any])?["n"] as? Int, n)
+        }
+        XCTAssertGreaterThan(computer.partsCame, 480_000 / RelayConnection.partBytes)
+        XCTAssertEqual(computer.came.count, 3)
+    }
+
+    /// No more of them than so many without the computer's word, and what's short doesn't wait behind.
+    func testPartsWaitForWord() async throws {
+        (computer.parts, computer.tells) = (true, false)
+        let c = await computer.connection()
+        try await c.connectIfNeeded()
+        let big = Task { try await c.request("POST", "/api/x", body: long(20_000), timeout: 5) }
+        try await Task.sleep(for: .seconds(0.1))
+        XCTAssertEqual(computer.partsCame, RelayConnection.partsAhead)
+        _ = try await c.request("GET", "/api/y", body: nil, timeout: 1)
+        await c.close()
+        _ = try? await big.value
+    }
+
+    /// A long answer comes slowly: neither its own time nor a ping that can't get past it ends the connection.
+    func testSlowPartsAreNotSilence() async throws {
+        computer.parts = true
+        computer.fate = { r in r.path == "/api/x" ? .silence : .answer(200, [:]) }
+        let c = await computer.connection { $0.ping = 0.2 }
+        try await c.connectIfNeeded()
+        let s = computer.sockets[0]
+        async let a = c.request("GET", "/api/x", body: nil, timeout: 0.3)
+        try await Task.sleep(for: .seconds(0.05))
+        computer.deaf = true
+        let id = computer.came.last!.id
+        let frames = s.inParts(try JSONSerialization.data(withJSONObject: ["id": id, "status": 200, "body": ["x": String(repeating: "a", count: 9000)]]))
+        let checks = Task { while !Task.isCancelled { await c.check(); try? await Task.sleep(for: .seconds(0.02)) } }
+        for f in frames {
+            s.give(f)
+            try await Task.sleep(for: .seconds(0.1))
+        }
+        checks.cancel()
+        let (status, _) = try await a
+        XCTAssertEqual(status, 200)
+        XCTAssertEqual(computer.sockets.count, 1)
+    }
+
     func testUnchanged() async throws {
         computer.fate = { r in r.json["if_none_match"] as? String == "e1" ? .answer(304, NSNull()) : .answer(200, ["name": "Garden"], etag: "e1") }
         let c = await computer.connection()

@@ -27,6 +27,13 @@ final class PretendComputer: @unchecked Sendable {
     var refusal: [String: Any]?
     /// It isn't there: the relay closes with this code.
     var closes: Int?
+    /// It takes long messages in parts and sends them so, `partBytes` each; the relay lets it say nothing of those it got (`tells`).
+    var parts = false, partBytes = 1000, tells = true
+    private(set) var partsCame = 0
+    /// The relay is there, and answers pings, but this computer never says a word.
+    var mute = false
+    /// How many of the next connections lead nowhere: nothing is answered.
+    var hangs = 0
     /// It doesn't answer pings.
     var deaf = false
     /// Another computer than the one the device is tied to.
@@ -91,15 +98,26 @@ final class PretendComputer: @unchecked Sendable {
         func derive(_ info: String) -> SymmetricKey {
             HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: salt, info: Data(info.utf8), outputByteCount: 32)
         }
+        s.parts = parts && o["parts"] as? Bool == true
         s.keys = (derive("phone→mac"), derive("mac→phone"))
         var welcome: [String: Any] = ["t": "welcome", "eph": ownEph.publicKey.rawRepresentation.base64EncodedString(), "compress": "deflate", "api": 16]
         if let run { welcome["run"] = run }
+        if s.parts { welcome["parts"] = true }
         s.give(try JSONSerialization.data(withJSONObject: welcome))
     }
 
     fileprivate func take(_ frame: Data, _ s: Socket) {
+        guard !mute, !s.hangs else { return }
         guard let keys = s.keys else { try? hello(frame, s); return }
-        guard let plain = try? ChaChaPoly.open(ChaChaPoly.SealedBox(combined: frame), using: keys.receive),
+        guard var plain = try? ChaChaPoly.open(ChaChaPoly.SealedBox(combined: frame), using: keys.receive) else { return }
+        if s.parts, let flag = plain.first, flag > 1 {
+            partsCame += 1
+            s.coming += plain.dropFirst()
+            if tells { s.say(["t": "got"]) }
+            if flag == 2 { return }
+            (plain, s.coming) = (s.coming, Data())
+        }
+        guard
               let o = try? JSONSerialization.jsonObject(with: Data(plain.dropFirst())) as? [String: Any], let id = o["id"] as? Int else { return }
         var r = Request(id: id, method: o["method"] as! String, path: o["path"] as! String, key: o["key"] as? String, body: o["body"] as? [String: Any] ?? [:], json: o)
         r.on = (sockets.firstIndex { $0 === s } ?? -1) + 1
@@ -125,6 +143,8 @@ final class PretendComputer: @unchecked Sendable {
 
     final class Socket: RelaySocket, @unchecked Sendable {
         private let computer: PretendComputer
+        fileprivate var parts = false, coming = Data()
+        fileprivate let hangs: Bool
         fileprivate var keys: (receive: SymmetricKey, send: SymmetricKey)?
         private var number: UInt64 = 0
         private var waiting: CheckedContinuation<Data, Error>?
@@ -134,6 +154,8 @@ final class PretendComputer: @unchecked Sendable {
         fileprivate init(_ c: PretendComputer) {
             computer = c
             code = c.closes ?? 0
+            hangs = c.hangs > 0
+            if hangs { c.hangs -= 1 }
         }
         private var lock: NSRecursiveLock { computer.lock }
         var closeCode: Int { lock.withLock { code } }
@@ -173,7 +195,23 @@ final class PretendComputer: @unchecked Sendable {
                 return try! RelayConnection.seal(Data([0]) + JSONSerialization.data(withJSONObject: message), number: number, key: keys!.send)
             }
         }
-        func say(_ message: [String: Any]) { give(sealed(message)) }
+        func say(_ message: [String: Any]) {
+            guard parts, let d = try? JSONSerialization.data(withJSONObject: message), d.count > computer.partBytes else { return give(sealed(message)) }
+            for f in inParts(d) { give(f) }
+        }
+        /// A long message as the frames it goes in.
+        func inParts(_ message: Data) -> [Data] {
+            lock.withLock {
+                var rest = Data([0]) + message, out: [Data] = []
+                while !rest.isEmpty {
+                    let p = rest.prefix(computer.partBytes)
+                    out.append(try! RelayConnection.seal(Data([p.count == rest.count ? 3 : 2]) + p, number: number, key: keys!.send))
+                    number += 1
+                    rest = Data(rest.dropFirst(p.count))
+                }
+                return out
+            }
+        }
         func give(_ data: Data) {
             lock.withLock {
                 guard code == 0 else { return }

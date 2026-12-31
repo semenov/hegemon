@@ -1,0 +1,34 @@
+# A bad network
+
+hgm-zr24p8, Dec 31. What must hold on any network: a message is never lost and never there twice, an answer is read to its end, the app connects by itself as soon as it can, and the screen says what's going on. How it's tried: The stand, below.
+
+## What was wrong, and what is there now
+
+- **A message stopped at "Not sent"** whenever there was no way for longer than two tries (some 30 s): a lift, a hotel's sign-in page, the Mac asleep, the relay's restart. Now it waits, says "No connection. It will go by itself", and goes (`Outbox.goOn`):
+  - Only what failed for the connection (`RelayConnection.isConnectionError`); what the computer refused is "Not sent" at once. The same `client_id`, so never twice; one after another, in the order they were written.
+  - For **10 minutes** from when it was written (`Outbox.fresh`), also after a new start of the app. Then "Not sent" with the button, as before: hours later the words may be out of date (the reason nothing went by itself till now).
+  - Not with a secret after a new start (it isn't on the disk), nor the first message of a project: that goes back into its box.
+- **Pictures and long chats never came through a slow network.** One frame of a few hundred KB takes the whole way for 10 to 60 s; pings can't pass it, so the app, the server or the relay (15 s) gave up a connection that was fine, and it all began anew, for ever.
+  Now long messages go in parts (`backend/parts.go`; `docs/protocol.md`, Parts):
+  - `URLSessionWebSocketTask` says "sent" at once and its byte counters stay 0: how far a message is can't be seen from the app. So the computer tells of each part (`got`), and four are on the way at most.
+  - `alive()`: a ping that isn't answered in time while something came meanwhile isn't death. A request's time begins when its last part has gone, and doesn't end while parts come.
+  - On the server `turn` keeps the order of messages, `mu` that of frames: `got` goes between the parts, or a phone's picture would wait for a long chat on its way down.
+- **A file** (they go by HTTP, not over the socket) hung for 5 minutes on a dead connection: now 20 s without a byte, once more, and then it waits as any message.
+- **Connecting**: a try that hung took 15 s, the pause after it up to 8. A socket opened in a lift comes to life late (TCP repeats ever more rarely), a new one at once: so another every 4 s beside it, pauses of 3 s at most, and none when the network changes (`AppStore.networkChanged`).
+- **The computer gone behind a relay that answers pings**: the screen said "connected" for 40 s. Now 8 s without an answer, 6 more for its word (`doubts`), then a new connection, and the relay says how it is.
+- **The server** noticed a dead connection after 25 + 15 s and tried anew after up to 30. Now a ping every 10 s, answered within 10; pauses of 5 s at most; and at once when its addresses change or it has slept (`stir`, told by `watchDirect` every 3 s:
+  more time has passed on the wall than on the clock that stands still in sleep).
+- The relay wasn't changed: its limits (4 MB a frame, 30 s a write, a ping answered in 15 s) hold for parts.
+- Android has none of the app's side yet; it talks to the server as before.
+
+## The stand
+
+`tools/bad-net.sh [testLift testHotel …]`: the app's own connection, store and outbox (`BadNetTests`, Mac Catalyst, no simulator) against a relay and a server of its own with a pretend Claude, over a network spoiled on purpose. A table comes out, a line a case: seconds from when the network could again.
+All of them in some 4 minutes, seven at once. `BAD_NET_BIN=<folder with relayd and hegemon>` takes others than this folder's, an older server say. Neither the real relay and server nor the Mac's network settings are touched.
+
+`tools/bad-net.py <folder> <port>` alone is the stand, by GET orders (its head has them all): the ways phone–relay, server–relay and phone–server each by itself `hole` (accepted, nothing passes), `dead` (what's open is dead and doesn't say so), `cut`, `refuse`, `hotel`, with delay, rate and loss; the server stopped, restarted, asleep; the relay off.
+In the simulator: UI test `BadNet`.
+
+- After a `hole` held connections go on late, by half of how long it was: so TCP does it.
+- A slow way needs small socket buffers, or megabytes are swallowed at once and nothing is slow.
+- Files reach the relay's door too: phone and server are told apart by what they ask for (`whose`).

@@ -267,6 +267,11 @@ struct UserBubble: View {
                         .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
                 }
                 switch item.state {
+                case "sending" where chat.waits(item):
+                    Label(tr("No connection. It will go by itself.", "Нет связи. Отправится само."), systemImage: "clock")
+                        .font(.ui(12)).foregroundStyle(Theme.muted)
+                        .accessibilityIdentifier("message.waits")
+                    NotSent(item: item, chat: chat)
                 case "sending", "queued":
                     HStack(spacing: 10) {
                         Text(item.state == "queued" ? tr("Queued, \(chat.meta.agent) will read it next", "В очереди, \(chat.meta.agent) прочтёт следующим") : tr("Sending…", "Отправляется…"))
@@ -349,7 +354,7 @@ private struct NotSent: View {
                 }
                 if let m = mine, !m.whole {
                     button(tr("Back to the field", "Вернуть в поле"), Theme.link, "message.toField") { chat.unsentToBox(item) }
-                } else {
+                } else if item.state == "failed" {
                     button(tr("Send again", "Отправить ещё раз"), Theme.link, "message.again") { chat.sendAgain(item) }
                 }
             }

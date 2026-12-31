@@ -61,6 +61,7 @@
 - `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
 - `docs/language.md`: the interface's eight languages: how every new text is written and translated, in the app and on the server, the tone and the glossary of each; the words the app uses and the ones it no longer does (HQ is "General chat" there, the manager the "Project chat").
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
+- `docs/bad-network.md`: what the app and the server do on a bad network, why, and the stand that spoils it
 - `docs/android.md`: the app for Android, begun (`android/`): how to build and check it (`tools/android.sh`), what there is, the connection, the main screen and the settings (with the pages and their navigation), reading a chat (and the demo with recorded messages), tasks and the inbox, why Kotlin and Compose,
   the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
 - `docs/android-attach.md`: what goes with a message on Android: pictures, files, secrets, the model in the composer, "Share" from other apps; what is kept on disk of it and what never, how to try it.

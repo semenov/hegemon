@@ -11,8 +11,8 @@ import XCTest
     }
     private func texts(_ c: ChatModel) -> [String] { c.boxes.map { $0.item.text ?? "" } }
 
-    private func until(_ what: String, _ line: UInt = #line, _ ok: () -> Bool) async {
-        for _ in 0..<600 { if ok() { return }; try? await Task.sleep(for: .milliseconds(5)) }
+    private func until(_ what: String, _ seconds: Double = 3, _ line: UInt = #line, _ ok: () -> Bool) async {
+        for _ in 0..<Int(seconds * 200) { if ok() { return }; try? await Task.sleep(for: .milliseconds(5)) }
         XCTFail("waited in vain: \(what)", line: line)
     }
 
@@ -224,6 +224,58 @@ import XCTest
         XCTAssertTrue(Outbox.shared.of("a", on: computer.id).isEmpty)
         Outbox.shared.readAgain()
         XCTAssertTrue(Outbox.shared.of("a", on: computer.id).isEmpty)
+        s.pause()
+    }
+
+    /// No connection: the messages wait and say so, and go by themselves once it's back, each once and in their order; also after a new start.
+    func testTheyGoByThemselves() async throws {
+        for anew in [false, true] {
+            log = [put(1, item("u-1", "user", "Hello"))]
+            let s = await store()
+            let answers = computer.fate
+            var came: [String] = [], n = 1
+            computer.fate = { [unowned self] r in
+                guard r.path == "/api/chats/a/messages" else { return answers(r) }
+                came.append(r.body["text"] as! String)
+                n += 1
+                log.append(put(n, item("u-" + (r.body["client_id"] as! String), "user", came.last!, "sent")))
+                computer.push(["t": "evs", "chat": "a", "events": [log.last!]])
+                return .answer(200, ["ok": true])
+            }
+            s.start()
+            let c = s.chat("a")
+            await until("the chat") { c.boxes.count == 1 && s.connection == .online }
+            computer.closes = 4404
+            computer.cut()
+            c.send("One", images: [])
+            await until("it waits") { c.boxes.last.map { c.waits($0.item) } == true && Outbox.shared.messages.last?.waits == true }
+            c.send("Two", images: [])
+            XCTAssertEqual(c.boxes.suffix(2).map(\.item.state), ["sending", "sending"])
+            XCTAssertFalse(Outbox.shared.failed(in: "a"))
+            if anew { Outbox.shared.readAgain(); XCTAssertEqual(Outbox.shared.messages.map(\.waits), [true, true]) }
+            computer.closes = nil
+            await until("both are there", 8) { came.count == 2 && Outbox.shared.messages.isEmpty }
+            XCTAssertEqual(came, ["One", "Two"], "anew: \(anew)")
+            await until("in the chat") { self.texts(c) == ["Hello", "One", "Two"] && c.boxes.allSatisfy { $0.item.state != "sending" } }
+            s.pause()
+        }
+    }
+
+    /// Hours later the words may be out of date: then it's for the user to say.
+    func testOldOnesDoNotGo() async throws {
+        log = [put(1, item("u-1", "user", "Hello"))]
+        let s = await store()
+        s.start()
+        let c = s.chat("a")
+        await until("the chat") { c.boxes.count == 1 && s.connection == .online }
+        var m = Outbox.Message(id: "old", computer: computer.id, chat: "a", text: "Long ago")
+        m.at = .now - Outbox.fresh - 1
+        m.waits = true
+        Outbox.shared.put(m)
+        c.showUnsent()
+        Outbox.shared.goOn(by: s)
+        await until("not sent") { c.boxes.last?.item.state == "failed" }
+        XCTAssertTrue(computer.requests("POST", "/api/chats/a/messages").isEmpty)
         s.pause()
     }
 

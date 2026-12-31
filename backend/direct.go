@@ -157,8 +157,16 @@ func watchDirect() {
 	} else if os.Getenv("TOWER_STATE") == "" {
 		d.port = directPort
 	}
-	for {
-		d.follow(lanAddrs())
+	var at []netip.Addr
+	last := time.Now()
+	for first := true; ; first = false {
+		now, was := time.Now(), at
+		at = lanAddrs()
+		if !first && (slept(last, now, directEvery) || !slices.Equal(at, was)) {
+			stir()
+		}
+		last = now
+		d.follow(at)
 		time.Sleep(directEvery)
 	}
 }
@@ -322,26 +330,6 @@ func (d *directDoor) device(w http.ResponseWriter, r *http.Request, ip netip.Add
 			return
 		}
 		m.handle(1, frameData, msg)
-	}
-}
-
-// keepAlive pings; a connection that doesn't answer is closed.
-func keepAlive(ctx context.Context, conn *websocket.Conn) {
-	t := time.NewTicker(25 * time.Second)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			pctx, pc := context.WithTimeout(ctx, 15*time.Second)
-			err := conn.Ping(pctx)
-			pc()
-			if err != nil {
-				conn.Close(websocket.StatusGoingAway, "ping timeout")
-				return
-			}
-		}
 	}
 }
 

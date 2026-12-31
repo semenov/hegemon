@@ -91,7 +91,7 @@ extension UIImage {
               let token = up["token"] as? String else { throw UploadError(message: trc("The Mac didn't give a place to upload \(file.name)", "Мак не дал места для \(file.name)")) }
         let key = SymmetricKey(size: .bits256)
         let sealed = try ChaChaPoly.seal(file.data, using: key).combined
-        var req = URLRequest(url: url, timeoutInterval: 300)
+        var req = URLRequest(url: url, timeoutInterval: 20) // with nothing going
         req.httpMethod = "PUT"
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)

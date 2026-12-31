@@ -161,6 +161,8 @@ def told(m):
         if "--replay-user-messages" in args:
             out(**{**m, "isReplay": True})
         content = m["message"]["content"]
+        if os.environ.get("CLAUDE_MOCK_HEARD"): # each message it's given, a line (tools/bad-net.py)
+            with open(os.environ["CLAUDE_MOCK_HEARD"], "a") as f: f.write(json.dumps(content if isinstance(content, str) else [p.get("text") or p["type"] for p in content], ensure_ascii=False) + "\n")
         turn(steps(content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)))
 
 messages = queue.Queue()

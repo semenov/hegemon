@@ -120,6 +120,7 @@ final class Push: NSObject {
 
     /// What was answered or gone doesn't stand among the phone's notifications either. Those of this computer that lead to a line of the inbox.
     func clear(but open: Set<String>) {
+        guard Bundle.main.bundleIdentifier?.hasPrefix("ai.semenov.") == true else { return } // the tests' process has no such centre, and crashes
         let mac = Computers.shared.current.mac?.id
         let c = UNUserNotificationCenter.current()
         c.getDeliveredNotifications { notes in
