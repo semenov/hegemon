@@ -285,7 +285,10 @@ func TestLinksAsks(t *testing.T) {
 	h := r.room(r.home, "H")
 	r.got("The user has agreed to this, for the whole matter: “put the site online”")
 	// The one it's done for is deleted: its next question is the user's.
-	deleteTodo(r.site.meta.ID, "S")
+	waitFor(t, "S is deleted", func() bool { // not while it's still being done: its turn has just ended
+		status, _ := deleteTodo(r.site.meta.ID, "S")
+		return status == 200
+	})
 	r.ends(h, localRequest{To: "blocked", Text: "And now?"})
 	waitFor(t, "the user is asked", func() bool { stepLinks(); return r.task(r.home, "H").Skipped == "And now?" })
 	if r.pushed() != "one: Claude asks you|two: Claude asks you" {

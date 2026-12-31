@@ -145,6 +145,16 @@ func TestPlanningGives(t *testing.T) {
 		t.Fatal(news)
 	}
 	r.over()
+	// Without git the task waits for that chat's own turn, and hearing of the news is one, if it comes first.
+	waitFor(t, "the task goes on", func() bool {
+		r.home.mu.Lock()
+		told := r.home.item(r.home.meta.TellingID) != nil && !r.home.saying
+		r.home.mu.Unlock()
+		if told {
+			answers(r.home, r.autoRig, silentWord)
+		}
+		return r.task(r.home, "New licence").Running
+	})
 
 	// Both done: one message, if they come together.
 	r.ends(r.room(r.home, "New licence"), localRequest{To: "done", Text: "licence two"})

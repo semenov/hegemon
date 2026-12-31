@@ -98,6 +98,9 @@ which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). T
 With two at once, a test that lifts the pause has no say over what starts in the free place: the queue's step after the last call may still be going on (flaky `TestCancelTogether`, Dec 26; `letGoOne` lifts it with one at a time).
 What was sent to the stand-in for Claude is in its file (`allSent`, `sentText`) a moment after the chat is busy: wait for the text with `waitFor`, don't look once (flaky `TestPauseBeforeLimit`, Dec 28).
 A task is busy a moment before it takes words ("just starting", `openingOf`): wait till that's over before answering it (flaky `TestAuthors`, Dec 29).
+A "never: …" of `waitFor` isn't a slow machine by itself: if the log is silent for its whole 2 s, what's waited for never comes, and more time won't help (flaky on GitHub, Dec 31, hgm-qmqmzr; both were the tests' own):
+`TestLinksAsks` deleted a task whose turn had just ended, was refused (409, still `Running`) and didn't look: wait till `deleteTodo` says 200. `TestPlanningGives`: without git a task waits for its chat's turn, also one with news
+of tasks, and nobody ended that. To find such: a `time.Sleep` in `autoStep` for one chat only, by its ID; for all of them the order stays as it was.
 A chat made in a test without `focusSetup` mustn't get items by `put`: it's saved a second later, into the state of whichever test runs then, over a chat with the same ID (Dec 24); `restore` saves nothing.
 `TestCutTaskManyTimes` failed on Linux up to half the time (Dec 24) for a fault of the server's: an item's ID is the millisecond and a count that begins anew with each start, so a restart within one millisecond gave a new
 message an old one's ID, and `put` laid it in the old one's place. `newID` skips the taken ones now (`TestNewIDAfterRestart`).
