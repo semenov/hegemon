@@ -1,0 +1,18 @@
+{
+  "about": "The end of an answer taken apart: `text` is what the agent wrote, `body` what's shown of it, `replies` the ready answers, the buttons under it. In a finished answer the computer has done it (`question`, `replies`, `tail`); while one is still being written the app does it itself, so that no half of a list blinks before its buttons come. Written by hand.",
+  "cases": [
+    { "text": "Done.\n\nRestart?\n\n- → Yes, restart it\n- → No, later\n", "body": "Done.\n\nRestart?", "replies": ["Yes, restart it", "No, later"] },
+    { "text": "Restart?\n- → Yes\n\n* → No", "body": "Restart?", "replies": ["Yes", "No"] },
+    { "what": "still being written", "text": "Restart?\n\n- → Yes\n- ", "body": "Restart?", "replies": ["Yes"] },
+    { "what": "only the arrow has come", "text": "Restart?\n\n- →", "body": "Restart?", "replies": [] },
+    { "what": "an ordinary list", "text": "Changed:\n\n- one\n- two", "body": "Changed:\n\n- one\n- two", "replies": [] },
+    { "what": "right after an ordinary list", "text": "- one\n- → two", "body": "- one", "replies": ["two"] },
+    { "what": "something follows it", "text": "- → one\n\nMore text", "body": "- → one\n\nMore text", "replies": [] },
+    { "what": "in a code block it's an example", "text": "Like this:\n\n```text\n- → Yes", "body": "Like this:\n\n```text\n- → Yes", "replies": [] },
+    { "what": "after a code block", "text": "```\ncode\n```\n\nOK?\n\n- → Да", "body": "```\ncode\n```\n\nOK?", "replies": ["Да"] },
+    { "what": "the format until Dec 22", "text": "Restart the server?\n\n```replies\nYes, restart\n- No\n```\n", "body": "Restart the server?", "replies": ["Yes, restart", "No"] },
+    { "what": "the old one, still being written", "text": "Go on?\n```replies\nYes", "body": "Go on?", "replies": ["Yes"] },
+    { "what": "the old one, something follows it", "text": "```replies\nA\n```\nmore text", "body": "```replies\nA\n```\nmore text", "replies": [] },
+    { "text": "plain answer", "body": "plain answer", "replies": [] }
+  ]
+}

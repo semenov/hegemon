@@ -41,9 +41,9 @@ enum MD {
                     if n > 0 {
                         let hard = out.hasSuffix("  ") || out.hasSuffix("\\")
                         if out.hasSuffix("\\") { out.removeLast() }
-                        out = (hard ? out.trimmingCharacters(in: .whitespaces) + "\n" : out + " ")
+                        out = out.replacing(/\s+$/, with: "") + (hard ? "\n" : " ")
                     }
-                    out += n > 0 ? l.trimmingCharacters(in: .whitespaces) : l
+                    out += n > 0 ? String(l.drop { $0 == " " || $0 == "\t" }) : l // its end says how it breaks
                 }
                 blocks.append(.paragraph(out))
             } else {
@@ -54,19 +54,18 @@ enum MD {
         while i < lines.count {
             let line = lines[i]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+            if let fence = Fence(trimmed) {
                 flushPara()
-                let fence = String(trimmed.prefix(3))
-                let lang = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                let indent = line.prefix { $0 == " " }.count // in a list: the code is as far in as its fence
                 var code: [String] = []
                 i += 1
                 var closed = false
                 while i < lines.count {
-                    if lines[i].trimmingCharacters(in: .whitespaces).hasPrefix(fence) { closed = true; break }
-                    code.append(lines[i])
+                    if fence.ends(lines[i].trimmingCharacters(in: .whitespaces)) { closed = true; break }
+                    code.append(String(lines[i].dropFirst(min(indent, lines[i].prefix { $0 == " " }.count))))
                     i += 1
                 }
-                blocks.append(.code(lang: lang, code: code.joined(separator: "\n"), open: !closed))
+                blocks.append(.code(lang: fence.lang, code: code.joined(separator: "\n"), open: !closed))
                 i += 1
                 continue
             }
@@ -101,7 +100,8 @@ enum MD {
                 while i < lines.count {
                     if let li = listItem(lines[i]) {
                         items.append(li)
-                    } else if !lines[i].trimmingCharacters(in: .whitespaces).isEmpty, lines[i].hasPrefix("  "), !items.isEmpty {
+                    } else if !lines[i].trimmingCharacters(in: .whitespaces).isEmpty, lines[i].hasPrefix("  "), !items.isEmpty,
+                              Fence(lines[i].trimmingCharacters(in: .whitespaces)) == nil {
                         items[items.count - 1].text += " " + lines[i].trimmingCharacters(in: .whitespaces)
                     } else {
                         break
@@ -116,6 +116,19 @@ enum MD {
         }
         flushPara()
         return blocks
+    }
+
+    /// The line a code block begins with, and which one ends it: the same marks, no fewer, and nothing after them. So a block of four
+    /// may have one of three in it, and "```ls```" alone on a line is no block.
+    struct Fence {
+        let marks: String, lang: String
+        init?(_ line: String) {
+            guard let c = line.first, c == "`" || c == "~" else { return nil }
+            marks = String(line.prefix { $0 == c })
+            lang = line.dropFirst(marks.count).trimmingCharacters(in: .whitespaces)
+            guard marks.count >= 3, c == "~" || !lang.contains("`") else { return nil }
+        }
+        func ends(_ line: String) -> Bool { line.hasPrefix(marks) && line.allSatisfy { $0 == marks.first } }
     }
 
     private static func heading(_ s: String) -> Block? {
@@ -168,8 +181,10 @@ enum MD {
     private static func cells(_ row: String) -> [String] {
         var r = row
         if r.hasPrefix("|") { r.removeFirst() }
-        if r.hasSuffix("|") { r.removeLast() }
-        return r.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        if r.hasSuffix("|"), !r.hasSuffix("\\|") { r.removeLast() }
+        // "\|" is a stroke in a cell, not the end of it.
+        return r.replacingOccurrences(of: "\\|", with: "\u{0}").components(separatedBy: "|")
+            .map { $0.replacingOccurrences(of: "\u{0}", with: "|").trimmingCharacters(in: .whitespaces) }
     }
 
     /// In one line, without the marks: for a row in a list. Only the start of a long one: a row has a few lines.

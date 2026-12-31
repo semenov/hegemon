@@ -37,14 +37,14 @@ final class Written {
     private static func settled(_ s: Substring.UTF8View) -> String.Index? {
         guard !s.isEmpty else { return nil }
         // Line by line, as MD.parse goes: a fence opens a block, the same marks close it.
-        var fence: String?, cut: String.Index?, at = s.startIndex
+        var fence: MD.Fence?, cut: String.Index?, at = s.startIndex
         while let nl = s[at...].firstIndex(of: 10) {
             let line = Substring(s[at..<nl]).trimmingCharacters(in: .whitespaces)
             at = s.index(after: nl)
             if let f = fence {
-                if line.hasPrefix(f) { fence = nil }
-            } else if line.hasPrefix("```") || line.hasPrefix("~~~") {
-                fence = String(line.prefix(3))
+                if f.ends(line) { fence = nil }
+            } else if let f = MD.Fence(line) {
+                fence = f
             } else if line.isEmpty {
                 cut = at
             }

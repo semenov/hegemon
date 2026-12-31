@@ -125,22 +125,31 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Hegemon
 
-  # The app's own code without a screen or a server, in seconds (docs/testing.md).
+  # The app's own code without a screen, a server or the app: its sources are compiled into the tests, under the module's name, and run right on the
+  # Mac, with no simulator (tools/test-app.sh; docs/testing.md). Unsigned: nothing of it is installed.
   HegemonTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: HegemonTests
+      - path: Hegemon
+        excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, "*.entitlements"]
+      - path: Shared
       # What the server sends, recorded: its tests hold the same files (protocol/README.md).
       - path: ../protocol
         type: folder
         buildPhase: resources
-    dependencies:
-      - target: Hegemon
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.tests
+        PRODUCT_NAME: HegemonTests
+        PRODUCT_MODULE_NAME: Hegemon
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        MACOSX_DEPLOYMENT_TARGET: "15.0"  # else it's the SDK's, newer than this Mac's system
         GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        "SWIFT_OPTIMIZATION_LEVEL[sdk=macosx*]": "-Onone"
 
 schemes:
   Hegemon:
@@ -154,4 +163,13 @@ schemes:
       language: en   # the tests find things by their English names; InRussian asks for Russian itself
       targets:
         - HegemonUITests
+  # Apart, so that what's built for the app doesn't build it a second time.
+  HegemonTests:
+    build:
+      targets:
+        HegemonTests: [test]
+    test:
+      config: Debug
+      language: en
+      targets:
         - HegemonTests

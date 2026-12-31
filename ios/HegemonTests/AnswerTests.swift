@@ -1,0 +1,97 @@
+import XCTest
+@testable import Hegemon
+
+/// An agent's Markdown taken apart, and the ready answers at its end.
+@MainActor final class AnswerTests: XCTestCase {
+    private func li(_ text: String, _ marker: String = "•", _ indent: Int = 0) -> MD.ListItem { .init(marker: marker, text: text, indent: indent) }
+
+    func testLists() {
+        XCTAssertEqual(MD.parse("Changed:\n- one\n  goes on\n  - inner\n* two\n\n1. first\n2) second\n\n- [ ] to do\n- [x] done"), [
+            .paragraph("Changed:"), .list([li("one goes on"), li("inner", "•", 1), li("two")]),
+            .list([li("first", "1."), li("second", "2.")]), .list([li("to do", "☐"), li("done", "☑")])])
+        XCTAssertEqual(MD.parse("-5 degrees\n2026. A year\n-"), [.paragraph("-5 degrees\n2026. A year\n-")])
+    }
+
+    func testTables() {
+        XCTAssertEqual(MD.parse("| a | b |\n|:--|--:|\n| 1 | |\n| `x \\| y` | 2\nAfter"), [.table([["a", "b"], ["1", ""], ["`x | y`", "2"]]), .paragraph("After")])
+        XCTAssertEqual(MD.parse("| a | b |\n| 1 | 2 |"), [.paragraph("| a | b |\n| 1 | 2 |")], "no line under its head")
+    }
+
+    func testCode() {
+        XCTAssertEqual(MD.parse("Run:\n```sh\n# a\n\nls\n```\nThen"), [.paragraph("Run:"), .code(lang: "sh", code: "# a\n\nls", open: false), .paragraph("Then")])
+        XCTAssertEqual(MD.parse("```swift\nlet a"), [.code(lang: "swift", code: "let a", open: true)], "still being written")
+        XCTAssertEqual(MD.parse("````md\n```sh\nls\n```\n````\nEnd"), [.code(lang: "md", code: "```sh\nls\n```", open: false), .paragraph("End")], "one inside another")
+        XCTAssertEqual(MD.parse("~~~\n```\n~~~"), [.code(lang: "", code: "```", open: false)])
+        XCTAssertEqual(MD.parse("```ls -l``` lists\nmore"), [.paragraph("```ls -l``` lists\nmore")], "code in a line")
+    }
+
+    /// Commands under a step of a list keep their lines, and lose only the step's indent.
+    func testCodeInList() {
+        XCTAssertEqual(MD.parse("1. Build:\n   ```sh\n   cd x\n     make\n   ```\n2. Look"), [
+            .list([li("Build:", "1.")]), .code(lang: "sh", code: "cd x\n  make", open: false), .list([li("Look", "2.")])])
+    }
+
+    func testOthers() {
+        XCTAssertEqual(MD.parse("# Head\n#no\n---\n> said\n> - in it\n![a gate](<my gate.png>)"), [
+            .heading(1, "Head"), .paragraph("#no"), .rule, .quote([.paragraph("said"), .list([li("in it")])]), .image(alt: "a gate", src: "my gate.png")])
+        XCTAssertEqual(MD.parse("a \n  b  \nc\\\nd", softBreaks: true), [.paragraph("a b\nc\nd")])
+        XCTAssertEqual(MD.parse(""), [])
+        XCTAssertEqual(MD.plain("## Gate\n\nIt **shuts**.\n\n- a\n- `b`"), "Gate: It shuts. • a • b")
+    }
+
+    /// While it's written only its end is parsed and built anew: at every letter it has to come out as the whole would.
+    func testWritten() {
+        let (steps, bad) = WrittenCheck.check(views: false)
+        XCTAssertGreaterThan(steps, 400)
+        XCTAssertEqual(bad, [])
+        for text in ["1. Build:\n   ```sh\n   cd x\n\n   make\n   ```\n\n2. Look\n\nEnd", "````md\n```sh\n\nls\n```\n\n````\n\nEnd\n\n```ls``` lists\n\nmore"] {
+            let w = Written()
+            for n in 1...text.count { XCTAssertEqual(w.parse(String(text.prefix(n)), softBreaks: false), MD.parse(String(text.prefix(n))), "at \(n)") }
+        }
+    }
+
+    /// A link is whole from its first letter, its address isn't seen.
+    func testLinkBeingWritten() {
+        let t = "See [the report](/Users/x/report.pdf) now"
+        XCTAssertEqual(ItemBox.wholeLink(t, upTo: 4), "See ")
+        XCTAssertEqual(ItemBox.wholeLink(t, upTo: 8), "See [the ](/Users/x/report.pdf)")
+        XCTAssertEqual(ItemBox.wholeLink(t, upTo: 25), "See [the report](/Users/x/report.pdf)")
+        XCTAssertEqual(ItemBox.wholeLink(t, upTo: 99), t)
+        XCTAssertEqual(ItemBox.wholeLink("`a[0](b)`", upTo: 5), "`a[0]")
+        XCTAssertEqual(ItemBox.wholeLink("Look ![gate](g.png)", upTo: 10), "Look ")
+    }
+
+    func testReplies() throws {
+        let cases = try XCTUnwrap(Examples.read("replies")["cases"] as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 12)
+        for c in cases {
+            let text = try XCTUnwrap(c["text"] as? String), got = QuickReplies.split(text)
+            XCTAssertEqual(got.text, c["body"] as? String, text)
+            XCTAssertEqual(got.replies, c["replies"] as? [String], text)
+        }
+    }
+
+    func testQuestion() {
+        let q = QuickReplies.question("Done.\n\nPaint the gate?")
+        XCTAssertEqual([q?.rest, q?.question], ["Done.", "Paint the gate?"])
+        XCTAssertEqual(QuickReplies.question("Paint it?")?.rest, "")
+        for no in ["", "Done.\n\n- one\n- two", "Done.\n\n```\ncode\n```"] { XCTAssertNil(QuickReplies.question(no), no) }
+    }
+
+    /// The buttons live only under the last word, once the turn is over and nothing else is asked.
+    func testRepliesLive() throws {
+        let ts = "2026-03-01T09:40:00Z"
+        func live(_ more: [[String: Any]], _ status: String = "idle") throws -> Bool {
+            let c = ChatModel(id: "a", store: AppStore(mac: nil)), items: [[String: Any]] = [["id": "t", "kind": "text", "text": "Paint it?", "state": "done", "ts": ts]] + more
+            c.apply(try decoded(SnapPush.self, ["chat": "a", "seq": 1, "items": items, "state": ["status": status, "running": true]] as [String: Any]))
+            return c.repliesLive(c.boxes[0])
+        }
+        let end: [String: Any] = ["id": "e", "kind": "turn", "ts": ts]
+        XCTAssertTrue(try live([end]))
+        XCTAssertTrue(try live([end, ["id": "k", "kind": "task", "ts": ts]]), "a task's card after it")
+        XCTAssertFalse(try live([]), "still going on")
+        XCTAssertFalse(try live([end], "thinking"))
+        XCTAssertFalse(try live([end, ["id": "u", "kind": "user", "text": "No", "ts": ts]]))
+        XCTAssertFalse(try live([end, ["id": "a", "kind": "ask", "state": "pending", "ts": ts]]))
+    }
+}

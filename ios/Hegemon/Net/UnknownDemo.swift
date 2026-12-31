@@ -3,7 +3,8 @@ import SwiftUI
 #if DEBUG
 /// -demoUnknown YES: a chat with no computer behind it, with items of kinds there aren't, with and without words, and items with a field missing or
 /// wrong, some of them coming while it's open. First what the computer sends is read with a row broken in each place, and compared with what has to
-/// be left; "unknown: all as it should be" in the probe log, and on the screen, or what isn't. HegemonUITests/UnknownItems (docs/testing.md).
+/// be left; "unknown: all as it should be" in the probe log, and on the screen, or what isn't. HegemonUITests/UnknownItems (docs/testing.md); the same
+/// without the screen: HegemonTests/ReadingTests.
 @MainActor
 struct UnknownDemo: View {
     @Environment(AppStore.self) private var store
@@ -28,19 +29,25 @@ struct UnknownDemo: View {
     private func show() async {
         guard chat == nil else { return }
         let c = ChatModel(id: "demo", store: store)
+        let wrong = Self.wrong(c)
+        verdict = "unknown: " + (wrong.isEmpty ? "all as it should be" : "WRONG: " + wrong.joined(separator: "; "))
+        Log.probe(verdict)
+        chat = c
+    }
+
+    /// What isn't read as it should be. The chat is filled with the items.
+    static func wrong(_ c: ChatModel) -> [String] {
         var wrong: [String] = []
         func check(_ what: String, _ ok: Bool) { if !ok { wrong.append(what) } }
         do {
             try lists(check)
             try items(c, check)
         } catch { wrong.append("\(error)") }
-        verdict = "unknown: " + (wrong.isEmpty ? "all as it should be" : "WRONG: " + wrong.joined(separator: "; "))
-        Log.probe(verdict)
-        chat = c
+        return wrong
     }
 
     /// The list with a row broken in each part, then a change that puts one beside a broken row, mends it, and breaks another.
-    private func lists(_ check: (String, Bool) -> Void) throws {
+    private static func lists(_ check: (String, Bool) -> Void) throws {
         func row(_ id: String) -> [String: Any] { ["id": id, "project": id, "title": id, "status": "idle"] }
         func task(_ id: String) -> [String: Any] { ["id": id, "text": "do", "chat": "a", "project": "a"] }
         let bad: [String: Any] = ["id": "b", "title": "b"], badTask: [String: Any] = ["id": "t2", "chat": "a", "project": "a"]
@@ -64,7 +71,7 @@ struct UnknownDemo: View {
         do { _ = try Self.read(ListPush.self, ["t": "list"]); check("no list at all", false) } catch {}
     }
 
-    private func items(_ c: ChatModel, _ check: (String, Bool) -> Void) throws {
+    private static func items(_ c: ChatModel, _ check: (String, Bool) -> Void) throws {
         let ts = Coding.iso.string(from: .now)
         func it(_ id: String, _ kind: String, _ more: [String: Any] = [:]) -> [String: Any] { ["id": id, "kind": kind, "ts": ts].merging(more) { $1 } }
         let meta: [String: Any] = ["id": "demo", "project": "demo", "title": "demo", "questions": [["id": "q"]]]

@@ -1103,6 +1103,8 @@ final class ChatModel: Identifiable {
     var partError: String?
 
     @ObservationIgnored var index: [String: Int] = [:]
+    /// Messages from here ("local-…") the computer hasn't said it has: on their way, or not sent. The chat whole, coming meanwhile, doesn't have them.
+    @ObservationIgnored private var unsent: Set<String> = []
     @ObservationIgnored private(set) weak var store: AppStore?
     @ObservationIgnored private var ticker: FrameTicker?
 
@@ -1329,7 +1331,8 @@ final class ChatModel: Identifiable {
     func apply(_ s: SnapPush) { holding(true) { take(s) } }
 
     private func take(_ s: SnapPush) {
-        boxes = s.items.map { ItemBox($0, revealed: true) }
+        let there = Set(s.items.map(\.id)), mine = boxes.filter { unsent.contains($0.id) && !there.contains("u-" + $0.id.dropFirst(6)) }
+        boxes = s.items.map { ItemBox($0, revealed: true) } + mine
         reindex()
         if let st = s.state { state = st }
         if let m = s.meta { meta = m }
@@ -1535,6 +1538,7 @@ final class ChatModel: Identifiable {
         var shown = local
         shown.re = re
         boxes.append(ItemBox(shown, revealed: true))
+        unsent.insert(local.id)
         reindex()
         tick += 1
         Haptics.send()
@@ -1548,6 +1552,7 @@ final class ChatModel: Identifiable {
                                            "secrets": secrets.map(\.value)]
                 if let question { body[answers == nil ? "shown" : "answers"] = question.id }
                 try await store.call("POST", "/api/chats/\(id)/messages", body: body, timeout: files.isEmpty ? 40 : 300)
+                unsent.remove(local.id)
             } catch {
                 if let answers { answeredHere.remove(answers.id) }
                 if let i = index["local-" + clientID] {

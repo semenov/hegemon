@@ -33,6 +33,11 @@ actor RelayConnection {
         return c
     }
 
+    #if DEBUG
+    /// One of the tests' own, with a pretend computer behind it.
+    static func use(_ c: RelayConnection, for macID: String) { poolLock.withLock { pool[macID] = c } }
+    #endif
+
     static func drop(_ macID: String) {
         poolLock.lock()
         let c = pool.removeValue(forKey: macID)

@@ -4,10 +4,7 @@ import XCTest
 
 /// The examples in protocol/, which the server's tests hold too (backend/examples_test.go): what it sends is read here as it means it.
 @MainActor final class ProtocolTests: XCTestCase {
-    private func example(_ name: String) throws -> [String: Any] {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json", subdirectory: "protocol"))
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    }
+    private func example(_ name: String) throws -> [String: Any] { try Examples.read(name) }
     private func message<T: Decodable>(_ e: [String: Any], as: T.Type = T.self) throws -> T {
         try Coding.decoder.decode(T.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(e["message"])))
     }

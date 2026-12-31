@@ -5,6 +5,7 @@ What the server sends, recorded, with invented contents. The tests of every app 
 - `crypto.json`: made-up keys and what follows from them: the handshake, the proof of a new device, sealed messages (one from the device, one from the computer as it is, one packed), a notification, the digits.
 - `chat.json`: a chat whole, with an item of every kind, one of a kind nobody knows, and a task in every stage. `events.json`: what follows it.
 - `list.json`: the list. `list_change.json`: what follows it.
+- `replies.json`: the end of an answer taken apart into what's shown and the ready answers, also while it's being written. By hand, not by the server's test.
 - `answers.json`: answers to requests, a good one and an error.
 
 In each, `message` is what comes, and `shows` what an app has to make of it: `rows` the chat's feed in its order and what each row is, `cards` what's folded into which, `asks` an answer's question and its ready answers, `tasks` how each stands.

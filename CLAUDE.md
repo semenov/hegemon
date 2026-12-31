@@ -98,6 +98,7 @@ New notes go to the topic's file, not here; here only what every session needs.
   `ios/HegemonUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
   video while it runs, and look at the frames. Values for the test go in as `TEST_RUNNER_<NAME>`:
   `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
+- After every change of the app run `tools/test-app.sh`: its logic (reading what the server sends, lost connections, answers, tasks, encryption) in some 20 s, without a simulator. A new rule in the logic gets a test there (`docs/testing.md`).
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
   Then push (github.com/semenov/hegemon; the user asked, Dec 8): `tools/deliver.py` does.

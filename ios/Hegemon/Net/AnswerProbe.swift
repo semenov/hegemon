@@ -94,7 +94,7 @@ struct AnswerDemo: View {
     }
 }
 
-/// What's written on at its end (Written.swift, CodeText.write) has to be the same as made at once, at every letter. Says so in the probe log.
+/// What's written on at its end (Written.swift, CodeText.write) has to be the same as made at once, at every letter. Says so in the probe log; HegemonTests/AnswerTests asks too.
 @MainActor
 enum WrittenCheck {
     private static let texts = [
@@ -105,10 +105,27 @@ enum WrittenCheck {
     private static let code = "/* a\n b */ let s = \"\"\"\n one\n\"\"\"\n// words\nfunc go(_ n: Int) -> Int {\n    return n /* x\n */ + 1\n}\n\nlet end = \"a\"\n"
 
     static func run() {
+        let (steps, bad) = check()
+        Log.probe("written check: \(steps) steps, \(bad.count) apart; " + bad.prefix(12).joined(separator: "; "))
+    }
+
+    private static func view() -> PlainCopyTextView {
+        let v = PlainCopyTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 10))
+        v.isScrollEnabled = false
+        v.textContainerInset = .zero
+        v.textContainer.lineFragmentPadding = 0
+        v.textContainer.widthTracksTextView = false
+        v.textContainer.heightTracksTextView = false
+        return v
+    }
+
+    /// `views` false: only what's parsed and built; how the text views lay it out is for the simulator.
+    static func check(views: Bool = true) -> (steps: Int, bad: [String]) {
         var steps = 0, bad: [String] = []
         for (t, text) in texts.enumerated() {
-            let w = Written(), v = PlainCopyTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 10)), fresh = PlainCopyTextView(frame: v.frame)
-            for v in [v, fresh] { v.isScrollEnabled = false; v.textContainerInset = .zero; v.textContainer.lineFragmentPadding = 0; v.textContainer.widthTracksTextView = false; v.textContainer.heightTracksTextView = false }
+            let w = Written()
+            lazy var v = view()
+            lazy var fresh = view()
             var old: ProseText?
             for n in 1...text.count {
                 let part = String(text.prefix(n)), blocks = MD.parse(part)
@@ -119,6 +136,8 @@ enum WrittenCheck {
                 if fade >= 1 { Prose.applyFade(whole, over: fade) }
                 let now = w.prose(0, prose, fade: fade, base: Prose.text)
                 if !now.string.isEqual(to: whole) { bad.append("prose \(t) at \(n)") }
+                steps += 1
+                guard views else { continue }
                 v.show(now, after: old)
                 old = now
                 fresh.attributedText = whole
@@ -126,9 +145,9 @@ enum WrittenCheck {
                 // One of them rounds.
                 let a = v.laidOut(width: 300), b = fresh.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude))
                 if abs(a.height - b.height) > 0.5 { bad.append("height \(t) at \(n): \(a.height) \(b.height)") }
-                steps += 1
             }
         }
+        guard views else { return (steps, bad) }
         // The code's colors, once its lines are done: those of the whole.
         let lang = Syntax.lang("swift"), v = UITextView(), c = CodeText.Cache()
         for n in 1...code.count {
@@ -141,7 +160,7 @@ enum WrittenCheck {
             if off > 0 { bad.append("code's colors at \(n): \(off)") }
             steps += 1
         }
-        Log.probe("written check: \(steps) steps, \(bad.count) apart; " + bad.prefix(12).joined(separator: "; "))
+        return (steps, bad)
     }
 }
 

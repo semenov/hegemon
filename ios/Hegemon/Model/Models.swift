@@ -823,7 +823,7 @@ struct RowsChange<Row: Decodable & Identifiable & Sendable>: Decodable, Sendable
         let out = Set(gone ?? []).union((set ?? []).map(\.row.id))
         var now = rows.all.filter { !out.contains($0.id) }
         for s in set ?? [] {
-            guard s.at <= now.count else { return nil }
+            guard (0...now.count).contains(s.at) else { return nil }
             now.insert(s.row, at: s.at)
         }
         guard now.count == n else { return nil }
