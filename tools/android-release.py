@@ -64,5 +64,5 @@ last = [t[len('android-v'):] for t in sh('gh', 'release', 'list', '-R', repo, '-
 if any(number(v) >= number(version) for v in last): stop(f'{max(last, key=number)} is out already: raise versionName')
 # Never "latest" at GitHub: that's the server's, by which computers update themselves (relay/releases.go)
 sh('gh', 'release', 'create', f'android-v{version}', '-R', repo, '--latest=false', '--target', sh('git', 'rev-parse', 'HEAD').strip(), '--title', f'Lunokod for Android {version}',
-   '--notes', 'How to install it: https://hegemon.semenov.ai/android', apk, out + '/android.txt', out + '/THIRD-PARTY.txt', show=True)
+   '--notes', 'How to install it: https://lunokod.semenov.ai/android', apk, out + '/android.txt', out + '/THIRD-PARTY.txt', show=True)
 print(f'''published. Nobody sees it until the relay says so: "android": "{version}" into appsOut (relay/about.go), commit, deploy the relay''')

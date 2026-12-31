@@ -33,7 +33,7 @@ internal class Pretend : Net {
     val key = ByteArray(32) { 9 }
     val id = "0123456789abcdef0123456789abcdef"
     var secret = ByteArray(16) { 5 }
-    val paired = Paired(id, "studio", "wss://hegemon.semenov.ai", Crypto.publicKey(key).base64())
+    val paired = Paired(id, "studio", "wss://lunokod.semenov.ai", Crypto.publicKey(key).base64())
     val devices = HashSet<String>()
     var run = "one"
     override var online = true
@@ -451,7 +451,7 @@ class StoreTest {
     @Test fun aLinkIsAskedAbout() = test { all ->
         all.start(); all.tying.opened(link()); wait()
         // Another key under the same ID, also when scanned
-        all.tying.typed("hegemon://pair?relay=wss://hegemon.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio"); wait()
+        all.tying.typed("hegemon://pair?relay=wss://lunokod.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio"); wait()
         assertTrue(all.tying.question!!.dangerous)
         all.tying.question!!.say(false); wait()
         assertNull(all.tying.question); assertNull(all.tying.going); assertNull(all.tying.error)
@@ -530,9 +530,9 @@ class DirectTest {
     @Test fun whereItMayLead() {
         assertEquals(DirectInfo(47433, listOf("192.168.1.5", "10.0.0.2", "studio.local")), DirectInfo.of("47433,192.168.1.5,8.8.8.8,10.0.0.2,172.32.0.1,evil.com,studio.local,a/b.local"))
         for (s in listOf("", "47433", "0,10.0.0.1", "70000,10.0.0.1", "47433,1.2.3.4", "47433,10.0.0.256", "47433,10.0.0.1:80")) assertNull(s, DirectInfo.of(s))
-        val l = PairLink.of("hegemon://pair?relay=wss://hegemon.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=47433,192.168.1.5,studio.local")!!
+        val l = PairLink.of("hegemon://pair?relay=wss://lunokod.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=47433,192.168.1.5,studio.local")!!
         assertEquals(listOf("192.168.1.5", "studio.local"), l.direct!!.at)
-        assertNull(PairLink.of("hegemon://pair?relay=wss://hegemon.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=80,8.8.8.8")!!.direct)
+        assertNull(PairLink.of("hegemon://pair?relay=wss://lunokod.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=80,8.8.8.8")!!.direct)
     }
 
     /** The router has no internet: tied by the code and working all the same. */

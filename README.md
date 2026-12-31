@@ -1,5 +1,7 @@
 # Lunokod
 
+https://lunokod.app
+
 (Formerly Tower: the command, the bundle id and the relay still use that name.)
 
 An experimental iPhone chat for Claude Code sessions on your Mac (a companion to hangar).
@@ -7,7 +9,7 @@ Each chat is `claude -p` in stream-json mode, run in a project folder in auto mo
 it does streams to the phone through Tower's relay, end-to-end encrypted.
 
 ```
-iPhone (Lunokod) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (hegemon serve) ──stdin/stdout──▶ claude -p …
+iPhone (Lunokod) ──wss──▶ lunokod.semenov.ai ◀──wss── Mac (hegemon serve) ──stdin/stdout──▶ claude -p …
                 └─https─▶ (encrypted files) ◀─https─┘
 ```
 
@@ -28,7 +30,7 @@ button that opens the app.
 On the computer, a Mac (macOS 13 or later) or Linux with systemd:
 
 ```sh
-curl -fsSL https://hegemon.semenov.ai/install | sh
+curl -fsSL https://lunokod.semenov.ai/install | sh
 ```
 
 It shows a code for the phone; updates come by themselves (`docs/release.md`). From the sources (Go 1.27):
@@ -45,7 +47,7 @@ hegemon devices      # what's connected; `devices rename`, `devices revoke`
 From the sources on a Linux machine (x86_64 or arm64, with systemd): `make linux HOST=me@server` on the Mac, then `~/.local/bin/hegemon install` there; what else it needs is in `docs/linux.md`.
 
 Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
-`auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in
+`auto`; `model`; `relay`, default `wss://lunokod.semenov.ai`). Chats are kept in
 `~/Library/Application Support/hegemon/chats` (deleted ones move to `chats/deleted/`, nothing is
 removed; a daily copy is in `backups/`, `hegemon backup` lists them and restores: `docs/storage.md`), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own

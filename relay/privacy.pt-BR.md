@@ -23,7 +23,7 @@ O programa Lunokod guarda ali os chats, as tarefas, os arquivos que você anexou
 
 ## O que o nosso servidor vê
 
-Nosso servidor (o relay, hegemon.semenov.ai) conecta os seus dispositivos ao seu computador quando eles não estão na mesma rede e repassa as notificações. Ele não tem as chaves do que passa por ele. Ele vê, porque é necessário:
+Nosso servidor (o relay, lunokod.semenov.ai) conecta os seus dispositivos ao seu computador quando eles não estão na mesma rede e repassa as notificações. Ele não tem as chaves do que passa por ele. Ele vê, porque é necessário:
 
 - **os endereços de rede (IP)** do seu computador e dos seus dispositivos;
 - o **ID** do computador, um número de aparência aleatória gerado a partir da chave dele, e as chaves públicas dos dispositivos que se conectam a ele;

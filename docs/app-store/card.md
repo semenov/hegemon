@@ -68,9 +68,9 @@ If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) o
 | Bundle ID, SKU | `ai.semenov.hegemon`, `hegemon-ios` |
 | Categories | Developer Tools; second: Productivity |
 | Price | Free, no purchases in the app |
-| Privacy policy's address | https://hegemon.semenov.ai/privacy (`relay/privacy.go`; it opens once the relay is deployed) |
+| Privacy policy's address | https://lunokod.semenov.ai/privacy (`relay/privacy.go`; it opens once the relay is deployed) |
 | Support address | [a page or an email that's answered]; obligatory |
-| Marketing address | https://hegemon.semenov.ai, optional |
+| Marketing address | https://lunokod.app, optional |
 | Copyright | 2026 [name] |
 | Languages | English (main), Russian, German, French, Spanish, Portuguese (Brazil), Japanese, Korean |
 | Age | No to everything; "Unrestricted web access": no, only links and the user's own local pages. AI answers come from agents the user installed: say so if the form asks about generated content or an assistant |

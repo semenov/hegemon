@@ -37,7 +37,7 @@ final class FromOutside: XCTestCase {
         XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
         sleep(4)
         // Not links at all: another machine without encryption, more than an address, an ID that isn't one.
-        for bad in [with(link, "relay", "ws://192.168.1.5:80"), with(link, "relay", "wss://hegemon.semenov.ai/x"), with(link, "relay", "wss://a@evil.example"),
+        for bad in [with(link, "relay", "ws://192.168.1.5:80"), with(link, "relay", "wss://lunokod.semenov.ai/x"), with(link, "relay", "wss://a@evil.example"),
                     with(link, "relay", "https://evil.example"), with(link, "mac", String(repeating: "/", count: 32))] {
             open(bad)
             XCTAssertFalse(yes.waitForExistence(timeout: 2), bad)

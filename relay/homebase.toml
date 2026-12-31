@@ -1,11 +1,12 @@
 # Settings for homebase: run `homebase` here to start the dev server
 # (it gets its port in $PORT), `homebase deploy` to deploy. https://github.com/semenov/homebase
 
-name = "hegemon"
+name = "lunokod"
 
 [deploy]
-  paths = ["/v1/*", "/pair", "/signin", "/privacy", "/healthz", "/install", "/dl/*"]
   server = "root@base.semenov.ai"
+  aliases = ["hegemon.semenov.ai"]
+  paths = ["/v1/*", "/pair", "/signin", "/privacy", "/healthz", "/install", "/dl/*"]
   health = "/healthz"
   volumes = ["/data"]
   memory = "128m"

@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Puts Lunokod on a computer and shows a code. */
-private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/install | sh"
+private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/install | sh"
 
 /**
  * How to connect a computer: the command that puts Lunokod there, then the code it shows is scanned or typed (PairView.swift). At the first launch,

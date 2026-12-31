@@ -38,7 +38,7 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p>Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your iPhone, iPad or Mac.</p>
 <h2>On the computer</h2>
 <p>A Mac (macOS 13 or later) or Linux with systemd. In a terminal:</p>
-<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
 <p>It installs Lunokod without root and shows a code for the phone. <code>~/.local/bin/hegemon pair</code> shows a new one at any
 time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
 <h2>On the phone</h2>
@@ -57,7 +57,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p>Чат с агентами на вашем компьютере (Claude Code, Codex, OpenCode, Antigravity) с айфона, айпада или Мака.</p>
 <h2>На компьютере</h2>
 <p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
-<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
 <p>Команда поставит Lunokod без прав администратора и покажет код для телефона. Новый код в любой момент даёт
 <code>~/.local/bin/hegemon pair</code>, удаляет Lunokod <code>~/.local/bin/hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
 <h2>На телефоне</h2>

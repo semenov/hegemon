@@ -32,7 +32,7 @@ enum InstallHere {
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "installFrom") { return s } // -installFrom <address>: a trial relay
         #endif
-        return "https://hegemon.semenov.ai"
+        return "https://lunokod.semenov.ai"
     }
 
     /// step: download, check, place, service, running.

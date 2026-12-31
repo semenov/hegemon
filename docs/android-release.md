@@ -40,7 +40,7 @@ Only with the user's yes, each time. In this order:
 ## The page and the links
 
 - `/android` (`relay/android.go`), both languages, by `?lang=` or the browser's. The start page and the code's page (on an Android only) link to it. What stands between `<!--android` and `android-->` in a page is shown once the app is out (`withAndroid`).
-- **`/.well-known/assetlinks.json`** names the app and its key, so a scanned code (`https://hegemon.semenov.ai/pair#…`) opens the app without the page. Android asks for it when the app is installed: one installed before the relay has it, and one signed with the debug key, goes by the page's button. Another relay's codes always do.
+- **`/.well-known/assetlinks.json`** names the app and its key, so a scanned code (`https://lunokod.semenov.ai/pair#…`) opens the app without the page. Android asks for it when the app is installed: one installed before the relay has it, and one signed with the debug key, goes by the page's button. Another relay's codes always do.
 
 ## Trying it
 

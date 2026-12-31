@@ -4,8 +4,8 @@ The user: "perhaps we'll install it from the terminal, and the app will just run
 Mac app. For the user's own Mac nothing changes: `make install`, as before.
 
 ```sh
-curl -fsSL https://hegemon.semenov.ai/install | sh                  # a Mac (13+, Apple or Intel) or Linux with systemd (amd64, arm64)
-curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothing, for the app
+curl -fsSL https://lunokod.semenov.ai/install | sh                  # a Mac (13+, Apple or Intel) or Linux with systemd (amd64, arm64)
+curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --json     # asks nothing, for the app
 ~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
 ```
 
@@ -44,7 +44,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 
 ## Where the files are
 
-GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://hegemon.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
+GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://lunokod.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
 the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
 
 The app for Android lies beside them, `android-v…`, never as GitHub's "latest": `docs/android-release.md`.

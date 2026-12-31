@@ -33,6 +33,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lunokod.semenov.ai" android:path="/pair" />
                 <data android:scheme="https" android:host="hegemon.semenov.ai" android:path="/pair" />
             </intent-filter>
         </activity>

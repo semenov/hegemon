@@ -1,13 +1,13 @@
 #!/bin/sh
 # Installs Lunokod on this computer, a Mac or Linux, or updates it:
-#   curl -fsSL https://hegemon.semenov.ai/install | sh
+#   curl -fsSL https://lunokod.semenov.ai/install | sh
 # Without questions, a line of JSON for each step (what the app runs): ... | sh -s -- --json
 # No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: hegemon uninstall
 # It only downloads and checks; the rest is in the program itself, `hegemon setup`. docs/release.md in github.com/semenov/hegemon
 
 main() {
   set -u
-  from=${HEGEMON_FROM:-https://hegemon.semenov.ai}
+  from=${HEGEMON_FROM:-https://lunokod.semenov.ai}
   json= replace=
   for a in "$@"; do
     case $a in

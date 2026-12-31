@@ -23,7 +23,7 @@ The Lunokod program there keeps the chats, the tasks, the files you've attached,
 
 ## What our server sees
 
-Our server (the relay, hegemon.semenov.ai) connects your devices with your computer when they aren't in the same network, and passes notifications on. It has no keys to what goes through it. It does see, because it has to:
+Our server (the relay, lunokod.semenov.ai) connects your devices with your computer when they aren't in the same network, and passes notifications on. It has no keys to what goes through it. It does see, because it has to:
 
 - **network (IP) addresses** of your computer and devices;
 - the computer's **ID**, a random-looking number made from its key, and the public keys of the devices that connect to it;

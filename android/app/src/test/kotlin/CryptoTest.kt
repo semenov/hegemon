@@ -65,18 +65,19 @@ class CryptoTest {
 class PairLinkTest {
     private val id = "0123456789abcdef0123456789abcdef"
     private val key = "A".repeat(42) + "E"
-    private fun query(relay: String = "wss%3A%2F%2Fhegemon.semenov.ai", mac: String = id, k: String = key, secret: String = "BQUFBQUFBQUFBQUFBQUFBQ") = "relay=$relay&mac=$mac&key=$k&secret=$secret&name=Anna%27s+Mac"
+    private fun query(relay: String = "wss%3A%2F%2Flunokod.semenov.ai", mac: String = id, k: String = key, secret: String = "BQUFBQUFBQUFBQUFBQUFBQ") = "relay=$relay&mac=$mac&key=$k&secret=$secret&name=Anna%27s+Mac"
 
     @Test fun links() {
         val l = PairLink.of("hegemon://pair?" + query())!!
         assertEquals("Anna's Mac", l.name)
         assertEquals(16, l.secretBytes.size)
         assertEquals(false, l.elsewhere)
-        assertEquals(l, PairLink.of(" https://hegemon.semenov.ai/pair#${query()}\n"))
+        assertEquals(l, PairLink.of(" https://lunokod.semenov.ai/pair#${query()}\n"))
+        assertEquals(l, PairLink.of("https://hegemon.semenov.ai/pair#${query("wss%3A%2F%2Fhegemon.semenov.ai")}")) // the address before
         assertEquals("other.example", PairLink.of("hegemon://pair?" + query("wss://other.example"))!!.also { assertEquals(true, it.elsewhere) }.host)
-        for (bad in listOf(query(mac = "0123"), query(mac = id.uppercase()), query(k = "AAAA"), query(secret = ""), query("ws://other.example"), query("https://hegemon.semenov.ai"),
-            query("wss://a@hegemon.semenov.ai"), query("wss://hegemon.semenov.ai/x"), query("wss://hegemon.semenov.ai?x"), "")) assertNull(bad, PairLink.of("hegemon://pair?$bad"))
-        for (bad in listOf("https://hegemon.semenov.ai/other#" + query(), "hegemon://open?" + query(), "481052937", "what is it", "hegemon://pair?a=%zz&" + query())) assertNull(bad, PairLink.of(bad))
+        for (bad in listOf(query(mac = "0123"), query(mac = id.uppercase()), query(k = "AAAA"), query(secret = ""), query("ws://other.example"), query("https://lunokod.semenov.ai"),
+            query("wss://a@lunokod.semenov.ai"), query("wss://lunokod.semenov.ai/x"), query("wss://lunokod.semenov.ai?x"), "")) assertNull(bad, PairLink.of("hegemon://pair?$bad"))
+        for (bad in listOf("https://lunokod.semenov.ai/other#" + query(), "hegemon://open?" + query(), "481052937", "what is it", "hegemon://pair?a=%zz&" + query())) assertNull(bad, PairLink.of(bad))
     }
 
     @Test fun aKnownComputerWithAnotherKeyOrServer() {
@@ -88,7 +89,7 @@ class PairLinkTest {
 class QRTest {
     /** Drawn by ZXing itself, darker than white and with a little noise, as from a camera. */
     @Test fun reads() {
-        val text = "https://hegemon.semenov.ai/pair#relay=wss%3A%2F%2Fhegemon.semenov.ai&mac=0123456789abcdef0123456789abcdef&key=" + "A".repeat(43) + "&secret=BQUFBQUFBQUFBQUFBQUFBQ&name=studio"
+        val text = "https://lunokod.semenov.ai/pair#relay=wss%3A%2F%2Flunokod.semenov.ai&mac=0123456789abcdef0123456789abcdef&key=" + "A".repeat(43) + "&secret=BQUFBQUFBQUFBQUFBQUFBQ&name=studio"
         val code = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 400, 400)
         val (w, h) = 640 to 480
         val noise = java.util.Random(1)

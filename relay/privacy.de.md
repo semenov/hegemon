@@ -23,7 +23,7 @@ Das Programm von Lunokod dort bewahrt die Chats, die Aufgaben, die von dir angeh
 
 ## Was unser Server sieht
 
-Unser Server (das Relay, hegemon.semenov.ai) verbindet deine Geräte mit deinem Computer, wenn sie nicht im selben Netzwerk sind, und leitet Mitteilungen weiter. Er hat keine Schlüssel zu dem, was über ihn läuft. Er sieht aber, weil es nicht anders geht:
+Unser Server (das Relay, lunokod.semenov.ai) verbindet deine Geräte mit deinem Computer, wenn sie nicht im selben Netzwerk sind, und leitet Mitteilungen weiter. Er hat keine Schlüssel zu dem, was über ihn läuft. Er sieht aber, weil es nicht anders geht:
 
 - die **Netzwerkadressen (IP-Adressen)** deines Computers und deiner Geräte;
 - die **ID** des Computers, eine zufällig aussehende Zahl, die aus seinem Schlüssel gebildet wird, und die öffentlichen Schlüssel der Geräte, die sich mit ihm verbinden;

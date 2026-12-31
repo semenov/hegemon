@@ -18,7 +18,7 @@ struct PairedMac: Codable, Identifiable, Equatable, Sendable {
 enum Macs {
     static var defaults: UserDefaults { .standard }
     private static let listKey = "macs", currentKey = "currentMac"
-    static let relay = "wss://hegemon.semenov.ai"
+    static let relay = "wss://lunokod.semenov.ai"
     /// Where a code that was typed is looked for.
     static var newRelay: String {
         #if DEBUG
@@ -26,8 +26,8 @@ enum Macs {
         #endif
         return relay
     }
-    /// Hangar's relay, where Tower began, and Tower's own (an alias of hegemon's for now).
-    static let oldRelays: Set<String> = ["wss://hangar.semenov.ai", "wss://tower.semenov.ai"]
+    /// Hangar's relay, where Tower began, Tower's own, and this one's address until Dec 31 (an alias of it: older links and apps are there).
+    static let oldRelays: Set<String> = ["wss://hangar.semenov.ai", "wss://tower.semenov.ai", "wss://hegemon.semenov.ai"]
 
     static var all: [PairedMac] {
         get {

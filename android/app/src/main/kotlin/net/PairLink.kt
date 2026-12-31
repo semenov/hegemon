@@ -52,7 +52,11 @@ data class PairLink(val computer: Paired, /** base64url, as it came. */ val secr
 }
 
 object Relay {
-    const val default = "wss://hegemon.semenov.ai"
+    const val default = "wss://lunokod.semenov.ai"
+
+    /** Its address until Dec 31, an alias of it: older links and what's kept from before are there (oldRelays in Macs.swift). */
+    private const val before = "wss://hegemon.semenov.ai"
+    fun now(relay: String) = if (relay == before) default else relay
 
     /** Where a code that was typed is looked for: a debug build may be started with another (`--es relay ws://127.0.0.1:<port>`). */
     @Volatile var forCodes = default
@@ -64,7 +68,7 @@ object Relay {
         val host = u.host?.lowercase()
         if (host.isNullOrEmpty() || u.rawUserInfo != null || u.rawQuery != null || u.rawFragment != null || u.path !in listOf("", "/")) return null
         if (scheme != "wss" && !(BuildConfig.DEBUG && scheme == "ws" && host in listOf("127.0.0.1", "localhost"))) return null
-        return "$scheme://$host" + if (u.port >= 0) ":${u.port}" else ""
+        return now("$scheme://$host" + if (u.port >= 0) ":${u.port}" else "")
     }
 
     fun socket(relay: String, computer: String) = "$relay/v1/phone?id=$computer"

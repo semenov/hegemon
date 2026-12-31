@@ -22,7 +22,7 @@ import java.security.MessageDigest
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpdateTest {
     @get:Rule val folder = TemporaryFolder()
-    private val far = Pretend(); private val apk = ByteArray(3_000) { (it * 7).toByte() }; private val dl = "https://hegemon.semenov.ai/dl"
+    private val far = Pretend(); private val apk = ByteArray(3_000) { (it * 7).toByte() }; private val dl = "https://lunokod.semenov.ai/dl"
     private val system = object : Installer {
         var yes = true; var good = true; var space = Long.MAX_VALUE; var asks = 0; val put = ArrayList<ByteArray>(); var says: ((String?) -> Unit)? = null
         override fun room(at: File) = space

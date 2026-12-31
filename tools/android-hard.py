@@ -73,9 +73,9 @@ def clock():
     finally: shell(f'date @{int(time.time())} >/dev/null; settings put global auto_time 1'); adb('unroot', quiet=True); time.sleep(3); adb('wait-for-device'); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
 def links():
     """A scanned code's page opens the app itself, once Android trusts the relay's word for it (assetlinks.json, given out with a release): that word is said by hand here."""
-    shell(f'pm set-app-links --package {APP} 1 hegemon.semenov.ai'); shell("input keyevent HOME; am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://hegemon.semenov.ai/pair#nonsense'"); time.sleep(2)
+    shell(f'pm set-app-links --package {APP} 1 lunokod.semenov.ai'); shell("input keyevent HOME; am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://lunokod.semenov.ai/pair#nonsense'"); time.sleep(2)
     print('   on top:', re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity)[:=].*', shell('dumpsys activity activities'))[:1], '|', [t for t, _ in screen()][:8], flush=True); shot('link')
-    fits('the app, not the browser', lambda: APP + '/' in ' '.join(re.findall(r'ResumedActivity.*', shell('dumpsys activity activities')))); shell(f'pm set-app-links --package {APP} 0 hegemon.semenov.ai')
+    fits('the app, not the browser', lambda: APP + '/' in ' '.join(re.findall(r'ResumedActivity.*', shell('dumpsys activity activities')))); shell(f'pm set-app-links --package {APP} 0 lunokod.semenov.ai')
     if seen('Cancel'): tap('Cancel')
     home()
 READER = 'com.google.android.marvin.talkback'

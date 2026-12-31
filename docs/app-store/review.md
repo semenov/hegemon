@@ -37,7 +37,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 > The app does not mirror the computer's screen, stream its interface, or pass on mouse and keyboard. It has its own native interface and exchanges messages, tasks and files with our companion program. It offers no store, catalogue or purchase of software.
 >
 > CONNECTING A REAL COMPUTER (optional, needs a Mac with macOS 13+ or Linux, and a subscription to one of the agents)
-> 1. In Terminal: curl -fsSL https://hegemon.semenov.ai/install | sh
+> 1. In Terminal: curl -fsSL https://lunokod.semenov.ai/install | sh
 > 2. The command shows a QR code. In the app tap "Scan the code", or "Type the digits" and enter the nine digits under it.
 > 3. If no agent is installed there, the app helps to install one and sign in.
 > 4. Create a project and write what to do.

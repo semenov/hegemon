@@ -19,7 +19,7 @@ class Disk(private val dir: File) {
 
     @Synchronized fun computers(): Computers {
         val o = computersFile.takeIf { it.exists() }?.readBytes()?.json() ?: return Computers()
-        return Computers(o["all"].readRows(Paired.serializer()), o.text("current"))
+        return Computers(o["all"].readRows(Paired.serializer()).map { it.copy(relay = Relay.now(it.relay)) }, o.text("current"))
     }
 
     /** Throws if it can't be written: a computer that's tied but forgotten at the next start is worse than an error now. */

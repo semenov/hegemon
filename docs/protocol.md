@@ -22,7 +22,7 @@ Words: **computer** is the machine with the server (`hegemon serve`; "mac" in na
 
 ## The relay
 
-The address is in the link that ties a device; by default `wss://hegemon.semenov.ai`. For the HTTP paths the same host with `https`.
+The address is in the link that ties a device; by default `wss://lunokod.semenov.ai`. For the HTTP paths the same host with `https`.
 
 | Path | Who | What |
 |---|---|---|

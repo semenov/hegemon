@@ -7,7 +7,7 @@
 #             network; the log; an update
 #   other     the Mac app as a screen for another computer (a server on this Mac), by digits; then a phone to the virtual Mac by digits,
 #             the devices, one taken off and connected again
-#   site      what's out now, from hegemon.semenov.ai through the real relay, with keys of its own and no email; then this folder's over it
+#   site      what's out now, from lunokod.semenov.ai through the real relay, with keys of its own and no email; then this folder's over it
 PARTS="terminal app server other site"
 HG='~/.local/bin/hegemon'
 STATE='~/Library/Application\ Support/hegemon'
@@ -339,7 +339,7 @@ answer_asks() { # what testRemoved asks of the computer (as tools/break-connecti
 }
 
 part_site() {
-  into 'curl -fsSL https://hegemon.semenov.ai/install | sh' > "$RUN/installed" 2>&1
+  into 'curl -fsSL https://lunokod.semenov.ai/install | sh' > "$RUN/installed" 2>&1
   need "the command from the site installs what's out" runs || { cat "$RUN/installed"; return; }
   echo "    $(into "$HG version")"
   is "reachable through the real relay" eval 'soon 20 call GET /api/version | grep -q "CALL 200"'

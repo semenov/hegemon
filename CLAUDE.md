@@ -1,8 +1,8 @@
 # Lunokod (was Hegemon, before that Tower)
 
 Chat for Claude Code (and Codex, OpenCode, Antigravity) sessions on the Mac from an iPhone, a sibling of `~/Dev/hangar`; its own relay
-`wss://hegemon.semenov.ai` in `relay/`. Setup and architecture: README.md. People see "Lunokod" (Latin letters, in Russian too), nothing else.
-Inside it's Hegemon on purpose: the command, ids, folders, targets, `Hegemon.app`, addresses; so it stays. "Tower" is this project too (`docs/history.md`).
+`wss://lunokod.semenov.ai` in `relay/` (`hegemon.semenov.ai` is the same one, never remove it); the site is https://lunokod.app, `~/Dev/hegemon-site`. Setup and architecture: README.md. People see "Lunokod" (Latin letters, in Russian too), nothing else.
+Inside it's Hegemon on purpose: the command, ids, folders, targets, `Hegemon.app`; so it stays. "Tower" is this project too (`docs/history.md`).
 
 This file is read with every request, so it stays under 12 KB: only what each session needs. Everything else, with the reasons, is in `docs/`.
 **Read the topic's file before changing anything in it**, and search `docs/` when something looks odd: it may be on purpose.

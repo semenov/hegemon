@@ -90,7 +90,7 @@ type erasure struct {
 
 type accounts struct {
 	path   string
-	base   string // what links begin with: https://hegemon.semenov.ai
+	base   string // what links begin with: https://lunokod.semenov.ai
 	send   func(to, subject, text, html string) error
 	limits limits
 
@@ -106,7 +106,7 @@ type accounts struct {
 }
 
 func openAccounts(dataDir string) (*accounts, error) {
-	a := &accounts{path: filepath.Join(dataDir, "accounts.json"), base: "https://hegemon.semenov.ai",
+	a := &accounts{path: filepath.Join(dataDir, "accounts.json"), base: "https://lunokod.semenov.ai",
 		waiting: map[[32]byte]*asking{}, rooms: map[string]*room{}, erased: map[string]erasure{}}
 	data, err := os.ReadFile(a.path)
 	if errors.Is(err, os.ErrNotExist) {

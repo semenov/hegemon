@@ -268,7 +268,8 @@ func private() (more string) {
 
 // personalMay are the places where such a word does something and is told to nobody, or is Hegemon's own address.
 var personalMay = map[string]string{
-	"hegemon.semenov.ai":         "the relay",
+	"lunokod.semenov.ai":         "the relay",
+	"hegemon.semenov.ai":         "its address before",
 	"ai.semenov.hegemon":         "the app's id",
 	"ai.semenov.tower":           "its id before",
 	"github.com/semenov/hegemon": "the repository",

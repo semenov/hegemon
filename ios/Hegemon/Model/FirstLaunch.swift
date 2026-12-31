@@ -11,7 +11,7 @@ final class FirstLaunch {
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "installShown") { return s } // the film's (docs/film.md)
         #endif
-        return "curl -fsSL https://hegemon.semenov.ai/install | sh"
+        return "curl -fsSL https://lunokod.semenov.ai/install | sh"
     }
 
     enum Page { case choose, other, here, agents }

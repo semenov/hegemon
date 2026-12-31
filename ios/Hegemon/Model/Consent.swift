@@ -63,7 +63,7 @@ import Observation
 /// What the card says, by the agent's tag: "Share" doesn't know `Engine`.
 enum ConsentWords {
     /// The privacy policy, a page of the relay's (relay/privacy.go), in the app's language. It opens with no computer connected.
-    @MainActor static var policy: URL { URL(string: "https://hegemon.semenov.ai/privacy?lang=" + Language.shared.code)! }
+    @MainActor static var policy: URL { URL(string: "https://lunokod.semenov.ai/privacy?lang=" + Language.shared.code)! }
 
     static func name(_ agent: String) -> String {
         switch agent {

@@ -84,11 +84,12 @@ import XCTest
 
     func testLinks() throws {
         let key = String(repeating: "A", count: 43), mac = String(repeating: "0a", count: 16)
-        let q = "relay=wss%3A%2F%2Fhegemon.semenov.ai&mac=\(mac)&key=\(key)&secret=c2VjcmV0&name=Work+bench"
+        let q = "relay=wss%3A%2F%2Flunokod.semenov.ai&mac=\(mac)&key=\(key)&secret=c2VjcmV0&name=Work+bench"
         let l = try XCTUnwrap(PairLink("hegemon://pair?" + q))
-        XCTAssertEqual([l.macID, l.name, l.relay], [mac, "Work bench", "wss://hegemon.semenov.ai"])
+        XCTAssertEqual([l.macID, l.name, l.relay], [mac, "Work bench", "wss://lunokod.semenov.ai"])
         XCTAssertEqual(l.secret, Data("secret".utf8))
-        XCTAssertEqual(PairLink("https://hegemon.semenov.ai/pair#" + q), l)
+        XCTAssertEqual(PairLink("https://lunokod.semenov.ai/pair#" + q), l)
+        XCTAssertEqual(PairLink("https://hegemon.semenov.ai/pair#" + q.replacingOccurrences(of: "lunokod", with: "hegemon")), l) // the address before
         for bad in ["", "hegemon://chat?" + q, "hegemon://pair?" + q.replacingOccurrences(of: "wss", with: "ws"), "hegemon://pair?" + q.replacingOccurrences(of: mac, with: "0a"),
                     "hegemon://pair?" + q.replacingOccurrences(of: key, with: "AAAA"), "hegemon://pair?" + q.replacingOccurrences(of: "c2VjcmV0", with: "")] {
             XCTAssertNil(PairLink(bad), bad)

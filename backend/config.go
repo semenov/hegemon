@@ -45,11 +45,11 @@ type Config struct {
 	Updates string `json:"updates,omitempty"`
 }
 
-const defaultRelay = "wss://hegemon.semenov.ai"
+const defaultRelay = "wss://lunokod.semenov.ai"
 
 // Older relays, whose configs move to the current one: Tower started on hangar's relay, then
-// had its own at tower.semenov.ai (still an alias of hegemon's until no client uses it).
-var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.semenov.ai": true}
+// had its own at tower.semenov.ai, then at hegemon.semenov.ai (an alias of the same one: older apps and links are there).
+var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.semenov.ai": true, "wss://hegemon.semenov.ai": true}
 
 var (
 	homeDir  = home()

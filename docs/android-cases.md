@@ -41,7 +41,7 @@ Tried on the emulator with Android 16 and 10, and on the user's Tecno with Andro
 | TalkBack | every button has a name (`unnamed()` in `tools/android-sizes.py`). Mended: the message field had none. With it on, its frame goes through the main screen and a chat in the right order, and a double tap opens. Its voice wasn't heard: the image has none |
 | An answer from the inbox | goes to "Closed" with its outcome at once. The earlier miss was the check's: the button lay under the composer |
 | Updating | a signed build over a signed one keeps the tie; another key's file and another version are refused; the texts in both languages |
-| Links `https://hegemon.semenov.ai/pair#…` | open the app once Android trusts the relay's `assetlinks.json`. The relay gives that only with a release of the app (404 till then): the page's button does until it's out |
+| Links `https://lunokod.semenov.ai/pair#…` | open the app once Android trusts the relay's `assetlinks.json`. The relay gives that only with a release of the app (404 till then): the page's button does until it's out |
 | Android 10 | tasks, the inbox, writing, notifications, files, changes, sites, usage, charts, sizes in both languages work. It has no question about notifications (from 13 on) and no language for each app: the app keeps that itself |
 | The real phone | smoothness, keyboard, camera, the chat, files, sites, usage: below |
 

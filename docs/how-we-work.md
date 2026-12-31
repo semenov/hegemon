@@ -90,7 +90,7 @@ pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto bui
 # path in it: install on the phone in a separate command)
 cd backend && ../tools/go.sh build -o hegemon . && ../tools/go.sh vet ./...   # then `make install` from the root for the real one
 tools/android.sh test && tools/android.sh run   # the app for Android, on this copy's own emulator (docs/android.md, What there is); `stop` when done
-cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai
+cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay, to lunokod.semenov.ai
 ```
 
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).

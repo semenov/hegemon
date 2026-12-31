@@ -67,7 +67,7 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 </ol>
 <h2>Connect it to the computer</h2>
 <p>Lunokod has to run there too. On a Mac or Linux, in a terminal:</p>
-<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
 <p>It shows a code: point the app at it, or type its digits. If Lunokod is there already, <code>~/.local/bin/hegemon pair</code> shows a code.</p>
 <h2>Updates</h2>
 <p>When a new version is out, the app says so in its settings and installs it by a tap. Your chats stay where they are, on the computer.</p>
@@ -84,7 +84,7 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 </ol>
 <h2>Как подключить к компьютеру</h2>
 <p>На нём тоже должен работать Lunokod. На Маке или Linux, в терминале:</p>
-<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
 <p>Команда покажет код: наведите на него приложение или введите цифры. Если Lunokod там уже есть, код покажет <code>~/.local/bin/hegemon pair</code>.</p>
 <h2>Обновления</h2>
 <p>Когда выйдет новая версия, приложение скажет об этом в настройках и установит её по нажатию. Чаты останутся на месте, на компьютере.</p>
