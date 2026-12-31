@@ -81,6 +81,7 @@ import XCTest
         XCTAssertEqual(ItemBox.wholeLink(t, upTo: 8), "See [the ](/Users/x/report.pdf)")
         XCTAssertEqual(ItemBox.wholeLink(t, upTo: 25), "See [the report](/Users/x/report.pdf)")
         XCTAssertEqual(ItemBox.wholeLink(t, upTo: 99), t)
+        XCTAssertEqual(ItemBox.wholeLink("See [it](/a b/c (1).md) now", upTo: 5), "See [i](/a b/c (1).md)")
         XCTAssertEqual(ItemBox.wholeLink("`a[0](b)`", upTo: 5), "`a[0]")
         XCTAssertEqual(ItemBox.wholeLink("Look ![gate](g.png)", upTo: 10), "Look ")
     }
@@ -117,5 +118,29 @@ import XCTest
         XCTAssertFalse(try live([end], "thinking"))
         XCTAssertFalse(try live([end, ["id": "u", "kind": "user", "text": "No", "ts": ts]]))
         XCTAssertFalse(try live([end, ["id": "a", "kind": "ask", "state": "pending", "ts": ts]]))
+    }
+
+    /// protocol/links.json: a link and a picture lead where the server finds them, however the path is written.
+    func testLinkTargets() throws {
+        let cases = try XCTUnwrap(Examples.read("links")["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 30)
+        for c in cases {
+            let written = try XCTUnwrap(c["written"] as? String), src = c["src"] as? String
+            XCTAssertEqual(MD.parse("![it](\(written))"), [src.map { .image(alt: "it", src: $0) } ?? .paragraph("![it](\(written))")], written)
+            // As a tap has it (LinkHandler): %20 and the like are the server's to read.
+            func plain(_ s: String) -> String { s.removingPercentEncoding ?? s }
+            if src == nil, written.contains("://") { continue } // the system makes a bare address a link by itself
+            let text = "See [it](\(written)) and (that)"
+            let shown = Prose.inline(text, font: Prose.body, color: Prose.text, para: NSParagraphStyle())
+            var links: [URL] = []
+            shown.enumerateAttribute(.link, in: NSRange(location: 0, length: shown.length)) { v, _, _ in if let u = v as? URL { links.append(u) } }
+            XCTAssertEqual(links, MD.inline(text).runs.compactMap(\.link), written)
+            XCTAssertEqual(links.map { plain($0.absoluteString) }, src.map { [plain($0)] } ?? [], written)
+            if src != nil { XCTAssertEqual(shown.string, "See it and (that)", written) }
+            if let url = links.first, src?.hasPrefix("http") == false { XCTAssertTrue(LinkHandler.isMacFile(url), written) }
+        }
+        let code = "`[a](b c/d.md)` and ``[a](b ` c/d.md)`` \\[a](b c/d.md)"
+        XCTAssertEqual(LinkTarget.mended(code), code)
+        XCTAssertEqual(LinkTarget.mended("[a](b c/d.md), [e](f g.md)"), "[a](b%20c/d.md), [e](f%20g.md)")
     }
 }

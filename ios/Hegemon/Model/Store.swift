@@ -1028,14 +1028,14 @@ final class ItemBox: Identifiable {
         let head = t[..<end]
         let line = head.lastIndex(of: "\n").map(head.index(after:)) ?? head.startIndex
         guard let open = head[line...].lastIndex(of: "["),
-              let link = t[open...].prefixMatch(of: /\[([^\[\]\n]+)\]\((<[^>\n]*>|[^)\s]*)\)/), link.range.upperBound > end,
+              let link = t[open...].prefixMatch(of: /\[([^\[\]\n]+)\]\(/), let to = LinkTarget.read(t[link.range.upperBound...]), to.end > end,
               head[line..<open].filter({ $0 == "`" }).count % 2 == 0,
               head[..<line].split(separator: "\n").filter({ $0.drop { $0 == " " }.hasPrefix("```") }).count % 2 == 0
         else { return String(head) }
         let before = head[..<open]
         if before.hasSuffix("!") { return String(before.dropLast()) } // a picture: when it's whole
         let label = link.output.1.prefix(n - t.distance(from: t.startIndex, to: open))
-        return before + "[" + label + "](" + link.output.2 + ")"
+        return before + "[" + label + "](" + t[link.range.upperBound..<to.end]
     }
 
     var revealing: Bool { shown < count }

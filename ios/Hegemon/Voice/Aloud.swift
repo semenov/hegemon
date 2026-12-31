@@ -46,8 +46,7 @@ enum AloudText {
 
     /// Without the marks, and without what only an eye can use: addresses, commit and task numbers, emoji.
     static func clean(_ markdown: String) -> String {
-        let a = (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
-                                                                          failurePolicy: .returnPartiallyParsedIfPossible))) ?? AttributedString(markdown)
+        let a = LinkTarget.inline(markdown)
         var s = ""
         for run in a.runs {
             let part = String(a[run.range].characters)

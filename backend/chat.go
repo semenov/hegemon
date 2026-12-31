@@ -873,7 +873,7 @@ func (c *Chat) summary() Summary {
 			p := it.forApp().Text
 			if it.Kind == "text" {
 				p, _ = splitReplies(p)
-				p = mdLink.ReplaceAllString(p, "$1") // a link is its name, not a path
+				p = linkNames(p) // a link is its name, not a path
 			}
 			if it.Kind == "user" && (it.From == "" || it.From == fromList) {
 				p = "You: " + afterQuotes(p)

@@ -245,6 +245,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   as the copy of the project or `/tmp` it was made in goes away; the copy goes by the text too, so the next question can show a
   new picture at the same path. Any view with a task's Markdown needs `.taskFiles(chat, id, in: text)` (MacFiles.swift): links and
   pictures both.
+- **How a path is written in a link or a picture** (hgm-pstjwn, Dec 31): `[a](path)` with spaces, brackets, %20, `<...>`, a backslash before a space. Agents write a bare space, though it's no Markdown,
+  and the state folder has one ("Application Support"): such pictures were "This picture isn't in the task". One rule in three places, `backend/link_target.go`, `LinkTarget.swift`, `LinkTarget.kt`:
+  first as CommonMark has it, else up to the bracket that closes the link, if that looks like a path. `protocol/links.json` holds the cases, all three tests read it: a change goes there first.
+  The system's Markdown on the iPhone gets such a target as %20 (`LinkTarget.mended`), so any text goes through `LinkTarget.inline`, never `AttributedString(markdown:)` itself.
   While an answer types itself out, a link shows as one from its first letter (`ItemBox.wholeLink`): its brackets and path flashed.
   In the list's preview a link is its name (`summary`, chat.go).
 

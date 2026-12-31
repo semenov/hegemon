@@ -25,17 +25,19 @@ import (
 // uploads it to the relay's file store and gives the phone the key and tokens to fetch it and
 // then delete it. Only paths the answer itself links are sent, or a task's text or report.
 
-var linkRef = regexp.MustCompile(`\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)`)
-
 // answerLinks lists the targets of the links (and pictures) in an answer's text.
 func answerLinks(text string) []string {
 	var out []string
-	for _, m := range linkRef.FindAllStringSubmatch(text, -1) {
-		if src := m[1] + m[2]; src != "" {
+	for {
+		_, rest, more := strings.Cut(text, "](")
+		if !more {
+			return out
+		}
+		if src, _, ok := linkTarget(rest); ok {
 			out = append(out, src)
 		}
+		text = rest
 	}
-	return out
 }
 
 var lineSuffix = regexp.MustCompile(`(#L\d+(-L?\d+)?|:\d+(-\d+)?(:\d+)?)$`)
@@ -244,12 +246,13 @@ func uploadBlob(data []byte, here string) (map[string]any, error) {
 	}, nil
 }
 
-// sameLink compares link targets as written and as the phone's URL gives them back (%20).
+// sameLink compares link targets as written and as the phone's URL gives them back (%20). A path may have a % of its own, which is no code.
 func sameLink(a, b string) bool {
-	if a == b {
-		return true
+	plain := func(s string) string {
+		if u, err := url.PathUnescape(s); err == nil {
+			return u
+		}
+		return s
 	}
-	ua, err1 := url.PathUnescape(a)
-	ub, err2 := url.PathUnescape(b)
-	return err1 == nil && err2 == nil && ua == ub
+	return a == b || plain(a) == plain(b)
 }

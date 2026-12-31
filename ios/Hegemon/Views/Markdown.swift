@@ -138,19 +138,12 @@ enum MD {
         return .heading(level, String(s.dropFirst(level + 1)))
     }
 
-    /// `![alt](src)`, `![alt](<src with spaces>)`, with an optional "title", alone on the line.
+    /// `![alt](src)` alone on the line; how `src` may be written, see LinkTarget.
     private static func imageLine(_ s: String) -> Block? {
         guard s.hasPrefix("!["), s.hasSuffix(")"), let close = s.range(of: "](") else { return nil }
         let alt = String(s[s.index(s.startIndex, offsetBy: 2)..<close.lowerBound])
-        var inner = String(s[close.upperBound..<s.index(before: s.endIndex)]).trimmingCharacters(in: .whitespaces)
-        guard !alt.contains("]"), !inner.isEmpty else { return nil }
-        if inner.hasPrefix("<"), let end = inner.firstIndex(of: ">") {
-            inner = String(inner[inner.index(after: inner.startIndex)..<end])
-        } else {
-            inner = String(inner.prefix { !$0.isWhitespace })
-            guard !inner.contains(")") else { return nil }
-        }
-        return inner.isEmpty ? nil : .image(alt: alt, src: inner)
+        guard !alt.contains("]"), let to = LinkTarget.read(s[close.upperBound...]), to.end == s.endIndex else { return nil }
+        return .image(alt: alt, src: to.src)
     }
 
     private static func listItem(_ line: String) -> ListItem? {
@@ -220,9 +213,7 @@ enum MD {
 
     /// Inline markdown (bold, italic, code, links) as an attributed string.
     static func inline(_ s: String, base: Font = Theme.prose, codeSize: CGFloat = 15) -> AttributedString {
-        var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
-                                                                   failurePolicy: .returnPartiallyParsedIfPossible)))
-            ?? AttributedString(s)
+        var a = LinkTarget.inline(s)
         for run in a.runs {
             if let intent = run.inlinePresentationIntent, intent.contains(.code) {
                 a[run.range].font = .code(codeSize)
@@ -424,8 +415,7 @@ enum Prose {
 
     /// Bold, italic, `code` and links, from Foundation's inline markdown.
     static func inline(_ s: String, font: UIFont, color: UIColor, para: NSParagraphStyle, codeSize: CGFloat? = nil) -> NSAttributedString {
-        let a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
-                                                                   failurePolicy: .returnPartiallyParsedIfPossible))) ?? AttributedString(s)
+        let a = LinkTarget.inline(s)
         let out = NSMutableAttributedString()
         for run in a.runs {
             let str = String(a[run.range].characters)

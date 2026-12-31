@@ -6,6 +6,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -70,6 +71,19 @@ class MarkdownTest {
             val got = Closing.of(c.str("text")); val body = got?.let { listOfNotNull(it.rest.ifEmpty { null }, it.question).joinToString("\n\n") } ?: c.str("text")
             assertEquals(c.str("text"), c.str("body"), body); assertEquals(c.all("replies").map { (it as JsonPrimitive).content }, got?.replies.orEmpty())
         }
+    }
+    /** protocol/links.json: a link and a picture lead where the server finds them, however the path is written. */
+    @Test fun linkTargets() {
+        val all = wire.parseToJsonElement(File(System.getProperty("protocol"), "links.json").readText()).jsonObject.all("cases")
+        assertTrue(all.size >= 30)
+        for (c in all) {
+            val written = c.str("written"); val src = c.str("src").ifEmpty { null }
+            assertEquals(written, listOf(if (src != null) Block.Picture("it", src) else p("![it]($written)")), Markdown.parse("![it]($written)"))
+            val runs = Inline.plain("See [it]($written) and (that)")
+            assertEquals(written, listOfNotNull(src?.let { Link.of(it) }), runs.mapNotNull { it.link })
+            if (src != null) assertEquals(written, "See it and (that)", runs.joinToString("") { it.text })
+        }
+        assertEquals("See [i](/a b/c (1).md)", ItemBox.wholeLink("See [it](/a b/c (1).md) now", 5))
     }
     @Test fun aLinkComesWhole() {
         val t = "See [the gate](https://a.b/c) now"

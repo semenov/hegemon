@@ -400,7 +400,6 @@ func (c *Chat) lastAnswerItem() *Item {
 }
 
 var (
-	mdLink   = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
 	mdMarks  = regexp.MustCompile("\\*\\*|__|`")
 	mdPrefix = regexp.MustCompile(`^(#{1,6}\s+|>\s?|[-*+]\s+)`)
 )
@@ -422,7 +421,7 @@ func pushPreview(md string) string {
 		if !inCode {
 			bullet := strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") || strings.HasPrefix(t, "+ ")
 			t = mdPrefix.ReplaceAllString(t, "")
-			t = mdLink.ReplaceAllString(t, "$1")
+			t = linkNames(t)
 			t = mdMarks.ReplaceAllString(t, "")
 			if bullet {
 				t = "• " + t

@@ -130,15 +130,13 @@ object Markdown {
         return if (level in 1..6 && t.getOrNull(level) == ' ') Block.Heading(level, Words(t.drop(level + 1))) else null
     }
 
-    /** `![alt](src)`, `![alt](<src with spaces>)`, with an optional "title", alone on the line. */
+    /** `![alt](src)` alone on the line; how `src` may be written, see LinkTarget. */
     private fun picture(t: String): Block? {
         if (!t.startsWith("![") || !t.endsWith(")")) return null
         val mid = t.indexOf("](").takeIf { it > 0 } ?: return null
         val alt = t.substring(2, mid)
-        val inner = t.substring(mid + 2, t.length - 1).blankTrim()
-        if (']' in alt || inner.isEmpty()) return null
-        val src = if (inner.startsWith('<') && '>' in inner) inner.substring(1, inner.indexOf('>')) else inner.takeWhile { !it.isWhitespace() }.also { if (')' in it) return null }
-        return if (src.isEmpty()) null else Block.Picture(alt, src)
+        val to = LinkTarget.read(t, mid + 2)
+        return if (']' in alt || to == null || to.end != t.length) null else Block.Picture(alt, to.src)
     }
 
     private fun entry(line: String): Block.Entry? {
@@ -380,23 +378,9 @@ object Inline {
         }
         if (s.getOrNull(i + 1) != '(') return null
         val label = s.substring(from + 1, i)
-        i += 2
-        while (s.getOrNull(i)?.isWhitespace() == true) i++
-        val src: String
-        if (s.getOrNull(i) == '<') {
-            val e = s.indexOf('>', i); if (e < 0 || '\n' in s.substring(i, e)) return null
-            src = s.substring(i + 1, e); i = e + 1
-        } else {
-            val a = i; var open = 0
-            while (i < s.length && !s[i].isWhitespace()) { if (s[i] == '(') open++; if (s[i] == ')' && --open < 0) break; if (s[i] == '\\') i++; i++ }
-            src = s.substring(a, minOf(i, s.length)).replace(escaped, "$1")
-        }
-        while (s.getOrNull(i)?.isWhitespace() == true) i++
-        val q = s.getOrNull(i)
-        if (q == '"' || q == '\'') { val e = s.indexOf(q, i + 1); if (e < 0) return null; i = e + 1; while (s.getOrNull(i)?.isWhitespace() == true) i++ }
-        return if (s.getOrNull(i) == ')' && label.isNotEmpty()) Triple(label, src, i + 1) else null
+        val to = LinkTarget.read(s, i + 2)
+        return if (to != null && label.isNotEmpty()) Triple(label, to.src, to.end) else null
     }
-    private val escaped = Regex("\\\\([!-/:-@\\[-`{-~])")
 
     /** CommonMark's rule for * and _: each end looks back for the nearest beginning of its kind. */
     private fun pair(all: List<Node>) {

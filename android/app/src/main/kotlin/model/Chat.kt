@@ -169,17 +169,17 @@ class ItemBox(item: Item, revealed: Boolean) {
             return n
         }
 
-        private val link = Regex("\\[([^\\[\\]\\n]+)]\\((<[^>\\n]*>|[^)\\s]*)\\)")
+        private val link = Regex("\\[([^\\[\\]\\n]+)]\\(")
         /** The first letters, a link among the last of them drawn as one from its first letter: its brackets and path would flash by. */
         internal fun wholeLink(t: String, to: Int): String {
             val head = t.substring(0, to); val line = head.lastIndexOf('\n') + 1; val open = head.lastIndexOf('[')
             if (open < line) return head
-            val m = link.matchAt(t, open)
-            if (m == null || m.range.last < to || head.substring(line, open).count { it == '`' } % 2 != 0
+            val m = link.matchAt(t, open); val whole = m?.let { LinkTarget.read(t, it.range.last + 1) }
+            if (m == null || whole == null || whole.end <= to || head.substring(line, open).count { it == '`' } % 2 != 0
                 || head.substring(0, line).lineSequence().count { it.trimStart(' ').startsWith("```") } % 2 != 0) return head
             if (open > 0 && t[open - 1] == '!') return head.substring(0, open - 1) // a picture: when it's whole
             val label = m.groupValues[1].take(to - open)
-            return head.substring(0, open) + "[" + label + "](" + m.groupValues[2] + ")"
+            return head.substring(0, open) + "[" + label + "](" + t.substring(m.range.last + 1, whole.end)
         }
     }
 }

@@ -21,14 +21,14 @@ import (
 // path; the Mac copies it beside the chat the first time (and when the answer is done), so the
 // picture stays in the history even if the file changes or goes away.
 
-var imageRef = regexp.MustCompile(`!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)`)
+var imageOpens = regexp.MustCompile(`!\[[^\]]*\]\(`)
 
 // answerPictures lists the picture paths in an answer's text, skipping remote ones.
 func answerPictures(text string) []string {
 	var out []string
-	for _, m := range imageRef.FindAllStringSubmatch(text, -1) {
-		src := m[1] + m[2]
-		if src == "" || strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "data:") {
+	for _, m := range imageOpens.FindAllStringIndex(text, -1) {
+		src, _, ok := linkTarget(text[m[1]:])
+		if !ok || strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "data:") {
 			continue
 		}
 		out = append(out, src)
@@ -138,13 +138,12 @@ func answerPicture(chatID, itemID, src string) (int, any) {
 	}
 	dir := c.projectDir()
 	c.mu.Unlock()
-	named := false
-	for _, s := range answerPictures(text) {
-		named = named || sameLink(s, src)
-	}
-	if !named {
+	all := answerPictures(text)
+	i := slices.IndexFunc(all, func(s string) bool { return sameLink(s, src) })
+	if i < 0 {
 		return 404, errBody("This picture isn't in the answer")
 	}
+	src = all[i] // as it's written: it's kept by that
 	dst := answerPicturePath(chatID, itemID, src)
 	data, err := os.ReadFile(dst)
 	if err != nil {
