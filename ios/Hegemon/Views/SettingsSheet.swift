@@ -171,6 +171,8 @@ struct SettingsSheet: View {
                 divider
                 OfflineNote(trouble: trouble, name: store.mac?.name ?? "") { again = true }
             }
+            divider
+            WayRow()
             if let v = store.server {
                 divider
                 says(tr("Hegemon's version", "Версия Hegemon"), v.version.flatMap { $0.isEmpty ? nil : $0 } ?? tr("From the sources", "Из исходников"), id: "computerVersion")

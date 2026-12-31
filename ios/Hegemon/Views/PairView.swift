@@ -21,6 +21,8 @@ struct PairView: View {
     @State private var byHand = false
     @State private var copied = false
     @State private var thisMac: PairLink?
+    /// A computer in this very network, and the user hasn't been told yet why the system will ask about it.
+    @State private var tells: PairLink?
     @FocusState private var typing: Bool
 
     private var code: PairCode? { PairCode(typed) }
@@ -28,6 +30,18 @@ struct PairView: View {
     private var mac: Bool { ProcessInfo.processInfo.isMacCatalystApp }
 
     var body: some View {
+        if let l = tells {
+            LaunchPage {
+                Beacon(mode: .unread, size: 16)
+                LocalNetworkWords(large: true) {
+                    run(l.name) { await Direct.shared.ask(l.macID, l.direct); tells = nil; try await store.pair(l) }
+                }
+                .disabled(connecting != nil)
+            }
+        } else { page }
+    }
+
+    private var page: some View {
         GeometryReader { g in
           ScrollViewReader { reader in
           ScrollView {
@@ -270,13 +284,20 @@ struct PairView: View {
         if let l = PairLink(typed) {
             start(l)
         } else if let code {
-            run("") { try await store.pair(try await code.link()) }
+            run("") {
+                let l = try await code.link()
+                if Direct.shared.offers(l.mac, l.direct) { tells = l; throw CancellationError() }
+                try await store.pair(l)
+            }
         } else {
             error = tr("That isn't a code: it has nine digits.", "Это не код: в нём девять цифр.")
         }
     }
 
-    private func start(_ l: PairLink) { run(l.name) { try await store.pair(l) } }
+    private func start(_ l: PairLink) {
+        if Direct.shared.offers(l.mac, l.direct) { return withAnimation(.snappy) { tells = l } }
+        run(l.name) { try await store.pair(l) }
+    }
 
     private func run(_ name: String, _ work: @escaping () async throws -> Void) {
         guard connecting == nil else { return }

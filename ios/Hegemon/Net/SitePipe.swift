@@ -50,6 +50,7 @@ final class SitePipe: @unchecked Sendable {
                 switch e {
                 case .push(let data): self?.take(data)
                 case .lost: self?.lost(nil)
+                case .on: break
                 }
             }
         })

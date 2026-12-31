@@ -67,6 +67,7 @@ enum Macs {
     static func remove(_ id: String) {
         all = all.filter { $0.id != id }
         Keychain.delete("phone-key." + id)
+        Direct.forget(id)
         #if !targetEnvironment(macCatalyst)
         PushKeys.delete(id)
         #endif
@@ -94,6 +95,8 @@ struct PairLink: Sendable, Equatable {
     let macKey: Data
     let secret: Data
     let name: String
+    /// Where it is in its own network; nil from a server that isn't reached directly.
+    let direct: DirectInfo?
 
     init?(_ string: String) {
         guard var c = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
@@ -110,6 +113,7 @@ struct PairLink: Sendable, Equatable {
         macID = mac
         macKey = key
         self.secret = secret
+        direct = q["at"].flatMap { DirectInfo(link: $0) }
         // Go's url.Values encodes spaces as "+" (a literal "+" would be %2B).
         let n = (q["name"] ?? "").replacingOccurrences(of: "+", with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         name = n.isEmpty ? "Mac" : String(n.prefix(60))
@@ -130,6 +134,9 @@ struct PairLink: Sendable, Equatable {
 
     /// A computer's ID: 32 hex digits.
     static func isID(_ s: String) -> Bool { s.utf8.count == 32 && s.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } }
+
+    /// The computer it leads to.
+    var mac: PairedMac { PairedMac(id: macID, name: name, kind: .relay, relay: relay, macKey: macKey) }
 
     /// The computer with this ID the device is tied to already.
     var known: PairedMac? { Macs.all.first { $0.id == macID } }

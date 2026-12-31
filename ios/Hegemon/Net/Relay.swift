@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Network
 import os
 
 /// The WebSocket under a `RelayConnection`; tests put a pretend Mac behind it.
@@ -102,13 +103,19 @@ actor RelayConnection {
     private var etags: [String: (etag: String, body: Data)] = [:]
     private var pendingPath: [Int: String] = [:]
     private var connecting: Task<Void, Error>?
+    private var way = Way.relay
+    /// Going over to the direct way; when that was last tried, and in which network.
+    private var moving = false
+    private var tried = (at: Date.distantPast, epoch: -1)
     /// This device's key while it takes itself off the computer's list.
     private var kept: Data?
     func keep(_ key: Data?) { kept = key }
 
     /// What the Mac pushes without being asked (chat list, snapshots, events), and connection
     /// losses, in the order they happened. One consumer.
-    enum Event: Sendable { case push(Data), lost }
+    /// `on`: it's connected, and which way; `moved` if it went over from the other way with nothing lost, and what was subscribed to has
+    /// to be asked for anew.
+    enum Event: Sendable { case push(Data), lost, on(Way, moved: Bool) }
     nonisolated let events: AsyncStream<Event>
     private let eventSink: AsyncStream<Event>.Continuation
 
@@ -281,21 +288,91 @@ actor RelayConnection {
         }
         let started = Date.now
         do {
-            let opened = try await Self.handshake(relay: relay, macID: mac.id, macKey: macKey, phone: phone, pairing: nil,
-                                                  deadline: timing.handshake, connector: connector)
-            socket = opened.socket
-            (sendKey, recvKey) = (opened.send, opened.receive)
-            deflate = opened.deflate
-            run = opened.run
-            sendN = 0
-            recvN = 0
-            lastHeard = .now
-            receiveLoop(opened.socket)
-            Log.add(String(format: "connected to %@ in %.1fs (api %d)", mac.name, Date.now.timeIntervalSince(started), opened.api))
+            let (opened, way) = try await open(relay: relay, macKey: macKey, phone: phone)
+            take(opened, way, moved: false)
+            Log.add(String(format: "connected to %@ in %.2fs, %@ (api %d)", mac.name, Date.now.timeIntervalSince(started), way.rawValue, opened.api))
         } catch {
             Log.add("couldn't connect to \(mac.name): \(Self.brief(error))")
             throw error
         }
+    }
+
+    private func take(_ o: Opened, _ way: Way, moved: Bool) {
+        socket = o.socket
+        (sendKey, recvKey) = (o.send, o.receive)
+        deflate = o.deflate
+        run = o.run
+        sendN = 0
+        recvN = 0
+        lastHeard = .now
+        self.way = way
+        Direct.went(way, mac.id)
+        receiveLoop(o.socket)
+        eventSink.yield(.on(way, moved: moved))
+    }
+
+    /// Both ways, the direct one a little ahead: whichever is open first. Away from home the direct one costs a moment, once for each network.
+    private func open(relay: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey) async throws -> (Opened, Way) {
+        let id = mac.id, (deadline, connector) = (timing.handshake, connector)
+        let ends = Direct.ends(id)
+        guard !ends.isEmpty else {
+            return (try await Self.handshake(relay: relay, macID: id, macKey: macKey, phone: phone, pairing: nil, deadline: deadline, connector: connector), .relay)
+        }
+        tried = (.now, Direct.epoch)
+        let (came, sink) = AsyncStream<(Way, Result<Opened, Error>)>.makeStream()
+        let head = Direct.headStart(id)
+        let wait = Task { _ = try? await Task.sleep(for: .seconds(head)) }
+        let d = Task {
+            do { sink.yield((.direct, .success(try await Self.directly(ends, macID: id, macKey: macKey, phone: phone, pairing: nil)))) } catch {
+                Direct.failed(id)
+                sink.yield((.direct, .failure(error)))
+                wait.cancel() // the relay's turn at once
+            }
+        }
+        let r = Task {
+            await wait.value
+            guard !Task.isCancelled else { return }
+            do {
+                sink.yield((.relay, .success(try await Self.handshake(relay: relay, macID: id, macKey: macKey, phone: phone, pairing: nil, deadline: deadline, connector: connector))))
+            } catch { sink.yield((.relay, .failure(error))) }
+        }
+        Task { await d.value; await r.value; sink.finish() }
+        var why: [Way: Error] = [:]
+        for await (way, result) in came {
+            switch result {
+            case .success(let o):
+                r.cancel()
+                Task { for await (_, late) in came { if case .success(let o) = late { o.socket.close() } } } // the other one isn't needed
+                return (o, way)
+            case .failure(let e): why[way] = e
+            }
+            // The computer's own word that this device isn't on its list counts only if the relay leads nowhere either: in somebody else's network
+            // anybody could say it.
+            if let e = why[.relay], let d = why[.direct] { throw [RelayError.notPaired, .oldApp].contains(d as? RelayError) ? d : e }
+        }
+        throw why[.relay] ?? RelayError.connectionLost
+    }
+
+    /// Goes over from the relay to the direct way, if there is one now (home again, or the permission has come): opened beside the connection there is, and
+    /// taken in a moment when nothing waits for an answer. The other way round it's a connection that broke, and `connect`.
+    func tryDirect(soon: Bool = false) async {
+        guard way == .relay, let old = socket, sendKey != nil, !moving else { return }
+        let ends = Direct.ends(mac.id), epoch = Direct.epoch
+        guard !ends.isEmpty, soon || epoch != tried.epoch || Date.now.timeIntervalSince(tried.at) > 60,
+              let macKey = mac.macKey, let raw = Keychain.get(mac.keyAccount),
+              let phone = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: raw) else { return }
+        moving = true
+        defer { moving = false }
+        tried = (.now, epoch)
+        guard let o = try? await Self.directly(ends, macID: mac.id, macKey: macKey, phone: phone, pairing: nil) else { return Direct.failed(mac.id) }
+        for _ in 0..<100 where socket === old && !pending.isEmpty { try? await Task.sleep(for: .seconds(0.1)) }
+        guard socket === old, pending.isEmpty else {
+            tried.at = .distantPast // another time
+            return o.socket.close()
+        }
+        Log.add("going over to the direct way")
+        take(o, .direct, moved: true)
+        old.close()
     }
 
     private func receiveLoop(_ s: any RelaySocket) {
@@ -488,12 +565,46 @@ actor RelayConnection {
         guard let url = URL(string: relay.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/v1/phone?id=" + macID) else {
             throw RelayError.protocolError("bad relay address")
         }
-        let socket = connector(url)
+        return try await shake(connector(url), macID: macID, macKey: macKey, phone: phone, pairing: pairing, deadline: deadline)
+    }
 
+    /// The same straight to the computer, at the first of these addresses where it is. One of them may be another device's by now.
+    static func directly(_ ends: [NWEndpoint], macID: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey,
+                         pairing: Pairing?, patience: TimeInterval = 4) async throws -> Opened {
+        let sockets = ends.map { DirectSocket($0) }
+        let (came, sink) = AsyncStream<DirectSocket?>.makeStream()
+        for s in sockets { Task { sink.yield((try? await s.ready()) == nil ? nil : s) } }
+        let limit = Task { if (try? await Task.sleep(for: .seconds(patience))) != nil { sink.finish() } }
+        var won: DirectSocket?, why: Error = RelayError.connectionLost, left = sockets.count
+        defer { limit.cancel(); for s in sockets where s !== won { s.close() } }
+        for await s in came {
+            // One after another: a code is good for one handshake.
+            if let s {
+                do {
+                    let o = try await shake(s, macID: macID, macKey: macKey, phone: phone, pairing: pairing, deadline: 5, direct: true)
+                    won = s
+                    return o
+                } catch { why = error }
+            }
+            left -= 1
+            if left == 0 { break }
+        }
+        throw why
+    }
+
+    private static func shake(_ socket: any RelaySocket, macID: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey,
+                              pairing: Pairing?, deadline: TimeInterval, direct: Bool = false) async throws -> Opened {
         let eph = Curve25519.KeyAgreement.PrivateKey()
         let phoneKey = phone.publicKey.rawRepresentation, ephKey = eph.publicKey.rawRepresentation
         var hello: [String: Any] = ["t": "hello", "key": phoneKey.base64EncodedString(), "eph": ephKey.base64EncodedString(),
                                     "compress": ["deflate"], "client": AppVersion.client, "app": AppVersion.number, "api": AppVersion.api]
+        if direct { // that it knows whom it wants, without the ID itself for whoever listens (directSign)
+            var h = SHA256()
+            h.update(data: Data("hegemon-direct-v1".utf8))
+            h.update(data: Data(macID.utf8))
+            h.update(data: ephKey)
+            hello["to"] = Data(Data(h.finalize()).prefix(16)).base64EncodedString()
+        }
         if let pairing {
             hello["t"] = "pair"
             hello["name"] = pairing.name
@@ -534,17 +645,22 @@ actor RelayConnection {
     static func pair(_ link: PairLink, phoneName: String) async throws -> PairedMac {
         let had = Keychain.get("phone-key." + link.macID).flatMap { try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: $0) }
         let phone = had ?? Curve25519.KeyAgreement.PrivateKey()
-        let opened: Opened
-        do {
-            opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone,
-                                         pairing: Pairing(secret: link.secret, name: phoneName))
-        } catch { throw plain(error) }
+        let pairing = Pairing(secret: link.secret, name: phoneName)
+        // In the same network without the relay, so without the internet too.
+        let ends = link.direct.map { Direct.ends(link.macID, $0) } ?? []
+        var opened = ends.isEmpty ? nil : try? await directly(ends, macID: link.macID, macKey: link.macKey, phone: phone, pairing: pairing)
+        Log.add(opened != nil ? "tied directly" : "tying through the relay, \(ends.count) direct addresses tried")
+        if opened == nil {
+            do { opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone, pairing: pairing) } catch { throw plain(error) }
+        }
+        guard let opened else { throw RelayError.connectionLost }
         opened.socket.close()
-        let mac = PairedMac(id: link.macID, name: link.name, kind: .relay, relay: link.relay, macKey: link.macKey)
+        let mac = link.mac
         guard Keychain.set(phone.rawRepresentation, for: mac.keyAccount) else {
             throw RelayError.refused(tr("Couldn't save this phone's key in the keychain.", "Не удалось сохранить ключ телефона в связке ключей."))
         }
         drop(mac.id)
+        Direct.learn(link.direct, of: mac.id)
         Macs.add(mac)
         Log.add("paired with \(mac.name)")
         return mac

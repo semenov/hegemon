@@ -46,10 +46,11 @@ final class Computers {
 
     func start() {
         active = true
+        Direct.shared.changed = { Computers.shared.current.tryDirect() }
         current.start()
         ask()
         #if targetEnvironment(macCatalyst)
-        if all.count > 1 { ThisMac.learn() }
+        if !all.isEmpty { ThisMac.learn() } // the way to the server here goes by this Mac's own address (Direct.isHere)
         #endif
     }
 

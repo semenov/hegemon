@@ -94,7 +94,7 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 - Dictation through the computer.
 - The settings, with the language. The last list and drafts kept for a start without a connection.
 
-**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; the direct way over the local network, if it isn't in by then; installing an agent and signing it in from the phone.
+**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; the direct way over the local network (`docs/protocol.md`, Directly); installing an agent and signing it in from the phone.
 
 **Never here**: what's the Mac app's (This Mac, the server's log and restart, the first launch on this computer). An Android begins at "connect to a computer".
 

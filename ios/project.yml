@@ -43,6 +43,10 @@ targets:
           - CFBundleURLName: ai.semenov.hegemon
             CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename
         CADisableMinimumFrameDurationOnPhone: true
+        # The computer in the same network, past the relay (Net/Direct.swift): files go there by plain http, encrypted by us.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         UIAppFonts:
           - Exo2-Regular.ttf

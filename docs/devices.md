@@ -117,6 +117,33 @@ What's **not** closed, and can't be by such means:
   was taken off it connects without asking, if the key and the server are the same.
 - Texts of `RelayError` say "the computer": they don't know which (a link may be another one's).
 
+## Directly, past the relay (hgm-5ux259, Dec 31)
+
+In the same network the iPhone, the iPad and another Mac talk to the computer themselves; elsewhere through the relay as before. The user: "the connection over the local network can be made now, and go past the relay when one works directly… just tied the app on the computer and on the phone by
+a QR code at home, and that's it". What it's for later (free at home, the relay paid): `docs/friends-plan.md`.
+
+- **The same protocol**: the server (`backend/direct.go`) makes the relay's device side itself, one WebSocket for one device (`macMux.bare`: no channel numbers), with the same handshake, keys and list of devices. So nothing above it knows which way it is. The app: `Net/Direct.swift`, `RelayConnection.open`.
+- **Where it listens**: 127.0.0.1 and each private IPv4 address (10, 172.16–31, 192.168) of a real network, looked at every 3 s, on port 47433 (another if that's taken, kept in `direct.json`; a scratch server takes any). Never on 0.0.0.0, a VPN, a containers' or virtual machines' network; nowhere if the computer has an address of the internet's, or is a rented
+  server (`inCloud`, platform_linux.go: there a private address may be a public one from outside). Who comes from a public address gets 404. A home Linux with a firewall needs 47433/tcp opened, or it stays with the relay.
+- **It isn't announced in the network**, on purpose: a Bonjour service tells everybody in a café that Hegemon is here, and **macOS wouldn't let a launchd agent announce anything without the user's permission, while taking connections needs none** (Apple's TN3179, "Local network operations"; that's also why programs under the server got "No route to host",
+  hgm-c2xuph: *going* to the local network needs it, only root, launchd's daemons and what's run from Terminal are free of that). Instead devices are told the addresses and the computer's own name there, `<name>.local`, for which macOS (Avahi on Linux) answers by itself: `direct` in `GET /api/version` and `at` in the code's link. So a changed address is found by the name, or told through the relay.
+- **A stranger hears nothing**: the first message has to have `to`, a hash of the computer's ID with this connection's key (the ID itself isn't said aloud, the relay finds a computer by it). Without it the connection just ends. 32 such at once, 8 from one address, 10 s.
+- **Which way** (`RelayConnection.open`): both are tried, the direct one ahead by 1.2 s where it worked the last time, 0.4 s otherwise, 0 where it has failed in this network. The first that's open wins. Of several addresses one handshake at a time (a code is good for one).
+  "Not on the list" said directly counts only if the relay leads nowhere either: in somebody else's network anybody could say it.
+- **Home again** (`tryDirect`: another network, the permission, else once a minute): the direct connection is opened beside the relay's and taken in a moment when no request waits for its answer; then the store subscribes anew from the last event it has. **Out of the house** the socket is closed when the network has gone (`viabilityUpdateHandler`), and it's a connection that broke:
+  what was asked is asked again by its `key`, which the server knows whichever way it comes.
+- **Files** go by `http://<address>/v1/blobs/…` of the server itself, encrypted as for the relay, by a word given for one file; on the disk in `passing/`, half an hour at most. A file that broke off is tried once more, by the way there is then.
+- **On the computer itself** the Mac app always goes by 127.0.0.1 (`Direct.isHere`), without the relay, the internet or a permission.
+
+**The permission.** iOS and macOS ask once, at the first try. The user: first some words of ours, "that we need access, allow it so that you can work directly", not the system's question out of nowhere. So until Continue (`directAsked`) nothing is sent into the network: at the first launch it's a page after the code (`PairView.tells`), for who's connected already a card over the list (`LocalNetworkCard`), once, only with a computer that can.
+There's no "Later": the system's question has a no. Refused: all goes through the relay, and Settings, Connection say how to allow it. Whether it was refused is known only by trying (`unsatisfiedReason == .localNetworkDenied`), also for a moment while the question is on the screen. The simulator never asks.
+
+**Without the relay**, or without the internet, at home everything works: tying by the QR code, chats, tasks, files, pictures, sites, dictation. Not: notifications (they go through it to Apple, by requests of their own, whichever way the chat goes: `push.go`), tying by digits (the relay says whose they are; the QR code or its link works), the email, the page behind the QR code's https link, loading the speech model, updates of the server. And of course the agents need the internet themselves.
+
+**What stays with the relay by itself**: guest networks where devices don't see each other, a VPN that takes the local network too, a phone that's the hotspot, IPv6 only. Nothing is said about it but the way in the settings.
+
+Tests: `direct_test.go`; `DirectWay` (UI) with `tools/two-ways.sh` (`docs/testing.md`).
+
 ## Several computers (hgm-g6wtpm, begun Dec 24)
 
 The user wants their Mac and a Linux server in one app. Of three drafts (`tools/computers-drafts`) they picked the computer's name on the main screen as a button that opens a menu under it, and asked for

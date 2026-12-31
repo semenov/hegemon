@@ -20,6 +20,10 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 - ~~Names of new projects are made by our server for now (Dec 24, hgm-ea3jg2), "and then probably redo it with the agent" of the person's own.~~ Redone Dec 29 (hgm-vmvbg2): the chat's
   own agent names them, on the computer, and our server sees nothing of a chat (`docs/projects-list.md`). Servers up to 0.1.1 still ask it; the relay's page says so until they're gone.
 
+- **Free at home, the relay paid, later** (Dec 30). "Those who use our app for free will be able to connect only over the local network to the server, to their Mac, and the relay will be paid, but that's later"; perhaps "one needn't sign up at all when working on one's own home Wi-Fi: just tied the app on the computer and on the phone by a QR code, and that's it".
+  And: "the idea is that for now the relay is free for everybody, while my friends are testing, they can use it in peace; then, yes, we'll make some trial period or the like. Notifications, I think they cost nothing, and we'll leave them free."
+  So: now nothing is limited and nobody is asked for anything; later the relay is paid, with a trial; notifications are free always, also for who works only at home, so they don't depend on which way the chat goes. The direct way is built (hgm-5ux259, `docs/devices.md`, Directly); no plans, payments or limits are.
+
 ## The scenario (agreed)
 
 Two roles. A **computer** (a Mac or Linux) is the base: projects, chats, tasks and agents are there. A **screen** is what it's steered from (iPhone, iPad, Mac,

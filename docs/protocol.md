@@ -89,6 +89,8 @@ It's CPace on P-256 with x-coordinates only (32 bytes each), so that a relay in 
 - `Ya` = x(a·G), `Yb` = x(b·G), `Z` = x(a·b·G). Salt = SHA-256(ctx ‖ Ya ‖ Yb). k1, k2 = HKDF-SHA256(Z, salt, info "proof" and "link"), 32 bytes.
 - An error comes as `{"t":"error","code":…,"error":…}`. Then the device ties itself with the link as if it had scanned it, over a new connection.
 
+**In the same network** the link has `at=<port>,<address>,…,<name>.local` too: tie the device there first (Directly, below), so that it works without the relay.
+
 ## The handshake
 
 Two JSON messages in the open, the device first; `key`, `eph`, `proof` in base64:
@@ -115,6 +117,17 @@ Whoever holds only the relay can't make them; an old connection can't be read wi
 With `deflate` agreed, the plaintext begins with a byte: 0, the rest is as it is; 1, the rest is raw DEFLATE (no zlib header; `Inflater(true)` on Android). An app may always send 0. Without `deflate` that byte isn't there.
 
 **When the computer closes the channel** (the device was removed, a frame it couldn't read) it says so sealed, `{"t":"error","code":"not_paired","error":"not paired"}` with no `id`, then the same in the open for old apps, then closes. After the handshake only the sealed one counts; the open one may be anybody's, so it's a lost connection.
+
+## Directly
+
+A computer in the same network can be reached past the relay (since Dec 31). `direct` in `GET /api/version` is `{port, at: [private IPv4 addresses, then perhaps a <name>.local]}`, absent if it doesn't listen; keep it for the next time. Take only private addresses and `.local` names from a link.
+
+- `ws://<address>:<port>/v1/phone`, one WebSocket for this device. The handshake, the encryption and all messages are the same. The hello or `pair` has one more field, `to` = the first 16 bytes of SHA-256("hegemon-direct-v1" ‖ the computer's ID as text ‖ `eph`), base64. Without the right one the connection ends without a word: it's another computer, or not for you.
+- The first message within 10 s. No digits here (`code`): they need the relay. 429: too many that haven't said who they are.
+- `not_paired` said here isn't proof, it comes before the encryption: believe it only if the relay can't be reached.
+- Files: `url` in the answers to `POST /api/uploads` and `…/file` leads to the computer itself then, by http. The same requests, nothing else to do.
+- Which way, and going from one to the other: `docs/devices.md`, Directly. Subscribe anew after it, with `after`; `run` and `key` hold for both ways.
+- Notifications go through the relay always.
 
 ## Staying connected
 
@@ -158,7 +171,7 @@ It keeps them in memory: repeat only if the new welcome's `run` is the same as b
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?}` (Versions). Also the check that all is well |
+| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
 | `GET /api/devices` | → `{computer, kind, account: {mail?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |
 | `DELETE /api/devices/:id` | takes it off; its connection ends at once |

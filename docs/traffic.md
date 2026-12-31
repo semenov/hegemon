@@ -39,7 +39,7 @@ A new field in the list: into `listNow`, and in the app into both `ListPush` and
 
 Each computer that isn't on the screen (`docs/devices.md`, Several computers) costs a connection and one `GET version` as the app opens, and one every 5 s while the menu with the computers is open.
 
-Left as it is: what `GET /api/projects` (15 KB) and `models` weigh on each connect, the check every 15 s (`GET version`, some 60 KB an hour), and sending to an app in the background (little now, and iOS closes it soon). A direct connection of the phone and the Mac (WebRTC): talked over, put off.
+Left as it is: what `GET /api/projects` (15 KB) and `models` weigh on each connect, the check every 15 s (`GET version`, some 60 KB an hour), and sending to an app in the background (little now, and iOS closes it soon). ~~A direct connection of the phone and the Mac: put off.~~ In one network it's there since Dec 31 (`docs/devices.md`, Directly), by a plain WebSocket and not WebRTC; nothing of it goes through the relay or into the hourly line of the log.
 
 ## One device on a bad network (hgm-3rzpf8, Dec 25)
 

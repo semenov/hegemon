@@ -40,8 +40,10 @@ struct ServerInfo: Decodable, Equatable {
     var can: [String]?
     /// The version of this app that people can get now; nil if it isn't known.
     var appVersion: String?
+    /// Where a device in the same network finds it; nil if it isn't reached so.
+    var direct: DirectInfo?
 
-    enum CodingKeys: String, CodingKey { case api, version, newer, ready, can, newerWhy = "newer_why", appApi = "app_api", appVersion = "app_version" }
+    enum CodingKeys: String, CodingKey { case api, version, newer, ready, can, direct, newerWhy = "newer_why", appApi = "app_api", appVersion = "app_version" }
 
     /// The number each thing came with, for servers that name nothing. Closed: what's new has only a name (`serverCan` in backend/versions.go).
     static let since: [String: Int] = [

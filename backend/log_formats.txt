@@ -175,6 +175,9 @@ dictation: GigaAM started in %.1f s (pid %d)
 dictation: not kept: %v
 dictation: whisper-server started (pid %d)
 dictation: whisper-server stopped (idle)
+direct: %s is connected
+direct: %v
+direct: listening on %d addresses, port %d
 files: deleting %s… from the relay: %v
 folders: %v
 gate: Codex the short way: %v

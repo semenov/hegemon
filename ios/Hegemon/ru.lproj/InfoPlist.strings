@@ -2,3 +2,4 @@
 "NSPhotoLibraryUsageDescription" = "Чтобы отправлять картинки в чаты.";
 "NSPhotoLibraryAddUsageDescription" = "Чтобы сохранять картинки из чата в медиатеку.";
 "NSMicrophoneUsageDescription" = "Чтобы диктовать сообщения: голос превращается в текст.";
+"NSLocalNetworkUsageDescription" = "Чтобы приложение работало с вашим компьютером напрямую, когда они в одной сети, даже без интернета.";

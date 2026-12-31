@@ -8,6 +8,7 @@
 - **A server that's here already ties the app by itself, without a question** (the user's own Mac). After "Forget" the page says it's here and connects.
 - **The agent** (`AgentsPage`): one is ready there, and the app begins at once, the page is only a moment's "Looking". None: which subscription the person has (`docs/agent-setup.md`), and after the sign-in it begins by itself; "Later" is there too.
   A Mac without git has it said here with a button (`GitCard`: `xcode-select --install`, then its window is brought forward, it begins behind ours); the card goes by itself once git is there, two minutes in the virtual Mac. While it's there the page waits for a press.
+- **The local network** (hgm-5ux259, Dec 31): a code whose computer listens directly leads to one more page, why the access is needed, with Continue; then the system asks and the app ties itself, without the relay if need be. Not on the Mac with its own server. `docs/devices.md`, Directly.
 - The steps after tying go on though there's a computer: `FirstLaunch.going` keeps them on the screen, set *before* the pairing. `RootView`'s `.id` stays the same meanwhile, or the page would be made anew in the middle of it.
   A debug build's `-pairLink` skips the agents' page (`-demoLaunch agents` keeps it).
 

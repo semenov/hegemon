@@ -91,6 +91,9 @@ final class AppStore {
     /// Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting".
     private static let patience = 7.0
 
+    /// How this computer is reached now, or was last.
+    private(set) var way: Way?
+
     private struct WeakChat { weak var model: ChatModel? }
 
     init(mac: PairedMac?) {
@@ -122,7 +125,9 @@ final class AppStore {
         defer { asking = false }
         attach()
         do {
-            let a = try Coding.decoder.decode(Attention.self, from: try await call("GET", "/api/version", timeout: 10))
+            let said = try await call("GET", "/api/version", timeout: 10)
+            let a = try Coding.decoder.decode(Attention.self, from: said)
+            if let mac, let v = try? Coding.decoder.decode(ServerInfo.self, from: said) { Direct.learn(v.direct, of: mac.id) }
             withAnimation(.snappy) { attention = a; asked = true }
             // The address may have changed since that computer was last on the screen, and its notifications would stop.
             if let t = Push.shared.token, pushSent != t + Language.shared.code { sendPushToken() }
@@ -164,12 +169,21 @@ final class AppStore {
                 guard let self, self.active, self.connection == .online, let conn = self.conn else { continue }
                 // A request pings a connection that was quiet for a while; a dead one drops and reconnects.
                 if let (status, data) = try? await conn.request("GET", "/api/version", body: nil, timeout: 8), status == 200 { self.learn(version: data) }
+                await conn.tryDirect()
             }
         }
     }
 
+    /// Over to the direct way, if it's there now.
+    func tryDirect() {
+        guard active, connection == .online, let conn else { return }
+        Task { await conn.tryDirect(soon: true) }
+    }
+
     private func learn(version data: Data) {
-        guard let v = try? Coding.decoder.decode(ServerInfo.self, from: data), v != server else { return }
+        guard let v = try? Coding.decoder.decode(ServerInfo.self, from: data) else { return }
+        if let mac, Direct.learn(v.direct, of: mac.id) { tryDirect() }
+        guard v != server else { return }
         withAnimation(.snappy) { server = v }
     }
 
@@ -185,6 +199,9 @@ final class AppStore {
                 case .lost:
                     if self.connection == .online { self.connection = .connecting }
                     if self.active { self.reconnect() }
+                case .on(let way, let moved):
+                    if self.way != way { withAnimation(.snappy) { self.way = way } }
+                    if moved, self.active { self.reconnect() } // only subscribes anew: what was missed in between comes
                 }
             }
         }
@@ -272,6 +289,11 @@ final class AppStore {
     /// Uploads a file for a message: the Mac hands out where and a token, the relay gets only
     /// ciphertext. Returns the message's reference to it, with the key.
     func upload(_ file: FileAttachment) async throws -> [String: Any] {
+        // Another place the second time: the way may have changed meanwhile, home or out of it.
+        do { return try await uploadOnce(file) } catch let e as URLError where e.code != .cancelled { return try await uploadOnce(file) }
+    }
+
+    private func uploadOnce(_ file: FileAttachment) async throws -> [String: Any] {
         let d = try await call("POST", "/api/uploads", body: ["size": file.data.count], timeout: 20)
         guard let up = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let id = up["id"] as? String, let url = (up["url"] as? String).flatMap(URL.init(string:)),
@@ -610,6 +632,10 @@ final class AppStore {
 
     /// A file the server has put in the relay's store, encrypted: fetched, saved in a temporary folder of its own and deleted there.
     func passedFile(_ path: String) async throws -> URL {
+        do { return try await passedOnce(path) } catch let e as URLError where e.code != .cancelled { return try await passedOnce(path) }
+    }
+
+    private func passedOnce(_ path: String) async throws -> URL {
         let d = try await call("GET", path, timeout: 300)
         guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let url = (ref["url"] as? String).flatMap(URL.init(string:)),
@@ -714,6 +740,7 @@ final class AppStore {
         listLoaded = false
         attention = nil
         pushSent = nil
+        way = nil
     }
 
     /// Takes this device off the computer's list and lets the connection go (`Computers.forget`).
