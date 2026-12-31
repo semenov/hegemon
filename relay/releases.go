@@ -34,6 +34,14 @@ func serveRelease(w http.ResponseWriter, r *http.Request) {
 		at = releasesAt
 	}
 	version, file := r.PathValue("version"), r.PathValue("file")
+	// Android's app has releases of its own, and "latest" at GitHub is always the server's (tools/android-release.py)
+	tag := "v"
+	if file == androidApp || file == androidSum {
+		tag = "android-v"
+		if version == "latest" {
+			version = appsOut["android"] // "" isn't a version: not found
+		}
+	}
 	switch {
 	case !releaseName.MatchString(file):
 		http.NotFound(w, r)
@@ -41,7 +49,7 @@ func serveRelease(w http.ResponseWriter, r *http.Request) {
 	case version == "latest":
 		at += "/latest/download/" + file
 	case releaseVersion.MatchString(version):
-		at += "/download/v" + version + "/" + file
+		at += "/download/" + tag + version + "/" + file
 	default:
 		http.NotFound(w, r)
 		return

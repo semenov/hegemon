@@ -36,7 +36,7 @@ class HegemonApp : Application() {
 
     /** How many pages of ours are on the screen: "Share" has one of its own, and going over from it the next comes before the last has gone. */
     private var pages = 0
-    fun front(on: Boolean) { pages += if (on) 1 else -1; if (on && pages == 1) { computers.local.look(); computers.start(); notes.look() } else if (pages == 0) computers.pause(); world.speech.own.away = pages == 0 }
+    fun front(on: Boolean) { pages += if (on) 1 else -1; if (on && pages == 1) { computers.local.look(); computers.start(); notes.look() } else if (pages == 0) computers.pause(); world.speech.own.away = pages == 0; if (on && pages == 1) world.update.back() }
 
     override fun onCreate() {
         super.onCreate()
@@ -50,7 +50,7 @@ class HegemonApp : Application() {
         val disk = Disk(noBackupFilesDir)
         val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }, phone = phone, asksConsent = !(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish")))
+        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }, phone = phone, asksConsent = !(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish")), installer = ThisInstaller(this))
         world.outbox.waits = { ShareJob.ask(this) }
         world.speech.own.away = true // until a page comes: Android may have started us for a job alone
         taking = Taking(this, world)
@@ -101,6 +101,8 @@ class HegemonApp : Application() {
     /** On the emulator the card would be in the way of every check; one started with `--ez asksConsent true` is as a phone (tools/android-consent.py). */
     fun asksConsent() { world.consent.asks = true }
     val consent get() = world.consent
+    /** A debug build may put a newer debug one in its place, too (tools/android-update.py). */
+    fun updates() { Update.byItself = true }
 
     /** The system's language may change while the app lives, ours too, in the system's settings. */
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -137,6 +139,7 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)
             if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
             if (intent.getBooleanExtra("asksConsent", false)) (application as HegemonApp).asksConsent()
+            if (intent.getBooleanExtra("updates", false)) (application as HegemonApp).updates()
             if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
         }
         Notes.tapped(intent)?.let { (computer, place) -> computers.arrive(computer, place) }

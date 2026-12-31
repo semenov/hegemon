@@ -48,6 +48,9 @@ class Disk(private val dir: File) {
     @Synchronized fun speech(): Speech.Kept? = try { speechFile.takeIf { it.exists() }?.readBytes()?.json()?.read(Speech.Kept.serializer()) } catch (_: IOException) { null }
     @Synchronized fun saveSpeech(k: Speech.Kept) = written("the speech model's choice") { speechFile.writeAside(wire.encodeToString(Speech.Kept.serializer(), k).toByteArray()) }
 
+    /** A newer version of the app, whole or on its way here (AppUpdate.kt). */
+    val updates = File(dir, "update")
+
     private val consentFile = File(dir, "consent.json")
     @Synchronized fun consent(): Consent.Kept? = try { consentFile.takeIf { it.exists() }?.readBytes()?.json()?.read(Consent.Kept.serializer()) } catch (_: IOException) { null }
     @Synchronized fun saveConsent(k: Consent.Kept) = written("the consent") { consentFile.writeAside(wire.encodeToString(Consent.Kept.serializer(), k).toByteArray()) }

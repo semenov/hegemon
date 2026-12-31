@@ -39,7 +39,8 @@ The address is in the link that ties a device; by default `wss://hegemon.semenov
 | `GET /v1/about` | computer | what this relay can (The relay's word of itself) |
 | `GET /healthz` | anybody | `{"ok":true}` |
 | `GET /{$}`, `GET /pair`, `GET /signin`, `GET /privacy` | browser | pages: about, open the link in the app, confirm the email, the privacy policy; `?lang=en` or `ru`, else the browser's |
-| `GET /install`, `GET /dl/{version}/{file}` | terminal | the installer and the released servers |
+| `GET /install`, `GET /dl/{version}/{file}` | terminal, the app for Android | the installer, the released servers, the app's file |
+| `GET /android`, `GET /.well-known/assetlinks.json` | browser, Android | how to install the app; which app may open `/pair`. 404 until it's released |
 
 An app needs `phone`, `code`, `blobs` and, for dictation, `model`. The rest of this section is for them; the computer's side is at the end of the document.
 

@@ -41,3 +41,43 @@ func TestReleases(t *testing.T) {
 		t.Errorf("sh -n: %v %s", err, out)
 	}
 }
+
+func TestAndroid(t *testing.T) {
+	rl, err := newRelay(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) (int, string, string) {
+		w := httptest.NewRecorder()
+		rl.routes().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w.Code, w.Header().Get("Location"), w.Body.String()
+	}
+	was := appsOut
+	defer func() { appsOut = was }()
+	appsOut = map[string]string{}
+	for _, path := range []string{"/android", "/.well-known/assetlinks.json", "/dl/latest/" + androidApp, "/dl/latest/" + androidSum} {
+		if code, _, _ := get(path); code != 404 {
+			t.Errorf("not out yet, %s: %d", path, code)
+		}
+	}
+	for _, path := range []string{"/", "/pair"} {
+		if _, _, body := get(path); strings.Contains(strings.ToLower(body), "android") {
+			t.Errorf("not out yet, and %s speaks of it", path)
+		}
+	}
+	appsOut = map[string]string{"android": "0.2.0"}
+	for path, want := range map[string]string{
+		"/dl/latest/" + androidSum: releasesAt + "/download/android-v0.2.0/" + androidSum,
+		"/dl/0.1.0/" + androidApp:  releasesAt + "/download/android-v0.1.0/" + androidApp,
+		"/dl/latest/release.txt":   releasesAt + "/latest/download/release.txt",
+	} {
+		if _, got, _ := get(path); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	for path, want := range map[string]string{"/": `href="/android?lang=ru"`, "/pair": `href="/android"`, "/android": "/dl/0.2.0/" + androidApp, "/.well-known/assetlinks.json": androidPrint} {
+		if code, _, body := get(path); code != 200 || !strings.Contains(body, want) || strings.Contains(body, "android-->") || strings.Contains(body, "{version}") {
+			t.Errorf("%s: %d, has no %q or isn't whole", path, code, want)
+		}
+	}
+}

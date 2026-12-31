@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Dictation: asked for at the first one -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- A newer version puts itself in this one's place (AppUpdate.kt). Both and UpdateSaid have to go from a build for Google Play. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
@@ -25,6 +28,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="hegemon" android:host="pair" />
             </intent-filter>
+            <!-- The same page's own address, without the page: Android asks that server whose app may (relay/android.go) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hegemon.semenov.ai" android:path="/pair" />
+            </intent-filter>
         </activity>
         <!-- "Share" in other apps: a page over that app, not among the recent ones (docs/share.md) -->
         <activity android:name=".ShareActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize">
@@ -36,6 +46,7 @@
             </intent-filter>
         </activity>
         <service android:name=".ShareJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".UpdateSaid" android:exported="false" />
         <service android:name=".SpeechJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />

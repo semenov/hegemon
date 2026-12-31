@@ -1,5 +1,8 @@
 package ai.semenov.hegemon
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -63,9 +66,12 @@ data class Attention(val waiting: Int, val unread: Int, val working: Int)
 
 /** "Update the computer" and "Update the app", and how that's done. */
 object Update {
+    /** This app was given out as a file, with our key on it, and puts a newer one in its own place (AppUpdate.kt). One built from the sources has another key. */
+    var byItself by mutableStateOf(BuildConfig.RELEASED)
     val appTitle get() = tr("Update the app", "Обновите приложение")
     val computerTitle get() = tr("Update the computer", "Обновите компьютер")
-    val appHow get() = tr("Install the new version of Hegemon from where you got this one.", "Установите новую версию Hegemon оттуда же, откуда ставили эту.") +
+    val appHow get() = if (byItself) tr("It downloads and installs by a tap. The app closes for that: open it again afterwards. The chats stay on the computer.", "Скачается и установится по нажатию. Приложение при этом закроется: откройте его потом снова. Чаты останутся на компьютере.")
+        else tr("Install the new version of Hegemon from where you got this one.", "Установите новую версию Hegemon оттуда же, откуда ставили эту.") +
         tr(" Built from the sources, it has to be built and installed again.", " Если приложение собрано из исходников, соберите и установите его заново.")
 
     /** What to do, and the command for the computer's terminal if one is needed. */

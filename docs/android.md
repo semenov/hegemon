@@ -35,8 +35,7 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **Words**: `tr`, `trc`, `many`, `ServerText` as in Swift (`docs/language.md`). `tools/words.py -v` also lists what only Android says and warns if the iPhone has the same Russian under another English: take the iPhone's.
 - **Shared files** (the fonts, `backend/russian.json`) are copied by the build, task `Shared` in `app/build.gradle.kts`; a font is `R.font.exo2_semibold`.
 - **The icon** is `tools/Icon.swift` drawn anew as layers (`res/drawable/icon_*.xml`), with one in a single color for Android's themed icons.
-- **Signed with the Mac's debug key** (`~/.android/debug.keystore`) until step 9: an app installed so has to be removed once before ours with the real key.
-- **Left to later steps**: a job for GitHub's check (step 9).
+- **Signed with the Mac's debug key** (`~/.android/debug.keystore`), all but what people get (`docs/android-release.md`): an app installed so has to be removed once before ours with the real key.
 
 ## The connection
 
@@ -103,7 +102,7 @@ tools/android.sh adb shell am start -n ai.semenov.hegemon/.DemoActivity --es sho
 
 **Measured** (Dec 31, `measure`, precompiled, Android 16's emulator), the main thread's work for a frame while an answer grows to 5,042 letters, two runs, some 2,100 frames: median 0.9 ms, ninety-nine of a hundred under 4.0, the worst 7.3, none over 16.7. It doesn't grow with the length.
 On a very busy Mac (load 110 to 200) the same gives single late frames, up to 335 ms, more so if a screenshot is taken meanwhile: measure without one, twice, and look at `uptime`.
-The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames over 16.7, most of them at the start: that's what the baseline profile (step 9) is for. Whether it's even to the eye can't be told here (the emulator's own frames took 20 to 39 ms): the user's phone, step 8.
+The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames over 16.7, most of them at the start: that's what a baseline profile is for (not made yet). Whether it's even to the eye can't be told here (the emulator's own frames took 20 to 39 ms): the user's phone, step 8.
 
 **What broke, and would again**
 - No `continue` or `return` out of a lambda of an inline composable (`Row { }`, `Column { }`): it compiles, and crashes with "Start/end imbalance". An `if` instead.
@@ -352,7 +351,8 @@ An app from an unknown one then needs [a long way round](https://developer.andro
 if the relay is ever paid for (`docs/friends-plan.md`), not through Play there. Whether an account can be opened from Russia isn't stated anywhere that was read.
 
 - **The name** is `ai.semenov.hegemon`, as on the iPhone. It can never change.
-- **The signing key**: one, made by us once (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
+- **How it's built, signed, updated and given out**: `docs/android-release.md`.
+- **The signing key**: one, made by us once (Dec 31) (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
 - **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`appsOut` in the relay, `docs/versions.md`), loads it and hands it to the system, which asks once whether Hegemon may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
 - A release is public: only with the user's yes, as with the server.
 
@@ -371,7 +371,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
-| 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive | 8; **the limited account**; the user's yes for the release |
+| 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive; all prepared, nothing published (Dec 31, hgm-cy4p4n): `docs/android-release.md` | 8; **the limited account**; the user's yes for the release |
 | 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
 
 **At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
@@ -387,7 +387,7 @@ Nothing now. In this order, each asked for when its step comes:
    Then: the first into `android/app/`, the second as `GOOGLE_PUSH_KEY` (base64) to the relay (`docs/credentials.md`).
 2. **Their Android phone** on the cable (after step 2, needed by step 8): the four steps above.
 3. **Google's limited account** (before step 9; free): two-step sign-in and a payments profile with their legal name and address. The name may be seen by Google only or by friends too: not said in what was read.
-4. **A place for the second copy of the signing key** (step 9): a password manager or a disk of theirs.
+4. **A place for the second copy of the signing key** (made Dec 31, only on this Mac so far): a password manager or a disk of theirs.
 5. **A yes to the first release** (step 9), and later, if they want Play, to the $25 and to showing their ID.
 
 Not known, and only they can say: whether friends' phones have Google services, and in which country they are.

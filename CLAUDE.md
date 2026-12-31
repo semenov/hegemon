@@ -69,7 +69,7 @@ What each holds in full: `docs/contents.md`.
 - `first-launch.md`, `few-projects.md`: the first launch; the app with one project
 - `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the card; the privacy policy is `relay/privacy.*.md` (what the relay keeps or sends changes: so does it)
 - `linux.md`: the server on Linux
-- `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-dictation.md`: dictation there; `android-consent.md`: consent there
+- `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-dictation.md`: dictation there; `android-consent.md`: consent there; `android-release.md`: its file, signing, updating itself
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)
 - `friends-plan.md`, `similar-apps.md`: Hegemon for friends; other apps like it
 - `architecture.html`: slides for the user on how it all works; changes with what it tells of

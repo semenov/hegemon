@@ -13,8 +13,10 @@ android {
         applicationId = "ai.semenov.hegemon" // as on the iPhone; it can never change
         minSdk = 29 // Android 10
         targetSdk = 36 // 37 has to ask before it touches the home network: then ACCESS_LOCAL_NETWORK goes into the manifest, the rest is there (docs/android.md, Directly)
-        versionCode = 1
-        versionName = "0.1.0"
+        versionName = providers.gradleProperty("appVersion").getOrElse("0.1.0") // here for each release by hand; the property is for trials (tools/android-update.py)
+        versionCode = versionName!!.split('.').fold(0) { n, part -> n * 1000 + part.toInt() } // 0.1.0 is 1000: Android puts only a higher one over it
+        // One that people get, with our key put on it afterwards (tools/android-release.py): only that one may put a newer one in its place
+        buildConfigField("boolean", "RELEASED", providers.gradleProperty("released").isPresent.toString())
         // Our Firebase project, for the notifications (docs/android.md): four names out of the file it gives for this app, none of them a secret.
         // Without the file the app is built all the same and gets no notifications.
         val google = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
@@ -29,7 +31,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.txt")
-            signingConfig = signingConfigs.getByName("debug") // our own key comes with the first release (docs/android.md, step 9)
+            signingConfig = signingConfigs.getByName("debug") // for ourselves; ours is put on by tools/android-release.py, so no build ever touches the key
         }
         // The small, fast build with the recorded chats in it (DemoActivity): frames are measured in this one, a debug build is several times slower
         create("measure") {

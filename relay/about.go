@@ -1,6 +1,9 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+	"os"
+)
 
 // What the relay says of itself, GET /v1/about: the computer asks as it connects and tells its devices (backend/versions.go). One from before
 // Dec 31 answers 404. A new thing here gets a name in can; api is for the day when something old goes.
@@ -11,6 +14,12 @@ const relayAPI = 1
 // "ios", "mac", "android". A device with an older one says that a newer one is out. None is released yet. Change it once people can get the version,
 // not when it's sent in (docs/versions.md).
 var appsOut = map[string]string{}
+
+func init() {
+	if v := os.Getenv("ANDROID_OUT"); v != "" { // for a trial, as RELEASES_URL (tools/android-update.py)
+		appsOut["android"] = v
+	}
+}
 
 type about struct {
 	API   int               `json:"api"`

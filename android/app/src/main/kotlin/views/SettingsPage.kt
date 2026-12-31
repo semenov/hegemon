@@ -38,13 +38,13 @@ import androidx.compose.ui.unit.dp
         Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) }
         Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
-        if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) }
-        else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) }
+        if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
+        else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) { UpdateHere(store) } }
     }
     Section(trc("Mac", "Мак")) {
         val online = store.connection == Connection.Online
         Says(name, if (online) tr("Connected", "На связи") else if (store.connection == Connection.Connecting) tr("Connecting", "Подключение") else tr("Offline", "Не в сети"), if (online) Theme.green else Theme.muted)
-        (store.connection as? Connection.Offline)?.trouble?.let { t -> Between(); Told(t.title(name), t.advice) { if (t == Trouble.Removed) MainButton(tr("Connect again", "Подключить заново")) { go(Route.Pair(again = true)) } } }
+        (store.connection as? Connection.Offline)?.trouble?.let { t -> Between(); Told(t.title(name), t.advice) { if (t == Trouble.Removed) MainButton(tr("Connect again", "Подключить заново")) { go(Route.Pair(again = true)) }; if (t == Trouble.OldApp) UpdateHere(store) } }
         Between(); WayRow(store, Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
         if (s != null) {
             Between(); Says(tr("Hegemon's version", "Версия Hegemon"), s.version?.ifEmpty { null } ?: tr("From the sources", "Из исходников"))

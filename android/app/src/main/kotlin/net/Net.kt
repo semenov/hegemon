@@ -68,7 +68,7 @@ interface Net {
     /** A file to where the computer said, by the relay or in the network at home. `write` gives its `length` bytes. Status and the body. */
     suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> = throw RelayError.Lost()
     /** A file from the byte `from` on: `take` gets the status (206: from there; 200: all of it) and the bytes, off the main thread. */
-    suspend fun <T> read(url: String, token: String, from: Long, take: (Int, InputStream) -> T): T = throw RelayError.Lost()
+    suspend fun <T> read(url: String, token: String?, from: Long, take: (Int, InputStream) -> T): T = throw RelayError.Lost()
     /** Whether the system says that there's a network at all. */
     val online: Boolean
 
@@ -115,8 +115,8 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
         } } catch (e: IOException) { throw plain(e) }
     }
 
-    override suspend fun <T> read(url: String, token: String, from: Long, take: (Int, InputStream) -> T): T {
-        val r = try { Request.Builder().url(url).header("Authorization", "Bearer $token").apply { if (from > 0) header("Range", "bytes=$from-") }.build() } catch (_: IllegalArgumentException) { throw RelayError.Protocol("no address for a file") }
+    override suspend fun <T> read(url: String, token: String?, from: Long, take: (Int, InputStream) -> T): T {
+        val r = try { Request.Builder().url(url).apply { if (token != null) header("Authorization", "Bearer $token"); if (from > 0) header("Range", "bytes=$from-") }.build() } catch (_: IllegalArgumentException) { throw RelayError.Protocol("no address for a file") }
         return try { runInterruptible(Dispatchers.IO) { client.newCall(r).execute().use { take(it.code, it.body.byteStream()) } } } catch (e: IOException) { throw plain(e) }
     }
 

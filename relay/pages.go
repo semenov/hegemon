@@ -11,7 +11,7 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
   h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; }
   h2 { font-size: 20px; margin: 36px 0 6px; }
   p, li { color: #A0A0AB; }
-  ul { padding-left: 20px; }
+  ul, ol { padding-left: 20px; }
   li { margin: 6px 0; }
   strong { color: #ECECF1; font-weight: 600; }
   a { color: #79B8FF; }
@@ -44,6 +44,7 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
 <h2>On the phone</h2>
 <p>Open the app and point it at the code, or type its digits.</p>
+<!--android<p><a href="/android?lang=en">Hegemon for Android</a>: how to install it.</p>android-->
 <h2>What this server knows</h2>
 <p>Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk
 about: that's encrypted between the phone and the computer.
@@ -62,6 +63,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <code>~/.local/bin/hegemon pair</code>, удаляет Hegemon <code>~/.local/bin/hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
 <h2>На телефоне</h2>
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
+<!--android<p><a href="/android?lang=ru">Hegemon для Android</a>: как установить.</p>android-->
 <h2>Что знает этот сервер</h2>
 <p>Вашу почту, имена компьютеров и привязанных к ним устройств и когда они были на связи. О чём вы говорите, он не знает:
 это зашифровано между телефоном и компьютером.
@@ -83,6 +85,9 @@ const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
 <p><span class="en">Open this page on the phone or the tablet where Hegemon is installed. The link works for 10 minutes, once.</span>
 <span class="ru">Откройте эту страницу на телефоне или планшете, где стоит Hegemon. Ссылка работает 10 минут, один раз.</span></p>
 <a id="open" class="button"><span class="en">Open in Hegemon</span><span class="ru">Открыть в Hegemon</span></a>
+<!--android<p id="get" hidden><span class="en">No Hegemon on this phone yet? <a href="/android">Install it</a>, then come back to this page.</span>
+<span class="ru">На этом телефоне ещё нет Hegemon? <a href="/android">Установите</a> и вернитесь на эту страницу.</span></p>
+<script>document.getElementById("get").hidden = !/Android/.test(navigator.userAgent);</script>android-->
 </div>
 <p id="none"><span class="en">There's no code in this link. Run <code>~/.local/bin/hegemon pair</code> on the computer for a new one.</span>
 <span class="ru">В этой ссылке нет кода. Запустите на компьютере <code>~/.local/bin/hegemon pair</code>, он даст новую.</span></p>

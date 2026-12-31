@@ -47,6 +47,8 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://hegemon.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
 the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
 
+The app for Android lies beside them, `android-v…`, never as GitHub's "latest": `docs/android-release.md`.
+
 ## Making a release
 
 1. In main, pushed: `tools/release.sh 0.1.0` builds into `dist/0.1.0`, says what's missing.

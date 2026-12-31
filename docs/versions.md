@@ -56,7 +56,7 @@ A name is for a thing that one side has to know of the other before it acts. So 
 - it needs the server to have it: a name in `serverCan` and in `docs/protocol.md`, and the app asks `server.can("…")`. `apiVersion` stays;
 - the app is worse without it: raise `apiVersion` and `AppVersion.server` too. Not for every new thing: a nudge that's always there isn't read. In an app for others only after a server with that number is *released*, or `hegemon update` has nothing to give them;
 - an old app misses something: raise `AppVersion.api` and `wanted` of *that* app in `appRules`, once its new version can be got;
-- an app is released (people can get it): its version into `appsOut` (`relay/about.go`), and the relay deployed. Empty now, no app is released.
+- an app is released (people can get it): its version into `appsOut` (`relay/about.go`), and the relay deployed. Empty now, no app is released. Android's: `docs/android-release.md`.
 
 - Nobody is below `oldest`, it's 0 for all. Such an app is told `app_too_old` with `errOldApp`; apps from before Dec 31 know that by its first words ("This app is too old") and show their own text (`Trouble.oldApp`), so the sentence stays. Those from before Dec 25 say no number, which is 0.
 - An app without `client` is from before Dec 31: the iPhone's or the Mac's, by the device's kind (`clientOf`). One with a name the server doesn't know is let in and told nothing.

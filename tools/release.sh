@@ -19,7 +19,8 @@ if [ -n "$publish" ]; then
   [ -z "$(git status --porcelain -- backend tools relay | grep -v 'relay/homebase.toml')" ] || stop "something isn't committed"
   git fetch -q origin main
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "HEAD isn't origin/main: publish what's in main and pushed"
-  last=$(gh release list -R semenov/hegemon --limit 1 --json tagName -q '.[].tagName')
+  # The server's only: Android's releases, android-v…, lie beside them
+  last=$(gh release list -R semenov/hegemon --limit 100 --json tagName -q '[.[].tagName | select(startswith("v"))][0] // ""')
   [ -z "$last" ] || [ "$(printf '%s\nv%s\n' "$last" "$version" | sort -V | tail -1)" = "v$version" ] && [ "$last" != "v$version" ] || stop "$last is out already"
   # The latest check of this very commit; one that failed and passed when run again counts as passed.
   check=$(gh run list -R semenov/hegemon --workflow check.yml --commit "$(git rev-parse HEAD)" --limit 1 --json status,conclusion,url -q '.[] | "\(.status) \(.conclusion) \(.url)"') || stop "GitHub doesn't say whether the check has passed"

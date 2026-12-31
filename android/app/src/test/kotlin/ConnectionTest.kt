@@ -60,10 +60,10 @@ internal class Pretend : Net {
     val shelf = HashMap<String, ByteArray>()
     var gives = Int.MAX_VALUE
     val reads = ArrayList<Pair<String, Long>>()
-    override suspend fun <T> read(url: String, token: String, from: Long, take: (Int, java.io.InputStream) -> T): T {
+    override suspend fun <T> read(url: String, token: String?, from: Long, take: (Int, java.io.InputStream) -> T): T {
         if (!online) throw RelayError.NoInternet()
         reads += url.substringAfterLast('/') to from
-        val none = java.io.ByteArrayInputStream(ByteArray(0)); if (token != "t") return take(401, none)
+        val none = java.io.ByteArrayInputStream(ByteArray(0)); if (token != null && token != "t") return take(401, none)
         val b = shelf[url] ?: return take(404, none); val to = minOf(b.size.toLong(), from + gives).toInt()
         return take(if (from > 0) 206 else 200, java.io.ByteArrayInputStream(b, from.toInt(), to - from.toInt()))
     }

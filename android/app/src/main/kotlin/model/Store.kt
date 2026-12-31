@@ -44,6 +44,7 @@ class World(
     val mostSound: Int = Dictation.most(Runtime.getRuntime().maxMemory()),
     /** Not on the emulator and in tests of other things (Consent). */
     asksConsent: Boolean = true,
+    installer: Installer = object : Installer {},
 ) {
     /** What's written goes to the disk in its order: what's gone must not come back. */
     val writing = io.limitedParallelism(1)
@@ -51,6 +52,7 @@ class World(
     val drafts = Drafts(this)
     val speech = Speech(this)
     val consent = Consent(disk, asksConsent)
+    val update = AppUpdate(this, installer)
     /** The one that has the microphone, or waits for its last words. */
     var dictating: Dictation? = null
     init { scope.launch(writing) { disk.sweepEnclosed(System.currentTimeMillis()) } }
@@ -78,6 +80,7 @@ interface ChatFeed {
 
 /** One computer as the app knows it: the connection, held while it's on the screen, and what came over it (AppStore in Store.swift). */
 class Store(val computer: Paired, private val world: World) {
+    val update get() = world.update
     var connection by mutableStateOf<Connection>(Connection.Connecting); private set
     /** Null until it came, or was read from the disk. */
     var list by mutableStateOf<ListState?>(null); private set
