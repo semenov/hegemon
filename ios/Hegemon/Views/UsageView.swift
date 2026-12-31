@@ -192,7 +192,11 @@ struct UsageView: View {
 
     static func label(_ key: String, _ value: String, store: AppStore) -> String {
         if value == "@none" {
-            return key == "task" ? tr("Outside tasks", "Вне задач") : tr("Unspecified", "Не указано")
+            switch key {
+            case "task": return tr("Chats, not tasks", "Чаты, не задачи")
+            case "chat": return tr("Not from a chat", "Не из чатов")
+            default: return tr("Unspecified", "Не указано")
+            }
         }
         switch key {
         case "project":
@@ -603,7 +607,7 @@ private struct UsageSpent: View {
     }
 }
 
-/// The largest five, and all of them when asked.
+/// The largest five, and all of them when asked. What belongs to none of them is always there, last and apart.
 private struct UsageRows: View {
     @Environment(AppStore.self) private var store
     let axis: String
@@ -617,17 +621,11 @@ private struct UsageRows: View {
     private static let few = 5
 
     var body: some View {
-        let rows = first.rows + further
+        let rows = named, rest = first.rows.first { $0.name == "@none" }
         let total = first.total.values["total"] ?? 0
         VStack(spacing: 0) {
             ForEach(all ? rows : Array(rows.prefix(Self.few)), id: \.name) { row in
-                if let open {
-                    Button { Haptics.tap(); open(row.name) } label: { line(row, total) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("usage.row." + row.name)
-                } else {
-                    line(row, total)
-                }
+                entry(row, total)
             }
             if !all && rows.count > Self.few || all && (more ?? first.more) {
                 Button {
@@ -642,9 +640,25 @@ private struct UsageRows: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("usage.all." + axis)
             }
+            if let rest {
+                if !rows.isEmpty { Theme.line.frame(height: 1).padding(.leading, 16).padding(.vertical, 4) }
+                entry(rest, total)
+            }
         }
         .padding(.bottom, 4)
         .onChange(of: query) { all = false; further = []; more = nil }
+    }
+
+    private var named: [UsageReport.Row] { (first.rows + further).filter { $0.name != "@none" } }
+
+    @ViewBuilder private func entry(_ row: UsageReport.Row, _ total: Double) -> some View {
+        if let open {
+            Button { Haptics.tap(); open(row.name) } label: { line(row, total) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("usage.row." + row.name)
+        } else {
+            line(row, total)
+        }
     }
 
     private func fetch(_ offset: Int) {
@@ -652,20 +666,21 @@ private struct UsageRows: View {
         Task {
             var q = asked
             q["offset"] = String(offset)
-            guard let page = try? await store.loadUsage(q), asked == query, offset == first.rows.count + further.count else { return }
+            guard let page = try? await store.loadUsage(q), asked == query, offset == named.count else { return }
             let known = Set((first.rows + further).map(\.name))
             further += page.rows.filter { !known.contains($0.name) }
-            more = page.more && !page.rows.isEmpty
+            more = page.more
         }
     }
 
     private func line(_ row: UsageReport.Row, _ total: Double) -> some View {
         let x = row.values["total"] ?? 0
+        let rest = row.name == "@none"
         let task = axis == "task" ? store.allTasks.first { $0.todo.key == row.name }?.todo.title : nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(task ?? UsageView.label(axis, row.name, store: store))
-                    .foregroundStyle(axis == "project" ? Theme.violet : Theme.text)
+                    .foregroundStyle(rest ? Theme.muted : axis == "project" ? Theme.violet : Theme.text)
                     .lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Text(row.compact("total")).foregroundStyle(Theme.muted).layoutPriority(1)
@@ -673,7 +688,7 @@ private struct UsageRows: View {
                     .fixedSize().frame(minWidth: 42, alignment: .trailing)
             }
             .font(.ui(14.5).monospacedDigit())
-            UsageMeter(value: total > 0 ? x / total : 0, color: axis == "project" ? Theme.violet : Theme.accent.opacity(0.75), height: 4)
+            UsageMeter(value: total > 0 ? x / total : 0, color: rest ? Theme.muted : axis == "project" ? Theme.violet : Theme.accent.opacity(0.75), height: 4)
         }
         .padding(.horizontal, 16).padding(.vertical, 9)
         .contentShape(Rectangle())

@@ -778,13 +778,14 @@ typealias Fields = [String: Any]
             return ["name": name, "n": 40, "values": v, "known": v.mapValues { _ in 40 }]
         }
         let of = ["project", "task", "model", "pool", "purpose", "chat"].filter { q[$0] != nil && $0 != by }
-        let part = of.isEmpty ? 1.0 : 0.4, all = 42_000_000.0 * part
+        let talk = q["task"] == "@none" // what belongs to no task
+        let part = of.isEmpty ? 1.0 : talk ? 0.3 : 0.4, all = 42_000_000.0 * part
         let split: [(String, Double)] = switch by {
         case "project": [("bakery", 0.55), ("trail-app", 0.33), ("home-budget", 0.12)]
         case "model": [("claude-opus-5-6", 0.6), ("gpt-6.2-sol", 0.33), ("claude-haiku-5-5", 0.07)]
         case "pool": [("Claude", 0.67), ("Codex", 0.33)]
-        case "task": (openTasks() + doneTasks()).prefix(5).enumerated().map { ($1["key"] as! String, [0.3, 0.25, 0.2, 0.15, 0.1][$0]) }
-        case "purpose": [("task", 0.7), ("chat", 0.3)]
+        case "task": (openTasks() + doneTasks()).prefix(5).enumerated().map { ($1["key"] as! String, [0.21, 0.175, 0.14, 0.105, 0.07][$0]) } + [("@none", 0.3)]
+        case "purpose": talk ? [("chat", 1)] : [("task", 0.7), ("chat", 0.3)]
         default: [("example-bakery", 1)]
         }
         let mine = q[by].map { x in split.filter { $0.0 == x } } ?? split

@@ -49,7 +49,8 @@ the "Usage" card with the rings over the list, the settings (one row), the Usage
    It has the plan, a mint dot for "connected", the bar and the words of the one window that decides (`UsageForecast.Pool.main`: the most trouble, else the longest being spent), and the other windows in one small line,
    "5 hours 7%, resets 03:50". Signed out or closed comes first, with its button; then by the limits' trouble; without a plan last, that may be on purpose. Pink: used up or ends too early; yellow: may.
    Under the lines "Add an agent" (`AddAgentSheet`) and "Check again". No agent there at all: `AgentsList`, all four with Install, and no usage if there was none.
-2. What it goes on: projects, tasks or models, the largest five, "Show all".
+2. What it goes on: projects, tasks or models, the largest five, "Show all". What belongs to none (`@none`) is always the last line, under a rule and gray, however large, never among the five.
+   For tasks it's "Chats, not tasks" / «Чаты, не задачи»: 95% of it was the user's talk in chats (Dec 31), the rest compaction, checks, topics. "Outside tasks" the user read as "external tasks".
 
 All the rest is a tap deeper, in `UsageDetail`: an agent with its state, all its windows with their bars and resets (a switch where it has two subscriptions: Gemini and Claude / GPT; Go and what was paid through OpenRouter until Dec 31) and the models that spent the most, a project, a task, a model;
 "More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Hegemon's tokens, never shown as shares of the limit.

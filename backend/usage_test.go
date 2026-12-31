@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -100,6 +101,22 @@ func TestUsageAgents(t *testing.T) {
 	recordCharge("", a.openCode(orPrefix+"flash", amounts{"usd": .02, "total": 100})) // as it was until Dec 31: it stays in the statistics
 	if g := usageFor("by=task&purpose=task"); len(g.Rows) != 1 || g.Rows[0].Name != "hgm-a + hgm-b" || g.Total.Values["usd"] != .02 {
 		t.Fatalf("%+v", g)
+	}
+}
+
+// What belongs to no task is last on every page, however large, and takes no place in the offset.
+func TestUsageRestLast(t *testing.T) {
+	startTestMeter(t)
+	recordCharge("rest", allocation{Purpose: "chat"}.on("Claude", "haiku", amounts{"total": 9000}))
+	for i := range 101 {
+		recordCharge(fmt.Sprint(i), allocation{Purpose: "task", Task: fmt.Sprint("t", i)}.on("Claude", "haiku", amounts{"total": float64(1000 - i)}))
+	}
+	one, two := usageFor("by=task"), usageFor("by=task&offset=100")
+	if len(one.Rows) != 101 || !one.More || one.Rows[0].Name != "t0" || one.Rows[100].Name != "@none" {
+		t.Fatalf("%d %v", len(one.Rows), one.More)
+	}
+	if len(two.Rows) != 2 || two.More || two.Rows[0].Name != "t100" || two.Rows[1].Name != "@none" {
+		t.Fatalf("%+v", two.Rows)
 	}
 }
 

@@ -397,6 +397,8 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 			}
 		}
 	}
+	rest := groups["@none"] // last on every page, whatever its size: it's not one of the things asked about
+	delete(groups, "@none")
 	for _, r := range groups {
 		out.Rows = append(out.Rows, *r)
 	}
@@ -407,5 +409,8 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 	start = max(0, min(start, len(out.Rows)))
 	out.More = len(out.Rows)-start > 100
 	out.Rows = out.Rows[start:min(len(out.Rows), start+100)]
+	if rest != nil {
+		out.Rows = append(slices.Clip(out.Rows), *rest)
+	}
 	return out
 }

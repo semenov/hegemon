@@ -279,7 +279,7 @@ They belong to a project's chat; `:id` is that chat's.
 | `GET /api/tasks?project=&status=&key=` | `key=hgm-k7f3xq` → a list of one, with `chat` and `project`: how a task's number becomes a page. Also `status` and `updated` (unix ms), as it's stored: how it stands says `stage` |
 | `GET /api/tasks/history?q=&project=&before=&after=&open=` | finished ones by pages; searched, also those still open with `open`, and `found`: the words around what was looked for |
 | `GET /api/tasks/days?tz=&q=`, `GET /api/tasks/stats?tz=&days=&week=` | how many a day; how long they take. `tz` is a name, `Europe/Berlin` |
-| `GET /api/tasks/usage?days=&tz=&by=&offset=` | API 14. Token usage grouped by `pool`, `model`, `project`, `task`, `chat` or `purpose`. Each is also an exact filter (`@none` for absent). Days start at 05:00 like stats. 0 takes all. |
+| `GET /api/tasks/usage?days=&tz=&by=&offset=` | API 14. Token usage grouped by `pool`, `model`, `project`, `task`, `chat` or `purpose`. Each is also an exact filter (`@none` for absent, last on every page and not counted in `offset`). Days start at 05:00 like stats. 0 takes all. |
 | `GET /api/tasks/feed?after=` | → `{rows, next}`: what happened, the latest first |
 | `GET /api/tasks/:id/file?src=`, `GET /api/tasks/:id/picture?src=` | as a chat's, for a link in a task's result |
 
