@@ -4,13 +4,17 @@
 # check/<name>, waits, says what failed and removes that branch. Some minutes: run it in the background and go on meanwhile.
 cd "${0:A:h}/.." || exit 1
 [[ -z $(git status --porcelain) ]] || echo "what isn't committed isn't tried"
-sha=$(git rev-parse HEAD) branch=check/$(git branch --show-current | tr -c 'a-zA-Z0-9\n' -)-${sha:0:8}
+sha=$(git rev-parse HEAD) branch=check/$(git branch --show-current | tr -c 'a-zA-Z0-9\n' -)
 repo=$(git remote get-url origin | sed -E 's|.*github.com[:/]||; s|\.git$||')
+runs() { gh run list -R $repo --workflow server.yml --commit $sha --limit 1 --json databaseId,conclusion -q '.[] | "\(.databaseId) \(.conclusion)"' 2>/dev/null; }
+was=$(runs) # of this commit, by a script that was cut off, say
+[[ $was = *" success" ]] && { echo "ok: this commit has passed there already"; exit 0; }
+git push -q --delete origin $branch 2>/dev/null # left by one cut off
 said=$(git push -q --force origin ${sha}:refs/heads/$branch 2>&1) || { echo $said; exit 1; }
 trap 'git push -q --delete origin $branch 2>/dev/null' EXIT
 trap '[[ -n $id ]] && gh run cancel $id -R $repo >/dev/null 2>&1; exit 130' INT TERM HUP
 for i in {1..30}; do
-  id=$(gh run list -R $repo --workflow server.yml --branch $branch --limit 1 --json databaseId -q '.[].databaseId' 2>/dev/null) && [[ -n $id ]] && break
+  id=${$(runs)%% *}; [[ -n $id && $id != ${was%% *} ]] && break; id=
   sleep 3
 done
 [[ -n $id ]] || { echo "GitHub started nothing for $branch: tools/test.sh -race here instead"; exit 1; }
