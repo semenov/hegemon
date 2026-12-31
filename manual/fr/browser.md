@@ -1,0 +1,53 @@
+# Lunokod dans un navigateur
+
+Ouvrez vos chats et vos tâches sur n’importe quel ordinateur ou téléphone, sans rien installer, à l’adresse [web.lunokod.app](https://web.lunokod.app).
+
+## Associer un navigateur
+
+1. Ouvrez [web.lunokod.app](https://web.lunokod.app).
+2. Sur l’ordinateur où se trouvent vos projets, lancez `~/.local/bin/hegemon pair` dans le terminal. Lunokod n’y est pas encore ? Lancez plutôt ceci : la commande installe Lunokod et affiche aussi les chiffres.
+
+   ```sh
+   curl -fsSL https://lunokod.semenov.ai/install | sh
+   ```
+
+3. Saisissez les neuf chiffres affichés. Ils servent une seule fois et restent valables dix minutes.
+
+L’ordinateur doit être allumé, comme pour l’app du téléphone.
+
+Safari oublie une page qui n’est pas ouverte pendant une semaine. Ajoutez-la d’abord à l’écran d’accueil (sur Mac, au Dock) et associez-la depuis là.
+
+## Démarrer un projet
+
+Écrivez ce que vous voulez construire, étudier ou essayer. Si vous n’avez encore aucun projet, le champ de saisie est là d’emblée ; par la suite, cliquez sur **Nouveau projet** au-dessus de la liste. Le projet tire son dossier et son nom de votre premier message.
+
+Si aucun agent ne peut encore travailler sur l’ordinateur, la page vous amène à **Agents et utilisation**, avec les commandes pour en installer un et le connecter. Lancez-les sur l’ordinateur : la page remarque d’elle-même quand c’est fait.
+
+## Ce que vous pouvez y faire
+
+Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, et modifier ou retirer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier.
+
+## Notifications dans le navigateur
+
+Dans un navigateur sur ordinateur, ouvrez **Réglages**, **Notifications**, et activez **Dans ce navigateur**. Le navigateur demande alors s’il faut les autoriser. Vous êtes averti des questions, des réponses et des tâches terminées tant que la page est ouverte, même dans un onglet en arrière-plan. Un clic ouvre le bon endroit. Si vous avez déjà ce chat sous les yeux, rien ne s’affiche.
+
+Si aucune notification n’apparaît, autorisez celles du navigateur dans les réglages de l’ordinateur. Les navigateurs des téléphones n’en affichent pas : utilisez l’app.
+
+Le nombre dans le titre de l’onglet indique combien de choses vous attendent.
+
+## Ce qui reste réservé à l’app
+
+- ajouter, renommer et retirer d’autres appareils ;
+- la dictée ;
+- les secrets, et les fichiers qui peuvent contenir des clés ou des mots de passe ;
+- l’e-mail et l’installation des agents.
+
+## Dissocier le navigateur
+
+Dans le navigateur : **Réglages**, puis **Dissocier ce navigateur**. Pensez-y quand l’ordinateur n’est pas le vôtre. Vous pouvez aussi le faire depuis l’app : **Réglages**, **Appareils**.
+
+Un navigateur que vous n’avez pas utilisé depuis 90 jours est dissocié automatiquement.
+
+## Est-ce aussi sûr que l’app ?
+
+Presque. Les chats sont chiffrés entre le navigateur et votre ordinateur, et notre relay ne peut pas les lire. Mais la page elle-même vient de notre serveur chaque fois que vous l’ouvrez. Quelqu’un qui pénétrerait dans le serveur et remplacerait la page pourrait voir les chats de ceux qui l’ouvrent à ce moment-là. Les apps ne présentent pas ce risque : préférez-les pour ce qui compte le plus.

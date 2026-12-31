@@ -1,0 +1,53 @@
+# Lunokod im Browser
+
+Öffne deine Chats und Aufgaben auf jedem Computer oder Telefon, ohne etwas zu installieren: unter [web.lunokod.app](https://web.lunokod.app).
+
+## Einen Browser verbinden
+
+1. Öffne [web.lunokod.app](https://web.lunokod.app).
+2. Führe auf dem Computer, auf dem deine Projekte liegen, im Terminal `~/.local/bin/hegemon pair` aus. Dort gibt es noch kein Lunokod? Dann nimm diesen Befehl: Er installiert Lunokod und zeigt auch gleich die Ziffern.
+
+   ```sh
+   curl -fsSL https://lunokod.semenov.ai/install | sh
+   ```
+
+3. Gib die neun Ziffern ein, die dort erscheinen. Sie gelten einmal und zehn Minuten lang.
+
+Der Computer muss eingeschaltet sein, genau wie für die App auf dem Telefon.
+
+Safari vergisst eine Seite, die eine Woche lang nicht geöffnet wurde. Füge sie deshalb zuerst zum Home-Bildschirm hinzu (am Mac zum Dock) und verbinde sie dort.
+
+## Ein Projekt anfangen
+
+Schreib, was du bauen, herausfinden oder ausprobieren möchtest. Hast du noch keine Projekte, ist das Feld dafür gleich da, später klickst du über der Liste auf **Neues Projekt**. Ordner und Namen bekommt das Projekt aus deiner ersten Nachricht.
+
+Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agenten und Nutzung**. Dort stehen die Befehle, um einen zu installieren und anzumelden. Führe sie auf dem Computer aus: Die Seite merkt von selbst, wenn alles bereit ist.
+
+## Was dort geht
+
+Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, und eine Nachricht ändern oder verwerfen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
+
+## Mitteilungen im Browser
+
+Öffne in einem Browser am Computer **Einstellungen**, dann **Mitteilungen**, und schalte **In diesem Browser** ein. Der Browser fragt dann, ob er sie anzeigen darf. Du erfährst von Fragen, Antworten und fertigen Aufgaben, solange die Seite offen ist, auch in einem Tab im Hintergrund. Ein Klick führt an die richtige Stelle. Siehst du dir den Chat gerade an, erscheint nichts.
+
+Kommt keine Mitteilung, erlaube sie dem Browser in den Systemeinstellungen des Computers. Browser auf Telefonen haben keine: Nimm dort die App.
+
+Die Zahl im Titel des Tabs sagt, wie vieles auf dich wartet.
+
+## Was nur die App kann
+
+- weitere Geräte hinzufügen, umbenennen und entfernen;
+- Diktat;
+- Secrets und Dateien, in denen Schlüssel oder Passwörter stehen könnten;
+- die E-Mail-Adresse und das Installieren von Agenten.
+
+## Den Browser trennen
+
+Im Browser: **Einstellungen**, dann **Diesen Browser trennen**. Mach das, wenn der Computer nicht dir gehört. Es geht auch in der App: **Einstellungen**, **Geräte**.
+
+Ein Browser, den du 90 Tage lang nicht benutzt hast, wird von selbst getrennt.
+
+## Ist das so sicher wie die App?
+
+Fast. Die Chats sind zwischen dem Browser und deinem Computer verschlüsselt, und unser Relay kann sie nicht lesen. Aber die Seite selbst kommt bei jedem Öffnen von unserem Server. Wer in den Server einbricht und die Seite austauscht, könnte die Chats aller sehen, die sie dann öffnen. Bei den Apps gibt es dieses Risiko nicht. Nimm deshalb für das Wichtigste die App.

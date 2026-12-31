@@ -1,0 +1,53 @@
+# Lunokod en el navegador
+
+Abre tus chats y tareas en cualquier ordenador o teléfono sin instalar nada, en [web.lunokod.app](https://web.lunokod.app).
+
+## Conectar un navegador
+
+1. Abre [web.lunokod.app](https://web.lunokod.app).
+2. En el ordenador donde están tus proyectos, ejecuta `~/.local/bin/hegemon pair` en el terminal. ¿Todavía no tiene Lunokod? Ejecuta esto en su lugar: lo instala y también muestra los números.
+
+   ```sh
+   curl -fsSL https://lunokod.semenov.ai/install | sh
+   ```
+
+3. Escribe los nueve números que aparecen. Sirven una vez, durante diez minutos.
+
+El ordenador tiene que estar encendido, igual que para la app del teléfono.
+
+Safari olvida una página que no se abre en una semana. Añádela primero a la pantalla de inicio (en un Mac, al Dock) y conéctate desde ahí.
+
+## Empezar un proyecto
+
+Escribe qué quieres crear, investigar o probar. Si aún no hay proyectos, el campo para hacerlo ya está a la vista; más adelante, pulsa **Proyecto nuevo** encima de la lista. La carpeta y el nombre del proyecto salen de tu primer mensaje.
+
+Si en el ordenador aún no puede trabajar ningún agente, la página te lleva a **Agentes y uso**, con los comandos para instalar uno e iniciar sesión. Ejecútalos en el ordenador: la página se da cuenta sola cuando está listo.
+
+## Qué puedes hacer ahí
+
+Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas y cambiar o descartar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado.
+
+## Notificaciones en el navegador
+
+En el navegador de un ordenador, activa **Ajustes**, **Notificaciones**, **En este navegador**. El navegador te pregunta entonces si las permites. Te enteras de preguntas, respuestas y tareas terminadas mientras la página está abierta, aunque sea en una pestaña de fondo. Un clic abre el lugar exacto. Si ya estás viendo ese chat, no se muestra nada.
+
+Si no aparece ninguna, permite las notificaciones del navegador en los ajustes del propio ordenador. En los navegadores de los teléfonos no hay: ahí usa la app.
+
+El número en el título de la pestaña es cuántas cosas te esperan.
+
+## Qué queda solo en la app
+
+- añadir otros dispositivos, cambiarles el nombre y quitarlos;
+- el dictado;
+- los secretos y los archivos que pueden contener claves o contraseñas;
+- el correo y la instalación de agentes.
+
+## Desvincularlo
+
+En el navegador: **Ajustes** y luego **Desvincular este navegador**. Hazlo cuando el ordenador no sea tuyo. También puedes hacerlo desde la app: **Ajustes**, **Dispositivos**.
+
+Un navegador que no usas durante 90 días se desvincula solo.
+
+## ¿Es tan seguro como la app?
+
+Casi. Los chats van cifrados entre el navegador y tu ordenador, y nuestro relay no puede leerlos. Pero la página en sí viene de nuestro servidor cada vez que la abres. Si alguien entrara en el servidor y sustituyera la página, podría ver los chats de quienes la abrieran en ese momento. Las apps no tienen este riesgo, así que para lo más importante usa la app.

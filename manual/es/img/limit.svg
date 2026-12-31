@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 214" width="420" height="187" font-family="Exo 2, system-ui, sans-serif">
+<text x="10" y="24" fill="#ECECEE" font-size="16" font-weight="600" text-anchor="start">El límite de cinco horas</text>
+<rect x="10" y="42" width="460" height="26" rx="13" fill="#2C2C31"/>
+<path d="M23 42H437V68H23A13 13 0 0 1 23 42Z" fill="#5CF2CF" fill-opacity=".75"/>
+<path d="M441 42H457A13 13 0 0 1 457 68H441Z" fill="#9D8CFF"/>
+<text x="210" y="60" fill="#161618" font-size="15.5" font-weight="600" text-anchor="middle">chats y tareas</text>
+<path d="M439 34V76" fill="none" stroke="#FF6BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="470" y="24" fill="#FF6BA8" font-size="16" font-weight="600" text-anchor="end">95%</text>
+<path d="M439 84V104" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="470" y="122" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="end">aquí se pausan las tareas, el resto es para los chats</text>
+<rect x="10" y="146" width="140" height="52" rx="14" fill="#2C2C31" stroke="#4A4A52" stroke-width="1.5"/>
+<text x="80" y="177" fill="#9D8CFF" font-size="15.3" font-weight="600" text-anchor="middle">Tareas en pausa</text>
+<path d="M156 172H176" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M170 166L177 172L170 178" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="184" y="146" width="112" height="52" rx="14" fill="#2C2C31" stroke="#4A4A52" stroke-width="1.5"/>
+<text x="240" y="177" fill="#ECECEE" font-size="15.5" font-weight="600" text-anchor="middle">Renovación</text>
+<path d="M302 172H322" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M316 166L323 172L316 178" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="330" y="146" width="140" height="52" rx="14" fill="#2C2C31" stroke="#4A4A52" stroke-width="1.5"/>
+<text x="400" y="177" fill="#5CF2CF" font-size="14.3" font-weight="600" text-anchor="middle">Tareas en marcha</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 306" width="420" height="267" font-family="Exo 2, system-ui, sans-serif">
+<circle cx="34" cy="34" r="17" fill="#79B8FF" fill-opacity=".18"/><text x="34" y="40" fill="#79B8FF" font-size="17" font-weight="700" text-anchor="middle">1</text><text x="68" y="31" fill="#ECECEE" font-size="17" font-weight="600" text-anchor="start">やりたいことを伝える</text><text x="68" y="52" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="start">「受け取り時間を選べるようにして」</text>
+<path d="M34 57V87" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 81L34 88L40 81" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="34" cy="112" r="17" fill="#79B8FF" fill-opacity=".18"/><text x="34" y="118" fill="#79B8FF" font-size="17" font-weight="700" text-anchor="middle">2</text><text x="68" y="109" fill="#ECECEE" font-size="17" font-weight="600" text-anchor="start">キューに入る</text><text x="68" y="130" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="start">頼みごとの数だけタスクに</text>
+<path d="M34 135V165" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 159L34 166L40 159" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="34" cy="190" r="17" fill="#5CF2CF" fill-opacity=".18"/><text x="34" y="196" fill="#5CF2CF" font-size="17" font-weight="700" text-anchor="middle">3</text><text x="68" y="187" fill="#ECECEE" font-size="17" font-weight="600" text-anchor="start">エージェントが作業</text><text x="68" y="208" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="start">アプリは閉じてもOK</text>
+<path d="M34 213V243" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 237L34 244L40 237" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="34" cy="268" r="17" fill="#5CF2CF" fill-opacity=".18"/><text x="34" y="274" fill="#5CF2CF" font-size="17" font-weight="700" text-anchor="middle">4</text><text x="68" y="265" fill="#ECECEE" font-size="17" font-weight="600" text-anchor="start">自分で確認して報告</text><text x="68" y="286" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="start">できたことと、変わったところ</text>
+<rect x="330" y="152" width="140" height="76" rx="14" fill="#2C2C31" stroke="#FF6BA8" stroke-width="1.5"/>
+<text x="400" y="182" fill="#FF6BA8" font-size="15.5" font-weight="600" text-anchor="middle">質問があれば</text>
+<text x="400" y="205" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="middle">聞いて待つ</text>
+<path d="M272 186H322" fill="none" stroke="#FF6BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 7"/>
+<path d="M316 180L323 186L316 192" fill="none" stroke="#FF6BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

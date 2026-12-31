@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 330" width="420" height="288" font-family="Exo 2, system-ui, sans-serif">
+<rect x="170.0" y="13.0" width="140" height="34" rx="17.0" fill="#79B8FF" fill-opacity=".18"/><text x="240" y="35.5" fill="#79B8FF" font-size="16" font-weight="600" text-anchor="middle">Nicht begonnen</text>
+<path d="M240 50V96" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M234 90L240 97L246 90" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="252" y="78" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="start">sie ist an der Reihe</text>
+<rect x="175.0" y="103.0" width="130" height="34" rx="17.0" fill="#5CF2CF" fill-opacity=".18"/><text x="240" y="125.5" fill="#5CF2CF" font-size="16" font-weight="600" text-anchor="middle">In Arbeit</text>
+<path d="M172 112H96V166" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M90 160L96 167L102 160" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M126 190H190V142" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M184 148L190 141L196 148" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="6.0" y="173.0" width="132" height="34" rx="17.0" fill="#FF6BA8" fill-opacity=".18"/><text x="72" y="195.5" fill="#FF6BA8" font-size="16" font-weight="600" text-anchor="middle">Braucht dich</text>
+<text x="72" y="228" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="middle">eine Frage,</text>
+<text x="72" y="246" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="middle">eine Erlaubnis</text>
+
+<path d="M308 112H384V166" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M378 160L384 167L390 160" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M354 190H290V142" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M284 148L290 141L296 148" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="355.0" y="173.0" width="106" height="34" rx="17.0" fill="#9D8CFF" fill-opacity=".18"/><text x="408" y="195.5" fill="#9D8CFF" font-size="16" font-weight="600" text-anchor="middle">Wartet</text>
+<text x="408" y="228" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="middle">ein langer Build,</text>
+<text x="408" y="246" fill="#A3A3AC" font-size="15.5" font-weight="400" text-anchor="middle">andere Arbeit</text>
+<path d="M240 140V270" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M234 264L240 271L246 264" fill="none" stroke="#4A4A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="240" y="0" fill="#ECECEE" font-size="16" font-weight="400" text-anchor="middle"></text>
+<rect x="195.0" y="279.0" width="90" height="34" rx="17.0" fill="#5CF2CF" fill-opacity=".18"/><text x="240" y="301.5" fill="#5CF2CF" font-size="16" font-weight="600" text-anchor="middle">Fertig</text>
+</svg>
