@@ -16,6 +16,7 @@ import { Watched } from "./model/watched.ts"
 import { upload, type Uploaded } from "./net/files.ts"
 import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
+import { Voice } from "./voice.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
 export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
@@ -25,7 +26,7 @@ export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
   | { at: "files"; project: string; path?: string; was?: boolean; only?: boolean }
-  | { at: "usage" | "settings" | "devices" } | UsageOf
+  | { at: "usage" | "settings" | "devices" | "dictation" } | UsageOf
 /** What one subscription, project, task or model has used; with the axis "" all there is. */
 export type UsageOf = { at: "usageOf"; axis: Axis; name: string; days: number }
 
@@ -39,7 +40,7 @@ export function routeOf(hash: string): Route {
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
   if (p[0] === "chat" && p[1] && p[2] === "search") return p[4] ? { at: "found", chat: p[1], q: p[3], item: p[4] } : { at: "search", chat: p[1], q: p[3] ?? "" }
   if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
-  if (p[0] === "settings") return { at: p[1] === "devices" ? "devices" : "settings" }
+  if (p[0] === "settings") return { at: p[1] === "devices" || p[1] === "dictation" ? p[1] : "settings" }
   if (p[0] === "usage") { const axis = axes.find(a => a === (p[1] === "all" ? "" : p[1])); return axis === undefined || axis && !p[2] ? { at: "usage" } : { at: "usageOf", axis, name: axis ? p[2] : "", days: Number(p[3]) || 0 } }
   return { at: "home" }
 }
@@ -51,6 +52,7 @@ export function hrefOf(r: Route): string {
     case "tasks": return "#/tasks"
     case "settings": return "#/settings"
     case "devices": return "#/settings/devices"
+    case "dictation": return "#/settings/dictation"
     case "usage": return "#/usage"
     case "usageOf": return `#/usage/${r.axis || "all"}/${e(r.name || "all")}/${r.days}`
     case "new": return `#/new/${e(r.project)}`
@@ -205,6 +207,7 @@ export class App extends Watched {
   readonly enclosed = new Enclosures()
   readonly drafts = new Drafts()
   readonly pictures: Pictures
+  readonly voice: Voice
   shown: Shown | undefined
   /** The list of the keys is open. */
   keys = false
@@ -225,6 +228,7 @@ export class App extends Watched {
     super()
     this.remote = remote
     this.link = new Link(dial)
+    this.voice = new Voice(this)
     this.pictures = new Pictures(path => this.link.call("GET", path))
     let page: string | undefined
     this.link.onState = () => {
@@ -240,8 +244,8 @@ export class App extends Watched {
     }
   }
 
-  /** Loads the new page, if there's one. Words being written are kept (Composer); files aren't, so it waits till they and what's on its way are gone. */
-  renew() { if (this.old && !this.enclosed.any && ![...this.chats.values()].some(c => c.unsent)) location.reload() }
+  /** Loads the new page, if there's one. Words being written are kept (Composer); files and what's being said aren't, so it waits till they and what's on its way are gone. */
+  renew() { if (this.old && !this.enclosed.any && !this.voice.any && ![...this.chats.values()].some(c => c.unsent)) location.reload() }
 
   showKeys(on: boolean) { this.keys = on; this.changed() }
   /** To the search over the chats, wherever one is. */
@@ -270,7 +274,7 @@ export class App extends Watched {
     this.enclosed.watch(() => this.renew())
     // A file dropped beside the place for it would open in the page's stead
     for (const what of ["dragover", "drop"] as const) addEventListener(what, e => { if (!e.defaultPrevented && e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "none" } })
-    addEventListener("beforeunload", e => { if ([...this.chats.values()].some(c => c.sending)) e.preventDefault() })
+    addEventListener("beforeunload", e => { if (this.voice.any || [...this.chats.values()].some(c => c.sending)) e.preventDefault() })
     const sub = this.link.sub("/chats", () => ({ changes: true }), m => {
       if (m.t === "list") this.list = List.of(m)
       else if (!this.list || m.from < this.list.rev) return

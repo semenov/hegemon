@@ -3,6 +3,7 @@ import type { Enclosed } from "../model/enclosed.ts"
 import { meansFiles, sizeWords } from "../model/kinds.ts"
 import { tr } from "../model/language.ts"
 import { joinQuotes } from "../model/quote.ts"
+import { Dictating, MicButton, useMic } from "./dictating.tsx"
 import { Icon } from "./icons.tsx"
 import { QuotesOver } from "./quotes.tsx"
 import { useApp, useWatched } from "./use.ts"
@@ -12,19 +13,30 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   const app = useApp(), drafts = useWatched(app.drafts), { quotes, words: text } = drafts.of(keep), set = (words: string) => drafts.put(keep, { ...drafts.of(keep), words }), ref = useRef<HTMLTextAreaElement>(null), box = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null)
   const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false), [over, hold] = useState(false)
   const all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
-  useLayoutEffect(() => { const e = ref.current!; e.style.height = "0"; e.style.height = e.scrollHeight + "px" }, [text])
+  const voice = useWatched(app.voice), talk = voice.of(keep), cursor = useRef<number>(undefined), touched = useRef(false)
+  useLayoutEffect(() => {
+    const e = ref.current
+    if (!e) return
+    e.style.height = "0"; e.style.height = e.scrollHeight + "px"
+    // Back from a dictation, after its words
+    if (cursor.current !== undefined) { if (!coarse) e.focus({ preventScroll: true }); e.setSelectionRange(cursor.current, cursor.current); touched.current = true; cursor.current = undefined }
+  }, [text, talk])
+  useEffect(() => voice.field(keep, at => { cursor.current = at }), [voice, keep])
+  const [speak, asks] = useMic(keep, () => { const e = ref.current; voice.begin(keep, text, touched.current ? e?.selectionStart : undefined, touched.current ? e?.selectionEnd : undefined) })
   useEffect(() => { if (focus && !coarse) ref.current?.focus({ preventScroll: true }) }, [focus, keep])
 
   // Something was put into it from elsewhere; under a page that lies over it, once that's gone
   useEffect(() => {
-    const e = ref.current!
-    if (drafts.wanted !== keep) return
+    const e = ref.current
+    if (!e || drafts.wanted !== keep) return // while one dictates there's no box
     e.focus({ preventScroll: true })
     if (document.activeElement === e) { drafts.wanted = ""; e.setSelectionRange(e.value.length, e.value.length) }
   })
 
   const locked = useRef(goes)
   locked.current = goes
+  const latest = useRef(send)
+  latest.current = send
   const take = (files: File[], folders?: string[]) => {
     if (locked.current) return
     all.take(keep, files, folders).then(trouble => { if (trouble) app.tell(trouble) })
@@ -53,9 +65,11 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   }, [keep])
 
   const said = text.trim(), some = !!said || enclosed.length > 0
+  /** By what the draft has now: what was dictated comes to it just before, and the box may be off the screen by then. */
   const press = async () => {
-    if (!some || goes || reading) return
-    const way = send(joinQuotes(quotes, said), enclosed), clear = () => { drafts.put(keep, { quotes: [], words: "" }); all.put(keep, []) }
+    const enclosed = all.of(keep), { quotes, words } = drafts.of(keep), said = words.trim()
+    if (!said && !enclosed.length || locked.current || all.busy(keep)) return
+    const way = latest.current(joinQuotes(quotes, said), enclosed), clear = () => { drafts.put(keep, { quotes: [], words: "" }); all.put(keep, []) }
     if (!way) return clear()
     going(true)
     const ok = await way
@@ -71,10 +85,10 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
       </div>)}
       {reading && <div className="wait"><span className="spinner" /></div>}
     </div>}
-    <div className="field-row">
+    {talk ? <Dictating of={talk} asking={voice.asking} send={() => talk.finish(press)} /> : <div className="field-row">
       <input ref={pick} type="file" multiple hidden onChange={e => { take([...e.target.files ?? []]); e.target.value = "" }} />
       <button className="attach" disabled={goes} aria-label={tr("Attach", "Прикрепить")} title={tr("Attach", "Прикрепить")} onClick={() => pick.current?.click()}><Icon of="plus" size={19} /></button>
-      <textarea ref={ref} rows={1} value={text} placeholder={over ? tr("Drop the files here", "Отпустите файлы здесь") : hint} aria-label={hint} readOnly={goes} onChange={e => set(e.target.value)} onPaste={e => {
+      <textarea ref={ref} rows={1} value={text} placeholder={over ? tr("Drop the files here", "Отпустите файлы здесь") : hint} aria-label={hint} readOnly={goes} onFocus={() => { touched.current = true }} onChange={e => set(e.target.value)} onPaste={e => {
         const files = [...e.clipboardData.files]
         if (meansFiles(files.map(f => f.name), e.clipboardData.getData("text/plain"))) { e.preventDefault(); take(files) }
       }} onKeyDown={e => {
@@ -82,8 +96,9 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
         // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
       }} />
+      {!app.remote && <MicButton press={speak} off={goes} />}
       {busy && !some && !quotes.length && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
         : <button className="send" disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
-    </div>
-  </div></div>
+    </div>}
+  </div>{asks}</div>
 }

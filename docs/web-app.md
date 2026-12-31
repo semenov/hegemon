@@ -66,7 +66,26 @@ hgm-zrqf7f, Dec 31. As the iPhone's (`docs/chat-ui.md`), by the same calls: `sea
 - **Keys** (`views/keys.tsx`, one listener; the list by ⌘/ and in the settings): ⌘K the list's search, ⌘F the chat's (once more: the browser's own), ⌥↑ ⌥↓ the chat above and below, ⌘. stop, ↑ in an empty box the queued message, Esc. Ctrl for ⌘ elsewhere.
 - What comes in above must be held at that very moment (`earlier(hold)`): held after the answer it's too late, and the feed jumped by a screen or two.
 
+## Dictation
+
+hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'s; what's here is after Android's `Dictation.kt`, `Splice` and `Speech.kt`: a rule changed there is changed here too.
+
+- **The computer recognizes**, by the same `/api/hearing` as for a phone; nothing for the page in the server but the list `webHere`. Never the browser's own `SpeechRecognition`: Chrome's sends the voice to Google.
+- **No model in the browser itself.** It would need WebAssembly allowed in the CSP, so a weaker page, and 290 MB in the browser, to do what the same computer does already. No model on the computer: the page offers to download it there.
+- The model's text is raw. Only at the seam with what the field had: a space, a small letter, a full stop dropped in the middle of a sentence (`model/splice.ts`).
+- `model/dictation.ts` is all of it but the sound: pieces, breaks, a server started anew (404: all again), a microphone taken away, what's stuck. Its clock comes from outside, so `web/test/dictation.test.ts` goes through minutes at once.
+- `net/mic.ts`: the microphone without the browser's cleaning for calls, an AudioWorklet out of a file of its own (`public/mic.js`: `script-src 'self'` lets it in, a `blob:` it wouldn't), 16 kHz by our own `Resampler`.
+- **On the screen** (`views/dictating.tsx`): the panel stands in the field's place; Stop is where the microphone was, so a second press never sends. Enter sends, Esc stops and the words stay, the cross drops them.
+- **It goes on in a hidden tab**, two minutes after the last new word at most. Another page of ours or another field ends it, and the words wait in the draft of the field they were said to. A new version of the page waits till it's over.
+- Where the sound goes is asked about first only when the page isn't from this computer (`speech.here`): here it never leaves it. The model and languages are this browser's own choice, `#/settings/dictation`.
+- **Only on the computer itself.** The page for other devices has no microphone button: `nginx.conf` closes the microphone to it, and `webHere` isn't asked for relayed browsers. Opening both makes a replaced page able to listen, so it's the user's to decide.
+  Then: `microphone=(self)`, `hearing` into `webCalls` (without `DELETE`), `app.remote` out of `composer.tsx`, `settings.tsx`, `dictating.tsx`, `dictation.css` into `remote.tsx`, `privacy.*.md`.
+- **What stays**: the browser remembers its leave for the microphone by the address, `http://127.0.0.1:47434`. A program that has taken the port while the server is off could then listen without a question. Who minds gives the leave for one time.
+
 ## Trying it
+
+- Dictation, Dec 31, on a scratch server with the real model (`TOWER_HEARING`, a local relay with the models for the download, as `tools/speech-there.sh` has it): Chromium at 1440, 1000 and 390, WebKit (not Safari itself) once. Stop, into the middle, Esc, the cross,
+  Enter, a refusal, the download, the server gone in the middle and back: not a word lost. **Not with a real microphone**: Playwright's Chromium hangs in `getUserMedia` on this Mac even with its fake device, so `MediaDevices.prototype.getUserMedia` was replaced by a stream of a recording.
 
 - With made-up chats and no server: `tools/web-demo.py`, http://localhost:47435. The built page with `web/demo/demo.js` before it, which stands in for the connection. What the page asks anew, it has to answer.
 - With a scratch server: `TOWER_STATE` **and** `TOWER_CONFIG` (a `projects_dir` of its own and a `relay` that leads nowhere, `ws://127.0.0.1:9`). Without the second it takes the real `~/Dev` and the real relay.

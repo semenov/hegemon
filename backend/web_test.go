@@ -420,3 +420,14 @@ func TestWebNotForAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWebHearing(t *testing.T) {
+	for at, want := range map[string]bool{
+		"GET /api/hearing": true, "POST /api/hearing": true, "DELETE /api/hearing?model=x": true, "POST /api/hearing/d1": true, "DELETE /api/hearing/d1": true,
+		"GET /api/hearing/d1": false, "POST /api/hearing/": false, "POST /api/hearing/d1/x": false, "PATCH /api/hearing": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMayOf(m, p, webHere) != want || webMay(m, p) {
+			t.Error(at) // from another device never
+		}
+	}
+}

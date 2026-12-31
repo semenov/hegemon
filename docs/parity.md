@@ -28,7 +28,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Answered from a notification, the work on the lock screen (`docs/lock-screen.md`): the server's own, over the same questions and tasks | stand-in | stand-in | stand-in | stand-in |
 | A reply to a selected place, words about lines of a file (`docs/chat-ui.md`, Replying to a place): plain text with `> `, the same for all | stand-in | stand-in | stand-in | stand-in |
 | Notifications of the window for Linux, answered by a button (`docs/linux-app.md`, Notifications): the same | stand-in | stand-in | stand-in | stand-in |
-| In a browser on the computer (`docs/web-app.md`): chats, questions, tasks, attachments, files, changes, search, quotes, the queue, the model, limits and usage; the same for all | stand-in | stand-in | stand-in | stand-in |
+| In a browser on the computer (`docs/web-app.md`): chats, questions, tasks, attachments, dictation, files, changes, search, quotes, the queue, the model, limits and usage; the same for all | stand-in | stand-in | stand-in | stand-in |
 | Stop, and on from there | yes | yes | yes | yes |
 | A message taken back before it's read (`docs/engines.md`, Queued messages) | yes | **no**, only while the app compacts | yes | **no**, only while the app compacts |
 | A message during the answer | yes | yes | yes | yes |

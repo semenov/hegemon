@@ -506,7 +506,7 @@ func (s *webSession) serve(msg []byte) {
 	reply := func(status int, body any) {
 		s.send(mustJSON(rpcResponse{ID: req.ID, Status: status, Body: mustJSON(body)}))
 	}
-	if !webMay(req.Method, req.Path) || !webBodyFits(req) {
+	if !webMay(req.Method, req.Path) && !webMayOf(req.Method, req.Path, webHere) || !webBodyFits(req) {
 		reply(403, errBody("not from a browser"))
 		return
 	}
@@ -559,6 +559,11 @@ var webCalls = map[string]bool{
 	"GET inbox picture": true,
 }
 
+// webHere is what only the page on this computer may ask for besides. Dictation: the page for other devices has the microphone closed to it (web/host/nginx.conf).
+var webHere = map[string]bool{
+	"GET hearing": true, "POST hearing": true, "DELETE hearing": true, "POST hearing :id": true, "DELETE hearing :id": true,
+}
+
 // webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself.
 var webFields = map[string][]string{
 	"/api/settings": {"model", "effort", "push_done", "stay_awake", "pace"},
@@ -586,7 +591,9 @@ func webBodyFits(req rpcRequest) bool {
 	return false
 }
 
-func webMay(method, path string) bool {
+func webMay(method, path string) bool { return webMayOf(method, path, webCalls) }
+
+func webMayOf(method, path string, calls map[string]bool) bool {
 	u, err := url.Parse(path)
 	if err != nil || u.Host != "" || u.Scheme != "" {
 		return false
@@ -602,7 +609,7 @@ func webMay(method, path string) bool {
 		return false
 	}
 	parts := strings.Split(at[1:], "/") // as callAPI cuts it
-	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects") || len(parts) == 3 && parts[0] == "tasks" {
+	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects" || parts[0] == "hearing") || len(parts) == 3 && parts[0] == "tasks" {
 		if parts[1] == "" {
 			return false
 		}
@@ -612,7 +619,7 @@ func webMay(method, path string) bool {
 	if u.Query().Has("open") {
 		return false
 	}
-	return webCalls[method+" "+strings.Join(parts, " ")]
+	return calls[method+" "+strings.Join(parts, " ")]
 }
 
 // browserName: "Safari", "Chrome"… for the list, where the user tells them apart.

@@ -1,0 +1,49 @@
+import { type Mic, MicTrouble } from "../model/dictation.ts"
+import { tr } from "../model/language.ts"
+import { Resampler } from "../model/sound.ts"
+
+const OPENING = 3_000, SILENT = 1_500
+
+/** The browser hasn't been told yet whether we may: it will ask. Not every one says. */
+export async function willAsk(): Promise<boolean> {
+  try { return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "prompt" } catch { return false }
+}
+
+/**
+ * The microphone the system has for the usual one, its sound as it is: the browser's cleaning for calls loses quiet speech and lifts what's said in the room (docs/dictation.md).
+ * The browser's own recognition isn't used: it sends the voice to a cloud.
+ */
+export async function openMic(): Promise<Mic> {
+  if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined") throw new MicTrouble(tr("This browser doesn't give pages the microphone.", "Этот браузер не даёт страницам микрофон."))
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } })
+  } catch (e) {
+    const name = e instanceof DOMException ? e.name : "?"
+    throw new MicTrouble(name === "NotAllowedError" || name === "SecurityError" ? tr("The browser has no leave to use the microphone. Allow it beside the page's address, and for the browser itself in the computer's privacy settings.", "У браузера нет доступа к микрофону. Разрешите его рядом с адресом страницы, а самому браузеру — в настройках конфиденциальности компьютера.")
+      : name === "NotFoundError" ? tr("No microphone", "Нет микрофона") : tr("The microphone didn't turn on. Another app may have it: close that one and try once more.", "Микрофон не включился. Возможно, он занят другим приложением: закройте его и попробуйте ещё раз."))
+  }
+  const track = stream.getAudioTracks()[0], context = new AudioContext(), to = new Resampler(context.sampleRate)
+  const close = () => { track.stop(); if (context.state !== "closed") context.close().catch(() => {}) }
+  let pieces: Uint8Array[] = [], last = performance.now() + OPENING - SILENT
+  try {
+    await context.audioWorklet.addModule("/mic.js")
+    const node = new AudioWorkletNode(context, "mic", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" })
+    node.port.onmessage = e => { last = Math.max(last, performance.now()); pieces.push(to.take(e.data)) }
+    // To the speakers, though it gives them silence: what leads nowhere isn't run by every browser
+    context.createMediaStreamSource(stream).connect(node).connect(context.destination)
+    context.resume().catch(() => {})
+  } catch { close(); throw new MicTrouble(tr("The microphone didn't turn on. Another app may have it: close that one and try once more.", "Микрофон не включился. Возможно, он занят другим приложением: закройте его и попробуйте ещё раз.")) }
+  return {
+    take() {
+      const out = new Uint8Array(pieces.reduce((n, p) => n + p.length, 0))
+      let at = 0
+      for (const p of pieces) { out.set(p, at); at += p.length }
+      pieces = []
+      return out
+    },
+    get held() { return track.readyState === "live" && track.muted },
+    get broken() { return track.readyState === "ended" || !track.muted && performance.now() - last > SILENT },
+    close,
+  }
+}

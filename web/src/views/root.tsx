@@ -13,7 +13,7 @@ import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
 import { ReplyOver } from "./quotes.tsx"
 import { FoundPane, SearchPane } from "./search.tsx"
-import { DevicesPage, SettingsPage } from "./settings.tsx"
+import { DevicesPage, DictationPage, SettingsPage } from "./settings.tsx"
 import { TaskPage } from "./task.tsx"
 import { AllTasks, ProjectTasks } from "./tasks.tsx"
 import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
@@ -54,6 +54,7 @@ function Main({ route, back }: { route: Route; back: boolean }) {
     case "new": return <NewChat project={route.project} back={back} />
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
+    case "dictation": return <Alone title={tr("Dictation", "Диктовка")} back={{ at: "settings" }}><DictationPage /></Alone>
     case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? { at: "home" } : undefined}><UsagePage /></Alone>
     case "usageOf": return <Alone key={hrefOf(route)} title={usageOfTitle(app, route)} back={{ at: "usage" }}><UsageOfPage of={route} /></Alone>
     default: return <ChatPanes route={route} back={back} />

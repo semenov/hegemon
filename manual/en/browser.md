@@ -19,6 +19,7 @@ Chats, questions, tasks, files and what a task changed in them, attachments, usa
 Some things stay in the app:
 
 - adding, renaming and removing other devices;
+- dictation;
 - secrets, and files that may hold keys or passwords;
 - the email, and installing agents.
 

@@ -64,9 +64,9 @@ export function Panel({ close, wide, label, children }: { close(): void; wide?: 
 }
 
 /** Asks once more before what's hard to take back. */
-export function Sure({ title, words, yes, no, onYes, onNo }: { title: string; words?: string; yes: string; no: string; onYes(): void; onNo(): void }) {
+export function Sure({ title, words, yes, no, main, onYes, onNo }: { title: string; words?: string; yes: string; no: string; /** Nothing is lost by it. */ main?: boolean; onYes(): void; onNo(): void }) {
   return <Panel close={onNo}>
-    <div className="sure"><h2>{title}</h2>{words && <p>{words}</p>}<div className="presses"><Press onClick={onNo}>{no}</Press><Press danger onClick={onYes}>{yes}</Press></div></div>
+    <div className="sure"><h2>{title}</h2>{words && <p>{words}</p>}<div className="presses"><Press onClick={onNo}>{no}</Press><Press danger={!main} main={main} onClick={onYes}>{yes}</Press></div></div>
   </Panel>
 }
 

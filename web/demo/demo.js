@@ -88,6 +88,7 @@
     const shares = [0.52, 0.27, 0.14, 0.07], sum = names.reduce((s, _, i) => s + shares[i], 0)
     return { since: now - 90 * 864e5, total: row("", 1), service: row("", 0.02), rows: names.map((n, i) => row(n, shares[i] / sum)) }
   }
+  const heard = new Map(), hearing = [{ id: "gigaam-v4", name: "GigaAM v4", about: L("Russian, and English words in it", "Русский и английские слова в нём"), languages: ["ru", "en"], state: "ready", size: 292e6, bytes: 292e6 }]
   const has = { list: false, chats: new Set() }
 
   window.WebSocket = class {
@@ -121,6 +122,12 @@
       if (m.path === "/api/devices") return ok({ computer: L("Made-up computer", "Пример"), devices })
       if (m.path === "/api/settings") { Object.assign(settings, b, { pace: { ...settings.pace, ...b.pace } }); ok(settings); return this.list() }
       if (m.path === "/api/agents") { await wait(600); return ok() }
+      if (m.path === "/api/hearing") return ok({ models: hearing })
+      if (m.path.startsWith("/api/hearing/")) { // a word for every half a second of the sound
+        const had = heard.get(m.path) ?? 0, have = Math.max(had, b.offset + atob(b.audio ?? "").length), words = L("This is an example so the words are made up", "Это пример поэтому слова придуманы заранее").split(" ").slice(0, Math.floor(have / 16000))
+        heard.set(m.path, have)
+        return ok({ text: words.join(" ") + (b.final && words.length ? "." : ""), have, final: b.final })
+      }
       if (m.path.startsWith("/api/tasks/usage")) return ok(usage(new URL(m.path, "http://x").searchParams))
       if (m.method === "PATCH" && id) { const c = chats[id]; c.model = b.model || "opus"; c.effort = b.effort; ok(row(id)); this.whole(id); return this.list() }
       if (m.path === "/api/projects") return ok(Object.values(chats).map(c => ({ name: c.project, chats: 1, git: true })))
