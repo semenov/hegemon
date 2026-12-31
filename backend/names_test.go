@@ -76,10 +76,10 @@ func nameSaid(t *testing.T, answer string, err error) (asked chan string, let fu
 	return asked, let
 }
 
-func newNamed(t *testing.T, text, id string) (Summary, *Chat) {
+func newNamed(t *testing.T, text, id string) (wireRow, *Chat) {
 	t.Helper()
 	status, resp := createChat(mustJSON(map[string]any{"idea": true, "text": text, "client_id": id}))
-	s, ok := resp.(Summary)
+	s, ok := resp.(wireRow)
 	if !ok {
 		t.Fatalf("%d %+v", status, resp)
 	}
@@ -199,7 +199,7 @@ func TestNameSettled(t *testing.T) {
 	_, let := nameSaid(t, "bread", nil)
 	let()
 	status, resp := startNamed(messageIn{Text: "Хочу печь хлеб", ClientID: "n1", settled: true}, "", "")
-	if s, ok := resp.(Summary); !ok || s.Project != "bread" {
+	if s, ok := resp.(wireRow); !ok || s.Project != "bread" {
 		t.Fatalf("%d %+v", status, resp)
 	}
 }

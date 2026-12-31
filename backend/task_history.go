@@ -146,9 +146,9 @@ func taskHistory(q, project, before, after string, open bool) (int, any) {
 		}
 		rows = append(rows, historyRow{TaskRow{Todo: t.short(), Chat: t.chat, Project: t.name}, foundIn(t.Todo, words)})
 	}
-	out := map[string]any{"tasks": rows, "next": next}
+	out := map[string]any{"tasks": wireHistory(rows), "next": next}
 	if open && after == "" {
-		out["open"] = foundOpen(q, project)
+		out["open"] = wireHistory(foundOpen(q, project))
 	}
 	return 200, out
 }

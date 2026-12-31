@@ -106,7 +106,7 @@ struct PlaceHeading: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.stage.color)
+            Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.standing.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("task.place")
             if task.status != .cancelled, !task.waitsForRun, task.hasWords || task.status == .running {

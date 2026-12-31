@@ -130,7 +130,7 @@ func TestPages(t *testing.T) {
 	// The app gets all of it, piece by piece, as if there were no pages.
 	inList(t, d)
 	var snap struct {
-		Items   []*Item
+		Items   []*wireItem
 		Earlier int
 	}
 	d.mu.Lock()
@@ -143,16 +143,25 @@ func TestPages(t *testing.T) {
 		if status != 200 || calls > 20 {
 			t.Fatal(status, resp)
 		}
-		more := m["items"].([]*Item)
+		more := m["items"].([]*wireItem)
 		if len(more) == 0 {
 			t.Fatal("nothing came, and there's more")
 		}
 		got, left = append(slices.Clone(more), got...), m["earlier"].(int)
-		if want := 600 - countMessages(got); left != want {
+		had := 0
+		for _, it := range got {
+			if it.Parent == "" && (it.Kind == "user" || it.Kind == "text") {
+				had++
+			}
+		}
+		if want := 600 - had; left != want {
 			t.Fatalf("%d messages left, not %d", left, want)
 		}
 	}
-	if string(mustJSON(got)) != before {
+	c.mu.Lock()
+	whole := c.whole()
+	c.mu.Unlock()
+	if string(mustJSON(got)) != string(wireJSON(whole)) {
 		t.Fatal("the app has something else")
 	}
 	if _, resp := sendFile("long-1", "i00018", "elsewhere.md"); !strings.Contains(string(mustJSON(resp)), "isn't linked") {
@@ -277,7 +286,7 @@ func TestPagesDamaged(t *testing.T) {
 		t.Fatal("the lost page's place: ", i, len(all))
 	}
 	inList(t, d)
-	if status, resp := earlierItems("long-5", "n-page-2", true); status != 200 || len(resp.(map[string]any)["items"].([]*Item)) != c.pages[0].Count {
+	if status, resp := earlierItems("long-5", "n-page-2", true); status != 200 || len(resp.(map[string]any)["items"].([]*wireItem)) != c.pages[0].Count {
 		t.Fatal("what's before the lost page can't be had", status)
 	}
 	if now, _ := os.ReadFile(path); string(now) != string(bad) {

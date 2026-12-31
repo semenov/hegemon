@@ -108,7 +108,7 @@ func (c *Chat) passOn(r localRequest) (string, error) {
 	} else if status != 200 {
 		return "", fmt.Errorf("couldn't send it (%d)", status)
 	}
-	if s, ok := resp.(Summary); ok {
+	if s, ok := resp.(wireRow); ok {
 		id = s.ID
 	}
 	c.mu.Lock()

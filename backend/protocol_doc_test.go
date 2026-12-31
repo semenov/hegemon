@@ -122,8 +122,8 @@ func TestProtocolDoc(t *testing.T) {
 		of any
 		in string
 	}{
-		{Item{}, "## Item"}, {Event{}, "## A chat: `SUB /chats/<id>` `{\"after\":0,\"changes\":true}`"}, {ChatState{}, "## Chat's state"},
-		{Summary{}, "## Chat"}, {OpenQuestion{}, "## Chat"}, {Todo{}, "## Task"}, {TaskEvent{}, "## Task"}, {Auto{}, "## Queue"},
+		{wireItem{}, "## Item"}, {wireEvent{}, "## A chat: `SUB /chats/<id>` `{\"after\":0,\"changes\":true}`"}, {ChatState{}, "## Chat's state"},
+		{wireRow{}, "## Chat"}, {wireQuestion{}, "## Chat"}, {wireTask{}, "## Task"}, {TaskEvent{}, "## Task"}, {wireAuto{}, "## Queue"},
 		{Entry{}, "## Inbox entry"}, {Comment{}, "## Inbox entry"}, {Author{}, "## Whose words"}, {versionInfo{}, "## The computer, devices, account"},
 	} {
 		named(reflect.TypeOf(x.of).Name(), wireFields(reflect.TypeOf(x.of)), part(x.in))

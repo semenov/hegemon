@@ -502,7 +502,7 @@ func inboxEntry(id string) (int, any) {
 	defer c.mu.Unlock()
 	if e.Item != "" {
 		if it := c.find(e.Item); it != nil {
-			out["item"] = it.forApp()
+			out["item"] = it.forApp().signed().wire("")
 		}
 		out["comments"] = c.itemComments(e.Item)
 	} else if t := c.anyTask(e.Task); t != nil {

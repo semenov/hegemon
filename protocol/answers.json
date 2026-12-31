@@ -1,0 +1,42 @@
+{
+  "about": "Answers to requests, by their id: one with a body, one that went wrong. Show `error` as it is, go by `code` where there is one.",
+  "messages": [
+    {
+      "body": {
+        "api": 16,
+        "app_api": 1,
+        "can": [
+          "repeat",
+          "places",
+          "agent_setup",
+          "task_talk",
+          "cancel",
+          "topics",
+          "speech",
+          "repos",
+          "files",
+          "naming",
+          "task_changes",
+          "usage",
+          "sites",
+          "undo",
+          "worked_out"
+        ],
+        "name": "Workbench",
+        "unread": 1,
+        "waiting": 2,
+        "working": 1
+      },
+      "id": 1,
+      "status": 200
+    },
+    {
+      "body": {
+        "code": "not_found",
+        "error": "No such chat"
+      },
+      "id": 2,
+      "status": 404
+    }
+  ]
+}

@@ -127,11 +127,11 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST chats :id read":
 		return markRead(id)
 	case "GET chats":
-		return 200, summaries()
+		return 200, wireRows(summaries())
 	case "POST chats":
 		return createChat(req.Body)
 	case "GET topics":
-		return 200, findTopics(u.Query().Get("q"))
+		return 200, wireRows(findTopics(u.Query().Get("q")))
 	case "POST topics":
 		return createTopic(req.Body)
 	case "POST chats :id messages":
@@ -435,7 +435,7 @@ func createChat(body json.RawMessage) (int, any) {
 		return 400, errBody("Empty message")
 	}
 	if s, ok := chatMadeBy(in.ClientID); ok {
-		return 200, s
+		return 200, s.wire()
 	}
 	if in.Project == "" { // there's one, whichever device started it
 		if c := chatOf(""); c != nil {
@@ -444,7 +444,7 @@ func createChat(body json.RawMessage) (int, any) {
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			return 200, c.summary()
+			return 200, c.summary().wire()
 		}
 	}
 	if made {
@@ -501,7 +501,7 @@ func startChat(meta ChatMeta, in messageIn, model string, before ...*Item) (int,
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return 200, c.summary()
+	return 200, c.summary().wire()
 }
 
 // makeChat is a new chat with nothing in it yet.
@@ -915,7 +915,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	}
 	c.emitMeta()
 	c.scheduleSave()
-	return 200, c.summary()
+	return 200, c.summary().wire()
 }
 
 // resetChat starts a new Claude session for the chat: Claude forgets the conversation, the

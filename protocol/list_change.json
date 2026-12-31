@@ -1,0 +1,48 @@
+{
+  "about": "What follows list.json: a changed row that went up, two tasks gone, one key of the rest. What isn't there is as it was.",
+  "message": {
+    "chats": {
+      "n": 2,
+      "set": [
+        {
+          "at": 0,
+          "row": {
+            "created": "2026-03-01T09:00:00Z",
+            "engine": "codex",
+            "id": "chat-2",
+            "model": "cx:gpt-6-luna",
+            "preview": "It's dry.",
+            "project": "Shed",
+            "running": false,
+            "status": "idle",
+            "title": "Shed",
+            "updated": "2026-03-01T09:00:00Z"
+          }
+        }
+      ]
+    },
+    "from": 7,
+    "older_topics": 3,
+    "rev": 8,
+    "t": "list+",
+    "tasks": {
+      "gone": [
+        "chat-1/todo-run",
+        "chat-1/todo-fail"
+      ],
+      "n": 3
+    }
+  },
+  "shows": {
+    "chats": [
+      "chat-2",
+      "chat-1"
+    ],
+    "older_topics": 3,
+    "tasks": [
+      "todo-ask",
+      "todo-wait",
+      "todo-new"
+    ]
+  }
+}

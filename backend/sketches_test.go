@@ -164,8 +164,8 @@ func TestNewNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, resp = startNew("one-more", true, messageIn{Text: "what loads the CPU?"}, "", "")
-	s, ok := resp.(Summary)
-	if !ok || s.Idea || s.Project != "one-more" {
+	s, ok := resp.(wireRow)
+	if !ok || s.Project != "one-more" {
 		t.Fatalf("%d %+v", status, resp)
 	}
 	waitFor(t, "the note", func() bool {

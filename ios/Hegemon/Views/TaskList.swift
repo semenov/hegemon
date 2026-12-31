@@ -71,11 +71,7 @@ struct TasksLine: View {
 
     /// Mint while one is being done.
     @ViewBuilder private func icon(_ t: [Todo]) -> some View {
-        if t.contains(where: { $0.starting == true }) {
-            ProgressView().controlSize(.mini).tint(Theme.accent)
-        } else {
-            Image(systemName: "checklist").foregroundStyle(t.contains { $0.status == .needsYou } ? Theme.attention : t.contains { $0.status == .running } ? Theme.accent : Theme.violet)
-        }
+        Image(systemName: "checklist").foregroundStyle(t.contains { $0.status == .needsYou } ? Theme.attention : t.contains { $0.status == .running } ? Theme.accent : Theme.violet)
     }
 
     /// Capsules of their own, over the box's right end.
@@ -125,11 +121,9 @@ struct TaskList: View {
         if column { SidePages.shared.open(TaskOver(chat: chat, task: id, session: session), fresh: true) } else if session { talk = id } else { shown = id }
     }
 
-    private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
-    /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
-        t.status == .new && t.waits == nil && t.behind == nil && (t.auto != nil ? t.go != true && !t.answered : !busy && auto?.now == nil)
+        t.status == .new && t.waits == nil && t.behind == nil && t.go != true && !t.answered
     }
 
     private var autoNote: String {
@@ -234,7 +228,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             autoSwitch.plainRow()
-            if auto?.two != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
+            if auto?.atOnce != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
             if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.spare == nil && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -249,12 +243,12 @@ struct TaskList: View {
                 .plainRow()
             }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
-            let works = Todo.works(chat.todos.filter { $0.stage == .running }, \.self)
+            let works = Todo.works(chat.todos.filter { $0.standing == .running }, \.self)
             if !works.isEmpty {
                 title(tr("In progress", "В работе"), .running, works.count).plainRow()
                 ForEach(works, id: \.[0].id) { w in
                     if w.count == 1 { item(w[0]) } else {
-                        SharedCard(tasks: w, later: w[0].isLater(auto)) { Haptics.tap(); open($0.id) } session: { Haptics.tap(); open(w[0].id, session: true) }
+                        SharedCard(tasks: w, later: w[0].isLater) { Haptics.tap(); open($0.id) } session: { Haptics.tap(); open(w[0].id, session: true) }
                             .openBeside(w.map(\.id), of: chat.id)
                             .plainRow()
                     }
@@ -304,7 +298,7 @@ struct TaskList: View {
 
     /// Those the user can put in another order, each section within itself.
     @ViewBuilder private func queue(_ name: String, _ stage: Todo.Stage) -> some View {
-        let list = chat.todos.filter { $0.stage == stage }
+        let list = chat.todos.filter { $0.standing == stage }
         if !list.isEmpty {
             title(name, stage, list.count).plainRow()
             // One that keeps its place in work isn't in the queue.
@@ -315,7 +309,7 @@ struct TaskList: View {
     }
 
     @ViewBuilder private func section(_ name: String, _ status: Todo.Stage) -> some View {
-        let list = chat.todos.filter { $0.stage == status }
+        let list = chat.todos.filter { $0.standing == status }
         if !list.isEmpty {
             title(name, status, list.count).plainRow()
             ForEach(list) { item($0) }
@@ -323,7 +317,7 @@ struct TaskList: View {
     }
 
     @ViewBuilder private func finished(_ name: String, _ status: Todo.Stage) -> some View {
-        let list = chat.doneTodos.filter { $0.stage == status }
+        let list = chat.doneTodos.filter { $0.standing == status }
         if !list.isEmpty {
             title(name, status, list.count).plainRow()
             ForEach(list) { item($0) }
@@ -371,7 +365,7 @@ struct TaskList: View {
 
     /// A tap opens it. Starting one alone is a swipe, or in its page's menu.
     private func row(_ t: Todo) -> some View {
-        TaskCard(task: t, grip: t.status == .new, later: t.isLater(auto))
+        TaskCard(task: t, grip: t.status == .new, later: t.isLater)
             .openBeside([t.id], of: chat.id)
             .onTapGesture { Haptics.tap(); open(t.id) }
             .accessibilityElement(children: .contain)
@@ -478,7 +472,7 @@ private struct TaskDetails: View {
 
     /// As it is now: gone once it's done.
     private var todo: Todo? { chat.todo(id) }
-    private var locked: Bool { todo?.running == true || todo?.starting == true || apart }
+    private var locked: Bool { todo?.running == true || apart }
     /// Not in the chat's lists and not finished: found by its key while the chat is still loading, or it
     /// left the list for the conversation long ago. Only to read.
     private var apart: Bool { todo?.done == nil && !chat.todos.contains { $0.id == id } }
@@ -560,12 +554,12 @@ private struct TaskDetails: View {
                     Part { if let store = chat.store, let m = t.model {
                         if t.limit == true, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
-                        if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart, t.starting != true { doer(t, m, store) }
+                        if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart { doer(t, m, store) }
                     } }
                     Part { if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) } }
                     Part { if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) } }
                     Part { TaskCommits(task: t) }
-                    Part { CommentsFeed(comments: comments(t), chat: chat, task: t, above: above(t), answering: t.talking != nil ? Author(kind: "agent", engine: t.engine.tag) : nil, open: t.status == .needsYou) }
+                    Part { CommentsFeed(comments: comments(t), chat: chat, task: t, above: above(t), answering: t.talking != nil ? Author(kind: "agent", engine: t.doer.tag) : nil, open: t.status == .needsYou) }
                 }
                 .animation(.snappy, value: Boxed(t))
                 .padding(.horizontal, 22)
@@ -625,7 +619,7 @@ private struct TaskDetails: View {
         }
     }
 
-    private func later(_ t: Todo) -> Bool { t.isLater(chat.meta.auto) }
+    private func later(_ t: Todo) -> Bool { t.isLater }
 
     /// The card's title and quiet line, larger; no colored edge (the user, hgm-r4ft4u): the state's badge has its color.
     private func head(_ t: Todo) -> some View {
@@ -702,7 +696,7 @@ private struct TaskDetails: View {
 
     /// Its agent's limit ran out: another can go on from the same place, with this task alone.
     @ViewBuilder private func limited(_ t: Todo, _ store: AppStore) -> some View {
-        let others = store.taskMoves(from: t.engine)
+        let others = store.taskMoves(from: t.doer)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.spare.map { tr("\($0)% of the \(t.agent) limit is left", "Осталось \($0)% лимита \(t.agent)") } ?? tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
@@ -746,14 +740,14 @@ private struct TaskDetails: View {
         let pick = ModelPick(model, t.effort ?? "")
         let name = store.models.named(pick)
         // Which agent, where the model's name doesn't tell, and whose limit or money.
-        let who = switch t.engine {
+        let who = switch t.doer {
         case .codex: tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT")
         case .openCode where t.isPaid: tr("paid from OpenRouter", "за деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left", ", там \(BalanceCoin.dollars($0.left))") } ?? "")
         case .openCode: tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
         case .antigravity: tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google")
         case .claude: tr("on your Claude plan", "по вашему плану Claude")
         }
-        let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.engine == .claude || t.isPaid ? ", " : ": ")
+        let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.doer == .claude || t.isPaid ? ", " : ": ")
         let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + "."
             + (t.running == true ? tr(" Another would go on from the same place.", " Другой продолжит с того же места.") : "")
         let title = Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
@@ -782,7 +776,7 @@ private struct TaskDetails: View {
                 Text(note)
                     .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                if t.engine == .antigravity {
+                if t.doer == .antigravity {
                     Text(Engine.googleKeeps)
                         .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -795,7 +789,7 @@ private struct TaskDetails: View {
         .buttonStyle(.plain)
         .connects($connecting, chat.store)
         .panel(isPresented: $choosing, width: 580, closes: false) {
-            ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine,
+            ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.doer,
                        ask: { chat.question(for: t, to: $0) }) { p in
                 run { await chat.setTodoModel(id, p.map { $0.model.isEmpty ? "default" : $0.model } ?? "chat", p?.effort ?? "") }
             }
@@ -1002,26 +996,23 @@ private struct TaskDetails: View {
         let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.signin, t.skipped) : nil
         let own = out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result
         let words = l.text.flatMap { $0.isEmpty ? nil : l.kind == "failed" ? ServerText.show($0) : $0 } ?? own ?? ""
-        let asks = l.kind == "asked" ? QuickReplies.question(words) : nil
+        let asks = l.kind == "asked" && t.status == .needsYou ? t.questionWords.flatMap { words.hasSuffix($0) ? $0 : nil } : nil // answered, or another one was asked since: ordinary text
         VStack(alignment: .leading, spacing: 12) {
-            if let p = asks {
-                if !p.rest.isEmpty { MarkdownView(text: p.rest) }
-                if t.status == .needsYou {
-                    QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }
-                        .disabled(sending)
-                        .id("question")
-                        .onGeometryChange(for: QuestionPlace.self) { g in
-                            guard let seen = g.bounds(of: .scrollView) else { return .seen }
-                            return seen.maxY < min(60, g.size.height) ? .below : seen.minY > g.size.height - 30 ? .above : .seen
-                        } action: { question = $0 }
-                        .onDisappear { question = .seen }
-                    if t.thread == nil {
-                        Text(how(t)).font(.ui(13.5)).foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("task.how")
-                    }
-                } else { // answered, or another one was asked since
-                    MarkdownView(text: p.question)
+            if let asks {
+                let rest = words.dropLast(asks.count).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !rest.isEmpty { MarkdownView(text: rest) }
+                QuestionBlock(question: asks, replies: t.replies ?? []) { reply($0) }
+                    .disabled(sending)
+                    .id("question")
+                    .onGeometryChange(for: QuestionPlace.self) { g in
+                        guard let seen = g.bounds(of: .scrollView) else { return .seen }
+                        return seen.maxY < min(60, g.size.height) ? .below : seen.minY > g.size.height - 30 ? .above : .seen
+                    } action: { question = $0 }
+                    .onDisappear { question = .seen }
+                if t.thread == nil {
+                    Text(how(t)).font(.ui(13.5)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("task.how")
                 }
             } else {
                 MarkdownView(text: words)

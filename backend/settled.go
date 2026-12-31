@@ -50,7 +50,7 @@ func (c *Chat) settleQuestion() {
 	theirs := exchanges(c.items)
 	var began, ended int64 // of its turn
 	for it := range c.backward() {
-		if it.Veiled || it.Parent != "" || theirs[it.ID] {
+		if it.Veiled || it.Parent != "" || theirs[it.ID] != "" {
 			continue
 		}
 		if q == nil {

@@ -374,10 +374,8 @@ actor RelayConnection {
     private func seal(_ message: Data) throws -> Data {
         guard let sendKey else { throw RelayError.connectionLost }
         let plain = deflate ? Data([0]) + message : message // requests are small: sent as is
-        var nonce = Data(count: 4)
-        withUnsafeBytes(of: sendN.bigEndian) { nonce.append(contentsOf: $0) }
-        sendN += 1
-        return try ChaChaPoly.seal(plain, using: sendKey, nonce: ChaChaPoly.Nonce(data: nonce)).combined
+        defer { sendN += 1 }
+        return try Self.seal(plain, number: sendN, key: sendKey)
     }
 
     private func open(_ frame: Data) throws -> Data {
@@ -386,15 +384,7 @@ actor RelayConnection {
         guard n >= recvN else { throw RelayError.protocolError("replayed frame") }
         let plain = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: frame), using: recvKey)
         recvN = n + 1
-        guard deflate else { return plain }
-        // Flag byte: 0 = as is, 1 = raw DEFLATE (what the Compression framework calls zlib).
-        guard let flag = plain.first else { throw RelayError.protocolError("empty message") }
-        let rest = plain.dropFirst()
-        switch flag {
-        case 0: return Data(rest)
-        case 1: return try (Data(rest) as NSData).decompressed(using: .zlib) as Data
-        default: throw RelayError.protocolError("unknown message encoding")
-        }
+        return deflate ? try Self.unpack(plain) : plain
     }
 
     // MARK: Handshake
@@ -453,6 +443,44 @@ actor RelayConnection {
         }
     }
 
+    // What both sides work out for themselves: the examples in protocol/crypto.json hold them together (ProtocolTests).
+
+    static func keys(phone: Curve25519.KeyAgreement.PrivateKey, eph: Curve25519.KeyAgreement.PrivateKey, macKey: Data, macEph: Data) throws -> (send: SymmetricKey, receive: SymmetricKey) {
+        let its = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: macKey), itsEph = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: macEph)
+        var ikm = Data()
+        for s in [try phone.sharedSecretFromKeyAgreement(with: its), try eph.sharedSecretFromKeyAgreement(with: itsEph), try eph.sharedSecretFromKeyAgreement(with: its)] {
+            s.withUnsafeBytes { ikm.append(contentsOf: $0) }
+        }
+        let salt = Data(SHA256.hash(data: Data("hangar-v1".utf8) + phone.publicKey.rawRepresentation + eph.publicKey.rawRepresentation + macEph))
+        func key(_ info: String) -> SymmetricKey {
+            HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: salt, info: Data(info.utf8), outputByteCount: 32)
+        }
+        return (key("phone→mac"), key("mac→phone"))
+    }
+
+    /// Who is being tied knows the secret of the link.
+    static func proof(_ secret: Data, phoneKey: Data, ephKey: Data) -> Data {
+        Data(HMAC<SHA256>.authenticationCode(for: Data("hangar-pair-v1".utf8) + phoneKey + ephKey, using: SymmetricKey(data: secret)))
+    }
+
+    /// A message with its number, sealed.
+    static func seal(_ plain: Data, number: UInt64, key: SymmetricKey) throws -> Data {
+        var nonce = Data(count: 4)
+        withUnsafeBytes(of: number.bigEndian) { nonce.append(contentsOf: $0) }
+        return try ChaChaPoly.seal(plain, using: key, nonce: ChaChaPoly.Nonce(data: nonce)).combined
+    }
+
+    /// What's in a message on a connection that agreed to "deflate". Flag byte: 0 = as is, 1 = raw DEFLATE (what the Compression framework calls zlib).
+    static func unpack(_ plain: Data) throws -> Data {
+        guard let flag = plain.first else { throw RelayError.protocolError("empty message") }
+        let rest = Data(plain.dropFirst())
+        switch flag {
+        case 0: return rest
+        case 1: return try (rest as NSData).decompressed(using: .zlib) as Data
+        default: throw RelayError.protocolError("unknown message encoding")
+        }
+    }
+
     /// Opens a WebSocket to the relay and runs the handshake; with `pairing`, it pairs first.
     static func handshake(relay: String, macID: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey,
                           pairing: Pairing?, deadline: TimeInterval = 15,
@@ -467,14 +495,10 @@ actor RelayConnection {
         var hello: [String: Any] = ["t": "hello", "key": phoneKey.base64EncodedString(), "eph": ephKey.base64EncodedString(),
                                     "compress": ["deflate"], "client": AppVersion.client, "app": AppVersion.number, "api": AppVersion.api]
         if let pairing {
-            var mac = HMAC<SHA256>(key: SymmetricKey(data: pairing.secret))
-            mac.update(data: Data("hangar-pair-v1".utf8))
-            mac.update(data: phoneKey)
-            mac.update(data: ephKey)
             hello["t"] = "pair"
             hello["name"] = pairing.name
             hello["kind"] = Device.kind
-            hello["proof"] = Data(mac.finalize()).base64EncodedString()
+            hello["proof"] = proof(pairing.secret, phoneKey: phoneKey, ephKey: ephKey).base64EncodedString()
         }
         do {
             let helloData = try JSONSerialization.data(withJSONObject: hello)
@@ -495,25 +519,8 @@ actor RelayConnection {
             guard obj["t"] as? String == "welcome", let e = (obj["eph"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
                 throw RelayError.protocolError("unexpected reply")
             }
-            let macStatic = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: macKey)
-            let macEph = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: e)
-            var ikm = Data()
-            for s in [try phone.sharedSecretFromKeyAgreement(with: macStatic),
-                      try eph.sharedSecretFromKeyAgreement(with: macEph),
-                      try eph.sharedSecretFromKeyAgreement(with: macStatic)] {
-                s.withUnsafeBytes { ikm.append(contentsOf: $0) }
-            }
-            var h = SHA256()
-            h.update(data: Data("hangar-v1".utf8))
-            h.update(data: phoneKey)
-            h.update(data: ephKey)
-            h.update(data: e)
-            let salt = Data(h.finalize())
-            func key(_ info: String) -> SymmetricKey {
-                HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: salt,
-                                       info: Data(info.utf8), outputByteCount: 32)
-            }
-            return Opened(socket: socket, send: key("phone→mac"), receive: key("mac→phone"),
+            let keys = try keys(phone: phone, eph: eph, macKey: macKey, macEph: e)
+            return Opened(socket: socket, send: keys.send, receive: keys.receive,
                           deflate: obj["compress"] as? String == "deflate", api: obj["api"] as? Int ?? 1, run: obj["run"] as? String)
         } catch {
             let code = socket.closeCode

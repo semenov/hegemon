@@ -21,23 +21,23 @@ func (it *Item) usersOwn() bool {
 	return it.Kind == "user" && it.State != "queued" && !it.Veiled && !appSaid(it.From)
 }
 
-// exchanges is the items of the exchanges, by ID. A turn says itself which question it was about (Item.About), if it was
+// exchanges is the items of the exchanges, by ID, each with its question's, and that itself. A turn says itself which question it was about (Item.About), if it was
 // about nothing else: a message sent meanwhile and taken after it stands in the middle. Older ones go without.
-func exchanges(items []*Item) map[string]bool {
-	var in map[string]bool
+func exchanges(items []*Item) map[string]string {
+	var in map[string]string
 	for i := 0; i < len(items); i++ {
 		if !items[i].asksChat() {
 			continue
 		}
 		if in == nil {
-			in = map[string]bool{}
+			in = map[string]string{}
 		}
 		end := i + 1
 		for end < len(items) && (items[end].Kind != "turn" || items[end].State == "quiet") && items[end].Kind != "fresh" && !items[end].asksChat() {
 			end++
 		}
 		whole := end < len(items) && items[end].About == items[i].ID
-		in[items[i].ID] = true
+		in[items[i].ID] = items[i].ID
 		toUser := false
 		for _, it := range items[i+1 : end] {
 			if it.usersOwn() && !whole {
@@ -50,21 +50,21 @@ func exchanges(items []*Item) map[string]bool {
 					toUser = true
 					continue
 				}
-				in[it.ID] = true
+				in[it.ID] = items[i].ID
 			case "thinking", "tool":
-				in[it.ID] = true
+				in[it.ID] = items[i].ID
 			case "ask":
-				if it.State != "pending" {
-					in[it.ID] = true
+				if it.State != "pending" && it.State != "held" {
+					in[it.ID] = items[i].ID
 				}
 			case "user":
 				if appSaid(it.From) {
-					in[it.ID] = true
+					in[it.ID] = items[i].ID
 				}
 			}
 		}
 		if end < len(items) && items[end].Kind == "turn" && items[end].Error == "" && !toUser {
-			in[items[end].ID] = true
+			in[items[end].ID] = items[i].ID
 		}
 		i = end - 1
 	}
@@ -87,5 +87,5 @@ func (c *Chat) aboutAsk() string {
 
 // notForUser: the turn, which is among the items, was an exchange between agents, with nothing in it for the user. Caller holds c.mu.
 func (c *Chat) notForUser(turn *Item) bool {
-	return turn.About != "" && exchanges(c.items)[turn.ID]
+	return turn.About != "" && exchanges(c.items)[turn.ID] != ""
 }

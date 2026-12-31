@@ -1,0 +1,51 @@
+{
+  "about": "All bytes in hex. Private keys are made up; the public ones follow from them.",
+  "digits": {
+    "computer_id": "0123456789abcdef0123456789abcdef",
+    "computer_share": "d77b769e81293fa7a6780cb786d6a4484a6f7babb69d1c319ac9ed340eb9d3e9",
+    "device_private": "0707070707070707070707070707070707070707070707070707070707070707",
+    "device_proof": "dde3d0650dcae2e760e83a7600fb809cef591454d66b4cd41da25adea5bb0a3a",
+    "device_share": "15559dac440e70761ef10e8e51e3375b5894e1807b54dec2a0fceba68eba97cb",
+    "link_key": "77a7b53b87c462523fbfdf2252bbf06b527eb3a422ac7eb84a0ba04304d1c5e2",
+    "typed": "481 052 937"
+  },
+  "handshake": {
+    "computer_eph": "ce8d3ad1ccb633ec7b70c17814a5c76ecd029685050d344745ba05870e587d59",
+    "computer_key": "a4e09292b651c278b9772c569f5fa9bb13d906b46ab68c9df9dc2b4409f8a209",
+    "device_eph": "ac01b2209e86354fb853237b5de0f4fab13c7fcbf433a61c019369617fecf10b",
+    "device_eph_private": "0404040404040404040404040404040404040404040404040404040404040404",
+    "device_key": "5dfedd3b6bd47f6fa28ee15d969d5bb0ea53774d488bdaf9df1c6e0124b3ef22",
+    "device_private": "0303030303030303030303030303030303030303030303030303030303030303",
+    "pair_proof": "ea8f765836ee01f9126cee79ba8e42a037c7e87adeec4ac42ed4b6cb23457727",
+    "pair_secret": "0505050505050505050505050505050505050505050505050505050505050505"
+  },
+  "messages": [
+    {
+      "from": "device",
+      "number": 0,
+      "plain": "007b226964223a312c226d6574686f64223a22474554222c2270617468223a222f6170692f76657273696f6e227d",
+      "sealed": "0000000000000000000000007bb18835f17881439e7b34386527fd5a2e0c0b71fad3b56f905c0634b52c19d755e6f65672fb32a634dd61aaabed1566ebd6ef54796856ce717611ca60b9",
+      "text": "{\"id\":1,\"method\":\"GET\",\"path\":\"/api/version\"}"
+    },
+    {
+      "from": "computer",
+      "number": 0,
+      "plain": "007b226964223a312c22737461747573223a3230302c22626f6479223a7b226f6b223a747275657d7d",
+      "sealed": "00000000000000000000000028301719a0a3c8c7d3368e7d9cf3ab7a1019146c6c80c58f48f45c6e3da9d401fbf93925159254533e6632ba4b5929b76394b95af479d95dde",
+      "text": "{\"id\":1,\"status\":200,\"body\":{\"ok\":true}}"
+    },
+    {
+      "from": "computer",
+      "number": 1,
+      "plain": "01aa56ca4c51b232d2512a2e492c292d56b2323230d0514aca4fa954b2aa562a49ad2851b252ba30ff62c3851d17365dd87ab14947e1c29e0b3b2e36287c983fb1fbc3fcfebd7a0aa3d2a3d2a3d2a3d2a3d2a3d2a3d238a4956a6b010300",
+      "sealed": "00000000000000000000000103bda0d0bcc6dad2d2b0988931433909a3d9580191e82fdc0784a46919d7a66b3ba35e0e8d2262b21f131ca7e6808ed424603acaf2fc2c31586d24341720352e9c792f64cb6dfbbe7400e29696be0da6a844bd2f124fc0766a437d88679994780575589ee50e1901c4ad215c4745",
+      "text": "{\"id\":2,\"status\":200,\"body\":{\"text\":\"Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. Привет, мир 👋🏽. \"}}"
+    }
+  ],
+  "notification": {
+    "box": "BgYGBgYGBgYGBgYGqaAJVzSRzUhdu5tkq+T1CQ3v6V/jo7YUM24xYjgxV6rIf+acDpO+BE1ELqTKPssAprrUjjgs76VneZ6VGXpqjoA0Gs2edEZIPnDDwaNU4HjMXXjW/QqIrpP7iM4iajxkfnKEbUzNtAKzV1pkb1QofMGIwHKte3E6MmsX1BSNt8A8",
+    "computer_id": "0123456789abcdef0123456789abcdef",
+    "key": "032cc6e9d3857d3a762a811b893873eac3b20e10dd46ca7b7ecd458782c374bb",
+    "text": "{\"body\":\"Готово: сайт открывается\",\"chat\":\"chat-1\",\"entry\":\"q-1\",\"task\":\"\",\"title\":\"Garden\"}"
+  }
+}

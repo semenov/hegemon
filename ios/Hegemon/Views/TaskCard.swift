@@ -67,7 +67,7 @@ struct TaskCard: View {
         if let found { return (nil, MD.plain(found)) }
         if let e = Engine(signedOut: task.signin, task.skipped) { return (nil, e.signedOutWords) }
         if let why = task.skippedWords {
-            return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(QuickReplies.question(why)?.question ?? why))
+            return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(task.questionWords ?? why))
         }
         if task.status == .cancelled { return task.reason.map { (tr("Why", "Почему"), MD.plain($0)) } }
         if let l = task.lost, task.status == .new { return (nil, tr("Continues the cancelled \(l.key)", "Продолжала отменённую \(l.key)")) }
@@ -150,7 +150,7 @@ struct TaskMeta: View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
-            if task.engine != .claude, gone == nil {
+            if task.doer != .claude, gone == nil {
                 ViewThatFits(in: .horizontal) {
                     Text(task.agentAndMoney)
                     if let m = task.money { Text(m).fixedSize() } else { Text(task.agent) }
@@ -225,9 +225,9 @@ struct TaskMeta: View {
     }
 
     private var badge: some View {
-        let color = gone == nil && !task.isUndone ? task.stage.color : Theme.muted
+        let color = gone == nil && !task.isUndone ? task.standing.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.isUndone ? "arrow.uturn.backward" : task.stage.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.isUndone ? "arrow.uturn.backward" : task.standing.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -412,7 +412,7 @@ extension Todo {
     static var aloneName: String { tr("Goes alone", "Идёт одна") }
 
     /// The card's edge.
-    var edge: Color { status == .done || status == .cancelled ? stage.color.opacity(0.4) : stage.color }
+    var edge: Color { status == .done || status == .cancelled ? standing.color.opacity(0.4) : standing.color }
 
     /// Being done, and paused by the app with a little of its agent's limit left: till when, "15:05" or "28 Dec, 15:05".
     var pausedTill: String? {
@@ -430,7 +430,7 @@ extension Todo {
         if waitsForRun, status == .new || status == .running { return Self.longRunning }
         return switch status {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
-        case .running: starting == true ? tr("Starting", "Запускается") : later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
+        case .running: later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: isUndone ? tr("Undone", "Изменения убраны") : tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")
@@ -455,7 +455,7 @@ struct ChatTaskCard: View {
                 chat.rows[was.id] = was
                 chat.tappedTask = was.id
             } label: {
-                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil,
+                TaskCard(task: live ?? was, later: live?.isLater == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil,
                          more: live.map { chat.together($0) - 1 } ?? 0)
             }
             .buttonStyle(.plain)

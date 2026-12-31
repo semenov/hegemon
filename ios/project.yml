@@ -121,6 +121,23 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Hegemon
 
+  # The app's own code without a screen or a server, in seconds (docs/testing.md).
+  HegemonTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HegemonTests
+      # What the server sends, recorded: its tests hold the same files (protocol/README.md).
+      - path: ../protocol
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Hegemon
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.tests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Hegemon:
     build:
@@ -133,3 +150,4 @@ schemes:
       language: en   # the tests find things by their English names; InRussian asks for Russian itself
       targets:
         - HegemonUITests
+        - HegemonTests

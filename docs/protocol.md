@@ -5,6 +5,8 @@ perhaps never, "but Android will have to be made, it seems"). Written from the c
 
 `TestProtocolDoc` (`backend/protocol_doc_test.go`) fails when a path, an event, a field of the main types or a relay's address isn't named here. It can't tell whether what's written is true: change this file with the code.
 
+**Examples**: `protocol/` has what the server really sends, with invented contents, and what an app has to make of it: vectors for all the encryption, a chat with every kind of item, its events, the list and its changes, answers. The server's tests and ours read them; a new app's tests should be the third (`protocol/README.md`).
+
 Words: **computer** is the machine with the server (`hegemon serve`; "mac" in names on the wire, also for Linux), **device** the phone, tablet or desktop app ("phone" on the wire), **relay** the server between them.
 ‖ joins bytes. base64 is the ordinary one with padding, base64url is without padding.
 
@@ -238,8 +240,8 @@ They belong to a project's chat; `:id` is that chat's.
 | `GET /api/chats/:id/parallel` | → `{most, why}`: how many can go at once with this server, and why only one goes at a time |
 | `GET /api/chats/:id/session?todo=&before=` | → `{items, earlier, sessions, active, seq, state}`: the talk of a task that has no `room` |
 | `GET /api/chats/:id/taskchanges?todo=` | files it changed; `GET /api/chats/:id/taskfile?todo=&repo=&branch=&path=&from=&rev=&open=&side=` → one of them as a diff |
-| `GET /api/tasks?project=&status=&key=` | `key=hgm-k7f3xq` → a list of one, with `chat` and `project`: how a task's number becomes a page |
-| `GET /api/tasks/history?q=&project=&before=&after=&open=` | finished ones by pages |
+| `GET /api/tasks?project=&status=&key=` | `key=hgm-k7f3xq` → a list of one, with `chat` and `project`: how a task's number becomes a page. Also `status` and `updated` (unix ms), as it's stored: how it stands says `stage` |
+| `GET /api/tasks/history?q=&project=&before=&after=&open=` | finished ones by pages; searched, also those still open with `open`, and `found`: the words around what was looked for |
 | `GET /api/tasks/days?tz=&q=`, `GET /api/tasks/stats?tz=&days=&week=` | how many a day; how long they take. `tz` is a name, `Europe/Berlin` |
 | `GET /api/tasks/usage?days=&tz=&by=&offset=` | API 14. Token usage grouped by `pool`, `model`, `project`, `task`, `chat` or `purpose`. Each is also an exact filter (`@none` for absent). Days start at 05:00 like stats. 0 takes all. |
 | `GET /api/tasks/feed?after=` | → `{rows, next}`: what happened, the latest first |
@@ -307,7 +309,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `feed` | the latest row of what happened |
 | `agents` | `[{id, state, plan?, metered?, openrouter?, program?}]`: which programs are there and signed in; `program` is what to type for it in a terminal there, `~/.local/bin/claude`, where its name alone may not be found |
 | `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
-| `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
+| `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, engine, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
 | `switched` | what the person has gone over to before, on any device: `{before, paid, google}` (a chat to another agent, a model paid from OpenRouter, Antigravity). The app explains a switch, and warns of the other two, only the first time; absent before Dec 31 |
 | `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
 | `forecast` | the same windows of all subscriptions in one shape, with what will come of them (Limits); absent before Dec 31 |
@@ -351,8 +353,8 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 
 | `kind` | What, with its fields |
 |---|---|
-| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values); `state`: `queued`, `sent`, or `failed` with `error`. `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
-| `text` | the agent's words, Markdown. `state`: `streaming`, `done`. `settled?`: the task in which the question it ends with was answered |
+| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values); `state`: `queued`, `sent`, or `failed` with `error`. `role`, `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
+| `text` | the agent's words, Markdown. `state`: `streaming`, `done`. `settled?`: the task in which the question it ends with was answered. Once it's done and ends with ready answers: `question?`, `replies`, `tail`, How a question is shown |
 | `thinking` | `text?` may be empty; `state` as above, `duration_ms?` |
 | `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |
 | `ask` | the agent waits for a yes or an answer: `request_id`, `tool`, `input`; `state`: `pending`, `held` (it no longer waits, the answer goes to it all the same), then `answered` with `answer`, `allowed`, `denied`, `cancelled` |
@@ -367,7 +369,12 @@ What's known and has nothing to show gets no such line: a `turn` with `state:"qu
 
 **Adding a kind**, on the server: it has to have a `text` that makes sense by itself, as Markdown in the chat's language, since that's all an app from before shows of it. What isn't worth such a line there isn't an item of a new kind, but a field of an old one, or an event.
 
-`parent?` is the `tool_id` of the subagent's tool whose step this is: shown inside that one's card, not in the feed. `thread?` ties words to a question they're a comment on. `review?` and `veiled?` are the server's own.
+`parent?` is the `tool_id` of the subagent's tool whose step this is: shown inside that one's card, not in the feed.
+
+`fold?` is the `id` of the item whose card this one is in: what the chat did and said for another task's question, or on news of the tasks. Not in the feed either, only behind a tap on that card. What's for the person never has it. It can change later: then the item comes again by `put`.
+
+**How a question is shown.** An answer that ends with ready answers has them in `replies`, and `tail`, the end of `text` that isn't shown as text: `text` = what comes before + `tail`. `question?` is the last paragraph before the ready answers, in `tail` too, to be set apart, larger; none, if the text ends with something else than plain prose: then only the buttons stand apart.
+Buttons can be pressed only while the question is in the chat's `questions` (Chat). Else show `text` without the ready answers. While `state` is `streaming` there are none of these fields: the app may look for the list itself, which is lines `- → Answer` at the very end, so that arrows don't flash by, or simply show the text until it's done.
 
 **Tools** ours draws in a way of their own: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write`, `Delete`, `ChangeFiles`, `NotebookEdit`, `Grep`, `Glob`, `WebSearch`, `WebFetch`, `Task` and `Agent` (subagents), `TodoWrite`, `AskUserQuestion`, `ExitPlanMode`, `Network`, `MoreAccess`, `Confirm`.
 The server gives the other agents' tools these names too. The inputs are Claude Code's. Any other name: a card with the name, the JSON and the result.
@@ -376,12 +383,17 @@ The server gives the other agents' tools these names too. The inputs are Claude 
 
 ## Whose words
 
-A `user` item isn't always the user's. In this order:
+A `user` item isn't always the user's: `role` says whose it is.
 
-1. `id` begins with `u-tn-`: news of the tasks, for the agent. A quiet card from `news`: `[{what, key?, title?, project?, how?, text?}]`. But `u-tn-s…` whose `news` are all `said` or `refused` is a program's message (`hegemon send`), as 3.
-2. `from` is "After a restart", "After the switch", "After signing in" or "Before the next task", or "Tasks" with a text of the server's own: the app told the agent to go on. A small line.
-3. `from` is anything else but "From tasks" and "Tasks": another agent's or program's words, a card, not the user's bubble. With `u-ln-…` and `from` beginning "Question from task " it's a task's question, and all up to the turn's end is the answer to it: one card, folded, and only what's for the user stays outside.
-4. Else the user's own.
+| `role` | Whose, and how it's shown |
+|---|---|
+| `user` | the person's own words: their bubble |
+| `question` | another task's question to this chat. One card with all that has its `fold`, the answer too; folded, never opened by itself. `from` is "Question from task hgm-… of <project>". The last item in it is the answer; a `turn` with `about` = this item ends it |
+| `letter` | another agent's words, or a program's (`hegemon send`): a card with `from`, not a bubble |
+| `news` | the app's news of the tasks, for the agent: a quiet card from `news`: `[{what, key?, title?, project?, how?, text?}]`, with the steps that have its `fold` |
+| `nudge` | the app told the agent to go on: a small line, `from` · `text` |
+
+A role the app doesn't know: as `letter`.
 
 `by?` (Author) says who, for the name and the icon: `{kind, name?, engine?, key?}`, `kind` one of `user`, `agent`, `chat`, `topic`, `hq`, `task`, `project`, `program`, `app`, `unknown`.
 
@@ -392,42 +404,39 @@ A `user` item isn't always the user's. In this order:
 
 ## Chat
 
-`meta` of a chat. For an app: `id`, `project` ("" over all projects; `topic/…` a topic; else the project's name), `title`, `created`, `updated`, `model?` ("" the default), `model_id?` (what really answers), `effort?`, `engine?`, `context_tokens?` of `context_window?`,
+`meta` of a chat. For an app: `id`, `project` ("" over all projects; `topic/…` a topic; else the project's name), `title`, `created`, `updated`, `model?` ("" the default), `model_id?` (what really answers), `effort?`, `engine` (which agent, always: `claude`, `codex`, `opencode`, `antigravity`), `context_tokens?` of `context_window?`,
 `session_cost?`, `session_turns?`, `session_since?`, `cost_usd?`, `archived?`, `pinned?`, `auto?` (Queue), `task_rules?`, `topic_of?`, `questions?`, `holds?`, `answered_at?`, `read_at?` (unix ms), `of?` and `task?` (a task's talk: whose), `read_only?`.
 
 `questions?`: `[{id, text, replies, brief?}]`, those the person hasn't answered; `id` is the item that ends with it. `holds:true` says that the server keeps them, so buttons go by this list alone.
-Also there: `n`, `at`, `began`, `ended`, `msg`, `nudged`, `checked`, `doubted`, the server's own.
-
-The server's own, not for an app: `idea`, `effort_said`, `started`, `titled`, `turn_costs`, `resumed_costs`, `session`, `next_compact`, `after_compact`, `handoff`, `left`, `joined`, `prompt_rev`, `moved_from`, `was`, `moving_to`, `told`, `heard`, `thread_rev`, `thread_told`, `thread_heard`,
-`tasks_told`, `news`, `telling`, `telling_id`, `by_itself`, `question_n`, `dropped`, `permits`, `authors`, `cut`, `becomes`, `copy`, `pages`.
 
 **Chat's row** in the list is all that and `status`, `activity?`, `activity_ru?`, `preview?` (the last words), `waiting?` (for an answer), `running`, `unread?`, `background?` (a number here), `todos?`, `need_you?` (of them, those that wait for the person).
 
-**Which agent** a `model` is: `cx:…` Codex, `go:…` and `or:…` OpenCode (by subscription, by money), `ag:…` Antigravity, else Claude.
+**Which agent** it is, a chat, a task and `start` say in `engine`. Where there's a model alone, one of the list to choose from: `cx:…` Codex, `go:…` and `or:…` OpenCode (by subscription, by money), `ag:…` Antigravity, else Claude.
 
 ## Task
 
-`id`, `text` (Markdown), `created`, `auto`, `readonly`, `alone`, `model` always.
+`id`, `text` (Markdown), `created`, `auto`, `readonly`, `alone`, `model`, `engine` (whose model that is, by name), `stage` always.
 
 - **What it is**: `key?` (`hgm-k7f3xq`), `title?`, `pictures?`, `thumb?`, `files?`, `secrets?`, `by?` (who added it: `claude`, `codex`, `opencode`, `antigravity`, `chat`, `script`; none, the user), `effort?`, `chosen?` (the model was named for it), `cost?` in dollars.
-- **How it stands** isn't a field: `done?` with `cancelled?` → cancelled; `done?` → done, with `result?`; `skipped?` → needs the person, its text is the question, or with `failed?` what broke, `signin?` the agent that has to be signed in to first, `replies?` possible answers; `running?` → being done; else to do.
-  Ours shows as "waiting" one to do with `sent?`, `parked?` (and no `go?` nor an answer) or `finished?` (only the merge is left), and a running one that waits for a long command (`long?` with `parked?` or `keeps?`) or for its `merge?:"waits"`, if it isn't done `with?` others.
+- **How it stands**: `stage`, one of `new` (nobody has begun it), `running`, `waiting` (begun, and waits: for a long command, for others' work, for its merge), `needs_you`, `done`, `cancelled`. Lists and counts go by it alone. One the app doesn't know: as `running`, or `done` if there's `done?`.
+  With `needs_you`: `skipped` is all the agent said, or with `failed?` what broke; `question?` the end of it that is the question itself, `replies?` possible answers, `signin?` the agent that has to be signed in to first. `result?` with `done` and `cancelled`, there the reason. When it ended: `done?`.
+  What a waiting one waits for: `parked?`, `finished?` (only the merge is left), `long?`, `merge?`. `running?`: an agent is at it, also in some that wait. `sent?`: an agent had it once.
 - **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for; with `room?` it's room on the computer for something heavy, and `lacks?` `{what: memory | disk | cpu, need?, free}` what there isn't enough of, in bytes, for `cpu` the load in percent), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
 - **Order and ties**: `go?` (Start was pressed), `follows?`, `ready?`, `continues?` `{id, key, name, gone?}`, `waits?`, `with?` (keys of those done in one session), `place?` `{by?, to?, why?}`, `stands?` (why it doesn't start: `place`, `alone`, `one`, `hold`, `folder`, `merging`, `busy`: the computer is overloaded, ten minutes at most), `behind?` `{key, name}`, `lost?`,
   `awaits?`, `next?` `[{kind, project, key?, title?, now?, asks?}]` (other projects' tasks), `answering?`, `relay?`, `left?` (`folder`: a cancelled one's changes stayed).
 - **Its changes undone** (API 16), of a finished one: `undone?` since when they're out of the project; `undoing?` `{at, back?, agent?, why?}`: asked for and not done yet, it waits for its turn; with `agent` the agent is at it; with `why` it didn't go.
 - **What was said**: `answer?`, `enclosed?` `{pictures?, files?, secrets?}` (the person's answer, not passed on yet), `talking?`, `thread?` `[{at, kind, text?, with?, who?}]`, `events?` (Task's event), `work?` `{parts?: [{repo?, branch?, commits: [{hash, subject}], more?}], spent?, session?}`.
 - **What it made outside the project**, on its page only: `made?` `[{kind, id, name?, state?, why?, trouble?, at, ended?}]`. `kind`: `container`, `image`, `volume`, `network`, `simulator`, `vm`, `process`, `elsewhere` (in a cloud, `name` says what and where; the server never removes it).
-  `state`: none, it's there; `gone`; `removed` by the server; `kept` on purpose, with `why`; `used` by somebody since, or `other` (something else has its name now): both stay. `trouble`: why removing it didn't work. `tool`, `host`, `born`, `mark`, `copy` in it are the server's own.
-- The server's own: `queued`, `group`, `changed`, `after`, `brief`, `tries`, `session`, `runs`, `answer_id`, `answer_from`, `asked`, `talk`, `reopened`, `ran`, `talked`, `for`, `agreed`, `answer_by`, `permits`, `need`, `checked`, `holds`, `was`, `no_copy`, `undos`.
+  `state`: none, it's there; `gone`; `removed` by the server; `kept` on purpose, with `why`; `used` by somebody since, or `other` (something else has its name now): both stay. `trouble`: why removing it didn't work.
+- `talk?`: from before Dec 24, a conversation kept for its question.
+- **Outside its chat** (the list, `/api/tasks…`) also `chat` and `project`, whose it is; in the history `found?`, the words around what was searched for; by its key `status` and `updated` (unix ms), as it's stored.
 
 **Task's event**: `at`, `kind`, `text?`, `with?`, `who?`, `place?`, `by?`, `was?` (an edited text before). `kind`: `added`, `edited`, `started`, `step`, `asked`, `failed`, `answered`, `said`, `replied`, `silent`, `merged`, `joined`, `done`, `reopened`, `cancelled`, `restored`,
 `needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `passed`, `agreed`, `chat`, `undone` and `returned` (its changes taken out of the project and put back; `text` is the commit, `who` is `agent` or nobody: the person). An unknown one: its text, if there's any.
 
 ## Queue
 
-`auto` of a chat: `on`, `why?` (it stopped by itself), `jobs` `[{task, …}]` (being done), `at_once`, `serial?` (why only one goes at a time), `few?` `{why: alone|next, task}`, `until?`, `spare?`, `behind?`, `hold?` `{until}` (the server is about to restart).
-For apps from before: `now?`, `two`, `paused?`, `fails?`.
+`auto` of a chat: `on`, `why?` (it stopped by itself), `jobs` `[{task}]` (being done), `at_once`, `serial?` (why only one goes at a time), `few?` `{why: alone|next, task}`, `until?`, `spare?`, `behind?`, `hold?` `{until}` (the server is about to restart).
 
 ## Inbox entry
 
@@ -490,7 +499,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16).
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

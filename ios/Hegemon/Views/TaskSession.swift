@@ -59,7 +59,7 @@ struct TogetherTasks: View {
         let t = (chat.todos + chat.doneTodos).first { $0.key == key }
         return Button { links?.tapped = key } label: {
             HStack(spacing: 10) {
-                Image(systemName: t?.stage.icon ?? "circle").font(.ui(12.5, .semibold)).foregroundStyle(t?.stage.color ?? Theme.faint)
+                Image(systemName: t?.standing.icon ?? "circle").font(.ui(12.5, .semibold)).foregroundStyle(t?.standing.color ?? Theme.faint)
                     .frame(width: 18)
                     .accessibilityLabel(t?.stateName() ?? "") // the title needs the room
                 if let t {
@@ -184,6 +184,14 @@ struct TaskSessionView: View {
     /// From the main list the chat is still on the way: as all projects' list has it meanwhile.
     private var todo: Todo? { chat.todo(id) ?? chat.store?.allTasks.first { $0.todo.id == id }?.todo }
 
+    /// The answer that isn't passed on yet.
+    private func waiting(_ t: Todo) -> Item {
+        var it = Item(id: "waiting", kind: "user", text: t.answer ?? "", state: "queued")
+        it.files = t.enclosed?.files
+        it.secrets = t.enclosed?.secrets.map { (0..<$0).map { "\($0)" } }
+        return it
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -192,8 +200,7 @@ struct TaskSessionView: View {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 60)
                 }
                 if let t = todo, t.answered, t.running != true {
-                    UserBubble(item: Item(id: "waiting", kind: "user", text: t.answer ?? "", state: "queued", files: t.enclosed?.files,
-                                          secrets: t.enclosed?.secrets.map { (0..<$0).map(String.init) }), chat: chat)
+                    UserBubble(item: waiting(t), chat: chat)
                         .padding(.top, 26)
                     if let n = t.enclosed?.pictures, n > 0 {
                         Text(Attached(pictures: n).words ?? "").font(.ui(13)).foregroundStyle(Theme.muted)
@@ -261,7 +268,7 @@ struct TaskSessionView: View {
             if let r = todo?.room {
                 room = r
                 talk = chat.openRoom(r)
-            } else if todo?.starting != true { // about to get its room: below
+            } else {
                 talk = chat.conversation(of: id)
                 await talk?.loadConversation()
             }
@@ -281,8 +288,8 @@ struct TaskSessionView: View {
             Text(todo?.name ?? tr("Task's chat", "Чат задачи")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
             HStack(spacing: 4) {
                 if let t = todo {
-                    Image(systemName: t.stage.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
-                    Text(t.stateName(later: t.isLater(chat.meta.auto))).font(.ui(11, .medium))
+                    Image(systemName: t.standing.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
+                    Text(t.stateName(later: t.isLater)).font(.ui(11, .medium))
                     if chat.together(t) > 1 {
                         Text(tr("+\(chat.together(t) - 1) more", "+ ещё \(chat.together(t) - 1)")).font(.ui(11)).foregroundStyle(Theme.muted)
                             .accessibilityIdentifier("session.more")
@@ -295,7 +302,7 @@ struct TaskSessionView: View {
                     Text(tr("Task's chat", "Чат задачи")).font(.ui(11)).foregroundStyle(Theme.muted)
                 }
             }
-            .foregroundStyle(todo?.stage.color ?? Theme.muted)
+            .foregroundStyle(todo?.standing.color ?? Theme.muted)
         }
         .lineLimit(1)
         .padding(.horizontal, 16)

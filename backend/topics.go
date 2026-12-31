@@ -264,7 +264,7 @@ func createTopic(body json.RawMessage) (int, any) {
 		return 400, errBody("Empty message")
 	}
 	if s, ok := chatMadeBy(in.ClientID); ok {
-		return 200, s
+		return 200, s.wire()
 	}
 	if in.Model == "" { // before anything is made
 		if _, err := startingModel(); err != nil {
@@ -287,7 +287,7 @@ func createTopic(body json.RawMessage) (int, any) {
 	}
 	meta.Project = topicMark + folder
 	status, resp := startChat(meta, in.messageIn, in.Model, first...)
-	if s, ok := resp.(Summary); ok && status == 200 {
+	if s, ok := resp.(wireRow); ok && status == 200 {
 		go nameTopic(s.ID, in.Text)
 	}
 	return status, resp

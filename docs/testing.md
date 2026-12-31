@@ -185,6 +185,8 @@ until `hegemon install` registered the job again. The script now does that itsel
 `~/.claude/...` folders out of the PATH it writes (a Claude session's rm-guard got in on Dec 23; the plist written then still has
 it until the next install).
 
+**The app's code without a screen** (`ios/HegemonTests`, since Dec 31): `xcodebuild test -scheme Hegemon -only-testing:HegemonTests -destination … -derivedDataPath build/sim`, some seconds after the build. `ProtocolTests` reads the examples of what the server sends, `protocol/`, which `TestExample…` holds on the server's side; how they're written anew: `protocol/README.md`.
+
 The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
 `../tools/go.sh test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means macOS never let the new program begin (its `syspolicyd` had restarted in that very second, Dec 26), nothing of ours. Kill it and run again.

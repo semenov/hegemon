@@ -196,7 +196,7 @@ func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
 	model, effort = leveled(model, effort)
 	if model == c.meta.Model && effort == c.meta.Effort {
 		c.emitMeta()
-		return 200, c.summary()
+		return 200, c.summary().wire()
 	}
 	was := c.meta.Model
 	if engineOf(model) != c.meta.Engine {
@@ -214,7 +214,7 @@ func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
 			c.goOn() // if there's something to take up
 			c.autoStep()
 		}()
-		return 200, c.summary()
+		return 200, c.summary().wire()
 	}
 	var cut *Cut
 	if goOn && !c.busy() {
@@ -231,7 +231,7 @@ func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
 		go c.goOn()
 	}
 	go c.autoStep()
-	return 200, c.summary()
+	return 200, c.summary().wire()
 }
 
 // setModel is another model of the same agent, or another level of it, in the same session, for a turn that goes on too. Caller holds c.mu.

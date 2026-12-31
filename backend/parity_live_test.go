@@ -2214,7 +2214,7 @@ var parityProbes = []parityProbe{
 		if status != 200 {
 			panic(fmt.Sprintf("no topic: %d %v", status, resp))
 		}
-		c := getChat(resp.(Summary).ID)
+		c := getChat(resp.(wireRow).ID)
 		x.chats = append(x.chats, c)
 		x.idle(c)
 		first := said(x.since(c, 0))

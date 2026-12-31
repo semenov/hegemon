@@ -4,17 +4,17 @@ import SwiftUI
 // a task: "was this message meant for me?"). A task's question to its project's chat is one card with all that came of it
 // till the turn ended, and never takes the screen: the answer, also while it's written, is behind a tap. What agents of other
 // projects send here (an answer, what came of moved work) is such a card too, instead of a bubble as the user's own.
-// By what's in the items themselves, so chats from before and older servers have it as well (backend/between.go: the same rules).
+// Whose words an item is and which card it's in, the computer says (Item.role, Item.fold; backend/wire.go).
 
 extension Item {
     /// A task's question to this chat.
-    var asksChat: Bool { kind == "user" && id.hasPrefix("u-ln-") && from?.hasPrefix("Question from task ") == true }
-    /// Another agent's words, a program's, or what came of a long command: whatever says whose it is and isn't the user's. Theirs are a task from
-    /// the list, done in the chat until Dec 23 ("From tasks"), and a task's text they changed while it was done ("Tasks").
-    var isLetter: Bool {
-        guard kind == "user", let from else { return false }
-        return !isNews && !isNudge && !["From tasks", "Tasks"].contains(from)
-    }
+    var asksChat: Bool { role == "question" }
+    /// Another agent's words, a program's, or what came of a long command: whatever isn't the user's.
+    var isLetter: Bool { role == "letter" || asksChat }
+    /// The app's own news of the tasks.
+    var isNews: Bool { role == "news" }
+    /// What the app says to an agent by itself, to have it go on: not the user's words, and nothing to read in them.
+    var isNudge: Bool { role == "nudge" }
     /// Who wrote it, for its sheet.
     fileprivate var writer: String {
         let from = from ?? ""
@@ -22,9 +22,6 @@ extension Item {
         if from.hasPrefix("Message from ") || from == "Messages from programs" { return tr("Written by a program, not by you", "Написала программа, а не вы") }
         return tr("Written by another agent, not by you", "Написал другой агент, а не вы")
     }
-    /// The app's own "Go on".
-    var appSaid: Bool { ["After a restart", "After the switch", "After signing in"].contains(from) }
-    fileprivate var asksUser: Bool { kind == "text" && parent == nil && !QuickReplies.split(text ?? "").replies.isEmpty }
 }
 
 /// A task's question to the chat, and what came of it.
@@ -40,8 +37,6 @@ extension Item {
 }
 
 extension ChatModel {
-    /// Never folded, since it's for the user: what comes after a message of theirs in the same turn, a request that waits for
-    /// their tap, a text that ends with quick replies, a turn that failed.
     var exchanges: [Exchange] {
         var out: [Exchange] = []
         var i = 0
@@ -53,25 +48,17 @@ extension ChatModel {
             let turn = end < boxes.count && boxes[end].item.kind == "turn" ? boxes[end] : nil
             // The turn says that it was about this alone: what the user sent meanwhile was taken after it.
             let whole = turn?.item.about == x.question.id
-            var said = false, toUser = false, joined = false
+            var said = false, joined = false
             for b in boxes[(i + 1)..<end] {
                 let it = b.item
-                if it.kind == "user", !["queued", "sending"].contains(it.state), !it.appSaid, !whole { joined = true; break }
-                switch it.kind {
-                case "text":
-                    if it.parent == nil { said = true }
-                    _ = b.count // its words are looked at, as they come
-                    if it.asksUser { toUser = true } else { x.inside.append(b) }
-                case "thinking", "tool": x.inside.append(b)
-                case "ask" where !it.asksNow: x.inside.append(b)
-                case "user" where it.appSaid: x.inside.append(b)
-                default: break
-                }
+                if it.fold == x.question.id { x.inside.append(b) }
+                if it.kind == "user", !["queued", "sending"].contains(it.state), !it.isNudge, !whole { joined = true; break }
+                if it.kind == "text", it.parent == nil { said = true }
             }
             if let turn {
                 x.end = turn
                 let failed = turn.item.error?.isEmpty == false
-                if !failed, !toUser, !joined { x.inside.append(turn) }
+                if turn.item.fold == x.question.id { x.inside.append(turn) }
                 x.state = failed || !said ? .silent : .answered
             } else {
                 x.state = end < boxes.count || !state.busy ? .silent : .answering

@@ -38,7 +38,7 @@ func topicRig(t *testing.T) (sent string) {
 func newTopic(t *testing.T, body map[string]any) *Chat {
 	t.Helper()
 	status, resp := callAPI(rpcRequest{Method: "POST", Path: "/api/topics", Body: mustJSON(body)})
-	s, ok := resp.(Summary)
+	s, ok := resp.(wireRow)
 	if status != 200 || !ok {
 		t.Fatalf("%d %v", status, resp)
 	}

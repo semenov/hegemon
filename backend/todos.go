@@ -19,6 +19,7 @@ import (
 // one folder would overwrite each other's edits. Each is done in a conversation of its own (rooms.go),
 // by itself or started by hand; one that continues another goes on in that one's.
 
+// Todo is what's kept, with what the server works out for the app; that gets a wireTodo (wire.go).
 type Todo struct {
 	ID       string    `json:"id"`
 	Key      string    `json:"key,omitempty"` // hgm-k7f3xq, what it's known by (tasks.go)

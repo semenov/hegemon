@@ -391,7 +391,7 @@ func TestCancelCounts(t *testing.T) {
 		t.Fatalf("%+v", days)
 	}
 	_, h := taskHistory("", "", "", "", false)
-	if rows := h.(map[string]any)["tasks"].([]historyRow); len(rows) != 2 || !rows[0].Cancelled || rows[0].Was != nil || rows[0].Result != "enough" {
+	if rows := h.(map[string]any)["tasks"].([]wireTask); len(rows) != 2 || !rows[0].Cancelled || rows[0].Result != "enough" {
 		t.Fatalf("%+v", rows)
 	}
 	_, f := feed("")

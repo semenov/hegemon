@@ -196,14 +196,14 @@ extension ChatModel {
     func question(for t: Todo, to p: ModelPick?) -> SwitchAsk? {
         guard let store else { return nil }
         let to = p ?? pick, name = { (m: String) in Models.label((m, nil), list: store.models) }
-        let other = Engine(to.model) != t.engine
+        let other = Engine(to.model) != t.doer
         var lines: [SwitchAsk.Line] = []
         if other, t.running == true, t.background?.isEmpty == false {
             lines.append(.init(icon: "stop.circle", text: tr("What this task runs in the background is ended.", "То, что эта задача запустила в фоне, остановится.")))
         }
         if p != nil { lines += SwitchAsk.warnings(from: t.model ?? "", to: to.model, known: store.switched, tasks: false) }
         guard !lines.isEmpty else { return nil }
-        var ask = SwitchAsk(from: .init(agent: t.engine.name, model: name(t.model ?? "")), to: .init(agent: Engine(to.model).name, model: name(to.model), level: store.models.level(to)), lines: lines)
+        var ask = SwitchAsk(from: .init(agent: t.doer.name, model: name(t.model ?? "")), to: .init(agent: Engine(to.model).name, model: name(to.model), level: store.models.level(to)), lines: lines)
         if !other { ask.title = tr("Switch to a paid model?", "Перейти на платную модель?") }
         return ask
     }

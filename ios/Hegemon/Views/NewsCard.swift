@@ -71,18 +71,6 @@ struct NewsLine: Codable, Equatable, Sendable {
     }
 }
 
-extension Item {
-    /// The app's own news of the tasks; a program's message alone is a letter.
-    var isNews: Bool { kind == "user" && id.hasPrefix("u-tn-") && !(id.hasPrefix("u-tn-s") && (news ?? []).allSatisfy { ["said", "refused"].contains($0.what) }) }
-
-    /// What the app says to an agent by itself, to have it go on: not the user's words, and nothing to read in them.
-    var isNudge: Bool {
-        guard kind == "user", let from else { return false }
-        if appSaid || from == "Before the next task" { return true }
-        return from == "Tasks" && !isNews && (ServerText.knows(text ?? "") || (text ?? "").wholeMatch(of: /hgm-\w+ is cancelled\./) != nil)
-    }
-}
-
 /// The news, and what the chat did about them.
 @MainActor struct NewsTurn {
     let news: ItemBox
@@ -99,26 +87,21 @@ extension Item {
 }
 
 extension ChatModel {
-    /// Folded: the thinking and the steps, and the footer if the chat wrote nothing. Not what's for the user: its words, a request that
-    /// waits for a tap, a turn that failed, and all that comes after a message of theirs.
     var newsTurns: [NewsTurn] {
         var out: [NewsTurn] = []
         for i in boxes.indices where boxes[i].item.isNews {
             var x = NewsTurn(news: boxes[i])
             let near = cards(above: i)
             x.lines = (boxes[i].item.news ?? []).filter { $0.key == nil || !near.contains($0.key!) }
-            var said = false, ended = false
+            var ended = false
             for b in boxes[(i + 1)...] {
-                let it = b.item
-                if it.kind == "fresh" || it.kind == "user" && !["queued", "sending"].contains(it.state) { ended = true; break }
-                if it.kind == "turn" {
+                if b.item.kind == "fresh" || b.item.kind == "user" && !["queued", "sending"].contains(b.item.state) { ended = true; break }
+                if b.item.fold == boxes[i].id { x.inside.append(b) }
+                if b.item.kind == "turn" {
                     ended = true
-                    x.over = it.ts
-                    if !said, it.error?.isEmpty != false { x.inside.append(b) }
+                    x.over = b.item.ts
                     break
                 }
-                if it.kind == "thinking" || it.kind == "tool" { x.inside.append(b) }
-                if it.kind == "text", it.parent != nil { x.inside.append(b) } else if ["text", "ask"].contains(it.kind) { said = true }
             }
             x.working = !ended && state.busy
             out.append(x)

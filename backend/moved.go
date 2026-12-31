@@ -169,7 +169,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("This chat has no folder of its own")
 	}
 	if old == in.Name {
-		return 200, c.summary()
+		return 200, c.summary().wire()
 	}
 	if c.busy() {
 		return 409, coded(whyBusy, errBody("It's working: stop it first"))
@@ -188,7 +188,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		c.emitMeta()
 		c.scheduleSave()
 		listChanged()
-		return 200, c.summary()
+		return 200, c.summary().wire()
 	}
 	to := filepath.Join(filepath.Dir(from), in.Name)
 	// The Mac's disk ignores case: tower → Tower is the same folder, renamed in place.
@@ -212,7 +212,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	c.emitMeta()
 	c.scheduleSave()
 	listChanged()
-	return 200, c.summary()
+	return 200, c.summary().wire()
 }
 
 // renamed has what goes by the project's name follow. Caller holds c.mu.

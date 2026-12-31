@@ -2,6 +2,29 @@ import SwiftUI
 
 // The rows of a conversation. Tool cards are in ToolViews.swift, questions and permissions in AskCard.swift.
 
+/// The end of an answer that asks something with ready answers: its question set apart, these under it. The computer says what they are (Item.question);
+/// only while the words still come are they looked for here.
+@MainActor struct Closing {
+    var rest: String
+    var question: String?
+    var replies: [String]
+
+    init?(_ box: ItemBox, streaming: Bool) {
+        guard box.item.parent == nil else { return nil }
+        if streaming {
+            let split = QuickReplies.split(box.visibleText)
+            guard split.found else { return nil }
+            let q = QuickReplies.question(split.text)
+            (rest, question, replies) = (q?.rest ?? split.text, q?.question, split.replies)
+        } else {
+            guard let r = box.item.replies else { return nil }
+            (rest, question, replies) = (box.item.rest, box.item.question, r)
+        }
+    }
+    /// All but the ready answers.
+    var words: String { [rest, question ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n") }
+}
+
 struct ItemRow: View {
     let box: ItemBox
     let chat: ChatModel
@@ -20,30 +43,29 @@ struct ItemRow: View {
         case "text":
             // An answer ending with quick replies: its question set apart, the replies under it,
             // until the next message: then it's ordinary text.
-            let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
+            let end = Closing(box, streaming: streaming)
             let settled = box.item.settled != nil
             let live = chat.meta.holds != true && chat.repliesLive(box)
-            if box.item.parent == nil, split.found, let stand = stand(split, streaming, settled) {
-                let q = QuickReplies.question(split.text)
+            if let end, let stand = stand(streaming, settled) {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let rest = q?.rest ?? (q == nil ? split.text : nil), !rest.isEmpty { prose(rest, streaming: streaming) }
-                    QuestionCard(id: box.id, question: q?.question ?? tr("Your answer?", "Что ответить?"), replies: split.replies, stand: stand, chat: chat)
+                    if !end.rest.isEmpty { prose(end.rest, streaming: streaming) }
+                    QuestionCard(id: box.id, question: end.question ?? tr("Your answer?", "Что ответить?"), replies: end.replies, stand: stand, chat: chat)
                 }
-            } else if box.item.parent == nil, split.found, !chat.isLastWord(box) || chat.meta.holds == true {
-                prose(split.text, streaming: streaming)
-            } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
+            } else if let end, !chat.isLastWord(box) || chat.meta.holds == true {
+                prose(end.words, streaming: streaming)
+            } else if let end, let question = end.question {
                 VStack(alignment: .leading, spacing: 14) {
-                    if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
-                    QuestionBlock(question: q.question, replies: live || settled ? split.replies : [], settled: settled) { [chat] in
+                    if !end.rest.isEmpty { prose(end.rest, streaming: streaming) }
+                    QuestionBlock(question: question, replies: live || settled ? end.replies : [], settled: settled) { [chat] in
                         chat.send($0, images: [])
                     }
                 }
-            } else if box.item.parent == nil, split.found, live || settled && chat.isLastWord(box), !split.replies.isEmpty {
+            } else if let end {
                 // Replies after an answer that doesn't end with its question: the buttons alone.
                 VStack(alignment: .leading, spacing: 14) {
-                    prose(split.text, streaming: streaming)
-                    if live || settled { QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
+                    prose(end.rest, streaming: streaming)
+                    if live || settled, !end.replies.isEmpty { QuickReplies(replies: end.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
                 }
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
@@ -73,7 +95,7 @@ struct ItemRow: View {
     }
 
     /// How a question that the computer keeps stands; nil: it's past, and is ordinary text, or the computer keeps none.
-    private func stand(_ split: (text: String, replies: [String], found: Bool), _ streaming: Bool, _ settled: Bool) -> QuestionCard.Stand? {
+    private func stand(_ streaming: Bool, _ settled: Bool) -> QuestionCard.Stand? {
         guard chat.meta.holds == true, !aside, chat.task == nil else { return nil }
         let last = chat.isLastWord(box)
         if settled { return last ? .settled : nil }

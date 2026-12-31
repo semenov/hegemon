@@ -1,0 +1,609 @@
+{
+  "about": "A chat whole, the first message after SUB /chats/<id>, and what an app shows of it.",
+  "message": {
+    "chat": "chat-1",
+    "done_todos": [
+      {
+        "alone": false,
+        "auto": true,
+        "created": 1772355600000,
+        "done": 1772355660000,
+        "engine": "opencode",
+        "id": "todo-done",
+        "key": "hgm-bbbbbb",
+        "model": "or:deepseek",
+        "readonly": false,
+        "result": "All **five** are wet.",
+        "stage": "done",
+        "text": "Water the beds, with all that belongs to it",
+        "title": "Water the beds"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "cancelled": true,
+        "created": 1772355600000,
+        "done": 1772355720000,
+        "engine": "claude",
+        "id": "todo-off",
+        "key": "hgm-hhhhhh",
+        "model": "haiku",
+        "readonly": false,
+        "result": "No room for it.",
+        "stage": "cancelled",
+        "text": "Dig a pond, with all that belongs to it",
+        "title": "Dig a pond"
+      }
+    ],
+    "earlier": 12,
+    "items": [
+      {
+        "files": [
+          {
+            "name": "plan.txt",
+            "size": 1200
+          }
+        ],
+        "id": "u-1",
+        "images": [
+          "/9j/4AAQ"
+        ],
+        "kind": "user",
+        "role": "user",
+        "state": "sent",
+        "text": "Почини калитку, вот фото",
+        "ts": "2026-03-01T09:01:00Z"
+      },
+      {
+        "duration_ms": 1200,
+        "id": "h-1",
+        "kind": "thinking",
+        "state": "done",
+        "text": "The hinge first.",
+        "ts": "2026-03-01T09:02:00Z"
+      },
+      {
+        "id": "c-1",
+        "input": {
+          "command": "ls garden",
+          "description": "Look at the garden"
+        },
+        "kind": "tool",
+        "result": "gate.txt",
+        "state": "done",
+        "tool": "Bash",
+        "tool_id": "tool-1",
+        "ts": "2026-03-01T09:03:00Z"
+      },
+      {
+        "bg": {
+          "status": "running",
+          "task": "bg-1",
+          "type": "agent"
+        },
+        "id": "c-2",
+        "input": {
+          "description": "Look for hinges",
+          "prompt": "Find one"
+        },
+        "kind": "tool",
+        "state": "running",
+        "tool": "Task",
+        "tool_id": "tool-2",
+        "ts": "2026-03-01T09:04:00Z"
+      },
+      {
+        "id": "c-3",
+        "input": {
+          "file_path": "hinges.txt"
+        },
+        "kind": "tool",
+        "parent": "tool-2",
+        "result": "one",
+        "state": "done",
+        "tool": "Read",
+        "tool_id": "tool-3",
+        "ts": "2026-03-01T09:05:00Z"
+      },
+      {
+        "id": "t-1",
+        "kind": "text",
+        "question": "Покрасить её сегодня?",
+        "replies": [
+          "Да, сегодня",
+          "Нет, потом"
+        ],
+        "state": "done",
+        "tail": "Покрасить её сегодня?\n\n- → Да, сегодня\n- → Нет, потом",
+        "text": "## Калитка\n\nОна **закрывается**.\n\nПокрасить её сегодня?\n\n- → Да, сегодня\n- → Нет, потом",
+        "ts": "2026-03-01T09:06:00Z"
+      },
+      {
+        "cost_usd": 0.12,
+        "duration_ms": 65000,
+        "id": "end-1",
+        "kind": "turn",
+        "ts": "2026-03-01T09:07:00Z"
+      },
+      {
+        "cost_usd": 0.12,
+        "id": "f-1",
+        "kind": "fresh",
+        "session": "session-2",
+        "ts": "2026-03-01T09:08:00Z",
+        "turns": 1
+      },
+      {
+        "by": {
+          "key": "hgm-aaaaaa",
+          "kind": "task",
+          "name": "Shed"
+        },
+        "from": "Question from task hgm-aaaaaa of Shed",
+        "id": "u-ln-1",
+        "kind": "user",
+        "role": "question",
+        "state": "sent",
+        "text": "Is the ladder free?",
+        "ts": "2026-03-01T09:09:00Z"
+      },
+      {
+        "fold": "u-ln-1",
+        "id": "c-4",
+        "input": {
+          "command": "cat ladder.txt"
+        },
+        "kind": "tool",
+        "result": "free",
+        "state": "done",
+        "tool": "Bash",
+        "tool_id": "tool-4",
+        "ts": "2026-03-01T09:10:00Z"
+      },
+      {
+        "fold": "u-ln-1",
+        "id": "t-2",
+        "kind": "text",
+        "state": "done",
+        "text": "It is.",
+        "ts": "2026-03-01T09:11:00Z"
+      },
+      {
+        "about": "u-ln-1",
+        "duration_ms": 3000,
+        "fold": "u-ln-1",
+        "id": "end-2",
+        "kind": "turn",
+        "ts": "2026-03-01T09:12:00Z"
+      },
+      {
+        "from": "News of the tasks",
+        "id": "u-tn-1",
+        "kind": "user",
+        "news": [
+          {
+            "key": "hgm-bbbbbb",
+            "title": "Water the beds",
+            "what": "done"
+          }
+        ],
+        "role": "news",
+        "state": "sent",
+        "text": "The task is done.",
+        "ts": "2026-03-01T09:13:00Z"
+      },
+      {
+        "fold": "u-tn-1",
+        "id": "c-5",
+        "input": {
+          "command": "date"
+        },
+        "kind": "tool",
+        "result": "Sunday",
+        "state": "done",
+        "tool": "Bash",
+        "tool_id": "tool-5",
+        "ts": "2026-03-01T09:14:00Z"
+      },
+      {
+        "duration_ms": 2000,
+        "fold": "u-tn-1",
+        "id": "end-3",
+        "kind": "turn",
+        "ts": "2026-03-01T09:15:00Z"
+      },
+      {
+        "by": {
+          "kind": "project",
+          "name": "Shed"
+        },
+        "from": "Moved from Shed",
+        "id": "u-2",
+        "kind": "user",
+        "role": "letter",
+        "state": "sent",
+        "text": "Oil the hinge.",
+        "ts": "2026-03-01T09:16:00Z"
+      },
+      {
+        "id": "k-1",
+        "kind": "task",
+        "todo": {
+          "alone": false,
+          "auto": true,
+          "created": 1772355000000,
+          "engine": "claude",
+          "id": "todo-new",
+          "key": "hgm-cccccc",
+          "model": "haiku",
+          "readonly": false,
+          "stage": "new",
+          "text": "Oil the hinge"
+        },
+        "ts": "2026-03-01T09:17:00Z"
+      },
+      {
+        "id": "n-1",
+        "kind": "notice",
+        "state": "important",
+        "text": "The computer has little room on its disk.",
+        "ts": "2026-03-01T09:18:00Z"
+      },
+      {
+        "auto": true,
+        "id": "x-1",
+        "kind": "compact",
+        "summary": "The gate closes.",
+        "ts": "2026-03-01T09:19:00Z"
+      },
+      {
+        "error": "You've hit your limit",
+        "id": "end-4",
+        "kind": "turn",
+        "limit": true,
+        "ts": "2026-03-01T09:20:00Z",
+        "until": 1772370000
+      },
+      {
+        "from": "After a restart",
+        "id": "u-3",
+        "kind": "user",
+        "role": "nudge",
+        "state": "sent",
+        "text": "Go on.",
+        "ts": "2026-03-01T09:21:00Z"
+      },
+      {
+        "answer": "Green",
+        "id": "a-1",
+        "input": {
+          "questions": [
+            {
+              "header": "Paint",
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "As the fence",
+                  "label": "Green"
+                },
+                {
+                  "label": "White"
+                }
+              ],
+              "question": "Which paint?"
+            }
+          ]
+        },
+        "kind": "ask",
+        "request_id": "request-1",
+        "state": "answered",
+        "tool": "AskUserQuestion",
+        "tool_id": "tool-6",
+        "ts": "2026-03-01T09:22:00Z"
+      },
+      {
+        "id": "a-2",
+        "input": {
+          "command": "rm old-paint.txt",
+          "description": "Throw the old paint away"
+        },
+        "kind": "ask",
+        "request_id": "request-2",
+        "state": "pending",
+        "tool": "Bash",
+        "tool_id": "tool-7",
+        "ts": "2026-03-01T09:23:00Z"
+      },
+      {
+        "id": "z-1",
+        "kind": "hologram",
+        "state": "done",
+        "text": "Of a **kind** no app knows.",
+        "ts": "2026-03-01T09:24:00Z"
+      },
+      {
+        "id": "u-4",
+        "kind": "user",
+        "role": "user",
+        "state": "queued",
+        "text": "And the lock?",
+        "ts": "2026-03-01T09:25:00Z"
+      }
+    ],
+    "meta": {
+      "auto": {
+        "at_once": 2,
+        "jobs": [
+          {
+            "task": "todo-run"
+          }
+        ],
+        "on": true
+      },
+      "context_tokens": 42000,
+      "context_window": 200000,
+      "created": "2026-03-01T09:00:00Z",
+      "engine": "claude",
+      "holds": true,
+      "id": "chat-1",
+      "model": "haiku",
+      "model_id": "claude-haiku-5-5",
+      "project": "Garden",
+      "session_cost": 0.12,
+      "session_since": 1772355600,
+      "session_turns": 1,
+      "title": "Garden",
+      "updated": "2026-03-01T10:00:00Z"
+    },
+    "seq": 1000,
+    "state": {
+      "activity": "Waiting for you",
+      "activity_ru": "Ждёт вас",
+      "background": [
+        {
+          "description": "Look for hinges",
+          "task": "bg-1",
+          "type": "agent"
+        }
+      ],
+      "running": false,
+      "since": "2026-03-01T09:20:00Z",
+      "status": "waiting",
+      "turn_start": "2026-03-01T09:20:00Z"
+    },
+    "t": "snap",
+    "todos": [
+      {
+        "alone": false,
+        "auto": true,
+        "chosen": true,
+        "created": 1772355600000,
+        "engine": "claude",
+        "events": [
+          {
+            "at": 1772355600000,
+            "kind": "step",
+            "text": "The first coat is on"
+          }
+        ],
+        "id": "todo-run",
+        "key": "hgm-dddddd",
+        "model": "haiku",
+        "readonly": false,
+        "room": "room-1",
+        "running": true,
+        "stage": "running",
+        "steps": [
+          {
+            "at": 1772355600000,
+            "text": "The first coat is on"
+          }
+        ],
+        "text": "Paint the gate, with all that belongs to it",
+        "title": "Paint the gate",
+        "work": {
+          "session": true
+        }
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chosen": true,
+        "created": 1772355600000,
+        "engine": "codex",
+        "id": "todo-ask",
+        "key": "hgm-eeeeee",
+        "model": "cx:gpt-6-luna",
+        "question": "Take the brass one?",
+        "readonly": false,
+        "replies": [
+          "Yes, brass",
+          "No, steel"
+        ],
+        "sent": true,
+        "skipped": "There are two in the shop.\n\nTake the brass one?",
+        "stage": "needs_you",
+        "text": "Buy a lock, with all that belongs to it",
+        "title": "Buy a lock"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chosen": true,
+        "created": 1772355600000,
+        "engine": "claude",
+        "failed": true,
+        "id": "todo-fail",
+        "key": "hgm-ffffff",
+        "model": "haiku",
+        "readonly": false,
+        "sent": true,
+        "skipped": "The shop didn't answer.",
+        "stage": "needs_you",
+        "text": "Order sand, with all that belongs to it",
+        "title": "Order sand"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chosen": true,
+        "created": 1772355600000,
+        "engine": "claude",
+        "id": "todo-wait",
+        "key": "hgm-gggggg",
+        "model": "haiku",
+        "readonly": false,
+        "sent": true,
+        "stage": "waiting",
+        "text": "Hang the gate, with all that belongs to it",
+        "title": "Hang the gate"
+      },
+      {
+        "alone": false,
+        "auto": false,
+        "chosen": true,
+        "created": 1772355600000,
+        "engine": "claude",
+        "id": "todo-new",
+        "key": "hgm-cccccc",
+        "model": "haiku",
+        "readonly": true,
+        "stage": "new",
+        "text": "Oil the hinge, with all that belongs to it",
+        "title": "Oil the hinge"
+      }
+    ]
+  },
+  "shows": {
+    "asks": {
+      "t-1": {
+        "question": "Покрасить её сегодня?",
+        "replies": [
+          "Да, сегодня",
+          "Нет, потом"
+        ],
+        "rest": "## Калитка\n\nОна **закрывается**."
+      }
+    },
+    "cards": {
+      "u-ln-1": [
+        "c-4",
+        "t-2",
+        "end-2"
+      ],
+      "u-tn-1": [
+        "c-5",
+        "end-3"
+      ]
+    },
+    "rows": [
+      {
+        "as": "user",
+        "id": "u-1"
+      },
+      {
+        "as": "thinking",
+        "id": "h-1"
+      },
+      {
+        "as": "tool",
+        "id": "c-1"
+      },
+      {
+        "as": "tool",
+        "id": "c-2"
+      },
+      {
+        "as": "text",
+        "id": "t-1"
+      },
+      {
+        "as": "turn",
+        "id": "end-1"
+      },
+      {
+        "as": "fresh",
+        "id": "f-1"
+      },
+      {
+        "as": "question",
+        "id": "u-ln-1"
+      },
+      {
+        "as": "news",
+        "id": "u-tn-1"
+      },
+      {
+        "as": "letter",
+        "id": "u-2"
+      },
+      {
+        "as": "task",
+        "id": "k-1"
+      },
+      {
+        "as": "notice",
+        "id": "n-1"
+      },
+      {
+        "as": "compact",
+        "id": "x-1"
+      },
+      {
+        "as": "turn",
+        "id": "end-4"
+      },
+      {
+        "as": "nudge",
+        "id": "u-3"
+      },
+      {
+        "as": "ask",
+        "id": "a-1"
+      },
+      {
+        "as": "ask",
+        "id": "a-2"
+      },
+      {
+        "as": "hologram",
+        "id": "z-1"
+      },
+      {
+        "as": "user",
+        "id": "u-4"
+      }
+    ],
+    "tasks": {
+      "todo-ask": {
+        "engine": "codex",
+        "question": "Take the brass one?",
+        "stage": "needs_you"
+      },
+      "todo-done": {
+        "engine": "opencode",
+        "stage": "done"
+      },
+      "todo-fail": {
+        "engine": "claude",
+        "stage": "needs_you"
+      },
+      "todo-new": {
+        "engine": "claude",
+        "stage": "new"
+      },
+      "todo-off": {
+        "engine": "claude",
+        "stage": "cancelled"
+      },
+      "todo-run": {
+        "engine": "claude",
+        "stage": "running"
+      },
+      "todo-wait": {
+        "engine": "claude",
+        "stage": "waiting"
+      }
+    }
+  }
+}

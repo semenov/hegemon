@@ -374,6 +374,9 @@ func findTask(key string) []foundTask {
 			if !c.isRoom() && c.folderKey() == t.Project {
 				f.Chat = c.meta.ID
 				f.Todo = c.withDoer(whole).forApp()
+				if i := c.todoAt(t.ID); i >= 0 { // with what it's at and waits for
+					f.Todo = c.todoList()[i]
+				}
 			}
 			c.mu.Unlock()
 		}
@@ -382,18 +385,23 @@ func findTask(key string) []foundTask {
 	return out
 }
 
-// listTasks: GET /api/tasks?project=&status=&key=: tasks from the store, all of each's history; with a
+// listTasks: GET /api/tasks?project=&status=&key=: tasks from the store; with a
 // key alone, that task as the app shows it.
 func listTasks(project, status, key string) (int, any) {
 	if key != "" && project == "" && status == "" {
-		return 200, findTask(key)
+		out := []wireTask{}
+		for _, f := range findTask(key) {
+			out = append(out, f.wire(f.Chat))
+		}
+		return 200, out
 	}
-	out := []storedTask{}
+	out := []wireTask{}
 	for _, t := range storedTasks() {
 		if project != "" && t.Project != project || status != "" && t.Status != status || key != "" && !strings.EqualFold(t.Key, key) {
 			continue
 		}
-		out = append(out, t)
+		t.Todo = t.forApp()
+		out = append(out, t.wire(""))
 	}
 	return 200, out
 }

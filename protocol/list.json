@@ -1,0 +1,224 @@
+{
+  "about": "The list whole, the first message after SUB /chats. The rest of its keys (limits, agents…) may be there or not.",
+  "message": {
+    "chats": [
+      {
+        "activity": "Waiting for you",
+        "activity_ru": "Ждёт вас",
+        "auto": {
+          "at_once": 2,
+          "jobs": [
+            {
+              "task": "todo-run"
+            }
+          ],
+          "on": true
+        },
+        "background": 1,
+        "context_tokens": 42000,
+        "context_window": 200000,
+        "created": "2026-03-01T09:00:00Z",
+        "engine": "claude",
+        "id": "chat-1",
+        "model": "haiku",
+        "model_id": "claude-haiku-5-5",
+        "need_you": 2,
+        "preview": "Покрасить её сегодня?",
+        "project": "Garden",
+        "running": false,
+        "session_cost": 0.12,
+        "session_since": 1772355600,
+        "session_turns": 1,
+        "status": "waiting",
+        "title": "Garden",
+        "todos": 5,
+        "updated": "2026-03-01T10:00:00Z",
+        "waiting": true
+      },
+      {
+        "created": "2026-03-01T09:00:00Z",
+        "engine": "codex",
+        "id": "chat-2",
+        "model": "cx:gpt-6-luna",
+        "preview": "It's dry.",
+        "project": "Shed",
+        "running": false,
+        "status": "idle",
+        "title": "Shed",
+        "unread": true,
+        "updated": "2026-03-01T09:00:00Z"
+      }
+    ],
+    "dictation": false,
+    "inbox": {
+      "history": 0,
+      "open": [
+        {
+          "at": 1772355600000,
+          "brief": {
+            "happened": "There are two locks in the shop.",
+            "kind": "decide",
+            "need": "Choose one",
+            "then": "I buy it"
+          },
+          "by": {
+            "engine": "codex",
+            "kind": "agent"
+          },
+          "chat": "chat-1",
+          "id": "q-1",
+          "key": "hgm-eeeeee",
+          "kind": "task",
+          "need": "decide",
+          "project": "Garden",
+          "question": "Take the brass one?",
+          "replies": [
+            "Yes, brass",
+            "No, steel"
+          ],
+          "task": "todo-ask",
+          "title": "Buy a lock"
+        }
+      ]
+    },
+    "models": "m1",
+    "older_topics": 0,
+    "projects": "p1",
+    "rev": 7,
+    "settings": {
+      "model": "haiku",
+      "push_done": true
+    },
+    "start": {
+      "engine": "claude",
+      "model": "haiku"
+    },
+    "system": "mac",
+    "t": "list",
+    "tasks": [
+      {
+        "alone": false,
+        "auto": true,
+        "chat": "chat-1",
+        "created": 1772355600000,
+        "engine": "claude",
+        "id": "todo-run",
+        "key": "hgm-dddddd",
+        "model": "haiku",
+        "project": "Garden",
+        "readonly": false,
+        "room": "room-1",
+        "running": true,
+        "stage": "running",
+        "steps": [
+          {
+            "at": 1772355600000,
+            "text": "The first coat is on"
+          }
+        ],
+        "text": "Paint the gate, with all that belongs to it",
+        "title": "Paint the gate"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chat": "chat-1",
+        "created": 1772355600000,
+        "engine": "codex",
+        "id": "todo-ask",
+        "key": "hgm-eeeeee",
+        "model": "cx:gpt-6-luna",
+        "project": "Garden",
+        "question": "Take the brass one?",
+        "readonly": false,
+        "replies": [
+          "Yes, brass",
+          "No, steel"
+        ],
+        "sent": true,
+        "skipped": "There are two in the shop.\n\nTake the brass one?",
+        "stage": "needs_you",
+        "text": "Buy a lock, with all that belongs to it",
+        "title": "Buy a lock"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chat": "chat-1",
+        "created": 1772355600000,
+        "engine": "claude",
+        "failed": true,
+        "id": "todo-fail",
+        "key": "hgm-ffffff",
+        "model": "haiku",
+        "project": "Garden",
+        "readonly": false,
+        "sent": true,
+        "skipped": "The shop didn't answer.",
+        "stage": "needs_you",
+        "text": "Order sand, with all that belongs to it",
+        "title": "Order sand"
+      },
+      {
+        "alone": false,
+        "auto": true,
+        "chat": "chat-1",
+        "created": 1772355600000,
+        "engine": "claude",
+        "id": "todo-wait",
+        "key": "hgm-gggggg",
+        "model": "haiku",
+        "project": "Garden",
+        "readonly": false,
+        "sent": true,
+        "stage": "waiting",
+        "text": "Hang the gate, with all that belongs to it",
+        "title": "Hang the gate"
+      },
+      {
+        "alone": false,
+        "auto": false,
+        "chat": "chat-1",
+        "created": 1772355600000,
+        "engine": "claude",
+        "id": "todo-new",
+        "key": "hgm-cccccc",
+        "model": "haiku",
+        "project": "Garden",
+        "readonly": true,
+        "stage": "new",
+        "text": "Oil the hinge, with all that belongs to it",
+        "title": "Oil the hinge"
+      }
+    ],
+    "topics": [
+      {
+        "created": "2026-03-01T09:00:00Z",
+        "engine": "claude",
+        "id": "chat-3",
+        "project": "topic/moss",
+        "running": false,
+        "status": "idle",
+        "title": "Moss",
+        "topic_of": "Garden",
+        "updated": "2026-03-01T09:00:00Z"
+      }
+    ]
+  },
+  "shows": {
+    "chats": [
+      "chat-1",
+      "chat-2"
+    ],
+    "inbox": [
+      "q-1"
+    ],
+    "tasks": [
+      "todo-run",
+      "todo-ask",
+      "todo-fail",
+      "todo-wait",
+      "todo-new"
+    ]
+  }
+}

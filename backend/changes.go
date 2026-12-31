@@ -37,7 +37,9 @@ func rowsOf[T any](list []T, id func(T) string) []row {
 	return out
 }
 
-func todoRows(list []Todo) []row { return rowsOf(list, func(t Todo) string { return t.ID }) }
+func todoRows(list []Todo) []row {
+	return rowsOf(wireTodos(list), func(t wireTodo) string { return t.ID })
+}
 
 // changedRows is what makes `was` into `now`; nil if they are the same.
 func changedRows(was, now []row) *rowsChange {
@@ -96,15 +98,19 @@ var listRev atomic.Int64
 
 func listNow() *listState {
 	shown, older := topicList()
+	tasks := []wireTask{}
+	for _, t := range allTasks() {
+		tasks = append(tasks, t.wire())
+	}
 	l := &listState{
-		chats:  rowsOf(summaries(), func(s Summary) string { return s.ID }),
-		tasks:  rowsOf(allTasks(), func(t TaskRow) string { return t.Chat + "/" + t.ID }),
-		topics: rowsOf(shown, func(s Summary) string { return s.ID }),
+		chats:  rowsOf(wireRows(summaries()), func(s wireRow) string { return s.ID }),
+		tasks:  rowsOf(tasks, func(t wireTask) string { return t.Chat + "/" + t.ID }),
+		topics: rowsOf(wireRows(shown), func(s wireRow) string { return s.ID }),
 		rest:   map[string]string{},
 	}
 	for k, v := range map[string]any{"limits": currentLimits(), "forecast": meter.views(), "balance": currentBalance(), "codex": currentCodexLimits(),
 		"go": currentGo(), "antigravity": currentAntigravityLimits(), "agents": currentAgents(), "models": modelsRev(),
-		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "switched": switched(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older, "inbox": inboxRows()} {
+		"settings": settings(), "system": computerKind, "start": startNow().wire(), "moves": moves(), "switched": switched(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older, "inbox": inboxRows()} {
 		l.rest[k] = string(mustJSON(v))
 	}
 	return l

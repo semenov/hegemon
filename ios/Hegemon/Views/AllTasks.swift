@@ -27,7 +27,7 @@ struct AllTasksView: View {
         over = TaskOver(store, chat: chat, task: task)
     }
 
-    private func of(_ s: Todo.Stage) -> [TaskRow] { store.allTasks.filter { $0.todo.stage == s } }
+    private func of(_ s: Todo.Stage) -> [TaskRow] { store.allTasks.filter { $0.todo.standing == s } }
 
     /// The open ones by project, each in its own order.
     private var projects: [(chat: String, name: String, tasks: [TaskRow])] {
@@ -214,7 +214,7 @@ struct AllTasksView: View {
     }
 
     private func shared(_ w: [TaskRow]) -> some View {
-        SharedCard(tasks: w.map(\.todo), project: store.among(w[0].project), later: w[0].todo.isLater()) { open(w[0].chat, $0.id) } session: {
+        SharedCard(tasks: w.map(\.todo), project: store.among(w[0].project), later: w[0].todo.isLater) { open(w[0].chat, $0.id) } session: {
             Haptics.tap()
             typing = false
             over = TaskOver(store, chat: w[0].chat, task: w[0].todo.id, session: true)
@@ -223,7 +223,7 @@ struct AllTasksView: View {
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
-        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? store.among(r.project) : nil, later: r.todo.isLater()).openBeside([r.todo.id], of: r.chat) }
+        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? store.among(r.project) : nil, later: r.todo.isLater).openBeside([r.todo.id], of: r.chat) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("all.task")
     }
@@ -300,7 +300,7 @@ private struct TasksFound: View {
     }
 
     @ViewBuilder private func section(_ name: String, _ s: Todo.Stage, _ all: [Hit]) -> some View {
-        let some = all.filter { $0.row.todo.stage == s }
+        let some = all.filter { $0.row.todo.standing == s }
         if !some.isEmpty {
             title(name, s, some.count)
             ForEach(some) { card($0) }
@@ -315,7 +315,7 @@ private struct TasksFound: View {
 
     private func card(_ h: Hit) -> some View {
         Button { if h.row.chat.isEmpty { Haptics.tap(); noChat = true } else { open(h.row) } } label: {
-            TaskCard(task: h.row.todo, project: store.among(h.row.project), later: h.row.todo.isLater(), found: h.found, more: h.row.todo.mates(store.allTasks.lazy.map(\.todo)))
+            TaskCard(task: h.row.todo, project: store.among(h.row.project), later: h.row.todo.isLater, found: h.found, more: h.row.todo.mates(store.allTasks.lazy.map(\.todo)))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("found.task")
@@ -382,10 +382,10 @@ struct TodayBlock: View {
             .accessibilityIdentifier("today.all")
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
-                count(Todo.works(tasks.filter { $0.todo.stage == .running }, \.todo).count, tr("In progress", "В работе"), .running)
-                let waiting = tasks.count { $0.todo.stage == .waiting }
+                count(Todo.works(tasks.filter { $0.todo.standing == .running }, \.todo).count, tr("In progress", "В работе"), .running)
+                let waiting = tasks.count { $0.todo.standing == .waiting }
                 if waiting > 0 { count(waiting, Todo.Stage.waitingName, .waiting) }
-                count(tasks.count { $0.todo.stage == .new }, Todo.Stage.newName, .new)
+                count(tasks.count { $0.todo.standing == .new }, Todo.Stage.newName, .new)
             }
             .padding(.bottom, 2)
             // They stand in the inbox, over this.

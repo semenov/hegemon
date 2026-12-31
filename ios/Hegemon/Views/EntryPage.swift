@@ -159,9 +159,8 @@ struct EntryPage: View {
     /// The parts; for one asked without them, what its message says before the question.
     private func happened(_ e: InboxEntry) -> String? {
         if let h = e.brief?.happened, !h.isEmpty { return ServerText.show(h) }
-        guard e.kind == "question", let t = whole?.item?.text else { return nil }
-        let rest = QuickReplies.question(QuickReplies.split(t).text)?.rest ?? ""
-        return rest.isEmpty ? nil : rest
+        guard e.kind == "question", let it = whole?.item, it.question != nil else { return nil }
+        return it.rest.isEmpty ? nil : it.rest
     }
 
     /// What follows a permission is the same each time, so it's there also when the agent hasn't said it.

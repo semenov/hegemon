@@ -65,7 +65,7 @@ with 36 it needs nothing. That is the question iOS asks too, so `hgm-5ux259`'s e
 **The encryption fits. Tried.** From a file of numbers our server's own code wrote, on both versions, to the byte: the keys of the handshake, a message with `deflate` (`Inflater(true)`), a message the other way, a notification's box, the nine digits (CPace: share, proof, key).
 - Bouncy Castle (`bcprov-jdk18on` 1.87, the light classes, no provider) does X25519, HKDF and the points of P-256 on every version. Android's own X25519 is there [from 13 only](https://developer.android.com/reference/javax/crypto/KeyAgreement).
 - ChaCha20-Poly1305: Android's own [from 9](https://developer.android.com/reference/javax/crypto/Cipher), so always for us, by the name `ChaCha20/Poly1305/NoPadding`. The same bytes, and some 5 times faster (700 to 1,000 MB/s against 170 at best, on Android 16's emulator): that matters with files of 200 MB. It takes no nonce twice for one key on the same cipher object, which we never do.
-- A handshake took 17 to 27 ms, 160 ms on a slowed emulator. So `docs/protocol-review.md`, 13, was right, and nothing in the protocol changes. Official vectors for both apps come from `hgm-3z9ay6`; `Crypto.kt` of the probe can be taken over nearly as it is.
+- A handshake took 17 to 27 ms, 160 ms on a slowed emulator. So `docs/protocol-review.md`, 13, was right, and nothing in the protocol changes. The vectors for all apps are in `protocol/crypto.json`; `Crypto.kt` of the probe can be taken over nearly as it is.
 
 **A growing answer. Tried.** 400 old messages, and one growing to 5,800 letters at 300 a second. The main thread's work for a frame:
 
@@ -220,7 +220,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 
 | | Step | What works at its end | After |
 |---|---|---|---|
-| 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app and error codes (done Dec 31: the app says `client:"android"`, its `api` begins at 1, and `can` names only what it has: `docs/versions.md`); ready fields, vectors and recorded messages | the second is on the list |
+| 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app and error codes (done Dec 31: the app says `client:"android"`, its `api` begins at 1, and `can` names only what it has: `docs/versions.md`); ready fields, vectors and recorded messages | done Dec 31: `role`, `stage`, `fold`, `engine`; `protocol/` |
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | tied to a real server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone | 1; the recorded messages of 0 |

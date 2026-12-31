@@ -120,8 +120,25 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     /// task: one Claude added in this chat, as it is now.
     var todo: Todo?
 
+    // What the computer has worked out (backend/wire.go), so that no app has the rules once more.
+    /// user: whose words: user, question (another task's to this chat), letter (another agent's or a program's), news, nudge. Nil: the user's.
+    var role: String?
+    /// The item in whose card this one is, not in the chat itself.
+    var fold: String?
+    /// text, once it's done: the question it ends with, the ready answers, and the end of the text that is these two.
+    var question: String?
+    var replies: [String]?
+    var tail: String?
+    /// The words before them.
+    var rest: String {
+        guard let text, let tail, text.hasSuffix(tail) else { return text ?? "" }
+        return String(text.dropLast(tail.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    /// All its words but the ready answers.
+    var words: String { question.map { rest.isEmpty ? $0 : rest + "\n\n" + $0 } ?? rest }
+
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by
+        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -175,20 +192,15 @@ struct AutoMode: Codable, Equatable, Sendable {
     var on: Bool
     /// Why it was held by itself.
     var why: String?
-    /// The task being done, the first of them. It can be there with `on` false: switched off, this one is finished.
-    var now: String?
-    /// Those being done, maybe several at once. Nil from a server before Dec 24, which does one at a time.
+    /// Those being done, maybe several at once. They can be there with `on` false: switched off, these are finished.
     var jobs: [Job]?
     struct Job: Codable, Equatable, Sendable { var task: String }
     /// How many tasks that change files go at once, each in a copy of the project (backend/copies.go).
-    /// Nil from a server that knows only `two`, or can't yet.
     var atOnce: Int?
-    /// Two of them, from a server before `atOnce`; nil from one that can't yet.
-    var two: Bool?
     /// Why they go one at a time, in the project's folder itself: it has no git, say. The Mac finds it out by itself. Nil where they
     /// work in copies, and from a server before Dec 25.
     var serial: String?
-    var together: Int { atOnce ?? (two == true ? 2 : 1) }
+    var together: Int { atOnce ?? 1 }
     /// Why fewer go than that, though others wait (backend/lanes.go).
     var few: Few?
     struct Few: Codable, Equatable, Sendable {
@@ -210,8 +222,7 @@ struct AutoMode: Codable, Equatable, Sendable {
         default: return nil
         }
     }
-    /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
-    /// also what the task being done waits for.
+    /// No other starts by itself till then (unix ms): a limit used up.
     var until: Double?
     /// With it: the limit isn't used up, so much of it is left, in percent, and kept for the chats.
     var spare: Int?
@@ -221,10 +232,10 @@ struct AutoMode: Codable, Equatable, Sendable {
     var hold: Hold?
 
     enum CodingKeys: String, CodingKey {
-        case on, why, now, jobs, atOnce = "at_once", two, serial, few, until, spare, behind, hold
+        case on, why, jobs, atOnce = "at_once", serial, few, until, spare, behind, hold
     }
 
-    var active: Bool { on || now != nil }
+    var active: Bool { on || jobs?.isEmpty == false }
 
     struct Hold: Codable, Equatable, Sendable {
         /// The tasks being done that the restart waits for, from a server before Dec 25; none: it comes in a moment.
@@ -340,8 +351,6 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var pictures: Int?
     var files: [FileRef]?
     var secrets: Int?
-    /// It begins when the running turn ends.
-    var starting: Bool?
     /// It starts by itself in its turn; false, it waits for Start. Nil from a server before Dec 24.
     var auto: Bool?
     /// The user pressed Start: it's next.
@@ -392,6 +401,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var failed: Bool?
     /// With `skipped`: the agent that has to be signed in to. Nil from a server before Dec 31.
     var signin: String?
+    /// The question it ends with, without what led to it; nil if that's no plain prose, and for one that failed.
+    var question: String?
     /// Possible answers to it.
     var replies: [String]?
     /// The user's answer, not with Claude yet.
@@ -470,9 +481,11 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var asker: LinkedTask? { awaits?.first { $0.asks?.isEmpty == false } }
     var isParked: Bool { parked == true && status == .new && go != true && !answered }
 
-    var engine: Engine { Engine(model ?? "") }
+    /// Whose model it has, by the agent's name; `doer` is that agent.
+    var engine: String?
+    var doer: Engine { Engine(by: engine) ?? .claude }
     /// Who does it, for "Stop …" and the like.
-    var agent: String { engine.agent }
+    var agent: String { doer.agent }
     var isPaid: Bool { ModelInfo.isPaid(model ?? "") }
     /// "OpenCode, paid", then "OpenCode · $0.12".
     var agentAndMoney: String {
@@ -491,29 +504,28 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
         var date: Date { Date(timeIntervalSince1970: at / 1000) }
     }
 
-    /// It's being done, but waits for a limit or after an error. `auto` for a server that has it only there.
-    func isLater(_ auto: AutoMode? = nil) -> Bool {
-        guard running == true else { return false }
-        if let until { return until / 1000 > Date().timeIntervalSince1970 }
-        return auto?.jobs == nil && auto?.until != nil
+    /// It's being done, but waits for a limit or after an error.
+    var isLater: Bool { running == true && until.map { $0 / 1000 > Date().timeIntervalSince1970 } == true }
+
+    /// How it stands, as the computer says it: where it is in the lists and what it's counted as. What was begun and waits (for a long process, for
+    /// others, for its merge) isn't among those not begun yet (the user, Dec 27: "why does it fall into Open").
+    enum Stage: String { case new, running, waiting, needsYou = "needs_you", done, cancelled }
+    var stage: String?
+    /// A stage from after this app is told by what's simpler.
+    var standing: Stage {
+        stage.flatMap(Stage.init) ?? (done != nil ? .done : skipped != nil ? .needsYou : running == true ? .running : .new)
     }
 
+    /// The same without `waiting`: whether an agent is at it, or it can still be begun.
     enum Status { case new, running, needsYou, done, cancelled }
     var status: Status {
-        done != nil ? (cancelled == true ? .cancelled : .done) : skipped != nil ? .needsYou : running == true || starting == true ? .running : .new
-    }
-
-    /// Where it stands in the lists and what it's counted as: `status`, but what was begun and waits (for a long process, for others, for
-    /// its turn) isn't among those not begun yet (the user, Dec 27: "why does it fall into Open").
-    enum Stage { case needsYou, running, waiting, new, done, cancelled }
-    var stage: Stage {
-        switch status {
+        switch standing {
+        case .new: .new
+        case .running: .running
+        case .waiting: running == true ? .running : .new
         case .needsYou: .needsYou
         case .done: .done
         case .cancelled: .cancelled
-        case .new: sent == true || isParked || toMerge ? .waiting : .new
-        // It keeps its place. One done with others in a session stays with them, on their card.
-        case .running: (waitsForRun || merge == "waits") && with?.isEmpty != false ? .waiting : .running
         }
     }
 
@@ -523,6 +535,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var attachments: Int { (pictures ?? 0) + (files?.count ?? 0) + (secrets ?? 0) }
 
     var attached: String? { Attached(pictures: pictures, files: files, secrets: secrets).words }
+    /// The question in words, also the computer's own.
+    var questionWords: String? { question.map { $0 == skipped ? skippedWords ?? $0 : $0 } }
     /// The user's answer waits to be passed on.
     var answered: Bool { answer != nil || enclosed != nil }
 }
@@ -573,6 +587,8 @@ struct ChatMeta: Decodable, Equatable, Sendable {
     var created: Date?
     var updated: Date?
     var model: String?
+    /// The agent's name, whose model that is; `engine` is that agent.
+    var engineName: String?
     var effort: String?         // how hard it thinks, if that was chosen
     var modelId: String?
     var costUsd: Double?
@@ -595,7 +611,7 @@ struct ChatMeta: Decodable, Equatable, Sendable {
     var holds: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, created, updated, model, effort, archived, pinned, auto, questions, holds, topicOf = "topic_of"
+        case id, project, title, created, updated, model, effort, archived, pinned, auto, questions, holds, topicOf = "topic_of", engineName = "engine"
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window", taskRules = "task_rules"
@@ -632,6 +648,8 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var title: String
     var updated: Date?
     var model: String?
+    var engineName: String?
+    var engine: Engine { Engine(by: engineName) ?? .claude }
     var effort: String?
     var modelId: String?
     var status: String
@@ -658,7 +676,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var topicOf: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, updated, model, effort, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto, topicOf = "topic_of"
+        case id, project, title, updated, model, effort, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto, topicOf = "topic_of", engineName = "engine"
         case activityRu = "activity_ru", modelId = "model_id", needYou = "need_you"
     }
 
@@ -1147,7 +1165,7 @@ enum Engine: CaseIterable, Identifiable {
 }
 
 extension ChatMeta {
-    var engine: Engine { Engine(model ?? "") }
+    var engine: Engine { Engine(by: engineName) ?? .claude }
     /// Its model is on the OpenCode Go subscription.
     var onGo: Bool { ModelInfo.isGo(model ?? "") }
     var agent: String { engine.agent }

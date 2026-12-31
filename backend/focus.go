@@ -419,7 +419,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		}
 		return "", fmt.Errorf("couldn't send it (%d)", status)
 	}
-	if s, ok := resp.(Summary); ok {
+	if s, ok := resp.(wireRow); ok {
 		id = s.ID
 	}
 	target = getChat(id)

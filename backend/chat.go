@@ -19,6 +19,7 @@ import (
 // streams becomes a list of items (messages, thinking, tool calls, questions, turn summaries);
 // every change to that list is an event with a sequence number, pushed to subscribed phones.
 
+// Item is what's kept; an app gets a wireItem (wire.go), a chat's meta and row are a wireMeta and a wireRow there.
 type Item struct {
 	ID    string    `json:"id"`
 	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn | compact | task
@@ -78,10 +79,12 @@ type Item struct {
 	Limit      bool    `json:"limit,omitempty"`  // with Error: a limit is used up, another agent could go on (moves)
 }
 
+// Event goes to the apps as a wireEvent (wire.go).
 type Event struct {
 	Seq   int64      `json:"seq"`
 	Op    string     `json:"op"` // put | append | del | state | meta
 	Item  *Item      `json:"item,omitempty"`
+	Fold  string     `json:"-"` // put: the item whose card Item is in (foldOf)
 	ID    string     `json:"id,omitempty"`
 	Field string     `json:"field,omitempty"` // append: text | input_raw
 	S     string     `json:"s,omitempty"`
@@ -257,6 +260,7 @@ type Chat struct {
 	turnSeen  *time.Time // which began then (own_turn.go)
 	userWaits bool       // a message of the user's has no answer yet
 	subs      map[*subscriber]struct{}
+	folded    map[string]string // by the items of the turn under way: the card the apps have each in (refold)
 	proc      *claudeProc
 
 	commenting map[string]commented // messages on their way that belong to a question (threads.go)
@@ -584,6 +588,10 @@ var firstSeq = time.Now().UnixMilli()
 func (c *Chat) emit(ev Event) {
 	c.seq++
 	ev.Seq = c.seq
+	var moved []*Item
+	if ev.Op == "put" {
+		ev.Fold, moved = c.refold(ev.Item)
+	}
 	if ev.Op == "todos" { // whole lists: whoever comes back gets them as they are then (subscribeChat)
 		c.ring = append(c.ring, Event{Seq: ev.Seq, Op: ev.Op})
 	} else {
@@ -597,6 +605,10 @@ func (c *Chat) emit(ev Event) {
 	}
 	if ev.Op != "append" && ev.Op != "state" {
 		c.scheduleSave()
+	}
+	for _, it := range moved {
+		cp := *it.forApp().signed()
+		c.emit(Event{Op: "put", Item: &cp})
 	}
 }
 
@@ -814,7 +826,7 @@ func (c *Chat) summary() Summary {
 	theirs := exchanges(c.items)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
-		if it.Veiled || it.inThread() || newsItem(it.ID) || appSaid(it.From) || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
+		if it.Veiled || it.inThread() || newsItem(it.ID) || appSaid(it.From) || theirs[it.ID] != "" || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
 			continue
 		}
 		if it.Kind == "ask" && it.State == "pending" {
@@ -895,8 +907,8 @@ func (c *Chat) snapshotFor(packs bool) []byte {
 	var data []byte
 	fitFrame(items, packs, func(items []*Item) []byte {
 		data, _ = json.Marshal(map[string]any{
-			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.metaForApp(), "todos": c.todoList(), "done_todos": c.doneList(),
+			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": wireItems(items, all),
+			"state": c.stateCopy(), "meta": c.metaForApp().wire(), "todos": wireTodos(c.todoList()), "done_todos": wireTodos(c.doneList()),
 			"earlier": c.pagedMessages(len(c.pages)) + countMessages(all[:len(all)-len(items)]),
 		})
 		return data
@@ -976,12 +988,12 @@ func earlierItems(id, before string, packs bool) (int, any) {
 		}
 		all = append(more, all...)
 	}
-	items := fitFrame(withNews(all), packs, itemsJSON)
+	items := fitFrame(withNews(all), packs, wireJSON)
 	out := make([]*Item, len(items)) // copies: a card is shown as its task is now
 	for i, it := range items {
 		out[i] = c.cardNow(it)
 	}
-	return 200, map[string]any{"items": out, "earlier": c.pagedMessages(left) + countMessages(all[:len(all)-len(items)])}
+	return 200, map[string]any{"items": wireItems(out, all), "earlier": c.pagedMessages(left) + countMessages(all[:len(all)-len(items)])}
 }
 
 func (c *Chat) stateCopy() ChatState {

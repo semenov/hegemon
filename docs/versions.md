@@ -112,4 +112,6 @@ API 14 (Dec 30). Token usage in Agents and the history of tasks. Hidden on older
 
 API 15 (Dec 31): sites (`GET`, `POST /api/site`, `tun` messages; `docs/site.md`). With an older server a link to localhost says that the computer has to be updated; a link to a page opens as a file, as before.
 
+`worked_out` (Dec 31, hgm-3z9ay6; no number, as all from then on): the server says itself whose words an item is, which card it's in, how a task stands, what an answer asks (`docs/protocol.md`). Our app relies on it without asking and doesn't say "Update the computer": the only server is the user's, updated before the app. With an older one everything is a bubble of the user's own and nothing is waiting; one for Android asks.
+
 API 16 (Dec 31): what a finished task changed can be undone, and brought back (`GET /api/chats/:id/undo`, `POST /api/chats/:id/undotodo`; `docs/projects-list.md`, Undoing). With an older one the app has no such button; an older app shows such a task as done. Nobody is asked to update.

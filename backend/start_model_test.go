@@ -126,7 +126,7 @@ func TestStartElsewhere(t *testing.T) {
 	if status != 200 {
 		t.Fatal(resp)
 	}
-	c := getChat(resp.(Summary).ID)
+	c := getChat(resp.(wireRow).ID)
 	c.mu.Lock()
 	first, engine := *c.items[0], c.meta.Engine
 	c.mu.Unlock()

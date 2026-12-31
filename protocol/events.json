@@ -1,0 +1,135 @@
+{
+  "about": "What follows chat.json: a changed item, a new one that grows, one gone, a change in the tasks, the state, the chat itself. An event of an unknown op is passed over.",
+  "message": {
+    "chat": "chat-1",
+    "events": [
+      {
+        "op": "sing",
+        "s": "la",
+        "seq": 1000
+      },
+      {
+        "item": {
+          "id": "a-2",
+          "input": {
+            "command": "rm old-paint.txt"
+          },
+          "kind": "ask",
+          "request_id": "request-2",
+          "state": "allowed",
+          "tool": "Bash",
+          "tool_id": "tool-7",
+          "ts": "2026-03-01T09:40:00Z"
+        },
+        "op": "put",
+        "seq": 1001
+      },
+      {
+        "item": {
+          "id": "t-3",
+          "kind": "text",
+          "state": "streaming",
+          "text": "The old",
+          "ts": "2026-03-01T09:40:00Z"
+        },
+        "op": "put",
+        "seq": 1002
+      },
+      {
+        "field": "text",
+        "id": "t-3",
+        "op": "append",
+        "s": " paint is gone.",
+        "seq": 1003
+      },
+      {
+        "id": "u-4",
+        "op": "del",
+        "seq": 1004
+      },
+      {
+        "op": "todos+",
+        "seq": 1005,
+        "todos_new": {
+          "n": 5,
+          "set": [
+            {
+              "at": 4,
+              "row": {
+                "alone": false,
+                "auto": false,
+                "chosen": true,
+                "created": 1772355600000,
+                "engine": "claude",
+                "go": true,
+                "id": "todo-new",
+                "key": "hgm-cccccc",
+                "model": "haiku",
+                "readonly": true,
+                "stage": "new",
+                "text": "Oil the hinge, with all that belongs to it",
+                "title": "Oil the hinge"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "op": "state",
+        "seq": 1006,
+        "state": {
+          "running": true,
+          "since": "2026-03-01T09:40:00Z",
+          "status": "idle"
+        }
+      },
+      {
+        "meta": {
+          "auto": {
+            "at_once": 2,
+            "jobs": [
+              {
+                "task": "todo-run"
+              }
+            ],
+            "on": true
+          },
+          "context_tokens": 42000,
+          "context_window": 200000,
+          "created": "2026-03-01T09:00:00Z",
+          "engine": "claude",
+          "holds": true,
+          "id": "chat-1",
+          "model": "haiku",
+          "model_id": "claude-haiku-5-5",
+          "project": "Garden",
+          "session_cost": 0.12,
+          "session_since": 1772355600,
+          "session_turns": 1,
+          "title": "The garden",
+          "updated": "2026-03-01T10:00:00Z"
+        },
+        "op": "meta",
+        "seq": 1007
+      }
+    ],
+    "t": "evs"
+  },
+  "shows": {
+    "changed": {
+      "a-2": "allowed"
+    },
+    "go": [
+      "todo-new"
+    ],
+    "gone": [
+      "u-4"
+    ],
+    "last_seq": 1007,
+    "status": "idle",
+    "texts": {
+      "t-3": "The old paint is gone."
+    },
+    "title": "The garden"
+  }
+}

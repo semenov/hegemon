@@ -29,5 +29,3 @@ func fitFrame(items []*Item, packs bool, data func([]*Item) []byte) []*Item {
 		items = items[max(1, len(items)/3):]
 	}
 }
-
-func itemsJSON(items []*Item) []byte { return mustJSON(items) }

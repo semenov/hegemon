@@ -147,10 +147,10 @@ func (s *subscriber) listNews() []byte {
 }
 
 func (s *subscriber) chatNews(evs []Event) []byte {
-	out := make([]Event, 0, len(evs))
+	out := make([]wireEvent, 0, len(evs))
 	for _, ev := range evs {
 		if ev, ok := s.todosChange(ev); ok {
-			out = append(out, ev)
+			out = append(out, ev.wire())
 		}
 	}
 	if len(out) == 0 {

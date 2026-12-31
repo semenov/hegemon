@@ -108,11 +108,9 @@ func taskConversation(id, todo, before string, packs bool) (int, any) {
 	if r := getChat(t.Room); r != nil { // an app from before rooms asks here
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		items := []Item{} // copies: it goes on changing
-		for _, it := range fitFrame(r.items[max(0, len(r.items)-200):], packs, itemsJSON) {
-			items = append(items, *it)
-		}
-		return 200, map[string]any{"items": items, "earlier": 0, "sessions": []string{}, "active": false,
+		items := fitFrame(r.items[max(0, len(r.items)-200):], packs, wireJSON)
+		return 200, map[string]any{"items": wireItems(items, items), // copies: it goes on changing
+			"earlier": 0, "sessions": []string{}, "active": false,
 			"seq": c.seq, "state": r.stateCopy()}
 	}
 	ids := t.sessions()
@@ -127,11 +125,8 @@ func taskConversation(id, todo, before string, packs bool) (int, any) {
 		}
 		all = all[:i]
 	}
-	items := fitFrame(all, packs, itemsJSON)
-	if items == nil {
-		items = []*Item{}
-	}
-	return 200, map[string]any{"items": items, "earlier": countMessages(all[:len(all)-len(items)]),
+	items := fitFrame(all, packs, wireJSON)
+	return 200, map[string]any{"items": wireItems(items, all), "earlier": countMessages(all[:len(all)-len(items)]),
 		"sessions": ids, "active": active, "seq": c.seq, "state": c.stateCopy()}
 }
 

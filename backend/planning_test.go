@@ -10,10 +10,10 @@ import (
 
 func TestPlanning(t *testing.T) {
 	sent := focusSetup(t)
-	start := func(id string) Summary {
+	start := func(id string) wireRow {
 		body, _ := json.Marshal(map[string]any{"project": planningProject, "text": "an idea", "client_id": id})
 		status, resp := createChat(body)
-		s, ok := resp.(Summary)
+		s, ok := resp.(wireRow)
 		if status != 200 || !ok {
 			t.Fatalf("%d %v", status, resp)
 		}

@@ -36,6 +36,7 @@ var serverCan = []string{
 	"usage",        // 14
 	"sites",        // 15 (site.go)
 	"undo",         // 16, what a task changed is undone (undo.go)
+	"worked_out",   // whose words, how a task stands, a question's answers come ready (wire.go); later names have no number
 }
 
 // appRule is what this server wants of an app, by the number it says in its hello (0: from before Dec 25). Each app has a ladder of its own:

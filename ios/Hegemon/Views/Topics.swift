@@ -279,7 +279,7 @@ extension ChatModel {
 
     func discuss(_ item: Item, part: String? = nil) {
         guard canDiscuss else { return }
-        let text = QuickReplies.split(item.text ?? "").text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = item.words.trimmingCharacters(in: .whitespacesAndNewlines)
         let part = part?.trimmingCharacters(in: .whitespacesAndNewlines)
         Haptics.tap()
         hideKeyboard()

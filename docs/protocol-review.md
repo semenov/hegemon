@@ -1,6 +1,6 @@
 # The protocol: what's wrong with it, and versions (hgm-3mjprm, Dec 29)
 
-Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Done of it so far: 1, 2, 3, 4, 6, 9, 10 below, and the versions.
+Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Done of it so far: 1, 2, 3, 6, 7, 8, 9, 10, 13 below, and the versions. What's left before Android: 4, Google's notifications.
 **Tried**: shown by a test written for it. **Read**: seen in the code of both sides. **Assumed**: neither.
 Size: small, a place or two; middle, several files on one side or both; large, a task of its own with a trial of old apps.
 
@@ -14,9 +14,9 @@ Size: small, a place or two; middle, several files on one side or both; large, a
 2. Versions: who is who, and what each can do: done Dec 31 (hgm-8yyjwe; `docs/versions.md`).
 3. Notifications through Google. Middle.
 4. Codes for errors: done Dec 31 (hgm-8yyjwe).
-5. What's ours alone out of the messages, and what the app has to work out into them (7 and 8 below). Middle, the most useful of all for a second app. The next task, with 7.
+5. What's ours alone out of the messages, and what the app has to work out into them (7 and 8 below). Done Dec 31 (hgm-3z9ay6).
 6. An unknown or broken row must not take the whole list with it: done in our app (hgm-de9zhq).
-7. Examples of messages, which both apps' tests read. Small.
+7. Examples of messages, which both apps' tests read: done with it (`protocol/`).
 
 **Later**, when something else is done there: one kind of time, one shape of limits, marks for `projects` and `models`, the dead paths. **Not to touch**: the last section.
 
@@ -47,11 +47,13 @@ Looked up in Google's documents and 13 tried on Android 8 and 16, Dec 31: `docs/
 Now every error has one (`backend/refusals.go`, `relay/about.go`; the list: `docs/protocol.md`, Errors), and the app goes by the words only with a server from before.
 A fourth was found on the way: that an agent is signed out was told by the beginning of the error too (`Engine(signedOut:)`); now `signin` in the answer's end and in the task names the agent.
 
-**7. What's kept on disk is what's sent. Read.** `ChatMeta`, `Todo`, `Item`, `OpenQuestion`, `Job` are the same Go types in the file, in the server's memory and on the wire. `metaForApp` takes a few fields out by hand; of a chat's fields some 25, of a task's 20 mean nothing to an app and go to it all the same
+**7. What's kept on disk is what's sent. Read; mended Dec 31, hgm-3z9ay6.** `ChatMeta`, `Todo`, `Item`, `OpenQuestion`, `Job` are the same Go types in the file, in the server's memory and on the wire. `metaForApp` takes a few fields out by hand; of a chat's fields some 25, of a task's 20 mean nothing to an app and go to it all the same
 (`prompt_rev`, `told`, `was`, `turn_costs`, `tries`, `answer_id`…). They cost traffic at each change of `meta`; whoever writes an app can't tell what to rely on; and nobody dares to rename one. Names differ too: `AnswerWith` is `enclosed`, `Lines` `things`, `MergeAt` `finished`, `MergeAfter` `behind`.
 Give the wire types of their own, filled in one place. Middle; old apps don't read those fields, so nothing breaks, if the ones they need stay (their required ones: `Models.swift`).
+Now what goes out is made of the types in `backend/wire.go`, filled there alone, as the last thing before it's sent. A field added to a stored type reaches no app until it's there too; `TestWireTypes` fails until it's either there or in the list of the server's own.
+Small types in which all is for the app stay the same on both sides (`sharedTypes`). The names stayed: other ones on the wire would gain nothing. `auto.two`, `auto.now`, `paused` and `fails` don't go out any more (the user, Dec 31: nobody but them uses it, so nothing has to be held for others' old versions).
 
-**8. The app works out what the server knows. Read.** Each rule exists twice, in Go and in Swift, and Kotlin would be the third:
+**8. The app works out what the server knows. Read; mended Dec 31, hgm-3z9ay6.** Each rule existed twice, in Go and in Swift, and Kotlin would have been the third:
 
 | Rule | Where | On the wire instead |
 |---|---|---|
@@ -61,7 +63,8 @@ Give the wire types of their own, filled in one place. Middle; old apps don't re
 | which agent a model is, by `cx:`, `ag:`… | `Engine`; `codexModel…` | `engine` in a task, as a chat has it |
 | what a turn answered, and which steps fold | `exchanges`, `newsTurns` | `about` on each item of it |
 
-Add the fields, leave the old way for apps from before. Middle, a rule at a time. The first two are worth most.
+All of them come ready now (`roleOf`, `stage`, `asksWith`, `engineName`, `folds` in `backend/wire.go`), and our app has its own rules no more. The last row became `fold`, the item in whose card it is, since `about` was taken by the turn; when it changes later (a message sent meanwhile turns out to have been answered after), the item is sent again (`refold`, `TestFoldsLive`).
+What's left of them in the app: the ready answers of an answer that's still being written are looked for in its text, so that their list doesn't flash by.
 
 **9. One broken row, and the list is empty. Read; mended Dec 31, hgm-de9zhq.** Our app read a message as a whole or not at all (`handlePush`: "can't decode", in the log only): an item, an agent or a task without a field it holds for required (`agents[].state`, `todo.text`, `hold.for`) stopped the list or the chat for good, with nothing on the screen.
 `Hold.for` is still sent empty for that reason alone, and has to be while such apps are about.
@@ -77,15 +80,16 @@ sends the texts in it. Not at once: `_ru` fields and the file would both have to
 
 **12. The speech model is Apple's. Read.** What `GET /api/speech` leads to is converted for CoreML. The path has `{version}/{file}`, so another format is other files beside it, but somebody has to convert GigaAM for Android and look how fast it is. Dictation may come after the first version of the app: phones have their own.
 
-**13. What Android's own libraries have. Assumed.** ChaCha20-Poly1305 and raw DEFLATE are there; X25519 in newer versions only; points of P-256 for the digits aren't in the ordinary interface. A library (Bouncy Castle or Tink) covers it, so nothing in the encryption need change. Test vectors matter more: there's one for the digits (`TestCodeVector`),
+**13. What Android's own libraries have. Assumed; tried and the examples made Dec 31, hgm-erc4x9 and hgm-3z9ay6.** ChaCha20-Poly1305 and raw DEFLATE are there; X25519 in newer versions only; points of P-256 for the digits aren't in the ordinary interface. A library (Bouncy Castle or Tink) covers it, so nothing in the encryption need change. Test vectors matter more: there's one for the digits (`TestCodeVector`),
 none for the handshake, a message, a notification's box. Make them, as files both sides' tests read, with a few recorded messages of each kind (invented contents). Small.
+Made: `protocol/`, written and held by `backend/examples_test.go`, read by `ios/HegemonTests/ProtocolTests.swift`.
 
 ## Piled up
 
-- **Dead in the app**: `etag`, `if_none_match` and 304 in `Relay.swift`: no server has it. So `projects` (15 KB) and `models` come whole at each connection. Either give the server that half (small, and it saves on each connect), or take it out. `Todo.starting`.
+- **Dead in the app**: `etag`, `if_none_match` and 304 in `Relay.swift`: no server has it. So `projects` (15 KB) and `models` come whole at each connection. Either give the server that half (small, and it saves on each connect), or take it out.
 - **Paths no app calls**: `GET places`, `POST places`, `GET folders`, `POST projects/:id/place` (the app connects no folders since Dec 25), `GET chats`, `POST chats/:id/todos` (our UI tests only), `answerwith` beside `answertodo`, dictation through the computer.
   `GET chats/:id/session` for tasks from before they had rooms. Whether an old app still calls one the log can say: count them there for a few weeks, then take them out.
-- **For apps from before Dec 24**: the list and tasks sent whole, `auto.two`, `auto.now`, `paused`, the open error after the sealed one. They can go when nobody has such an app: `devices.json` knows each one's version.
+- **For apps from before Dec 24**: the list and tasks sent whole, the open error after the sealed one. They can go when nobody has such an app: `devices.json` knows each one's version.
 - **Three kinds of time** (RFC 3339, unix ms, unix s), sometimes in one object: an item's `ts` and `until`. **Three shapes of limits.** **Two ways of writing names**: `resolvedModel` beside `context_window`. **Paging** by `before`, `after`, `next`, `more`, `earlier`, differently in each. Each is a trap for whoever writes an app, none is a fault.
   New things: unix ms, `snake_case`, `{rows, next}`. The old ones aren't worth breaking.
 - **An ID in the path, the body or the query**: `POST chats/:id/starttodo {id}`, `DELETE …/todos?todo=`. Ugly, clear once written down. Leave it.

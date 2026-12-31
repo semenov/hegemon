@@ -110,7 +110,7 @@ func TestExchanges(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
-		if want := strings.TrimPrefix(x.in, "-"); strings.Join(got, " ") != want || exchanges(x.items)[about] == (x.in == "-") {
+		if want := strings.TrimPrefix(x.in, "-"); strings.Join(got, " ") != want || (exchanges(x.items)[about] == "") != (x.in == "-") {
 			t.Errorf("%s: %v, want %q", name, got, want)
 		}
 	}

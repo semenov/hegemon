@@ -361,7 +361,7 @@ final class AppStore {
         let m = ChatModel(id: id, store: self)
         m.borrowed = borrowed
         if let s = row(id) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, effort: s.effort, modelId: s.modelId, auto: s.auto, topicOf: s.topicOf)
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, engineName: s.engineName, effort: s.effort, modelId: s.modelId, auto: s.auto, topicOf: s.topicOf)
         }
         open[id] = WeakChat(model: m)
         askWhole(id)
@@ -1122,12 +1122,8 @@ final class ChatModel: Identifiable {
     /// to say isn't there at all, so the steps around it stay together.
     /// What agents wrote to each other is one row too, its question (AgentTalk.swift); so are news of the tasks (NewsCard.swift).
     var visible: [ItemBox] {
-        var theirs = Set(exchanges.flatMap { $0.inside.map(\.id) })
-        for n in newsTurns {
-            theirs.formUnion(n.inside.map(\.id))
-            if n.isEmpty { theirs.insert(n.news.id) }
-        }
-        return rows(of: theirs.isEmpty ? boxes : boxes.filter { !theirs.contains($0.id) })
+        let empty = newsTurns.filter(\.isEmpty).map(\.news.id)
+        return rows(of: boxes.filter { $0.item.fold == nil && !empty.contains($0.id) })
     }
 
     func rows(of boxes: [ItemBox]) -> [ItemBox] {
@@ -1263,9 +1259,8 @@ final class ChatModel: Identifiable {
         i -= 1
         while i >= 0, boxes[i].item.kind != "user", boxes[i].item.kind != "turn" {
             let it = boxes[i].item
-            if it.parent == nil, it.kind == "text", let t = it.text.map({ QuickReplies.split($0).text })?
-                .trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
-                parts.append(t)
+            if it.parent == nil, it.kind == "text", !it.words.isEmpty {
+                parts.append(it.words.trimmingCharacters(in: .whitespacesAndNewlines))
             }
             i -= 1
         }
@@ -1277,8 +1272,7 @@ final class ChatModel: Identifiable {
     func isLastWord(_ box: ItemBox) -> Bool {
         guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
         // A task's question answered since, and what was said to it, isn't said to the user.
-        let theirs = exchanges.reduce(into: Set<String>()) { $0.formUnion([$1.question.id] + $1.inside.map(\.id)) }
-        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) && !theirs.contains($0.id) }
+        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) && $0.item.fold == nil && !$0.item.asksChat }
     }
 
     /// Whether an answer's quick replies can be sent: its turn has ended, it's still the chat's last
@@ -1581,14 +1575,15 @@ final class ChatModel: Identifiable {
     func setTodoModel(_ todo: String, _ model: String, _ effort: String = "") async -> String? {
         Haptics.tap()
         if !["chat", "default"].contains(model) { store?.switched.note(from: "", to: model, chat: false) }
-        let i = todos.firstIndex { $0.id == todo }, was = i.map { (todos[$0].model, todos[$0].effort, todos[$0].chosen) }
+        let i = todos.firstIndex { $0.id == todo }, was = i.map { todos[$0] }
         if let i {
             todos[i].chosen = model != "chat"
             todos[i].model = model == "chat" ? meta.model ?? "" : model == "default" ? "" : model
+            todos[i].engine = Engine(todos[i].model ?? "").tag
             todos[i].effort = model == "chat" ? meta.effort : effort
         }
         let e = await todoCall("PATCH", "todos", ["id": todo, "model": model, "effort": effort])
-        if e != nil, let was, let i = todos.firstIndex(where: { $0.id == todo }) { (todos[i].model, todos[i].effort, todos[i].chosen) = was }
+        if e != nil, let was, let i = todos.firstIndex(where: { $0.id == todo }) { (todos[i].model, todos[i].engine, todos[i].effort, todos[i].chosen) = (was.model, was.engine, was.effort, was.chosen) }
         return e
     }
 
@@ -1596,11 +1591,8 @@ final class ChatModel: Identifiable {
     func setAtOnce(_ n: Int) async -> String? {
         Haptics.tap()
         let was = meta.auto
-        var body: [String: Any] = ["two": n > 1]
-        if was?.atOnce != nil { body = ["at_once": n] }
-        meta.auto?.atOnce = was?.atOnce == nil ? nil : n
-        meta.auto?.two = n > 1
-        let e = await todoCall("POST", "auto", body)
+        meta.auto?.atOnce = n
+        let e = await todoCall("POST", "auto", ["at_once": n])
         if e != nil { meta.auto = was }
         return e
     }
@@ -1721,10 +1713,10 @@ final class ChatModel: Identifiable {
     /// the other sections stay at their places in it.
     func moveTodos(_ stage: Todo.Stage, from: IndexSet, to: Int) async -> String? {
         let queue = todos.filter { $0.status == .new }
-        var moved = queue.filter { $0.stage == stage }
+        var moved = queue.filter { $0.standing == stage }
         moved.move(fromOffsets: from, toOffset: to)
         var rest = moved.makeIterator()
-        let next = queue.map { $0.stage == stage ? rest.next() ?? $0 : $0 }
+        let next = queue.map { $0.standing == stage ? rest.next() ?? $0 : $0 }
         todos = todos.filter { $0.status == .running } + next + todos.filter { $0.status == .needsYou }
         return await todoCall("POST", "ordertodos", ["ids": todos.map(\.id)])
     }
@@ -1798,7 +1790,7 @@ final class ChatModel: Identifiable {
         store?.switched.note(from: meta.model ?? "", to: p.model, chat: true)
         if Engine(p.model) != meta.engine { switchedAt = .now }
         if p.model != meta.model ?? "" { meta.modelId = nil } // the old model's; the composer shows the choice until Claude names the new one
-        meta.model = p.model
+        (meta.model, meta.engineName) = (p.model, Engine(p.model).tag)
         meta.effort = p.effort
         Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": p.model, "effort": p.effort, "go_on": other]) }
     }

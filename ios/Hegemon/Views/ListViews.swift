@@ -1100,7 +1100,7 @@ private struct RunningLine: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: tasks[0].stage.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(tasks[0].stage.color)
+            Image(systemName: tasks[0].standing.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(tasks[0].standing.color)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(tasks) { t in
                     LinkedText(t.name, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
@@ -1217,7 +1217,7 @@ struct ChatRow: View {
     /// The model, only where its agent isn't the one new projects start on: said in every row, it's noise.
     /// It gives way to the project's name: cut, and gone where only a letter or two would be left.
     @ViewBuilder private var modelTag: some View {
-        let e = Engine(chat.model ?? "")
+        let e = chat.engine
         if e != Engine(store.startsOn?.model ?? "") {
             let model = Models.known((chat.model, chat.modelId), list: store.models).map(Models.withoutLevel)
             let text = Text(model ?? e.name).font(.ui(12.5 * Self.k)).foregroundStyle(Theme.muted).lineLimit(1)

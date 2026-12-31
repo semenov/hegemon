@@ -20,7 +20,8 @@ final class QuickReply: XCTestCase {
             try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("reply-1.png"))
         }
         reply.tap()
-        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 5), "the reply isn't in the chat")
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch // a bubble is no plain text
+        XCTAssertTrue(said.waitForExistence(timeout: 5), "the reply isn't in the chat")
         sleep(1)
         XCTAssertFalse(reply.exists, "the buttons stayed")
         if let dir = env["TOWER_SHOTS"] {

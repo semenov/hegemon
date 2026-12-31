@@ -71,10 +71,10 @@ func TestTaskStore(t *testing.T) {
 		t.Fatalf("%+v %+v", open, done)
 	}
 	_, resp := listTasks("", "", strings.ToUpper(a.Key))
-	if f := resp.([]foundTask); len(f) != 1 || f[0].Chat != r.c.meta.ID || f[0].Work == nil || f[0].Runs != nil || f[0].Result != "did A" {
+	if f := resp.([]wireTask); len(f) != 1 || f[0].Chat != r.c.meta.ID || f[0].Work == nil || f[0].Result != "did A" {
 		t.Fatalf("%+v", resp)
 	}
-	if _, resp := listTasks("", "", "hgm-zzzzzz"); len(resp.([]foundTask)) != 0 {
+	if _, resp := listTasks("", "", "hgm-zzzzzz"); len(resp.([]wireTask)) != 0 {
 		t.Fatal(resp)
 	}
 
