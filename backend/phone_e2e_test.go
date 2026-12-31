@@ -181,13 +181,16 @@ func (p *testPhone) next(t *testing.T, ok func(map[string]any) bool) map[string]
 
 func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.PrivateKey, secret []byte) *testPhone {
 	ctx := context.Background()
+	if way := os.Getenv("TOWER_E2E_WAY"); way != "" { // ws://<address>:<port>: past the relay (direct.go)
+		relay = way
+	}
 	c, _, err := websocket.Dial(ctx, relay+"/v1/phone?id="+macID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c.SetReadLimit(16 << 20)
 	eph, _ := ecdh.X25519().GenerateKey(rand.Reader)
-	msg := map[string]any{"t": "hello", "key": phone.PublicKey().Bytes(), "eph": eph.PublicKey().Bytes(), "compress": []string{"deflate"}}
+	msg := map[string]any{"t": "hello", "key": phone.PublicKey().Bytes(), "eph": eph.PublicKey().Bytes(), "compress": []string{"deflate"}, "to": directSign(macID, eph.PublicKey().Bytes())}
 	if secret != nil {
 		m := hmac.New(sha256.New, secret)
 		m.Write([]byte("hangar-pair-v1"))

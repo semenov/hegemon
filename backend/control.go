@@ -224,7 +224,7 @@ func cmdStatus(args []string) error {
 	if n := s.Server; n != nil {
 		fmt.Println("Since: " + time.UnixMilli(n.Since).Format("2006-01-02 15:04"))
 		if !n.Online {
-			fmt.Println("No connection to the relay: phones don't reach it now")
+			fmt.Println("No connection to the relay: only devices in the same network reach it now")
 		}
 		if len(n.Working) > 0 {
 			fmt.Println("At work: " + strings.Join(n.Working, ", "))

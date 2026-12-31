@@ -23,6 +23,7 @@ import (
 //	foldersPrompt, searchRefused                 the folders the system guards, "" if it doesn't
 //	usualPath, packagesBin, buildCaches          where programs and their files are
 //	stateHome, logsDir, systemName               the state, the log, the computer's name
+//	lanName, madeNet, inCloud                    the network at hand, for devices that come directly (direct.go)
 //	moveToTrash, trashPlace, stayAwake, toJPEG   small services
 //	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes

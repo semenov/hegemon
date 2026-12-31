@@ -6,20 +6,14 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 )
 
 // The devices tied to this computer, for the app's settings: the list, a new one, another name, off the list.
 
-var liveMux atomic.Pointer[macMux] // the connection to the relay, nil while there's none
-
 // connected: the devices' keys by channel. A channel's lock may be held for as long as a message goes out, so not under m.mu.
 func (m *macMux) connected() map[uint32]string {
 	out, all := map[uint32]string{}, map[uint32]*phoneChannel{}
-	if m == nil {
-		return out
-	}
 	m.mu.Lock()
 	maps.Copy(all, m.chans)
 	m.mu.Unlock()
@@ -35,15 +29,15 @@ func (m *macMux) connected() map[uint32]string {
 
 // dropGone ends the connections of devices that aren't on the list any more: what they subscribed to would go on coming.
 func dropGone() {
-	m := liveMux.Load()
-	on := m.connected()
 	known := map[string]bool{}
 	for _, d := range loadDevices() {
 		known[string(d.Key)] = true
 	}
-	for ch, key := range on {
-		if !known[key] {
-			m.closeChan(ch, "", "")
+	for _, m := range allMuxes() {
+		for ch, key := range m.connected() {
+			if !known[key] {
+				m.closeChan(ch, "", "")
+			}
 		}
 	}
 }
@@ -63,8 +57,10 @@ type deviceRow struct {
 // listDevices: GET /api/devices.
 func listDevices(from []byte) (int, any) {
 	on := map[string]bool{}
-	for _, key := range liveMux.Load().connected() {
-		on[key] = true
+	for _, m := range allMuxes() {
+		for _, key := range m.connected() {
+			on[key] = true
+		}
 	}
 	rows := []deviceRow{}
 	for _, d := range loadDevices() {

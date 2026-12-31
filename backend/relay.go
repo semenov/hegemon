@@ -47,6 +47,7 @@ type rpcRequest struct {
 
 	from  []byte // the device's key
 	packs bool   // it takes messages packed
+	here  string // where it gets and brings files, if it's connected directly (direct.go); "": the relay's store
 }
 
 type rpcResponse struct {
@@ -130,29 +131,12 @@ func relaySession(relay string, id *identity) error {
 	log.Printf("relay: connected to %s as %s", relay, id.macID())
 	go askRelayAbout(ctx)
 
-	go func() {
-		t := time.NewTicker(25 * time.Second)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				pctx, pc := context.WithTimeout(ctx, 15*time.Second)
-				err := conn.Ping(pctx)
-				pc()
-				if err != nil {
-					conn.Close(websocket.StatusGoingAway, "ping timeout")
-					return
-				}
-			}
-		}
-	}()
+	go keepAlive(ctx, conn)
 
 	m := &macMux{conn: conn, ctx: ctx, id: id, chans: map[uint32]*phoneChannel{}}
-	liveMux.Store(m)
+	addMux(m)
 	defer m.closeAll()
-	defer liveMux.CompareAndSwap(m, nil)
+	defer removeMux(m)
 	for {
 		_, frame, err := conn.Read(ctx)
 		if err != nil {
@@ -173,6 +157,9 @@ type macMux struct {
 	wmu   sync.Mutex
 	mu    sync.Mutex
 	chans map[uint32]*phoneChannel
+
+	bare bool   // no relay between: the connection is one device's, its messages go as they are (direct.go)
+	here string // its address then, for files
 }
 
 type phoneChannel struct {
@@ -224,7 +211,9 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) er
 		return errBigFrame
 	}
 	sealed := pc.sc.seal(plain)
-	countSent(kind, len(sealed))
+	if !m.bare {
+		countSent(kind, len(sealed))
+	}
 	return m.write(ch, frameData, sealed)
 }
 
@@ -233,10 +222,17 @@ func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
 		log.Printf("relay: a frame of %d bytes is too big, not sent", len(payload))
 		return errBigFrame
 	}
-	frame := make([]byte, 5+len(payload))
-	binary.BigEndian.PutUint32(frame, ch)
-	frame[4] = kind
-	copy(frame[5:], payload)
+	frame := payload
+	if m.bare {
+		if kind == frameClose {
+			return m.conn.Close(websocket.StatusNormalClosure, "closed by mac")
+		}
+	} else {
+		frame = make([]byte, 5+len(payload))
+		binary.BigEndian.PutUint32(frame, ch)
+		frame[4] = kind
+		copy(frame[5:], payload)
+	}
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
 	ctx, cancel := context.WithTimeout(m.ctx, 30*time.Second)
@@ -321,6 +317,7 @@ type handshakeMsg struct {
 	Share    []byte   `json:"share,omitempty"`  // code.go
 	App      string   `json:"app,omitempty"`    // its version, "0.1.0"
 	API      int      `json:"api,omitempty"`    // what it can show (appRule)
+	To       []byte   `json:"to,omitempty"`     // directSign, when it comes directly
 	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android"; none from before Dec 31
 }
 
@@ -414,7 +411,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
-	req.from, req.packs = pc.phoneKey, pc.deflate
+	req.from, req.packs, req.here = pc.phoneKey, pc.deflate, m.here
 	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
 	defer serving.RUnlock()
 	noteUser(req)

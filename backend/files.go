@@ -69,7 +69,7 @@ func blobToken(id *identity, blob, op string, size int64, valid time.Duration) s
 
 // newUpload: POST /api/uploads {"size": n} → where and with what token to upload n bytes of
 // plaintext (the ciphertext is 28 bytes longer).
-func newUpload(body json.RawMessage) (int, any) {
+func newUpload(body json.RawMessage, here string) (int, any) {
 	var in struct {
 		Size int64 `json:"size"`
 	}
@@ -78,6 +78,9 @@ func newUpload(body json.RawMessage) (int, any) {
 	}
 	if in.Size > maxFile {
 		return 413, errBody(fmt.Sprintf("Files up to %d MB", maxFile>>20))
+	}
+	if here != "" {
+		return 200, uploadHere(here, in.Size)
 	}
 	id, err := loadIdentity()
 	if err != nil {
@@ -119,23 +122,13 @@ func fetchFile(id *identity, dir string, f fileIn, used map[string]bool) (string
 	if err != nil || len(key) != chacha20poly1305.KeySize || len(f.Blob) != 32 {
 		return "", errors.New("bad file reference")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	sealed := takePassed(f.Blob)
+	here := sealed != nil
 	url := relayHTTP() + "/v1/blobs/" + f.Blob
-	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
-	req.Header.Set("Authorization", "Bearer "+blobToken(id, f.Blob, "get", 0, 10*time.Minute))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return "", fmt.Errorf("the relay answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
-	}
-	sealed, err := io.ReadAll(io.LimitReader(resp.Body, maxFile+1024))
-	if err != nil {
-		return "", err
+	if !here {
+		if sealed, err = fetchSealed(id, url, f.Blob); err != nil {
+			return "", err
+		}
 	}
 	aead, _ := chacha20poly1305.New(key)
 	if len(sealed) < aead.NonceSize()+aead.Overhead() {
@@ -155,6 +148,10 @@ func fetchFile(id *identity, dir string, f fileIn, used map[string]bool) (string
 	if err := os.WriteFile(p, plain, 0o600); err != nil {
 		return "", err
 	}
+	if here {
+		dropFile(f.Blob)
+		return p, nil
+	}
 	// Fetched: the relay can drop it now (else it goes in an hour).
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -168,6 +165,24 @@ func fetchFile(id *identity, dir string, f fileIn, used map[string]bool) (string
 		}
 	}()
 	return p, nil
+}
+
+// fetchSealed gets a file, still encrypted, from the relay's store.
+func fetchSealed(id *identity, url, blob string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
+	req.Header.Set("Authorization", "Bearer "+blobToken(id, blob, "get", 0, 10*time.Minute))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return nil, fmt.Errorf("the relay answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxFile+1024))
 }
 
 // fileName keeps the name the phone gave as far as it is a plain file name.

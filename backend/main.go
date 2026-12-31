@@ -225,6 +225,7 @@ func serve() {
 	go serveLocal(socketPath())
 	go serveMail(context.Background())
 	go serveOutside()
+	go watchDirect()
 	go reapIdle()
 	go watchBalance()
 	go watchTraffic()

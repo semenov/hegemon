@@ -82,6 +82,52 @@ func logsDir() string { return stateHome() }
 
 func systemName() string { return "" } // the host's name does
 
+// lanName is the name by which others in the same network find this computer whatever its address is, if Avahi is there to answer for it.
+func lanName() string {
+	if _, err := os.Stat("/run/avahi-daemon/socket"); err != nil {
+		return ""
+	}
+	h, _ := os.Hostname()
+	if h, _, _ = strings.Cut(h, "."); h == "" {
+		return ""
+	}
+	return h + ".local"
+}
+
+// madeNet: a network that a program here has made, for containers, virtual machines or a VPN.
+func madeNet(name string) bool {
+	for _, p := range []string{"docker", "br-", "veth", "virbr", "lxc", "lxd", "podman", "cni", "flannel", "tun", "tap", "wg", "tailscale", "zt", "nebula"} {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// inCloud: a rented server. There a private address may be a public one from outside (Amazon and Google pass on what comes to it), so nothing is
+// opened at all. By what cloud-init says, else by the maker of the machine.
+func inCloud() bool {
+	id, _ := os.ReadFile("/run/cloud-init/cloud-id")
+	vendor, _ := os.ReadFile("/sys/class/dmi/id/sys_vendor")
+	product, _ := os.ReadFile("/sys/class/dmi/id/product_name")
+	return cloudy(string(id), string(vendor)+" "+string(product))
+}
+
+func cloudy(cloudID, made string) bool {
+	switch id := strings.TrimSpace(cloudID); id {
+	case "", "nocloud", "none", "lxd", "multipass", "wsl": // a machine of one's own, or no cloud-init
+	default:
+		return true
+	}
+	for _, s := range []string{"Amazon EC2", "Google Compute Engine", "DigitalOcean", "Hetzner", "Microsoft Corporation Virtual Machine", "OpenStack", "Alibaba Cloud", "Tencent Cloud",
+		"Scaleway", "Linode", "Akamai", "Vultr", "UpCloud", "OracleCloud", "Yandex", "OVH", "Exoscale"} {
+		if strings.Contains(made, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // ---- the Trash ----
 
 func dataHome() string {

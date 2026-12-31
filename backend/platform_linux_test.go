@@ -226,3 +226,16 @@ func TestUninstallWithoutSystemd(t *testing.T) {
 		}
 	}
 }
+
+// A rented server opens nothing.
+func TestCloudy(t *testing.T) {
+	for _, x := range []struct {
+		id, made string
+		want     bool
+	}{{"aws", "", true}, {"hetzner\n", "", true}, {"nocloud", "QEMU Standard PC", false}, {"", "LENOVO 20XW", false}, {"", "Amazon EC2 t3.small", true},
+		{"", "Google Google Compute Engine", true}, {"", "Google Eve", false}, {"", "Microsoft Corporation Surface Laptop 4", false}, {"", "Microsoft Corporation Virtual Machine", true}} {
+		if got := cloudy(x.id, x.made); got != x.want {
+			t.Errorf("%q %q: %v", x.id, x.made, got)
+		}
+	}
+}

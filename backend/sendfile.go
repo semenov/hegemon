@@ -171,12 +171,22 @@ func passFile(path string) (int, any) {
 }
 
 func passData(name string, data []byte) (int, any) {
-	ref, err := uploadBlob(data)
+	return 200, fileToPass{name, data}
+}
+
+// fileToPass is an answer that's a file: which way it goes, the request says (callAPI's caller).
+type fileToPass struct {
+	name string
+	data []byte
+}
+
+func (f fileToPass) pass(here string) (int, any) {
+	ref, err := uploadBlob(f.data, here)
 	if err != nil {
 		return 502, errBody("Couldn't pass the file on: " + err.Error())
 	}
-	ref["name"] = name
-	ref["size"] = len(data)
+	ref["name"] = f.name
+	ref["size"] = len(f.data)
 	return 200, ref
 }
 
@@ -184,9 +194,9 @@ func tooBigFile(name string, size int64) string {
 	return fmt.Sprintf("%s is %s: files up to %d MB", name, humanSize(size), maxFile>>20)
 }
 
-// uploadBlob puts data, encrypted, in the relay's file store and returns what the phone needs
-// to fetch, decrypt and delete it.
-func uploadBlob(data []byte) (map[string]any, error) {
+// uploadBlob puts data, encrypted, in the relay's file store, or keeps it here for a device that's connected directly, and returns what the
+// phone needs to fetch, decrypt and delete it.
+func uploadBlob(data []byte, here string) (map[string]any, error) {
 	id, err := loadIdentity()
 	if err != nil {
 		return nil, err
@@ -200,6 +210,13 @@ func uploadBlob(data []byte) (map[string]any, error) {
 	nonce := make([]byte, aead.NonceSize())
 	rand.Read(nonce)
 	sealed := aead.Seal(nonce, nonce, data, nil)
+	if here != "" {
+		url, word, err := passHere(here, sealed)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"url": url, "key": base64.StdEncoding.EncodeToString(key), "token": word, "del_token": word}, nil
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

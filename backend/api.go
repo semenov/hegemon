@@ -29,6 +29,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 			log.Printf("api: %s %s panicked: %v", req.Method, req.Path, p)
 			status, body = 500, errBody(fmt.Sprint("internal error: ", p))
 		}
+		if f, ok := body.(fileToPass); ok {
+			status, body = f.pass(req.here)
+		}
 		body = withCode(status, body)
 	}()
 	u, err := url.Parse(req.Path)
@@ -171,7 +174,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST chats :id rename":
 		return renameChat(id, req.Body)
 	case "POST uploads":
-		return newUpload(req.Body)
+		return newUpload(req.Body, req.here)
 	case "GET chats :id earlier":
 		return earlierItems(id, u.Query().Get("before"), req.packs)
 	case "GET chats :id image":

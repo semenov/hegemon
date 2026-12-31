@@ -17,9 +17,10 @@ type versionInfo struct {
 	Ready    bool   `json:"ready,omitempty"`     // a new version is here and the server goes over to it within ten minutes (update.go)
 	AppAPI   int    `json:"app_api"`             // what it wants of the app that asks (appRule)
 
-	Can    []string   `json:"can"`                   // serverCan
-	AppOut string     `json:"app_version,omitempty"` // the version last released of the app that asks, if others can get it
-	Relay  *relayInfo `json:"relay,omitempty"`       // none until it has answered
+	Can    []string    `json:"can"`                   // serverCan
+	AppOut string      `json:"app_version,omitempty"` // the version last released of the app that asks, if others can get it
+	Relay  *relayInfo  `json:"relay,omitempty"`       // none until it has answered
+	Direct *directInfo `json:"direct,omitempty"`      // where a device in the same network finds this computer (direct.go)
 }
 
 // versionNow, for the device with this key.
@@ -28,7 +29,7 @@ func versionNow(from []byte) versionInfo {
 	if d := findDevice(from); d != nil {
 		app = d.client()
 	}
-	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appRules[app].wanted, Can: serverCan, Relay: relayAbout.Load()}
+	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appRules[app].wanted, Can: serverCan, Relay: relayAbout.Load(), Direct: directNow()}
 	if v.Relay != nil {
 		v.AppOut = v.Relay.apps[app]
 	}

@@ -71,6 +71,25 @@ func systemName() string {
 	return strings.TrimSpace(string(out))
 }
 
+// ---- the network ----
+
+// lanName is the name by which others in the same network find this computer whatever its address is; macOS itself answers for it. Announcing
+// anything of ours there would need the user's permission, which taking connections doesn't (Apple's TN3179).
+func lanName() string {
+	out, _ := exec.Command("scutil", "--get", "LocalHostName").Output()
+	if n := strings.TrimSpace(string(out)); n != "" {
+		return n + ".local"
+	}
+	return ""
+}
+
+// madeNet: a network that a program here has made, for virtual machines or a shared connection.
+func madeNet(name string) bool {
+	return strings.HasPrefix(name, "bridge") || strings.HasPrefix(name, "vmenet") || strings.HasPrefix(name, "awdl") || strings.HasPrefix(name, "llw")
+}
+
+func inCloud() bool { return false }
+
 // ---- small services ----
 
 // trashPlace is where a deleted project is to be looked for, "" for the Trash everybody knows.

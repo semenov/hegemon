@@ -259,8 +259,8 @@ func TestDevices(t *testing.T) {
 		t.Fatal(s)
 	}
 	// Both are connected; the one taken off loses its connection.
-	liveMux.Store(r.m)
-	defer liveMux.Store(nil)
+	addMux(r.m)
+	defer removeMux(r.m)
 	for i, k := range keys {
 		r.m.handle(uint32(i+1), frameOpen, nil)
 		r.m.chans[uint32(i+1)].sc, r.m.chans[uint32(i+1)].phoneKey = &secureChannel{}, k

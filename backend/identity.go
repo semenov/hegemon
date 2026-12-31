@@ -323,6 +323,9 @@ func pairingLink(id *identity, p pendingPairing) string {
 	q.Set("key", b64.EncodeToString(id.dhPrivate().PublicKey().Bytes()))
 	q.Set("secret", b64.EncodeToString(p.Secret))
 	q.Set("name", conf().MacName)
+	if at := directNow().inLink(); at != "" {
+		q.Set("at", at)
+	}
 	return "hegemon://pair?" + q.Encode()
 }
 
