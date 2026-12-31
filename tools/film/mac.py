@@ -1,9 +1,9 @@
-"""The shots on the computer (docs/film.md): a clean virtual Mac (tools/vm.sh, docs/vm.md) in Russian, seen and clicked over VNC, never this Mac's own screen.
+"""The shots on the computer (docs/film.md): a clean virtual Mac (tools/vm.sh, docs/vm.md) in the film's language, seen and clicked over VNC, never this Mac's own screen.
 A step: click = what's written or "x,y"; wait; type; key; drag = ["x,y", "x,y"]; sh = a command in it; digits = true reads the nine digits off the screen; sweep = true takes macOS's own notice away;
 phone = steps for the phone (FilmHand), at the same time; mark, sleep beside any. All in pixels of 2880x1800."""
 import json, os, re, shutil, signal, subprocess, time
 
-from shoot import RU, Phone, Stage, filled, finish, notes, root, run, say, until
+from shoot import LANG, LOCALE, SPEAKS, Phone, Stage, filled, finish, notes, root, run, say, until
 
 VM = root + '/tools/vm.sh'; RUN = os.path.expanduser('~/.hegemon/vm/run')
 RELAY, FILES = 18480, 18481 # tools/vm/world.sh
@@ -25,16 +25,16 @@ class Mac:
             self.log = open('/tmp/hegemon-film-vm.log', 'w')
             self.p = subprocess.Popen(['hegemon', 'make', '--memory', '6G', '--', VM, 'up'] if os.environ.get('HEGEMON_CHAT') else [VM, 'up'], env={**os.environ, 'HEGEMON_VM_UNSIGNED': '1'}, stdout=self.log, stderr=subprocess.STDOUT)
             until(lambda: 'on: tools/vm.sh' in open('/tmp/hegemon-film-vm.log').read() or self.p.poll() is not None, 1800, 'the virtual Mac does not start')
-        if ssh('cat ~/.film 2>/dev/null', check=False).strip() != 'ready': self.dress()
+        if ssh('cat ~/.film 2>/dev/null', check=False).strip() != 'ready ' + LANG: self.dress()
 
     def dress(self):
-        """In Russian, dark, with a name that's nobody's, and nothing on the desktop."""
-        ssh("""defaults write -g AppleLanguages '("ru-RU")'; defaults write -g AppleLocale ru_RU; defaults write -g AppleInterfaceStyle Dark
+        """In the film's language, dark, with a name that's nobody's, and nothing on the desktop."""
+        ssh(f"""defaults write -g AppleLanguages '("{LOCALE.replace('_', '-')}")'; defaults write -g AppleLocale {LOCALE}; defaults write -g AppleInterfaceStyle Dark
 sudo scutil --set ComputerName MacBook; sudo scutil --set LocalHostName MacBook
 defaults write com.apple.WindowManager StandardHideWidgets -bool true; defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
 defaults write com.apple.finder ShowHardDrivesOnDesktop -bool false; defaults write com.apple.finder CreateDesktop -bool false
 defaults write com.apple.dock persistent-apps -array; defaults write com.apple.dock show-recents -bool false; defaults write com.apple.dock tilesize -int 56
-mkdir -p ~/.local/bin ~/.config/hegemon; echo ready > ~/.film""")
+mkdir -p ~/.local/bin ~/.config/hegemon; echo ready {LANG} > ~/.film""")
         with_app = root + '/ios/build/mac/Build/Products/Debug-maccatalyst/Hegemon.app'
         if not os.path.exists(with_app): raise SystemExit('build the app for the Mac first: docs/film.md, Before the first time')
         run(VM, 'put', with_app, '/Applications')
@@ -114,7 +114,7 @@ def shoot(takes, F, port, key, phones):
             mac.anew(); stage = phone = None
             try:
                 # Not -directAsked: the direct way to a computer in the same network needs macOS's leave, and without it the app says it's offline.
-                app = f'open {APP} --args ' + ' '.join(f"'{x}'" for x in RU[:4])
+                app = f'open {APP} --args ' + ' '.join(f"'{x}'" for x in SPEAKS[:4])
                 if t.get('with_phone'): phone = Phone(); phone.fresh()
                 if t['begins'] == 'install': # the app alone; what it installs is from the virtual Mac's own relay
                     # The stand-in agent waits in ~ until a step puts it in place. A git, by name only: without one the app offers to install it.

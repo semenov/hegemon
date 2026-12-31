@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
 APP = 'ai.semenov.hegemon'; RUNNER = APP + '.uitests.xctrunner'
 say = lambda *x: print(*x, flush=True)
+film = tomllib.load(open(here + '/film.toml', 'rb')); LANG, LOCALE = film.get('language', 'ru'), film.get('locale', 'ru_RU')
 
 
 def run(*a, check=True, **k):
@@ -48,25 +49,25 @@ class Phone:
     def __init__(self):
         self.app = root + '/ios/build/sim/Build/Products/Debug-iphonesimulator/Hegemon.app'
         if not os.path.exists(self.app): raise SystemExit('build the app first: docs/film.md, Before the first time')
-        self.id = run(root + '/tools/sim.sh').split()[-1]; self.home('ru-RU', 'ru_RU'); Phone.used = self
+        self.id = run(root + '/tools/sim.sh').split()[-1]; self.home(LOCALE.replace('_', '-'), LOCALE); Phone.used = self
         run('xcrun', 'simctl', 'status_bar', self.id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4', '--operatorName', '')
         run('xcrun', 'simctl', 'ui', self.id, 'appearance', 'dark')
 
-    def home(self, language, locale):
-        """The home screen in Russian, on one page, without the test's own icon: that one goes into the folder. SpringBoard reads it as the simulator starts."""
+    def home(self, language, locale, ours=True):
+        """The home screen in the film's language, on one page, without the test's own icon: that one goes into the folder. SpringBoard reads it as the simulator starts."""
         lib = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{self.id}/data/Library'); icons = lib + '/SpringBoard/IconState.plist'; own = lib + '/Preferences/.GlobalPreferences.plist'
         prefs = plistlib.load(open(own, 'rb')); state = plistlib.load(open(icons, 'rb')); there = [i for l in state['iconLists'] for i in l]
         folder = next((i for i in there if isinstance(i, dict) and i.get('listType') == 'folder'), None)
-        if prefs['AppleLanguages'][0] == language and (language != 'ru-RU' or len(state['iconLists']) == 1 and RUNNER not in there): return
+        if prefs['AppleLanguages'][0] == language and prefs.get('AppleLocale') == locale and (not ours or len(state['iconLists']) == 1 and RUNNER not in there): return
         run('xcrun', 'simctl', 'shutdown', self.id)
         prefs['AppleLanguages'] = [language, *[l for l in prefs['AppleLanguages'] if l != language]]; prefs['AppleLocale'] = locale; plistlib.dump(prefs, open(own, 'wb'), fmt=plistlib.FMT_BINARY)
-        if folder and language == 'ru-RU':
+        if folder and ours:
             folder['iconLists'] = [[*[i for i in folder['iconLists'][0] if i != RUNNER], RUNNER]]
             state['iconLists'] = [[i for i in there if isinstance(i, str) and i not in (RUNNER, APP, 'film.city')] + [folder]]; state['listUniqueIdentifiers'] = state['listUniqueIdentifiers'][:1]
             plistlib.dump(state, open(icons, 'wb'), fmt=plistlib.FMT_BINARY)
         run(root + '/tools/sim.sh')
 
-    def leave(self): self.home('en-US', 'en_US@rg=rszzzz') # as other work expects it: tests press "Allow"
+    def leave(self): self.home('en-US', 'en_US@rg=rszzzz', False) # as other work expects it: tests press "Allow"
 
     def fresh(self):
         [run('xcrun', 'simctl', 'uninstall', self.id, x, check=False) for x in (APP, 'film.city')]; run('xcrun', 'simctl', 'install', self.id, self.app)
@@ -120,13 +121,13 @@ def astray(video, touches, begin):
 def notes(d): return [json.loads(l) for l in open(d + '/log.jsonl') if l.strip()] if os.path.exists(d + '/log.jsonl') else []
 
 
-RU = ['-AppleLanguages', '(ru)', '-AppleLocale', 'ru_RU', '-directAsked', 'YES']
+SPEAKS = ['-AppleLanguages', f'({LANG})', '-AppleLocale', LOCALE, '-directAsked', 'YES']
 
 
 def paired(link):
     """The app tied to the stage, past its first questions: the beginning of a take, before what's shown."""
-    return [dict(launch=RU + ['-pairLink', link]), dict(tap='Разрешить', whole=True, maybe=True, **{'for': 12}), dict(tap='launch.done', maybe=True, **{'for': 5}),
-            dict(launch=RU), dict(wait='list.settings', **{'for': 40}), dict(sleep=3)]
+    return [dict(launch=SPEAKS + ['-pairLink', link]), dict(tap='Разрешить', whole=True, maybe=True, **{'for': 12}), dict(tap='launch.done', maybe=True, **{'for': 5}),
+            dict(launch=SPEAKS), dict(wait='list.settings', **{'for': 40}), dict(sleep=3)]
 
 
 def filled(x, by):

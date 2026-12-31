@@ -1,0 +1,19 @@
+# The film in English: this file in place of ../film.toml; the words said and shown: scenes.toml; those on the screens: screens.toml (docs/film.md).
+name = "Lunokod"
+name_said = "Loonocode"          # LOO-no-code: so all the voices tried say it, and the same way each time
+computer = "MacBook"
+language = "en"
+locale = "en_US"
+
+[voice]
+engine = "eleven"
+speaker = "x8xv0H8Ako6Iw3cKXLoC" # Haven Sands, American, chosen by the user of six
+model = "eleven_v4"
+stability = 0.4
+speed = 1.0
+pause = 0.35
+
+[look]
+fastest = 3.0
+shown = true
+music = 0.5

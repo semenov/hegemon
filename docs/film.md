@@ -1,6 +1,6 @@
 # The film about Lunokod
 
-A film in Russian that makes one want it, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are
+A film in Russian and in English that makes one want it, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are
 the real app's; the computer, the projects and the agent behind them are made up, no model is called and no limit is used.
 
 ## What it tells, and why so
@@ -23,6 +23,7 @@ tools/film.py hear                # the speech recognizer listens: which words i
 tools/film.py shoot city          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
 tools/film.py list                # pieces, their lengths, what's to be shot
 tools/film.py web                 # the finished film for the site, 29 MB of 59: film-web.mp4, and film-web.jpg from film.jpg (that one is picked by hand)
+tools/film.py --in en ...         # any of these in English -> ~/.hegemon/film/en/film.mp4; the Russian one isn't touched
 ```
 
 A new text or stress takes from a quarter of a minute to a minute and a half (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
@@ -58,6 +59,18 @@ Russian only; no note about the game in it or beside it. The file isn't in git b
 - **The game**: `tools/film/city`: `index.html` (streets, capturing), `skyline.js` and `rivals.js` come with the second task. `build.sh` makes of it an app for
   the simulator, one for the watch, and three icons. The last task really installs it there, so the film launches it from the home screen.
 
+## In English
+
+One film, two languages: the scenes, the shots and the look are the same files, and only the words are apart, in `tools/film/en`:
+
+- `scenes.toml`: what's said and written large, by scene and piece. Not a translation word for word. A piece that's new in Russian stops the English command until it has words here.
+- `screens.toml`: every Russian text of the stage, the stand-in agent, the takes, the game and the drawings = the same in English. Before anything else the command copies
+  `tools/film` to `~/.hegemon/film/en/src` with these put in, and works from there. Russian without a row stops it, and it says which.
+- `film.toml`: the voice, the language and locale of the app and the virtual Mac. The name is written `Loonocode` for the voice: said as spelled, it's heard as "Lunacod".
+- All that's made (voice, takes, game, montage) is in `~/.hegemon/film/en`, so both can be made again at any time, but not at once: one simulator, one virtual Mac.
+- After a change of the Russian film: the words here too, then `tools/film.py --in en`. `hear` listens with Whisper, on this computer; the check at the end looks for Cyrillic as well.
+- Another language: a folder like `en`, and a recognizer for it in `hear.py`.
+
 ## How the picture keeps up with the voice
 
 A piece is as long as its words and the `pause` after them. Its shot, from mark to mark, goes up to `fastest` times faster than life to fit, or its last
@@ -83,7 +96,8 @@ subscriptions' usage; the times of the agent's work; on the virtual Mac a `git` 
 ElevenLabs, model `eleven_v4`, the voice Evgeniy: the user chose him from six samples of one phrase (Dec 31; the others: Mikhail, Egor, Kup, Marusya, Alina).
 
 - It takes the credits of the user's plan (Starter). They agreed to samples and to this film's voice, within the credits already paid for; anything beyond that, ask anew.
-- The whole film is 24 pieces, 2460 characters with `how`. The command counts at most a credit a character, and refuses if fewer are left. Only pieces that changed are recorded.
+- The voice of the English film is Haven Sands, American, with some sarcasm in it: the user's choice of six again (the others: Asher, Murph, Mark, Callie, Lucy). 2810 characters.
+- The whole Russian film is 24 pieces, 2460 characters with `how`. The command counts at most a credit a character, and refuses if fewer are left. Only pieces that changed are recorded.
 - The key lies in `~/.elevenlabs`: never printed, never in git. The text of the film leaves the computer, so nothing of the user's own goes into it.
 - `+` before a vowel becomes a stress sign over it. Speed and style don't work in v4; `stability` does: lower is livelier. The cloned voices in the account are real people's: not to be used.
 - The recognizer heard every word right; what it marks is numbers and names written another way (5, iphone, mac).

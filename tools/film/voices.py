@@ -43,7 +43,7 @@ def eleven(lines, v):
     if need > has: raise SystemExit(f'ElevenLabs: {need} credits needed, {has} left')
     for text, wav in lines:
         text = re.sub(r'\+(\w)', '\\1\u0301', text) # the stress: a sign over the vowel, not + before it
-        a = call(f"text-to-speech/{v['speaker']}?output_format=mp3_44100_128", dict(text=text, model_id=v['model'], language_code='ru', seed=v.get('seed', 7), voice_settings=dict(stability=v['stability'], similarity_boost=0.8)))
+        a = call(f"text-to-speech/{v['speaker']}?output_format=mp3_44100_128", dict(text=text, model_id=v['model'], language_code=v['language'], seed=v.get('seed', 7), voice_settings=dict(stability=v['stability'], similarity_boost=0.8)))
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', '-', wav], input=a, check=True)
     print(f'ElevenLabs: about {need} credits, {left()} were left right after', flush=True) # it counts some seconds late
 

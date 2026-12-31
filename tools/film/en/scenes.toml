@@ -1,0 +1,44 @@
+# What's said and written in English, over the scenes of ../scenes: a scene's title, and of each piece text, big, how (and say, note, card).
+# What isn't here, the shots and where they stand, is as in Russian; a piece left out here stops the command. docs/film.md
+
+[wow]
+title = ""
+city = { how = "excited, proud", text = "This is a city. I run its streets, and block by block, it becomes mine.", big = "Run *your* city" }
+mine = { how = "proud, playful", text = "And this is my app. It's on my iPhone and on my watch, and it all started with one line in a chat.", big = "Mine! On my iPhone *and my watch*" }
+coffee = { how = "relaxed, smug", text = "While it was being built, I had a coffee and went for a walk. Here's how that happened.", big = "Me? I was out *for a walk*" }
+
+[before]
+title = "How it usually goes"
+wait = { how = "casual, ironic", text = "You know how it usually goes. You message your agent, and you sit there. Waiting for it to finish. You look, you type some more, and you wait again.", big = "You type. *You sit. You wait*" }
+mess = { how = "ironic, weary", text = "Got five things to do? Now you've got five windows. Which one's done? No idea. And you can't walk away: one of them might ask you something.", big = "Five things, *five windows*, no way out" }
+name = { how = "upbeat, cheeky", text = "With ${app} it's the other way around: just toss in your tasks and go live your life!", card = { title = "${app}", line = "Toss in your tasks. Go live your life" } }
+
+[start]
+title = "Toss in your tasks"
+wish = { how = "excited, dreamy", text = "I text it from my phone, like I'd text a friend: I want to capture my own city on the run. Neon, towers, and a killer icon.", big = "I text it *like a friend*" }
+tasks = { how = "pleasantly surprised", text = "One message turned into a project and four tasks. I didn't have to sort out a thing.", big = "One message, *four tasks*" }
+home = { how = "confident, relaxed", text = "Three started right away, each with its own agent. It all runs at home, on my computer. Me? I'm out the door, getting coffee.", big = "They work *at home*. Without me" }
+
+[away]
+title = "Go live your life"
+status = { how = "casual, then delighted", text = "I'm in line for coffee, so I peek at a task. I see what step it's on and what the agent is writing. Oh, the first one's done already!", big = "Every step *in plain sight*" }
+first = { how = "curious, playful", text = "I open it right from the report. The city's still flat, but you can already run.", big = "Version one *already runs*" }
+icon = { how = "lively, decisive", text = "I keep walking, and a question pops up: which icon do we go with? Three pictures, one tap. That one!", big = "A question pops up. *One tap*" }
+feed = { how = "relaxed, casual", text = "Here's everything that happened while I was gone: what started, what's done, what's waiting for me.", big = "Activity: *what I missed*" }
+tokens = { how = "casual, reassuring", text = "Here's how many tokens it took, and on which project. Hit your limit? The work waits, then picks up by itself.", big = "Tokens *in check*" }
+switch = { how = "playful, carefree", text = "Got another idea? I hop over to another project, toss in a task, and get back to my movie.", big = "New idea? *Next project*" }
+
+[result]
+title = "And it's ready"
+done = { how = "excited, delighted", text = "And here it is, done! The agent built the app and put it on my iPhone by itself. With that very icon.", big = "Done. *Already on my phone*", note = "Installing your own apps on an iPhone takes a Mac with Xcode" }
+run = { how = "thrilled, energetic", text = "I launch it. The city's risen to its full height! One lap, and the block is mine.", big = "One lap, and *the block is mine*" }
+rivals = { how = "cocky, playful", text = "And these are my rivals. Oh no you don't, guys, this is my turf!", big = "*My* turf!" }
+wrist = { how = "proud, lively", text = "It's on my watch, too: I run, and I see how much of the city is already mine.", big = "And *on my wrist*" }
+kept = { how = "confident, warm", text = "And nothing gets lost: every task, every report, every change in the code. Come back in a month and pick up where you left off.", big = "It's all *still here*" }
+proud = { how = "proud, confident", text = "Not one line of code by hand. Not one hour staring at a screen, waiting for an answer.", big = "Not one line of code *by hand*" }
+
+[you]
+title = "Your turn"
+install = { how = "friendly, casual", text = "Want the same? Put ${app} on your Mac: it's one button. It finds your agent by itself.", big = "One *button*" }
+pair = { how = "upbeat, friendly", text = "Link your phone with a code, and the whole team is in your pocket.", big = "The team *in your pocket*" }
+go = { how = "teasing, then energetic", text = "So, which idea of yours has been gathering dust the longest? Dig it out. Let's go!", card = { title = "${app}", line = "Dig out that idea. Let's go!" } }

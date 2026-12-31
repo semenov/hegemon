@@ -25,14 +25,15 @@ def words():
     return sorted(w | {cyr(n) for n in names if len(n) > 3})
 
 
-def check(film):
+def check(film, russian=True):
+    """russian=False: neither is there to be anything in Cyrillic."""
     look = F + '/bin/look'; src = here + '/look.swift'
     if not os.path.exists(look) or os.path.getmtime(look) < os.path.getmtime(src):
         os.makedirs(F + '/bin', exist_ok=True); subprocess.run(['swiftc', '-O', src, '-o', look], check=True)
     d = tempfile.mkdtemp(prefix='hegemon-film-look.')
     try:
         subprocess.run(['ffmpeg', '-v', 'error', '-i', film, '-vf', 'fps=1', '-q:v', '3', d + '/%04d.jpg'], check=True)
-        open(d + '/words', 'w').write('\n'.join(words()))
+        open(d + '/words', 'w').write('\n'.join(words() + ([] if russian else ['<cyrillic>'])))
         pics = sorted(glob.glob(d + '/*.jpg'))
         r = subprocess.run([look, d + '/words', *pics], capture_output=True, text=True, check=True).stdout.splitlines()
         r = [l for l in r if l.split('\t')[1] != 'math' or 'math' in re.sub(r'Math\.\w', '', l.split('\t')[2]).lower()] # JavaScript's, not a project of the user's

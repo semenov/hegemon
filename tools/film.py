@@ -4,6 +4,7 @@
   tools/film.py --scene result       that scene alone, as ~/.hegemon/film/scene-result.mp4
   tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it
   tools/film.py shoot [take ...]     these takes anew (all without a name), as after a change of the app; new: those never shot
+  tools/film.py --in en ...          the same in English, all of it apart: ~/.hegemon/film/en/film.mp4; its words: tools/film/en
   tools/film.py list                 pieces with their lengths, and what's out of date
   tools/film.py web                  the finished film made light for the site: ~/.hegemon/film/film-web.mp4 and film-web.jpg
 What's said and shown: tools/film/scenes/*.toml. What's pressed: tools/film/takes/*.toml. The app's name, the voice: tools/film/film.toml;
@@ -12,8 +13,34 @@ import base64, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, tim
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); here = root + '/tools/film'
 F = os.path.expanduser('~/.hegemon/film')
-sys.path.insert(0, here)
 load = lambda f: tomllib.load(open(f, 'rb'))
+
+
+def translated(lang):
+    """tools/film in another language, a copy in ~/.hegemon/film/<lang>/src that all the rest then works from: whatever Russian stands in its files is put in the
+    words of <lang>/screens.toml, film.toml and words.toml are that language's own, and what's made goes to its own folder. Russian without a word there: stop."""
+    own = f'{here}/{lang}'; to = f'{F}/{lang}/src'; table = load(own + '/screens.toml'); left = {}
+    if bad := [v for v in table.values() if re.search('[\'"\u0400-\u04ff]', v.strip("'") if v[0] == "'" else v) and v != 'lang="en"']: raise SystemExit(f'{lang}/screens.toml: a quote or Russian in {bad}')
+    every = re.compile('|'.join(re.escape(k) for k in sorted(table, key=len, reverse=True)))
+    for f in glob.glob(here + '/**/*', recursive=True):
+        rel = os.path.relpath(f, here); name = os.path.basename(f)
+        if os.path.isdir(f) or rel.split('/')[0] in (lang, '__pycache__'): continue
+        text = open(own + '/' + name if rel in ('film.toml', 'words.toml') else f).read()
+        if rel not in ('check.py', 'hear.py', 'voices.py') and not rel.startswith('scenes/'): # those have Russian of their own; the scenes' words are in <lang>/scenes.toml
+            text = every.sub(lambda m: table[m[0]], text)
+            if x := re.findall('[^\n]*[\u0400-\u04ff][^\n]*', text): left[rel] = x
+        text = text.replace('os.path.dirname(os.path.dirname(here))', repr(root)).replace("'~/.hegemon/film/app'", f"'~/.hegemon/film/{lang}/app'")
+        os.makedirs(os.path.dirname(f'{to}/{rel}'), exist_ok=True)
+        if not os.path.exists(f'{to}/{rel}') or open(f'{to}/{rel}').read() != text: open(f'{to}/{rel}', 'w').write(text); shutil.copymode(f, f'{to}/{rel}')
+    if left: raise SystemExit(f'no words for this in tools/film/{lang}/screens.toml:\n' + '\n'.join(f'  {k}: {l.strip()}' for k, v in left.items() for l in v))
+    return to
+
+
+words = None # what's said, in another language: the words of a piece over those of ../scenes
+if '--in' in sys.argv:
+    i = sys.argv.index('--in'); lang = sys.argv[i + 1]; del sys.argv[i:i + 2]
+    words = load(f'{here}/{lang}/scenes.toml'); here = translated(lang); F += '/' + lang
+sys.path.insert(0, here)
 film = load(here + '/film.toml')
 if v := os.environ.get('FILM_VOICE'): film['voice'] |= dict(zip(('engine', 'speaker'), v.split('/'))) # silero/eugene: to try one
 sha = lambda *x: hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
@@ -44,6 +71,13 @@ def scenes():
     out = []
     for f in sorted(glob.glob(here + '/scenes/*.toml')):
         s = load(f); s['id'] = os.path.basename(f)[:-5].split('-', 1)[1]
+        if words is not None:
+            s['title'] = words[s['id']]['title']
+            for p in s['piece']:
+                for k in ('text', 'say', 'big', 'how', 'note', 'card'): # none of the Russian ones is left
+                    if k in words[s['id']][p['id']]: p[k] = words[s['id']][p['id']][k]
+                    elif k in ('say', 'how'): p.pop(k, None)
+                    elif k in p: raise SystemExit(f"{s['id']}-{p['id']} has no {k} in that language")
         for n, p in enumerate(s['piece']):
             p['id'] = f"{s['id']}-{p.get('id', n + 1)}"
             p['spoken'] = spoken(p.get('say') or p['text']); p['text'] = named(p['text'])
@@ -57,7 +91,7 @@ def spoken(text):
     text = text.replace('${app}', film['name_said'])
     for w, by in sorted(load(here + '/words.toml').items(), key=lambda x: -len(x[0])):
         text = re.sub(rf'(?<![\w-]){re.escape(w)}(?![\w-])', by, text, flags=re.I)
-    if left := re.findall(r'[A-Za-z]+', text): raise SystemExit(f'the voice can\'t say {left}: add to tools/film/words.toml, or a `say` to the piece: {text}')
+    if words is None and (left := re.findall(r'[A-Za-z]+', text)): raise SystemExit(f'the voice can\'t say {left}: add to tools/film/words.toml, or a `say` to the piece: {text}')
     return text
 
 
@@ -70,7 +104,7 @@ def voice(pieces):
     if not todo: return
     say(f"voice: {len(todo)} of {len(pieces)} pieces, {film['voice']['engine']} {film['voice']['speaker']}")
     raw = [(p['told'], p['wav'][:-4] + '.raw.wav') for p in todo]
-    voices.ENGINES[film['voice']['engine']](raw, film['voice'])
+    voices.ENGINES[film['voice']['engine']](raw, dict(film['voice'], language=film.get('language', 'ru')))
     for n, (p, (_, r)) in enumerate(zip(todo, raw), 1):
         # One loudness for all, without the quiet at the ends: the pauses are the film's.
         trim = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.04'
@@ -172,7 +206,9 @@ def node():
     want = open(here + '/remotion/package.json').read()
     if not os.path.exists(d + '/node_modules') or not os.path.exists(d + '/package.json') or open(d + '/package.json').read() != want:
         say('Remotion: installing into ~/.hegemon/film/node')
-        open(d + '/package.json', 'w').write(want); run('npm', 'install', '--no-audit', '--no-fund', cwd=d)
+        open(d + '/package.json', 'w').write(want); first = os.path.expanduser('~/.hegemon/film/node')
+        if d != first and os.path.exists(first + '/node_modules') and not os.path.exists(d + '/node_modules'): run('cp', '-Rc', first + '/node_modules', d) # takes no room
+        run('npm', 'install', '--no-audit', '--no-fund', cwd=d)
     if os.path.exists(d + '/src'): shutil.rmtree(d + '/src')
     shutil.copytree(here + '/remotion/src', d + '/src')
     # Inside the text itself: a font that's loaded holds the render up, or isn't there in its first frames.
@@ -234,7 +270,7 @@ def web():
     """For the site: half the weight, the smallest text as sharp as before. The index comes first (it plays at once), a key frame every 2 s (seeking)."""
     film, out = F + '/film.mp4', F + '/film-web.mp4'
     import check
-    if check.check(film): raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')
+    if check.check(film, russian=words is None): raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')
     run('ffmpeg', '-y', '-v', 'error', '-i', film, '-c:v', 'libx264', '-preset', 'slow', '-crf', 26, '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', 60,
         '-c:a', 'aac', '-b:a', '128k', '-map_metadata', -1, '-movflags', '+faststart', out + '.part.mp4')
     os.replace(out + '.part.mp4', out)
@@ -254,7 +290,7 @@ def main(a):
         voice(pieces)
         if what == 'read':
             for p in pieces: r = p['wav'][:-4] + '.read'; say(f"{p['id']}: " + (open(r).read() if os.path.exists(r) else p['spoken']))
-        if what == 'hear': import hear; hear.hear(pieces)
+        if what == 'hear': import hear; hear.hear(pieces, language=film.get('language', 'ru'))
     elif what == 'shoot':
         names = takes_of(some)
         shoot([n for n in names if stale(n)] if a[1:] == ['new'] else a[1:] or names)
@@ -269,7 +305,7 @@ def main(a):
         if old := [n for n in takes_of(some) if stale(n)]: shoot(old)
         files = picture(some, every)
         out = files[0] if only else join(files, some)
-        import check; bad = check.check(out)
+        import check; bad = check.check(out, russian=words is None)
         say(f'{out}: {int(length(out) // 60)}:{length(out) % 60:04.1f}, {os.path.getsize(out) / 1e6:.0f} MB')
         if bad: raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')
     else: raise SystemExit(__doc__)

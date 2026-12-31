@@ -17,7 +17,7 @@ for f in files {
             do { try VNImageRequestHandler(cgImage: i).perform([r]) } catch { print("\(f)\t?\t\(error)"); return }
             for t in (r.results ?? []).compactMap({ $0.topCandidates(1).first?.string }) {
                 let low = t.lowercased()
-                for w in words where low.range(of: "(?<![\\p{L}\\d])" + NSRegularExpression.escapedPattern(for: w), options: .regularExpression) != nil { lock.lock(); print("\(f)\t\(w)\t\(t)"); lock.unlock() }
+                for w in words where low.range(of: w == "<cyrillic>" ? "[\\p{Cyrillic}]{3}" : "(?<![\\p{L}\\d])" + NSRegularExpression.escapedPattern(for: w), options: .regularExpression) != nil { lock.lock(); print("\(f)\t\(w)\t\(t)"); lock.unlock() }
             }
         }
     }
