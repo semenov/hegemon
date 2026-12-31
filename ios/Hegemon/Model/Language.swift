@@ -39,6 +39,15 @@ import Observation
         isRussian(defaults.persistentDomain(forName: UserDefaults.globalDomain)?[key] as? [String] ?? Locale.preferredLanguages)
     }
 
+    /// The languages of the system itself, two letters each, the first one first, whatever is chosen for the app.
+    static var spoken: [String] {
+        #if DEBUG
+        if let l = defaults.string(forKey: "speechSpoken") { return [l] } // -speechSpoken de
+        #endif
+        let all = defaults.persistentDomain(forName: UserDefaults.globalDomain)?[key] as? [String] ?? Locale.preferredLanguages
+        return all.compactMap { Locale(identifier: $0).language.languageCode?.identifier }.map { $0 == "no" || $0 == "nn" ? "nb" : $0 }
+    }
+
     private static func isRussian(_ languages: [String]) -> Bool {
         Bundle.preferredLocalizations(from: ["en", "ru"], forPreferences: languages).first == "ru"
     }

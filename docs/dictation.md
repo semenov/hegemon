@@ -58,7 +58,7 @@ the model runs inside Hegemon for everybody, with nothing to install by hand. So
 - The model: `ai-babai/gigaam-v4-onnx`, `rnnt-streaming-640ms`, INT8, the same GigaAM v4 as on the device, 252 MB, MIT. It runs on the processor in Microsoft's ONNX Runtime 1.23.2 (the last with a build for Intel Macs).
 - **`hear`, a small program of its own** beside the library, not the server: the server stays one static file (with the library linked in it wouldn't start on some Linuxes at all), a fault in there can't end it, and its 0.5 GB go when it ends. Go without cgo (`purego` opens the library), so all four systems are built on this Mac.
   It gets sound on its input and gives text; opens no file but the model, no connection, keeps nothing. Started at a dictation (1 to 2 s), ended after 10 idle minutes; one that dies is started anew and hears that dictation again.
-- **The files**: `<data>/models/hear-1/<system>/` and `gigaam-v4-rnnt-640-int8/` on the relay, like the device's model, some 290 MB in all. Sizes and SHA-256 are in `hearing_files.go`, so in the server's signed release: the relay can't slip in a program. Never change what lies under a name: a new `hear` is `hear-2`, there, in `tools/hear.sh` and in the code, and
+- **The files**: `<data>/models/hear-2/<system>/` and a folder for each model on the relay, like the device's model. Sizes and SHA-256 are in `hearing_files.go`, so in the server's signed release: the relay can't slip in a program. Never change what lies under a name: a new `hear` is `hear-3`, there, in `tools/hear.sh` and in the code, and
   its files go to the relay before that server is installed: `homebase volume push ~/.hegemon/speech-model/<name> /data/models/<name>`. They lie in `hearing/` in the state folder. A load that broke off goes on; it comes only after a yes in the app.
 - **It says no by itself**: less than 2 GB of memory in all; less than 700 MB free now; a processor for which there's no build; a step of 640 ms of sound that takes over 400 ms (measured at each start).
 - **Nothing is kept**: the sound is in memory until the final text, a dropped one goes at once, one whose device vanished after 5 minutes. The log has the length only. `keep_dictations` doesn't touch this way. `TestHearing` looks that nothing is written.
@@ -66,15 +66,58 @@ the model runs inside Hegemon for everybody, with nothing to install by hand. So
 - **The quality is the device's**: compared on Dec 31 on 183 of the user's recordings (6,151 words) with what the app's Core ML model gave for them: 0.9% of the words differ, 145 recordings have the same words, 115 are the same to the letter. The differences go both ways ("по токе нам" / "по токенам", "Клод" / "клот") and are mostly one word written together or apart. Neither is better; it isn't a comparison with what was really said.
   Again: `TestHearingArchive` (`TOWER_HEAR_WAVS`, `_OUT`, `_FILES`), only on this Mac.
 
-**In the app**: `Voice/SpeechPlace.swift` (where, and what was measured), `ComputerVoice` there (the computer's model), `Net/Dictation.swift` (`hearThere`), the questions and the row in the settings in `Views/VoiceModelScreen.swift`.
+**In the app**: `Voice/SpeechPlace.swift` (where, and what was measured), `ComputerVoice` there (the computer's model), `Net/Dictation.swift` (`hearThere`), the questions in `Views/VoiceModelScreen.swift`, the list in the settings in `Views/SpeechModels.swift`.
 
-- Nobody has chosen: this device. Without a model the question offers the download and, if the server can (`hearing`), "On the computer". The settings: Dictation, "On this iPhone" / "On the computer". The Mac app has no choice, every Mac it runs on manages.
+- Nobody has chosen: this device. Without a model the question offers the download and, if the server can (`hearing`), "On the computer". The settings: Dictation, at GigaAM v4, "On this iPhone" / "On the computer". The Mac app has no such choice for it, every Mac it runs on manages.
 - **The measure**, never the phone's name: before the download, how much memory iOS still gives the app (under 350 MB: too little); right after it, and in every dictation, how long a step takes (over 400 ms: too slow; faster again, and it's taken back); a memory warning, or the app ended in the middle of a dictation, twice.
   Then, and only if the user hasn't chosen, the next tap on the microphone offers the computer; "On this iPhone" there is a choice too, and it isn't asked again.
 - The dictation keeps all its sound until the final text and sends what isn't there yet, one request at a time, over the app's usual connection (so also straight over the local network). No connection: "No connection" beside the voice, the microphone goes on, all of it goes there later. The server started anew: it hears all from the start.
   The computer can't, or doesn't answer for 12 s after Stop: this device goes on, if its model is here; else "Try again" with the sound still there. The computer away before the start and no model here: it's said, and nothing is recorded.
 - Debug arguments: `-speechStep <ms>` slows every step, `-speechMemory <MB>`, `-speechPlace none|device|computer`. UI test: `SpeechThere` (`docs/testing.md`).
 - **No old iPhone was at hand**: the limits (400 ms, 350 MB) are ours by reckoning, the slow phone was only played with `-speechStep`.
+
+## Models to choose from (Dec 31, hgm-b2f4zt)
+
+The user: "there has to be a choice of the model, in the settings or somewhere… let only GigaAM work on the iPhone for now, the others run on the computer. But I'll see how the others do… we'll take both, and write there that this model is good for this, that one for that, knows these languages".
+So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One way of working": it's the user's own decision. Settings › App › Dictation opens the list (`Views/SpeechModels.swift`).
+
+| | good for | where | size | licence |
+|---|---|---|---|---|
+| `gigaam-v4` | Russian with English words and terms | the device or the computer | 483 MB / 292 | MIT |
+| `gigaam-multilingual-v2` | 21 languages of Europe, Central Asia, the Caucasus, several at once | the computer | 847 MB | MIT |
+| `nemotron-3.5` | 28 languages, among them those the others don't know: zh ja ko ar hi uk tr vi… | the computer | 720 MB | OpenMDW 1.1 |
+
+- **The list is the server's**: `hearModels` in `backend/hearing_files.go`, one entry a model (its texts in two languages, languages, memory, files), sent in `GET /api/hearing`. The apps show what they get, so a new model needs its files on the relay and an entry, no new app. The first in the list that knows a language is the one suggested for it: the order is by quality.
+- **What's chosen is the device's own** (`SpeechPlace.model`, `languages`), sent with every dictation. Nobody has chosen: GigaAM v4, as before. A tap on a model that's there takes it; on one that isn't asks to download it, and takes it. Only what was asked for is downloaded; one computer can hold several, each is removed by itself.
+- **The language**: by default the model finds out itself. Multilingual can be told one or several (`ru-en`), Nemotron one.
+- **The first download** suggests by the phone's language: Russian and English GigaAM v4 as before; another one the first model that knows it, with "Other models" beside. `-speechSpoken de` plays such a phone.
+- **When the computer is away**, this device's GigaAM v4 steps in only if what's spoken is Russian or English (`SpeechPlace.spare`): in another language it would write nonsense.
+- The Mac app has the list too; there GigaAM v4 is always its own, the others are run by the server.
+- **What this computer can't**: 4 GB of memory at least for the two large ones (said in the list, the model can't be chosen), 1.5 GB free at the start; a step that takes over 0.625 of its sound. One program a model; one that's been quiet for 30 s ends when another begins.
+
+**Where the files come from**, all by `tools/hear.sh`:
+- Multilingual: the ONNX others give out (`ai-babai/gigaam-multilingual-v2-onnx`) hears whole recordings only. `tools/speech/gigaam_multi.py` exports the streaming one (640 ms) with the authors' own code from their weights (the sum is checked), and makes INT8.
+- Nemotron: `sherpa-onnx`'s files, 560 ms, INT8, the same byte for byte as in the k2-fsa project's own release. `tools/speech/nemotron.py` adds what `hear` has to know. Eight languages which its card calls ready only after more training (Greek, Hebrew, Thai…) aren't in our list.
+- `hear` (`voice/`) finds out from the folder's `model.json` what kind it is; without one it's GigaAM v4. `giga.go` both GigaAMs, `nemo.go` Nemotron with its own reading of the sound (compared with sherpa-onnx's program). Nemotron loses the first word without 0.3 s of silence before it, and the last full stop without 0.8 s after.
+
+**Measured here** (Dec 31, this Mac, three threads of the processor):
+
+| | a step | starts in | memory | words later than GigaAM v4 |
+|---|---|---|---|---|
+| GigaAM v4, INT8 | 19 ms of 640 | 0.8 s | 0.45 GB | |
+| Multilingual, INT8 | 53 ms of 640 | 1.8 s | 1.2 GB | by 0.1 s on average |
+| Nemotron, INT8 | 55 ms of 560 | 0.9 s | 1.3 GB | the same |
+
+- **The user's recordings**, 61 of them (30 min, 2157 words) through the server's own way with the gate; how many words are others than GigaAM v4's, which isn't the truth either:
+  - Multilingual 5% (`ru-en` 6%), and many of the differences are for the better: "чинивсе" / "чини все", "Озадачу про то" / "А задачу про то". Told `ru-en`, it writes twice as much in Latin letters as v4 (66 words against 28): Claude, workflow, text to speech; but also "Nomaki" for "на маке".
+  - Nemotron 14%, and there it's the worse one: quiet speech loses its beginning or whole phrases, words come out that don't exist.
+- **Read speech in 23 languages**, 15 sentences each of FLEURS (open, CC BY), errors in words, in characters for zh and ja; the model finding out the language itself / told it. Few sentences, numbers written otherwise count as errors: only for telling the two apart, never to be shown to people.
+  - Multilingual: ru 3.5/3.5, en 6.4/5.8, de 4.2/4.5, fr 8.7/7.8, es 3.1/2.8, it 1.1/1.1, pt 6.6/6.3, nl 6.5/5.9, pl 9.0/8.6, ro 9.0/5.7, be 6.8/5.9, kk 4.0/3.6, uz 7.9/9.8, tg 11.0/9.3, hy 6.6/5.2, ka 9.1/9.4.
+  - Nemotron: ru 17/15, en 12/10, de 8.7/7.7, fr 16/17, es 5.1/5.1, it 6.1/6.1, pt 7.3/7.3, nl 19/19, pl 21/20, ro 30/28, uk 18/16, tr 14/15, ar 15/15, hi 14/13, ja 11/10, zh 27/28, ko 41/40 (numbers in words, spaces elsewhere).
+  - GigaAM v4, the same sentences: ru 5.9, en 8.0.
+  - So Multilingual is ahead of Nemotron in every language both know: it's first in the list. Ukrainian found out by itself sometimes comes in Latin letters; told, it doesn't.
+- **Not tried**: `hear-2` on Linux and on an Intel Mac (`hear-1` was); the languages by somebody who speaks them; Bashkir, Tatar, Kyrgyz, Turkmen, Azerbaijani and Nemotron's smaller ones by nothing at all.
+- Again: `TestHearingArchive` with `TOWER_HEAR_MODEL`, `TOWER_HEAR_LANG`.
 
 ## The old way through the computer: kept in the code, used by no app since Dec 28
 
@@ -215,13 +258,8 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
 - More words for steno's `baseTerms`, seen in the Dec 22 recordings: "апи" (API), "ВПН" (VPN), "левен лапс" (Eleven Labs).
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.
-- **Other languages than Russian and English** (looked up Dec 31; the user: put it off, keep it in the ideas; proposed for when the first friend with another language comes, who can also judge it by ear).
-  Nothing was tried by us, the numbers are the makers' own, word errors on the go (pieces of 640 ms).
-  - Russian and English stay on GigaAM v4: no language setting on its card, it takes both at once. Russian IT terms 5.1% (Whisper large-v3 9.6; whole recordings), English 8.5% (Nemotron 3.5 at 1120 ms 9.5). English technical terms: measured by nobody.
-  - 19 more: `ai-sage/GigaAM-Multilingual-v2` (MIT, 776M parameters against 238M; about 1.5 GB in FP16, 811 MB INT8, 519 MB INT4 as ONNX): de, es, fr, it, nl, pl, pt, ro, az, ba, be, hy, ka, ky, kk, tg, tk, tt, uz. Streams too; takes a language, several (`ru-en`) or `auto`.
-    First to find out: a Core ML version that streams, its speed and memory on an iPhone.
-  - Chinese, Japanese, Korean, Arabic, Hindi, Ukrainian, Turkish and others: `nvidia/nemotron-3.5-asr-streaming-0.6b` (OpenMDW 1.1, commercial use allowed, 40 locales, Core ML versions by others).
-  - In the app, as proposed: one model on a device, by the phone's language, which can be changed before the download; a language without a model is told so, the keyboard's own microphone works there.
+- **Models by an API**, with the person's own key (the user, Dec 31: "maybe later, if it's convenient for somebody"). Then the rule that no sound leaves the person's own computers gets an exception, to be said beside such a model and before the first dictation. An entry in `hearModels` of another kind.
+- **The two models for many languages on the phone itself**: nobody tried. Both have some three times the parameters of GigaAM v4, so first a Core ML version that streams, its memory and speed.
 - Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own
   voices first (free). OpenAI's read-aloud models (`gpt-4o-mini-tts`, `tts-1`) shut down on
   Jan 6, 2027; `gpt-realtime-2.1-mini`, their replacement, converses and may reword.

@@ -185,10 +185,10 @@ gate: a judge didn't answer: %v
 gate: a judge's answer can't be read (%d characters)
 hearing: %.1f s of speech, %d letters
 hearing: %s at %d of %d: %v
+hearing: %s started in %.1f s, %.0f ms a step
 hearing: %v
 hearing: it didn't start: %v; %s
 hearing: it failed: %v
-hearing: started in %.1f s, %.0f ms a step
 hearing: stopped, %s
 hearing: the model came in %s
 hearing: the model: %v

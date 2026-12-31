@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,18 +22,17 @@ import (
 // (voice/), which is started when somebody dictates. The sound is in memory only, while the dictation goes on: nothing is written down, and the
 // log says how long it was, never what was said.
 //
-//	GET    /api/hearing          → {state, size, done?, why?}
-//	POST   /api/hearing          load the model
-//	DELETE /api/hearing          remove it, or stop loading
-//	POST   /api/hearing/:id      {offset, audio(b64), final?} → {text, have, final}
+//	GET    /api/hearing          → {models: [{id, name, about, languages, state, size, done?, why?}]}
+//	POST   /api/hearing          {model}: load it
+//	DELETE /api/hearing          {model}: remove it, or stop loading
+//	POST   /api/hearing/:id      {model, language?, offset, audio(b64), final?} → {text, have, final}
 //	DELETE /api/hearing/:id
 //
 // The id is the device's own. `have` is how much of the sound is here: the next piece begins there, whatever was lost on the way.
 
 const (
-	hearRoom    = 700 << 20        // it takes 0.5 GB
-	hearLeast   = 1800 << 20       // a computer of 2 GB says a little less
-	hearSlow    = 400.0            // ms for a step of 640: with less to spare it would fall behind as soon as anything else runs
+	hearSlow    = 0.625            // of a step's own time, 400 ms for 640: with less to spare it would fall behind as soon as anything else runs
+	hearAside   = 30 * time.Second // a model nobody has used for so long makes room for another
 	hearIdle    = 10 * time.Minute // then its memory is given back; it starts in a second
 	hearTTL     = 5 * time.Minute  // a dictation whose device went away
 	hearDoneTTL = time.Minute      // the final text stays, for an answer lost on the way
@@ -48,7 +48,7 @@ type hearProc struct {
 	out  *bufio.Reader
 	mu   sync.Mutex // an order and its answer
 	dead bool
-	step float64
+	pace float64 // how long a second of sound takes it
 	used time.Time
 }
 
@@ -58,41 +58,47 @@ type hearAnswer struct {
 	Error  string  `json:"error"`
 	Ready  bool    `json:"ready"`
 	StepMS float64 `json:"step_ms"`
+	Sound  float64 `json:"sound_ms"`
 }
 
 var (
 	hearMu  sync.Mutex
-	hearNow *hearProc
+	hearNow = map[string]*hearProc{} // by the model's id
 )
 
-// hearCannot says why this computer will never do it, "" if it may.
-func hearCannot() string {
+// cannot says why this computer will never do it, "" if it may.
+func (m *hearModel) cannot() string {
 	if len(hearProgFiles[hearSystem()]) == 0 {
 		return "Speech recognition isn't made for this computer's processor"
 	}
-	if total, _, _, _, err := memoryNow(); err == nil && total < hearLeast {
-		return fmt.Sprintf("This computer has too little memory to recognize speech: %.1f GB, it takes 2", float64(total)/(1<<30))
+	if total, _, _, _, err := memoryNow(); err == nil && total < m.least {
+		return fmt.Sprintf("This computer has too little memory for this speech model: %.1f GB, it takes %d", float64(total)/(1<<30), (m.least+1<<30-1)>>30)
 	}
 	return ""
 }
 
-// ensureHear gives the running program or starts one.
-func ensureHear() (*hearProc, error) {
+// ensureHear gives the program that runs with this model, or starts one.
+func ensureHear(m *hearModel) (*hearProc, error) {
 	hearMu.Lock()
 	defer hearMu.Unlock()
-	if p := hearNow; p != nil && !p.gone() {
+	if p := hearNow[m.id]; p != nil && !p.gone() {
 		return p, nil
 	}
-	hearNow = nil
-	if _, free, _, pressed, err := memoryNow(); err == nil && (free < hearRoom || pressed) {
-		return nil, fmt.Errorf("The computer has too little free memory to recognize speech now: %d MB, it takes %d", free>>20, hearRoom>>20)
+	delete(hearNow, m.id)
+	for id, p := range hearNow {
+		if p.endUnused(hearAside) {
+			delete(hearNow, id)
+		}
+	}
+	if _, free, _, pressed, err := memoryNow(); err == nil && (free < m.room || pressed) {
+		return nil, fmt.Errorf("The computer has too little free memory to recognize speech now: %d MB, it takes %d", free>>20, m.room>>20)
 	}
 	lib := "libonnxruntime.so"
 	if runtime.GOOS == "darwin" {
 		lib = "libonnxruntime.dylib"
 	}
 	dir := hearProg + "/" + hearSystem() + "/"
-	cmd := exec.Command(hearPath(dir+"hear"), filepath.Dir(hearPath(hearModel+"/tokens.e2e.txt")), hearPath(dir+lib), strconv.Itoa(min(3, max(1, runtime.NumCPU()/2))))
+	cmd := exec.Command(hearPath(dir+"hear"), filepath.Dir(hearPath(m.files[0].path)), hearPath(dir+lib), strconv.Itoa(min(3, max(1, runtime.NumCPU()/2))))
 	cmd.Dir, cmd.Env = "/", []string{"PATH=/usr/bin:/bin"}
 	var said tailBuffer
 	cmd.Stderr = &said
@@ -117,13 +123,13 @@ func ensureHear() (*hearProc, error) {
 		log.Printf("hearing: it didn't start: %v; %s", err, said.String())
 		return nil, errors.New("Speech recognition didn't start on the computer")
 	}
-	p.step = a.StepMS
-	log.Printf("hearing: started in %.1f s, %.0f ms a step", time.Since(start).Seconds(), p.step)
-	if p.step > hearSlow {
+	p.pace = a.StepMS / cmp.Or(a.Sound, 640)
+	log.Printf("hearing: %s started in %.1f s, %.0f ms a step", m.id, time.Since(start).Seconds(), a.StepMS)
+	if p.pace > hearSlow {
 		p.end()
-		return nil, fmt.Errorf("This computer is too slow to recognize speech as you speak: %.1f s for a second of it", p.step/640)
+		return nil, fmt.Errorf("This computer is too slow to recognize speech as you speak: %.1f s for a second of it", p.pace)
 	}
-	hearNow = p
+	hearNow[m.id] = p
 	go p.stopWhenIdle()
 	return p, nil
 }
@@ -157,7 +163,7 @@ func (p *hearProc) end() {
 }
 
 // hear gives it a piece and waits for the text. A failure of the program itself, unlike a word from it, ends it.
-func (p *hearProc) hear(id string, pcm []byte, first, last bool) (string, error) {
+func (p *hearProc) hear(id, lang string, pcm []byte, first, last bool) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.dead {
@@ -166,7 +172,7 @@ func (p *hearProc) hear(id string, pcm []byte, first, last bool) (string, error)
 	p.used = time.Now()
 	late := time.AfterFunc(time.Duration(len(pcm)/bytesPerSec)*time.Second+30*time.Second, func() { p.cmd.Process.Kill() })
 	defer late.Stop()
-	head, _ := json.Marshal(map[string]any{"id": id, "bytes": len(pcm), "first": first, "last": last})
+	head, _ := json.Marshal(map[string]any{"id": id, "bytes": len(pcm), "first": first, "last": last, "lang": lang})
 	_, err := p.in.Write(append(append(head, '\n'), pcm...))
 	var a hearAnswer
 	if err == nil {
@@ -193,13 +199,7 @@ func (p *hearProc) drop(id string) {
 
 func (p *hearProc) stopWhenIdle() {
 	for range time.Tick(30 * time.Second) {
-		p.mu.Lock()
-		over := p.dead
-		if !over && time.Since(p.used) > hearIdle {
-			p.end()
-			over = true
-		}
-		p.mu.Unlock()
+		over := p.endUnused(hearIdle)
 		sweepHeard()
 		if over {
 			return
@@ -207,14 +207,25 @@ func (p *hearProc) stopWhenIdle() {
 	}
 }
 
-func stopHear(why string) {
+// endUnused ends it if nobody has given it anything for so long, and says whether it's over.
+func (p *hearProc) endUnused(d time.Duration) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.dead && time.Since(p.used) > d {
+		p.end()
+	}
+	return p.dead
+}
+
+// stopHear ends the program of one model.
+func stopHear(why, id string) {
 	hearMu.Lock()
 	defer hearMu.Unlock()
-	if p := hearNow; p != nil {
+	if p := hearNow[id]; p != nil {
 		p.mu.Lock()
 		p.end()
 		p.mu.Unlock()
-		hearNow = nil
+		delete(hearNow, id)
 		log.Printf("hearing: stopped, %s", why)
 	}
 }
@@ -224,6 +235,8 @@ func stopHear(why string) {
 type heard struct {
 	mu    sync.Mutex
 	id    string
+	model *hearModel
+	lang  string
 	pcm   []byte // all of it: a program that failed has to hear it again
 	gate  *voiceGate
 	proc  *hearProc // which has heard what's before
@@ -271,36 +284,64 @@ func (h *heard) forget() {
 	h.proc = nil
 }
 
+type hearState struct {
+	State string `json:"state"`
+	Size  int64  `json:"size"`
+	Done  int64  `json:"done,omitempty"`
+	Why   string `json:"why,omitempty"`
+}
+
+func (m *hearModel) state() hearState {
+	r := hearState{State: "absent", Size: m.size()}
+	hearLoadMu.Lock()
+	if l := hearLoads[m.id]; l != nil {
+		r.State, r.Done, r.Why = l.state, l.done, l.why
+	}
+	hearLoadMu.Unlock()
+	if r.State != "loading" {
+		r.Done = 0
+	}
+	if r.State != "absent" {
+		return r
+	}
+	if m.here() {
+		r.State = "ready"
+	} else if r.Why = m.cannot(); r.Why != "" {
+		r.State = "cannot"
+	}
+	return r
+}
+
+type wireHearModel struct {
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	About     string   `json:"about"`
+	AboutRU   string   `json:"about_ru"`
+	Languages []string `json:"languages"`
+	Several   bool     `json:"several,omitempty"`
+	hearState
+}
+
+// hearingState: beside the models, the first one's state as it was told before there was a choice.
 func hearingState() (int, any) {
-	r := map[string]any{"size": hearSize(hearFiles()), "computer": conf().MacName}
-	hearLoad.Lock()
-	state, why, done := hearLoad.state, hearLoad.why, hearLoad.done
-	hearLoad.Unlock()
-	switch {
-	case state != "":
-		r["state"] = state
-		if state == "loading" {
-			r["done"] = done
-		}
-	case hearHere():
-		r["state"] = "ready"
-	default:
-		r["state"] = "absent"
-		if why = hearCannot(); why != "" {
-			r["state"] = "cannot"
-		}
+	all := []wireHearModel{}
+	for _, m := range hearModels {
+		all = append(all, wireHearModel{m.id, m.name, m.about, m.aboutRU, m.languages, m.several, m.state()})
 	}
-	if why != "" {
-		r["why"] = why
-	}
-	return 200, r
+	return 200, struct {
+		hearState
+		Computer string          `json:"computer"`
+		Models   []wireHearModel `json:"models"`
+	}{all[0].hearState, conf().MacName, all}
 }
 
 func hearPiece(id string, body json.RawMessage) (int, any) {
 	var args struct {
-		Offset int    `json:"offset"`
-		Audio  string `json:"audio"`
-		Final  bool   `json:"final"`
+		Model    string `json:"model"`
+		Language string `json:"language"`
+		Offset   int    `json:"offset"`
+		Audio    string `json:"audio"`
+		Final    bool   `json:"final"`
 	}
 	if err := json.Unmarshal(body, &args); err != nil || len(id) > 64 {
 		return 400, errBody("bad request")
@@ -309,7 +350,11 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 	if err != nil || len(audio)%2 != 0 || args.Offset < 0 || args.Offset%2 != 0 || args.Offset+len(audio) > hearMost {
 		return 400, errBody("bad audio")
 	}
-	if !hearHere() {
+	m := hearModelOf(args.Model)
+	if m == nil {
+		return badModel()
+	}
+	if !m.here() {
 		return 409, coded(whyNoModel, errBody("The speech model isn't on the computer"))
 	}
 	heardMu.Lock()
@@ -328,7 +373,7 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 			heardMu.Unlock()
 			return 409, errBody("Too many dictations at once on this computer")
 		}
-		h = &heard{id: id, gate: newVoiceGate()}
+		h = &heard{id: id, model: m, lang: m.language(args.Language), gate: newVoiceGate()}
 		heardNow[id] = h
 	}
 	h.used = time.Now()
@@ -362,7 +407,7 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 // listen gives the program what it hasn't heard (the lock is held). One that failed is started anew, once, and hears everything again.
 func (h *heard) listen(last bool) error {
 	for again := false; ; again = true {
-		p, err := ensureHear()
+		p, err := ensureHear(h.model)
 		if err != nil {
 			return err
 		}
@@ -373,10 +418,10 @@ func (h *heard) listen(last bool) error {
 		// The end apart, as on the device: a pause inside a long last piece keeps its silence.
 		text, err := h.text, error(nil)
 		if out := h.gate.pass(h.pcm, false); len(out) > 0 || first {
-			text, err = p.hear(h.id, out, first, false)
+			text, err = p.hear(h.id, h.lang, out, first, false)
 		}
 		if err == nil && last {
-			text, err = p.hear(h.id, h.gate.pass(h.pcm, true), false, true)
+			text, err = p.hear(h.id, h.lang, h.gate.pass(h.pcm, true), false, true)
 		}
 		if err == nil {
 			if last || len(text) >= len(h.text) { // heard again it's shorter until it has caught up

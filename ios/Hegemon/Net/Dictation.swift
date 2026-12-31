@@ -57,6 +57,7 @@ final class Dictation {
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var run = 0             // which dictation it is, for answers that come after its end
     @ObservationIgnored private var by = SpeechPlace.Place.device // who hears this one
+    @ObservationIgnored private var choice = (model: SpeechPlace.own, languages: [String]()) // chosen when it began
     @ObservationIgnored private var session = ""                  // its name at the computer
     @ObservationIgnored private var lostAt: Date?                 // no answer from the computer since
     @ObservationIgnored private var background: UIBackgroundTaskIdentifier = .invalid
@@ -78,7 +79,8 @@ final class Dictation {
         phase = .starting
         error = nil
         by = SpeechPlace.shared.place
-        if by == .computer, store.connection != .online, VoiceModel.shared.ready { by = .device } // away from it, and the model is still here
+        choice = (SpeechPlace.shared.model, SpeechPlace.shared.languages(SpeechPlace.shared.model))
+        if by == .computer, store.connection != .online, SpeechPlace.shared.spare { by = .device } // away from it, and the model is still here
         beginOnDevice()
         // Talking isn't touching: without this the screen locks mid-sentence (the user saw it),
         // and going to the background ends the dictation.
@@ -322,7 +324,7 @@ final class Dictation {
         let piece = Data(all[from..<to]), run = run
         Task {
             do {
-                let r = try await ComputerVoice.hear(store, session, from: from, piece, last: last)
+                let r = try await ComputerVoice.hear(store, session, by: choice.model, in: choice.languages, from: from, piece, last: last)
                 guard self.run == run else { return }
                 hearing = false
                 lostAt = nil; waiting = false; preparing = false
@@ -367,10 +369,10 @@ final class Dictation {
         }
     }
 
-    /// The computer can't: this device then, if its model is here. Else the user is asked; the sound stays.
+    /// The computer can't: this device then, if its model is here and knows the language. Else the user is asked; the sound stays.
     private func elsewhere(_ why: String?) {
         failures = 0; waiting = false; lostAt = nil
-        guard VoiceModel.shared.ready else {
+        guard SpeechPlace.shared.spare else {
             mic?.stop()
             hearRest()
             phase = .finishing

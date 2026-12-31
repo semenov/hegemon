@@ -233,104 +233,6 @@ private struct VoiceOrb: View {
     }
 }
 
-/// In the settings: where speech is recognized, what's with the model there, and removing it.
-struct VoiceModelRow: View {
-    @Environment(AppStore.self) private var store
-    @State private var confirm: SpeechPlace.Place?
-    @State private var toComputer = false
-    @State private var showing = false
-    @State private var ask: SpeechAsk?
-    private var model: VoiceModel { .shared }
-    private var there: Bool { SpeechPlace.shared.place == .computer }
-    private var computer: ComputerVoice { .shared }
-    private var chooses: Bool {
-        #if targetEnvironment(macCatalyst)
-        false
-        #else
-        there || computer.can(store)
-        #endif
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(tr("Dictation", "Диктовка")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Spacer(minLength: 8)
-                if chooses { place }
-                else { here }
-            }
-            Text(note).font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-            if chooses {
-                HStack(spacing: 18) {
-                    if there { its } else { here }
-                    // Chosen for the computer, the model here is only for when there's no connection.
-                    if there, model.ready { button(tr("Remove from this device", "Удалить с этого устройства"), Theme.red, "settings.speech.here") { confirm = .device } }
-                }
-                .padding(.top, 5)
-            }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .asks($confirm, title: { _ in tr("Remove speech recognition?", "Удалить распознавание речи?") }, yes: tr("Remove", "Удалить"), note: { p in
-            p == .computer ? tr("It's deleted from the computer, for all your devices that use it there.", "Оно удалится с компьютера, для всех ваших устройств, которые распознают там.")
-                : there ? tr("\(VoiceModel.size / 1_000_000) MB come free. Without a connection to the computer, dictation won't work.", "Освободится \(VoiceModel.size / 1_000_000) МБ. Без связи с компьютером диктовка работать не будет.")
-                : tr("To dictate again, it has to be downloaded anew.", "Чтобы снова диктовать, его придётся скачать заново.")
-        }) { p in if p == .computer { computer.remove(store) } else { model.remove() } }
-        .asks(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), $toComputer, yes: tr("Yes", "Да"), role: nil, note: SpeechPlace.goes) {
-            SpeechPlace.shared.choose(.computer)
-            askComputer()
-        }
-        .speechModel(asks: $ask, shows: $showing, store) {}
-        .task(id: store.connection == .online && chooses) { if store.connection == .online, chooses { _ = try? await computer.refresh(store) } }
-    }
-
-    private func askComputer() { Task { ask = await SpeechAsk.ofComputer(store, shows: $showing) {} } }
-
-    private var note: String {
-        let mb = VoiceModel.size / 1_000_000
-        if there {
-            let s = computer.state(store)
-            if let s, ["failed", "cannot"].contains(s.state), let why = s.why { return ServerText.show(why) }
-            return computer.ready(store) ? tr("The sound goes to the computer encrypted and isn't kept there.", "Звук уходит на компьютер в зашифрованном виде и там не сохраняется.")
-                : tr("The computer has to download speech recognition once.", "Компьютеру нужно один раз скачать распознавание речи.")
-        }
-        if SpeechPlace.shared.trouble != nil, chooses { return SpeechPlace.shared.troubleText }
-        return model.ready ? tr("Recognized on this device, without the network. Takes \(mb) MB.", "Распознаётся на самом устройстве, без сети. Занимает \(mb) МБ.")
-            : tr("For Russian speech, on the device itself. Downloaded once, \(mb) MB.", "Для русской речи, на самом устройстве. Скачивается один раз, \(mb) МБ.")
-    }
-
-    private var place: some View {
-        Menu {
-            Toggle(SpeechPlace.here, isOn: Binding(get: { !there }, set: { _ in if there { Haptics.tap(); SpeechPlace.shared.choose(.device) } }))
-            Toggle(SpeechPlace.there, isOn: Binding(get: { there }, set: { _ in if !there { Haptics.tap(); toComputer = true } }))
-        } label: {
-            HStack(spacing: 5) {
-                Text(there ? SpeechPlace.there : SpeechPlace.here)
-                Image(systemName: "chevron.up.chevron.down").font(.ui(10.5, .semibold))
-            }
-            .font(.ui(14.5, .medium)).foregroundStyle(Theme.accent).fixedSize()
-        }
-        .accessibilityIdentifier("settings.speech.place")
-    }
-
-    @ViewBuilder private var here: some View {
-        if model.ready { button(tr("Remove", "Удалить"), Theme.red) { confirm = .device } }
-        else if model.going { button("\(Int(model.progress * 100)) %", Theme.accent) { showing = true } }
-        else { button(tr("Download", "Скачать"), Theme.accent) { model.load(store); showing = true } }
-    }
-
-    @ViewBuilder private var its: some View {
-        let s = computer.state(store)
-        if computer.ready(store) { button(tr("Remove from the computer", "Удалить с компьютера"), Theme.red) { confirm = .computer } }
-        else if ["loading", "preparing"].contains(s?.state) { button(tr("Downloading", "Скачивается"), Theme.accent) { showing = true } }
-        else if s?.state != "cannot" { button(tr("Download", "Скачать"), Theme.accent) { askComputer() } }
-    }
-
-    private func button(_ s: String, _ c: Color, _ id: String = "settings.speech", _ act: @escaping () -> Void) -> some View {
-        Button { Haptics.tap(); act() } label: { Text(s).font(.ui(14.5, .medium)).monospacedDigit().foregroundStyle(c).contentShape(Rectangle()) }
-            .buttonStyle(.plain).accessibilityIdentifier(id)
-    }
-}
-
 /// What has to be asked or said before a dictation can begin.
 enum SpeechAsk: Equatable {
     /// No model anywhere yet, and nobody has chosen.
@@ -339,6 +241,8 @@ enum SpeechAsk: Equatable {
     case weak
     /// Chosen for the computer, which has no model: so many bytes.
     case computer(Int64)
+    /// The phone's language isn't this device's model's, and this one on the computer knows it.
+    case suited(ComputerVoice.Model)
     /// Chosen for the computer, and there's no connection.
     case away
     case say(String)
@@ -348,7 +252,8 @@ enum SpeechAsk: Equatable {
         guard store.connection == .online else { return .away }
         guard ComputerVoice.shared.can(store) else { return .say(Update.cannot(store.server)) }
         do {
-            let s = try await ComputerVoice.shared.refresh(store)
+            try await ComputerVoice.shared.refresh(store)
+            guard let s = ComputerVoice.shared.state(store) else { return .say(Update.cannot(store.server)) }
             switch s.state {
             case "ready": speak(); return nil
             case "loading", "preparing": shows.wrappedValue = true; return nil
@@ -373,6 +278,7 @@ private struct SpeechModel: ViewModifier {
     let store: AppStore
     let speak: () -> Void
     @State private var speaks = false
+    @State private var models = false
     /// Its words stay while the window goes away.
     @State private var last: SpeechAsk?
     private var now: SpeechAsk? { ask ?? last }
@@ -384,12 +290,13 @@ private struct SpeechModel: ViewModifier {
             .fullScreenCover(isPresented: $shows, onDismiss: { if speaks { speaks = false; speak() } }) {
                 VoiceModelScreen { speaks = true }.environment(store)
             }
+            .panel(isPresented: $models) { SpeechModelsSheet().environment(store) }
     }
 
     private var title: String {
         switch now {
         case .weak: tr("Recognize speech on the computer?", "Распознавать речь на компьютере?")
-        case .computer: tr("Download speech recognition to the computer?", "Скачать распознавание речи на компьютер?")
+        case .computer, .suited: tr("Download speech recognition to the computer?", "Скачать распознавание речи на компьютер?")
         case .away, .say: tr("Dictation", "Диктовка")
         default: tr("Download speech recognition?", "Скачать распознавание речи?")
         }
@@ -408,6 +315,9 @@ private struct SpeechModel: ViewModifier {
         switch now {
         case .weak: return SpeechPlace.shared.troubleText + " " + SpeechPlace.goes
         case .computer(let size): return tr("\(size / 1_000_000) MB, once. Then your devices can dictate through it.", "\(size / 1_000_000) МБ, один раз. После этого ваши устройства смогут диктовать через него.")
+        case .suited(let m):
+            let l = SpeechWords.language(Language.spoken.first ?? "", alone: false)
+            return tr("The model \(m.name) knows your language (\(l)). It runs on the computer: \(m.size / 1_000_000) MB, once. ", "Ваш язык (\(l)) знает модель \(m.name). Она работает на компьютере: \(m.size / 1_000_000) МБ, один раз. ") + SpeechPlace.goes
         case .away: return tr("Speech is recognized on the computer, and there's no connection to it now.", "Речь распознаётся на компьютере, а связи с ним сейчас нет.")
         case .say(let s): return s
         default:
@@ -429,11 +339,16 @@ private struct SpeechModel: ViewModifier {
         case .computer:
             Button(tr("Download", "Скачать")) { ComputerVoice.shared.load(store); shows = true }
             Button(tr("No", "Нет"), role: .cancel) {}
+        case .suited(let m):
+            Button(tr("Download", "Скачать")) { SpeechPlace.shared.pick(m.id); ComputerVoice.shared.load(store); shows = true }
+            Button(tr("Other models", "Другие модели")) { models = true }
+            Button(tr("No", "Нет"), role: .cancel) {}
         case .away, .say:
             Button("OK", role: .cancel) {}
         default:
             Button(tr("Download", "Скачать")) { VoiceModel.shared.load(store); shows = true }
             if other { Button(SpeechPlace.there) { computer() } }
+            if ComputerVoice.shared.chooses(store) { Button(tr("Other models", "Другие модели")) { models = true } }
             Button(tr("No", "Нет"), role: .cancel) {}
         }
     }

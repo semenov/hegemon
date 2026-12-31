@@ -36,6 +36,7 @@ const (
 
 const (
 	typeFloat = 1
+	typeInt32 = 6
 	typeInt64 = 7
 )
 
@@ -113,6 +114,7 @@ type tensor struct {
 	shape []int64
 	f     []float32
 	i     []int64 // instead of f
+	n     []int32 // or this, only to give
 }
 
 func zeros(shape ...int64) tensor {
@@ -175,6 +177,8 @@ func (s *session) run(in ...tensor) ([]tensor, error) {
 		var size, kind uintptr
 		if t.i != nil {
 			data, size, kind = unsafe.Pointer(&t.i[0]), uintptr(len(t.i)*8), typeInt64
+		} else if t.n != nil {
+			data, size, kind = unsafe.Pointer(&t.n[0]), uintptr(len(t.n)*4), typeInt32
 		} else {
 			data, size, kind = unsafe.Pointer(&t.f[0]), uintptr(len(t.f)*4), typeFloat
 		}

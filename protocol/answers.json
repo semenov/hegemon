@@ -21,7 +21,8 @@
           "sites",
           "undo",
           "worked_out",
-          "hearing"
+          "hearing",
+          "hearing_models"
         ],
         "name": "Workbench",
         "unread": 1,

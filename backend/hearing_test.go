@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,11 +19,11 @@ import (
 	"time"
 )
 
-// fakeHear is `hear` without a model: its text is how many bytes it was given, and whether that's the end. The file HEAR_FAKE names, if it's
+// fakeHear is `hear` without a model: its text is how many bytes it was given, the language if one was named, and whether that's the end. The file HEAR_FAKE names, if it's
 // there, makes it die at the next piece, once.
 func fakeHear() {
 	fmt.Println(`{"ready":true,"step_ms":20}`)
-	in, sum := bufio.NewReader(os.Stdin), map[string]int{}
+	in, sum, lang := bufio.NewReader(os.Stdin), map[string]int{}, map[string]string{}
 	for {
 		line, err := in.ReadBytes('\n')
 		if err != nil {
@@ -32,6 +33,7 @@ func fakeHear() {
 			ID                string
 			Bytes             int
 			First, Last, Drop bool
+			Lang              string
 		}
 		json.Unmarshal(line, &o)
 		if o.Drop {
@@ -43,13 +45,16 @@ func fakeHear() {
 		}
 		if o.First {
 			sum[o.ID] = 0
+			if o.Lang != "" {
+				lang[o.ID] = " " + o.Lang
+			}
 		}
 		sum[o.ID] += o.Bytes
-		fmt.Printf("{\"id\":%q,\"text\":\"%07d%s\"}\n", o.ID, sum[o.ID], map[bool]string{true: " end"}[o.Last])
+		fmt.Printf("{\"id\":%q,\"text\":\"%07d%s%s\"}\n", o.ID, sum[o.ID], lang[o.ID], map[bool]string{true: " end"}[o.Last])
 	}
 }
 
-// hearRig: a relay with a small "model" on it. breaks: the first answer for the largest file ends in its middle.
+// hearRig: a relay with two small "models" on it, the first one's id is hearFirst, the other's "two". breaks: the first answer for the largest file ends in its middle.
 type hearRig struct {
 	dies   string // see fakeHear
 	asked  []string
@@ -62,7 +67,7 @@ func newHearRig(t *testing.T) *hearRig {
 	r := &hearRig{dies: filepath.Join(dir, "die")}
 	me, _ := os.Executable()
 	files := map[string][]byte{
-		hearModel + "/tokens.e2e.txt": []byte("a 0\n"), hearModel + "/big": []byte(strings.Repeat("0123456789", 100_000)),
+		"one/tokens.txt": []byte("a 0\n"), "one/big": []byte(strings.Repeat("0123456789", 100_000)), "two/other": []byte("b 0\n"),
 		hearProg + "/" + hearSystem() + "/hear": []byte("#!/bin/sh\nHEAR_FAKE='" + r.dies + "' exec '" + me + "'\n"),
 	}
 	list := func(pre string) (l []hearFile) {
@@ -94,39 +99,49 @@ func newHearRig(t *testing.T) *hearRig {
 		http.ServeContent(w, q, "", time.Time{}, strings.NewReader(string(b)))
 	}))
 	conf()
-	wasCfg, wasModel, wasProg := cfg, hearModelFiles, hearProgFiles
+	wasCfg, wasModels, wasProg := cfg, hearModels, hearProgFiles
 	hearingAt = filepath.Join(dir, "state", "hearing")
 	os.MkdirAll(filepath.Dir(hearingAt), 0o700)
 	cfg.Relay = "ws" + strings.TrimPrefix(sv.URL, "http")
-	hearModelFiles, hearProgFiles = list(hearModel), map[string][]hearFile{hearSystem(): list(hearProg)}
+	hearModels = []*hearModel{
+		{id: hearFirst, name: "One", languages: []string{"ru", "en"}, files: list("one/")},
+		{id: "two", name: "Two", languages: []string{"ru", "en", "de"}, several: true, files: list("two/")},
+	}
+	hearProgFiles = map[string][]hearFile{hearSystem(): list(hearProg)}
 	t.Cleanup(func() {
-		stopHear("the test is over")
-		hearLoad.Lock()
-		hearLoad.state, hearLoad.why = "", ""
-		hearLoad.Unlock()
+		stopHear("the test is over", hearFirst)
+		stopHear("the test is over", "two")
+		hearLoadMu.Lock()
+		clear(hearLoads)
+		hearLoadMu.Unlock()
+		heardMu.Lock()
+		clear(heardNow)
+		heardMu.Unlock()
 		sv.Close()
-		cfg, hearingAt, hearModelFiles, hearProgFiles = wasCfg, "", wasModel, wasProg
+		cfg, hearingAt, hearModels, hearProgFiles = wasCfg, "", wasModels, wasProg
 	})
 	return r
 }
 
-func hearingIs(t *testing.T, want string) map[string]any {
+func hearingIs(t *testing.T, id, want string) {
 	t.Helper()
-	var m map[string]any
+	var s hearState
 	for range 600 {
-		_, v := hearingState()
-		if m = v.(map[string]any); m["state"] == want {
-			return m
+		if s = hearModelOf(id).state(); s.State == want {
+			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("%v, want %s", m, want)
-	return nil
+	t.Fatalf("%s: %v, want %s", id, s, want)
 }
 
-func hearSay(t *testing.T, id string, at int, pcm []byte, final bool) (int, map[string]any) {
+func aModel(id string) json.RawMessage { return json.RawMessage(fmt.Sprintf(`{"model":%q}`, id)) }
+
+// hearSay: with `as`, by that model and, if there's a second one, in that language.
+func hearSay(t *testing.T, id string, at int, pcm []byte, final bool, as ...string) (int, map[string]any) {
 	t.Helper()
-	b, _ := json.Marshal(map[string]any{"offset": at, "audio": base64.StdEncoding.EncodeToString(pcm), "final": final})
+	as = append(as, "", "")
+	b, _ := json.Marshal(map[string]any{"model": as[0], "language": as[1], "offset": at, "audio": base64.StdEncoding.EncodeToString(pcm), "final": final})
 	st, v := hearPiece(id, b)
 	b, _ = json.Marshal(v)
 	var m map[string]any
@@ -136,20 +151,20 @@ func hearSay(t *testing.T, id string, at int, pcm []byte, final bool) (int, map[
 
 func TestHearingLoad(t *testing.T) {
 	r := newHearRig(t)
-	hearingIs(t, "absent")
+	hearingIs(t, "", "absent")
 	if st, m := hearSay(t, "a", 0, tone(3200, 3000), false); st != 409 || m["code"] != whyNoModel {
 		t.Fatal(st, m)
 	}
 	r.breaks = true
-	if st, v := loadHearing(); st != 200 {
+	if st, v := loadHearing(nil); st != 200 {
 		t.Fatal(v)
 	}
-	hearingIs(t, "ready")
+	hearingIs(t, "", "ready")
 	if s := strings.Join(r.asked, ","); !strings.Contains(s, "big ,") || !strings.Contains(s, "big bytes=500000-") {
 		t.Fatal("it didn't go on from where it broke off: ", s)
 	}
-	dropHearing()
-	hearingIs(t, "absent")
+	dropHearing(nil)
+	hearingIs(t, "", "absent")
 	if _, err := os.Stat(hearingDir()); err == nil {
 		t.Fatal("removed, and still there")
 	}
@@ -158,9 +173,9 @@ func TestHearingLoad(t *testing.T) {
 func TestHearingSpoiled(t *testing.T) {
 	r := newHearRig(t)
 	r.spoil = true
-	f := hearModelFiles[0]
+	f := hearModels[0].files[0]
 	if !strings.HasSuffix(f.path, "big") {
-		f = hearModelFiles[1]
+		f = hearModels[0].files[1]
 	}
 	if _, err := fetchHearFile(t.Context(), f, func(int64) {}); err == nil {
 		t.Fatal("another file than it should be, and taken")
@@ -171,10 +186,62 @@ func TestHearingSpoiled(t *testing.T) {
 	}
 }
 
+// Two models: each loaded, told of, used and removed by itself; the program goes with the last one.
+func TestHearingModels(t *testing.T) {
+	newHearRig(t)
+	if st, _ := loadHearing(aModel("three")); st != 404 {
+		t.Fatal("a model nobody knows: ", st)
+	}
+	loadHearing(aModel(hearFirst))
+	loadHearing(aModel("two"))
+	hearingIs(t, hearFirst, "ready")
+	hearingIs(t, "two", "ready")
+	sec := tone(bytesPerSec, 3000)
+	for _, c := range []struct{ id, model, lang, want string }{
+		{"a", "", "", "0032000 end"}, {"b", "two", "", "0032000 end"}, {"c", "two", "ru-en", "0032000 ru-en end"},
+		{"d", "two", "zh", "0032000 end"},        // it doesn't know that one: finds out itself
+		{"e", hearFirst, "ru-en", "0032000 end"}, // takes one only
+		{"f", hearFirst, "en", "0032000 en end"},
+	} {
+		if st, m := hearSay(t, c.id, 0, sec, true, c.model, c.lang); st != 200 || m["text"] != c.want {
+			t.Errorf("%v: %d %v", c, st, m)
+		}
+	}
+	if len(hearNow) != 2 {
+		t.Error("one for each model: ", len(hearNow))
+	}
+	hearNow[hearFirst].used = time.Now().Add(-time.Minute)
+	stopHear("to start it again", "two")
+	if _, err := ensureHear(hearModelOf("two")); err != nil || len(hearNow) != 1 {
+		t.Error("the unused one should make room: ", err, len(hearNow))
+	}
+	dropHearing(aModel(hearFirst))
+	hearingIs(t, hearFirst, "absent")
+	hearingIs(t, "two", "ready")
+	dropHearing(aModel("two"))
+	if _, err := os.Stat(hearingDir()); err == nil {
+		t.Fatal("both removed, and the program is still there")
+	}
+}
+
+// What the apps show is there for every model, and its files are all under one name.
+func TestHearModels(t *testing.T) {
+	for _, m := range hearModels {
+		if m.name == "" || m.about == "" || m.aboutRU == "" || len(m.languages) == 0 || m.least == 0 || m.room == 0 {
+			t.Errorf("%s: something isn't filled in", m.id)
+		}
+		for _, f := range m.files {
+			if filepath.Dir(f.path) != m.folder() || len(f.sha) != 64 || f.size == 0 {
+				t.Errorf("%s: %v", m.id, f)
+			}
+		}
+	}
+}
+
 func TestHearing(t *testing.T) {
 	r := newHearRig(t)
-	loadHearing()
-	hearingIs(t, "ready")
+	loadHearing(nil)
+	hearingIs(t, "", "ready")
 	sec := tone(bytesPerSec, 3000)
 	want := func(at int, pcm []byte, final bool, status int, text string, have int) {
 		t.Helper()
@@ -214,15 +281,16 @@ func TestHearing(t *testing.T) {
 // Recordings through the real model, as a device sends them but one after another:
 //
 //	TOWER_HEAR_WAVS='<dictations>/*/*.wav' TOWER_HEAR_OUT=<file, "<name>\t<text>" a line, as -demoHear writes> [TOWER_HEAR_FILES=~/.hegemon/speech-model]
+//	[TOWER_HEAR_MODEL=nemotron-3.5] [TOWER_HEAR_LANG=ru]
 func TestHearingArchive(t *testing.T) {
 	pattern, out := os.Getenv("TOWER_HEAR_WAVS"), os.Getenv("TOWER_HEAR_OUT")
 	if pattern == "" {
 		t.Skip()
 	}
 	if from := os.Getenv("TOWER_HEAR_FILES"); from != "" {
-		hearingAt = t.TempDir()
+		hearingAt = filepath.Join(t.TempDir(), "hearing")
 		os.Symlink(from, hearingDir())
-		defer func() { stopHear("the test is over"); hearingAt = "" }()
+		defer func() { stopHear("the test is over", cmp.Or(os.Getenv("TOWER_HEAR_MODEL"), hearFirst)); hearingAt = "" }()
 	}
 	files, _ := filepath.Glob(pattern)
 	var said strings.Builder
@@ -233,7 +301,7 @@ func TestHearingArchive(t *testing.T) {
 		start := time.Now()
 		for at := 0; at < len(pcm); at += 4800 {
 			to := min(len(pcm), at+4800)
-			st, m := hearSay(t, id, at, pcm[at:to], to == len(pcm))
+			st, m := hearSay(t, id, at, pcm[at:to], to == len(pcm), os.Getenv("TOWER_HEAR_MODEL"), os.Getenv("TOWER_HEAR_LANG"))
 			if st != 200 {
 				t.Fatal(f, st, m)
 			}

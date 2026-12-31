@@ -197,9 +197,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET hearing":
 		return hearingState()
 	case "POST hearing":
-		return loadHearing()
+		return loadHearing(req.Body)
 	case "DELETE hearing":
-		return dropHearing()
+		return dropHearing(req.Body)
 	case "POST hearing :id":
 		return hearPiece(id, req.Body)
 	case "DELETE hearing :id":

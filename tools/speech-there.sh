@@ -1,12 +1,12 @@
 #!/bin/bash
-# A relay with the computer's speech model on it and a server tied to the simulator, for the UI test SpeechThere (docs/testing.md), and what it asks for.
+# A relay with the computer's speech models on it and a server tied to the simulator, for the UI test SpeechThere (docs/testing.md), and what it asks for.
 # tools/speech-there.sh <empty dir with relayd and hegemon> <port> <simulator>; ends when <dir>/stop appears. The app newly installed.
 S=$1 PORT=$2 SIM=$3 M=$HOME/.hegemon/speech-model
 # Its own folder for the model: else a scratch server takes the real one's.
 export TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json TOWER_HEARING=$S/state/hearing
 mkdir -p "$S/state/chats" "$S/data/models" "$S/projects/shop" "$S/shots"
 rm -f "$S/stop" "$S"/shots/ask-*
-for v in hear-1 gigaam-v4-rnnt-640-int8 gigaam-v4-rnnt-640-fp16; do ln -sfn "$M/$v" "$S/data/models/$v"; done
+for v in hear-2 gigaam-v4-rnnt-640-int8 gigaam-multilingual-v2-640-int8 nemotron-3.5-560-int8 gigaam-v4-rnnt-640-fp16; do ln -sfn "$M/$v" "$S/data/models/$v"; done
 echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\", \"mac_name\": \"MacBook Pro\"}" > "$TOWER_CONFIG"
 ID=c5c5c5c5-1111-4222-8333-444444444444 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "{\"meta\":{\"id\":\"$ID\",\"project\":\"shop\",\"title\":\"shop\",\"created\":\"$NOW\",\"updated\":\"$NOW\",\"started\":true,\"prompt_rev\":99},\"items\":[{\"id\":\"u1\",\"kind\":\"user\",\"text\":\"Hello\",\"ts\":\"$NOW\",\"state\":\"sent\"}]}" > "$S/state/chats/$ID.json"

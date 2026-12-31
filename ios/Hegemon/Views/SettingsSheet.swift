@@ -75,7 +75,7 @@ struct SettingsSheet: View {
                 store.sendPushToken() // the pushes' language too
             }
             divider
-            VoiceModelRow()
+            SpeechModelRow()
             divider
             says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
             if store.server?.wantsNewerApp == true {

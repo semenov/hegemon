@@ -29,17 +29,18 @@ extension Composer {
     }
 
     /// There's no model yet where speech is to be recognized: the microphone is of another color, and a tap asks to load it.
-    var micAsks: Bool { SpeechPlace.shared.place == .computer ? !ComputerVoice.shared.ready(store) && !VoiceModel.shared.ready : !VoiceModel.shared.ready }
+    var micAsks: Bool { SpeechPlace.shared.place == .computer ? !ComputerVoice.shared.ready(store) && !SpeechPlace.shared.spare : !VoiceModel.shared.ready }
 
     func micTapped() {
         let place = SpeechPlace.shared, model = VoiceModel.shared
         if place.place == .computer {
-            if ComputerVoice.shared.ready(store) { return store.connection == .online || model.ready ? dictate() : tap { speechAsk = .away } }
+            if ComputerVoice.shared.ready(store) { return store.connection == .online || place.spare ? dictate() : tap { speechAsk = .away } }
             return tap { askComputer() }
         }
         guard model.ready else {
             return tap {
                 if model.state != .absent { showsModel = true; return }
+                if !place.picked, let l = Language.spoken.first, l != "ru", l != "en", ComputerVoice.shared.chooses(store) { return suggest() }
                 place.look()
                 speechAsk = place.offers && ComputerVoice.shared.can(store) ? .weak : .download
             }
@@ -53,6 +54,14 @@ extension Composer {
     /// The computer is to do it, and as far as we know it has no model.
     private func askComputer() {
         Task { speechAsk = await SpeechAsk.ofComputer(store, shows: $showsModel) { dictate() } }
+    }
+
+    /// The model here doesn't know the phone's language: one on the computer may.
+    private func suggest() {
+        Task {
+            try? await ComputerVoice.shared.refresh(store)
+            speechAsk = ComputerVoice.shared.suited(store).map { .suited($0) } ?? .download
+        }
     }
 
     func dictate() {
@@ -120,13 +129,19 @@ extension Composer {
 /// one that listens, nor the pink of what's wrong.
 private struct MicWithoutModel: View {
     let small: Bool
+    @Environment(AppStore.self) private var store
+    /// Of what's being loaded, there or here.
+    private var progress: Double? {
+        if SpeechPlace.shared.place == .computer { return ComputerVoice.shared.state(store).flatMap { $0.going ? $0.progress : nil } }
+        return VoiceModel.shared.going ? VoiceModel.shared.progress : nil
+    }
     var body: some View {
         ZStack {
             Circle().fill(Theme.raised)
             Circle().fill(Theme.violet.opacity(0.2))
             Circle().strokeBorder(Theme.violet.opacity(0.55), lineWidth: 1.5)
-            if VoiceModel.shared.going {
-                Circle().inset(by: 1.25).trim(from: 0, to: max(0.02, VoiceModel.shared.progress))
+            if let progress {
+                Circle().inset(by: 1.25).trim(from: 0, to: max(0.02, progress))
                     .stroke(Theme.accent, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
             }
             Image(systemName: "mic.fill").font(.ui(small ? 15 : 18, .semibold)).foregroundStyle(Theme.violet)

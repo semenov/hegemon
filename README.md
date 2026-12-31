@@ -53,9 +53,10 @@ transcripts stay where Claude keeps them, so `claude --resume <chat id>` works t
 
 Dictation is recognized on the device itself, iPhone, iPad or Mac, by GigaAM v4 (MIT; Russian with English) in
 Core ML, which the app downloads once (483 MB). A device that doesn't manage leaves it to the computer, if you choose so:
-the sound goes there end-to-end encrypted and isn't kept (`docs/dictation.md`).
+the sound goes there end-to-end encrypted and isn't kept (`docs/dictation.md`). There it can also be recognized by
+GigaAM Multilingual v2 (MIT) or Nemotron 3.5 ASR (OpenMDW 1.1), chosen in the settings, for some forty languages together.
 
-For that the server downloads a model of its own when asked to (290 MB; the program that runs it: `voice/`). An older
+For that the server downloads a model of its own when asked to (290 to 850 MB; the program that runs it: `voice/`). An older
 way, which no app asks for now: GigaAM v4 in steno, a separate
 service on the Mac: `steno app add hegemon` gives the key, kept in `~/.config/hegemon/steno.key`. Without it or
 when it fails, Whisper does it. `"dictation": "whisper"` in the config uses only Whisper. Sound quieter than

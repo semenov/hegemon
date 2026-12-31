@@ -12,7 +12,7 @@ final class SpeechThere: XCTestCase {
 
     private func launch(_ wav: String, _ more: [String] = []) {
         continueAfterFailure = true
-        app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? "", "-demoDictateFile", (env["TOWER_WAVS"] ?? "") + "/\(wav).wav", "-composerDrafts", "{}"] + more
+        app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? "", "-demoDictateFile", (env["TOWER_WAVS"] ?? "") + "/\(wav).wav", "-composerDrafts", "{}"] + (more.contains("-speechModel") ? [] : ["-speechModel", "gigaam-v4"]) + more
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if ask.waitForExistence(timeout: 3) { ask.tap() }
@@ -117,12 +117,58 @@ final class SpeechThere: XCTestCase {
         Tasks.shot(app, "there-9-slow-ru")
         app.alerts.buttons["Отмена"].tap()
         app.terminate()
-        app.launchArguments = ["-demoSettings", "YES", "-AppleLanguages", "(ru)", "-speechPlace", "computer"]
+        app.launchArguments = ["-demoSettings", "YES", "-demoPanel", "speech", "-AppleLanguages", "(ru)", "-speechPlace", "computer", "-speechModel", "gigaam-v4"]
         app.launch()
         sleep(5)
-        app.buttons["settings.speech.place"].firstMatch.tap()
+        app.buttons["speech.place"].firstMatch.tap()
         sleep(1)
         Tasks.shot(app, "there-10-settings-ru")
+    }
+
+    /// The list of models: one of the computer's is chosen and downloaded there, told the languages, and dictated to. Then a phone in German, which is
+    /// offered it by itself; and one in Japanese, the other.
+    func test6Models() {
+        continueAfterFailure = true
+        app.launchArguments = ["-demoSettings", "YES", "-demoPanel", "speech", "-AppleLanguages", "(ru)"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if springboard.waitForExistence(timeout: 4) { springboard.tap() }
+        let multi = app.buttons["speech.model.gigaam-multilingual-v2"]
+        XCTAssertTrue(multi.waitForExistence(timeout: 10))
+        sleep(1)
+        Tasks.shot(app, "models-1-list-ru")
+        multi.tap()
+        let yes = app.alerts.buttons["Скачать"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        Tasks.shot(app, "models-2-question-ru")
+        yes.tap()
+        sleep(1)
+        Tasks.shot(app, "models-3-loading-ru")
+        XCTAssertTrue(app.buttons["speech.remove.gigaam-multilingual-v2"].waitForExistence(timeout: 60))
+        app.buttons["speech.language"].tap()
+        sleep(1)
+        Tasks.shot(app, "models-4-languages-ru")
+        for l in ["Русский", "Английский"] { app.buttons[l].firstMatch.tap(); usleep(400_000) }
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.08)).tap()
+        sleep(1)
+        Tasks.shot(app, "models-5-chosen-ru")
+        app.terminate()
+        launch("short", ["-speechModel", "gigaam-multilingual-v2"])
+        dictate(9)
+        mic.tap()
+        done(40, "диктовку", "список задач")
+        app.terminate()
+        for (l, name) in [("de", "GigaAM Multilingual v2"), ("ja", "Nemotron 3.5")] {
+            app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? "", "-composerDrafts", "{}", "-speechLoad", "YES", "-speechSpoken", l, "-speechPlace", "none", "-speechModel", "none"]
+            app.launch()
+            XCTAssertTrue(field.waitForExistence(timeout: 15))
+            sleep(2)
+            mic.tap()
+            XCTAssertTrue(app.alerts.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.waitForExistence(timeout: 8), "\(l): not offered")
+            Tasks.shot(app, "models-6-suited-" + l)
+            app.alerts.buttons["No"].tap()
+            app.terminate()
+        }
     }
 
     /// Too little memory, seen before the download. By itself on an app newly installed: what test4Slow found out would stand instead.
