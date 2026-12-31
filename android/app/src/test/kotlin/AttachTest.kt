@@ -30,6 +30,7 @@ class AttachTest {
     @get:Rule val folder = TemporaryFolder()
     private val far = Pretend()
     private val pocket = Pocket().also { it.all[far.id] = ByteArray(32) { 3 }; far.devices += Crypto.publicKey(ByteArray(32) { 3 }).base64() }
+    private var asksConsent = false
     private var takes: ((JsonObject) -> Pair<Int, String>?)? = null
     private val disk get() = Disk(folder.root)
     private val models = """[{"value":"claude-opus-5-6","displayName":"Opus 5.6","levels":[{"id":"low"},{"id":"high"}],"level":"high"},{"value":"claude-sonnet-5-6","displayName":"Sonnet 5.6","levels":[{"id":"low"},{"id":"high"}],"level":"high"}]"""
@@ -45,7 +46,7 @@ class AttachTest {
     private fun test(body: suspend TestScope.(Store) -> Unit) = runTest { far.answer = ::serve; disk.save(Disk.Computers(listOf(far.paired), far.id)); app { body(it.current!!) } }
     private suspend fun TestScope.app(body: suspend TestScope.(Computers) -> Unit) {
         val d = StandardTestDispatcher(testScheduler); val scope = CoroutineScope(d + SupervisorJob())
-        world = World(far, pocket, disk, scope, { currentTime }, d, d, line = { d })
+        world = World(far, pocket, disk, scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent)
         val all = Computers(world) { "Anna's phone" }
         try { all.start(); wait(); body(all) } finally { scope.cancel(); runCurrent() }
     }
@@ -165,6 +166,20 @@ class AttachTest {
         s.shareAgain(s.shared.single(), SharePlace.newTopic); wait()
         assertEquals("Look", bodies("/api/topics").single().text("text")); assertTrue(s.shared.isEmpty())
     }
+
+    @Test fun nothingWithoutConsent() { asksConsent = true; test { s ->
+        // It waited for the computer, and the consent was taken back meanwhile
+        far.online = false; far.refuses = { it.breaks() }; far.wires.last().breaks(); wait()
+        backgroundScope.launch { world.outbox.share(shared(toP), s) }; wait(130_000); assertNull(s.shared.single().error)
+        far.online = true; far.refuses = null; backgroundScope.launch { world.outbox.resume(s) }; wait(60_000)
+        assertEquals(ConsentWords.no(Engine.Claude), s.shared.single().error); assertTrue(bodies(post).isEmpty()); assertNull(s.consent.asking)
+        s.shareAgain(s.shared.single()); wait(); assertEquals(Engine.Claude, s.consent.asking); s.consent.answer(false); wait(); assertTrue(bodies(post).isEmpty())
+        s.shareAgain(s.shared.single()); wait(); s.consent.answer(true); wait(); assertEquals(1, bodies(post).size); assertTrue(s.shared.isEmpty())
+        // Another agent gets the whole conversation
+        val c = opened(s); c.setModel(ModelPick("cx:gpt-6-luna")); wait()
+        assertEquals(Engine.Codex, s.consent.asking); assertEquals("claude-opus-5-6", c.pick.model); s.consent.answer(false); wait(); assertTrue(bodies("/api/chats/a").isEmpty())
+        c.setModel(ModelPick("cx:gpt-6-luna")); wait(); s.consent.answer(true); wait(); assertEquals("cx:gpt-6-luna", c.pick.model)
+    } }
 
     @Test fun sharedToWhereNoChatIs() = test { s ->
         world.outbox.share(shared(SharePlace(SharePlace.Kind.Project, null, "garden", "garden")), s)

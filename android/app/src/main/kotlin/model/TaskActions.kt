@@ -26,7 +26,7 @@ import kotlinx.serialization.json.putJsonArray
 private fun Store.task(chat: String, method: String, path: String, body: JsonObjectBuilder.() -> Unit = {}) = act { call(method, "/api/chats/$chat/$path", buildJsonObject(body), 40_000) }
 
 /** It's next, in a session of its own; one that broke goes on. */
-fun Store.startTask(chat: String, id: String) = task(chat, "POST", "starttodo") { put("id", id) }
+fun Store.startTask(chat: String, id: String) = agreed(doer(chat, id)) { task(chat, "POST", "starttodo") { put("id", id) } }
 /** `what`: auto, readonly, alone, follows. */
 fun Store.setTask(chat: String, id: String, what: String, on: Boolean) = task(chat, "PATCH", "todos") { put("id", id); put(what, on) }
 fun Store.cancelTask(chat: String, id: String, why: String) = task(chat, "POST", "canceltodo") { put("id", id); put("reason", why) }
@@ -34,7 +34,7 @@ fun Store.restoreTask(chat: String, id: String) = task(chat, "POST", "restoretod
 fun Store.deleteTask(chat: String, id: String) = task(chat, "DELETE", "todos?todo=" + encoded(id))
 fun Store.orderTasks(chat: String, ids: List<String>) = task(chat, "POST", "ordertodos") { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } }
 /** A ready answer: the one that asked goes on with it. */
-fun Store.answerTask(chat: String, id: String, words: String) = task(chat, "POST", "answertodo") { put("id", id); put("text", words); put("client_id", UUID.randomUUID().toString()) }
+fun Store.answerTask(chat: String, id: String, words: String) = agreed(doer(chat, id)) { task(chat, "POST", "answertodo") { put("id", id); put("text", words); put("client_id", UUID.randomUUID().toString()) } }
 /** Its undoing waits for its turn, and isn't wanted any more. */
 fun Store.dropUndo(chat: String, id: String) = task(chat, "POST", "undotodo") { put("id", id); put("drop", true) }
 /** Stops the agent, at all that its session does. */
@@ -154,7 +154,9 @@ class Fetched(private val store: Store, private val field: (box: String) -> Fiel
 /** Words that go by one call, with what's attached: they stay in the field, and on the disk (but for secrets), till the computer has them, and go under the same number until then. */
 open class Saying(protected val store: Store, val field: Field) {
     var sending by mutableStateOf(false); private set
-    protected fun send(path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) {
+    /** `hears`: whose consent the words need; they stay in the field meanwhile. */
+    protected fun send(hears: Engine, path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) { if (!field.nothing) store.agreed(hears) { go(path, body, after) } }
+    private fun go(path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) {
         if (sending || field.nothing) return
         val words = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList()
         sending = true
@@ -192,7 +194,7 @@ class OpenTask(store: Store, val chat: String, val id: String, field: Field) : S
     }
 
     /** A word about it: its agent answers, and sees by itself whether it was the decision. */
-    fun say() = send("/api/chats/$chat/saytodo", { put("id", id) }) { said = true; load(); found?.let { find(it.key) } }
+    fun say() = send(store.doer(chat, id, found), "/api/chats/$chat/saytodo", { put("id", id) }) { said = true; load(); found?.let { find(it.key) } }
 
     override suspend fun of(item: String, n: Int): ByteArray = throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
     override suspend fun file(item: String, src: String): ByteArray = try {
@@ -224,7 +226,7 @@ class OpenEntry(store: Store, val id: String, field: Field) : Saying(store, fiel
     }
 
     /** It asks back, or decides: the agent tells which. */
-    fun say() { val e = entry ?: return; send("/api/chats/${e.chat}/comment", { put("question", e.item.orEmpty()) }) { load() } }
+    fun say() { val e = entry ?: return; send(store.hears(e), "/api/chats/${e.chat}/comment", { put("question", e.item.orEmpty()) }) { load() } }
 }
 
 // Answers right from the inbox. The entry leaves the lists at once, and is back if the computer didn't take it.
@@ -234,9 +236,10 @@ private fun Store.closing(e: InboxEntry, path: String, body: JsonObjectBuilder.(
     return act { try { call("POST", path, buildJsonObject(body), 40_000) } catch (x: IOException) { closedHere = closedHere - e.id; throw x } }
 }
 /** By a button; a question of a task has its page. */
-fun Store.answer(e: InboxEntry, words: String) = closing(e, "/api/chats/${e.chat}/messages") { put("text", words); put("client_id", UUID.randomUUID().toString()); put("answers", e.item.orEmpty()) }
-/** To a permission, or to the questions of the agent's own tool. */
-fun Store.answer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>? = null) = closing(e, "/api/chats/${e.chat}/answer") {
+fun Store.answer(e: InboxEntry, words: String) = agreed(hears(e)) { closing(e, "/api/chats/${e.chat}/messages") { put("text", words); put("client_id", UUID.randomUUID().toString()); put("answers", e.item.orEmpty()) } }
+/** To a permission, or to the questions of the agent's own tool. Allow and Deny say nothing of the person's own. */
+fun Store.answer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>? = null) { if (answers == null) goAnswer(e, ask, allow, null) else agreed(hears(e)) { goAnswer(e, ask, allow, answers) } }
+private fun Store.goAnswer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>?) = closing(e, "/api/chats/${e.chat}/answer") {
     put("request_id", ask.requestId.orEmpty()); put("allow", allow)
     if (answers != null) put("answers", JsonObject(answers.mapValues { JsonPrimitive(it.value) }))
 }

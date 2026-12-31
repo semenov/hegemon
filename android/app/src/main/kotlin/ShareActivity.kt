@@ -37,7 +37,7 @@ class ShareActivity : ComponentActivity() {
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
         sharing.begin(app, intent)
-        setContent { Look { SharePage(app.computers, sharing) { finish() } } }
+        setContent { Look { SharePage(app.computers, sharing) { finish() }; ConsentCard(app.consent) } }
     }
     override fun onStart() { super.onStart(); app.front(true) }
     override fun onStop() { super.onStop(); app.front(false) }
@@ -61,6 +61,8 @@ class Sharing : ViewModel() {
     private var app: HegemonApp? = null
     private var reading: Job? = null
     private var closed = false
+    /** The card about the agent's company is over the page. */
+    private var asking = false
 
     fun begin(app: HegemonApp, intent: Intent) {
         if (this.app != null) return
@@ -88,7 +90,13 @@ class Sharing : ViewModel() {
 
     fun send(store: Store, place: SharePlace) {
         val world = app?.world ?: return
-        if (stage != Stage.Writing || loading) return
+        if (stage != Stage.Writing || loading || asking) return
+        val e = store.hears(place)
+        if (world.consent.has(e)) return go(world, store, place.copy(agent = e.tag))
+        asking = true
+        world.scope.launch { val yes = world.consent.ask(e); asking = false; if (yes && !closed) go(world, store, place.copy(agent = e.tag)) }
+    }
+    private fun go(world: World, store: Store, place: SharePlace) {
         val m = Unsent(UUID.randomUUID().toString(), store.computer.id, place.chat.orEmpty(), ShareText.message(words.text.toString(), text), System.currentTimeMillis(), enclosed = enclosed.toList(), place = place)
         stage = Stage.Sending; problem = null
         // Not this page's: it goes on when the page is closed
@@ -105,6 +113,7 @@ class Sharing : ViewModel() {
 
     override fun onCleared() {
         closed = true
+        if (asking) app?.world?.consent?.answer(false)
         reading?.cancel()
         if (stage == Stage.Writing) app?.world?.dropEnclosed(enclosed.toList())
     }

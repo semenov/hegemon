@@ -31,6 +31,7 @@ comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its com
 - **What the server sends by itself** (`describe.go`, the gate's judges, names of chats) is named in the card: another agent signed in there may get a small part. Projects are described only once there's a chat or a task (`anyTalk`). The server doesn't know the consents. A new use of that kind: change `ConsentWords.others`.
 - The card has a link to the privacy policy (`ConsentWords.policy`, the same as in the settings): the relay's page, there once the relay is deployed.
 - The example (`isExample`) never asks: nothing leaves the device there.
+- On Android: `docs/android-consent.md`. A text changed here is changed there too (`tools/words.py`).
 - The simulator and the unit tests never ask (`Consent.make`); `-demoConsent YES` is a new device, `-demoConsent` forgets at each start. UI test: `ConsentAsk`.
 
 ## What came of it in the settings

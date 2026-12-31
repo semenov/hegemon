@@ -31,6 +31,8 @@ import kotlinx.serialization.Serializable
     @Serializable data class Waiting(val entry: String) : Route
     @Serializable data object Usage : Route
     @Serializable data object Settings : Route
+    /** Which agents may get the person's data. */
+    @Serializable data object Consent : Route
     /** The speech models. */
     @Serializable data object Speech : Route
     @Serializable data object Devices : Route

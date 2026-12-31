@@ -85,7 +85,7 @@ class DictationTest {
         far.answer = ::serve
         Disk(folder.root).save(Disk.Computers(listOf(far.paired), far.id))
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
-        val world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, mic = { Pretended { currentTime } }, mostSound = most)
+        val world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, mic = { Pretended { currentTime } }, mostSound = most, asksConsent = false)
         val all = Computers(world) { "Anna's phone" }
         try { all.start(); wait(); val s = all.current!!; val c = s.chat("a"); s.enter(c); wait(); body(s, c) } finally { scope.cancel(); runCurrent() }
     }

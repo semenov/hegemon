@@ -46,6 +46,10 @@ class Disk(private val dir: File) {
     @Synchronized fun speech(): Speech.Kept? = try { speechFile.takeIf { it.exists() }?.readBytes()?.json()?.read(Speech.Kept.serializer()) } catch (_: IOException) { null }
     @Synchronized fun saveSpeech(k: Speech.Kept) = written("the speech model's choice") { speechFile.writeAside(wire.encodeToString(Speech.Kept.serializer(), k).toByteArray()) }
 
+    private val consentFile = File(dir, "consent.json")
+    @Synchronized fun consent(): Consent.Kept? = try { consentFile.takeIf { it.exists() }?.readBytes()?.json()?.read(Consent.Kept.serializer()) } catch (_: IOException) { null }
+    @Synchronized fun saveConsent(k: Consent.Kept) = written("the consent") { consentFile.writeAside(wire.encodeToString(Consent.Kept.serializer(), k).toByteArray()) }
+
     // What's written and not sent (Outbox.kt)
 
     private fun unsentFile(id: String) = File(dir, "outbox/$id.json")

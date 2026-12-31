@@ -66,6 +66,7 @@ class TasksTest {
     private val far = Pretend()
     private val pocket = Pocket().also { it.all[far.id] = ByteArray(32) { 3 }; far.devices += Crypto.publicKey(ByteArray(32) { 3 }).base64() }
     private val ask = """{"id":"q/a/t1","kind":"question","need":"decide","at":5,"chat":"a","project":"atlas","item":"t1","question":"Buy it?","replies":["Yes","No"],"by":{"kind":"chat","name":"atlas"}}"""
+    private var asksConsent = false
     private var takes: (JsonObject) -> Pair<Int, String>? = { null }
     private fun list(rev: Int, open: String) = """{"t":"list","rev":$rev,"chats":[{"id":"a","project":"atlas"}],"inbox":{"open":[$open]}}"""
 
@@ -73,7 +74,7 @@ class TasksTest {
         far.answer = { w, m -> when (m.text("path")) { "/chats" -> 200 to "{}".also { w.say(list(1, ask)) }; "/api/projects" -> 200 to "[]"; else -> takes(m) ?: (200 to """{"ok":true}""") } }
         Disk(folder.root).save(Disk.Computers(listOf(far.paired), far.id))
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
-        val all = Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d })) { "Anna's phone" }
+        val all = Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent)) { "Anna's phone" }
         try { all.start(); wait(); body(all.current!!) } finally { scope.cancel(); runCurrent() }
     }
     private fun TestScope.wait(ms: Long = 200) { advanceTimeBy(ms); runCurrent() }
@@ -92,6 +93,18 @@ class TasksTest {
         // Out of the list, it isn't remembered as answered any more
         far.wires.last().say(list(2, "")); wait(); assertTrue(s.closedHere.isEmpty()); assertNull(s.problem)
     }
+
+    @Test fun nothingWithoutConsent() { asksConsent = true; test { s ->
+        val e = s.waiting.single(); val consent = s.consent; val t = s.fetched.task("a", "T1"); wait()
+        fun no() { wait(); assertEquals(Engine.Claude, consent.asking); consent.answer(false); wait() }
+        s.answer(e, "Yes"); no(); assertEquals("it stays", 1, s.waiting.size)
+        t.field.mention("How long?"); t.say(); no(); assertTrue(t.field.text.contains("How long?")); assertFalse(t.sending)
+        s.answerTask("a", "T1", "Yes"); no(); s.startTask("a", "T1"); no()
+        assertTrue(listOf("messages", "saytodo", "answertodo", "starttodo").all { far.asked("/api/chats/a/$it").isEmpty() })
+        s.cancelTask("a", "T1", ""); wait(); assertNull(consent.asking); assertEquals(1, far.asked("/api/chats/a/canceltodo").size)
+        s.answer(e, "Yes"); wait(); consent.answer(true); wait()
+        assertTrue(s.waiting.isEmpty()); assertEquals(1, far.asked("/api/chats/a/messages").size)
+    } }
 
     @Test fun historyByPages() = test { s ->
         fun rows(vararg n: Int) = n.joinToString(",") { """{"id":"$it","title":"T$it","stage":"done","done":$it}""" }

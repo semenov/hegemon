@@ -267,7 +267,7 @@ class StoreTest {
     }
     private fun TestScope.computers(scope: CoroutineScope): Computers {
         val d = StandardTestDispatcher(testScheduler)
-        return Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d })) { "Anna's phone" }
+        return Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = false)) { "Anna's phone" }
     }
     private fun link(secret: ByteArray = far.secret, key: String = far.paired.key, id: String = far.id) =
         PairLink(far.paired.copy(id = id, key = key), java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(secret))
@@ -438,7 +438,7 @@ class DirectTest {
         val scope = CoroutineScope(d + SupervisorJob())
         val disk = Disk(folder.root)
         local = LocalNetwork(disk) { missing }
-        val all = Computers(World(far, pocket, disk, scope, { currentTime }, d, d, line = { d }, local = local)) { "Anna's phone" }
+        val all = Computers(World(far, pocket, disk, scope, { currentTime }, d, d, line = { d }, local = local, asksConsent = false)) { "Anna's phone" }
         local.changed = { far.near = local.open; all.nearChanged() }
         try { body(all) } finally { scope.cancel(); runCurrent() }
     }

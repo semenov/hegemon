@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
     Section(tr("App", "Приложение")) {
         LanguageRow()
         Between(); Opens(tr("Dictation", "Диктовка"), store.speech.let { it.state(store)?.name ?: "" }) { go(Route.Speech) }
+        Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
         if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) }
         else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) }

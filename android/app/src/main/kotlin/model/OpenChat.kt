@@ -149,9 +149,14 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
     val asks get() = model.meta.questions.filter { it.id !in model.answeredHere }
     private fun inSight(q: OpenQuestion) = model.boxes.firstOrNull { it.id == q.id }?.let(model::isLastWord) == true
 
-    /** What's in the field. */
-    fun send() { val t = field.take() ?: return; say(t.text, enclosed = t.enclosed, secrets = t.secrets) { field.sent() } }
-    fun reply(box: ItemBox, words: String) { say(words, asks.firstOrNull { it.id == box.id } ?: return) }
+    /** The one that gets what's said here. Before the chat has come, the list knows. */
+    val hears get() = comingModel?.let { Engine.running(it.model) } ?: if (model.loaded) model.meta.agent else store.hears(id)
+    /** What carries the person's words waits for their consent; until then nothing of it has begun, and it may be asked for twice. */
+    private fun agreed(then: () -> Unit) = store.agreed(hears, then)
+
+    /** What's in the field; it stays there until it may go. */
+    fun send() { if (!field.nothing) agreed { field.take()?.let { t -> say(t.text, enclosed = t.enclosed, secrets = t.secrets) { field.sent() } } } }
+    fun reply(box: ItemBox, words: String) = agreed { asks.firstOrNull { it.id == box.id }?.let { say(words, it) } }
 
     private fun say(text: String, answers: OpenQuestion? = null, enclosed: List<Enclosure> = emptyList(), secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
         // Words right under a question may answer it: whether they do, the agent sees
@@ -188,7 +193,8 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         world.outbox.back(m.id); model.taken(it.id); model.remove(it.id)
     }
 
-    fun sendAgain(it: Item) {
+    fun sendAgain(it: Item) = agreed { if (model.item(it.id)?.state == "failed") goAgain(it) }
+    private fun goAgain(it: Item) {
         if (it.id.startsWith(LOCAL)) {
             val m = world.outbox.again(it.id.removePrefix(LOCAL), store) ?: return
             if (m.tapped) m.question?.let { q -> model.answered(q) }
@@ -209,6 +215,9 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
     val pick get() = comingModel ?: ModelPick(model.meta.model.orEmpty(), model.meta.effort.orEmpty())
     fun setModel(p: ModelPick) {
         if (p == pick) return
+        // Another agent gets the whole conversation
+        val gets = Engine.running(p.model)
+        if (!store.consent.has(gets)) return store.agreed(gets) { setModel(p) }
         val was = model.meta.model.orEmpty(); val models = store.models
         // Only another level: what an error broke off isn't taken up for that
         val other = p.model != was && (models.of(p.model) == null || models.of(p.model) != models.of(was))
@@ -236,8 +245,9 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         store.act { try { call("POST", "/api/chats/$id/question", buildJsonObject { put("id", box.id) }) } catch (e: IOException) { model.answered(box.id, false); throw e } }
     }
 
-    /** To a permission or the agent's own questions. One that had got there after all isn't applied twice, so it can be sent again. */
-    fun answer(ask: Item, allow: Boolean, answers: Map<String, String>?) {
+    /** To a permission or the agent's own questions. One that had got there after all isn't applied twice, so it can be sent again. Allow and Deny say nothing of the person's own. */
+    fun answer(ask: Item, allow: Boolean, answers: Map<String, String>?) = if (answers == null) goAnswer(ask, allow, null) else agreed { goAnswer(ask, allow, answers) }
+    private fun goAnswer(ask: Item, allow: Boolean, answers: Map<String, String>?) {
         val request = ask.requestId ?: return; val way = model.answering
         if (way[ask.id].let { it == Answering.Sending || it == Answering.Taken }) return
         way[ask.id] = Answering.Sending
@@ -289,6 +299,10 @@ class Beginning(val what: Route, private val store: Store, private val world: Wo
     var made by mutableStateOf<String?>(null); private set
 
     fun send() {
+        if (field.nothing) return
+        store.agreed(field.pick?.let { Engine.running(it.model) } ?: store.starts) { go() }
+    }
+    private fun go() {
         if (sending || field.nothing) return
         val text = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList(); val pick = field.pick
         sending = true; error = null

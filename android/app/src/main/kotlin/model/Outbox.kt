@@ -79,7 +79,10 @@ class Outbox(private val world: World) {
     sealed interface End { data object Sent : End; class Later(val why: RelayError) : End; class Refused(val why: String) : End }
     suspend fun share(m: Unsent, store: Store): End { all = all + m; return go(m, store, false) {} }
     /** What still waits for this computer goes. */
-    suspend fun resume(store: Store) { for (m in all.filter { it.place != null && it.error == null && it.computer == store.computer.id }) if (m.id !in going && this[m.id] != null) go(m, store, true) {} }
+    suspend fun resume(store: Store) { for (m in all.filter { it.place != null && it.error == null && it.computer == store.computer.id }) if (m.id !in going && this[m.id] != null) {
+        val e = store.hears(m.place!!)
+        if (world.consent.has(e)) go(m, store, true) {} else refuse(m, ConsentWords.no(e), store) // taken back since; "Send again" asks
+    } }
     val waiting get() = all.any { it.place != null && it.error == null }
 
     private suspend fun go(m: Unsent, store: Store, again: Boolean, kept: () -> Unit): End {
@@ -117,11 +120,14 @@ class Outbox(private val world: World) {
     private suspend fun failed(m: Unsent, e: IOException, store: Store): End {
         if (this[m.id] == null) return End.Sent // only the answer was lost: the chat has it
         if (m.place != null && e is RelayError && e.passes) { waits(); return End.Later(e) }
-        val now = m.copy(error = e.shown)
+        return refuse(m, e.shown, store)
+    }
+    private suspend fun refuse(m: Unsent, why: String, store: Store): End {
+        val now = m.copy(error = why)
         all = all.map { if (it.id == m.id) now else it }
         store.opened(m.chat)?.notSent(now)
         withContext(world.writing) { world.disk.keep(now) }
-        return End.Refused(e.shown)
+        return End.Refused(why)
     }
 
     /** The computer has it, or it isn't wanted any more. */

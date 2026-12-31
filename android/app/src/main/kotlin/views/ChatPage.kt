@@ -168,7 +168,7 @@ private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
 }
 
 /** Only what a browser, the mail or the phone is for: an agent's words may hold any address. */
-private fun Context.web(url: String) {
+fun Context.web(url: String) {
     val u = Uri.parse(url)
     if (u.scheme?.lowercase() in listOf("http", "https", "mailto", "tel")) try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: ActivityNotFoundException) {}
 }

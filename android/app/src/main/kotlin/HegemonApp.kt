@@ -48,7 +48,7 @@ class HegemonApp : Application() {
         val disk = Disk(noBackupFilesDir)
         val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) })
+        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }, asksConsent = !(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish")))
         world.outbox.waits = { ShareJob.ask(this) }
         taking = Taking(this, world)
         computers = Computers(world) {
@@ -92,6 +92,10 @@ class HegemonApp : Application() {
     /** A debug build hears this instead (tools/android-dictation.py). */
     fun hears(file: String) { world.mic = { FileMic(File(file)) } }
 
+    /** On the emulator the card would be in the way of every check; one started with `--ez asksConsent true` is as a phone (tools/android-consent.py). */
+    fun asksConsent() { world.consent.asks = true }
+    val consent get() = world.consent
+
     /** The system's language may change while the app lives, ours too, in the system's settings. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -112,7 +116,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(clear, clear)
         // Built anew, or opened from the list of recent apps, it gets the link it was once opened with again.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) take(intent)
-        setContent { Look { Root(computers) } }
+        setContent { Look { Root(computers); ConsentCard((application as HegemonApp).consent) } }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
@@ -125,6 +129,7 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("dictateFile")?.let((application as HegemonApp)::hears) // tools/android-dictation.py
             if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)
             if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
+            if (intent.getBooleanExtra("asksConsent", false)) (application as HegemonApp).asksConsent()
             if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
         }
         Notes.tapped(intent)?.let { (computer, place) -> computers.arrive(computer, place) }

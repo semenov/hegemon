@@ -5,7 +5,8 @@ import java.time.Instant
 
 // "Share" in other apps (docs/share.md; ShareQueue.swift): where what was shared can go, and what it is as a message.
 
-@Serializable data class SharePlace(val kind: Kind, val chat: String? = null, /** A project's name. */ val project: String? = null, val title: String = "") {
+@Serializable data class SharePlace(val kind: Kind, val chat: String? = null, /** A project's name. */ val project: String? = null, val title: String = "",
+    /** The agent that hears it there, by its tag, as it was when it was sent. */ val agent: String? = null) {
     @Serializable enum class Kind { Project, Topic, NewTopic, General }
     val id get() = "$kind|" + (project ?: chat.orEmpty())
     val name get() = when (kind) { Kind.NewTopic -> tr("New topic", "Новая тема"); Kind.General -> General.name; else -> title }

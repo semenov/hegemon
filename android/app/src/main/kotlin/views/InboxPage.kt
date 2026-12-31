@@ -111,7 +111,9 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
     val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var said by rememberSaveable { mutableStateOf(false) }; val link = links(store, go)
     fun decide(does: () -> Unit) { back(); does() }
     val chat = remember(e?.chat) { ChatModel(e?.chat.orEmpty()) }; val pictures = remember(store, e?.chat) { store.chat(e?.chat.orEmpty()) }
-    val taps = remember(store, go, link, e) { Taps(link, chat = { go(Route.Chat(it)) }, answer = { item, allow, answers -> if (e != null) decide { store.answer(e, item, allow, answers) } }) }
+    val taps = remember(store, go, link, e) { Taps(link, chat = { go(Route.Chat(it)) }, answer = { item, allow, answers -> if (e != null) {
+        if (answers == null) decide { store.answer(e, item, allow) } else store.agreed(store.hears(e)) { decide { store.answer(e, item, allow, answers) } } // the page with what's typed stays till then
+    } }) }
     val by = if (answering) e?.by else null; val last = comments.lastOrNull { it.isTalk }
     GoesToSaid(list, last, rows.size - 1 - rows.indexOfLast { it is Remark.One && it.c.id == last?.id } + after(by), said) { said = false }
 

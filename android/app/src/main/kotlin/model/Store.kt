@@ -40,12 +40,15 @@ class World(
     var mic: () -> Mic = { throw MicTrouble("", "none") },
     /** How much sound of one dictation is kept in memory, in bytes. */
     val mostSound: Int = Dictation.most(Runtime.getRuntime().maxMemory()),
+    /** Not on the emulator and in tests of other things (Consent). */
+    asksConsent: Boolean = true,
 ) {
     /** What's written goes to the disk in its order: what's gone must not come back. */
     val writing = io.limitedParallelism(1)
     val outbox = Outbox(this)
     val drafts = Drafts(this)
     val speech = Speech(this)
+    val consent = Consent(disk, asksConsent)
     /** The one that has the microphone, or waits for its last words. */
     var dictating: Dictation? = null
     init { scope.launch(writing) { disk.sweepEnclosed(System.currentTimeMillis()) } }
@@ -102,6 +105,7 @@ class Store(val computer: Paired, private val world: World) {
     /** The network at home, and the leave to go into it. */
     val local get() = world.local
     val speech get() = world.speech
+    val consent get() = world.consent
     val clock get() = world.clock()
     val linux get() = (list?.rest?.get("system") as? JsonPrimitive)?.contentOrNull == "linux"
 
@@ -476,7 +480,7 @@ class Store(val computer: Paired, private val world: World) {
 
     /** What was shared from other apps and isn't there yet. */
     val shared get() = world.outbox.all.filter { it.place != null && it.computer == computer.id }
-    fun shareAgain(m: Unsent, to: SharePlace? = null) { if (m.error != null) world.outbox.again(m.id, this, to) else world.scope.launch { world.outbox.resume(this@Store) } }
+    fun shareAgain(m: Unsent, to: SharePlace? = null) { val e = hears(to ?: m.place ?: SharePlace.newTopic); agreed(e) { if (m.error != null) world.outbox.again(m.id, this, to?.copy(agent = e.tag)) else world.scope.launch { world.outbox.resume(this@Store) } } }
     fun dropShared(m: Unsent) { opened(m.chat)?.let { it.model.taken(m.local); it.model.remove(m.local) }; world.outbox.got(m.id) }
 
     /** Something nobody asked for by a tap: if it doesn't work, there's nothing to say. */
