@@ -52,6 +52,9 @@ func pushBox(key []byte, macID string, n pushNote) ([]byte, error) {
 	if n.Entry != "" {
 		m["entry"] = n.Entry
 	}
+	if n.Done {
+		m["done"] = "1"
+	}
 	plain, _ := json.Marshal(m)
 	aead, err := chacha20poly1305.New(key)
 	if err != nil {
@@ -82,6 +85,7 @@ type pushNote struct {
 	TitleRu, BodyRu string
 	Task            string // a tap opens it in the chat's list
 	Quiet           bool   // no sound
+	Done            bool   // an answer nobody has to do anything about: Android lets one silence these apart from the questions
 	Entry           string // of the inbox: a tap opens that (inbox.go)
 }
 
@@ -279,6 +283,7 @@ func (c *Chat) notifyComment(root string) {
 // notifyIf: asks is that the agent can't go on without the user (a question, also one at the end of an answer, or it stopped),
 // else it's an answer, which the user may not want to be told of.
 func notifyIf(asks bool, n pushNote) {
+	n.Done = !asks
 	if asks || settings().PushDone {
 		notify(n)
 	}

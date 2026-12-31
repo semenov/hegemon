@@ -24,7 +24,10 @@
           "hearing",
           "log",
           "hearing_models",
-          "requests"
+          "log",
+          "hearing_models",
+          "requests",
+          "screen"
         ],
         "name": "Workbench",
         "unread": 1,
