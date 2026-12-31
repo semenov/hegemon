@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -377,6 +378,7 @@ type messageIn struct {
 	thread  string // the question it's a comment on (threads.go)
 	re      string // Item.Re
 	again   bool   // sent before, by the last server
+	resent  bool   // a failed one sent again by the app, without the question it was written under (send_again.go)
 
 	// Written by Claude in another chat or session, not typed here (focus.go): where it comes
 	// from, and what Claude is told about it.
@@ -452,8 +454,8 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
-	if s, ok := chatMadeBy(in.ClientID); ok {
-		return 200, s.wire()
+	if status, resp, ok := chatMadeBy(in.messageIn); ok {
+		return status, resp
 	}
 	if in.Project == "" { // there's one, whichever device started it
 		if c := chatOf(""); c != nil {
@@ -472,21 +474,26 @@ func createChat(body json.RawMessage) (int, any) {
 }
 
 // chatMadeBy finds the chat a create request already made (the same request again, its
-// answer lost).
-func chatMadeBy(clientID string) (Summary, bool) {
-	if clientID == "" {
-		return Summary{}, false
+// answer lost). If the message didn't get to the agent then, it's sent now.
+func chatMadeBy(in messageIn) (int, any, bool) {
+	if in.ClientID == "" {
+		return 0, nil, false
 	}
 	for _, c := range append(allChats(), allTopics()...) {
 		c.mu.Lock()
-		found := c.find("u-"+clientID) != nil
-		s := c.summary()
+		it := c.find("u-" + in.ClientID)
 		c.mu.Unlock()
-		if found {
-			return s, true
+		if it == nil {
+			continue
 		}
+		if failedBefore(it, &in) {
+			c.send(in) // in vain again: the chat shows the message, and why
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return 200, c.summary().wire(), true
 	}
-	return Summary{}, false
+	return 0, nil, false
 }
 
 // startChat makes a chat (its folder is there already) and sends it the first message; before goes above that.
@@ -566,6 +573,17 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 
 func (c *Chat) send(in messageIn) (status int, resp any) {
 	id := c.meta.ID
+	if in.ClientID != "" {
+		c.mu.Lock()
+		old, why := c.find("u-"+in.ClientID), ""
+		if failedBefore(old, &in) {
+			why = c.fromFailed(old, &in)
+		}
+		c.mu.Unlock()
+		if why != "" {
+			return 409, errBody(why)
+		}
+	}
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
@@ -580,7 +598,8 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	paths := in.paths
 	if len(in.Files) > 0 && paths == nil {
 		c.mu.Lock()
-		sent := in.ClientID != "" && c.find("u-"+in.ClientID) != nil
+		old := c.find("u-" + in.ClientID)
+		sent := in.ClientID != "" && old != nil && !failedBefore(old, &in)
 		c.mu.Unlock()
 		if sent {
 			return 200, map[string]any{"ok": true, "id": "u-" + in.ClientID}
@@ -602,7 +621,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	itemID := "u-" + in.ClientID
 	if in.ClientID == "" {
 		itemID = c.newID("u")
-	} else if old := c.find(itemID); old != nil && !in.again && !(linkItem(itemID) && old.State == "failed") {
+	} else if old := c.find(itemID); old != nil && !in.again && !(linkItem(itemID) && old.State == "failed") && !failedBefore(old, &in) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	if cut := c.meta.Cut; cut != nil {
@@ -630,7 +649,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		}
 		in.Secrets = nil
 		defer func() {
-			if status != 200 {
+			if it := c.item(itemID); status != 200 && (it == nil || !slices.Equal(it.Secrets, in.secretIDs)) { // else the failed message keeps them, to be sent again
 				dropSecrets(in.secretIDs)
 			}
 		}()

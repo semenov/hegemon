@@ -244,7 +244,7 @@ func (c *Chat) hold(itemID string, in messageIn, paths []string) {
 	for i, f := range in.Files {
 		it.Files = append(it.Files, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
-	c.put(it)
+	c.putMessage(it, false)
 	c.heldBack = append(c.heldBack, heldMessage{itemID, in, paths})
 	c.meta.Updated, c.lastUse = time.Now(), time.Now()
 	if c.compacting != nil {

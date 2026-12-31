@@ -27,8 +27,8 @@ func startNamed(in messageIn, model, effort string, repos ...string) (int, any) 
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
-	if s, ok := chatMadeBy(in.ClientID); ok {
-		return 200, s.wire()
+	if status, resp, ok := chatMadeBy(in); ok {
+		return status, resp
 	}
 	if model == "" { // before anything is made
 		if _, err := startingModel(); err != nil {
