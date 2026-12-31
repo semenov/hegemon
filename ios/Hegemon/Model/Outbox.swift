@@ -132,7 +132,7 @@ import SwiftUI
             let s = Saved(id: m.id, computer: m.computer, chat: m.chat, text: m.text, at: m.at, question: m.question, tapped: m.tapped, re: m.re, error: m.error,
                           images: m.with.images.count, files: m.files, secrets: m.secrets)
             try JSONEncoder().encode(s).write(to: dir.appendingPathComponent("message.json"), options: .atomic)
-        } catch { Log.add("a message isn't kept on the disk: \(error.localizedDescription)") }
+        } catch { Log.add("a message isn't kept on the disk: \(error)") }
         guard whole, !m.with.files.isEmpty else { return }
         // They may be large: not in the way of the screen. Already sent by then: its folder is gone, and nothing is written.
         let files = m.with.files.map(\.data)

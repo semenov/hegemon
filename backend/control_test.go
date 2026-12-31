@@ -269,3 +269,12 @@ func TestShareLog(t *testing.T) {
 		t.Fatal("a name got out")
 	}
 }
+
+func TestEndOfLog(t *testing.T) {
+	if got := endOfLog("Hegemon\nnow\n\none\ntwo\nthree\n", 9); got != "Hegemon\nnow\n\nthree\n" {
+		t.Errorf("%q", got)
+	}
+	if got := endOfLog("Hegemon\n\none\n", 100); got != "Hegemon\n\none\n" {
+		t.Errorf("%q", got)
+	}
+}

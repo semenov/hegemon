@@ -1,27 +1,30 @@
 import Foundation
 import os
 
-/// What the connection did lately, for Settings → Diagnostics: when something looks off on the
-/// phone, this says whether the socket dropped, a request was repeated or the Mac was slow.
-/// Kept in memory only, and in the unified log (subsystem ai.semenov.hegemon).
+/// What the connection did lately: when something looks off on the phone, this says whether the socket dropped, a request was
+/// repeated or the Mac was slow. Kept in memory only, and in the unified log (subsystem ai.semenov.hegemon). It goes with a report of
+/// a problem (ProblemReport.swift), so each line is kept in two ways, the second without anything of the person's: `LogWords`.
 enum Log {
     struct Line: Identifiable, Sendable {
         let id: Int
         let at: Date
         let text: String
+        /// As it can be given to somebody.
+        let clean: String
     }
 
     private static let logger = Logger(subsystem: "ai.semenov.hegemon", category: "connection")
     private static let state = OSAllocatedUnfairLock(initialState: (next: 0, lines: [Line]()))
     private static let limit = 300
 
-    static func add(_ text: String) {
+    static func add(_ words: LogWords) {
+        let text = words.all
         logger.info("\(text, privacy: .public)")
         #if DEBUG
         probe(text)
         #endif
         state.withLock { s in
-            s.lines.append(Line(id: s.next, at: .now, text: text))
+            s.lines.append(Line(id: s.next, at: .now, text: text, clean: words.clean))
             s.next += 1
             if s.lines.count > limit { s.lines.removeFirst(s.lines.count - limit) }
         }
@@ -29,11 +32,12 @@ enum Log {
 
     static var lines: [Line] { state.withLock { $0.lines } }
 
-    /// The log as text, oldest first, for copying into a bug report.
-    static var text: String {
+    /// The log for somebody else, oldest first.
+    static var clean: String {
         let f = DateFormatter()
-        f.dateFormat = "HH:mm:ss.SSS"
-        return lines.map { f.string(from: $0.at) + "  " + $0.text }.joined(separator: "\n")
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return lines.map { f.string(from: $0.at) + "  " + $0.clean.replacingOccurrences(of: "\n", with: " ") }.joined(separator: "\n")
     }
 
     #if DEBUG
@@ -67,4 +71,40 @@ enum Log {
     /// Nothing in a release. It's there so that a forgotten `#if DEBUG` around a call doesn't break its build.
     static func probe(_ text: @autoclosure () -> String) {}
     #endif
+}
+
+/// A line of the log. What's written out in the source is ours and may be shown to anybody; what's put in with `\(…)` may be a name, a path or
+/// somebody's words, so in the clean line it's "…". Shown there too: numbers, yes and no, an error's domain and code, and what's said to be ours: `\(ours: …)`,
+/// only for words of this source. (The server's log is cleaned by the same rule, backend/sharelog.go.)
+struct LogWords: ExpressibleByStringInterpolation, Sendable {
+    let all: String, clean: String
+    static let hidden = "…"
+
+    init(stringLiteral s: String) { all = s; clean = s }
+    init(stringInterpolation i: StringInterpolation) { all = i.all; clean = i.clean }
+
+    struct StringInterpolation: StringInterpolationProtocol {
+        fileprivate var all = "", clean = ""
+        init(literalCapacity: Int, interpolationCount: Int) {}
+        private mutating func put(_ s: String, _ c: String) { all += s; clean += c }
+
+        mutating func appendLiteral(_ s: String) { put(s, s) }
+        mutating func appendInterpolation<T>(_ v: T) { put("\(v)", LogWords.hidden) }
+        mutating func appendInterpolation<N: BinaryInteger>(_ n: N) { put("\(n)", "\(n)") }
+        mutating func appendInterpolation(_ d: Double, _ format: String) { let s = String(format: format, d); put(s, s) }
+        mutating func appendInterpolation(ours s: String) { put(s, s) }
+        mutating func appendInterpolation(_ w: LogWords) { put(w.all, w.clean) }
+        /// A chat's ID: random, and by it the lines are found in the computer's log.
+        mutating func appendInterpolation(id: String) { let s = String(id.prefix(8)); put(s, s.allSatisfy(\.isHexDigit) ? s : LogWords.hidden) }
+        mutating func appendInterpolation(_ e: any Error) {
+            let n = e as NSError
+            put("\(e)", "\(n.domain) \(n.code)")
+        }
+        /// A request's: what it asks for, without the names and IDs after that.
+        mutating func appendInterpolation(path: String) {
+            let parts = path.split(separator: "?")[0].split(separator: "/")
+            let known = parts.first == "api" && parts.count > 1 && parts[1].allSatisfy { $0.isASCII && $0.isLowercase }
+            put(path, known ? "/api/" + parts[1] + (parts.count > 2 ? "/" + LogWords.hidden : "") : LogWords.hidden)
+        }
+    }
 }

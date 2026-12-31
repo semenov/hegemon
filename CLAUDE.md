@@ -48,7 +48,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/protocol-review.md`: what's wrong with the protocol and what to change before a second app, what of it is done, what not to touch.
 - `docs/versions.md`: versions of several apps, the server and the relay: the rules in force (what may change, names for what each can, how long the old is kept), "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
 - `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
-- `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
+- `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`); "Report a problem" in the app and where it goes; why `Log.add` takes no plain String.
 - `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, the warning that a sign-in ends soon, why Claude and Antigravity don't sign in from a phone.
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.

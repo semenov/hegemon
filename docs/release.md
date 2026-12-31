@@ -56,7 +56,8 @@ the files can be moved without anybody's server noticing. Some 4-5 MB each. `REL
 4. What changed, in words for people, nothing of the user's: `gh release edit v0.1.1 --notes-file <file>` right after; the script only writes the install command. English, a short Russian part at the end.
 5. Look at what's out: `tools/vm.sh test site` (a clean Mac), and an update of the version before. For that `tools/vm.sh up` and that version installed with a chat *before* publishing, then `hegemon update` there.
    The site (`~/Dev/hegemon-site`) says what the command does: if that changed, `hegemon task need hegemon-site`.
-6. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
+6. The relay, if it changed (`git log <its last deploy>.. -- relay`): deployed before the servers and the apps (`docs/versions.md`). **Waiting for that since Dec 31: "Report a problem"** (hgm-kmntg4); set `REPORT_MAIL` with it (`docs/mine.md`), or the reports only wait on its disk.
+7. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
 
 - **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
 - `THIRD-PARTY.txt` in the release: licenses of what's linked in. The project itself has no license yet. HEIC on Linux: patents, `docs/linux.md`.

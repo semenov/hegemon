@@ -69,20 +69,20 @@ final class SpeechPlace {
         #if !targetEnvironment(macCatalyst)
         chosen = p
         UserDefaults.standard.set(p.rawValue, forKey: Self.placeKey)
-        Log.add("speech: on \(p == .computer ? "the computer" : "this device"), as chosen")
+        Log.add("speech: on \(ours: p == .computer ? "the computer" : "this device"), as chosen")
         #endif
     }
 
     func pick(_ m: String) {
         model = m; picked = true
         UserDefaults.standard.set(m, forKey: Self.modelKey)
-        Log.add("speech: by \(m), as chosen")
+        Log.add("speech: by \(ours: m), as chosen")
     }
 
     func speak(_ l: [String], to m: String) {
         languages[m] = l.isEmpty ? nil : l
         UserDefaults.standard.set(languages, forKey: Self.languagesKey)
-        Log.add("speech: \(m) hears \(l.isEmpty ? "any language" : l.joined(separator: "-"))")
+        Log.add("speech: \(ours: m) hears \(ours: l.isEmpty ? "any language" : l.joined(separator: "-"))")
     }
 
     // MARK: What this device manages
@@ -117,7 +117,7 @@ final class SpeechPlace {
         guard t != trouble else { return }
         trouble = t
         UserDefaults.standard.set(t?.rawValue, forKey: Self.troubleKey + "." + VoiceModel.version)
-        Log.add("speech: this device \(t.map { "doesn't manage: \($0.rawValue)" } ?? "manages"); \(Memory.said)")
+        Log.add("speech: this device \(ours: t.map { "doesn't manage: \($0.rawValue)" } ?? "manages"); \(ours: Memory.said)")
         #endif
     }
 

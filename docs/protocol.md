@@ -35,6 +35,7 @@ The address is in the link that ties a device; by default `wss://hegemon.semenov
 | `POST /v1/computer/{op}` | computer | `signin`, `account`, `signout`, `devices`, `code`: its email, the digits' room |
 | `POST /v1/computer/name` | computer | only servers up to 0.1.1: a name for a project |
 | `POST /v1/signin/{op}` | web page | `look`, `confirm`: the link in the sign-in letter |
+| `POST /v1/report` | device | "Report a problem": a letter to us (Reports) |
 | `GET /v1/about` | computer | what this relay can (The relay's word of itself) |
 | `GET /healthz` | anybody | `{"ok":true}` |
 | `GET /{$}`, `GET /pair`, `GET /signin` | browser | pages: about, open the link in the app, confirm the email |
@@ -58,7 +59,10 @@ a file's contents or name, or a notification's text.
 **An error of its HTTP paths** is `{"error":"<English>","code":…}`: `bad_request` 400, `forbidden` 403 (the token), `not_found` 404, `refused` 409, `gone` 410, `too_big` 413, `too_many` 429, `not_ready` 503 (the computer isn't connected, or the relay hasn't what it takes),
 `full` 507, `failed` for the rest. A relay from before Dec 31 gives no code: the status says the same.
 
-**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` notifications by Apple;
+**Reports.** `POST /v1/report`, no token, so that it works with no computer: `{"id","words","mail"?,"attached"?}` → `{"ok":true}`. `id`: 32 random hex digits, the same when the same report is sent again (it's taken once). `words`: what the person wrote, up to 8000 characters. `mail`: where to answer.
+`attached`: versions and logs, just as the person was shown them, with no names, paths or messages. All together up to 256 KB. 400 something's wrong with it, 413, 429, 507; 404: a relay from before it. The relay reads this: it's the one thing an app sends it in the open, so only on the person's own tap.
+
+**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` notifications by Apple;
 `frame` the longest message in bytes; `apps` the version last released of each app. 404: a relay from before Dec 31.
 
 ## Tying a device
@@ -175,6 +179,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | Request | Body → answer |
 |---|---|
 | `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
+| `GET /api/log` | → `{log}`: the server's log for a report of a problem, without names, paths and words, up to 50 KB (`can`: `log`) |
 | `GET /api/devices` | → `{computer, kind, account: {mail?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |
 | `DELETE /api/devices/:id` | takes it off; its connection ends at once |
@@ -539,7 +544,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

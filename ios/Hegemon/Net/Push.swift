@@ -177,6 +177,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        Log.add("push: no token: \(error.localizedDescription)")
+        Log.add("push: no token: \(error)")
     }
 }

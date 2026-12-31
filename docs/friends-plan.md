@@ -143,7 +143,7 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 
 ### Reporting a problem
 
-- The app keeps its last 300 lines of the connection (`Net/Log.swift`, `Log.text`, "for copying into a bug report"), but the Diagnostics screen they were for isn't there. The file on the phone is only in Debug builds.
+- ~~No way to send us the app's log~~: "Report a problem" in the settings since Dec 31 (`docs/control.md`). The file on the phone is only in Debug builds.
 - The server's log has names of projects, their descriptions, the start of commands and of errors (`describe.go:123`, `opencode.go:962`): it can't be sent as it is. It's never cut (7.6 MB from Dec 4 to 24).
 
 ### Names and leftovers

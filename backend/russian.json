@@ -475,5 +475,6 @@
  "Another program has this port": "Этот порт занят другой программой",
  "It didn't start: *": "Не запустилось: *",
  "This page isn't in the project's folder": "Эта страница лежит не в папке проекта",
- "The general chat has no sites of its own: open it from its project": "У общего чата своих сайтов нет: откройте сайт из чата его проекта"
+ "The general chat has no sites of its own: open it from its project": "У общего чата своих сайтов нет: откройте сайт из чата его проекта",
+ "The log can't be read": "Журнал не читается"
 }

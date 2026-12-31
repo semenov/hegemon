@@ -22,7 +22,9 @@ enum Unreadable {
         case DecodingError.dataCorrupted(let c): (c.codingPath, "corrupted")
         default: ([], "unreadable")
         }
-        Log.add("can't read \(what): \(path.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")) \(why)")
+        // A field's name is ours; a key of a dictionary may be a project's name.
+        let clean = path.map { $0.intValue.map(String.init) ?? (Mirror(reflecting: $0).displayStyle == .enum ? $0.stringValue : LogWords.hidden) }
+        Log.add("can't read \(ours: "\(what)"): \(ours: clean.joined(separator: ".")) \(ours: why)")
     }
 
     fileprivate static func left(_ n: Int, of all: Int, _ path: [CodingKey]) {

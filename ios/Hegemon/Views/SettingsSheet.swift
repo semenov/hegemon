@@ -15,6 +15,7 @@ struct SettingsSheet: View {
     @State private var again = false
     @State private var adding = false
     @State private var tied: DeviceList?
+    @State private var report = false
 
     var body: some View {
         ScrollView {
@@ -89,6 +90,9 @@ struct SettingsSheet: View {
                     .padding(.horizontal, 16).padding(.vertical, 13)
                     .accessibilityIdentifier("newer.app")
             }
+            divider
+            opens(ReportSheet.title, "", id: "report") { report = true }
+                .panel(isPresented: $report) { ReportSheet().environment(store) }
         }
     }
 
@@ -228,6 +232,7 @@ struct SettingsSheet: View {
             switch UserDefaults.standard.string(forKey: "demoPanel") { // with -demoSettings YES
             case "devices": devices = true
             case "account": account = true
+            case "report": report = true
             default: break
             }
             #endif

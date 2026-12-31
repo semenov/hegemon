@@ -212,6 +212,7 @@ load: the computer is overloaded, a task of %s waits, ten minutes at most
 loaded %d chats
 local socket: %v
 local socket: no link given: %v
+log: %v
 mail: %v
 models: %v
 models: the usual effort: %v

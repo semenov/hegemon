@@ -178,7 +178,7 @@ struct DevicesSheet: View {
 
     private func change(_ method: String, _ d: DeviceRow, _ body: [String: Any]?) {
         Task {
-            do { try await store.call(method, "/api/devices/" + d.id, body: body) } catch { Log.add("devices: \(error.localizedDescription)") }
+            do { try await store.call(method, "/api/devices/" + d.id, body: body) } catch { Log.add("devices: \(error)") }
             await load()
         }
     }

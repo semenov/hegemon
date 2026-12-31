@@ -15,6 +15,7 @@
 //	POST /v1/computer/name      a name for a new project, from the start of its first message, for servers up to 0.1.1 (names.go)
 //	GET  /v1/code/<room>        which computer shows a code that begins so
 //	POST /v1/signin/<op>        the page behind the letter's link
+//	POST /v1/report             "Report a problem" in an app: a letter to us (reports.go)
 //	GET  /v1/about              what this relay can (about.go)
 //	GET  /healthz, /, /pair, /signin
 //
@@ -103,6 +104,7 @@ type relay struct {
 	blobs                *blobStore
 	push                 pusher
 	accounts             *accounts
+	reports              *reports
 	names                namer
 	turns                turns  // of the model
 	models               string // the folder with the speech model for phones
@@ -389,6 +391,10 @@ func main() {
 	go rl.blobs.sweep()
 	go rl.report()
 	go rl.accounts.keepSeen()
+	if rl.reports.to = strings.TrimSpace(os.Getenv("REPORT_MAIL")); rl.reports.to == "" {
+		log.Print("reports: no letters (no REPORT_MAIL), they wait here")
+	}
+	go rl.sendReports()
 	mux := rl.routes()
 	limitGo()
 
@@ -422,8 +428,12 @@ func newRelay(dataDir string) (*relay, error) {
 	if err != nil {
 		return nil, err
 	}
+	rep, err := openReports(dataDir)
+	if err != nil {
+		return nil, err
+	}
 	rl := &relay{macs: map[string]*mac{}, guests: map[string]*guest{}, open: map[string]int{}, memory: newMemory(), began: time.Now(),
-		blobs: blobs, accounts: acc, models: filepath.Join(dataDir, "models")}
+		blobs: blobs, accounts: acc, reports: rep, models: filepath.Join(dataDir, "models")}
 	blobs.standing, acc.knows = rl.standing, rl.knows
 	return rl, nil
 }
@@ -441,6 +451,7 @@ func (rl *relay) routes() http.Handler {
 	mux.HandleFunc("POST /v1/computer/name", rl.nameProject)
 	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
 	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
+	mux.HandleFunc("POST /v1/report", rl.serveReport)
 	mux.HandleFunc("GET /v1/about", rl.serveAbout)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, map[string]bool{"ok": true}) // how many are here is in the log (report)

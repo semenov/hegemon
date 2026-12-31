@@ -142,7 +142,7 @@ final class VoiceModel {
             MainActor.assumeIsolated { self?.rest() }
         }
         c.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
-            Log.add("speech: iOS is short of memory; \(Memory.said)")
+            Log.add("speech: iOS is short of memory; \(ours: Memory.said)")
             MainActor.assumeIsolated { self?.rest() }
         }
         c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -245,7 +245,7 @@ final class VoiceModel {
         guard state == .loading else { return }
         if let trouble {
             guard !retrying else { return } // the others of the same break
-            Log.add("speech: piece \(p.name): \(trouble)")
+            Log.add("speech: piece \(ours: p.name): \(trouble)")
             tries += 1
             guard tries <= 6 else {
                 session?.getAllTasks { $0.forEach { $0.cancel() } }
@@ -332,7 +332,7 @@ final class VoiceModel {
             do {
                 try await Recognizer.shared.prepare(Self.folder, .graphics)
                 if let ms = try await Recognizer.shared.pace() {
-                    Log.add(String(format: "speech: %.0f ms a step here", ms))
+                    Log.add("speech: \(ms, "%.0f") ms a step here")
                     SpeechPlace.shared.measured(ms)
                 }
                 if state == .preparing { state = .ready; Haptics.done(); rest(after: 600) }

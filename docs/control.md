@@ -24,6 +24,21 @@ Refused: `~`, `/`, programs' folders, a git repository, and all that macOS guard
 The real log has projects' names, paths, commands and the pushes' words. Taking those out would always miss something, so it's the other way round (`sharelog.go`): a line is put together anew from our own source's words (`log_formats.txt`), with numbers, IDs, times, and of an error only
 phrases on a list (`harmless`). All else is "…", and lines we don't know are only counted. A new `log.Printf`: `WRITE_LOG_FORMATS=1 go test -run TestLogFormats`, or the test fails. `%d` and `%f` are shown as they are: nothing secret by those.
 
+## A report of a problem (hgm-kmntg4, Dec 31)
+
+Settings, App, "Report a problem"; also a quiet line on the first screen, where there's no computer yet (`PairView`). The person writes what happened, an email if they want an answer, sees all that goes with it word for word, and sends.
+`Views/ReportSheet.swift`, `Model/ProblemReport.swift`, `relay/reports.go`; the server's part is `GET /api/log`, the same text as `hegemon log --share`, its last 48 KB.
+
+- **The way**: from the app straight to the relay over HTTPS, `POST /v1/report`, so no computer is needed; from there by Resend, as the sign-in letters, to `REPORT_MAIL` in the relay's environment (`docs/mine.md`). No new service. The relay can read it: the only thing an app sends it in the open, on the person's own tap; its page says so.
+- **None is lost on the way**: it lies in `<data>/reports` until its letter is out (tried every ten minutes), a month at most, 200 of them. Without `REPORT_MAIL` they wait. The relay's log says "report: one came", nothing of it.
+- **Limits**: 5 at once from a network, then one in ten minutes; at most 10 letters at once and 20 more over a day, since Resend's free 100 a day are the sign-ins' first.
+- **The app's log is clean by itself**: `Log.add` takes `LogWords`, not a String. What's written out in the source is ours, what's put in by `\(…)` is "…" in the clean line, unless it's a number, an error (domain and code) or said to be ours: `\(ours: …)`, only for words of this source.
+  So a new line in the log can't let out a name by forgetting something. It's in memory only: after a crash it begins anew.
+- When it can't be sent, the words stay (`report.words`), and "Copy it all" gives the whole. A relay from before it answers 404, said as "doesn't take reports yet".
+- Sent again after a lost answer it comes once: the ID is made from the words.
+- Not on Android yet: `docs/protocol.md`, Reports.
+- Tried: `relay/reports_test.go`, `ReportTests`, the UI test `Report` (`testFirst` with no computer, `testSettings`) with a scratch relay started with `REPORT_MAIL=x@example.com` beside `MAIL_FILE`.
+
 ## One built from the sources
 
 Restart, folder and log are the same for it. Not updating and removing: those stay `make install` and by hand, as before.

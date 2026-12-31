@@ -274,13 +274,13 @@ final class Dictation {
             guard self.run == run else { return }
             hearing = false
             if chip == .graphics, away { // see above
-                Log.add("speech: gone to another app during a step\(trouble.map { ": \($0)" } ?? ""), once more on the processor")
+                Log.add("speech: gone to another app during a step\(trouble.map { ": \($0)" as LogWords } ?? ""), once more on the processor")
                 handed = 0
                 hear()
                 return
             }
             guard let text else {
-                Log.add("speech: \(trouble.map { "\($0)" } ?? "")")
+                Log.add("speech: \(trouble.map { "\($0)" as LogWords } ?? "")")
                 failures += 1
                 await Recognizer.shared.release()
                 guard self.run == run else { return }

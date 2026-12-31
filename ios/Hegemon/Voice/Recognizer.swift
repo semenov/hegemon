@@ -27,8 +27,7 @@ actor Recognizer {
         let loaded = Date()
         if let engine { engine.model = model } else { engine = try GigaAMEngine(aux: GigaAuxWeights(folder), model: model) }
         chip = on
-        Log.add(String(format: "speech: the model on the %@: loaded in %.2f s, ready in %.2f; %@",
-                       on == .graphics ? "graphics chip" : "processor", loaded.timeIntervalSince(t), Date().timeIntervalSince(t), Memory.said))
+        Log.add("speech: the model on the \(ours: on == .graphics ? "graphics chip" : "processor"): loaded in \(loaded.timeIntervalSince(t), "%.2f") s, ready in \(Date().timeIntervalSince(t), "%.2f"); \(ours: Memory.said)")
     }
 
     /// How long a step takes here, ms, by a few of silence: right after the download, before anybody speaks.
@@ -52,7 +51,7 @@ actor Recognizer {
         if last { try engine.feed(gate.feed(Data(), last: true), final: true) }
         if last { lastPace = on == .graphics && engine.steps >= 3 ? engine.stepSeconds / Double(engine.steps) * 1000 : nil }
         if last, engine.steps > 0 {
-            Log.add(String(format: "speech: %d steps, %.0f ms each; %@", engine.steps, engine.stepSeconds / Double(engine.steps) * 1000, Memory.said))
+            Log.add("speech: \(engine.steps) steps, \(engine.stepSeconds / Double(engine.steps) * 1000, "%.0f") ms each; \(ours: Memory.said)")
         }
         return engine.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -113,7 +112,7 @@ actor Recognizer {
     func release() {
         guard engine != nil else { return }
         engine = nil
-        Log.add("speech: the model is out of memory; \(Memory.said)")
+        Log.add("speech: the model is out of memory; \(ours: Memory.said)")
     }
 }
 

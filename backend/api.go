@@ -60,6 +60,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 	switch route {
 	case "GET version":
 		return 200, versionNow(req.from)
+	case "GET log":
+		return logForApp()
 	case "GET devices":
 		return listDevices(req.from)
 	case "PATCH devices :id":

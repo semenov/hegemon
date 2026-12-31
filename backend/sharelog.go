@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"regexp"
@@ -232,6 +233,45 @@ func lastLog(path string) []byte {
 	return bytes.Join(lines[max(0, len(lines)-shareLines):], nil)
 }
 
+// sharedLog is all of it with what's installed and how the server is.
+func sharedLog(version string, built bool, state string, n *serverNow) ([]byte, error) {
+	var b bytes.Buffer
+	if built {
+		version = "built from the sources"
+	}
+	fmt.Fprintf(&b, "Hegemon %s, %s %s, %s\nThe server: %s\n", version, runtime.GOOS+"/"+runtime.GOARCH, systemVersion(), time.Now().Format("2006-01-02 15:04 MST"), state)
+	if n != nil {
+		fmt.Fprintf(&b, "Running since %s, connected to the relay: %v, at work: %d\n", time.UnixMilli(n.Since).Format("2006-01-02 15:04"), n.Online, len(n.Working))
+	}
+	b.WriteString("Names, paths, commands and messages aren't in here: " + hidden + " stands for them.\n\n")
+	err := shareLog(bytes.NewReader(lastLog(logPath())), &b)
+	return b.Bytes(), err
+}
+
+// reportLog is how much of it goes with a report of a problem (GET /api/log): a letter, not a file.
+const reportLog = 48 << 10
+
+// logForApp is the same for an app: its beginning and the last lines.
+func logForApp() (int, any) {
+	now := serverStatus()
+	all, err := sharedLog(now.Version, now.Version == "", stateRunning, &now)
+	if err != nil {
+		log.Printf("log: %v", err)
+		return 500, errBody("The log can't be read")
+	}
+	return 200, map[string]string{"log": endOfLog(string(all), reportLog)}
+}
+
+// endOfLog keeps what's before the first empty line, and of the rest the last whole lines.
+func endOfLog(all string, most int) string {
+	head, lines, _ := strings.Cut(all, "\n\n")
+	if len(lines) > most {
+		lines = lines[len(lines)-most:]
+		_, lines, _ = strings.Cut(lines, "\n")
+	}
+	return head + "\n\n" + lines
+}
+
 func cmdLog(args []string) error {
 	args, share := takeFlag(args, "--share")
 	if !share && len(args) == 0 {
@@ -241,25 +281,16 @@ func cmdLog(args []string) error {
 	if !share || len(args) > 1 {
 		return errors.New("usage: hegemon log (where it is), hegemon log --share [<file>] (without names, paths and words of yours, to give to somebody)")
 	}
-	var b bytes.Buffer
 	s := statusNow(false)
-	v := s.Version
-	if s.Built {
-		v = "built from the sources"
-	}
-	fmt.Fprintf(&b, "Hegemon %s, %s %s, %s\nThe server: %s\n", v, runtime.GOOS+"/"+runtime.GOARCH, systemVersion(), time.Now().Format("2006-01-02 15:04 MST"), s.State)
-	if n := s.Server; n != nil {
-		fmt.Fprintf(&b, "Running since %s, connected to the relay: %v, at work: %d\n", time.UnixMilli(n.Since).Format("2006-01-02 15:04"), n.Online, len(n.Working))
-	}
-	b.WriteString("Names, paths, commands and messages aren't in here: " + hidden + " stands for them.\n\n")
-	if err := shareLog(bytes.NewReader(lastLog(logPath())), &b); err != nil {
+	b, err := sharedLog(s.Version, s.Built, s.State, s.Server)
+	if err != nil {
 		return err
 	}
 	if len(args) == 0 {
-		_, err := os.Stdout.Write(b.Bytes())
+		_, err := os.Stdout.Write(b)
 		return err
 	}
-	return os.WriteFile(args[0], b.Bytes(), 0o600)
+	return os.WriteFile(args[0], b, 0o600)
 }
 
 var versionLike = regexp.MustCompile(`^[\d.]+$`)

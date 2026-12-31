@@ -137,7 +137,7 @@ struct RootView: View {
         }
         .task {
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "demoCode") { Log.add("pair code: \(PairCode.selfCheck ? "same as the server's" : "APART from the server's")") }
+            if UserDefaults.standard.bool(forKey: "demoCode") { Log.add("pair code: \(ours: PairCode.selfCheck ? "same as the server's" : "APART from the server's")") }
             if let s = UserDefaults.standard.string(forKey: "pairLink"), let l = PairLink(s), store.mac?.id != l.macID {
                 try? await store.pair(l)
                 if UserDefaults.standard.string(forKey: "demoLaunch") == "agents" { FirstLaunch.shared.tied() } // as after a code typed at the first launch

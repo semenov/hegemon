@@ -20,7 +20,7 @@ type about struct {
 }
 
 func (rl *relay) serveAbout(w http.ResponseWriter, r *http.Request) {
-	a := about{relayAPI, []string{"files", "model", "digits"}, maxFrame, appsOut}
+	a := about{relayAPI, []string{"files", "model", "digits", "report"}, maxFrame, appsOut}
 	if rl.accounts.send != nil {
 		a.Can = append(a.Can, "mail")
 	}

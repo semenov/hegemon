@@ -38,6 +38,7 @@ var serverCan = []string{
 	"undo",           // 16, what a task changed is undone (undo.go)
 	"worked_out",     // whose words, how a task stands, a question's answers come ready (wire.go); later names have no number
 	"hearing",        // Dec 31, dictation is recognized here for a device that leaves it to the computer (hearing.go)
+	"log",            // Dec 31, the log without names and words, for a report of a problem (sharelog.go)
 	"hearing_models", // the same day, by one of several models, and in a language (hearing_files.go)
 }
 

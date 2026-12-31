@@ -287,7 +287,7 @@ final class AppStore {
             else if let id = open.keys.first(where: { !done.contains($0) || wholeWanted.contains($0) }) {
                 done.insert(id)
                 // A chat the computer refuses, deleted meanwhile say, doesn't hold up the rest.
-                do { try await subscribe(id, on) } catch let e as StoreError { Log.add("chat \(id.prefix(8)): \(e.localizedDescription)") }
+                do { try await subscribe(id, on) } catch let e as StoreError { Log.add("chat \(id: id): \(e.localizedDescription)") }
             } else { break }
         }
         subscribed = on > over ? on : nil
@@ -826,7 +826,7 @@ final class AppStore {
             #if DEBUG
             if let was = checking { // -demoCheckList: what came as changes against the whole
                 checking = nil
-                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? SentRows()) && was.topics == l.topics ? "same" : "APART"), \(l.chats.all.count) chats, \(l.tasks?.all.count ?? 0) tasks")
+                Log.add("list check: \(ours: was.chats == l.chats && was.tasks == (l.tasks ?? SentRows()) && was.topics == l.topics ? "same" : "APART"), \(l.chats.all.count) chats, \(l.tasks?.all.count ?? 0) tasks")
             }
             #endif
             macList = (l.rev ?? 0, l.chats, l.tasks ?? SentRows(), l.topics)
@@ -1336,7 +1336,7 @@ final class ChatModel: Identifiable {
         doneTodos = done.rows
         #if DEBUG
         if let m = macTodos, UserDefaults.standard.bool(forKey: "demoCheckList") {
-            Log.add("tasks check: \(m.open == open && m.done == done ? "same" : "APART"), \(todos.count) and \(doneTodos.count) done")
+            Log.add("tasks check: \(ours: m.open == open && m.done == done ? "same" : "APART"), \(todos.count) and \(doneTodos.count) done")
         }
         #endif
         macTodos = (open, done)

@@ -234,7 +234,7 @@ final class Site: NSObject {
         let e = error as NSError
         if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain", e.code == 102 { return } // a download that was turned down, a link that opened elsewhere
-        Log.add("site: \(e.domain) \(e.code), \(refused.map { "\($0.port) \($0.why)" } ?? "-")")
+        Log.add("site: \(ours: e.domain) \(e.code), \(refused.map { "\($0.port) \($0.why)" as LogWords } ?? "-")")
         switch refused?.why {
         case "stopped": Task { await look() }
         case "refused": phase = .busy

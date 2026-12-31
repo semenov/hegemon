@@ -196,7 +196,7 @@ actor RelayConnection {
                     guard let sentTo else { throw Self.plain(error) }
                     lost = (error, sentTo)
                 }
-                Log.add("\(method) \(path) failed (\(Self.brief(error))); sending it again")
+                Log.add("\(ours: method) \(path: path) failed (\(Self.brief(error))); sending it again")
                 if case RelayError.offline = error { try? await Task.sleep(for: .seconds(timing.offlinePause)) }
             }
         }
@@ -230,10 +230,13 @@ actor RelayConnection {
         return (error as NSError).domain == NSPOSIXErrorDomain ? RelayError.connectionLost : error
     }
 
-    private static func brief(_ error: Error) -> String {
-        if let e = error as? RelayError { return "\(e)" }
+    private static func brief(_ error: Error) -> LogWords {
+        if let e = error as? RelayError {
+            let which = "\(e)".prefix { $0 != "(" } // after it may be the computer's words
+            return which.count == "\(e)".count ? "\(ours: String(which))" : "\(ours: String(which)) \("\(e)".dropFirst(which.count))"
+        }
         let e = error as NSError
-        return "\(e.domain) \(e.code)"
+        return "\(ours: e.domain) \(e.code)"
     }
 
     private func exchange(_ method: String, _ path: String, body: Data?, key: String?,
@@ -310,7 +313,7 @@ actor RelayConnection {
         do {
             let (opened, way) = try await open(relay: relay, macKey: macKey, phone: phone)
             take(opened, way, moved: false)
-            Log.add(String(format: "connected to %@ in %.2fs, %@ (api %d)", mac.name, Date.now.timeIntervalSince(started), way.rawValue, opened.api))
+            Log.add("connected to \(mac.name) in \(Date.now.timeIntervalSince(started), "%.2f")s, \(ours: way.rawValue) (api \(opened.api))")
         } catch {
             Log.add("couldn't connect to \(mac.name): \(Self.brief(error))")
             throw error
@@ -670,7 +673,7 @@ actor RelayConnection {
         // In the same network without the relay, so without the internet too.
         let ends = link.direct.map { Direct.ends(link.macID, $0) } ?? []
         var opened = ends.isEmpty ? nil : try? await directly(ends, macID: link.macID, macKey: link.macKey, phone: phone, pairing: pairing)
-        Log.add(opened != nil ? "tied directly" : "tying through the relay, \(ends.count) direct addresses tried")
+        if opened != nil { Log.add("tied directly") } else { Log.add("tying through the relay, \(ends.count) direct addresses tried") }
         if opened == nil {
             do { opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone, pairing: pairing) } catch { throw plain(error) }
         }
@@ -699,7 +702,7 @@ enum Device {
     }
 
     /// "iPhone17,1"; UIDevice says it only on the main thread.
-    private static var machine: String {
+    static var machine: String {
         var u = utsname()
         uname(&u)
         return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }

@@ -197,7 +197,7 @@ final class Microphone {
         engine.prepare()
         try engine.start()
         let from = AVAudioSession.sharedInstance().currentRoute.inputs.map(\.portType.rawValue).joined(separator: ", ")
-        Log.add(String(format: "microphone: %@, %.0f Hz, open in %.2f s", from, format.sampleRate, Date().timeIntervalSince(began)))
+        Log.add("microphone: \(from), \(format.sampleRate, "%.0f") Hz, open in \(Date().timeIntervalSince(began), "%.2f") s")
     }
 
     #if targetEnvironment(macCatalyst)
@@ -242,7 +242,7 @@ final class Microphone {
     private func check() async {
         let quiet = sink.quiet
         guard quiet.time > (quiet.heard ? 0.7 : 1.5) else { return }
-        Log.add(String(format: "microphone: %@ for %.1f s, opening again", quiet.heard ? "sound stopped" : "no sound at all", quiet.time))
+        Log.add("microphone: \(ours: quiet.heard ? "sound stopped" : "no sound at all") for \(quiet.time, "%.1f") s, opening again")
         close()
         do { try await open(from: quiet.heard ? 0 : at + 1) } catch {
             guard on else { return }
@@ -258,7 +258,7 @@ final class Microphone {
         let quiet = sink.quiet, now = ProcessInfo.processInfo.systemUptime
         guard var c = cut else {
             guard quiet.time > (quiet.heard ? 0.7 : 1.5) else { return }
-            Log.add(String(format: "microphone: %@ for %.1f s, opening again", quiet.heard ? "sound stopped" : "no sound at all", quiet.time))
+            Log.add("microphone: \(ours: quiet.heard ? "sound stopped" : "no sound at all") for \(quiet.time, "%.1f") s, opening again")
             close()
             isOpen = false
             sink.gap()
@@ -320,7 +320,7 @@ final class Microphone {
                 Log.add("microphone: given back")
                 mic.cut?.over(at: ProcessInfo.processInfo.systemUptime) // whatever it says of going on: the user hasn't pressed Stop
             } else if kind == .began {
-                Log.add("microphone: taken away, reason \(why.map { "\($0.rawValue)" } ?? "none")")
+                Log.add("microphone: taken away, reason \(ours: why.map { "\($0.rawValue)" } ?? "none")")
                 // A headset that went away, or (1) the app that was asleep: nobody has it, and no end of it is told.
                 mic.taken(held: why != .routeDisconnected && why?.rawValue != 1)
             }

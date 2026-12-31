@@ -23,6 +23,7 @@ struct PairView: View {
     @State private var thisMac: PairLink?
     /// A computer in this very network, and the user hasn't been told yet why the system will ask about it.
     @State private var tells: PairLink?
+    @State private var report = false
     @FocusState private var typing: Bool
 
     private var code: PairCode? { PairCode(typed) }
@@ -119,6 +120,14 @@ struct PairView: View {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("pair.error")
+                }
+                if again == nil, !adding { // elsewhere there are the settings
+                    Button { Haptics.tap(); typing = false; report = true } label: {
+                        Text(ReportSheet.title).font(.ui(14.5, .medium)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, minHeight: 36).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pair.report")
+                    .panel(isPresented: $report) { ReportSheet().environment(store) }
                 }
             }
             .padding(24)

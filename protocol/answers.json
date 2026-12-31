@@ -22,6 +22,7 @@
           "undo",
           "worked_out",
           "hearing",
+          "log",
           "hearing_models"
         ],
         "name": "Workbench",
