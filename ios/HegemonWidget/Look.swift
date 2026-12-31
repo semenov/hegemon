@@ -36,20 +36,21 @@ enum Words {
     static var answering: String { tr("Answering", "Отвечает") }
 }
 
-/// The app's sign: an H whose bar is a diamond (tools/Icon.swift).
+/// The app's sign in one color: the moon and its two tracks, cut by the square around them (tools/Icon.swift has the numbers).
 struct Monogram: Shape {
     func path(in r: CGRect) -> Path {
-        let u = min(r.width / 530, r.height / 560), c = CGPoint(x: r.midX, y: r.midY)
-        var p = Path()
-        for x in [c.x - 265 * u, c.x + 115 * u] {
-            p.addRoundedRect(in: CGRect(x: x, y: c.y - 280 * u, width: 150 * u, height: 560 * u), cornerSize: CGSize(width: 14 * u, height: 14 * u))
+        let side: CGFloat = 744, u = min(r.width, r.height) / side, moon: CGFloat = 262, halo = moon + 56, k = CGFloat(0.5).squareRoot()
+        let box = CGPoint(x: r.midX - side / 2 * u, y: r.midY - side / 2 * u), c = CGPoint(x: box.x + 482 * u, y: box.y + moon * u)
+        var p = Path(ellipseIn: CGRect(x: c.x - moon * u, y: c.y - moon * u, width: 2 * moon * u, height: 2 * moon * u))
+        for upper in [true, false] {
+            // `v` from the middle line of both, on this track's side: its edges are at 36 and 262
+            func start(_ v: CGFloat) -> Angle { .radians(.pi * 3 / 4 + (upper ? 1 : -1) * asin(v / halo)) }
+            func end(_ v: CGFloat) -> CGPoint { upper ? CGPoint(x: box.x, y: box.y + (side - v / k) * u) : CGPoint(x: box.x + v / k * u, y: box.y + side * u) }
+            var t = Path()
+            t.addArc(center: c, radius: halo * u, startAngle: start(36), endAngle: start(moon), clockwise: !upper)
+            t.addLine(to: end(moon)); t.addLine(to: end(36)); t.closeSubpath()
+            p.addPath(t)
         }
-        let h = 133 * u
-        p.move(to: CGPoint(x: c.x, y: c.y - h))
-        p.addLine(to: CGPoint(x: c.x + h, y: c.y))
-        p.addLine(to: CGPoint(x: c.x, y: c.y + h))
-        p.addLine(to: CGPoint(x: c.x - h, y: c.y))
-        p.closeSubpath()
         return p
     }
 }

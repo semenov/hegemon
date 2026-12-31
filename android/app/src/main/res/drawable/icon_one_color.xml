@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- made by tools/Icon.swift -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M37.41,35.49H45.47A0.93,0.93 0 0 1 46.4,36.42V71.58A0.93,0.93 0 0 1 45.47,72.51H37.41A0.93,0.93 0 0 1 36.49,71.58V36.42A0.93,0.93 0 0 1 37.41,35.49ZM62.53,35.49H70.59A0.93,0.93 0 0 1 71.51,36.42V71.58A0.93,0.93 0 0 1 70.59,72.51H62.53A0.93,0.93 0 0 1 61.6,71.58V36.42A0.93,0.93 0 0 1 62.53,35.49Z" />
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M54,45.21L62.79,54L54,62.79L45.21,54ZM54,51.01L56.99,54L54,56.99L51.01,54Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44.24,60.18A22.36,22.36 0 0 1 39.75,42.2L-25.87,107.82L-14.63,119.05ZM47.82,63.76A22.36,22.36 0 0 0 65.8,68.25L0.18,133.87L-11.05,122.63ZM43.31,46.27A18.42,18.42 0 1 1 80.16,46.27A18.42,18.42 0 1 1 43.31,46.27Z" />
 </vector>

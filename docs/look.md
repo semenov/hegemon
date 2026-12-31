@@ -15,13 +15,18 @@
   At the usual size `grow` is exactly 1. The limits: the app AX3 (`largest`), code that isn't wrapped AX1 (`largestCode`, `Fonts.block`), rows of
   buttons xxxLarge (`largestControls`, `Fonts.control`); each `UIFont` limit goes with a `.dynamicTypeSize(...)` of the same name around it.
   To look: `xcrun simctl ui <sim> content_size accessibility-extra-extra-extra-large`, `large` after. The Mac has no such setting: `grow` is 1.
-- Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
-  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: a bold flat
-  monogram, black on mint, an H whose bar is a diamond touching the posts, a mint facet in its
-  heart. The user picked it from five directions (`tools/icon-drafts`: `swift Drafts.swift` writes
-  them and a sheet to /tmp/icons), after rejecting as cheap or "way off": glossy glass columns, a
-  1970s sci-fi poster (noise on the home screen), a white bubble with a crown. Show options side
-  by side with a home-screen-size row, and let the user pick, rather than iterating on one guess.
+- Motif: the tower beacon (`Beacon` in Theme.swift).
+- The icon (hgm-ds94v7, Dec 31) is "Track": a pale moon `#FFF6E0` and the two mint tracks behind it on black. The user: "the straight Track, 7a". All its forms come out of the numbers in
+  `tools/Icon.swift`, run without arguments in the project's folder: the iPhone's and Mac's pictures, Android's layers, `tools/icon-drafts/lunokod.svg` and `lunokod-mono.svg`.
+  By hand after it: `Monogram` (`ios/HegemonWidget/Look.swift`: lock screen, Dynamic Island, widget) and the logo in `docs/architecture.html`. The site has a copy of its own (hegemon-site).
+  - The ground is a little lighter than in the draft (`#31313B` to `#1B1B22`), which was lost on dark wallpapers; still lighter (`#363641`) it looked gray.
+  - Dark on the iPhone is the same picture, given so that iOS doesn't make one up; tinted is in grays, the moon the brightest. All without an alpha channel (`docs/release.md`).
+  - In one color the gap around the moon is wider (56 instead of 40), and the sign is cut by the square around it: the middle of the tracks goes right into its corner.
+- What fell away before it: a letter L, rovers from the side and from above, a moon with code, a buddy (round 1); cartoon moons and characters (2); poster scenes (3):
+  "small, all of them look bad, something more schematic and beautiful is needed". Then signs of two to four plain shapes, chosen at 60, 40 and 29 points first
+  (`tools/icon-drafts/lunokod`: `round4`, and `round5`, where "Track" and "Along the arc" were tuned: flatter, steeper, violet, with a turn).
+- The first icon was Hegemon's H with a diamond for its bar, black on mint (`tools/icon-drafts/Drafts.swift`); it went with the name. Show options side by side with a row in the
+  home screen's size, and let the user pick, rather than iterating on one guess.
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 60 times a second, the scroll at 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
   `Prose.applyFade`); the chat follows growth with a spring of its own (`ChatEnd`; `docs/chat-ui.md`, Going along with a long answer) and stops following while the user

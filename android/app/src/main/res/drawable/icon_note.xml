@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- icon_one_color without its margins, as the status bar wants it -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="44" android:viewportHeight="44">
-    <group android:translateX="-32" android:translateY="-32">
-        <path android:fillColor="#FFFFFF" android:pathData="M37.41,35.49H45.47A0.93,0.93 0 0 1 46.4,36.42V71.58A0.93,0.93 0 0 1 45.47,72.51H37.41A0.93,0.93 0 0 1 36.49,71.58V36.42A0.93,0.93 0 0 1 37.41,35.49ZM62.53,35.49H70.59A0.93,0.93 0 0 1 71.51,36.42V71.58A0.93,0.93 0 0 1 70.59,72.51H62.53A0.93,0.93 0 0 1 61.6,71.58V36.42A0.93,0.93 0 0 1 62.53,35.49Z" />
-        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M54,45.21L62.79,54L54,62.79L45.21,54ZM54,51.01L56.99,54L54,56.99L51.01,54Z" />
+<!-- made by tools/Icon.swift -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group>
+        <clip-path android:pathData="M1.62,1.62h20.76v20.76h-20.76z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M8.12,14.45A8.87,8.87 0 0 1 6.34,7.32L-19.7,33.36L-15.24,37.82ZM9.55,15.88A8.87,8.87 0 0 0 16.68,17.66L-9.36,43.7L-13.82,39.24ZM7.76,8.93A7.31,7.31 0 1 1 22.38,8.93A7.31,7.31 0 1 1 7.76,8.93Z" />
     </group>
 </vector>

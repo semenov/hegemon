@@ -79,4 +79,4 @@
   One file with nothing from outside, the fonts at its end hold only the letters it uses. After a change: `uv run --with playwright python tools/check-slides.py docs/architecture.html <folder>`: what's cut off or overlaps in six sizes, and screenshots to look at.
 - `docs/how-we-work.md`: how we work with the reasons: one way of working, checking in the simulator, delivering, the server from launchd and
   its restarts, work in a copy, building and installing by hand, deploying the relay, what's easy to break, ideas not done yet.
-- `docs/look.md`: colors, fonts and their sizes, the beacon, the icon and how the user picked it, smooth streaming.
+- `docs/look.md`: colors, fonts and their sizes, the beacon, the icon, its numbers and how the user picked it, smooth streaming.

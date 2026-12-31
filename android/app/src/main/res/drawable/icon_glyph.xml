@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- made by tools/Icon.swift -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#111014" android:pathData="M37.41,35.49H45.47A0.93,0.93 0 0 1 46.4,36.42V71.58A0.93,0.93 0 0 1 45.47,72.51H37.41A0.93,0.93 0 0 1 36.49,71.58V36.42A0.93,0.93 0 0 1 37.41,35.49ZM62.53,35.49H70.59A0.93,0.93 0 0 1 71.51,36.42V71.58A0.93,0.93 0 0 1 70.59,72.51H62.53A0.93,0.93 0 0 1 61.6,71.58V36.42A0.93,0.93 0 0 1 62.53,35.49Z" />
-    <path android:fillColor="#111014" android:pathData="M54,45.21L62.79,54L54,62.79L45.21,54Z" />
-    <path android:pathData="M54,51.01L56.99,54L54,56.99L51.01,54Z">
+    <path android:pathData="M45.04,59.38A21.23,21.23 0 0 1 41.24,40.71L-25.87,107.82L-14.63,119.05ZM48.62,62.96A21.23,21.23 0 0 0 67.29,66.76L0.18,133.87L-11.05,122.63Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="54" android:startY="51.01" android:endX="54" android:endY="56.99"
-                android:startColor="#8FFFE6" android:endColor="#3FD9B8" />
+            <gradient android:type="linear" android:startX="48.71" android:startY="59.29" android:endX="20.97" android:endY="87.03"
+                android:startColor="#5CF2CF" android:endColor="#2FB597" />
         </aapt:attr>
     </path>
+    <path android:fillColor="#FFF6E0" android:pathData="M43.31,46.27A18.42,18.42 0 1 1 80.16,46.27A18.42,18.42 0 1 1 43.31,46.27Z" />
 </vector>
