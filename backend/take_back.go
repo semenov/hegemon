@@ -47,7 +47,7 @@ func (c *Chat) toldNow() toldSo {
 // canTake: a plain message of the user's, which nothing else hangs on: no question is answered by it, no secret note of ours has gone for good.
 // Caller holds c.mu.
 func (c *Chat) canTake(in *messageIn, answered bool) bool {
-	return !c.isRoom() && !answered && in.From == "" && !in.byAgent && !in.quiet && !in.again && !in.resent && !in.unnamed &&
+	return !c.isRoom() && !answered && !in.Task && in.From == "" && !in.byAgent && !in.quiet && !in.again && !in.resent && !in.unnamed &&
 		in.thread == "" && in.Answers == "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/")
 }
 
