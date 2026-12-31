@@ -22,6 +22,7 @@ tools/film.py read away           # how the voice read each piece, with the stre
 tools/film.py hear                # the speech recognizer listens: which words it heard otherwise
 tools/film.py shoot city          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
 tools/film.py list                # pieces, their lengths, what's to be shot
+tools/film.py web                 # the finished film for the site, 29 MB of 59: film-web.mp4, and film-web.jpg from film.jpg (that one is picked by hand)
 ```
 
 A new text or stress takes from a quarter of a minute to a minute and a half (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten

@@ -5,6 +5,7 @@
   tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it
   tools/film.py shoot [take ...]     these takes anew (all without a name), as after a change of the app; new: those never shot
   tools/film.py list                 pieces with their lengths, and what's out of date
+  tools/film.py web                  the finished film made light for the site: ~/.hegemon/film/film-web.mp4 and film-web.jpg
 What's said and shown: tools/film/scenes/*.toml. What's pressed: tools/film/takes/*.toml. The app's name, the voice: tools/film/film.toml;
 FILM_VOICE=silero/eugene before the command tries another voice."""
 import base64, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time, tomllib
@@ -229,6 +230,18 @@ def join(files, some):
     return out
 
 
+def web():
+    """For the site: half the weight, the smallest text as sharp as before. The index comes first (it plays at once), a key frame every 2 s (seeking)."""
+    film, out = F + '/film.mp4', F + '/film-web.mp4'
+    import check
+    if check.check(film): raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')
+    run('ffmpeg', '-y', '-v', 'error', '-i', film, '-c:v', 'libx264', '-preset', 'slow', '-crf', 26, '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', 60,
+        '-c:a', 'aac', '-b:a', '128k', '-map_metadata', -1, '-movflags', '+faststart', out + '.part.mp4')
+    os.replace(out + '.part.mp4', out)
+    run('ffmpeg', '-y', '-v', 'error', '-i', F + '/film.jpg', '-vf', 'scale=1600:-2', '-q:v', 4, F + '/film-web.jpg')
+    say(f'{out}: {os.path.getsize(out) / 1e6:.0f} MB of {os.path.getsize(film) / 1e6:.0f}')
+
+
 def main(a):
     only = None
     if '--scene' in a: i = a.index('--scene'); only = a[i + 1]; del a[i:i + 2]
@@ -250,6 +263,7 @@ def main(a):
             say(f"\n{s['id']}: {s.get('title', '')}")
             for p in s['piece']: say(f"  {p['id']:14} {length(p['wav']) if os.path.exists(p['wav']) else 0:5.1f} s  {p['text']}")
         say('\nto shoot: ' + (', '.join(n for n in takes_of(some) if stale(n)) or 'nothing'))
+    elif what == 'web': web()
     elif what == 'all':
         voice(pieces)
         if old := [n for n in takes_of(some) if stale(n)]: shoot(old)
