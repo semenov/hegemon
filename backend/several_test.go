@@ -64,6 +64,7 @@ func TestThreeAtOnce(t *testing.T) {
 		t.Fatal("D didn't wait:", n)
 	}
 	r.c.mu.Unlock()
+	r.got("It's your turn to merge.") // else it would report before it has heard
 	r.reportIn("C", "done", "nothing to change")
 	r.doing("A", "D") // A has its turn
 }

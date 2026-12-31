@@ -26,8 +26,8 @@ import (
 // The copies stay and are used in turn, so what a build leaves in them is there for the next task, for some hours (builds.go); one
 // that nobody has needed for long is removed (dropOldCopies). Finished, a task asks for its turn to merge (one at a time), brings its branch
 // up to date with main in its own copy, checks it there, and only then main moves, forward to what was
-// checked (land): so main works at every moment, whatever is stopped or cut off on the way. It keeps the turn
-// until it reports: what it installs or deploys is main, and nobody replaces it meanwhile.
+// checked (land): so main works at every moment, whatever is stopped or cut off on the way. With that the turn goes to the
+// next. What it installs or deploys is main as it is then (deliverText); land --hold keeps the turn for it until the report.
 //
 // A copy belongs to whoever's branch it's on. A task that waits for the user or was stopped leaves its copy as
 // it is; the next one that needs the copy first commits what's unfinished there to that task's branch (park).
@@ -960,7 +960,7 @@ EOF
 - Wait for your background commands; they wake you when they end.
 {long}
 - Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
-- When it's finished, bring your branch up to date first (git rebase {base}) and do the long part on that: the whole build, all the checks, what will be installed built ahead. Nobody else can merge while you have the turn, so it should take minutes. Then merge: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. Then, from here, what the project does with a finished change (push, install, deploy), and the report. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
+- When it's finished, bring your branch up to date first (git rebase {base}) and do the long part on that: the whole build and all the checks, once. Nobody else can merge while you have the turn, so it's for the merge only: rebase again if {base} has moved, see that it builds, land. Then merge: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. That gives the turn to the next one; what the project does with a finished change (push, install, deploy) comes after it, from {base} as it is then, and last the report, which says that something is installed or deployed only if it is. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
 {links}
 - A blocked task doesn't hold up the others: this copy is given to the next one, so stop what you left running here. Merge first what is finished and works by itself, if there is such; commit the unfinished on {branch}, where it stays. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session, perhaps in another copy.

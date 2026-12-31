@@ -90,7 +90,7 @@ type localRequest struct {
 	Part  string `json:"part,omitempty"`  // task halt, in the project's chat: which command of its, or process
 	Place string `json:"place,omitempty"` // task move, add: "first", "last", "before hgm-…", "after hgm-…" (order.go), or with w-… (line_move.go)
 	Why   string `json:"why,omitempty"`   // task add: with it
-	Hold  bool   `json:"hold,omitempty"`  // task add: it waits for Start
+	Hold  bool   `json:"hold,omitempty"`  // task add: it waits for Start; land: it keeps the turn to merge until it reports
 	Title string `json:"title,omitempty"` // task add, edit: what it's called
 
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project

@@ -232,6 +232,7 @@ func TestCancelMerging(t *testing.T) {
 	r.mustSay("A", "merge", "", "your turn")
 	r.mustSay("A", "land", "", "Merged")
 	commit(t, r.room("A").projectDir(), "a2", "a", "second of A\n\nTask: "+k[0])
+	r.mustSay("A", "merge", "", "your turn")
 	r.mustSay("B", "merge", "", "in line")
 	r.idle("B")
 	r.cancel("A", "enough")

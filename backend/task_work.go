@@ -208,7 +208,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if req.Key != "" {
 			return c.landInner(id, req.Key)
 		}
-		return c.landTask(id)
+		return c.landTask(id, req.Hold)
 	default:
 		return "", errors.New("in a task's own session there are only run, runs, halt, go, take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
 	}
@@ -852,7 +852,7 @@ const taskUsage = `usage, the text on standard input:
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
     then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>; hegemon task line [<name>];
-    in a copy of the project: hegemon task merge, then hegemon task land;
+    in a copy of the project: hegemon task merge, then hegemon task land (--hold: nobody else merges until you report);
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
 
@@ -992,6 +992,8 @@ func cmdTask(args []string) error {
 		stdin = false
 	case (r.To == "unask" || r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
 		stdin = false
+	case r.To == "land" && len(args) == 1 && args[0] == "--hold":
+		r.Hold, stdin = true, false
 	case (r.To == "start" || r.To == "show" || r.To == "restore" || r.To == "land") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case r.To == "ask" && len(args) < 2:

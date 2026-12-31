@@ -588,16 +588,20 @@ func TestTwoAtOnce(t *testing.T) {
 	if read(filepath.Join(main, "a2.txt")) != "a\n" {
 		t.Fatal("not in the project's folder")
 	}
-	r.c.autoStep()
-	if r.stage("B") != mergeWaits {
-		t.Fatal("B got the turn while A has it") // A may be installing what it merged
+	waitFor(t, "B's turn", func() bool { return r.stage("B") == mergeNow }) // A may be installing: that holds up nobody
+	if r.stage("A") != "" {
+		t.Fatal("A still has the turn")
+	}
+	r.got("main has 1 commits you don't have")
+	r.mustSay("A", "merge", "", "in main already") // asked once more, it doesn't stand in line for nothing
+	if _, err := r.say("A", "land", ""); err == nil {
+		t.Fatal("landed out of turn")
 	}
 	r.reportIn("A", "done", "ready")
-	r.doing("B", "C") // B was woken, C took A's copy
+	r.doing("B", "C")
 	if r.stage("B") != mergeNow || r.room("C").projectDir() != a {
 		t.Fatal("B isn't merging, or C isn't in A's copy")
 	}
-	r.got("main has 1 commits you don't have")
 	if gitOK(main, "rev-parse", "-q", "--verify", "refs/heads/"+r.doneTodo("A").Key) {
 		t.Fatal("A's branch is still there")
 	}
@@ -612,6 +616,50 @@ func TestTwoAtOnce(t *testing.T) {
 	r.reportIn("B", "done", "ready")
 	if s := gitRun(t, main, "log", "--format=%s"); s != "from B\nfrom A\nfirst" {
 		t.Fatal(s)
+	}
+}
+
+// A project whose deploy wants nobody to merge meanwhile: the turn is kept until the report, or given away before it. And
+// one that has given it away may fix something and merge again.
+func TestLandHold(t *testing.T) {
+	r, main := twoRig(t)
+	r.add("A", "B")
+	r.doing("A", "B")
+	a := r.room("A").projectDir()
+	commit(t, a, "a2.txt", "a\n", "from A\n\nTask: "+r.todo("A").Key)
+	commit(t, r.room("B").projectDir(), "b2.txt", "b\n", "from B\n\nTask: "+r.todo("B").Key)
+	r.mustSay("A", "merge", "", "land --hold")
+	r.mustSay("B", "merge", "", "in line")
+	r.idle("B")
+	out, err := handleLocal(localRequest{Cmd: "task", Chat: r.room("A").meta.ID, To: "land", Hold: true})
+	if err != nil || !strings.Contains(out, "nobody else merges until you report") {
+		t.Fatal(out, err)
+	}
+	r.c.autoStep()
+	if r.stage("A") != mergeNow || r.stage("B") != mergeWaits {
+		t.Fatal(r.stage("A"), r.stage("B"))
+	}
+	r.mustSay("A", "merge", "", "finish what you kept it for")
+	r.mustSay("A", "land", "", "gone to the next")
+	waitFor(t, "B's turn", func() bool { return r.stage("B") == mergeNow })
+
+	commit(t, a, "a3.txt", "a\n", "more of A\n\nTask: "+r.todo("A").Key)
+	if _, err := r.say("A", "done", "ready"); err == nil {
+		t.Fatal("done before the rest is merged")
+	}
+	r.mustSay("A", "merge", "", "in line")
+	gitRun(t, r.room("B").projectDir(), "rebase", "-q", "main")
+	r.mustSay("B", "land", "", "Merged into main")
+	r.idle("A")
+	waitFor(t, "A's turn", func() bool { return r.stage("A") == mergeNow })
+	gitRun(t, a, "rebase", "-q", "main")
+	r.mustSay("A", "land", "", "Merged into main: 1 commit")
+	// It deploys from the newest main, which has moved on since.
+	commit(t, main, "c.txt", "c\n", "from the chat")
+	gitRun(t, a, "merge", "-q", "--ff-only", "main")
+	r.reportIn("A", "done", "ready")
+	if w := r.doneTodo("A").work(); len(w.Parts) != 1 || len(w.Parts[0].Commits) != 2 {
+		t.Fatalf("A's commits: %+v", w)
 	}
 }
 

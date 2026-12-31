@@ -88,8 +88,8 @@ New notes go to the topic's file, not here; here only what every session needs.
 ## How we work
 
 - The user tests on their iPhone. After every change that touches the app: build, check it in the
-  simulator when it is visual, then install on the phone and launch it, and rebuild and
-  reinstall the Mac app too (the user uses both; commands below), and commit. Say in a line that it is installed; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
+  simulator when it is visual, commit, then `tools/deliver.py`: it puts what's in main on GitHub, the phone, the Mac
+  and the server, as far as it changed, and says of each whether it's in place. Say in a line what is installed, only what it says is; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
 - Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
@@ -99,14 +99,14 @@ New notes go to the topic's file, not here; here only what every session needs.
   `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
-  Then push (`git push origin main`, github.com/semenov/hegemon; the user asked, Dec 8).
+  Then push (github.com/semenov/hegemon; the user asked, Dec 8): `tools/deliver.py` does.
 - The real `hegemon serve` runs from launchd (the user asked, as hangar does): `make install` puts
   the command in `~/.local/bin/hegemon`, `hegemon install` wrote `~/Library/LaunchAgents/ai.semenov.hegemon.plist`
   (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
   log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
   Support/hegemon`, projects `~/Dev`. Never kill it on your
-  own (sessions from the phone are its children, this one too). After a backend change run
-  `make install`, only of finished, committed work: the server restarts onto it by itself, at a
+  own (sessions from the phone are its children, this one too). After a backend change
+  `tools/deliver.py` runs `make install`, only of finished, committed work: the server restarts onto it by itself, at a
   quiet moment or, if none comes, ten minutes after the install, and what that cuts off goes on by itself (`docs/restart.md`). The user, Dec 25, after a night when a version waited for hours
   and the queue stood: "If it waits 10 minutes, all right. If it's going to wait for hours again, that's not." So don't ask them for a restart: write that it starts
   working by itself, in ten minutes at most. If the log (`grep update:`) shows it waiting for longer, that's a bug: restart it yourself, and look why. For that, and when they don't want to wait at all, run `tools/restart-serve.sh` detached: it
@@ -126,13 +126,15 @@ beside others. Then what's above and below holds with these differences:
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
 - The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`: the copy's own, never the project folder's, and make no others.
   It's shut down after five minutes unused (what's installed stays), and may wait for memory before it starts: run the script anew before each piece of work, with a long timeout.
-- Before `hegemon task merge`: rebase onto main, run all the checks, and build for the phone and the Mac (their `build/device`, `build/mac`). While you have the turn nobody else merges; after landing those builds are the same code, and only the installing is left.
+- Before `hegemon task merge`: rebase onto main and run all the checks, once. The turn is for the merge only: rebase if main has moved, a quick build of what changed (`../tools/go.sh vet .`, the app for the simulator), check again only where the others changed the same, `hegemon task land`. That frees the turn. No builds for the phone and the Mac here: `tools/deliver.py` has its own.
 - Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
-- The phone, the Mac app, `make install`, `git push origin main` and the relay's deploy only after `hegemon task land`, before
-  the report: until then nobody else merges, so what you install is main. Never install from a branch.
-- The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`): the user's uncommitted `homebase.toml` is there.
+- After `hegemon task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.
+  Don't install by hand beside it. The report says "installed" only of what its last lines say is in place; what isn't, with why (`docs/projects-list.md`, Merging). If only the Mac app fails to build: a task for that, and report yours.
+- The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`), after landing, held: `hegemon use hegemon-relay -- ...`: the user's uncommitted `homebase.toml` is there.
 
 ## Build and deploy
+
+`tools/deliver.py` does the phone, the Mac app, the server and the push (above); by hand, when it can't:
 
 ```sh
 cd ios && xcodegen generate            # after adding files or changing project.yml

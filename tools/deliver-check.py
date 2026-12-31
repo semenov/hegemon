@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Checks tools/deliver.py on a made-up project, with stand-ins for Xcode, the phone, make and /Applications: seconds, nothing real is
+touched. Needs the `hegemon` command, for the line. Run it after changing deliver.py."""
+import os, shutil, subprocess, tempfile, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+top = Path(tempfile.mkdtemp(prefix="deliver-", dir=os.environ.get("HEGEMON_TMP")))
+project, copy, bins, log, apps = top / "p", top / "copy", top / "bin", top / "log", top / "apps"
+for d in (project / "ios", project / "backend", project / "docs", bins, apps):
+    d.mkdir(parents=True)
+env = {k: v for k, v in os.environ.items() if not k.startswith("HEGEMON")} | {
+    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps)}
+
+
+def stub(name, body):
+    (bins / name).write_text(f"#!/bin/sh\necho \"{name} $*\" >> {log}\n{body}\n")
+    (bins / name).chmod(0o755)
+
+
+BUILD = """[ -f %s/slow ] && sleep 3
+[ -f %s/broken ] && { echo "x.swift:1: error: broken"; exit 65; }
+for k in device/Build/Products/Debug-iphoneos mac/Build/Products/Debug-maccatalyst; do mkdir -p build/$k/Hegemon.app; cp app.txt build/$k/Hegemon.app/; done""" % (top, top)
+stub("xcodebuild", BUILD)
+stub("xcodegen", "")
+stub("make", "cat backend/s.txt >> " + str(log))
+stub("open", "")
+stub("pkill", "")
+stub("xcrun", f"[ -f {top}/off ] && case \"$*\" in *install*) echo 'ERROR: not connected'; exit 1;; esac; exit 0")
+
+
+def git(*a, at=project):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(at), *a], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(file, text, at=project):
+    (at / file).write_text(text)
+    git("add", "-A", at=at)
+    git("commit", "-qm", text, at=at)
+
+
+def start(at, *a):
+    (at / "tools").mkdir(exist_ok=True)
+    return subprocess.Popen([str(at / "tools/deliver.py"), *a], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+def go(at=project, *a, code=0):
+    p = start(at, *a)
+    out = p.communicate(timeout=60)[0]
+    assert p.returncode == code, out
+    return out
+
+
+def count(what):
+    return log.read_text().count(what) if log.exists() else 0
+
+
+def ok(what, yes, more=""):
+    assert yes, f"{what}\n{more}"
+    print("ok:", what)
+
+
+try:
+    subprocess.run(["git", "init", "-q", "--bare", str(top / "origin")], check=True)
+    git("init", "-qb", "main")
+    git("remote", "add", "origin", str(top / "origin"))
+    (project / ".gitignore").write_text("ios/build/\ndocs/mine.md\n")
+    (project / "docs/mine.md").write_text("- The user's iPhone: `00008140-001100220033001C`\n")
+    (project / "tools").mkdir()
+    shutil.copy(HERE / "deliver.py", project / "tools/deliver.py")
+    (project / "ios/app.txt").write_text("one")
+    commit("backend/s.txt", "one\n")
+    (project / "ios/app.txt").write_text("the user's own, not committed")
+
+    out = go()
+    ok("all is put in place the first time", count("xcodebuild") == 2 and count("make install") == 1 and "installed and launched" in out, out)
+    ok("nothing uncommitted gets in", (apps / "Hegemon.app/app.txt").read_text() == "one")
+    ok("main is pushed", git("rev-parse", "origin/main") == git("rev-parse", "main"))
+    ok("the same again does nothing", "nothing of it has changed" in go() and count("xcodebuild") == 2)
+
+    git("checkout", "-q", "ios/app.txt")
+    commit("backend/s.txt", "two\n")
+    go()
+    ok("a change of the server builds no app", count("xcodebuild") == 2 and count("make install") == 2)
+
+    git("worktree", "add", "-q", "-b", "task", str(copy))
+    commit("ios/app.txt", "task", at=copy)
+    ok("nothing goes from a branch", "isn't in main" in go(copy, code=2))
+    git("merge", "-q", "--ff-only", "task")
+
+    # Five at once, landed one after another while the first builds: one run after it takes them all.
+    (top / "slow").touch()
+    runs = [start(project)]
+    time.sleep(1.5)
+    commit("ios/app.txt", "later")
+    runs += [start(project) for _ in range(3)] + [start(copy)]
+    outs = [p.communicate(timeout=90)[0] for p in runs]
+    (top / "slow").unlink()
+    ok("two runs for five", all(p.returncode == 0 for p in runs) and count("xcodebuild") == 6, f"{count('xcodebuild')}\n" + "\n".join(outs))
+    ok("those who waited are told so", sum("together with others' work" in o for o in outs) >= 3, "\n".join(outs))
+    ok("the last is in place", (apps / "Hegemon.app/app.txt").read_text() == "later")
+
+    (top / "off").touch()
+    commit("ios/app.txt", "phone off")
+    out = go(code=1)
+    ok("a phone that's off is said, the rest goes on", "iPhone: NOT in place" in out and "Mac app: installed" in out, out)
+    (top / "off").unlink()
+    n = count("install app")
+    ok("it's made up for the next time", "iPhone: installed" in go() and count("install app") == n + 1)
+
+    (top / "broken").touch()
+    commit("ios/app.txt", "broken")
+    commit("backend/s.txt", "three\n")
+    out = go(code=1)
+    ok("a broken build puts nothing in place, the server goes", "error: broken" in out and "server: in place" in out and (apps / "Hegemon.app/app.txt").read_text() == "phone off", out)
+    print("all ok")
+finally:
+    subprocess.run(["git", "-C", str(project), "worktree", "prune"], capture_output=True)
+    shutil.rmtree(top, ignore_errors=True)

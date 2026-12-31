@@ -271,11 +271,11 @@ func TestUndoInTurn(t *testing.T) {
 		t.Fatal(s)
 	}
 	undo(map[string]any{"id": "A"})
-	r.mustSay("B", "land", "", "Merged into main")
 	r.c.autoStep()
 	if !there(filepath.Join(main, "a2.txt")) {
-		t.Fatal("undone while B still has its turn")
+		t.Fatal("undone while B has its turn")
 	}
+	r.mustSay("B", "land", "", "Merged into main")
 	r.reportIn("B", "done", "ready")
 	r.doneTodo("B")
 	r.c.autoStep()

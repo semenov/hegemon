@@ -814,7 +814,7 @@ func (c *Chat) startTask(id string) {
 			in.note += "\n\n<hegemon-note>\nThis is from the app. " + said + "\n</hegemon-note>"
 		}
 		if job.Merge == mergeNow && w != nil {
-			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can until you report. " + mergeText(*w) + "\n</hegemon-note>"
+			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can meanwhile. " + mergeText(*w) + "\n</hegemon-note>"
 		} else if job.Merge == mergeWaits && w != nil { // another has asked for it this very moment
 			in.note += "\n\n<hegemon-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</hegemon-note>"
 		}
@@ -1178,7 +1178,7 @@ func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) strin
 	if w != nil {
 		place = "\nYou work in " + w.Dir + ", on the branch " + w.Branch + "."
 		if merge == mergeNow {
-			place += " It's your turn to merge, and nobody else can until you report. " + mergeText(*w)
+			place += " It's your turn to merge, and nobody else can meanwhile. " + mergeText(*w)
 		}
 	}
 	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</hegemon-note>"
