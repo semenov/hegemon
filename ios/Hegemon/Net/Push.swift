@@ -48,6 +48,7 @@ final class Push: NSObject {
     /// Called with a new token (the store sends it to the Mac).
     @ObservationIgnored var onToken: ((String) -> Void)?
     @ObservationIgnored private var asked = false
+    @ObservationIgnored private var mayAsk = false
 
     static var env: String {
         #if DEBUG
@@ -61,13 +62,15 @@ final class Push: NSObject {
     /// agent: at the first launch the question stood over the pages, before anybody could know what there'd be to hear of.
     func enable(may: Bool) {
         #if !targetEnvironment(macCatalyst)
+        if may { mayAsk = true }
         guard !asked else { return }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "quietPush") { return } // -quietPush YES: a simulator's question about them stands over everything
         #endif
         asked = true
         Task {
-            if !may, await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined { asked = false; return }
+            let new = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+            if new, !mayAsk { asked = false; return } // the list may have come meanwhile
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             UIApplication.shared.registerForRemoteNotifications()
         }
