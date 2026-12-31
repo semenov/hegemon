@@ -159,7 +159,7 @@ The rest of step 5 (hgm-cdxwxf, Dec 31). The words, the order of a page's parts 
   the first 0.6 s after buttons came doesn't count (`settled`).
 - **Otherwise than on the iPhone**: order is changed in the menu of a long press (first, up, down), not by dragging; switches show at once what was asked, for a second and a half, then what the
   computer says.
-- **To try it**: `tools/android-tasks.py <dir>` on the emulator, three and a half minutes, 53 checks, with the data of `tools/stage-inbox.py`;
+- **To try it**: `tools/android-tasks.py <dir>` on the emulator, three and a half minutes, 53 checks, with the data of `tools/stage-inbox.py`; with `pictures` after the port those of questions;
   `attached` after the port: only attachments in comments, two and a half minutes.
   All passed on Android 16 (Dec 31), looked at with the largest font and on its side too. Not tried: a real phone, TalkBack, Android 10.
   With the keyboard open the first back only puts it away, the second leaves the page: a script has to press twice.

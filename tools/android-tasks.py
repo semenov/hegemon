@@ -2,14 +2,14 @@
 """Tasks and the inbox on Android, tried on this copy's emulator against a relay and a server of its own with the chats and tasks of stage-inbox.py
 (docs/android.md, Tasks and the inbox): what waits, answered from there; a task's page with its comments, started, cancelled, returned; search and history.
   tools/android.sh run && tools/android-tasks.py <dir with relayd, hegemon and client.test> [port]      (hegemon also as backend/hegemon)
-Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half. Its screenshots are in <dir>/shots."""
+Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half; with `pictures` those of questions, a minute. Its screenshots are in <dir>/shots."""
 import json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True
 from android_check import *
 M = 60000
 
-def fill():
-    sh('python3', here + '/stage-inbox.py', S + '/a'); shutil.copy(S + '/a/bin/claude', S + '/bin/claude')
+def fill(*more):
+    sh('python3', here + '/stage-inbox.py', S + '/a', *more); shutil.copy(S + '/a/bin/claude', S + '/bin/claude')
     now = int(time.time() * 1000)
     for i, (key, title, text) in enumerate([('w1fence', 'Mend the fence', 'Mend the fence by the gate.\n\nThe boards lie in the shed.'), ('w2lawn', 'Sow the lawn', 'Sow the lawn anew by the house.')]):
         json.dump(dict(id='T-' + key, key='hgm-' + key, auto=False, project='garden', order=5 + i, updated=now, model='haiku', status='new', title=title, text=text, created=now - 50 * M, by='chat', events=[dict(at=now - 50 * M, kind='added', text='chat')]), open(f'{S}/a/state/tasks/hgm-{key}.json', 'w'))
@@ -45,6 +45,16 @@ def attached():
     back(); back(); tap('Tasks'); tap('Water the garden without us'); fits("a task's page", lambda: seen('Set by:', 'Attach'))
     attach(); shot('task-attached'); tap('Send'); fits('a comment without words', lambda: lying() == 0 and seen('Plan.txt · a secret') and not seen('Remove'), 60); time.sleep(1); shot('task-said')
     e = [e for e in lies('b3wait')['events'] if e.get('with')][-1]['with']; assert e['files'][0]['name'] == 'Plan.txt' and e['secrets'] == 1, e
+
+def pictures():
+    """Each at its answer, looked at large and chosen there; one long sheet."""
+    links = stage('a', fill=lambda: fill('pictures'))
+    start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('Inbox: 7')); tap('Inbox: 7'); fits('the inbox', lambda: seen('Which icon shall Compass')); time.sleep(3); shot('pictures-inbox')
+    tap(next(t for t, _ in screen() if t.startswith('Which of the four'))); fits('a sheet', lambda: seen('Show all')); time.sleep(3); shot('pictures-sheet'); back()
+    tap(next(t for t, _ in screen() if t.startswith('Which first screen'))); fits('three with long names', lambda: seen('Large cards, two in a row')); time.sleep(2); shot('pictures-three'); back()
+    tap(next(t for t, _ in screen() if t.startswith('Which icon shall'))); fits('an icon at each answer', lambda: seen('The compass', 'The needle')); time.sleep(2); shot('pictures-icons')
+    shell('input tap 300 1100'); fits('large, with its answer', lambda: seen('1 / 4', 'The compass')); time.sleep(1); shot('pictures-large')
+    tap('The compass'); fits('chosen', lambda: seen('Waiting for you · 6')); shot('pictures-chosen')
 
 def main():
     links = stage('a', fill=fill)
@@ -93,4 +103,4 @@ def main():
     tap('The drip hose, 80 euros'); fits('answered: the task goes on', lambda: lies('b3wait')['status'] != 'needs_you')
 
 shell('settings put secure show_ime_with_hard_keyboard 1')
-run(attached if 'attached' in sys.argv else main)
+run(attached if 'attached' in sys.argv else pictures if 'pictures' in sys.argv else main)

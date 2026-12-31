@@ -23,6 +23,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A dangerous command | held, no card (4) | **let through once** (4) | held, a card | held, a card |
 | In a task: a step the agent's review leaves to the user is asked on the task's page, and runs after Allow (`permits.go`) | yes | yes | yes | yes |
 | A question comes with its context to the inbox; a comment under it is answered and leaves it open; words that decide close it (`docs/inbox.md`) | yes | yes | yes | yes |
+| A question about what can be seen comes with its pictures (`docs/inbox.md`, Its pictures; probe `pictures`, once each, Dec 31) | yes | yes | yes | yes |
 | An answer read aloud (by the app itself, the same for all; tried without an agent) | yes | yes | yes | yes |
 | Answered from a notification, the work on the lock screen (`docs/lock-screen.md`): the server's own, over the same questions and tasks | stand-in | stand-in | stand-in | stand-in |
 | A reply to a selected place, words about lines of a file (`docs/chat-ui.md`, Replying to a place): plain text with `> `, the same for all | stand-in | stand-in | stand-in | stand-in |
