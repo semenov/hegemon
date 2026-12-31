@@ -105,8 +105,8 @@ enum GlanceBoard {
 
     /// The app's language: the extensions would go by the phone's.
     static var tongue: Tongue {
-        get { get(language).flatMap { Tongue(rawValue: String(decoding: $0, as: UTF8.self)) } ?? Tongue.first(of: Locale.preferredLanguages) }
-        set { let d = Data(newValue.rawValue.utf8); if get(language) != d { set(d, for: language) } }
+        get { (get(language).map { String(decoding: $0, as: UTF8.self) } ?? ForTheCard.read()?.tongue).flatMap(Tongue.init) ?? Tongue.first(of: Locale.preferredLanguages) }
+        set { ForTheCard.change { $0.tongue = newValue.rawValue }; let d = Data(newValue.rawValue.utf8); if get(language) != d { set(d, for: language) } }
     }
 }
 #endif

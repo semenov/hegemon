@@ -67,9 +67,15 @@ import WidgetKit
 
     /// Connected: the computer may have lost it.
     func connected(_ store: AppStore) {
+        logUnopened()
         guard let mac = store.mac?.id else { return }
         Task { await tellAll(mac) }
         look(store)
+    }
+
+    /// What the extensions couldn't open since the last time.
+    private func logUnopened() {
+        for l in Unopened.take() { Log.add("not opened \(Int(Date.now.timeIntervalSince(l.at))) s ago, \(ours: l.words)") }
     }
 
     private func tellAll(_ mac: String) async {
@@ -119,8 +125,8 @@ import WidgetKit
 
     /// A push without a word: only for the widget.
     func woken(_ info: [AnyHashable: Any]) -> Bool {
-        guard let mac = info["mac"] as? String, let box = info["box"] as? String, let key = PushKeys.get(mac),
-              let g = PushBox.open(box, mac: mac, key: key, as: Glance.self) else { return false }
+        guard let mac = info["mac"] as? String, let box = info["box"] as? String,
+              let g = PushBox.open(box, mac: mac, as: Glance.self, by: "a push for the widget") else { return false }
         if GlanceBoard.keep(g, of: mac) { WidgetCenter.shared.reloadAllTimelines() }
         return true
     }

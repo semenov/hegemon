@@ -12,7 +12,7 @@ final class NotificationService: UNNotificationServiceExtension {
         let info = request.content.userInfo
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent,
               let mac = info["mac"] as? String, let box = info["box"] as? String,
-              let key = PushKeys.get(mac), let note = PushBox.open(box, mac: mac, key: key) else {
+              let note = PushBox.open(box, mac: mac, as: PushBox.self, by: "a notification") else {
             contentHandler(request.content)
             return
         }

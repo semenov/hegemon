@@ -10,8 +10,11 @@ struct WorkAttributes: ActivityAttributes {
     }
     var mac: String
 
-    func glance(_ s: ContentState) -> Glance? {
-        PushKeys.get(mac).flatMap { PushBox.open(s.box, mac: mac, key: $0, as: Glance.self) }
+    /// Or why it can't be read: that's shown on the card, and written where only a Mac with a cable can look (docs/lock-screen.md).
+    func glance(_ s: ContentState) -> Result<Glance, Unopened.Why> {
+        let r = PushBox.tried(s.box, mac: mac, as: Glance.self)
+        if case .failure(let e) = r { Unopened.note("the lock screen", e.text, in: FileManager.default.temporaryDirectory) }
+        return r
     }
 }
 #endif

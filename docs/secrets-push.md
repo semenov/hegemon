@@ -26,7 +26,7 @@
     between Claude proposed encrypting it, and they didn't object.
   - **The key** of a note: HKDF of the static X25519 keys that pairing left on both sides (`hegemon-push-v1`), so nothing was
     added to the pairing and phones paired before have it. No forward secrecy, unlike the chat's channel. The app leaves it for the
-    extension in a keychain group of the two, `<team>.ai.semenov.hegemon.push` (`PushKeys`), on each connect; the phone's own key stays the app's.
+    extension in a keychain group of the two, `<team>.ai.semenov.hegemon.push` (`PushKeys`), on each connect; the phone's own key stays the app's. For the lock screen's card also in a file (`docs/lock-screen.md`).
   - **What the relay sees**: which computer, which phone's address, when, how long, in which language, with sound or not. Not the chat: it's in the box, and the collapse ID
     is an HMAC of it. The log has the start of the computer's ID, never an address. It keeps nothing on disk.
   - **Who may send, and to whom**: the request is signed with the computer's key (its ID is the key's hash, as when it signs in) over the

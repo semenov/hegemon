@@ -28,6 +28,11 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
 - `POST /api/live` tells the computer the addresses: the one that puts an activity there, and that of the one there. In `devices.json`, `live`.
 - **Its address**: for an activity put there by a push iOS gives it to an app that runs then; one started later has to ask (`pushToken`; `pushTokenUpdates` stays silent), else the card stands as it was. So the app tells the address at each connection and after each answer from a notification, when it also draws the card anew itself.
 - Apple gets one field, `box` (`Shared/WorkActivity.swift`); the widget's extension opens it as it draws. The name `WorkAttributes` and its fields are written in `relay/live.go` too.
+- **The card can't reach the keychain on a real iPhone** (hgm-3fvg3g, Dec 31: "Work is under way" and nothing else; a simulator lets it, so no test saw it). iOS draws an activity in a sandbox of its own: the keychain answers -25291 there,
+  nothing can be written to the app's group folder and `notify_post` isn't heard. It may read that folder, and write in its own.
+  So the app leaves the notifications' keys and its language there too: `ForTheCard`, `card/card.json`, encrypted until the first unlock, in no backup. The widget and the notifications' extension go on reading the keychain. Whatever else the card needs goes the same way, and is tried on a real phone.
+- **When a box doesn't open**: the card says why in small letters under "Work is under way", as a screenshot is all there is; the notifications' extension leaves a line for the app's log ("not opened ... s ago", `Unopened`).
+- Asking the card on a phone: let it write into its `tmp`, and take that with `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier ai.semenov.hegemon.widget --source tmp/unopened.log`. lldb crashes as it attaches.
 
 ## The widget
 

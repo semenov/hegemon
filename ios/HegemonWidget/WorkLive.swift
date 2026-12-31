@@ -6,11 +6,11 @@ import WidgetKit
 struct WorkLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkAttributes.self) { c in
-            LockScreen(mac: c.attributes.mac, g: c.attributes.glance(c.state), stale: c.isStale)
+            LockScreen(mac: c.attributes.mac, got: c.attributes.glance(c.state), stale: c.isStale)
                 .activityBackgroundTint(Look.ground.opacity(0.85))
                 .activitySystemActionForegroundColor(Look.mint)
         } dynamicIsland: { c in
-            let g = c.attributes.glance(c.state), asks = (g?.waiting ?? 0) > 0, mac = c.attributes.mac
+            let g = try? c.attributes.glance(c.state).get(), asks = (g?.waiting ?? 0) > 0, mac = c.attributes.mac
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
@@ -68,8 +68,9 @@ private struct Rows: View {
 
 private struct LockScreen: View {
     let mac: String
-    let g: Glance?
+    let got: Result<Glance, Unopened.Why>
     let stale: Bool
+    private var g: Glance? { try? got.get() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -87,6 +88,8 @@ private struct LockScreen: View {
                 }
             }
             Rows(mac: mac, g: g)
+            // Not for reading, but for a screenshot: this is the only place where it can be seen.
+            if case .failure(let why) = got { Text(verbatim: why.text).font(.exo(11)).foregroundStyle(Look.muted) }
         }
         .padding(.horizontal, 16).padding(.vertical, 13)
         .widgetURL(g.flatMap { link($0, mac) })

@@ -99,4 +99,36 @@ import XCTest
         XCTAssertNil(OpenLink(URL(string: "hegemon://pair?x=1")!))
         XCTAssertNil(PairLink(l.url.absoluteString))
     }
+
+    /// What an extension couldn't open comes to the app's log once, the same reason not at each drawing, and without anybody's words.
+    func testUnopened() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        Unopened.note("the lock screen", "no key (-25300)", in: dir, now: t)
+        Unopened.note("the lock screen", "no key (-25300)", in: dir, now: t + 60)
+        Unopened.note("a notification", "no key (-25300)", in: dir, now: t + 61)
+        Unopened.note("the lock screen", "no key (-25300)", in: dir, now: t + 700)
+        let got = Unopened.take(in: dir)
+        XCTAssertEqual(got.map(\.words), ["the lock screen: no key (-25300)", "a notification: no key (-25300)", "the lock screen: no key (-25300)"])
+        XCTAssertEqual(got.first?.at, t)
+        XCTAssertTrue(Unopened.take(in: dir).isEmpty)
+        for i in 0..<100 { Unopened.note("x", "\(i)", in: dir, now: t) }
+        XCTAssertEqual(Unopened.take(in: dir).count, Unopened.most)
+        do { _ = try JSONDecoder().decode(Glance.self, from: Data(#"{"at":1,"working":"secret"}"#.utf8)); XCTFail() }
+        catch { XCTAssertEqual(Unopened.place(error), "another type at working") }
+    }
+
+    /// The keys where the lock screen's card may read them: one goes with its computer, the others stay.
+    func testForTheCard() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertNil(ForTheCard.read(dir))
+        ForTheCard.change(dir) { $0.keys["a"] = Data([1]); $0.tongue = "ru" }
+        ForTheCard.change(dir) { $0.keys["b"] = Data([2]) }
+        ForTheCard.change(dir) { $0.keys["a"] = nil }
+        XCTAssertEqual(ForTheCard.read(dir), ForTheCard(keys: ["b": Data([2])], tongue: "ru"))
+        XCTAssertEqual(try dir.appendingPathComponent("card").resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
 }
