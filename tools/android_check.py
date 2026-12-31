@@ -81,7 +81,7 @@ def connected(): return log().count('connected in')
 
 def stage(*boxes, fill=None):
     """The app without anything, the relay and the servers with their chats, or with what `fill` puts there. Returns each one's link; ID has their numbers."""
-    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0'); shell('cmd statusbar collapse', quiet=True) # the shade stays down after another script
+    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0'); shell('cmd statusbar collapse; input keyevent WAKEUP' + '; wm dismiss-keyguard' * (not PHONE), quiet=True) # Android 10 starts locked, and `am start -W` waits there for good; the shade stays down after another script
     for d in ('a/state', 'b/state', 'data', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
     if fill: fill()
