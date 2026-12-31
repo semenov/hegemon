@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, test } from "node:test"
 import { deflateRawSync } from "node:zlib"
-import { computers, pairLink, relayOf } from "../src/net/computers.ts"
+import { computers, forget, pairLink, relayOf, rename } from "../src/net/computers.ts"
 import { Digits, lift } from "../src/net/digits.ts"
 import { browserName, linkOf, Refusal, through, tie } from "../src/net/relay.ts"
-import { type Bytes, bytesOf, channelKeys, fromBase64, hkdf, hmac, join, newKey, openBox, Opener, pairProof, rawKey, Sealer, sha256, toBase64, unpack } from "../src/net/seal.ts"
+import { type Bytes, bytesOf, channelKeys, fromBase64, hkdf, hmac, join, newKey, newLocked, openBox, Opener, pairProof, rawKey, Sealer, sha256, toBase64, unlock, unpack } from "../src/net/seal.ts"
 
 const v = JSON.parse(readFileSync(new URL("../../protocol/crypto.json", import.meta.url), "utf8"))
 const hex = (s: string): Bytes => Uint8Array.from(s.match(/../g) ?? [], x => parseInt(x, 16)), un = (b: Uint8Array) => Buffer.from(b).toString("hex")
@@ -49,6 +49,16 @@ test("a private key can't be taken out", async () => {
   const k = await newKey()
   assert.equal(k.privateKey.extractable, false)
   for (const f of ["pkcs8", "jwk", "raw"] as const) await assert.rejects(crypto.subtle.exportKey(f as "jwk", k.privateKey))
+})
+
+test("a locked key is the same key, and can't be taken out once it's unlocked", async () => {
+  const l = await newLocked(), a = await unlock(l), b = await unlock(l), other = await newKey()
+  assert.deepEqual([l.by.extractable, a.privateKey.extractable, l.open.length], [false, false, 32])
+  for (const f of ["pkcs8", "jwk"] as const) await assert.rejects(crypto.subtle.exportKey(f as "jwk", a.privateKey))
+  await assert.rejects(crypto.subtle.exportKey("raw", l.by))
+  const x = async (mine: CryptoKeyPair, theirs: CryptoKeyPair) => un(new Uint8Array(await crypto.subtle.deriveBits({ name: "X25519", public: theirs.publicKey }, mine.privateKey, 256)))
+  assert.equal(await x(a, other), await x(other, b))
+  await assert.rejects(unlock({ ...l, box: l.box.map((v, i) => i ? v : v ^ 1) }))
 })
 
 test("a packed message has a limit, and an unknown packing is refused", async () => {
@@ -145,9 +155,10 @@ class Fake {
   }
 }
 
-/** As much of IndexedDB as computers.ts needs. */
-function memory() {
-  const all = new Map<string, any>(), asked = (f: () => any) => { const r: any = {}; setTimeout(() => { r.result = f(); r.onsuccess?.() }); return r }
+const holdsX = (v: any): boolean => v instanceof CryptoKey ? v.algorithm.name === "X25519" : !!v && typeof v === "object" && !ArrayBuffer.isView(v) && Object.values(v).some(holdsX)
+/** As much of IndexedDB as computers.ts needs. `safari`: all that was stored with an X25519 key comes back as null. */
+function memory(safari = false) {
+  const all = new Map<string, any>(), asked = (f: () => any) => { const r: any = {}; setTimeout(() => { r.result = f(); if (safari && Array.isArray(r.result)) r.result = r.result.map((c: any) => holdsX(c) ? null : c); r.onsuccess?.() }); return r }
   const db = { close() {}, createObjectStore() {}, transaction: () => {
     const t: any = { objectStore: () => ({ getAll: () => asked(() => [...all.values()]), put: (c: any) => asked(() => { all.set(c.id, c) }), delete: (id: string) => asked(() => { all.delete(id) }) }) }
     setTimeout(() => t.oncomplete?.(), 5)
@@ -157,7 +168,7 @@ function memory() {
 }
 
 const version: typeof answers = (m, say) => { if (m.path === "/api/version") say({ id: m.id, status: 200, body: { api: 16, name: "Studio", system: "mac" } }) }
-const was = { WebSocket: globalThis.WebSocket, fetch: globalThis.fetch }
+const was = { structuredClone: globalThis.structuredClone, WebSocket: globalThis.WebSocket, fetch: globalThis.fetch }
 beforeEach(async () => {
   Object.assign(globalThis, { WebSocket: Fake, indexedDB: memory() })
   me = await newKey(); secret = hex("05".repeat(32)); known = new Set(); tied = []; heard = []; got = 0
@@ -194,6 +205,41 @@ test("a browser ties itself by a link, is known afterwards, and talks", async ()
   // Tied again it's the same device
   await tie(await theLink(), "Chrome, Mac")
   assert.equal(known.size, 1); assert.equal((await computers()).length, 1)
+})
+
+/** Safari 27, as it was measured in the simulator. */
+const asSafari = () => Object.assign(globalThis, { indexedDB: memory(true), structuredClone: (v: any) => { if (holdsX(v)) throw new TypeError("Unable to deserialize data."); return was.structuredClone(v) } })
+
+test("Safari, which can't store the key: it's kept locked, the browser stays the same device", async () => {
+  asSafari()
+  await tie(await theLink(), "Safari, iPhone")
+  assert.equal((await talk()).welcome.name, "Studio")
+  const [c] = await computers()
+  assert.ok(c.locked); assert.equal(c.me.privateKey.extractable, false)
+  await rename(c.id, "Other")
+  assert.equal((await computers())[0].name, "Other")
+  assert.equal((await talk()).welcome.name, "Studio")
+  await tie(await theLink(), "Safari, iPhone")
+  assert.equal(known.size, 1); assert.equal((await computers()).length, 1)
+  await forget(c.id)
+  assert.deepEqual(await computers(), [])
+})
+
+test("where the key can be stored it's stored itself; a row that can't be read is passed over", async () => {
+  await tie(await theLink(), "x")
+  assert.equal((await computers())[0].locked, undefined)
+  const [c] = await computers(), db = globalThis.indexedDB as any
+  asSafari()
+  // What a try with the page before this one has left in Safari
+  const r = indexedDB.open("x")
+  await new Promise(ok => { r.onsuccess = ok })
+  r.result.transaction("computers", "readwrite").objectStore("computers").put(c)
+  await until(() => true); await new Promise(ok => setTimeout(ok, 10))
+  assert.deepEqual(await computers(), [])
+  await tie(await theLink(), "x")
+  assert.equal((await computers()).length, 1)
+  Object.assign(globalThis, { indexedDB: db, structuredClone: was.structuredClone })
+  assert.equal((await computers()).length, 1)
 })
 
 test("a wrong code, another relay, a computer that's off: nothing is kept", async () => {

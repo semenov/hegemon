@@ -1,4 +1,4 @@
-import { type Computer, computers, forget, isComputerId, keep, pairLink, type PairLink } from "./computers.ts"
+import { type Computer, computers, forget, isComputerId, keep, keyToKeep, pairLink, type PairLink } from "./computers.ts"
 import type { Digits } from "./digits.ts"
 import { bytesOf, type Bytes, channelKeys, fromBase64, join, newKey, openBox, Opener, pairProof, rawKey, Sealer, toBase64, unpack } from "./seal.ts"
 import type { Dial, Obj, Welcome } from "./wire.ts"
@@ -209,11 +209,10 @@ function next(ws: WebSocket, words: Bytes): Promise<Obj> {
 export async function tie(link: PairLink, name: string, relay = RELAY): Promise<Computer> {
   if (link.relay !== relay) throw new Refusal("elsewhere")
   const had = (await computers().catch(() => { throw new Refusal("not_kept") })).find(c => c.id === link.id)
-  let me = had?.me
-  try { me ??= await newKey() } catch { throw new Refusal("old_browser") }
-  const c: Computer = { id: link.id, name: link.name, key: link.key, me, added: had?.added ?? Date.now() }
+  const mine = had ? { me: had.me, ...(had.locked && { locked: had.locked }) } : await keyToKeep().catch(() => { throw new Refusal("old_browser") })
+  const c: Computer = { id: link.id, name: link.name, key: link.key, ...mine, added: had?.added ?? Date.now() }
   // Before the code is used up: it's good for once
-  if (!had) await keep(c).catch(() => { throw new Refusal("not_kept") })
+  if (!had) await keep(c).catch(async () => { await forget(c.id).catch(() => {}); throw new Refusal("not_kept") })
   const open = async (pair?: { secret: Bytes; name: string }) => { const p = await proven(await shake(relay, c, pair), () => {}, () => {}); p.wire.close(); return p.about }
   try {
     // The answer got lost: perhaps this browser is on the computer's list by now

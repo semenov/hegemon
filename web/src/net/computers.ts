@@ -1,9 +1,13 @@
-import { type Bytes, fromBase64 } from "./seal.ts"
+import { type Bytes, canStore, fromBase64, type Locked, newKey, newLocked, unlock } from "./seal.ts"
 
 // The computers this browser is tied to, each with the browser's key for it. The private key is kept as WebCrypto's own object that can't be taken
 // out: a script in the page could use it while the page is open, and never carry it away. IndexedDB can hold such a one; localStorage can't.
+// Safari can't store this kind of key: there it's stored locked by one that it can (`locked`), which a script in the page could undo.
 
-export type Computer = { id: string; name: string; key: Bytes; me: CryptoKeyPair; added: number }
+export type Computer = { id: string; name: string; key: Bytes; me: CryptoKeyPair; locked?: Locked; added: number }
+/** As it's stored: with the key itself, or locked. */
+type Row = Omit<Computer, "me"> & { me?: CryptoKeyPair }
+const rowOf = ({ me, ...c }: Computer): Row => c.locked ? c : { ...c, me }
 
 const NAME = "lunokod-computers", STORE = "computers", CURRENT = "computer"
 
@@ -19,8 +23,21 @@ async function within<T>(mode: IDBTransactionMode, what: (s: IDBObjectStore) => 
   } finally { db.close() }
 }
 
+/** This browser's key for a computer, in the strongest form that it can store. */
+export async function keyToKeep(): Promise<Pick<Computer, "me" | "locked">> {
+  const me = await newKey()
+  if (canStore(me.privateKey)) return { me }
+  const locked = await newLocked()
+  return { me: await unlock(locked), locked }
+}
+
+/** Those whose key can be read. Safari gives null for one stored with a key it can't read; it's passed over, not deleted. */
 export async function computers(): Promise<Computer[]> {
-  return (await within("readonly", s => s.getAll()) as Computer[]).sort((a, b) => a.added - b.added)
+  const all = await Promise.all((await within("readonly", s => s.getAll()) as (Row | null)[]).map(async (c): Promise<Computer | null> => {
+    const me = c?.locked ? await unlock(c.locked).catch(() => null) : c?.me
+    return c && me?.privateKey && me.publicKey ? { ...c, me } : null
+  }))
+  return all.filter(c => c !== null).sort((a, b) => a.added - b.added)
 }
 /** The one that's on the screen, of these. */
 export function currentOf(all: Computer[]): Computer | undefined {
@@ -32,13 +49,13 @@ export function choose(id: string) { try { localStorage.setItem(CURRENT, id) } c
 
 /** Kept, and there when it's looked for: a private window may take it and keep nothing, or not know how to hold a key. */
 export async function keep(c: Computer) {
-  await within("readwrite", s => s.put(c))
+  await within("readwrite", s => s.put(rowOf(c)))
   const there = (await computers()).find(x => x.id === c.id)
   if (there?.me?.privateKey?.type !== "private") throw new Error("not kept")
 }
 export async function rename(id: string, name: string) {
   const c = (await computers()).find(c => c.id === id)
-  if (c && name && c.name !== name) await within("readwrite", s => s.put({ ...c, name }))
+  if (c && name && c.name !== name) await within("readwrite", s => s.put(rowOf({ ...c, name })))
 }
 export async function forget(id: string) {
   await within("readwrite", s => s.delete(id))

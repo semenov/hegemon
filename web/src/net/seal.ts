@@ -36,6 +36,24 @@ export async function hmac(secret: Bytes, ...what: Uint8Array[]): Promise<Bytes>
 
 /** A key pair whose private half can't be taken out, not even by this page. */
 export const newKey = () => crypto.subtle.generateKey({ name: "X25519" }, false, ["deriveBits"]) as Promise<CryptoKeyPair>
+/** A private key locked by another one, for a browser that can't store an X25519 key; the other can't be taken out and can be stored. */
+export type Locked = { by: CryptoKey; iv: Bytes; box: Bytes; open: Bytes }
+
+/** Safari 27 can't copy an X25519 key: structuredClone throws, and IndexedDB gives null for all that was stored with it (docs/web-app.md, The key). */
+export function canStore(k: CryptoKey): boolean { try { return structuredClone(k)?.type === k.type } catch { return false } }
+
+/** A new key pair, locked. The pair to use is `unlock` of it: the one that can be taken out, which locking needs, stays in here. */
+export async function newLocked(): Promise<Locked> {
+  const pair = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]) as CryptoKeyPair
+  const by = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]), iv = crypto.getRandomValues(new Uint8Array(12))
+  return { by, iv, box: new Uint8Array(await crypto.subtle.wrapKey("pkcs8", pair.privateKey, by, { name: "AES-GCM", iv })), open: await rawKey(pair.publicKey) }
+}
+/** The private half can't be taken out here either. */
+export async function unlock(l: Locked): Promise<CryptoKeyPair> {
+  const X = { name: "X25519" }
+  const [privateKey, publicKey] = await Promise.all([crypto.subtle.unwrapKey("pkcs8", l.box, l.by, { name: "AES-GCM", iv: l.iv }, X, false, ["deriveBits"]), crypto.subtle.importKey("raw", l.open, X, true, [])])
+  return { privateKey, publicKey }
+}
 export const rawKey = async (k: CryptoKey): Promise<Bytes> => new Uint8Array(await crypto.subtle.exportKey("raw", k))
 /** WebCrypto itself refuses a key that makes a secret of zeros. */
 async function agree(mine: CryptoKey, theirs: Bytes): Promise<Bytes> {
