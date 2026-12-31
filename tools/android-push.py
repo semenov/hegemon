@@ -31,6 +31,7 @@ def device(b='a'): return [d for d in state(b) if d.get('kind') == 'android'][-1
 def ended(): shell('input keyevent HOME'); fits('the app is ended', lambda: shell(f'am kill {APP}') is not None and not shell(f'pidof {APP}', quiet=True).strip())
 def main():
     adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); time.sleep(3); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0')
+    shell('input keyevent KEYCODE_WAKEUP'); shell('wm dismiss-keyguard') # an earlier run has turned the lock screen on
     shell('locksettings set-disabled false', quiet=True); shell('cmd notification set_dnd off', quiet=True)
     for b in 'ab': shutil.rmtree(f'{S}/{b}', ignore_errors=True) # an earlier run's devices have the same address
     for d in ('a/state', 'b/state', 'data', 'bin', 'google'): os.makedirs(f'{S}/{d}', exist_ok=True)

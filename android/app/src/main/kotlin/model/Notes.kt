@@ -168,7 +168,8 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         // A later one about the same chat or task replaces the last
         val tag = "${from?.id}/${collapse ?: SystemClock.elapsedRealtimeNanos()}"
         val tap = Intent(app, MainActivity::class.java).setAction(open).setData(Uri.fromParts("note", tag, null)).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("mac", from?.id).putExtras(n.place.bundle())
-        manager.notify(tag, 1, Notification.Builder(app, channel.id).setSmallIcon(R.drawable.icon_note).setColor(0xFF5CF2CF.toInt())
+        // A group of its own: Android 16 puts two without one under a heading, a tap on which only opens the app, and the computer's name isn't seen
+        manager.notify(tag, 1, Notification.Builder(app, channel.id).setGroup(tag).setSmallIcon(R.drawable.icon_note).setColor(0xFF5CF2CF.toInt())
             .setContentTitle(n.title).setContentText(n.body).setStyle(Notification.BigTextStyle().bigText(n.body)).setWhen(sent).setShowWhen(true)
             .setSubText(if (several) from?.name else null).setAutoCancel(true).setCategory(if (channel == Channel.Quiet) Notification.CATEGORY_STATUS else Notification.CATEGORY_MESSAGE)
             .setContentIntent(PendingIntent.getActivity(app, 0, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
