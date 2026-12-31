@@ -14,13 +14,6 @@ func TestSeamHeardForgotten(t *testing.T) {
 	newHearRig(t)
 	loadHearing(nil)
 	hearingIs(t, "", "ready")
-	was := heardLook
-	heardLook = 10 * time.Millisecond
-	t.Cleanup(func() {
-		waitFor(t, "the sweeping is over", func() bool { heardMu.Lock(); defer heardMu.Unlock(); return !heardSwept })
-		heardLook = was
-	})
-	t.Cleanup(func() { heardMu.Lock(); clear(heardNow); heardMu.Unlock() })
 	stopHear("it can't start", hearFirst)
 	prog := hearPath(hearProg + "/" + hearSystem() + "/hear")
 	good, _ := os.ReadFile(prog)

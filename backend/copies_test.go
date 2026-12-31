@@ -908,6 +908,7 @@ func TestGitGone(t *testing.T) {
 	r.add("A", "B")
 	r.doing("A", "B")
 	r.reportIn("A", "done", "ok")
+	r.doing("B") // A is over
 	os.Rename(filepath.Join(main, ".git"), filepath.Join(main, ".git-away"))
 	r.add("C")
 	time.Sleep(100 * time.Millisecond)

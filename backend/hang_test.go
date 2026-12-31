@@ -69,6 +69,7 @@ func TestClaudeReadsNothing(t *testing.T) {
 		t.Error("the conversation before is lost")
 	}
 	os.WriteFile(claudeBin(), bin, 0o755)
+	writeMost = time.Minute // this one reads, but a busy computer takes its time over the picture
 	if got := r.call("POST", "messages", map[string]any{"text": "look", "client_id": "a"}); got != 200 {
 		t.Fatal(got)
 	}

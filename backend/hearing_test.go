@@ -63,6 +63,16 @@ type hearRig struct {
 }
 
 func newHearRig(t *testing.T) *hearRig {
+	// The sweeping ends with its test: one that slept on for its 30 s kept the next test's from beginning (TestSeamHeardForgotten).
+	was := heardLook
+	heardLook = 10 * time.Millisecond
+	t.Cleanup(func() {
+		heardMu.Lock()
+		clear(heardNow)
+		heardMu.Unlock()
+		waitFor(t, "the sweeping is over", func() bool { heardMu.Lock(); defer heardMu.Unlock(); return !heardSwept })
+		heardLook = was
+	})
 	dir := t.TempDir()
 	r := &hearRig{dies: filepath.Join(dir, "die")}
 	me, _ := os.Executable()

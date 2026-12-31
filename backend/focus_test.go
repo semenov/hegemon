@@ -75,14 +75,18 @@ func addChat(id, project string) *Chat {
 	return c
 }
 
+// waitFor waits long only where it fails: on a busy computer two seconds weren't enough for a git with a hook, or seven programs in turn.
 func waitFor(t *testing.T, what string, ok func() bool) {
-	for i := 0; i < 100; i++ {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		late := time.Now().After(end) // before the look: the last one is after the time is over
 		if ok() {
 			return
 		}
-		time.Sleep(20 * time.Millisecond)
+		if late {
+			t.Fatal("never: " + what)
+		}
 	}
-	t.Fatal("never: " + what)
 }
 
 func TestHandoff(t *testing.T) {

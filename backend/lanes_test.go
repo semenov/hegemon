@@ -20,16 +20,17 @@ func (r *autoRig) look(ids ...string) {
 	}
 }
 
-// doing waits until exactly these are being done, each with Claude at it.
+// doing waits until exactly these are being done, each with Claude at it, and take words: just before that an answer is refused ("just
+// starting"), and a turn's end finds nobody (TestReportBeforeReading, on a busy computer).
 func (r *autoRig) doing(ids ...string) {
 	r.t.Helper()
 	var got []string
-	for range 500 { // ten seconds: beside builds two sessions took more than three to start
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		got = nil
 		r.c.mu.Lock()
 		jobs := r.c.auto().Jobs
+		busy := len(r.c.opening) == 0
 		r.c.mu.Unlock()
-		busy := true
 		for _, j := range jobs {
 			got = append(got, j.Task)
 			room := r.room(j.Task)
@@ -44,7 +45,6 @@ func (r *autoRig) doing(ids ...string) {
 		if busy && sameSet(got, ids) {
 			return
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	r.t.Fatalf("being done: %v, not %v", got, ids)
 }
