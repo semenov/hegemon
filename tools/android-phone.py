@@ -19,7 +19,7 @@ def main():
     os.makedirs(S + '/data/models', exist_ok=True)
     if not os.path.exists(f'{S}/data/models/{MODEL}'): os.symlink(os.path.expanduser('~/.hegemon/speech-model/') + MODEL, f'{S}/data/models/{MODEL}')
     shell('input keyevent WAKEUP'); time.sleep(3) # asleep, it lets the Wi-Fi go for seconds, and an install breaks off
-    adb('install', '-r', os.environ.get('APK') or here + '/../android/app/build/outputs/apk/debug/app-debug.apk') # APK: one put aside, when a build may replace that
+    if os.environ.get('APK') != 'there': adb('install', '-r', os.environ.get('APK') or here + '/../android/app/build/outputs/apk/debug/app-debug.apk') # APK: one put aside, when a build may replace that; there: it's on the phone already
     links = stage('a')
     adb('push', S + '/one.wav', '/data/local/tmp/one.wav')
     shell(f'chmod 644 /data/local/tmp/one.wav; run-as {APP} mkdir -p no_backup; run-as {APP} cp /data/local/tmp/one.wav no_backup/one.wav; rm /data/local/tmp/one.wav; pm grant {APP} android.permission.RECORD_AUDIO')

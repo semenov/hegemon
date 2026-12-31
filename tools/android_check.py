@@ -11,7 +11,15 @@ def sh(*a, env=None, quiet=False):
     r = subprocess.run(a, capture_output=True, text=True, env={**os.environ, **(env or {})})
     if r.returncode and not quiet: sys.exit(f"{' '.join(a)[:200]}: {r.stdout[-800:]}{r.stderr[-800:]}")
     return r.stdout
-def adb(*a, **k): return sh(here + '/android.sh', 'adb', *a, **k)
+def adb(*a, **k):
+    """Over Wi-Fi a phone's adb breaks off now and then: connected anew, and once more."""
+    for _ in range(5 if PHONE else 0):
+        r = subprocess.run([here + '/android.sh', 'adb', *a], capture_output=True, text=True)
+        if not r.returncode or not re.search(r'protocol fault|error: closed|not found|offline|waiting for device|failed to install[^\n]*: *$|connection reset', r.stderr.strip()): break
+        print('    adb broke off:', r.stderr.strip()[-90:], flush=True); time.sleep(2); subprocess.run([os.path.expanduser('~/Library/Android/sdk/platform-tools/adb'), 'connect', PHONE], capture_output=True, timeout=30); time.sleep(1)
+    else: return sh(here + '/android.sh', 'adb', *a, **k)
+    if r.returncode and not k.get('quiet'): sys.exit(f"{' '.join(a)[:200]}: {r.stdout[-800:]}{r.stderr[-800:]}")
+    return r.stdout
 def shell(cmd, **k):
     if PHONE and re.search(r'\b(settings put|svc|wm (size|density)|locksettings|set_dnd|reboot)\b', cmd): return ''
     return adb('shell', cmd, **k)
