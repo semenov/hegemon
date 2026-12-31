@@ -165,6 +165,11 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   pictures on the clipboard Paste posts them and the focused `Composer` attaches them (up to 4),
   otherwise the original runs. Cmd-V on the Mac too. `PasteImage` checks a picture and plain text
   (no server needed).
+- What's typed stays as typed (`Views/PlainTyping.swift`, Dec 31): the system's dashes for "--" and curly quotes broke commands.
+  SwiftUI has no modifier for them, so every editable UITextView and UITextField turns both off in its `becomeFirstResponder`,
+  swapped once at launch as Paste is; a new field needs nothing. Autocorrection is left on. `PlainTyping` in the UI tests taps
+  the keyboard's keys (no server): `typeText`, and `insertText` in code, are never replaced, so they prove nothing. On the Mac
+  a small Catalyst program sent key events (`CGEventCreateKeyboardEvent` to the NSWindow's `sendEvent:`): "--b" came out "—b" before.
 - The composer at rest (one row) has 44 pt buttons, 36 with the keyboard up, and while it's empty
   no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22),
   in the gradient (`micBright`) until there's something to send.

@@ -13,6 +13,7 @@ struct HegemonApp: App {
         #endif
         Away.watch()
         PasteImages.install() // pictures pasted into the composer
+        PlainTyping.install() // "--" and quotes stay as typed
         // Fonts only: the bar's background stays the system's.
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: Fonts.ui(34, .bold), .foregroundColor: UIColor(Theme.text)]

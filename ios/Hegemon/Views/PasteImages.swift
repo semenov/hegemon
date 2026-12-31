@@ -17,7 +17,7 @@ enum PasteImages {
 
     /// Swaps two methods on `cls` only: an inherited original is first copied onto it, so
     /// UIResponder itself stays as it was.
-    private static func swap(_ cls: AnyClass, _ original: Selector, _ replacement: Selector) {
+    static func swap(_ cls: AnyClass, _ original: Selector, _ replacement: Selector) {
         guard let o = class_getInstanceMethod(cls, original),
               let r = class_getInstanceMethod(cls, replacement) else { return }
         if class_addMethod(cls, original, method_getImplementation(r), method_getTypeEncoding(r)) {
