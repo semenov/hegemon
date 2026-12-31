@@ -1342,7 +1342,7 @@
 "The branch is on the server": "Der Branch ist auf dem Server",
 "The branch is on the server. Open a request": "Der Branch ist auf dem Server. Request öffnen",
 "The browser forbids them for this page: allow notifications in its settings for this site.": "Der Browser verbietet sie dieser Seite: Erlaube Mitteilungen in seinen Einstellungen für diese Website.",
-"The browser has no leave to use the microphone. Allow it beside the page's address, and for the browser itself in the computer's privacy settings.": "Der Browser darf das Mikrofon nicht verwenden. Erlaube es neben der Adresse der Seite und für den Browser selbst in den Datenschutzeinstellungen des Computers.",
+"The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.": "Der Browser darf das Mikrofon nicht verwenden. Erlaube es in den Einstellungen des Browsers für diese Seite und für den Browser selbst in den Datenschutzeinstellungen des Geräts.",
 "The camera doesn't work here. Type the digits instead.": "Die Kamera funktioniert hier nicht. Gib stattdessen die Ziffern ein.",
 "The change is made": "Die Änderung ist gemacht",
 "The changes couldn't be brought back": "Die Änderungen konnten nicht zurückgeholt werden",

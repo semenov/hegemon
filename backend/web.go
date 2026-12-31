@@ -557,11 +557,12 @@ var webCalls = map[string]bool{
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
 	"GET inbox picture": true,
+	"GET hearing": true, "POST hearing": true, "POST hearing :id": true, "DELETE hearing :id": true, // dictation; :id is the dictation, its own device's
 }
 
-// webHere is what only the page on this computer may ask for besides. Dictation: the page for other devices has the microphone closed to it (web/host/nginx.conf).
+// webHere is what only the page on this computer may ask for besides: removing a speech model, which is every device's.
 var webHere = map[string]bool{
-	"GET hearing": true, "POST hearing": true, "DELETE hearing": true, "POST hearing :id": true, "DELETE hearing :id": true,
+	"DELETE hearing": true,
 }
 
 // webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself.

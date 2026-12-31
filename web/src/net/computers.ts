@@ -59,8 +59,8 @@ export async function rename(id: string, name: string) {
 }
 export async function forget(id: string) {
   await within("readwrite", s => s.delete(id))
-  // What was being written there, too (Composer)
-  try { sessionStorage.clear(); if (localStorage.getItem(CURRENT) === id) localStorage.removeItem(CURRENT) } catch { /* there was nothing */ }
+  // What was being written there, too (Composer), and the leave to send it what's dictated (Speech)
+  try { sessionStorage.clear(); localStorage.removeItem("speech"); if (localStorage.getItem(CURRENT) === id) localStorage.removeItem(CURRENT) } catch { /* there was nothing */ }
 }
 
 /** What ties a device: the link of the QR code, in either form, or the part after # that the page is opened with. */

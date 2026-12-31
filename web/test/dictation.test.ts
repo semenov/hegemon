@@ -24,6 +24,8 @@ class World {
   instead: ((b: any) => CallError | undefined) | undefined
   /** Milliseconds an answer takes. */
   slow = 0
+  /** Bytes a second that get through; what takes longer than the page waits is lost. */
+  narrow = 0
   kept = ""
   over: { text: string; cursor: number; trouble?: string } | undefined
 
@@ -54,7 +56,9 @@ class World {
       call: async (method, path, body: any) => {
         if (method === "DELETE") { this.dropped++; return {} }
         if (this.slow) await around.sleep(this.slow)
-        if (!this.online) throw new CallError(0, "the connection broke")
+        const takes = this.narrow ? body.audio.length / this.narrow * 1000 : 0
+        if (takes) await around.sleep(Math.min(takes, 40_000))
+        if (!this.online || takes > 40_000) throw new CallError(0, "the connection broke")
         this.sent.push(body)
         const no = this.instead?.(body)
         if (no) throw no
@@ -99,6 +103,16 @@ test("a dictation from the first word to the last", async () => {
   assert.equal(sent, "Look: word1 word2 word3.")
   assert.ok(w.mics[0].closed)
   w.whole(3.1)
+})
+
+test("a way too narrow for a large piece: smaller ones go, and all of it gets there", async () => {
+  const w = new World(), d = w.begin()
+  await w.wait(1000); w.online = false
+  await w.wait(60_000); w.online = true; w.narrow = 8_000 // ten seconds of sound would take 53
+  d.finish()
+  await w.wait(600_000)
+  assert.equal(d.stuck, undefined); assert.equal(w.over!.trouble, undefined)
+  w.whole(61)
 })
 
 test("dropped, the field is as it was", async () => {
@@ -254,6 +268,9 @@ test("what's asked before the first dictation", async () => {
   far.agree(); assert.deepEqual(await far.before(), { is: "go" })
   const german = speech(["de"]); assert.deepEqual(await german.before(), { is: "go" }); assert.equal(german.model, "multi")
   german.speak(["de"], "multi"); assert.deepEqual(speech(["ru"]).languages("multi"), ["de"])
+  // A server that doesn't let browsers on other devices dictate yet
+  const old = new Speech({ ...asks, call: async () => { throw new CallError(403, "not from a browser") } }, store, ["ru"], false)
+  const said = await old.before(); assert.ok(said.is === "say" && said.text.startsWith("Update Lunokod"))
   // A model the computer has no more isn't held on to
   models = [models[0]]; saved = JSON.stringify({ model: "gone" })
   assert.deepEqual(await speech(["ru"]).before(), { is: "go" })

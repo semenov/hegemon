@@ -1342,7 +1342,7 @@
 "The branch is on the server": "ブランチはサーバーにあります",
 "The branch is on the server. Open a request": "ブランチはサーバーにあります。リクエストを作成",
 "The browser forbids them for this page: allow notifications in its settings for this site.": "ブラウザがこのページの通知をブロックしています。ブラウザの設定で、このサイトの通知を許可してください。",
-"The browser has no leave to use the microphone. Allow it beside the page's address, and for the browser itself in the computer's privacy settings.": "ブラウザにマイクの使用が許可されていません。ページのアドレスの横で許可し、ブラウザ自体もコンピュータのプライバシー設定で許可してください。",
+"The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.": "ブラウザにマイクの使用が許可されていません。ブラウザの設定でこのページに許可し、ブラウザ自体もデバイスのプライバシー設定で許可してください。",
 "The camera doesn't work here. Type the digits instead.": "ここではカメラを使えません。数字を入力してください。",
 "The change is made": "変更しました",
 "The changes couldn't be brought back": "変更を戻せませんでした",

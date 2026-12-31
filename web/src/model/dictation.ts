@@ -40,6 +40,8 @@ export type Around = {
 const TICK = 50
 /** What goes at least, 0.15 s of it, and at most. */
 const STEP = 4_800, BITE = 10 * BYTES
+/** A piece that gets there sooner may be followed by a larger one. */
+const BRISK = 8_000
 /** How long somebody else may have the microphone, and how long it's tried when nobody has it. */
 const PATIENCE = 120_000, EFFORT = 10_000
 /** In a tab nobody looks at, with nothing said for so long, it's been forgotten. */
@@ -173,17 +175,18 @@ export class Dictation extends Watched {
   /** One request at a time, each with all that was said since the last: on a slow connection they're fewer and longer. What's there is what the answer says. */
   private async talk() {
     const { around } = this
-    let handed = 0, failures = 0, lost: number | undefined, warm = true
+    let handed = 0, failures = 0, bite = BITE, lost: number | undefined, warm = true
     for (;;) {
       while (!warm && !this.done && this.sound.size - handed < STEP) await this.nap(TICK)
       warm = false
       this.parts.look(this.sound, handed)
-      const cut = this.parts.cut, all = cut ?? this.sound.size, to = Math.min(all, handed + BITE), final = (cut !== undefined || this.done) && to === all
+      const cut = this.parts.cut, all = cut ?? this.sound.size, to = Math.min(all, handed + bite), final = (cut !== undefined || this.done) && to === all
       let why: string
+      const asked = around.clock()
       try {
         if (!around.online()) throw new CallError(0, "offline")
         const r = await this.live(around.call("POST", "/api/hearing/" + this.session, { model: around.model, language: around.language, offset: handed, audio: base64(this.sound.part(handed, to)), final }))
-        lost = undefined; this.waits(false)
+        lost = undefined; if (around.clock() - asked < BRISK) bite = Math.min(BITE, bite * 2); this.waits(false)
         const text = String(r?.text ?? ""), have = Number(r?.have ?? 0)
         if (r?.final) {
           if (cut === undefined) return this.end(this.parts.with(text), this.broken)
@@ -199,6 +202,7 @@ export class Dictation extends Watched {
         if (!(e instanceof CallError)) throw e
         if (e.lost) {
           lost ??= around.clock(); this.waits(true)
+          bite = Math.max(STEP, bite >> 2 << 1) // on a slow way so much may never get there in time; whole samples
           if (!(this.phase === "finishing" && around.clock() - lost > 12_000)) { await this.nap(1_000); continue }
           why = tr("No connection", "Нет связи")
         } else {

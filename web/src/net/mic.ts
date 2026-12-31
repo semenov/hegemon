@@ -9,6 +9,15 @@ export async function willAsk(): Promise<boolean> {
   try { return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "prompt" } catch { return false }
 }
 
+/** A phone's screen that goes dark takes the microphone from the page. The browser lets the lock go with a hidden page: asked for anew. */
+function stayAwake(): () => void {
+  let over = false, lock: WakeLockSentinel | undefined
+  const ask = () => { if (!over && !document.hidden) navigator.wakeLock?.request("screen").then(l => { if (over) l.release().catch(() => {}); else lock = l }, () => {}) }
+  ask()
+  document.addEventListener("visibilitychange", ask)
+  return () => { over = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}) }
+}
+
 /**
  * The microphone the system has for the usual one, its sound as it is: the browser's cleaning for calls loses quiet speech and lifts what's said in the room (docs/dictation.md).
  * The browser's own recognition isn't used: it sends the voice to a cloud.
@@ -20,11 +29,11 @@ export async function openMic(): Promise<Mic> {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } })
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "?"
-    throw new MicTrouble(name === "NotAllowedError" || name === "SecurityError" ? tr("The browser has no leave to use the microphone. Allow it beside the page's address, and for the browser itself in the computer's privacy settings.", "У браузера нет доступа к микрофону. Разрешите его рядом с адресом страницы, а самому браузеру — в настройках конфиденциальности компьютера.")
+    throw new MicTrouble(name === "NotAllowedError" || name === "SecurityError" ? tr("The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.", "У браузера нет доступа к микрофону. Разрешите его в настройках браузера для этой страницы, а самому браузеру — в настройках конфиденциальности устройства.")
       : name === "NotFoundError" ? tr("No microphone", "Нет микрофона") : tr("The microphone didn't turn on. Another app may have it: close that one and try once more.", "Микрофон не включился. Возможно, он занят другим приложением: закройте его и попробуйте ещё раз."))
   }
   const track = stream.getAudioTracks()[0], context = new AudioContext(), to = new Resampler(context.sampleRate)
-  const close = () => { track.stop(); if (context.state !== "closed") context.close().catch(() => {}) }
+  const awake = stayAwake(), close = () => { awake(); track.stop(); if (context.state !== "closed") context.close().catch(() => {}) }
   let pieces: Uint8Array[] = [], last = performance.now() + OPENING - SILENT
   try {
     await context.audioWorklet.addModule("/mic.js")

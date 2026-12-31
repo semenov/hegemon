@@ -91,8 +91,11 @@ hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'
 - **On the screen** (`views/dictating.tsx`): the panel stands in the field's place; Stop is where the microphone was, so a second press never sends. Enter sends, Esc stops and the words stay, the cross drops them.
 - **It goes on in a hidden tab**, two minutes after the last new word at most. Another page of ours or another field ends it, and the words wait in the draft of the field they were said to. A new version of the page waits till it's over.
 - Where the sound goes is asked about first only when the page isn't from this computer (`speech.here`): here it never leaves it. The model and languages are this browser's own choice, `#/settings/dictation`.
-- **Only on the computer itself.** The page for other devices has no microphone button: `nginx.conf` closes the microphone to it, and `webHere` isn't asked for relayed browsers. Opening both makes a replaced page able to listen, so it's the user's to decide.
-  Then: `microphone=(self)`, `hearing` into `webCalls` (without `DELETE`), `app.remote` out of `composer.tsx`, `settings.tsx`, `dictating.tsx`, `dictation.css` into `remote.tsx`, `privacy.*.md`.
+- **From other devices too** (hgm-bmyzds, Dec 31; the user's yes, told that a replaced page could listen while it's open). The same, sealed through the relay. Taking the browser off its computer takes the consent back.
+  What's shut: `DELETE hearing`, removing a model or stopping its load, is for the page on the computer (`webHere`), as a model is every device's. `Permissions-Policy: microphone=(self)`: no frame gets it.
+  A server from before it answers 403, and the page says to update Lunokod there.
+- **A slow way**: a piece lost halves the next, one that's quick (8 s) lets it grow again up to 10 s of sound: else on under 10 KB/s the same large piece would run out of its 40 s for ever.
+- The screen stays on while the microphone does (`navigator.wakeLock`): a phone gone dark takes the microphone from the page.
 - **What stays**: the browser remembers its leave for the microphone by the address, `http://127.0.0.1:47434`. A program that has taken the port while the server is off could then listen without a question. Who minds gives the leave for one time.
 
 ## Notifications

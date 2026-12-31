@@ -96,7 +96,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
         // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
       }} />
-      {!app.remote && <MicButton press={speak} off={goes} />}
+      <MicButton press={speak} off={goes} />
       {busy && !some && !quotes.length && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
         : <button className="send" disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
     </div>}

@@ -21,7 +21,7 @@ function Asked({ title, words, close, children }: { title: string; words: string
 /** The microphone of a field: pressed, it asks what has to be asked first, then `begin`. Gives the press, and what's to be drawn over the page meanwhile. */
 export function useMic(keep: string, begin: () => void): [press: () => void, over: ReactNode] {
   const app = useApp(), voice = useWatched(app.voice), speech = voice.speech, [ask, set] = useState<SpeechAsk>(), [models, choose] = useState(false), asking = useRef(false)
-  const online = app.link.state === "online" && !app.remote, d = voice.of(keep), close = () => set(undefined), title = tr("Dictation", "Диктовка")
+  const online = app.link.state === "online", d = voice.of(keep), close = () => set(undefined), title = tr("Dictation", "Диктовка")
   useEffect(() => { if (online) speech.look() }, [speech, online])
   // Another page: what was said is heard to the end and waits in the field
   useEffect(() => () => voice.of(keep)?.finish(), [voice, keep])
@@ -143,7 +143,7 @@ function Loading({ close, speak }: { close(): void; speak(): void }) {
     <p>{s === "loading" ? tr("The computer downloads it. You can close this window, it goes on there.", "Скачивает компьютер. Это окно можно закрыть, загрузка там продолжится.") : s === "preparing" ? tr("A few seconds more.", "Ещё несколько секунд.") : ready ? goes(speech.here) : failed ? said(m?.why ?? "") : ""}</p>
     {going(m) && <><Bar of={m!} /><div className="counts-of"><span>{tr(`${s === "preparing" ? all : megabytes(m!.done ?? 0)} of ${all} MB`, `${s === "preparing" ? all : megabytes(m!.done ?? 0)} из ${all} МБ`)}</span>
       <span>{s !== "loading" ? "" : now - speech.lastByte > 8_000 ? tr("Waiting for the network", "Жду сеть") : left === undefined ? "" : left < 60 ? tr("less than a minute", "меньше минуты") : tr(`about ${Math.floor(left / 60) + 1} min`, `около ${Math.floor(left / 60) + 1} мин`)}</span></div></>}
-    <div className="presses">{s === "loading" && <Press onClick={() => { speech.remove(m!.id); close() }}>{tr("Stop the download", "Остановить загрузку")}</Press>}
+    <div className="presses">{s === "loading" && speech.here && <Press onClick={() => { speech.remove(m!.id); close() }}>{tr("Stop the download", "Остановить загрузку")}</Press>}
       <Press onClick={close}>{tr("Close", "Закрыть")}</Press>
       {ready ? <Press main onClick={speak}>{tr("Dictate", "Диктовать")}</Press> : (s === "failed" || s === "absent") && <Press main onClick={() => speech.load()}>{tr("Try again", "Попробовать снова")}</Press>}</div></div></Panel>
 }
@@ -169,7 +169,7 @@ function Card({ of: m, load, remove }: { of: SpeechModel; load(): void; remove()
     <p className="fine">{names.charAt(0).toLocaleUpperCase() + names.slice(1)}{!whole && <button className="accent" onClick={() => open(true)}>{tr(` and\u00A0${rest}\u00A0more`, ` и\u00A0ещё\u00A0${rest}`)}</button>}</p>
     <p className="fine">{ready ? tr(`Downloaded, ${megabytes(m.size)} MB.`, `Скачана, ${megabytes(m.size)} МБ.`) : m.state === "preparing" ? tr("Getting it ready.", "Готовится к работе.") : tr(`${megabytes(m.size)} MB.`, `${megabytes(m.size)} МБ.`)}</p>
     {m.why && <p className="fine attention">{said(m.why)}</p>}{going(m) && <Bar of={m} />}
-    <div className="presses">{ready ? <Press small danger onClick={remove}>{tr("Remove", "Удалить")}</Press> : m.state === "loading" ? <Press small onClick={() => speech.remove(m.id)}>{tr(`Stop, ${Math.floor(progress(m) * 100)} %`, `Остановить, ${Math.floor(progress(m) * 100)} %`)}</Press>
+    <div className="presses">{ready ? speech.here && <Press small danger onClick={remove}>{tr("Remove", "Удалить")}</Press> : m.state === "loading" ? speech.here && <Press small onClick={() => speech.remove(m.id)}>{tr(`Stop, ${Math.floor(progress(m) * 100)} %`, `Остановить, ${Math.floor(progress(m) * 100)} %`)}</Press>
       : (m.state === "absent" || m.state === "failed") && <Press small onClick={load}>{m.state === "failed" ? tr("Try again", "Попробовать снова") : tr("Download", "Скачать")}</Press>}
       {on && m.id !== "gigaam-v4" && m.languages.length > 1 && <Press small onClick={() => speak(true)}>{l.length ? l.map(x => languageName(x)).join(", ") : tr("Any language", "Любой язык")}</Press>}</div>
     {speaking && <Panel close={() => speak(false)} label={m.name}><div className="model-panel"><div className="models"><div className="plate raised"><Tongue words={tr("Finds the language itself", "Язык определяет сама")} on={!l.length} pick={() => { speech.speak([], m.id); speak(false) }} /></div>

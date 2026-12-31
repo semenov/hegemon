@@ -1342,7 +1342,7 @@
 "The branch is on the server": "브랜치가 서버에 있음",
 "The branch is on the server. Open a request": "브랜치가 서버에 있음. 요청 열기",
 "The browser forbids them for this page: allow notifications in its settings for this site.": "브라우저가 이 페이지의 알림을 차단했습니다. 브라우저 설정에서 이 사이트의 알림을 허용하세요.",
-"The browser has no leave to use the microphone. Allow it beside the page's address, and for the browser itself in the computer's privacy settings.": "브라우저에 마이크 권한이 없어요. 페이지 주소 옆에서 허용하고, 컴퓨터의 개인정보 보호 설정에서 브라우저에도 허용하세요.",
+"The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.": "브라우저에 마이크 권한이 없어요. 브라우저 설정에서 이 페이지에 허용하고, 기기의 개인정보 보호 설정에서 브라우저에도 허용하세요.",
 "The camera doesn't work here. Type the digits instead.": "여기서는 카메라를 사용할 수 없어요. 대신 숫자를 입력하세요.",
 "The change is made": "수정했어요",
 "The changes couldn't be brought back": "변경 사항을 복구하지 못했어요",

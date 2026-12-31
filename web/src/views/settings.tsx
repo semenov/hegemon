@@ -22,7 +22,7 @@ function Switch({ name, words, note, on, set }: { name: string; words: string; n
 /** What SettingsSheet.swift has, without what a browser isn't let do: tying devices, the email, installing agents (docs/web-app.md). */
 export function SettingsPage() {
   const app = useWatched(useApp()), s = app.settings, rest = app.list?.rest, now = useNow(60_000), [leaving, leave] = useState(false)
-  const speech = useWatched(app.voice.speech), online = app.link.state === "online" && !app.remote
+  const speech = useWatched(app.voice.speech), online = app.link.state === "online"
   useEffect(() => { if (online) speech.look() }, [speech, online])
   if (!s || !rest) return <div className="wait"><span className="spinner big" /></div>
   const version = app.link.welcome?.version || tr("From the sources", "Из исходников"), ready = agentsOf(rest, now).filter(isReady).map(a => engineName[a.engine]), sleep = rest.sleep, name = app.link.welcome?.name ?? ""
@@ -30,7 +30,7 @@ export function SettingsPage() {
     <Section title={tr("App", "Приложение")}>
       <div className="plate-row"><span className="grow"><b>{tr("Language", "Язык")}</b><small>{tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")}</small></span>
         <Pick all={["", ...tongues]} picked={chosenTongue() ?? ""} name={t => t ? tongueName[t as keyof typeof tongueName] : tr(`As in the browser: ${tongueName[firstOf(navigator.languages)]}`, `Как в браузере: ${tongueName[firstOf(navigator.languages)]}`)} label={tr("Language", "Язык")} pick={t => chooseTongue(tongues.find(x => x === t))} /></div>
-      {!app.remote && <Opens name={tr("Dictation", "Диктовка")} value={speech.state()?.name ?? ""} to={hrefOf({ at: "dictation" })} />}
+      <Opens name={tr("Dictation", "Диктовка")} value={speech.state()?.name ?? ""} to={hrefOf({ at: "dictation" })} />
       <button className="plate-row for-keys" onClick={() => app.showKeys(true)}><b className="grow">{tr("Keyboard shortcuts", "Сочетания клавиш")}</b><span className="muted">{mod("/")}</span></button>
     </Section>
     <NewChats />

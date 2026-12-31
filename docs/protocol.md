@@ -151,7 +151,7 @@ The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/w
 - `GET /api/devices` → `{computer, devices}`, without the account. `POST /api/unpair` takes off the browser that asks, no other; its connection ends.
 - Files as below (Files), by addresses of the same origin, `http://127.0.0.1:47434/v1/blobs/<id>`, with the words the requests give. `Origin` must be the page's; only a GET may be without one.
 
-**From another device** the same page, at an address of its own, is a device like the others: the relay, the handshake, digits or a link, with `"client":"web"` and `"kind":"browser"`. The computer gives it only what's in `webCalls` and `POST /api/unpair`, else 403, and no sites (`tun`). Unseen for 90 days it's off the list.
+**From another device** the same page, at an address of its own, is a device like the others: the relay, the handshake, digits or a link, with `"client":"web"` and `"kind":"browser"`. The computer gives it only what's in `webCalls` and `POST /api/unpair`, else 403, and no sites (`tun`). Dictation too, but `DELETE /api/hearing`, removing a model, is only for the page on the computer (`webHere`). Unseen for 90 days it's off the list.
 The relay lets a page in only from its `WEB_ORIGIN`: `Origin` on `/v1/phone`, CORS on `/v1/code` and `/v1/blobs`. Without it no page at all. Apps say no `Origin`.
 
 ## Staying connected

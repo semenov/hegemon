@@ -18,6 +18,8 @@ export function languageName(code: string, alone = true): string {
 /** What stands between a press of the microphone and the dictation. */
 export type SpeechAsk = { is: "go" | "loading" | "away" } | { is: "consent" } | { is: "download"; model: SpeechModel; /** The browser's language, which the usual model doesn't know and this one does. */ language?: string } | { is: "say"; text: string }
 
+/** A server from before dictation, or from before it was open to browsers on other devices (403). */
+const tooOld = () => tr("Update Lunokod on the computer to dictate from here.", "Чтобы диктовать отсюда, обновите Lunokod на компьютере.")
 /** Taken while nobody has chosen. */
 const USUAL = "gigaam-v4"
 type Kept = { model?: string; languages: Record<string, string[]>; agreed?: boolean }
@@ -37,7 +39,7 @@ export class Speech extends Watched {
   private readonly asks: Asks
   private readonly store: Store
   private readonly spoken: string[]
-  /** The page is given by this very computer, so the sound doesn't leave it. */
+  /** The page is given by this very computer: the sound doesn't leave it, and a model can be removed. From another device neither is so (backend/web.go, webHere). */
   readonly here: boolean
   constructor(asks: Asks, store: Store, spoken: readonly string[], here: boolean) {
     super()
@@ -80,11 +82,11 @@ export class Speech extends Watched {
   /** May one begin? If the model is known to be there it isn't asked again: the first words wait for nobody. */
   async before(): Promise<SpeechAsk> {
     if (!this.asks.online()) return { is: "away" }
-    if (!(this.agreed && this.state()?.state === "ready" && !this.suited())) try { await this.refresh() } catch (e) { return { is: "say", text: this.asks.why(e) } }
+    if (!(this.agreed && this.state()?.state === "ready" && !this.suited())) try { await this.refresh() } catch (e) { return { is: "say", text: (e as { status?: number })?.status === 403 ? tooOld() : this.asks.why(e) } }
     const suited = this.suited()
     if (suited) { if (suited[0].state === "absent" || suited[0].state === "failed") return { is: "download", model: suited[0], language: suited[1] }; this.pick(suited[0].id) }
     const m = this.state()
-    if (!m) { if (this.kept.model && this.models?.length) { this.keep({ model: undefined }); return this.before() } return { is: "say", text: tr("Update Lunokod on the computer to dictate from here.", "Чтобы диктовать отсюда, обновите Lunokod на компьютере.") } }
+    if (!m) { if (this.kept.model && this.models?.length) { this.keep({ model: undefined }); return this.before() } return { is: "say", text: tooOld() } }
     if (m.state === "ready") return { is: this.agreed ? "go" : "consent" }
     if (going(m)) { this.follow(); return { is: "loading" } }
     return m.state === "cannot" ? { is: "say", text: said(m.why ?? "") } : { is: "download", model: m }

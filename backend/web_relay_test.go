@@ -40,10 +40,13 @@ func TestWebThroughRelay(t *testing.T) {
 		}
 	}
 	status := func(method, path string) float64 { return ask(method, path, map[string]any{}) }
-	for _, c := range [][2]string{{"DELETE", "/api/devices/x"}, {"POST", "/api/devices/pair"}, {"PATCH", "/api/chats/x/more"}, {"POST", "/api/device"}, {"POST", "/api/push"}, {"POST", "/api/screen"}, {"GET", "/api/account"}, {"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/chats/x/raw?path=a"}, {"SUB", "/elsewhere"}} {
+	for _, c := range [][2]string{{"DELETE", "/api/devices/x"}, {"POST", "/api/devices/pair"}, {"PATCH", "/api/chats/x/more"}, {"POST", "/api/device"}, {"POST", "/api/push"}, {"POST", "/api/screen"}, {"GET", "/api/account"}, {"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/chats/x/raw?path=a"}, {"DELETE", "/api/hearing"}, {"SUB", "/elsewhere"}} {
 		if s := status(c[0], c[1]); s != 403 {
 			t.Errorf("%s %s: %v", c[0], c[1], s)
 		}
+	}
+	if s := status("GET", "/api/hearing"); s != 200 {
+		t.Errorf("dictation: %v", s)
 	}
 	// A site of a project isn't opened for it either: the message is taken for a request, which it isn't
 	p.send(map[string]any{"tun": 1, "open": map[string]any{"port": 1}})

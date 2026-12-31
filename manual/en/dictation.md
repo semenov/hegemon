@@ -1,6 +1,6 @@
 # Dictation
 
-Say it instead of typing. Your voice becomes text on your own device, never in a cloud.
+Say it instead of typing. Your voice becomes text on your own device or computer, never in a cloud.
 
 ## The first time
 
@@ -17,7 +17,7 @@ Choose a model in **Settings**, under **Dictation**:
 | GigaAM v4 | Russian, with English words in it | The phone, tablet or Mac itself, or your computer |
 | Others in the list | English, German, Chinese and several dozen more | Your computer |
 
-A model that works on your computer gets the sound encrypted, turns it into text and doesn't keep it. It suits older phones too.
+A model that works on your computer gets the sound encrypted, turns it into text and doesn't keep it. It suits older phones too. [In a browser](browser.md#dictate-in-the-browser) it's always so.
 
 ## Without opening a chat
 

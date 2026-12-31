@@ -41,7 +41,7 @@ Im selben Netzwerk können deine Geräte direkt mit dem Computer sprechen, und d
 
 Lunokod läuft auch im Browser auf jedem Gerät, unter [web.lunokod.app](https://web.lunokod.app). Der Browser wird mit deinem Computer verbunden wie jedes andere Gerät: Die Chats laufen verschlüsselt über unseren Server, wir können sie nicht lesen. Der Browser speichert seinen Schlüssel so, dass die Seite ihn nicht herausgeben kann, außerdem Getipptes, das noch nicht gesendet ist, und kleine Merkposten wie die Sprache. Safari kann einen Schlüssel so nicht speichern, deshalb liegt er dort verschlüsselt, und wer die Seite austauscht, könnte den Schlüssel selbst mitnehmen. „Diesen Browser trennen“ löscht den Schlüssel.
 
-**Die Seite selbst kommt von unserem Server**, jedes Mal, wenn du sie öffnest. Wer in den Server eindringen und die Seite austauschen könnte, sähe die Chats aller, die sie dann öffnen, und könnte in ihrem Namen an Agenten schreiben. Bei den Apps gibt es dieses Risiko nicht.
+**Die Seite selbst kommt von unserem Server**, jedes Mal, wenn du sie öffnest. Wer in den Server eindringen und die Seite austauschen könnte, sähe die Chats aller, die sie dann öffnen, und könnte in ihrem Namen an Agenten schreiben. Haben sie ihr das Mikrofon erlaubt, könnte er auch mithören, solange sie offen ist. Bei den Apps gibt es dieses Risiko nicht.
 
 ## Deine E-Mail-Adresse, wenn du sie angibst
 
@@ -67,7 +67,7 @@ Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine e
 
 ## Wofür die App um Erlaubnis bittet
 
-- **Mikrofon**: zum Diktieren. Sprache wird auf dem Gerät selbst in Text umgewandelt, oder auf deinem eigenen Computer, wenn du das in den Einstellungen wählst; dann geht sie verschlüsselt dorthin. Aufnahmen werden nirgends aufbewahrt und kommen nie zu uns. Antworten werden von den Stimmen des Systems vorgelesen, auf dem Gerät.
+- **Mikrofon**: zum Diktieren. Sprache wird auf dem Gerät selbst in Text umgewandelt, oder auf deinem eigenen Computer, wenn du das in den Einstellungen wählst, und immer, wenn du im Browser diktierst; dann geht sie verschlüsselt dorthin. Aufnahmen werden nirgends aufbewahrt und kommen nie zu uns. Antworten werden von den Stimmen des Systems vorgelesen, auf dem Gerät.
 - **Kamera**: um den Verbindungscode zu scannen und Bilder aufzunehmen, die du anhängst. **Fotos**: um Bilder anzuhängen und zu sichern.
 - **Lokales Netzwerk**: um deinen Computer direkt zu erreichen.
 - **Mitteilungen**: um dir zu sagen, dass ein Agent fertig ist oder auf dich wartet.

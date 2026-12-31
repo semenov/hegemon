@@ -41,7 +41,7 @@ In the same network your devices can talk to the computer directly, and then the
 
 Lunokod also opens in a browser on any device, at [web.lunokod.app](https://web.lunokod.app). The browser is connected to your computer like any other device: the chats go through our server encrypted, and we can't read them. The browser keeps its key in a form the page can't give out, what you've typed and not sent, and small marks such as the language. Safari can't store a key in that form, so there it is stored encrypted, and whoever replaced the page could take the key itself. "Disconnect this browser" deletes the key.
 
-**The page itself comes from our server**, each time you open it. Whoever managed to break into the server and replace the page could see the chats of those who open it then, and write to agents in their name. The apps don't have this risk.
+**The page itself comes from our server**, each time you open it. Whoever managed to break into the server and replace the page could see the chats of those who open it then, and write to agents in their name. If they had allowed it the microphone, it could also listen while it was open. The apps don't have this risk.
 
 ## Your email, if you give it
 
@@ -67,7 +67,7 @@ An email is optional, everything works without it. If you enter one (Settings, E
 
 ## What the app asks permission for
 
-- **Microphone**: to dictate. Speech is turned into text on the device itself, or on your own computer if you choose that in the settings; it then goes there encrypted. Recordings are kept nowhere and never come to us. Answers are read aloud by the system's own voices, on the device.
+- **Microphone**: to dictate. Speech is turned into text on the device itself, or on your own computer if you choose that in the settings, and always when you dictate in a browser; it then goes there encrypted. Recordings are kept nowhere and never come to us. Answers are read aloud by the system's own voices, on the device.
 - **Camera**: to scan the connection code and take pictures you attach. **Photos**: to attach pictures and to save them.
 - **Local network**: to reach your computer directly.
 - **Notifications**: to tell you that an agent is done or waits for you.

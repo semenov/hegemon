@@ -19,7 +19,7 @@ export class Voice extends Watched {
     super()
     this.app = app
     this.speech = new Speech({ call: (m, p, b) => app.link.call(m, p, b), online: () => app.link.state === "online", why, tell: s => app.tell(s) },
-      { read: () => localStorage.getItem("speech"), write: s => { try { localStorage.setItem("speech", s) } catch { /* asked again next time */ } } }, navigator.languages, location.hostname === "127.0.0.1")
+      { read: () => localStorage.getItem("speech"), write: s => { try { localStorage.setItem("speech", s) } catch { /* asked again next time */ } } }, navigator.languages, !app.remote)
   }
   get any() { return this.all.size > 0 }
   of(keep: string) { return this.all.get(keep) }
