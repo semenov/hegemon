@@ -573,7 +573,7 @@ func (c *Chat) stepJob(id string) {
 			more = strings.TrimSpace(spareNote + after(j.Ended) + after(more))
 		}
 		unlock()
-		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own), rules: rulesFor(now, w, own)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	}
@@ -843,7 +843,7 @@ func (c *Chat) startTask(id string) {
 	}
 	in.paths = lend(r.meta.ID, in.ClientID, in.paths)
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
-		in.note = autoNote(now, back, handed, opened, w, more, own)
+		in.note, in.rules = autoNote(now, back, handed, opened, w, more, own), rulesFor(now, w, own)
 		r.mu.Lock()
 		said := permitNote(now, r.projectDir())
 		r.mu.Unlock()
@@ -856,7 +856,7 @@ func (c *Chat) startTask(id string) {
 			in.note += "\n\n<hegemon-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</hegemon-note>"
 		}
 		if merges && back {
-			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: fromTasks, note: in.note}
+			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: fromTasks, note: in.note, rules: in.rules}
 		}
 	}
 	got, any := takeNews(id) // what it waited for, or what came while it lay

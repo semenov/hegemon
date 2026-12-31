@@ -33,7 +33,8 @@ func selfCommand() string {
 }
 
 // claudeSettings is what our Claudes get on top of the user's settings: the language and the hook.
-// task: in one's conversation the hook also looks after the steps the user has to allow (permits_agents.go).
+// task: in one's conversation the hook also looks after the steps the user has to allow (permits_agents.go), another brings the
+// rules back after a compact, and what it carries along is kept small (room_context.go).
 func claudeSettings(language string, task bool) string {
 	s := map[string]any{}
 	if language != "" {
@@ -47,7 +48,13 @@ func claudeSettings(language string, task bool) string {
 			return []any{map[string]any{"matcher": matcher, "hooks": []any{map[string]any{"type": "command", "timeout": 10,
 				"command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard --ask"}}}}
 		}
-		s["hooks"] = map[string]any{"PreToolUse": on("Bash|Grep|Glob|Edit|Write|NotebookEdit|WebFetch|mcp__.*"), "PermissionDenied": on("*")}
+		s["hooks"] = map[string]any{"PreToolUse": on("Bash|Grep|Glob|Edit|Write|NotebookEdit|WebFetch|mcp__.*"), "PermissionDenied": on("*"),
+			"SessionStart": remindHooks(func(args string) map[string]any {
+				return map[string]any{"type": "command", "timeout": 10, "command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' " + args}
+			})}
+	}
+	if task {
+		roomSettings(s)
 	}
 	if len(s) == 0 {
 		return ""

@@ -190,6 +190,9 @@ type ChatMeta struct {
 	TaskRules string `json:"task_rules,omitempty"`
 	// What Claude was last told of them (rooms.go).
 	TasksTold string `json:"tasks_told,omitempty"`
+	// A task's: which rules its session has (a hash), and the message they came with (room_context.go).
+	RulesTold string `json:"rules_told,omitempty"`
+	RulesIn   string `json:"rules_in,omitempty"`
 	// What happened to the project's tasks and its agent hasn't been told yet; what it's being told now, by which
 	// message (manager.go). And how many tasks it has set going since the user's last word.
 	News      []TaskNews `json:"news,omitempty"`
@@ -787,6 +790,7 @@ func (c *Chat) emitState() {
 func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
+	m.RulesTold, m.RulesIn = "", ""
 	m.Becomes = ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
 	m.Unsorted, m.Later, m.LaterN = nil, nil, 0

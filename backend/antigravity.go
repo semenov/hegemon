@@ -489,7 +489,8 @@ func (c *Chat) agOpen() (*agProc, error) {
 			if c.meta.Session = r.ID; r.ID == "" {
 				return fail(cantStart, errors.New("no session"))
 			}
-			c.meta.TasksTold, c.meta.Started = "", false
+			c.forgets()
+			c.meta.Started = false
 		}
 		if made || !open { // loaded without them, or with the old ones
 			if err := p.call("session/close", map[string]any{"sessionId": c.meta.Session}, nil); err != nil {
@@ -568,13 +569,14 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	saveImages(c.meta.ID, itemID, in.Images)
 	note, tasksTold := c.tasksNote()
+	c.withRules(&in)
 	if !command { // nothing may go before a command
 		for _, s := range []string{c.meta.Handoff, note, in.note} {
 			if s != "" {
 				blocks = append(blocks, agText(s))
 			}
 		}
-		if c.ag.remind != "" && in.note == "" { // else the rules come with it
+		if c.ag.remind != "" && in.rules == "" { // else they come with it
 			blocks = append(blocks, agText("<hegemon-note>\n"+c.ag.remind+"\n</hegemon-note>"))
 		}
 		c.ag.remind = ""
@@ -605,6 +607,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	if !command {
 		c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.TasksTold = "", "", "", tasksTold
+		c.gaveRules(in, itemID)
 	}
 	c.ag.compacts = command
 	c.meta.Started = true

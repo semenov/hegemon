@@ -856,7 +856,8 @@ func (c *Chat) onSystem(d *streamLine) {
 		// that one and not the conversation before it.
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
-			c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom, c.meta.Heard = choices{}, "", "", c.promptHeard()
+			c.meta.Told, c.meta.MovedFrom, c.meta.Heard = choices{}, "", c.promptHeard()
+			c.forgets()
 			c.meta.ContextTokens, c.meta.NextCompact, c.meta.AfterCompact = 0, 0, ""
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()
@@ -876,7 +877,8 @@ func (c *Chat) onSystem(d *streamLine) {
 		c.emitState()
 	case "compact_boundary":
 		c.meta.Heard = c.promptHeard()
-		c.meta.Told, c.meta.TasksTold = choices{}, "" // the note may not be in the summary: said again if it still holds
+		c.forgets()
+		c.meta.Told = choices{} // the note may not be in the summary: said again if it still holds
 		text := "Conversation compacted"
 		if m := d.CompactMetadata; m != nil && m.PreTokens > 0 {
 			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))
@@ -1018,6 +1020,9 @@ func (c *Chat) setContext(tokens, window int) {
 		return
 	}
 	if tokens > 0 {
+		if m.Engine == engineAntigravity && m.ContextTokens > 30_000 && tokens < m.ContextTokens*2/3 { // it has compacted by itself, and doesn't say so
+			c.forgets()
+		}
 		m.ContextTokens = tokens
 	}
 	if window > 0 {

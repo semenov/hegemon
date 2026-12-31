@@ -311,7 +311,8 @@ func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
 		c.meta.Handoff = handoffNote(from, conv)
 	}
 	c.meta.Engine, c.meta.Model, c.meta.Effort, c.meta.ModelID = engine, model, effort, ""
-	c.meta.TasksTold, c.meta.MovedFrom = "", ""
+	c.meta.MovedFrom = ""
+	c.forgets()
 	if back {
 		c.meta.Session, c.meta.Started = left.Session, true
 		c.meta.Told, c.meta.PromptRev = left.Told, left.PromptRev

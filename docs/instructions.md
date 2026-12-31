@@ -64,7 +64,7 @@ OpenCode and Antigravity get their instructions anew when they've changed. A ses
   back: an agent signs out for an hour. After a compact Claude's is what its program was started with (`promptHeard`), Codex's what the thread began with (`ThreadHeard`). A chat from before Dec 25 has none: it counts as knowing all.
 - **The text itself has changed**, and old chats must know: `promptRev`, `docs/chat-ui.md`. On Dec 25 it stayed at 24: nothing in the change was news to the user's chats.
 
-Tasks get their rules anew with each task (`rulesFor`), so nothing of this is needed there.
+Tasks get their rules anew with each task (`rulesFor`), so nothing of this is needed there. A session that has the very same rules gets a line instead (`docs/token-usage.md`, What a task's session carries along); a change in the text brings them whole.
 
 ## What of the user's was in the texts, and where it is now
 

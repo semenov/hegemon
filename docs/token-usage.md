@@ -59,3 +59,21 @@ Opened, the screen has the agents asked for their limits anew (`refreshAgents`).
 One place in the app now: `AppStore.windows(<pool>)` gives the windows, `UsageForecast` the color and words, `LimitBar` draws them for the chat's panel and an agent's page (`LimitBars`); the agents' lines take their color and words from the same.
 The forecast comes with the list (`forecast`, `journal.views`), so a panel has it at once; `recordLimits` tells the apps when it changed. Where the words don't name the reset it has a line of its own under them, and the 5 hours say how long till then.
 The rings (a chat's button, the panel over the list) take the bar's color when there is a forecast; without one they warn as before, yellow from 50% of the 5 hours, pink from 80%. A server before it, or no reading yet: `untold`, only what's used and when it resets.
+
+## What a task's session carries along
+
+(`backend/room_context.go`; hgm-4x59s7, Dec 31.) Each request reads the whole conversation again, so what lies in it is paid for hundreds of times.
+The figures are counted from a week's records.
+
+- **Claude Code compacts a task's conversation from 250 thousand tokens** (`taskCompactAt`), in the middle of the work, by itself; before, at some 369. A week: from 250 saves 7.4% of all of Claude's tokens with 189 compacts, from 200 it's 8.0% with 380.
+  It's the setting `autoCompactWindow` in `--settings`, 283,000: Claude Code 2.1.354 compacts 33 thousand before the window's end (measured with 100,000: at 67; `/context` shows the same as "Autocompact buffer"). It holds with `--resume` too.
+  The flag `--autocompact` does the same, but a Claude that doesn't know a flag stops; a key it doesn't know it passes over (tried with 2.1.339 and made-up keys).
+- **After such a compact the task and its rules come again, whole**: no message of ours comes in the middle of a turn, so Claude Code's hook `SessionStart` (matcher `compact`) calls `hegemon guard --rules 1` … `5`, and the server gives `taskReminder` in parts.
+  In parts because of a hook's words Claude Code takes 10,000 characters at most, and shows only the first 2 KB of more. They come in any order, so each says which it is. OpenCode and Antigravity have `ocRemind`, `agRemind`; Codex keeps the user's messages through a compact.
+- **No skills and connectors of the claude.ai account in tasks** (`syncClaudeAiSkills`, `disableClaudeAiConnectors`): in 938 sessions of a week not one was used. An empty request on Haiku: 24.6 thousand tokens with them,
+  20.8 without. Playwright, the plugins and Claude Code's own skills stay. Chats and topics keep all: there the user may ask for their mail or a document.
+- **The rules of tasks once** (`withRules`, all four agents): `rulesFor`, 3 to 4 thousand tokens, went again with every "Go on with the task", with the user's answer and on coming back. Now the session's meta has their
+  hash and the message they came with (`RulesTold`, `RulesIn`), and a line stands for the very same rules.
+  Whole again: after any compact, in a new session, after a switch of the agent (`forgets`), in another copy (its folder is in them), changed by the user, or if the agent did nothing after the message with them (cut off at once, it may not have it).
+  Antigravity doesn't say when it compacts by itself: a conversation that has shrunk by a third counts as compacted (`setContext`). The place of work, the turn to merge and a changed text of the task go every time.
+- `TestRulesOnce`, `TestNudgeWithoutRules`, `TestReminder*`, `TestRoomSettings`; live `TestCompactLive` with `rules-claude,rules-codex,rules-open,rules-google,rules-compact`. `TOWER_TASK_COMPACT_AT` for a scratch server; under 67 thousand Claude Code doesn't go.

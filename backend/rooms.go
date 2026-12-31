@@ -390,12 +390,23 @@ func (c *Chat) tasksNote() (note, text string) {
 	if text == c.meta.TasksTold {
 		return "", text
 	}
-	if list == "" {
+	was, same := strings.CutSuffix(c.meta.TasksTold, about) // how to add one stands as it was told
+	if about == "" && strings.Contains(was, "\n"+inCopies) {
+		same = false
+	}
+	changes := ""
+	if same && c.meta.TasksTold != "" && c.meta.TasksTold != nothingTold {
+		changes = listSince(was, list, len(c.meta.Telling) > 0)
+	}
+	if changes != "" {
+		about = ""
+		note = "<hegemon-note>\nWhat has changed in the list of the project's tasks since you were last told (don't mention this note); the rest stands as it was:\n" + changes
+	} else if list == "" {
 		note = "<hegemon-note>\nThe project has no tasks now."
 	} else {
 		note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
 	}
-	if len(c.meta.Telling) > 0 && list != "" { // with the news of them: only how the list stands
+	if changes == "" && len(c.meta.Telling) > 0 && list != "" { // with the news of them: only how the list stands
 		short := []string{}
 		for _, l := range strings.Split(list, "\n") {
 			if !strings.HasPrefix(l, "- done: ") {

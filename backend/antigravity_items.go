@@ -781,7 +781,7 @@ func (c *Chat) agAnswered(id int, l cxLine) {
 	}
 	if c.ag.compacts && failed == "" && r.Reason != "cancelled" {
 		c.compacted("Conversation compacted", "") // what it remembers it doesn't say
-		c.meta.TasksTold = ""
+		c.forgets()
 		if c.isRoom() {
 			go c.agRemind()
 		}

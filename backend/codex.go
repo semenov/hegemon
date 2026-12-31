@@ -548,7 +548,8 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		if err := s.call("thread/start", p, &r); err != nil || r.Thread.ID == "" {
 			return nil, fmt.Errorf("Couldn't start the Codex session: %v", err)
 		}
-		c.meta.Session, c.meta.Told, c.meta.PromptRev, c.meta.TasksTold = r.Thread.ID, cxTold, promptRev, ""
+		c.meta.Session, c.meta.Told, c.meta.PromptRev = r.Thread.ID, cxTold, promptRev
+		c.forgets()
 		c.meta.ThreadTold, c.meta.ThreadRev = cxTold, promptRev
 		heard := c.hasNow()
 		c.meta.Heard, c.meta.ThreadHeard = &heard, &heard
@@ -656,7 +657,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if len(in.secretIDs) > 0 {
 		input = append(input, cxText(secretsNote(in.secretIDs)))
 	}
-	if in.note != "" {
+	if c.withRules(&in); in.note != "" {
 		input = append(input, cxText(in.note))
 	}
 	if s := c.movedWord(); s != "" {
@@ -737,6 +738,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", "", cxTold, true, promptRev
 	c.meta.TasksTold, c.meta.Heard = tasksTold, c.hears()
+	c.gaveRules(in, itemID)
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {

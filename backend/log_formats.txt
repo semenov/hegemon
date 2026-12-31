@@ -84,6 +84,7 @@ chat %s: codex: %v
 chat %s: codex: approving what was turned down: %v
 chat %s: codex: couldn't tell of a command's end: %v
 chat %s: codex: interrupt: %v
+chat %s: compacted: the task and its rules again, %d parts
 chat %s: compacting by itself, %d tokens
 chat %s: couldn't ask about its questions: %v
 chat %s: couldn't compact: %v

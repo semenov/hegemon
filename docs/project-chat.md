@@ -15,6 +15,9 @@ How tasks are queued: `docs/task-queue.md`; work for other projects and HQ: `doc
   bug found on the way (at most 10 waiting).
   - Claude in the chat didn't see the work, so a note with the tasks' states goes before the user's message when they changed
     (`tasksNote`, `meta.TasksTold`).
+    While the list told before is still in the conversation, only what has changed comes (`listSince`, `backend/list_changes.go`; hgm-4x59s7, Dec 31: all of it went 1237 times a week):
+    new and changed lines, the keys of those gone, the order where it doesn't follow. How to add a task and the project's rules come again only when they've changed.
+    The whole list: after a compact, in a new session, when more than half has changed, or it's put on hold or let go. `TestListChanges` makes the list anew from the changes.
   - The filed task is a card in the chat, kept up to date (`showTasks`). When it's done or needs the user, the card changes in
     place, or a new one comes at the chat's end if the user has written since (`showOutcome`), and the chat is unread.
   - Real Claude did all of it: a task and a question in one message, a question while a task ran, a follow-up.

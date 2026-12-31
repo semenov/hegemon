@@ -284,6 +284,9 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "permit" {
 		return c.permitHook(r)
 	}
+	if r.Cmd == "rules" {
+		return c.reminderPartOf(r.Key), nil
+	}
 	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask", "made", "gone", "schedule", "sorted", "later"}, r.To) {
 		return "", errors.New("the task is empty")
 	}

@@ -416,6 +416,8 @@ type messageIn struct {
 	// from, and what Claude is told about it.
 	From string `json:"-"`
 	note string
+	// A task's rules, which are in the note too, whole: withRules puts a line there if the session has them.
+	rules string
 
 	secretIDs []string // once kept
 
@@ -758,7 +760,7 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		content = append(content, map[string]any{"type": "text", "text": secretsNote(in.secretIDs)})
 	}
 	command := strings.HasPrefix(strings.TrimSpace(in.Text), "/") // nothing may go before one
-	if in.note != "" {
+	if c.withRules(&in); in.note != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
 	told := c.meta.Told
@@ -814,6 +816,7 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		c.meta.MovedFrom = ""
 	}
 	c.meta.Told, c.meta.TasksTold = told, tasksTold
+	c.gaveRules(in, itemID)
 	if !c.meta.Started {
 		c.meta.Heard = c.promptHeard()
 	} else if !command {
@@ -1028,7 +1031,8 @@ func (c *Chat) startOver() {
 		c.letGo()
 		c.meta.Session = "" // the next message starts a new one there
 	}
-	c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
+	c.meta.Told, c.meta.MovedFrom = choices{}, ""
+	c.forgets()
 	c.meta.ContextTokens, c.meta.NextCompact, c.meta.AfterCompact = 0, 0, ""
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: c.meta.Session})
 	c.emitMeta()

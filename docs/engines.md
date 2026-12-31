@@ -20,7 +20,7 @@ What's the same for all of them is here. Each one's own, and what grew beside it
   The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
   compressed), with `earlier`, the messages left on the Mac; the row fetches them,
   `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
-- **A chat compacts itself** (`backend/autocompact.go`, from `compactAt`, 200 thousand tokens; hgm-5ymbh7, Dec 24): a project's chat and HQ, on all four agents; not the tasks' own sessions.
+- **A chat compacts itself** (`backend/autocompact.go`, from `compactAt`, 200 thousand tokens; hgm-5ymbh7, Dec 24): a project's chat and HQ, on all four agents; for the tasks' own sessions `docs/token-usage.md`, What a task's session carries along.
   - When: an answer has ended (`turnOver` sets `compactDue`), and for 2 minutes nobody wrote, dictated or opened the chat; 15 minutes if something runs in the background (a dev
     server mustn't hold it up for good, and a build's end is worth waiting for); no card waits. So old long chats aren't touched after an update, only once somebody writes there.
   - From: that, but at most 70% of the model's window (`compactFrom`): the agents compact by themselves nearer to its end, in the middle of an answer.

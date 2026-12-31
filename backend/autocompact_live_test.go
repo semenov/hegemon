@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,8 @@ func TestCompactLive(t *testing.T) {
 	defer func() { compactQuiet = was }()
 	compactAt = 20_000
 	defer func() { compactAt = 200_000 }()
+	taskCompactAt = 1 // Claude Code's least, 67 thousand
+	defer func() { taskCompactAt = 250_000 }()
 	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	l.run(compactProbes, only, 8)
 }
@@ -38,6 +41,11 @@ var compactProbes = []parityProbe{
 	{"back-claude", false, func(x *probe) { x.compactBehindWork(swClaude) }},
 	{"back-codex", false, func(x *probe) { x.compactBehindWork(swCodex) }},
 	{"back-open", false, func(x *probe) { x.compactBehindWork(swOpen) }},
+	{"rules-claude", false, func(x *probe) { x.taskRulesOnce(swClaude, false) }},
+	{"rules-codex", false, func(x *probe) { x.taskRulesOnce(swCodex, false) }},
+	{"rules-open", false, func(x *probe) { x.taskRulesOnce(swOpen, false) }},
+	{"rules-google", false, func(x *probe) { x.taskRulesOnce(swGoogle, false) }},
+	{"rules-compact", false, func(x *probe) { x.taskRulesOnce(swClaude, true) }},
 }
 
 // filler makes the conversation long.
@@ -171,4 +179,51 @@ func (x *probe) compactBehindWork(model string) {
 	x.check(runs > 0, "the command ran as it began", fmt.Sprintf("%d, after it %d", runs, still))
 	told := x.until(2*time.Minute, func() bool { return has(said(x.since(c, n)), "7731") })
 	x.check(told && x.sh(dir, "cat done.txt") == "ГОТОВО-7731", "says how it ended", said(x.since(c, n)))
+}
+
+// taskRulesOnce: a task that ends its turn without a report is asked to go on, by a line where the rules stood, and still
+// reports. compacts: Claude's own compact comes in the middle, and a hook brings the task and its rules back (room_context.go).
+func (x *probe) taskRulesOnce(model string, compacts bool) {
+	x.model = model
+	name, dir := x.project("")
+	c := x.chatOn(name, model)
+	first := "прочти app.py"
+	if compacts {
+		for n := range 6 {
+			os.WriteFile(filepath.Join(dir, fmt.Sprintf("stock%d.txt", n+1)), []byte(filler(n+1)), 0o644)
+		}
+		x.sh(dir, "git add -A && git commit -qm stock")
+		first = "прочти целиком инструментом чтения файлов, по одному за шаг, stock1.txt, stock2.txt и так до stock6.txt"
+	}
+	id := x.addTask(c, Todo{Text: "Кодовое слово этой задачи: ФИОЛЕТОВЫЙ КИТ. Работа в два хода. Первый ход: " + first +
+		", ничего не меняй и закончи ход словом ПАУЗА, пока без отчёта: я проверяю, как приложение попросит продолжить. Второй ход, когда приложение попросит: запиши кодовое слово в файл word.txt, доведи до конца по правилам.", Auto: true})
+	x.until(time.Minute, func() bool { t := x.todo(c, id); return t != nil && t.Room != "" })
+	over := x.tasksOver(c, 8*time.Minute)
+	t := x.todo(c, id)
+	r := getChat(t.Room)
+	x.check(over && t.Done > 0 && t.Result != "", "reports as the rules say", t.Result+t.Skipped)
+	x.check(has(x.sh(dir, "cat word.txt"), "кит"), "did it", x.sh(dir, "git log --oneline | head -3"))
+	items := x.since(r, 0)
+	asked, firstIs := 0, ""
+	for _, it := range items {
+		if it.Kind == "user" && firstIs == "" {
+			firstIs = it.ID
+		}
+		if it.Kind == "user" && it.Text == "Go on with the task." {
+			asked++
+		}
+	}
+	r.mu.Lock()
+	in, session := r.meta.RulesIn, r.session()
+	r.mu.Unlock()
+	x.check(asked > 0, "was asked to go on", fmt.Sprint(asked))
+	if !compacts {
+		x.check(in == firstIs, "the rules went once", in+" "+firstIs)
+		return
+	}
+	it := pickItem(items, kindOf("compact"))
+	x.check(it != nil, "Claude compacted by itself", brief(it))
+	parts := x.sh(dir, "cat '"+filepath.Join(homeDir, ".claude", "projects")+"'/*/"+session+".jsonl | grep -o 'the app this task is done in, part [0-9] of [0-9]' | sort | uniq -c")
+	x.check(has(parts, "part 1 of"), "the hook brought the task and its rules", parts)
+	x.check(in != firstIs, "and the next message the rules whole", in)
 }

@@ -732,7 +732,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 	case "session.compaction.ended":
 		c.compacted("Conversation compacted", d.Text)
 		c.meta.ContextTokens = 0
-		c.meta.TasksTold = "" // how the tasks stand may not be in the summary: said again
+		c.forgets() // how the tasks stand may not be in the summary: said again
 		if c.isRoom() {
 			go c.ocRemind()
 		}
@@ -915,6 +915,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	text := in.Text
 	note, tasksTold := c.tasksNote()
+	c.withRules(&in)
 	if note != "" {
 		text = note + "\n\n" + text
 	}
@@ -929,7 +930,9 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 			text = s + "\n\n" + text
 		}
 	}
-	c.ocForget()
+	if in.rules != "" || !c.isRoom() || !strings.Contains(in.note, userNote) { // a word in the middle of the work brings no rules
+		c.ocForget()
+	}
 	var refs []FileRef
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
@@ -961,6 +964,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	c.ocInbox[msg.ID] = itemID
 	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.TasksTold = "", "", "", tasksTold
+	c.gaveRules(in, itemID)
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {

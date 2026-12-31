@@ -117,6 +117,10 @@ func main() {
 			guardStep(os.Stdin, os.Stdout)
 			break
 		}
+		if len(os.Args) == 4 && os.Args[2] == "--rules" { // after a compact in a task
+			guardRules(os.Args[3])
+			break
+		}
 		guardHook(os.Stdin, os.Stdout)
 	case "runner": // long_runner.go; hegemon task run starts it
 		err = cmdRunner(os.Args[2:])

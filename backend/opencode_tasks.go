@@ -191,7 +191,8 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
 		}
 		c.meta.Session, c.meta.Started = ses.ID, true
-		c.meta.TasksTold, c.oc.told, c.oc.model = "", "", c.meta.Model+"#"+c.meta.Effort
+		c.forgets()
+		c.oc.told, c.oc.model = "", c.meta.Model+"#"+c.meta.Effort
 		fresh = true
 		c.scheduleSave()
 	}
