@@ -27,7 +27,8 @@
           "requests",
           "screen",
           "note_answers",
-          "glance"
+          "glance",
+          "chat_search"
         ],
         "name": "Workbench",
         "unread": 1,
