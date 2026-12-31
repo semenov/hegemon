@@ -38,6 +38,7 @@ Now what goes out is measured, for each device as it takes it (`fitFrame`, `back
 Send a *data* message with high priority, the box in it as it is: the app itself opens it and shows it, which replaces our extension on iOS. A box is 3.5 KB at most and Google's limit is 4 KB: it fits (**assumed**, from memory of Google's documents, not tried).
 Replacing a note goes by a tag the app gives it: `collapse` has to be in the data. A message shown by Google itself instead would need the text in the open. Phones on which the app was stopped by force, and some makers' power savers, hold such messages back: nothing to do about it here, but for the app to say so.
 Middle: relay, a line in the server, no old app notices.
+Looked up in Google's documents and 13 tried on Android 8 and 16, Dec 31: `docs/android.md`, Notifications and What the probes showed.
 
 **5. In the background Android isn't frozen. Read, the rest assumed.** Our app only stops asking and lets iOS end the socket (`AppStore.pause`). Written over as it is, on Android the computer would go on sending the list and open chats for as long as the process lives. No change of the protocol: the app closes the socket. It's in `docs/protocol.md`.
 

@@ -1,0 +1,15 @@
+{
+ "box": "64828501d9c5ad1b46074853bc516b117b7efbbec0ecdf425aedcb9c29ef0c69f50735bdd1e9c2564a36084e31d2c198534e4638894a6e1fffad0b092c915aec417fe7737a9794ecb9fe77cf543be494eca012f3c534af28fac14c7ad2bc62ea0718d4acf025954c010af24cdd4409",
+ "frame": "00000000000000000000000103bda0d0bcc6dad2d7b0988931433909a3d9580191e82fdc0784a46919d7a66b3ba35e0e8d2262b21f131ca7e6808ed424603acaf2dcdf80f67e35317a13cc45558ae6b3e00683b2d7c2500320ca17d372aefa000c221b3e6d",
+ "hello": "0000000000000000000000007ba2cf30f935027c1ff505d19f3e26db07ce81e6c27a",
+ "id": "0123456789abcdef0123456789abcdef",
+ "linkKey": "77a7b53b87c462523fbfdf2252bbf06b527eb3a422ac7eb84a0ba04304d1c5e2",
+ "macEph": "ce8d3ad1ccb633ec7b70c17814a5c76ecd029685050d344745ba05870e587d59",
+ "macKey": "a4e09292b651c278b9772c569f5fa9bb13d906b46ab68c9df9dc2b4409f8a209",
+ "macShare": "d77b769e81293fa7a6780cb786d6a4484a6f7babb69d1c319ac9ed340eb9d3e9",
+ "phoneEphPriv": "0404040404040404040404040404040404040404040404040404040404040404",
+ "phonePriv": "0303030303030303030303030303030303030303030303030303030303030303",
+ "proof": "dde3d0650dcae2e760e83a7600fb809cef591454d66b4cd41da25adea5bb0a3a",
+ "share": "15559dac440e70761ef10e8e51e3375b5894e1807b54dec2a0fceba68eba97cb",
+ "text": "{\"id\":7,\"status\":200,\"body\":{\"text\":\"Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. Привет, Android. \"}}"
+}

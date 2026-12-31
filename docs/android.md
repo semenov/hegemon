@@ -1,0 +1,228 @@
+# The app for Android: what's missing, and the plan (hgm-erc4x9, Dec 31)
+
+The user, Dec 31: "I think we do have to make a version for Android now. We need to look at what we lack and prepare everything for it, so that it isn't a crutch, and then begin with the version for Android.
+Maybe some cases will come up there that I don't understand now, because I sit on a relatively fresh iPhone."
+
+Nothing of the app is written yet. This file says what was decided, what was tried, and the steps, each to be a task. Three kinds of statements are kept apart: **Tried**: by the probe (`tools/android-probe`), on emulators.
+**Read**: in a source of Dec 2026, linked. **Assumed**: neither. No real Android phone was at hand.
+
+## In short
+
+- A native app, Kotlin and Jetpack Compose, in `android/`, written from `docs/protocol.md`. The iPhone's app stays as it is.
+- Android 10 and newer: 94% of the phones in use. Everything in our encryption works on Android 8 already.
+- Notifications go through Google, free, encrypted as now. The user has to make a Firebase project.
+- Dictation in the first version is on the computer (`hgm-xdr5m9`); on the phone itself later, on those that manage it. The model does run on Android.
+- Friends get a file (APK) from our own server at first. **From 2027 Google wants to know who made any app, also one installed from a file**: a free account covers 50 devices.
+- What can't be cured by us: phones with no Google services get no notifications, and some makers' power savers hold them back.
+
+## Which technology
+
+Native, Kotlin with Compose. What was weighed:
+
+| | For | Against, here |
+|---|---|---|
+| **Kotlin + Compose** | the system's own: back gesture, notifications, sharing, keyboards, large fonts; closest to our SwiftUI, so a screen is carried over piece by piece | a second app to keep |
+| Kotlin Multiplatform, the logic shared | [Compose for iOS is stable since May 2025](https://blog.jetbrains.com/kotlin/2025/05/compose-multiplatform-1-8-0-released-compose-multiplatform-for-ios-is-stable-and-production-ready/) | sharing pays only if the iPhone's app is rewritten onto it, which is ruled out. The Android code can become the shared part later, if ever |
+| Flutter, React Native | one app for both | would replace a finished iPhone app; as a second app beside it, all the cost and none of the gain, with another text engine under our most delicate part, the growing answer |
+
+What two apps would do differently is taken off them by the server instead: whose message it is, how a task stands, quick replies (`hgm-3z9ay6`).
+
+**Versions** (Dec 31): Kotlin 2.5.0, Android Gradle plugin 9.5.3 (it has Kotlin inside, only the Compose plugin is added), Gradle 9.9.4, JDK 21, Compose BOM 2026.12.00, `compileSdk` 37.2 (the libraries ask for more than 36), `targetSdk` 36.
+Few libraries: OkHttp (WebSocket), kotlinx.serialization, Bouncy Castle, Firebase Messaging, a code scanner. No library for dependency injection, none for pictures: ours come encrypted by our own way.
+
+**Least version: Android 10 (API 29).** By [Google's own figures of October 2026](https://www.heise.de/en/news/Android-version-distribution-in-October-2026-Android-16-leads-11504842.html): 8.0 and newer 99.1%, 9 97.1%, **10 94.0%**, 11 88.3%, 12 77.8%, 13 68.2%, 14 56.4%, 15 41.1%, 16 26.4%, 17 1.0%.
+[Statcounter's](https://apilevels.com/) are a little higher (10: 96.6%). For Russia no figures could be read. Below 10 come old rules for storage, no system gesture for back and no system dark theme: a second way of doing things for 3 to 5 in a hundred. If a friend turns up with an Android 9, lowering it to 28 is small.
+
+**`targetSdk` 36, not 37, to begin with.** Google Play takes [36 and up](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en) now. With 37 an app has to ask for [`ACCESS_LOCAL_NETWORK`](https://developer.android.com/privacy-and-security/local-network-permission) before it touches the home network;
+with 36 it needs nothing. That is the question iOS asks too, so `hgm-5ux259`'s explanation before it is to be carried over when we go to 37 (Play will want that in August 2027, **assumed** from its yearly rhythm).
+
+## What the probes showed
+
+`tools/android-probe`: a throwaway app, on emulators of Android 8.0 and 16. The Mac was very busy (load 60 to 170), so times are rough; how things compare is what counts.
+
+**The encryption fits. Tried.** From a file of numbers our server's own code wrote, on both versions, to the byte: the keys of the handshake, a message with `deflate` (`Inflater(true)`), a message the other way, a notification's box, the nine digits (CPace: share, proof, key).
+- Bouncy Castle (`bcprov-jdk18on` 1.87, the light classes, no provider) does X25519, HKDF and the points of P-256 on every version. Android's own X25519 is there [from 13 only](https://developer.android.com/reference/javax/crypto/KeyAgreement).
+- ChaCha20-Poly1305: Android's own [from 9](https://developer.android.com/reference/javax/crypto/Cipher), so always for us, by the name `ChaCha20/Poly1305/NoPadding`. The same bytes, and some 5 times faster (700 to 1,000 MB/s against 170 at best, on Android 16's emulator): that matters with files of 200 MB. It takes no nonce twice for one key on the same cipher object, which we never do.
+- A handshake took 17 to 27 ms, 160 ms on a slowed emulator. So `docs/protocol-review.md`, 13, was right, and nothing in the protocol changes. Official vectors for both apps come from `hgm-3z9ay6`; `Crypto.kt` of the probe can be taken over nearly as it is.
+
+**A growing answer. Tried.** 400 old messages, and one growing to 5,800 letters at 300 a second. The main thread's work for a frame:
+
+| Length so far | the answer as one text | a text for each paragraph |
+|---|---|---|
+| 1,900 | 1.4 ms | 1.4 ms |
+| 3,900 | 1.7 ms | 1.2 ms |
+| 5,800 | 2.4 ms | 1.2 ms |
+
+As one text the cost grows with the answer; by paragraphs it doesn't. A weak phone's core is some 8 to 15 times slower than this Mac's (**assumed**): 10 to 18 ms by paragraphs, 20 to 35 in one, where a frame at 60 Hz has 16.7. Hence the rules:
+1. An answer is a list of blocks, each parsed and laid out once; only the last one changes.
+2. The text grows at each frame if the phone manages it, at every second or fourth one if frames come late, and the fading edge goes first. Measured by itself while it runs, no setting.
+3. Memory was 30 to 38 MB for such a chat: no trouble. But a phone may give an app as little as 48 MB of heap (Android 8's emulator did; 192 on Android 16's): pictures are loaded at the size they're shown, and few are kept.
+
+**GigaAM runs. Tried** without sound: made-up numbers in, only time and memory looked at. `ai-babai/gigaam-v4-onnx`, `rnnt-streaming-640ms`, ONNX Runtime for Android 1.32.0, processor only. Below, Dictation.
+
+**Emulator, slowed.** Below, Building and checking.
+
+## What goes in, in which order
+
+**First version that one can live with** (steps 1 to 8):
+- Tying by QR code, link, digits; several computers; the state of the connection; "Update the app", "Update the computer".
+- The list: projects, topics, what waits; a project's chat with all kinds of messages, tools folded, code, tables, pictures; writing, sending again, stopping, quick replies, questions and permissions, model and effort.
+- Tasks: the list, a task's card and page, adding, starting, cancelling, comments. The inbox.
+- Notifications, with a tap that leads to the right place. Attaching pictures and files, sharing into Hegemon from other apps, secrets.
+- Dictation through the computer.
+- The settings, with the language. The last list and drafts kept for a start without a connection.
+
+**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; the direct way over the local network, if it isn't in by then; installing an agent and signing it in from the phone.
+
+**Never here**: what's the Mac app's (This Mac, the server's log and restart, the first launch on this computer). An Android begins at "connect to a computer".
+
+**The same**: the words, colors, fonts (Exo 2, JetBrains Mono), the beacon, ◆ for tasks, mint, violet and pink with the same meanings.
+
+**Otherwise than on the iPhone, as Android has it**:
+
+| | On Android |
+|---|---|
+| Back | the system's gesture and button work everywhere: a sheet, the picture, the page, the chat, in this order, with [the system's own preview of it](https://developer.android.com/about/versions/16/behavior-changes-16) (on by default for `targetSdk` 36). No swipe of ours from the left edge |
+| Long press on a message | a menu at the bottom, text selected with the system's handles |
+| Notifications | channels, which the person can silence one by one: Questions (loud), Done, Quiet. An answer right in the notification for quick replies: later |
+| Permissions | notifications are [off until allowed from Android 13](https://developer.android.com/develop/ui/views/notifications/notification-permission): asked after the first message is sent, with a line on why. The microphone at the first dictation |
+| Sharing | Hegemon stands in the system's sheet for text, pictures and files; it asks which chat. The iPhone app doesn't have that |
+| Pictures and files | the system's picker, which needs no permission |
+| Edges | the app draws under the system's bars ([no way out of it](https://developer.android.com/about/versions/16/behavior-changes-16) with 36); the composer moves with the keyboard by `WindowInsets.ime` |
+| Links `https://<relay>/pair#…` | open the app by themselves if the relay serves `/.well-known/assetlinks.json` with the signing key's print; without it the page's button, `hegemon://`, does |
+
+**One source for the words.** `tr("Tasks", "Задачи")` exists in Kotlin too, both languages side by side as in Swift; no generated files, no `strings.xml` but for what the system shows itself (the channels' names, the app's). `tools/words.py` (to be written, step 1) takes the pairs out of both apps,
+with what varies turned into `*`, and fails when the same English has another Russian on the other side. `backend/russian.json` and the fonts aren't copied into git: Gradle takes them from `backend/` and `ios/Hegemon/Fonts`.
+
+## What one doesn't see from a fresh iPhone
+
+| Case | What we do | How it's checked |
+|---|---|---|
+| **Weak and old phones**: slow processor, 3 to 4 GB of memory | blocks and fewer steps, above; nothing heavy on the main thread (decrypting, unpacking, JSON, Markdown); a chat in memory only while it's open | the slowed emulator, `tools/android-probe` as the measure; the user's phone; frame times in a log, as `docs/testing.md` has them |
+| **Android ends the app in the background**, often after minutes, and starts it again on the same page as if nothing had been | where one was, the draft and the unsent are on disk at once, not on leaving; the start shows the last known list, then connects | `adb shell am kill`, with "Don't keep activities" on; also in the middle of a sending |
+| **The phone turned, folded, the font or theme changed**: Android builds the screen anew | what's on the screen lives outside it (`ViewModel`); the answer goes on growing | UI test that turns the emulator in mid-answer; a foldable's emulator |
+| **All sizes**: from 320 dp wide to a tablet; Android 16 ignores a fixed orientation on large screens | one column under 600 dp, two from there, tasks as the third from 1,000; phones both ways up | `adb shell wm size`/`wm density`: 320×640, 412×915, 673×841, 1280×800 |
+| **Large system font**, up to 200% | all text in `sp`, no fixed heights, rows break into two lines; the header alone grows to 130% at most | `adb shell settings put system font_scale 2.0`, pictures of each screen, both languages |
+| **No Google services** (Huawei since 2019, some Chinese phones, systems without Google) | all works but notifications; the settings and the first question about them say so plainly. The QR scanner is ours, not Google's. A connection held open by a service in the background: only when somebody has such a phone | Android 8's image without Google (`default`), which is here already |
+| **Makers that end apps in the background**: [Huawei, Xiaomi, OnePlus, Samsung first](https://dontkillmyapp.com/) | Google's messages of high priority wake the app nonetheless, unless it was stopped by force. The app sees that notes came late (their time against the clock) and only then shows what to switch on this maker's phone. Not beforehand | only on real phones; the user's, whatever it is |
+| **Stopped by force** in the settings | [nothing comes until it's opened](https://firebase.blog/posts/2024/07/understand-fcm-delivery-rates/), nobody can change that | `adb shell am force-stop`, then open: all that was missed is there |
+| **The network changes** (Wi-Fi to mobile) all the time | `ConnectivityManager` says so: a new connection at once instead of waiting for the old to die; requests with `key` and `client_id` are sent again (`docs/protocol.md`) | `adb shell svc wifi disable` in mid-answer and mid-sending; the emulator's `-netdelay`, `-netspeed` |
+| **In the background the process lives on** and would go on receiving | the socket is closed a minute after leaving the screen; an answer that's being dictated or a file being sent finishes first | the server's log: the device is gone |
+| **Keyboards**: Gboard, Samsung, SwiftKey, Yandex | no work on the text while it's composed (Android's keyboards hold the last word open, and changing it doubles letters); Return is a new line, the button sends; a picture pasted from the keyboard is an attachment | Gboard on the emulator; the user's own keyboard on their phone |
+| **QR by the camera**: cheap cameras, no autofocus | CameraX with ZXing (no Google services); beside it always the digits and the link | the emulator's camera shown a picture (`-camera-back virtualscene`); the user's phone |
+| **The clock is wrong** | nothing in the encryption depends on it; times come from the server | the emulator's clock put off by a day |
+| **The key is lost** when an app is moved to a new phone by Google's backup | the backup is off for keys (`dataExtractionRules`): a new phone is tied anew. The private key lies encrypted by one from the Keystore (an X25519 key can't be made in it below 13) | `adb shell bmgr backupnow`, restore |
+| **16 KB memory pages** (new phones) | only matters for ONNX Runtime, the one thing not in Kotlin; [Play demands it](https://developer.android.com/guide/practices/page-sizes) | Android 16's image here has such pages; the probe ran on it. `zipalign -c -P 16` in the build |
+
+## Notifications
+
+Through Firebase Cloud Messaging. **Free**, [and no card is needed](https://firebase.google.com/pricing); Google Analytics isn't needed either and stays out.
+
+What `docs/protocol-review.md`, 4, assumed, against Google's documents:
+- **4 KB**: [true](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type), 4,096 bytes for a data message. Our box is 3.5 KB of base64 at most, the computer's ID 32: it fits.
+- **A data message of high priority, opened by the app itself**: true. But [who gets such messages and shows nothing is demoted to normal ones](https://firebase.google.com/docs/cloud-messaging/android-message-priority), judged by the last 7 days, for each phone. Today the server sends also about the chat that is on the screen, and the iPhone's app hides it (`Push.swift`, `willPresent`). For Android that has to change: the app tells what's on its screen, and the server sends nothing about that to it (step 6).
+  And the app logs when `priority` came lower than `originalPriority`. There are some seconds for it: decrypt and show, no network.
+- **Replacing by a tag the app gives**: right, and more needed than thought. Google's own `collapse_key` keeps [four at once for a phone](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types), and lets through only [20, then one in 3 minutes](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas). So `collapse` goes inside `data`, and Google's isn't used.
+  Then at most 100 wait for a phone that's off; past that `onDeletedMessages` comes, and the app says "There are new messages".
+- **Stopped by force, no delivery**: true.
+
+**New, not known then: a second version is coming.** Google's [`android_v2`](https://firebase.google.com/docs/cloud-messaging/send/v2-api) has `remote_notification` with `mutable_content`: Google's part wakes ours, which has 20 s to decrypt and give the text back; if it doesn't, a general text is shown. That is exactly Apple's way, and surer than a data message.
+It's a preview with a client library for trying only, and may change. The old way is called deprecated in places, but Google promises it [for years after the new one is final](https://firebase.google.com/docs/cloud-messaging/troubleshooting). So: the old way now, what's sent made in one function on the relay and what's shown in one on the phone, and go over when it's final.
+
+What there is to do (step 6): the relay takes `kind:"google"`, checks the address, signs in to Google with a service account (a JWT signed with the key, like Apple's, no library) and sends; `UNREGISTERED` (404) means the address is gone, as Apple's 410. [An address dies after 270 days](https://firebase.google.com/docs/cloud-messaging/manage-tokens) without the app; it's told on each connection anyway.
+The server passes `kind` on already. The key's role is to be the narrowest, "Firebase Cloud Messaging API Admin", and it lies where Apple's does (`docs/credentials.md`). Notifications don't depend on whether the chat goes through the relay (the user: they stay free for all).
+
+## Dictation
+
+First version: **on the computer**, by what `hgm-xdr5m9` makes; the app sends 16 kHz sound over its ordinary connection. Android's own recognition isn't used: it may send the voice to Google.
+
+On the phone itself, later. What the probe says, for a step that hears 640 ms, on this Mac's cores through the emulator:
+
+| | file | a step, 4 threads | 2 threads | memory of the app |
+|---|---|---|---|---|
+| INT8 | 241 MB, with the rest 259 | 22 ms (86 ms of processor) | 33 ms | 390 MB |
+| INT4 | 151 MB | 23 ms | | 330 MB |
+
+- A step has to take well under 640 ms. By the same guess of 8 to 15 times slower: some 200 to 500 ms on a weak phone, 100 on a middling one. So **new and middling phones very likely manage it, weak ones hardly**, and there the 400 MB are as bad as the time: Android ends other apps, then ours. INT4 saves the download, hardly time or memory.
+- On a slowed emulator, with the Mac busy, 24 steps weren't done in 15 s after loading, which itself took 14 s.
+- So: offered from 6 GB of memory up, and only after the phone has heard a test recording fast enough, the same measuring as `hgm-xdr5m9` makes for iPhones. All others stay with the computer.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/pull/4329), the usual library for this, can't do this streaming model yet (the change is open): ONNX Runtime directly, as in the probe, and the search over it written in Kotlin after `GigaEngine.swift`. Its library is 36 MB in the installed app, so it should be loaded with the model, not come with the first version.
+- The quality of these compressed files is compared by `hgm-xdr5m9`, on the computer; the numbers are the same everywhere.
+
+## Building and checking
+
+**On this Mac already** (`~/Library/Android/sdk`, 17 GB, another project uses it too: add to it, change and remove nothing): platforms 36, 37.0, 37.2; build tools 36; NDK 29; emulator 37.3.10; images of Android 8.0 without Google, 12 and 16 with it. JDK 21 and Gradle 9 from Homebrew. Another project's emulator is `allo31`: not ours.
+**Missing**: an image of Android 10, the least we take (`sdkmanager "system-images;android-29;google_apis;arm64-v8a"`, 3 to 4 GB of disk); `adb` and `emulator` in PATH, and `JAVA_HOME`: `tools/android.sh` sets them (step 1). Android Studio isn't needed.
+
+- **Build**: `hegemon heavy --memory 3G -- ./gradlew :app:assembleRelease`. The probe: 44 s, of its own cache 1 GB of disk. Gradle's cache in the project's own folder, not `~/.gradle`; its daemon off, or it keeps 1.5 GB after each build.
+- **An emulator** by `hegemon make`, without a window, one for each copy, as `tools/sim.sh` does it. Memory it really took on this Mac: Android 8 with 2 GB inside, **3.4 GB**; Android 16 with 4 GB inside, **7.7 GB**. So 2 GB inside by default, `--memory 4G`; 16 with 4 only for the model. One at a time: this Mac was short of memory all through the probe, and a build waited up to 20 minutes.
+- **A weak phone**: `taskpolicy -b -p <pid of qemu-system-aarch64>` puts the emulator onto the Mac's slow cores: 6 to 10 times slower in the probe's encryption, more when the Mac is busy. It shows what freezes, times out or comes in the wrong order. **Frames can't be judged there**: the probe ran without a window with the picture drawn by the processor too (`-gpu swiftshader_indirect`), some 3 frames a second. `-gpu host` wasn't tried.
+  For those count the main thread's work, as the probe does, and the real phone. Limits on the processor inside the emulator aren't possible (its kernel lacks them). Little memory: `-memory 1536`.
+- **Tests**: plain ones on the JVM, in seconds, for the protocol (the vectors and recorded messages of `hgm-3z9ay6`), Markdown, the lists' changes; Compose's own UI tests on the emulator against a scratch server with the `stage-*.py`, as in `docs/testing.md`. GitHub: a build and the plain tests only.
+- **Baseline profile**: the code's hot paths compiled ahead, [about 30% faster from the first start](https://developer.android.com/topic/performance/baselineprofiles/overview). With an APK that isn't from Play it may take effect only after a night: another reason for Play later.
+
+**What's checked where.** On the emulator: everything that has a command above, Android 10 and 16, both languages. **Only on the user's phone**: smoothness of a long answer and of scrolling; the keyboard they use; the camera and the QR code; notifications with the phone locked for an hour, and overnight; Wi-Fi to mobile; the microphone; how fast the model is; battery over a day.
+
+**Connecting the user's phone**, once, when step 2 is done (not before):
+
+1. On the phone: Settings → About phone → tap "Build number" seven times (on a Xiaomi, "MIUI version" or "OS version").
+2. Settings → System → Developer options → switch on "USB debugging". On a Xiaomi also "Install via USB".
+3. Connect it to the Mac by a cable that carries data, and choose "File transfer" if the phone asks.
+4. On the phone: "Allow USB debugging?" → tick "Always allow from this computer" → Allow.
+
+From Android 11 on it works without the cable afterwards ("Wireless debugging", in the same place). The agent then sees it by `adb devices`, reads model, version and memory itself, and writes them into `docs/mine.md`; the phone is held by `hegemon use android-phone`. Installing this way [isn't touched by Google's new rules](https://developer.android.com/developer-verification/guides/faq).
+
+## Giving it to friends
+
+**What changes in 2027.** Google wants every app on a phone with its services to come from a developer it knows, also one installed from a file. Since Sept 30 for the shops in Brazil, Indonesia, Singapore and Thailand; [everywhere from January 2027, over several months](https://developer.android.com/blog/posts/android-developer-verification-2027), in the end for all ways of installing. No list of countries or dates is out; whether Russia is among them isn't said.
+An app from an unknown one then needs [a long way round](https://developer.android.com/developer-verification/guides/faq): developer mode, a restart, a day of waiting. Not to be asked of friends.
+
+| | Costs | Needs from the user | For friends |
+|---|---|---|---|
+| **A file, no account** | nothing | nothing | works today; stops being simple some time in 2027 |
+| **A file, with Google's [limited account](https://developer.android.com/developer-verification/guides/limited-distribution)** | nothing | a Google account with two-step sign-in, a payments profile with legal name and address; no ID | up to 50 devices, each let in by a link or QR code |
+| **Google Play, internal test** | [$25 once](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en) | ID, a card that isn't prepaid, an Android phone to confirm | [up to 100 by e-mail, at once](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en), updates by themselves |
+| **Google Play, for all** | the same $25 | first [12 testers for 14 days on end](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) (personal accounts), a privacy page, Google's review | found in the shop |
+
+**Proposed**: the file with the limited account for the first friends; Play's internal test once there are more than a few or updating by hand annoys; the open shop only with the public release. The $25 is asked about then, by itself. In Russia [paying in Play doesn't work](https://support.google.com/googleplay/android-developer/answer/11950272?hl=en), free apps do:
+if the relay is ever paid for (`docs/friends-plan.md`), not through Play there. Whether an account can be opened from Russia isn't stated anywhere that was read.
+
+- **The name** is `ai.semenov.hegemon`, as on the iPhone. It can never change.
+- **The signing key**: one, made by us once (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
+- **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`hgm-8yyjwe`), loads it and hands it to the system, which asks once whether Hegemon may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
+- A release is public: only with the user's yes, as with the server.
+
+## Steps
+
+Each is a task or two, ends with something that works, and is checked on the emulator. "After" says what has to be there.
+
+| | Step | What works at its end | After |
+|---|---|---|---|
+| 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app, error codes, ready fields, vectors and recorded messages | being done |
+| 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
+| 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | tied to a real server; the list of projects comes and stays right through breaks | 1, 0 |
+| 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone | 1; the recorded messages of 0 |
+| 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions, model, attachments, secrets, sharing into the app | a whole day's work with one project | 2, 3 |
+| 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice | 2; the card's Markdown from 3 |
+| 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
+| 7 | **Dictation through the computer** | the microphone in the composer | 4, `hgm-xdr5m9` |
+| 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
+| 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive | 8; **the limited account**; the user's yes for the release |
+| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables; dictation on the phone; the direct way at home | | 8 |
+
+**At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
+1 goes alone, since all stand on it. Two tasks that both build and run an emulator are the most this Mac bears.
+
+**How long**: 1 to 9 are some 12 to 15 tasks; `ios/` has 36,000 lines, of which the first version needs perhaps half (**assumed**). Waiting for things that aren't ours: Google's account and, later, the 14 days of testing for the open shop.
+
+## What's needed from the user
+
+Nothing now. In this order, each asked for when its step comes:
+
+1. **A project at Firebase** (before step 6; free, no card): console.firebase.google.com, a new project, Google Analytics off, an Android app in it with the name `ai.semenov.hegemon`; then Project settings → Service accounts → Generate new private key. The file goes to Hegemon as a secret, not into the chat.
+2. **Their Android phone** on the cable (after step 2, needed by step 8): the four steps above.
+3. **Google's limited account** (before step 9; free): two-step sign-in and a payments profile with their legal name and address. The name may be seen by Google only or by friends too: not said in what was read.
+4. **A place for the second copy of the signing key** (step 9): a password manager or a disk of theirs.
+5. **A yes to the first release** (step 9), and later, if they want Play, to the $25 and to showing their ID.
+
+Not known, and only they can say: whether friends' phones have Google services, and in which country they are.
