@@ -4,6 +4,8 @@ La plupart des ennuis se ramènent à l’un de ces cas. Commencez par regarder 
 
 ## Pas de connexion à l’ordinateur
 
+L’app le dit au-dessus de la liste des projets et sous le nom du chat. Elle réessaie d’elle-même. Si cela dure :
+
 1. Est-il allumé et actif ? Un ordinateur portable au capot fermé est en veille.
 2. Est-il connecté à internet ? Ouvrez-y n’importe quel site.
 3. Le programme est-il lancé ? Sur l’ordinateur :

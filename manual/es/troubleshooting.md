@@ -4,6 +4,8 @@ Casi todos los problemas se reducen a uno de estos. Mira aquí primero.
 
 ## No hay conexión con el ordenador
 
+La app lo dice encima de la lista de proyectos y debajo del nombre del chat. Sigue intentándolo sola. Si continúa así:
+
 1. ¿Está encendido y despierto? Un portátil con la tapa cerrada está en reposo.
 2. ¿Tiene internet? Abre en él cualquier sitio.
 3. ¿Está funcionando el programa? En el ordenador:

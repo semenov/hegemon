@@ -4,6 +4,8 @@ A maioria dos problemas se resume a um destes. Olhe aqui primeiro.
 
 ## Sem conexão com o computador
 
+O app avisa acima da lista de projetos e abaixo do nome do chat. Ele continua tentando sozinho. Se isso persistir:
+
 1. Ele está ligado e ativo? Um notebook com a tampa fechada dorme.
 2. Ele tem internet? Abra um site qualquer nele.
 3. O programa está rodando? No computador:
