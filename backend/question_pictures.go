@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -153,7 +154,7 @@ func tied(pics []Picture, replies []string) []Picture {
 			return pics // the agent has said itself what stands where
 		}
 		free++
-		if j := slices.IndexFunc(replies, func(r string) bool { return sameName(p.Alt, r) }); j >= 0 {
+		if j := called(p.Alt, replies); j >= 0 {
 			if _, twice := is[replies[j]]; twice {
 				return pics
 			}
@@ -167,6 +168,42 @@ func tied(pics []Picture, replies []string) []Picture {
 		pics[i].Reply = r
 	}
 	return pics
+}
+
+// called: which answer a picture's words are about: the same words, or the one answer with the most of them in any ending ("луна", "Луну"). -1: none, or two.
+func called(alt string, replies []string) int {
+	if j := slices.IndexFunc(replies, func(r string) bool { return sameName(alt, r) }); j >= 0 {
+		return j
+	}
+	words := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	}
+	alike := func(a, b string) bool {
+		x, y := []rune(a), []rune(b)
+		n := 0
+		for n < min(len(x), len(y)) && x[n] == y[n] {
+			n++
+		}
+		return a == b || n >= 3 && n >= max(len(x), len(y))-2
+	}
+	best, at, twice := 0, -1, false
+	for j, r := range replies {
+		n := 0
+		for _, w := range words(r) {
+			if slices.ContainsFunc(words(alt), func(a string) bool { return alike(a, w) }) {
+				n++
+			}
+		}
+		if n > best {
+			best, at, twice = n, j, false
+		} else if n == best {
+			twice = true
+		}
+	}
+	if best == 0 || twice {
+		return -1
+	}
+	return at
 }
 
 func sameName(alt, reply string) bool {

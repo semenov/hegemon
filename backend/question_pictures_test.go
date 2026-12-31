@@ -145,3 +145,22 @@ func TestBriefPictures(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A picture stands for the answer its words are about, in any ending; one that could be of two stands for none.
+func TestPictureCalled(t *testing.T) {
+	for _, c := range []struct {
+		alt     string
+		replies []string
+		want    int
+	}{
+		{"луна", []string{"Корабль", "Луну"}, 1},
+		{"moon.png: a plain blue square", []string{"The ship (red)", "The moon (blue)"}, 1},
+		{"Variant 2", []string{"Variant 1", "Variant 2"}, 1},
+		{"All the variants", []string{"Variant 1", "Variant 2"}, -1},
+		{"The sheet", []string{"Blue", "Green"}, -1},
+	} {
+		if got := called(c.alt, c.replies); got != c.want {
+			t.Errorf("%q among %q: %d, not %d", c.alt, c.replies, got, c.want)
+		}
+	}
+}
