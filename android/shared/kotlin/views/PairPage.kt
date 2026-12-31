@@ -73,7 +73,7 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
         val height = maxHeight
         Column(Modifier.verticalScroll(scroll).heightIn(min = height).widthIn(max = 560.dp).padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.padding(top = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                if (back != null && !SCANS) IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back) // a phone has a gesture for it
+                if (back != null && !SCANS) WayBack(back) // a phone has a gesture for it
                 Beacon(if (going != null) Beacon.Working else Beacon.Unread, 16.dp)
                 Text(if (again != null) tr("Connect again", "Подключить заново") else if (adding) tr("Add a computer", "Добавить компьютер")
                     else if (!SCANS) tr("Agents do the work, this window directs them", "Работают агенты, а управляют ими из этого окна") else tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет"), style = ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em))

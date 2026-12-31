@@ -9,6 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,20 +39,17 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.Lifecycle
@@ -75,7 +77,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.min
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** What `code` stands between backticks in a text of ours; an agent's Markdown is drawn by the chat. */
 fun withCode(text: String): AnnotatedString = buildAnnotatedString {
@@ -93,16 +94,21 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
 @Composable private fun Pressed(modifier: Modifier, enabled: Boolean, press: () -> Unit, content: @Composable BoxScope.() -> Unit) =
     Box(modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = press).heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center, content = content)
 
+/** A question over everything. */
+@Composable fun Alert(close: () -> Unit, yes: @Composable () -> Unit, no: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null) {
+    Covers(); AlertDialog(close, yes, dismissButton = no, title = title, text = text, containerColor = Theme.raised)
+}
+
 /** A yes or a no. */
 @Composable fun Ask(title: String, text: String, yes: String, dangerous: Boolean, say: (Boolean) -> Unit) =
-    AlertDialog({ say(false) }, { TextButton({ say(true) }) { Text(yes, style = ui(15.5, FontWeight.SemiBold, if (dangerous) Theme.red else Theme.accent)) } }, containerColor = Theme.raised,
-        dismissButton = { TextButton({ say(false) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
+    Alert({ say(false) }, { TextButton({ say(true) }) { Text(yes, style = ui(15.5, FontWeight.SemiBold, if (dangerous) Theme.red else Theme.accent)) } },
+        no = { TextButton({ say(false) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
         title = { Text(title, style = ui(19, FontWeight.SemiBold)) },
         text = if (text.isEmpty()) null else ({ Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) }))
 
 /** Something that didn't work. */
 @Composable fun Said(title: String, text: String, close: () -> Unit) =
-    AlertDialog(close, { TextButton(close) { Text("OK", style = ui(15.5, FontWeight.SemiBold, Theme.accent)) } }, containerColor = Theme.raised,
+    Alert(close, { TextButton(close) { Text("OK", style = ui(15.5, FontWeight.SemiBold, Theme.accent)) } },
         title = { Text(title, style = ui(19, FontWeight.SemiBold)) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) })
 
 /** Another name for something. `say` gets null for a no. */
@@ -110,8 +116,8 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
     val name = rememberTextFieldState(now); val focus = remember { FocusRequester() }
     val ok = good(name.text.toString())
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog({ say(null) }, { TextButton({ say(name.text.toString()) }, enabled = ok) { Text(tr("Rename", "Переименовать"), style = ui(15.5, FontWeight.SemiBold, if (ok) Theme.accent else Theme.faint)) } }, containerColor = Theme.raised,
-        dismissButton = { TextButton({ say(null) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
+    Alert({ say(null) }, { TextButton({ say(name.text.toString()) }, enabled = ok) { Text(tr("Rename", "Переименовать"), style = ui(15.5, FontWeight.SemiBold, if (ok) Theme.accent else Theme.faint)) } },
+        no = { TextButton({ say(null) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
         title = { Text(tr("Rename", "Переименовать"), style = ui(19, FontWeight.SemiBold)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
             if (note != null) Text(note, style = ui(15, color = Theme.muted))
@@ -120,23 +126,21 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
         } })
 }
 
-/** What opens from below over a page; back, a tap beside it and a pull down close it. `leave` closes it from inside, sliding, and then does what was asked. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable fun Panel(close: () -> Unit, content: @Composable ColumnScope.(leave: (then: () -> Unit) -> Unit) -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true); val scope = rememberCoroutineScope()
-    ModalBottomSheet(close, sheetState = state, sheetMaxWidth = 640.dp, containerColor = Theme.surface) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
-            content { then -> scope.launch { state.hide() }.invokeOnCompletion { close(); then() } }
-        }
-    }
+/** What opens over a page (`Rising`): a menu, something to choose or to read. */
+@Composable fun Panel(close: () -> Unit, content: @Composable ColumnScope.(leave: (then: () -> Unit) -> Unit) -> Unit) = Rising(close, 640.dp, Theme.surface) { leave ->
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) { content(leave) }
 }
 
+/** In a menu beside the mouse, where a row needn't be as large as a finger. */
+val LocalSmall = staticCompositionLocalOf { false }
+
 /** A line of a panel's menu. */
-@Composable fun Choice(glyph: Glyph, text: String, color: Color = Theme.text, note: String? = null, press: () -> Unit) =
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = press).heightIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Sign(glyph, 17, if (color == Theme.text) Theme.muted else color)
-        Column { Text(text, style = ui(16, FontWeight.Medium, color)); if (note != null) Text(note, style = ui(12.5, color = Theme.muted)) }
+@Composable fun Choice(glyph: Glyph, text: String, color: Color = Theme.text, note: String? = null, press: () -> Unit) { val small = LocalSmall.current
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = press).heightIn(min = if (small) 36.dp else 54.dp).padding(horizontal = if (small) 14.dp else 22.dp, vertical = if (small) 6.dp else 10.dp), Arrangement.spacedBy(if (small) 11.dp else 16.dp), Alignment.CenterVertically) {
+        Sign(glyph, if (small) 14 else 17, if (color == Theme.text) Theme.muted else color)
+        Column { Text(text, style = ui(if (small) 14.5 else 16, FontWeight.Medium, color)); if (note != null) Text(note, style = ui(12.5, color = Theme.muted)) }
     }
+}
 
 /** An icon that is a button, as large as a finger. */
 @Composable fun IconPress(glyph: Glyph, label: String, color: Color = Theme.muted, size: Number = 21, press: () -> Unit) =
@@ -149,17 +153,30 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
 }
 
 fun Modifier.wide() = widthIn(max = 700.dp).fillMaxWidth()
+/** A list in a column of `most`, that scrolls with the mouse beside the column too. `list` gets how much is left on each side. */
+@Composable fun ColumnScope.Listed(state: LazyListState, most: Dp = 700.dp, list: @Composable (side: Dp) -> Unit) = BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { list(((maxWidth - most) / 2).coerceAtLeast(0.dp)); Scrolls(state) }
 fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em)
+
+/** The way out of a page, at the left of its bar. */
+@Composable fun WayBack(back: () -> Unit) = when (LocalLeaving.current) {
+    Leaving.Back -> IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back)
+    Leaving.Close -> IconPress(Glyph.Cross, tr("Close", "Закрыть"), Theme.text, 17, back)
+    Leaving.Stays -> Spacer(Modifier.width(12.dp))
+}
 
 /** A page over the main screen: the way back, its title, and what it's about, in one column. */
 @Composable fun Page(title: String, back: () -> Unit, /** Stays on top. */ over: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
         Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back)
+            WayBack(back)
             Text(title, Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
         } }
         over()
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).wide().padding(start = 16.dp, end = 16.dp, top = 8.dp).imePadding().navigationBarsPadding().padding(bottom = 24.dp), Arrangement.spacedBy(20.dp), content = content)
+        val scroll = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().verticalScroll(scroll), Alignment.TopCenter) { Column(Modifier.wide().padding(start = 16.dp, end = 16.dp, top = 8.dp).imePadding().navigationBarsPadding().padding(bottom = 24.dp), Arrangement.spacedBy(20.dp), content = content) }
+            Scrolls(scroll)
+        }
     }
 
 /** Rows that belong together, on one ground. */

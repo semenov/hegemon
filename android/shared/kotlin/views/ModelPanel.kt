@@ -18,16 +18,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
@@ -43,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 private val keeps = Saver<ModelPick?, String>({ it?.let { p -> p.model + "\n" + p.effort } ?: "" }, { s -> if ('\n' in s) ModelPick(s.substringBefore('\n'), s.substringAfter('\n')) else null })
 
@@ -60,16 +56,14 @@ private val keeps = Saver<ModelPick?, String>({ it?.let { p -> p.model + "\n" + 
     /** Another agent's model: only the button takes it. */
     var other by rememberSaveable(stateSaver = keeps) { mutableStateOf<ModelPick?>(null) }
     var asking by remember { mutableStateOf<SwitchAsk?>(null) }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true); val scope = rememberCoroutineScope()
 
     val elsewhere = begun && tab != own; val here = (if (elsewhere) other else picked)?.takeIf { it != ModelPick.asChat && Engine.running(it.model) == tab }
     val offered = store.offered(tab).filter { asChat == null || it.value != "default" }; val chosen = here?.let { p -> offered.firstOrNull { it.holds(p.model) } }
     fun take(p: ModelPick) { if (elsewhere) other = p else picked = p }
-    fun shut(then: () -> Unit) { scope.launch { state.hide() }.invokeOnCompletion { close(); then() } }
     // Closed with a question not answered, it's as it was
     fun left() { close(); picked?.let { if (it != now && ask(it) == null) set(it) } }
 
-    ModalBottomSheet({ left() }, sheetState = state, sheetMaxWidth = 640.dp, containerColor = Theme.surface) {
+    Rising({ left() }, 640.dp, Theme.surface, gone = close) { shut ->
         val q = asking; val density = LocalDensity.current; var high by remember { mutableIntStateOf(0) } // as it opened: the agents don't move under the finger
         val most = screenHigh() * 0.8f
         if (q != null) SwitchQuestion(q, no = { asking = null }) { shut { set(if (elsewhere) other!! else picked!!) } }

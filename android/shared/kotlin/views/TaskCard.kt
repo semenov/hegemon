@@ -2,7 +2,6 @@ package ai.semenov.hegemon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,7 +25,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +48,7 @@ val Stage.glyph get() = when (this) { Stage.NeedsYou -> Glyph.Alert; Stage.Runni
 /** A task's card, the same everywhere (TaskCard.swift): a colored edge for the state, the title on top; state, time and number on a quiet line below. */
 @Composable fun TaskCard(task: Todo, gone: String? = null, project: String? = null, hold: (() -> Unit)? = null, open: (() -> Unit)? = null) {
     val tint = if (gone != null) Theme.faint else if (task.isUndone) Theme.muted else task.standing.color
-    Column(edged(tint).then(if (open == null) Modifier else Modifier.combinedClickable(role = Role.Button, onLongClick = hold, onLongClickLabel = tr("Actions", "Действия"), onClick = open))
+    Column(edged(tint).then(if (open == null) Modifier else Modifier.tapped(hold, tr("Actions", "Действия"), role = Role.Button, tap = open))
         .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
         if (project != null) Text(project, style = ui(13, FontWeight.SemiBold, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis)
         val color = if (task.status == Stage.Cancelled) Theme.muted else Theme.text

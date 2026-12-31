@@ -71,7 +71,7 @@ private fun Store.openLinked(chat: String, task: String?, room: String?, item: S
             else -> { val sheet by produceState<CodeSheet?>(null, text) { value = withContext(Dispatchers.Default) { CodeSheet.of(text.orEmpty(), Syntax.forPath(file.name)) } }; sheet?.let { Box(Modifier.widthIn(max = 1100.dp)) { CodeView(it) } } ?: Waiting() }
         } }
     }
-    if (menu) Panel({ menu = false }) { leave ->
+    if (menu) Menu({ menu = false }) { leave ->
         text?.takeIf { it != "\u0000" }?.let { t -> Choice(Glyph.Copy, tr("Copy the text", "Копировать текст")) { leave { context.copy(t) } } }
         Choice(Glyph.Open, tr("Open in another app", "Открыть в другом приложении")) { leave { context.hand(file, share = false) } }
         Choice(Glyph.Share, tr("Share", "Поделиться")) { leave { context.hand(file, share = true) } }

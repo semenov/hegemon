@@ -86,7 +86,7 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
     val list = rememberLazyListState(); LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (it) keys.clearFocus() } }
     Frame(tr("Search in the chat", "Поиск по чату"), back) {
         Box(Modifier.focusRequester(focus)) { SearchField(query, tr("Words from any message", "Слова из любого сообщения")) }
-        LazyColumn(Modifier.weight(1f).wide().imePadding(), list, PaddingValues(16.dp, 4.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Listed(list) { side -> LazyColumn(Modifier.fillMaxSize().imePadding(), list, PaddingValues(side + 16.dp, 4.dp, side + 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val why = s.problem; val found = s.found
             if (why != null) item(" why") { Again(why) { again++ } }
             else if (found != null) {
@@ -94,7 +94,7 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
                 items(found, { it.id }) { m -> FoundRow(m, chat.model.meta, s.words) { keys.clearFocus(); go(Route.Found(r.chat, m.id, m.at ?: 0, s.words.words.joinToString(" "))) } }
                 if (s.next.isNotEmpty()) item(" more") { Box(Modifier.fillMaxWidth().height(50.dp), Alignment.Center) { Beacon(Beacon.Working) }; LaunchedEffect(s.next) { s.more() } }
             } else if (q.isNotEmpty()) item(" wait") { Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) { Beacon(Beacon.Working) } }
-        }
+        } }
     }
 }
 
@@ -138,7 +138,7 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
         val why = p.problem
         if (!p.model.loaded) { if (why != null) Again(why) { again++ } else Beacon(Beacon.Working) }
         else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat) {
-            LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = seen }, list, PaddingValues(16.dp, 12.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Marks { LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = seen }, list, PaddingValues(16.dp, 12.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
                 val all = lines()
                 if (first > 0) item(" before") { MoreButton(tr("Show earlier", "Показать раньше"), p.fetching == true, Modifier.padding(bottom = 20.dp)) { p.more(true) { put ->
                     val was = list.layoutInfo.visibleItemsInfo; put()
@@ -152,7 +152,8 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
                     }
                 }
                 if (p.model.later > 0) item(" after") { MoreButton(tr("Show later", "Показать дальше"), p.fetching == false, Modifier.padding(top = 20.dp)) { p.more(false) {} } }
-            }
+            } }
+            Scrolls(list)
         }
     } }
     // As in the chat; a reply goes to the chat's own field

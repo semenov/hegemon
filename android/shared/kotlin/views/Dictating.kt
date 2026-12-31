@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,9 +120,9 @@ import kotlin.math.sin
 }
 
 /** A question with more answers than yes and no, the first the main one; under each other, for large letters. */
-@Composable private fun Asked(title: String, text: String, close: () -> Unit, vararg answers: Pair<String, () -> Unit>) = AlertDialog(close, {
+@Composable private fun Asked(title: String, text: String, close: () -> Unit, vararg answers: Pair<String, () -> Unit>) = Alert(close, {
     Column(horizontalAlignment = Alignment.End) { answers.forEachIndexed { i, (words, does) -> TextButton(does) { Text(words, style = ui(15.5, if (i == 0) FontWeight.SemiBold else FontWeight.Medium, if (i == 0) Theme.accent else Theme.text)) } } }
-}, containerColor = Theme.raised, title = { Text(title, style = ui(19, FontWeight.SemiBold)) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) })
+}, title = { Text(title, style = ui(19, FontWeight.SemiBold)) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) })
 
 /** `bright`: it's the main button here. Without a model it's violet with a small arrow, the loading round its edge: not the mint of the one that listens, nor the pink of what's wrong. */
 @Composable fun MicButton(field: Field, bright: Boolean, tap: () -> Unit) {

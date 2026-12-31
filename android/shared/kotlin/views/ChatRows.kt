@@ -1,9 +1,9 @@
 package ai.semenov.hegemon
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,7 +122,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
                 Sign(Glyph.Alert, 12, Theme.red, Modifier.padding(top = 1.dp))
                 Text(item.error?.let(ServerText::show) ?: tr("Not sent", "Не отправлено"), style = ui(12, color = Theme.red))
             }.also { NotSent(item) }
-            else -> item.at?.let { Text(Times.clock(it), style = small) }
+            else -> item.at?.let { DisableSelection { Text(Times.clock(it), style = small) } }
         }
     }
 }
@@ -141,7 +141,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
     var open by rememberSaveable { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
     // A quiet line, not an answer: the marks of code and bold only get in the way
     val text = run.map { it.words.trim() }.filter { it.isNotEmpty() }.joinToString("\n\n").replace("`", "").replace("**", "")
-    Row(Modifier.fillMaxWidth().then(if (more || open) Modifier.combinedClickable(onLongClick = LocalHold.current) { open = !open } else Modifier.hold(LocalHold.current)).animateContentSize(), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().then(if (more || open) Modifier.tapped(LocalHold.current) { open = !open } else Modifier.hold(LocalHold.current)).animateContentSize(), Arrangement.spacedBy(8.dp)) {
         Sign(Glyph.Spark, 12, Theme.muted, Modifier.padding(top = 3.dp))
         if (text.isEmpty()) Text(tr("Thought for ", "Думал ") + Times.duration(run.sumOf { it.item.durationMs ?: 0 }), style = ui(14, FontWeight.Medium, Theme.muted)) else {
             Text(text, Modifier.weight(1f), style = ui(14.5, color = Theme.muted).airy(), maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!open) more = it.hasVisualOverflow })

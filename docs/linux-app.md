@@ -119,6 +119,39 @@ code as a phone's push** (`backend/notes_open.go`); what came during a break is 
   list, it stays off. It starts `…/lunokod/current/lunokod`, so an update changes nothing in it; `install --remove` takes it away. Not for a window with `HEGEMON_WINDOW`.
 - The package's own Java needs `jdk.security.auth` for the session bus: without it there's neither.
 
+## A large screen (hgm-89paas, Dec 31)
+
+As the Mac app has it (`docs/mac-ipad.md`), in the shared code: Android has the same `DESK` as `false` and stays as it was. `views/Beside.kt`:
+
+- From 760 dp of width the list stands at the left (310 to 390) and the page beside it; narrower, it's the phone's layout. Making the window narrow and wide again keeps the chat, the typed text and the focus.
+- With 940 dp left of the list, the project's tasks are a third column (closed again under 910, so that it doesn't flicker), if it has any.
+- **A chat picked in the list takes the place of all that's open; anything else lies over the chat** with a cross (`Pages.aside`, `Leaving`), and Escape, the cross or the mouse's back button returns to the chat. Within such a page the arrow leads back.
+- Panels from below are cards in the middle, menus open at the mouse: `Rising`, `Menu` in `system/Hands.kt` of both. A question that must be answered calls `Covers()`: the shortcuts are silent under it.
+- Everything pressed goes through `Modifier.tapped(hold, …)` or `Modifier.hold`: a long press on Android, the right button here. A new menu needs nothing more.
+
+### The keys
+
+Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (the general chat), Ctrl+K (the list), Ctrl+F (the chat), Page Up and Down, Escape, `Ctrl+,`, Ctrl+Q. Shown in Settings, Keyboard shortcuts (`ShortcutsRow`).
+
+- `OnKeys` where the thing is; `Hears` in the computer's `Hands.kt` gives a key to the last one that asked. With a Russian layout Java names the letter, not the key: `cyrillic` puts it back, a new shortcut's letter goes there too.
+- After Ctrl and a comma Java also says "a comma was typed": `Hears.first` swallows it, or it lands in the field that has just opened.
+- What's typed while no field has the focus goes into the message (`TypedInto`), as in the Mac app.
+- The mouse's back button is X11's 8th and Java's 6th, and Compose passes on five only: it's heard from AWT (`Framed`). 4 and 5 are the wheel pushed sideways.
+
+### Text, the menu of the right button, the wheel
+
+- The whole chat is selectable, across messages (`Selecting`); times and days are left out of what's copied (`DisableSelection`). The right button on a selection: Copy, Reply; beside one: Copy the message.
+- Compose's own menu of a text is white and in its own words: turned off (`isNewContextMenuEnabled`), ours is `TextMenu`.
+- The message field stays open while one selects: folding, it would move the chat under the mouse.
+- Scrollbars are ours (`Scrolls`), drawn on what scrolls; the wheel is Compose's.
+
+### The screen's scale
+
+Java on X11 knows whole scales only, so at 125 or 150 % all would be small. `Scale` in `Frame.kt` takes the desktop's `Xft.dpi` (the settings program, else `xrdb -query`) and adds what Java leaves out to `LocalDensity`; a change is taken up at once.
+
+- `GDK_SCALE=2` with 192 dpi isn't doubled twice.
+- The window's place and size are kept (`window` in `window.properties`). Java guesses the desktop's frame before the window is there, and each start made it 8 points smaller: `Framed` asks for the size again after half a second.
+
 ## What isn't there yet
 
 | What | Now | Where it goes |
@@ -127,7 +160,6 @@ code as a phone's push** (`backend/notes_open.go`); what came during a break is 
 | Dictation | no microphone (`HEARS = false`) | `Ears`, `Mic` in `model/`, `system/` |
 | Sites and pages | `localhost` of this computer opens in the browser, others say "not yet" | `SitePage` in `NotYet.kt`; Android's proxy is `views/SitePage.kt` |
 | PDF | opens in another program | `PdfPages` |
-| A large screen, keys, the mouse | the phone's layout in the middle, Escape is back, Enter in a message is a new line | `Root.kt`, `HomePage.kt`, `ChatPage.kt`, `Composer.kt` |
 
 ## Trying it
 
@@ -149,7 +181,9 @@ DISPLAY=:7 import -window root shot.png; DISPLAY=:7 xdotool mousemove 480 600 cl
 - x86_64, without such a computer (hgm-dvabbq): Ubuntu's userland by `debootstrap --arch=amd64` in the arm64 machine, qemu-user, Xvfb and
   openbox. `install.sh --window` put the package there, the window opened and drew its first screen; nothing was tied. Ubuntu's own
   qemu-user 8.2 crashes in it: take Debian's, 10.0.13.
-- Not tried: a real x86_64 computer, a real graphics card (drawing was in software), a scaled screen.
+- The large screen, the same day and in the same way: all of the above with `xdotool`, windows from 340 to 1580 points wide, `Xft.dpi` 120, 144, 168, 192 (`echo 'Xft.dpi: 144' | xrdb -merge`, start again), and `GDK_SCALE=2`.
+  In Russian: `JAVA_TOOL_OPTIONS=-Duser.language=ru`; a shortcut on the Russian layout by the key's number, `xdotool key ctrl+59`.
+- Not tried: a real x86_64 computer, a real graphics card (drawing was in software), a real scaled screen, the scale changed while the window is open, the keys and the scale on Wayland.
 
 **The package**, Dec 31, the same Ubuntu, with GNOME 46 on Wayland without a screen (the window goes through Xwayland there, Java has no Wayland of its own):
 the one command, the menu with the icon, the dock knows the window as ours, `hegemon://` opened by the system in the window that's there; a foreign signature refused, a version that dies at its start taken back, 0.1.1 in place and still tied; an odd home folder; removing. ![The menu](linux-menu.png)

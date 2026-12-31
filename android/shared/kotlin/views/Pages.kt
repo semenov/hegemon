@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.serialization.Serializable
 
 /** A page of the app. Kept with the screen's state, so that Android, having ended the app, opens it where one was. */
@@ -68,6 +69,18 @@ val Route.place get() = when (this) { is Route.Chat -> Place(chat = id); is Rout
 /** Where a tapped notification leads, in the order the iPhone has (Push.swift). */
 val Place.route: Route? get() = if (task != null && chat != null) Route.Task(chat, task) else if (entry != null) Route.Waiting(entry) else chat?.let(Route::Chat)
 
+/** A chat, or one that isn't begun: what stands beside the list by itself. */
+val Route.talks get() = this is Route.Chat || this is Route.Draft || this == Route.GeneralDraft || this == Route.NewTopic
+
+/** How a page is left: back to the one before; closed, if it lies over the chat beside the list; not at all, if it's the chat itself. */
+enum class Leaving { Back, Close, Stays;
+    /** `open`: without the main screen, which stands beside them. */
+    companion object { fun of(open: List<Route>, r: Route): Leaving { val at = open.indexOf(r); return if (at == 0) (if (r.talks) Stays else Close) else if (at == 1 && open[0].talks && !r.talks) Close else Back } }
+}
+val LocalLeaving = staticCompositionLocalOf { Leaving.Back }
+/** What's open beside the list; null where the list has the whole screen. */
+val LocalBeside = staticCompositionLocalOf<Route?> { null }
+
 /** What's open on each computer, by its ID, and which half of its main screen is on. */
 class Pages private constructor(was: Kept) {
     @Serializable private data class Kept(val open: Map<String, List<Route>> = emptyMap(), val topics: Set<String> = emptySet())
@@ -80,6 +93,8 @@ class Pages private constructor(was: Kept) {
     fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = onto(now, r) }
     /** What was to become `r` has: back doesn't lead there any more. Not if the person has gone elsewhere meanwhile. */
     fun instead(computer: String, was: Route, r: Route) { val now = of(computer); if (now.last() == was) open[computer] = now.dropLast(1) + r }
+    /** From the list that stands beside the pages: a chat takes the place of all that's open; anything else opens over the chat, in place of what lay there. */
+    fun beside(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = aside(now, r) }
     fun back(computer: String) { val now = of(computer); if (now.size > 1) open[computer] = now.dropLast(1) }
     fun home(computer: String) { open.remove(computer) }
     /** From a notification: over the main screen, whatever was open before, so that back leads to the list. */
@@ -87,6 +102,8 @@ class Pages private constructor(was: Kept) {
     /** A computer was tied: the page that did it goes, and the settings it was opened from. */
     fun tied() { for ((c, all) in open.toMap()) if (all.any { it is Route.Pair }) home(c) }
 
+    /** The list's search was asked for by a key. */
+    var seeking by mutableStateOf(false)
     fun onTopics(computer: String) = halves[computer] == true
     fun turn(computer: String, topics: Boolean) { halves[computer] = topics }
 
@@ -97,6 +114,7 @@ class Pages private constructor(was: Kept) {
         fun ask(page: String) { asked = try { wire.decodeFromString(Route.serializer(), page) } catch (e: IllegalArgumentException) { Log.add("no such page: $e"); null } }
         private val Route.spot: Any get() = when (this) { is Route.Chat -> "chat $id"; is Route.Task -> "task $id"; is Route.Session -> "session $room"; is Route.Tasks -> "tasks"; else -> this }
         internal fun onto(now: List<Route>, r: Route): List<Route> { val at = now.indexOfFirst { it.spot == r.spot }; return if (at < 0) now + r else now.take(at) + r }
+        internal fun aside(now: List<Route>, r: Route) = home + if (r.talks) listOf(r) else listOfNotNull(now.getOrNull(1)?.takeIf { it.talks }, r)
         private val saver = Saver<Pages, String>({ p -> wire.encodeToString(Kept.serializer(), Kept(p.open.toMap(), p.halves.filterValues { it }.keys.toSet())) },
             { s -> Pages(try { wire.decodeFromString(Kept.serializer(), s) } catch (_: IllegalArgumentException) { Kept() }) })
         @Composable fun remembered() = rememberSaveable(saver = saver) { Pages(Kept()) }

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -76,12 +77,13 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     LaunchedEffect(out, ready) { if (out) wasOut = true else if (wasOut && ready) { wasOut = false; if (chat.model.brokeOffSignedOut) chat.goOn() } }
     Door(store, door) { door = it }
 
-    Written({ ChatBar(store, chat, back) { go(Route.Search(id)) } }, { Under(store, chat, go); if (out) NoAgentCard(store, doer, chat.model.brokeOffSignedOut, { door = it }, { go(Route.Usage) }) { chat.Moves() } else Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
+    Written({ ChatBar(store, chat, back) { go(Route.Search(id)) } }, { Under(store, chat, go); if (out) NoAgentCard(store, doer, chat.model.brokeOffSignedOut, { door = it }, { go(Route.Usage) }) { chat.Moves() } else Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write || DESK, typed = true, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
         val why = chat.refused; val trouble = (store.connection as? Connection.Offline)?.trouble
         if (!chat.model.loaded && chat.model.boxes.isEmpty() && (why != null || trouble != null)) Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(16.dp), Alignment.Center) {
             if (why != null) Text(why, style = quiet(16)) else trouble?.let { Note(it.title(store.computer.name), it.advice) }
         } else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalOpenChat provides chat, LocalReply provides chat.field::quote) { ChatLines(chat.model, room = room, at = r.at) }
     }
+    if (store.server?.can("chat_search") == true) OnKeys(listOf(Key.F)) { go(Route.Search(id)) }
     if (choosing) ModelPanel(store, chat.pick, true, { SwitchAsk.of(chat.model, it, store.models, store.list?.switched ?: Switched()) }, { choosing = false }, set = chat::setModel)
 }
 
@@ -163,7 +165,7 @@ private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
 }
 
 @Composable private fun TopBar(back: () -> Unit, search: (() -> Unit)? = null, title: (@Composable () -> Unit)?) = Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(horizontal = 8.dp, vertical = 4.dp)) {
-    Box(Modifier.align(Alignment.CenterStart).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape)) { IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back) }
+    if (LocalLeaving.current != Leaving.Stays) Box(Modifier.align(Alignment.CenterStart).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape)) { WayBack(back) }
     if (search != null) Box(Modifier.align(Alignment.CenterEnd).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape)) { IconPress(Glyph.Search, tr("Search", "Поиск"), Theme.text, press = search) }
     if (title != null) Column(Modifier.align(Alignment.Center).padding(horizontal = 56.dp).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) { title() }
 }
@@ -191,7 +193,7 @@ private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
     if (choosing) ModelPanel(store, b.pick, false, { null }, { choosing = false }, set = b.field::choose)
     var door by rememberSaveable { mutableStateOf<String?>(null) }; val doer = Engine.running(b.pick.model); Door(store, door) { door = it }
     Written({ TopBar(back, null, null) }, { if (store.cannotWork(doer)) NoAgentCard(store, doer, false, { door = it }, { go(Route.Usage) }) { ContinueOn(store.list?.moves(doer).orEmpty(), tr("Or begin with", "Или начать на")) { b.field.choose(ModelPick(it.model)) } }
-        else Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
+        else Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty() || DESK, typed = true, model = face) }) { room ->
         Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), Alignment.Center) {
             Column(readable.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 Beacon(if (b.sending) Beacon.Working else Beacon.Idle, 12.dp)

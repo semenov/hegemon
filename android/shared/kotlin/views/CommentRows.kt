@@ -1,5 +1,6 @@
 package ai.semenov.hegemon
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,13 +119,13 @@ private val side = 28.dp
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { open = !open }.heightIn(min = 40.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.width(side), Alignment.Center) { Sign(if (open) Glyph.Down else Glyph.Right, 10.5, Theme.muted) }
         Text(tr(if (n == 1) "1 step of $who" else "$n steps of $who", "$who: " + many(n, "шаг", "шага", "шагов")), Modifier.weight(1f), style = ui(13.5, FontWeight.Medium, Theme.muted))
-        Text(Times.clock(last.at.toLong()), style = small)
+        DisableSelection { Text(Times.clock(last.at.toLong()), style = small) }
     }
     for (c in if (open) all else listOf(last)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spot(Theme.accent.copy(alpha = 0.7f))
         val words = remember(c.text) { Markdown.plain(c.words) }; val style = ui(14.5, color = Theme.muted).airy(1.3f)
         Box(Modifier.weight(1f)) { Folded(words, style) { Rich(remember(words) { Words.plain(words) }, style) } }
-        if (open) Text(Times.clock(c.at.toLong()), style = small)
+        if (open) DisableSelection { Text(Times.clock(c.at.toLong()), style = small) }
     }
 }
 
@@ -146,7 +147,7 @@ private val side = 28.dp
         else -> Theme.faint
     })
     Rich(remember(words) { Words.plain(words) }, ui(14, color = Theme.muted).airy(1.3f), Modifier.weight(1f))
-    Text(Times.clock(c.at.toLong()), style = small)
+    DisableSelection { Text(Times.clock(c.at.toLong()), style = small) }
 }
 
 /** Something said: whose, when, the words. */

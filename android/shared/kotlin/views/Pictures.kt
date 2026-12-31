@@ -144,7 +144,8 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
 }
 
 /** Full screen: two fingers or a double tap make it larger, sideways to the next, up or down closes it, as does back. */
-@Composable fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, foot: (@Composable (Int) -> Unit)? = null, load: suspend (Int) -> ImageBitmap) =
+@Composable fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, foot: (@Composable (Int) -> Unit)? = null, load: suspend (Int) -> ImageBitmap) {
+    Covers()
     Dialog(close, wholeScreen) {
         NothingBehind()
         val pager = rememberPagerState(first) { count }; var pulled by remember { mutableFloatStateOf(0f) }; var large by remember { mutableStateOf(false) }
@@ -161,6 +162,7 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
             Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) { foot?.invoke(pager.currentPage); if (count > 1) Text("${pager.currentPage + 1} / $count", style = ui(14, FontWeight.Medium, Color.White)) }
         }
     }
+}
 
 @Composable private fun Zoomable(image: ImageBitmap?, large: (Boolean) -> Unit, pulling: (Float) -> Unit, close: () -> Unit) {
     val scope = rememberCoroutineScope(); val scale = remember { Animatable(1f) }; var x by remember { mutableFloatStateOf(0f) }; val y = remember { Animatable(0f) }

@@ -1,5 +1,6 @@
 package ai.semenov.hegemon
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +64,7 @@ private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
                 }
                 Exchange.Stand.Silent -> Text(tr("The chat didn't answer it", "Чат ей не ответил"), style = quiet)
                 Exchange.Stand.Joined -> Text(tr("Answered along with your message, below", "Ответ вместе с ответом вам, ниже"), style = quiet) // the person wrote meanwhile
-                null -> if (item.state == "queued") Queued(chat) else item.at?.let { Text(Times.clock(it), style = small) }
+                null -> if (item.state == "queued") Queued(chat) else item.at?.let { DisableSelection { Text(Times.clock(it), style = small) } }
             }
         }
     }
@@ -88,7 +89,7 @@ private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
 
 @Composable private fun Heading(words: String, at: Long?) = Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Text(words, style = ui(13.5, FontWeight.SemiBold, Theme.violet))
-    if (at != null) Text(Times.clock(at), style = small)
+    if (at != null) DisableSelection { Text(Times.clock(at), style = small) }
 }
 
 /** What's folded into a card, in its sheet. */
@@ -108,7 +109,7 @@ private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (item.by == null) Sign(Glyph.Checklist, 11.5, Theme.muted) else { AuthorSign(item.by); Text(item.by.words(chat.meta.name), style = ui(12.5, FontWeight.SemiBold, item.by.color), softWrap = false) }
                 Text(newsTitle(item), Modifier.weight(1f), style = ui(12.5, FontWeight.Medium, Theme.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                item.at?.let { Text(Times.clock(it), style = small) }
+                item.at?.let { DisableSelection { Text(Times.clock(it), style = small) } }
                 Sign(Glyph.Right, 10.5, Theme.faint)
             }
             if (item.news == null) Marked(Markdown.preview(item.text.orEmpty()), ui(14.5, color = Theme.text).airy(), max = 3)

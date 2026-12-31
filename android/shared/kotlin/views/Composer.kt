@@ -70,12 +70,12 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
 
 /**
  * The box one writes in, the same wherever a message is written (Composer.swift). Return is a new line, the button sends. The text is only read
- * here, never changed: Android's keyboards hold the last word open, and changing it under them doubles letters.
+ * here, never changed (with a keyboard on a desk Return sends, `returnSends`): Android's keyboards hold the last word open, and changing it under them doubles letters.
  * `words`: of the empty field, the short ones for where the model's name leaves no room. `stop`: the agent is at work, and with nothing typed the button stops it.
  * At rest it's one row, with the model's name in it (docs/chat-ui.md, The model is picked without the keyboard); written in, the words have the whole width.
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable fun Composer(field: Field, words: List<String>, send: () -> Unit, stop: (() -> Unit)? = null, sending: Boolean = false, focused: Boolean = false, model: ModelFace? = null) {
+@Composable fun Composer(field: Field, words: List<String>, send: () -> Unit, stop: (() -> Unit)? = null, sending: Boolean = false, focused: Boolean = false, /** The page's own field: letters typed with nothing chosen are for it. */ typed: Boolean = false, model: ModelFace? = null) {
     val focus = LocalFocusManager.current; val touch = LocalHapticFeedback.current; val me = remember { FocusRequester() }
     val empty by remember(field) { derivedStateOf { field.nothing } }
     LaunchedEffect(field) { snapshotFlow { field.state.text.toString() }.collect { field.typed() } }
@@ -88,6 +88,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
     var attaching by rememberSaveable { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }
     val said = field.dictation; var refocus by rememberSaveable { mutableStateOf(false) }
     val speak = rememberSpeaker(field) { val at = field.state.selection.takeIf { writing }; refocus = writing; focus.clearFocus(); said.start(at?.min, at?.max) }
+    if (typed) TypedInto(field.state, !sending && !said.active) { me.requestFocus() }
     LaunchedEffect(said.active) { if (!said.active && refocus) { refocus = false; me.requestFocus() } }
 
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to Theme.ground)).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), Alignment.Center) {
@@ -104,13 +105,14 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             val main = stop != null && empty || !empty || writing || sending; val mic = HEARS && !sending; val buttons = 1 + (if (mic) 1 else 0) + (if (main) 1 else 0)
             val fit = fitting(field, words, model, buttons, with(LocalDensity.current) { maxWidth.toPx() })
             // A draft longer than the one row stays open, as after dictation: beside the buttons it would be a column a word wide
-            val wide = writing || !fit.third; val open by animateFloatAsState(if (wide) 1f else 0f, tween(220))
+            // With a mouse it always is: closing as one selects in the chat, it would move the chat under the mouse
+            val wide = DESK || writing || !fit.third; val open by animateFloatAsState(if (wide) 1f else 0f, tween(220))
             // The same children in both, so that the field keeps its keyboard; only their places change
             Layout({
                 if (with || field.quotes.isNotEmpty()) Column(Modifier.layoutId("with")) { if (field.quotes.isNotEmpty()) QuotesOver(field, sending); if (with) Attached(field, sending) }
                 BasicTextField(field.state, Modifier.layoutId("field").heightIn(min = 48.dp, max = maxOf(high, 96.dp)).focusRequester(me).onFocusChanged { writing = it.isFocused }
                     .semantics { if (!writing && fit.second.isEmpty() && field.state.text.isEmpty()) contentDescription = words[0] }
-                    .takesPictures(field, !sending), enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
+                    .returnSends(field.state) { if (!field.nothing && !sending && field.coming == 0) send() }.takesPictures(field, !sending), enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 10), cursorBrush = SolidColor(Theme.accent),
                     decorator = { inner -> Box(Modifier.padding(start = if (wide) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
                         if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -128,7 +130,8 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                     } else {
                         val name = tr("Send", "Отправить"); val on = !empty && !sending && field.coming == 0
                         Box(Modifier.size(48.dp).clip(CircleShape).then(if (on) Modifier.background(Theme.aurora) else Modifier.background(Theme.raised)).clickable(on, role = Role.Button) {
-                            touch.performHapticFeedback(HapticFeedbackType.Confirm); focus.clearFocus(); send() // the keyboard makes room for the answer
+                            touch.performHapticFeedback(HapticFeedbackType.Confirm); if (DESK) me.requestFocus() else focus.clearFocus() // the keyboard makes room for the answer
+                            send()
                         }.semantics { contentDescription = name }, Alignment.Center) { if (sending) Beacon(Beacon.Working, 7.dp) else Sign(Glyph.ArrowUp, 18, if (on) Theme.ground else Theme.faint) }
                     }
                 }

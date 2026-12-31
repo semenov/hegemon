@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +14,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -44,8 +44,10 @@ import androidx.navigation3.ui.NavDisplay
         val go = { r: Route -> if (r is Route.Pair) tying.error = null; pages.go(id, r) }
         val back = { if (pages.of(id).last() is Route.Pair) tying.error = null; pages.back(id) }
         val shots: suspend (String, String, Boolean) -> ByteArray = remember(store) { store::questionPicture }
-        NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { CompositionLocalProvider(LocalShots provides shots) { when (r) {
-            Route.Home -> HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, go)
+        // The list beside the pages, where there's room (Beside.kt)
+        val wide = remember { mutableStateOf(false) }; val list = @Composable { HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, pages.seeking, { pages.seeking = false }) { r -> if (r is Route.Pair) tying.error = null; if (wide.value) pages.beside(id, r) else pages.go(id, r) } }
+        @Composable fun Shown(open: List<Route>) = NavDisplay(open, onBack = back) { r -> NavEntry(r) { CompositionLocalProvider(LocalShots provides shots, LocalLeaving provides if (wide.value) Leaving.of(pages.of(id).drop(1), r) else Leaving.Back) { when (r) {
+            Route.Home -> if (wide.value) PickOne() else list()
             Route.Settings -> SettingsPage(now, back, go) { pages.home(id); computers.forget(id) }
             Route.Speech -> SpeechPage(now, back)
             Route.Deleted -> DeletedPage(now, back)
@@ -77,6 +79,7 @@ import androidx.navigation3.ui.NavDisplay
             is Route.Paper -> PaperPage(now, r, back, go)
             is Route.File -> FilePage(now, r, back, go)
         } } } }
+        if (DESK) Beside(now, pages, wide, list, back) { Shown(it) } else Shown(pages.of(id))
     }
 
     tying.telling?.let { return NearPage(computers.local, it) }
@@ -86,7 +89,7 @@ import androidx.navigation3.ui.NavDisplay
     store.problem?.let { Said(tr("Couldn't do that", "Не получилось"), it) { store.problem = null } }
     if (pages.of(store.computer.id).last() is Route.Pair) return // it says these itself
     val going = tying.going; val error = tying.error
-    if (going != null && tying.question == null) AlertDialog({}, {}, containerColor = Theme.raised, text = {
+    if (going != null && tying.question == null) Alert({}, {}, text = {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             Text(tr("Connecting to $going…", "Подключаюсь к $going…"), style = ui(16, color = Theme.text))

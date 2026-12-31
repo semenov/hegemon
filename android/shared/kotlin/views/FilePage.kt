@@ -113,7 +113,7 @@ import kotlinx.coroutines.withContext
             else WritesAbout(box, tr("Message to the project's chat", "Сообщение в чат проекта"), sent, tr("It's in the project's chat", "Сообщение в чате проекта"), { store.sayIn(chat, box) { sent++ } }) { Body(it) }
         }
     }
-    if (menu) Panel({ menu = false }) { leave ->
+    if (menu) Menu({ menu = false }) { leave ->
         if (SiteLink.isPage(r.path) && !r.was && store.server?.can("sites") == true) Choice(Glyph.Globe, tr("Open as a page", "Открыть как страницу")) { leave { go(Route.Site(project = r.project, src = r.path)) } }
         if (part?.kind == "text" && f.text.isNotEmpty()) Choice(Glyph.Copy, tr("Copy the text", "Копировать текст")) { leave { if (f.next == null) context.copy(f.text) else fetch { context.copy(it.readText()) } } }
         Choice(Glyph.Copy, tr("Copy the path", "Скопировать путь")) { leave { context.copy(r.path) } }

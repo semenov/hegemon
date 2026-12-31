@@ -39,6 +39,7 @@ import java.io.IOException
         LanguageRow()
         if (HEARS) { Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) } }
         Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
+        ShortcutsRow()
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
         if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
         else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) { UpdateHere(store) } }
@@ -115,7 +116,7 @@ private val row = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizont
 }
 
 /** A way to another page, with how things are there; `now` null: it does something at once. */
-@Composable private fun Opens(title: String, now: String?, color: Color = Theme.text, open: () -> Unit) = Row(Modifier.clickable(role = Role.Button, onClick = open).then(row), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+@Composable internal fun Opens(title: String, now: String?, color: Color = Theme.text, open: () -> Unit) = Row(Modifier.clickable(role = Role.Button, onClick = open).then(row), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     Text(title, style = ui(15.5, FontWeight.SemiBold, color))
     if (now == null) return@Row
     Box(Modifier.weight(1f), Alignment.CenterEnd) { Text(now, style = ui(14, color = Theme.muted), maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }

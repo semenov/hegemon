@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,9 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
@@ -71,7 +68,7 @@ val small = ui(12, color = Theme.faint).figures
 /** A card of the chat. `quiet`: what isn't written to the person. A long press does what it does on the message. */
 @Composable fun Card(modifier: Modifier = Modifier, round: Int = 16, ground: Color = Theme.surface, edge: Color = Theme.line, open: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(round.dp); val hold = LocalHold.current
-    Column(modifier.fillMaxWidth().clip(shape).background(ground).border(1.dp, edge, shape).then(if (open == null) Modifier.hold(hold) else Modifier.combinedClickable(onLongClick = hold, onLongClickLabel = tr("Actions", "Действия"), onClick = open)), content = content)
+    Column(modifier.fillMaxWidth().clip(shape).background(ground).border(1.dp, edge, shape).then(if (open == null) Modifier.hold(hold) else Modifier.tapped(hold, tr("Actions", "Действия"), tap = open)), content = content)
 }
 
 @Composable fun AuthorSign(by: Author, size: Int = 21) = Box(Modifier.size(with(LocalDensity.current) { (size * Fonts.scale).sp.toDp() }).background(by.color.copy(alpha = 0.16f), CircleShape), Alignment.Center) { Sign(by.glyph, size * 0.45f, by.color) }
@@ -85,12 +82,12 @@ val Author.glyph get() = when (kind) {
 /** What opens over the chat from below; back, a tap beside it and a pull down close it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Sheet(close: () -> Unit, whole: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = whole), sheetMaxWidth = 860.dp, containerColor = Theme.ground) {
+    Rising(close, 860.dp, Theme.ground, whole) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp).navigationBarsPadding(), content = content)
     }
 
-/** What a long press on a message offers. `text`: its Markdown. */
-@Composable fun MessageMenu(select: () -> Unit, copy: () -> Unit, close: () -> Unit) = Sheet(close, true) {
+/** What a long press on a message offers, or the right button: with a mouse one selects in the chat itself. */
+@Composable fun MessageMenu(select: () -> Unit, copy: () -> Unit, close: () -> Unit) = if (DESK) Menu(close) { leave -> Choice(Glyph.Copy, tr("Copy the message", "Скопировать сообщение")) { leave(copy) } } else Sheet(close, true) {
     @Composable fun Choice(glyph: Glyph, words: String, does: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { close(); does() }.heightIn(min = 52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Sign(glyph, 16, Theme.muted)
         Text(words, Modifier.padding(start = 16.dp), style = ui(16, FontWeight.Medium, Theme.text))

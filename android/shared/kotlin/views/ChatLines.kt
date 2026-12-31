@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,6 +49,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -150,6 +153,7 @@ class End(following: Boolean) {
         }
     }
 
+    OnKeys(listOf(Key.PageUp, Key.PageDown), bare = true) { key -> scope.launch { list.animateScrollBy(list.layoutInfo.viewportSize.height * if (key == Key.PageUp) -0.8f else 0.8f) } }
     var menu by rememberSaveable { mutableStateOf<String?>(null) }; var select by rememberSaveable { mutableStateOf<String?>(null) }
     val taps = LocalTaps.current
     val grows = remember(list) { { item: String, by: Int ->
@@ -158,7 +162,7 @@ class End(following: Boolean) {
         if (!end.on && list.firstVisibleItemScrollOffset > 0 && feed.lines.getOrNull(first)?.item?.id == item) list.requestScrollToItem(first, maxOf(0, list.firstVisibleItemScrollOffset + by))
     } }
     Box(modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalGrows provides grows) {
+        CompositionLocalProvider(LocalGrows provides grows) { Marks {
             LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(16.dp, room.calculateTopPadding() + 12.dp, 16.dp, room.calculateBottomPadding() + 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
                 items(feed.lines, { it.key }, { if (it is Line.Whole) it.item!!.kind else it::class }) { line ->
                     Box(readable.fillMaxWidth()) { LineView(line, chat, { menu = it }) {
@@ -175,7 +179,8 @@ class End(following: Boolean) {
                     } }
                 }
             }
-        }
+        } }
+        Scrolls(list, room)
         // What goes by under the clock doesn't mix with it
         Box(Modifier.fillMaxWidth().height(room.calculateTopPadding()).background(Brush.verticalGradient(0.6f to Theme.ground.copy(alpha = 0.92f), 1f to Color.Transparent)))
         ToEnd(chat, end, list, Modifier.align(Alignment.BottomEnd).padding(room).padding(16.dp)) { scope.launch {
@@ -189,6 +194,9 @@ class End(following: Boolean) {
         if (box == null) select = null else SelectSheet(chat.said(box)) { select = null } }
 }
 
+/** With a mouse one selects right in the chat; with a finger there's a sheet for it (`SelectSheet`). */
+@Composable fun Marks(content: @Composable () -> Unit) = if (DESK) Selectable(content) else content()
+
 @Composable fun LineView(line: Line, chat: ChatModel, menu: (String) -> Unit, earlier: () -> Unit) {
     val item = line.item
     val hold: (() -> Unit)? = remember(line.key, item?.text.isNullOrEmpty()) { if (item == null || item.text.isNullOrEmpty() || item.kind == "tool" || item.kind == "ask" || item.kind == "compact") null else { { menu(item.id) } } }
@@ -196,8 +204,8 @@ class End(following: Boolean) {
         val top = Modifier.padding(top = maxOf(0, line.room).dp)
         when (line) {
             is Line.Earlier -> EarlierRow(line.count, chat.fetching, earlier)
-            is Line.Day -> Box(top.fillMaxWidth(), Alignment.Center) { Text(Times.label(line.at), style = ui(12.5, FontWeight.Medium, Theme.faint)) }
-            is Line.Time -> Text(Times.clock(line.at), top, style = small)
+            is Line.Day -> DisableSelection { Box(top.fillMaxWidth(), Alignment.Center) { Text(Times.label(line.at), style = ui(12.5, FontWeight.Medium, Theme.faint)) } }
+            is Line.Time -> DisableSelection { Text(Times.clock(line.at), top, style = small) }
             is Line.Whole -> Box(top) { ItemRow(line.row, chat) }
             is Line.Piece -> line.box.parts.getOrNull(line.n)?.let { p ->
                 val at = if (line.n == 0) top else Modifier.padding(top = gap(line.box.parts[line.n - 1].block, p.block).dp)

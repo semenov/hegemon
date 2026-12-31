@@ -1,6 +1,5 @@
 package ai.semenov.hegemon
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,11 +13,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.contextmenu.builder.item
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
-import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
-import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,14 +44,7 @@ val LocalReply = compositionLocalOf<((Quote) -> Unit)?> { null }
 /** Text to select in, across its paragraphs, with "Reply" in its menu where that goes somewhere. */
 @Composable fun Selectable(content: @Composable () -> Unit) {
     val reply = LocalReply.current; val state = rememberSelectionState()
-    SelectionContainer(state, if (reply == null) Modifier else Modifier.selectionItem(tr("Reply", "Ответить")) { state.quote()?.let { state.clear(); reply(it) } }, content)
-}
-
-/** One more thing in the menu of what's selected. It comes last, and in Russian what the phone's own apps add (Translate, Read aloud) would push it under the three dots: they aren't there. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable fun Modifier.selectionItem(words: String, does: () -> Unit): Modifier {
-    val now by rememberUpdatedState(does)
-    return filterTextContextMenuComponents { it.key == TextContextMenuKeys.CopyKey || it.key == TextContextMenuKeys.SelectAllKey || it.key == words }.appendTextContextMenuComponents { item(words, words) { now(); close() } }
+    Selecting(state, Modifier, if (reply == null) null else tr("Reply", "Ответить"), { state.quote()?.let { q -> state.clear(); reply?.invoke(q) } }, content)
 }
 
 /** The mark on code to select, so that what's picked in it alone is quoted as code. */
@@ -96,7 +81,7 @@ private fun SelectionState.quote(): Quote? {
     @Composable fun Words(s: String) = Rich(remember(s) { Words.plain(s) }, ui(16.5, color = Theme.text).airy())
     if (quotes.isEmpty()) return Words(text)
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        for (q in quotes) QuoteView(q, if (whole) 400 else 5, Modifier.combinedClickable(onLongClick = LocalHold.current) { whole = !whole })
+        for (q in quotes) QuoteView(q, if (whole) 400 else 5, Modifier.tapped(LocalHold.current) { whole = !whole })
         if (words.isNotEmpty()) Words(words)
     }
 }

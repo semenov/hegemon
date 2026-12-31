@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -76,10 +75,6 @@ private fun lines(high: Float, trim: LineHeightStyle.Trim = LineHeightStyle.Trim
 val prose = ui(17).merge(lines(1.46f))
 /** Words in bubbles, cards and rows. */
 fun TextStyle.airy(high: Float = 1.36f) = merge(lines(high))
-
-/** Asks for the message's menu; for TalkBack an action by name. */
-fun Modifier.hold(does: (() -> Unit)?): Modifier = if (does == null) this else
-    pointerInput(does) { detectTapGestures(onLongPress = { does() }) }.semantics { onLongClick(tr("Actions", "Действия")) { does(); true } }
 
 /** Runs as Compose draws them. `size` is the text's own, as in `ui`: code is a little smaller, a task's number has its diamond. */
 fun styled(runs: List<Run>, size: Float, item: String, tap: ((String, Link) -> Unit)?): AnnotatedString = buildAnnotatedString {
@@ -127,14 +122,14 @@ private fun AnnotatedString.fading(over: Int, color: Color): AnnotatedString {
     }.toAnnotatedString()
 }
 
-/** A text with links and `code`; a tap on `code` copies all of it. */
+/** A text with links and `code`; a tap on `code` copies all of it. With a mouse one selects in it instead: a tap that's listened for would be in the way. */
 @Composable fun Rich(words: Words, style: TextStyle, modifier: Modifier = Modifier, fade: () -> Int = { 0 }, max: Int = Int.MAX_VALUE) {
     val taps = LocalTaps.current; val item = LocalItem.current; val hold = LocalHold.current; val context = LocalShell.current; val known = Known.projects
     val looked = LocalSearch.current
     val text = remember(words, taps, item, known, style, looked) { styled(words.runs, style.fontSize.value / Fonts.scale, item, taps.link).marked(looked) }
     val coming = fade()
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    val tap = if (words.runs.none { it.code && it.link == null }) Modifier else Modifier.pointerInput(text, hold) {
+    val tap = if (DESK || words.runs.none { it.code && it.link == null }) Modifier else Modifier.pointerInput(text, hold) {
         detectTapGestures(onLongPress = hold?.let { { _ -> it() } }, onTap = { at ->
             val l = layout[0] ?: return@detectTapGestures
             val i = l.getOffsetForPosition(at)

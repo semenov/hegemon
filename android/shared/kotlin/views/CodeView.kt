@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +59,7 @@ import androidx.compose.ui.unit.dp
     val lines = remember(board, sheet) { object : Clipboard by board {
         override suspend fun setClipEntry(clipEntry: ClipEntry?) { val p = pieces(); board.setClipEntry(if (clipEntry == null || p.size < 2) clipEntry else clipOf(sheet.copied(p.first().first, p.first().second, p.last().first, p.last().second))) }
     } }
-    CompositionLocalProvider(LocalClipboard provides lines) { SelectionContainer(picked, Modifier.fillMaxSize().then(if (write == null) Modifier else Modifier.selectionItem(tr("Write about it", "Написать об этом"), ::about))) { LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 8.dp, bottom = 24.dp + room + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+    CompositionLocalProvider(LocalClipboard provides lines) { Selecting(picked, Modifier.fillMaxSize(), if (write == null) null else tr("Write about it", "Написать об этом"), ::about) { LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 8.dp, bottom = 24.dp + room + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
         itemsIndexed(sheet.lines) { n, l ->
             val laid = remember { arrayOfNulls<TextLayoutResult>(1) }
             val of = when (l.diff) { DiffKind.Added -> FileState.Added.color; DiffKind.Removed -> FileState.Deleted.color; else -> null }

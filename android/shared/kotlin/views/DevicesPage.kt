@@ -82,8 +82,8 @@ import java.util.Date
     } }
     MainButton(tr("Add a device", "Добавить устройство"), press = add)
 
-    more?.let { d -> Panel({ more = null }) { leave ->
-        Text(d.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
+    more?.let { d -> Menu({ more = null }) { leave ->
+        if (!DESK) Text(d.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
         Choice(Glyph.Pencil, tr("Rename", "Переименовать")) { leave { naming = d } }
         if (!d.me) Choice(Glyph.Trash, tr("Remove", "Убрать"), Theme.red) { leave { removing = d } } // this one: "Forget this Mac" in the settings
     } }

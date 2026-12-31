@@ -3,7 +3,6 @@ package ai.semenov.hegemon
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +88,7 @@ fun two(a: String, colorA: Color, b: String, colorB: Color) = buildAnnotatedStri
 private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
 
 /** The main screen: the projects or the topics, over them how the agents and the tasks are and what waits (ChatListView in ListViews.swift). */
-@Composable fun HomePage(computers: Computers, store: Store, onTopics: Boolean, turn: (Boolean) -> Unit, go: (Route) -> Unit) {
+@Composable fun HomePage(computers: Computers, store: Store, onTopics: Boolean, turn: (Boolean) -> Unit, /** A key asks for its search. */ seek: Boolean = false, sought: () -> Unit = {}, go: (Route) -> Unit) {
     val list = store.list; val projects = store.projects; val now by minute()
     val home = remember(list, projects, now) { Home(list?.chats?.rows.orEmpty(), projects.orEmpty(), Instant.ofEpochMilli(now)) }
     val mine = list?.topics?.rows.orEmpty(); val older = list?.olderTopics ?: 0
@@ -106,7 +105,9 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
     fun leaveSearch() { focus.clearFocus(); query.clearText(); searching = false }
     // The search is done once something found is open: back leads to the list
     fun open(r: Route) { go(r); if (searching) leaveSearch() }
-    Back(topics && !searching) { turn(false) }
+    // Beside a chat Escape is the chat's
+    Back(topics && !searching && LocalBeside.current == null) { turn(false) }
+    LaunchedEffect(seek) { if (seek) { searching = true; sought() } }
     Back(searching) { leaveSearch() }
 
     CompositionLocalProvider(LocalUnsent provides store::notSent) { Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -114,7 +115,8 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             key(topics) { // each from its top
                 var showRest by kept("showRest"); var showArchived by kept("showArchived")
-                LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(bottom = with(LocalDensity.current) { under.toDp() }), horizontalAlignment = Alignment.CenterHorizontally) {
+                val rows = rememberLazyListState()
+                LazyColumn(Modifier.fillMaxSize(), rows, PaddingValues(bottom = with(LocalDensity.current) { under.toDp() }), horizontalAlignment = Alignment.CenterHorizontally) {
                     item("top") { Top(computers, store, q.isEmpty(), { computersOpen = true }, go) }
                     if (topics) item("topics") { TopicRows(store, mine, older, q, now, ::open) }
                     else if (q.isNotEmpty()) {
@@ -147,14 +149,15 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                         }
                     }
                 }
+                Scrolls(rows)
             }
             SearchBar(query, searching, if (topics) mine.isNotEmpty() || older > 0 else !home.few, topics, Modifier.align(Alignment.BottomCenter).onSizeChanged { under = it.height },
-                { searching = true }, ::leaveSearch) { go(if (topics) Route.NewTopic else Route.Draft("")) }
+                { searching = true }, ::leaveSearch, { if (!topics && q.isNotEmpty()) home.find(q).firstOrNull()?.let { e -> open(e.chat?.let { Route.Chat(it.id) } ?: Route.Draft(e.name)) } }) { go(if (topics) Route.NewTopic else Route.Draft("")) }
         }
     } }
 
-    held?.let { e -> Panel({ held = null }) { leave ->
-        Text(e.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
+    held?.let { e -> Menu({ held = null }) { leave ->
+        if (!DESK) Text(e.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
         Choice(Glyph.Pin, if (e.pinned) tr("Unpin", "Открепить") else tr("Pin", "Закрепить")) { leave { store.pin(e, !e.pinned) } }
         Choice(Glyph.Archive, if (e.archived) tr("Unarchive", "Вернуть из архива") else tr("Archive", "В архив")) { leave { store.archive(e, !e.archived) } }
         if (e.project != null) Choice(Glyph.Info, tr("About the project", "О проекте")) { leave { about = e.project.name } }
@@ -173,7 +176,7 @@ private fun LazyListScope.card(key: String, content: @Composable () -> Unit) = i
 
 private fun LazyListScope.entries(all: List<Entry>, list: ListState?, asked: (ChatRow) -> String?, now: Long, open: (Route) -> Unit, hold: (Entry) -> Unit) = items(all, { it.id }, { "entry" }) { e ->
     val tasks = remember(list?.tasks, e.id) { list?.tasks?.rows.orEmpty().filter { it.chat == e.chat?.id && it.going } }
-    Column(Modifier.animateItem().wide()) {
+    Column(Modifier.animateItem().wide().opened(LocalBeside.current?.let { b -> if (e.chat != null) (b as? Route.Chat)?.id == e.chat.id else (b as? Route.Draft)?.project == e.name } == true)) {
         val press = { open(e.chat?.let { Route.Chat(it.id) } ?: Route.Draft(e.name)) }
         if (e.chat != null) ChatLine(e.chat, asked(e.chat), tasks, list?.start, now, press) { hold(e) } else ProjectLine(e.project!!, now, press) { hold(e) }
         if (tasks.isNotEmpty()) Column(Modifier.padding(start = 46.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) { for (w in Home.works(tasks)) Running(w) { open(Route.Task(w[0].chat, w[0].id)) } }
@@ -251,12 +254,14 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, asked: (Ch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun Line(light: @Composable () -> Unit, modifier: Modifier, press: () -> Unit, hold: (() -> Unit)?, words: @Composable () -> Unit) {
     val up = with(LocalDensity.current) { (16.5f * Fonts.scale * 0.26f).sp.roundToPx() }
-    Row(Modifier.combinedClickable(role = Role.Button, onLongClick = hold, onClick = press).then(modifier).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.tapped(hold, role = Role.Button, tap = press).then(modifier).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         Box(Modifier.alignBy { it.measuredHeight / 2 + up }) { light() }
         Column(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(4.dp)) { words() }
     }
 }
 private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+/** The one that's open beside the list. */
+private fun Modifier.opened(on: Boolean) = if (on) background(Theme.raised) else this
 
 @Composable private fun NameRow(name: String, pinned: Boolean, at: Instant, now: Long, tags: @Composable RowScope.() -> Unit = {}, right: @Composable RowScope.() -> Unit = {}) = Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
@@ -306,7 +311,7 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
     }
 
 /** The chat over all the projects: always first, before its first message too. */
-@Composable private fun GeneralCard(c: ChatRow?, asked: String?, now: Long, press: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.violet.copy(alpha = 0.11f))) {
+@Composable private fun GeneralCard(c: ChatRow?, asked: String?, now: Long, press: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.violet.copy(alpha = if (LocalBeside.current?.let { it == Route.GeneralDraft || it is Route.Chat && it.id == c?.id } == true) 0.24f else 0.11f))) {
     val lost = c != null && LocalUnsent.current(c.id)
     Line({ Beacon(if (c == null) Beacon.Idle else if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (c.unread) Beacon.Unread else Beacon.Idle, 8.dp) }, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), press, null) {
         NameRow(General.name, false, c?.at ?: Instant.MIN, now)
@@ -342,7 +347,7 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
     LaunchedEffect(q) { if (q.isNotEmpty()) { delay(250); store.findTopics(q)?.let { found = q to it } } } // not while it's being typed
     val theirs = found?.takeIf { it.first == q }?.second; val low = q.lowercase()
     val rows = if (q.isEmpty()) mine else theirs?.map { t -> mine.find { it.id == t.id } ?: t } ?: mine.filter { wordStarts(it.name.lowercase(), low) || wordStarts(it.preview.orEmpty().lowercase(), low) }
-    for (t in rows) key(t.id) { ChatLine(t, store.asks(t), emptyList(), null, now, { open(Route.Chat(t.id)) }) { held = t }; Between() }
+    for (t in rows) key(t.id) { Box(Modifier.opened((LocalBeside.current as? Route.Chat)?.id == t.id)) { ChatLine(t, store.asks(t), emptyList(), null, now, { open(Route.Chat(t.id)) }) { held = t } }; Between() }
     if (rows.isEmpty() && store.list != null && (q.isEmpty() || theirs != null)) {
         if (q.isEmpty()) Empty(tr("Ask or talk something over", "Спросить или обсудить"), tr("A question, an idea to think through, something small to get done, apart from your projects.", "Вопрос, мысль, которую надо обдумать, мелкое дело: отдельно от проектов."))
         else Empty(tr("Nothing found", "Ничего не нашлось"), null)
@@ -351,8 +356,8 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
         Sign(Glyph.Search, 14, Theme.faint)
         Text(tr("$older older, found by search", "Ещё " + many(older, "старая тема находится поиском", "старые темы находятся поиском", "старых тем находятся поиском")), style = ui(14, FontWeight.Medium, Theme.faint))
     }
-    held?.let { t -> Panel({ held = null }) { leave ->
-        Text(t.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    held?.let { t -> Menu({ held = null }) { leave ->
+        if (!DESK) Text(t.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Choice(Glyph.Pencil, tr("Rename", "Переименовать")) { leave { naming = t } }
         Choice(Glyph.Trash, tr("Delete", "Удалить"), Theme.red) { leave { deleting = t } }
     } }
@@ -366,7 +371,7 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
 // Under the list
 
 /** Search and New; a tap on search widens it into the field, over the keyboard, and New gives way to a button that closes it. */
-@Composable private fun SearchBar(query: TextFieldState, searching: Boolean, find: Boolean, topics: Boolean, modifier: Modifier, search: () -> Unit, close: () -> Unit, new: () -> Unit) = Bounded {
+@Composable private fun SearchBar(query: TextFieldState, searching: Boolean, find: Boolean, topics: Boolean, modifier: Modifier, search: () -> Unit, close: () -> Unit, first: () -> Unit, new: () -> Unit) = Bounded {
     val prompt = if (topics) tr("Find a topic", "Найти тему") else tr("Find or name a project", "Найти или назвать проект")
     Row(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Theme.ground.copy(alpha = 0f), Theme.ground.copy(alpha = 0.95f)))).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
@@ -375,7 +380,7 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             BasicTextField(query, Modifier.weight(1f).widthIn(max = 560.dp).focusRequester(focus).semantics { contentDescription = prompt }, lineLimits = TextFieldLineLimits.SingleLine, textStyle = ui(17, color = Theme.text), cursorBrush = SolidColor(Theme.accent),
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search), decorator = { field ->
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search), onKeyboardAction = { if (DESK) first() else it() }, decorator = { field ->
                     Row(round.heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Sign(Glyph.Search, 17, Theme.muted)
                         Box(Modifier.weight(1f)) { if (query.text.isEmpty()) Text(prompt, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis); field() }

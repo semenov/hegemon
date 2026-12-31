@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +60,7 @@ import kotlinx.coroutines.delay
 /** A page whose rows go from edge to edge. */
 @Composable fun WideList(title: String, back: () -> Unit, state: LazyListState = rememberLazyListState(), right: @Composable () -> Unit = {}, over: @Composable () -> Unit = {}, rows: LazyListScope.() -> Unit) = Frame(title, back, right) {
     over()
-    LazyColumn(Modifier.weight(1f).wide().imePadding(), state, PaddingValues(top = 4.dp, bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), content = rows)
+    Listed(state) { side -> LazyColumn(Modifier.fillMaxSize().imePadding(), state, PaddingValues(side, 4.dp, side, bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), content = rows) }
 }
 /** The bar, and under it whatever the page has. */
 @Composable fun Frame(title: String, back: () -> Unit, right: @Composable () -> Unit = {}, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
@@ -113,7 +112,7 @@ internal fun LazyListScope.said(text: String, key: String = text) = item(" $key"
 @Composable private fun TreeRow(r: FileRow, modifier: Modifier, copy: () -> Unit, tap: () -> Unit) {
     if (r.more != null) return Box(modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = (64 + minOf(r.depth, 12) * 18).dp, end = 16.dp), Alignment.CenterStart) { Text(tr("And ${r.more} more, not shown", "И ещё ${r.more}, здесь не показаны"), style = ui(13.5, color = Theme.muted)) }
     val context = LocalShell.current; val turned by animateFloatAsState(if (r.open) 90f else 0f)
-    Row(modifier.fillMaxWidth().combinedClickable(!r.out, onLongClickLabel = tr("Copy the path", "Скопировать путь"), onLongClick = copy, onClick = tap).heightIn(min = 46.dp).padding(start = (12 + minOf(r.depth, 12) * 18).dp, end = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().tapped(copy, tr("Copy the path", "Скопировать путь"), !r.out, tap = tap).heightIn(min = 46.dp).padding(start = (12 + minOf(r.depth, 12) * 18).dp, end = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.width(14.dp), Alignment.Center) { if (r.loading) CircularProgressIndicator(Modifier.size(12.dp), Theme.muted, 1.5.dp) else if (r.dir) Sign(Glyph.Right, 10.5, Theme.faint, Modifier.rotate(turned)) }
         Box(Modifier.width(22.dp).alpha(if (r.dim) 0.55f else 1f), Alignment.Center) { Sign(FileIcon.of(r), 14.5, if (r.dir && !r.dim) Theme.violet else Theme.muted) }
         Text(r.name, Modifier.weight(1f), style = ui(15.5, if (r.dir) FontWeight.Medium else FontWeight.Normal, r.state?.color ?: if (r.dim) Theme.faint else Theme.text).gone(r.state), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)

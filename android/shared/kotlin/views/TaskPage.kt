@@ -88,7 +88,7 @@ import kotlinx.coroutines.launch
         t.status == Stage.New && !t.runsLong && !t.running && t.key != null && t.thread == null -> Below(Glyph.Pencil, tr("Change", "Изменить")) { chat.field.mention(t.key); go(Route.Chat(r.chat, write = true)) }
         else -> Composer(own.field, listOf(tr("Write a comment", "Написать комментарий")), own::say, sending = own.sending)
     } }) { room -> CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides own) {
-        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(20.dp, room.calculateTopPadding() + 4.dp, 20.dp, room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box { Marks { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(20.dp, room.calculateTopPadding() + 4.dp, 20.dp, room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             fun part(key: String, content: @Composable () -> Unit) = item(" $key") { Column(readable.fillMaxWidth().padding(bottom = 18.dp), Arrangement.spacedBy(14.dp)) { content() } }
             val head = t ?: row
             if (head != null) part("head") { Head(head, name, apart) { go(Route.ProjectTasks(r.chat)) } }
@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
             if (!t.isParked && !(t.status == Stage.New && t.asker != null) && (t.awaits.isNotEmpty() || t.next.isNotEmpty())) part("linked") { LinkedTasks(t) }
             if (t.work?.parts?.isNotEmpty() == true) part("commits") { Commits(t, t.work.parts) }
             comments(rows, here, t, now?.id, answering, t.status == Stage.NeedsYou)
-        }
+        } }; Scrolls(list, room) }
     } }
     if (menu && t != null) TaskMenu(t, r.chat, store, true, { menu = false }, back) { undoing = true }
     // One finished long ago isn't in the lists, so nothing of it comes by itself

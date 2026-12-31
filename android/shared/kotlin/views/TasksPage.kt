@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 
 /** The way back, the title, what else there is to press. */
 @Composable fun PageBar(title: String, back: () -> Unit, right: @Composable () -> Unit = {}) = Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-    IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back)
+    WayBack(back)
     Text(title, Modifier.weight(1f).semantics { heading() }, style = ui(20, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     right()
 } }
@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
     Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
         PageBar(title, back, right)
         over()
-        LazyColumn(Modifier.weight(1f).wide().imePadding(), state, PaddingValues(16.dp, 4.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(10.dp), content = rows)
+        Listed(state) { side -> LazyColumn(Modifier.fillMaxSize().imePadding(), state, PaddingValues(side + 16.dp, 4.dp, side + 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(10.dp), content = rows) }
     }
 
 /** The box over a list one searches in. */

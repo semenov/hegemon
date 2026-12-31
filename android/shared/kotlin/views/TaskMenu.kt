@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -69,8 +68,8 @@ import kotlinx.serialization.json.add
 /** Asks before a task is cancelled, and for the reason, which may be left out. `say` gets null for a no. */
 @Composable fun CancelTask(t: Todo, say: (why: String?) -> Unit) {
     val why = rememberTextFieldState()
-    AlertDialog({ say(null) }, { TextButton({ say(why.text.toString().trim()) }) { Text(tr("Cancel the task", "Отменить задачу"), style = ui(15.5, FontWeight.SemiBold, Theme.red)) } }, containerColor = Theme.raised,
-        dismissButton = { TextButton({ say(null) }) { Text(tr("Keep it", "Не отменять"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
+    Alert({ say(null) }, { TextButton({ say(why.text.toString().trim()) }) { Text(tr("Cancel the task", "Отменить задачу"), style = ui(15.5, FontWeight.SemiBold, Theme.red)) } },
+        no = { TextButton({ say(null) }) { Text(tr("Keep it", "Не отменять"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
         title = { Text(tr("Cancel the task?", "Отменить задачу?"), style = ui(19, FontWeight.SemiBold)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
             Text((if (t.status == Stage.Running) tr("${t.agent} stops, with all it's running. ", "${t.agent} остановится вместе со всем, что запустил. ") else tr("It won't be done. ", "Она не будет выполняться. ")) +
@@ -90,8 +89,8 @@ import kotlinx.serialization.json.add
         "delete" -> return Ask(tr("Delete the task?", "Удалить задачу?"), t.name, tr("Delete", "Удалить"), true) { yes -> close(); if (yes) { store.deleteTask(chat, t.id); gone() } }
         "ways" -> return Ways(t, chat, all, store, close)
     }
-    Panel({ if (asks.isEmpty()) close() }) { leave ->
-        if (!onPage) Marked(t.name, ui(16, FontWeight.SemiBold).airy(1.25f), Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp), max = 2)
+    Menu({ if (asks.isEmpty()) close() }) { leave ->
+        if (!onPage && !DESK) Marked(t.name, ui(16, FontWeight.SemiBold).airy(1.25f), Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp), max = 2)
         if (here && t.canStart) Choice(Glyph.Play, if (!t.readonly && all.any { it.status == Stage.Running && !it.readonly }) tr("Do it next", "Начать следом") else tr("Start now", "Начать сейчас")) { leave { store.startTask(chat, t.id) } }
         if (t.status == Stage.Cancelled) Choice(Glyph.Back, tr("Return to work", "Вернуть в работу")) { leave { store.restoreTask(chat, t.id) } }
         if (here && t.status == Stage.New) {

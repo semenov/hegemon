@@ -9,16 +9,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,12 +136,11 @@ private fun begin(args: Array<String>) {
 
     val icon = resource("icon.png")?.let { BitmapPainter(decodePicture(it, 256, 10_000_000)) }
     application(exitProcessOnExit = false) {
-        val state = rememberWindowState(size = DpSize(880.dp, 860.dp)); val here = remember { Desk(world, computers, hidden).also { desk = it } }
+        val state = remember { placeKept() }; val here = remember { Desk(world, computers, hidden).also { desk = it; Hears.quit = it::quit } }
         LaunchedEffect(Unit) { leave.await(); here.quit() } // a newer one is in place
         LaunchedEffect(here.ends) { if (here.ends) exitApplication() }
-        Window(here::close, state, visible = here.shown, title = "Lunokod", icon = icon, onPreviewKeyEvent = { e -> (e.isCtrlPressed && e.key == Key.Q && e.type == KeyEventType.KeyDown).also { if (it) here.quit() } }) {
+        Window(here::close, state, visible = here.shown, title = "Lunokod", icon = icon, onPreviewKeyEvent = Hears::first, onKeyEvent = Hears::last) {
             LaunchedEffect(Unit) {
-                window.minimumSize = java.awt.Dimension(380, 480)
                 window.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent) = here.focus(true)
                     override fun windowLostFocus(e: java.awt.event.WindowEvent) = here.focus(false)
@@ -158,7 +149,7 @@ private fun begin(args: Array<String>) {
                 Only.called.collect { l -> if (l != HIDDEN) { here.open(); PairLink.of(l)?.let(computers.tying::opened) } }
             }
             DisposableEffect(state.isMinimized || !here.shown) { if (state.isMinimized || !here.shown) computers.pause() else computers.start(); onDispose {} }
-            CompositionLocalProvider(LocalShell provides Shell(world, here)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }
+            CompositionLocalProvider(LocalShell provides Shell(world, here)) { Framed(window, state, here.shown) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } } }
         }
     }
     Only.end()
