@@ -41,6 +41,7 @@ var serverCan = []string{
 	"log",            // Dec 31, the log without names and words, for a report of a problem (sharelog.go)
 	"hearing_models", // the same day, by one of several models, and in a language (hearing_files.go)
 	"requests",       // the same day, a task's branch is sent for review (requests.go)
+	"deleted",        // the same day, deleted chats come back (deleted.go)
 	"screen",         // the same day, no notifications about what a device says it shows (looking.go)
 	"note_answers",   // the same day, a notification is answered without the app (note_answer.go)
 	"glance",         // and how the work goes on the lock screen and in a widget (live.go)

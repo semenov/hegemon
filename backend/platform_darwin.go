@@ -96,12 +96,26 @@ func inCloud() bool { return false }
 // trashPlace is where a deleted project is to be looked for, "" for the Trash everybody knows.
 func trashPlace() string { return "" }
 
-func moveToTrash(path string) error {
-	if out, err := exec.Command("/usr/bin/trash", path).CombinedOutput(); err != nil {
-		return fmt.Errorf("%v %s", err, strings.TrimSpace(string(out)))
+// moveToTrash says where it lies there, "" if the program doesn't tell.
+func moveToTrash(path string) (string, error) {
+	out, err := exec.Command("/usr/bin/trash", "-v", path).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%v %s", err, strings.TrimSpace(string(out)))
 	}
-	return nil
+	return trashedTo(string(out)), nil
 }
+
+// trashedTo reads its line: # Moved "/a/b" to "/Users/x/.Trash/b"
+func trashedTo(out string) string {
+	line := strings.TrimSuffix(strings.TrimSpace(out), `"`)
+	if i := strings.LastIndex(line, `" to "/`); i >= 0 {
+		return line[i+len(`" to "`):]
+	}
+	return ""
+}
+
+// takeFromTrash: the system lets us take a thing whose path we know, though not list the Trash.
+func takeFromTrash(from, to string) error { return os.Rename(from, to) }
 
 // stayAwake holds the Mac from idle sleep until stop, or until we end. A closed lid still puts a laptop to sleep.
 func stayAwake() (stop func(), err error) {

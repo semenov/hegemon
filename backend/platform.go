@@ -24,7 +24,7 @@ import (
 //	usualPath, packagesBin, buildCaches          where programs and their files are
 //	stateHome, logsDir, systemName               the state, the log, the computer's name
 //	lanName, madeNet, inCloud                    the network at hand, for devices that come directly (direct.go)
-//	moveToTrash, trashPlace, stayAwake, toJPEG   small services
+//	moveToTrash, takeFromTrash, trashPlace, stayAwake, toJPEG   small services
 //	awakeOnPower, sleepNow                       no sleep while plugged in (stay_awake.go)
 //	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes

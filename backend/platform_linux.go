@@ -157,21 +157,22 @@ func trashPlace() string {
 	return tildePath(ownTrash())
 }
 
-func moveToTrash(path string) error {
+// moveToTrash says where it lies there.
+func moveToTrash(path string) (string, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !hasDesktop() {
 		if err := os.MkdirAll(ownTrash(), 0o700); err != nil {
-			return err
+			return "", err
 		}
 		// The time says when, and keeps two of one name apart.
 		base := filepath.Join(ownTrash(), filepath.Base(path)+"-"+time.Now().Format("20060102-150405"))
 		to := base
 		for n := 2; ; n++ {
 			if _, err := os.Lstat(to); os.IsNotExist(err) {
-				return moveAcross(path, to)
+				return to, moveAcross(path, to)
 			}
 			to = fmt.Sprintf("%s-%d", base, n)
 		}
@@ -180,7 +181,7 @@ func moveToTrash(path string) error {
 	files, info := filepath.Join(dataHome(), "Trash", "files"), filepath.Join(dataHome(), "Trash", "info")
 	for _, d := range []string{files, info} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
+			return "", err
 		}
 	}
 	name := filepath.Base(path)
@@ -188,7 +189,7 @@ func moveToTrash(path string) error {
 		note := filepath.Join(info, name+".trashinfo")
 		f, err := os.OpenFile(note, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil && !os.IsExist(err) {
-			return err
+			return "", err
 		}
 		if err == nil {
 			_, err = fmt.Fprintf(f, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: path}).EscapedPath(), time.Now().Format("2006-01-02T15:04:05"))
@@ -196,19 +197,38 @@ func moveToTrash(path string) error {
 			to := filepath.Join(files, name)
 			if _, there := os.Lstat(to); err == nil && os.IsNotExist(there) {
 				if err = moveAcross(path, to); err == nil {
-					return nil
+					return to, nil
 				}
 			}
 			if _, there := os.Lstat(to); err != nil {
 				if os.IsNotExist(there) {
 					os.Remove(note)
 				}
-				return err
+				return "", err
 			}
 			os.Remove(note) // something without a note has that name
 		}
 		name = fmt.Sprintf("%s.%d", filepath.Base(path), n)
 	}
+}
+
+// trashNote is the path of freedesktop's note on what lies in its Trash, "" for our own.
+func trashNote(path string) string {
+	files := filepath.Dir(path)
+	if filepath.Base(files) != "files" || filepath.Base(filepath.Dir(files)) != "Trash" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(files), "info", filepath.Base(path)+".trashinfo")
+}
+
+func takeFromTrash(from, to string) error {
+	if err := moveAcross(from, to); err != nil {
+		return err
+	}
+	if note := trashNote(from); note != "" {
+		os.Remove(note)
+	}
+	return nil
 }
 
 // moveAcross renames; to another disk mv copies it all first, and only then removes it here.

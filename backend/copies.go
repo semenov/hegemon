@@ -863,29 +863,31 @@ func moveCopies(from, to string, ns []int) {
 }
 
 // trashCopies: the project goes to the Trash, its copies too, what's unfinished in them committed first.
-func trashCopies(main string) error {
+func trashCopies(main string) (moved []movedAway, err error) {
 	trash := func(dir string) error {
-		if err := moveToTrash(dir); err != nil {
+		to, err := moveToTrash(dir)
+		if err != nil {
 			return fmt.Errorf("couldn't move %s to the Trash: %w", dir, err)
 		}
+		moved = append(moved, movedAway{dir, to})
 		return nil
 	}
 	for _, n := range copiesOf(main) {
 		dir := copyDir(main, n)
 		if err := park(dir); err != nil {
-			return err
+			return moved, err
 		}
 		if err := parkInner(main, dir); err != nil {
-			return err
+			return moved, err
 		}
 		if err := trash(dir); err != nil {
-			return err
+			return moved, err
 		}
 	}
 	if isDir(keptDir(main)) {
-		return trash(keptDir(main))
+		err = trash(keptDir(main))
 	}
-	return nil
+	return moved, err
 }
 
 // moveSession takes a session's transcript along to another folder: Claude Code looks for it by the folder

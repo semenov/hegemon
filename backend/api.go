@@ -135,6 +135,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return pinChat(id, req.Body)
 	case "POST chats :id read":
 		return markRead(id)
+	case "GET deleted":
+		return listDeleted()
+	case "POST deleted :id restore":
+		return restoreDeleted(id)
 	case "GET chats":
 		return 200, wireRows(summaries())
 	case "POST chats":
@@ -1052,17 +1056,21 @@ func dropChat(id string, trash bool) (int, any) {
 	}
 	c.letGo()
 	home := c.savedIn()
+	gone := &deletion{At: time.Now().UnixMilli(), Dir: c.projectDir(), Folder: fileNumber(c.projectDir())}
+	var err error
 	if c.isTopic() {
-		if err := trashTopic(c.projectDir()); err != nil {
-			c.mu.Unlock()
-			return 500, errBody(err.Error())
-		}
+		gone.Moved, err = trashTopic(c.projectDir())
 	} else if trash {
-		if err := removeProject(c.meta.Project, c.projectDir()); err != nil {
-			c.mu.Unlock()
-			return 500, errBody(err.Error())
+		if p, ok := placeOf(c.meta.Project); ok && isConnected(c.meta.Project) {
+			gone.Place = &p
 		}
-		dropFolderState(c.folderKey())
+		if gone.Moved, err = removeProject(c.meta.Project, c.projectDir()); err == nil {
+			gone.Tasks = dropFolderState(c.folderKey())
+		}
+	}
+	if err != nil {
+		c.mu.Unlock()
+		return 500, errBody(err.Error())
 	}
 	for _, j := range c.auto().Jobs {
 		if i := c.todoAt(j.Task); i >= 0 {
@@ -1078,7 +1086,8 @@ func dropChat(id string, trash bool) (int, any) {
 	}
 	c.endWait() // if it's ever brought back
 	c.deleted = true
-	err := c.writeLocked() // the only one is in chats/
+	c.meta.Deleted = gone
+	err = c.writeLocked() // the only one is in chats/
 	if err == nil && len(c.pages) > 0 {
 		if err = os.Rename(filepath.Join(home, id), filepath.Join(deletedDir(), id)); err == nil {
 			for _, p := range c.pages {
@@ -1087,7 +1096,7 @@ func dropChat(id string, trash bool) (int, any) {
 		}
 	}
 	if err != nil {
-		c.deleted = false
+		c.deleted, c.meta.Deleted = false, nil
 		c.mu.Unlock()
 		return 500, errBody("The chat can't be moved to the deleted ones: " + diskTrouble(err))
 	}
@@ -1096,6 +1105,7 @@ func dropChat(id string, trash bool) (int, any) {
 	chatsMu.Lock()
 	delete(chats, id)
 	delete(topics, id)
+	goneChats[id] = c
 	chatsMu.Unlock()
 	listChanged()
 	return 200, map[string]bool{"ok": true}

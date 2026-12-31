@@ -72,7 +72,7 @@ The card about the local network stands over the list of every scratch server: `
   `DictationCut` (a call in the middle of a dictation) wants the same script and long.wav; `testGivesUp` takes over two minutes.
   All the other tests that dictate go through the device's model too, the Mac's copy in `~/.hegemon/speech-model`.
 A question about notifications left on a simulator's screen stays there for the next runs, and the app never becomes active: restart the simulator.
-Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.
+Debug arguments: `-demoScreen devices|deleted|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.
 The Mac app on the same Mac ties itself to the *real* server: try it in a copy with another bundle id. `CFFIXED_USER_HOME` moves its files but not its settings, they land in the real
 `~/Library/Preferences` under that id: `defaults delete <id>` afterwards.
 

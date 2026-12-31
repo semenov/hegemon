@@ -53,8 +53,8 @@ struct HegemonApp: App {
                 else if UsageCardDemo.page > 0 { UsageCardDemo() } // -demoUsageCard 1...4
                 else if AnswerDemo.kind != nil { AnswerDemo() } // -demoAnswer mixed
                 else if UserDefaults.standard.bool(forKey: "demoQuestion") { QuestionGallery() } // -demoQuestion YES
-                else if let p = UserDefaults.standard.string(forKey: "demoScreen") { // -demoScreen devices|add|account|stats: in place of the list (a sheet isn't in -shot's picture)
-                    Group { if p == "devices" { DevicesSheet() } else if p == "usage" { NavigationStack { UsageScreen() } } else if p == "stats" { NavigationStack { DoneHistory(tab: .stats) } } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
+                else if let p = UserDefaults.standard.string(forKey: "demoScreen") { // -demoScreen devices|deleted|add|account|stats: in place of the list (a sheet isn't in -shot's picture)
+                    Group { if p == "devices" { DevicesSheet() } else if p == "deleted" { DeletedChatsSheet() } else if p == "usage" { NavigationStack { UsageScreen() } } else if p == "stats" { NavigationStack { DoneHistory(tab: .stats) } } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
                         .background(Theme.surface).preferredColorScheme(.dark).onAppear { store.start() }
                 }
                 else { RootView() }

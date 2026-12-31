@@ -16,6 +16,8 @@ struct SettingsSheet: View {
     @State private var adding = false
     @State private var tied: DeviceList?
     @State private var report = false
+    @State private var deleted = false
+    @State private var gone = 0
 
     var body: some View {
         ScrollView {
@@ -232,6 +234,11 @@ struct SettingsSheet: View {
             divider
             opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не введена") } ?? "", id: "account") { account = true }
                 .panel(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
+            if gone > 0 {
+                divider
+                opens(tr("Deleted chats", "Удалённые чаты"), "\(gone)", id: "deleted") { deleted = true }
+                    .panel(isPresented: $deleted, onDismiss: look) { DeletedChatsSheet().environment(store) }
+            }
             divider
             Button { confirmForget = true } label: {
                 Text(trc("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
@@ -265,7 +272,10 @@ struct SettingsSheet: View {
         }
     }
 
-    private func look() { Task { if let l = try? await store.deviceList() { tied = l } } }
+    private func look() {
+        Task { if let l = try? await store.deviceList() { tied = l } }
+        if store.server?.can("deleted") == true { Task { if let d = try? await store.deletedChats() { gone = d.count } } }
+    }
 
     private func says(_ title: String, _ value: String, id: String) -> some View {
         HStack(spacing: 12) {

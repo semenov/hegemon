@@ -588,13 +588,13 @@ func forgetPlace(name string) error {
 	}
 	if look(p.Path, 5*time.Second).State != lookThere {
 		for _, n := range copyNumbers(p.Path) {
-			if err := moveToTrash(copyDir(p.Path, n)); err != nil {
+			if _, err := moveToTrash(copyDir(p.Path, n)); err != nil {
 				return err
 			}
 		}
 	} else {
 		copies := copiesOf(p.Path)
-		if err := trashCopies(p.Path); err != nil {
+		if _, err := trashCopies(p.Path); err != nil {
 			return err
 		}
 		for _, n := range copies { // or git would go on listing them in the user's repository

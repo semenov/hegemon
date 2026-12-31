@@ -62,17 +62,19 @@ func trashable(dir string) error {
 	return fmt.Errorf("%s isn't a project's own folder", tildePath(dir))
 }
 
-func trashFolder(dir string) error {
+// trashFolder says what went where (deleted.go).
+func trashFolder(dir string) ([]movedAway, error) {
 	if err := trashable(dir); err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil // gone already: only the chat is left to delete
+		return nil, nil // gone already: only the chat is left to delete
 	}
-	if err := moveToTrash(dir); err != nil {
-		return fmt.Errorf("couldn't move %s to the Trash: %w", tildePath(dir), err)
+	to, err := moveToTrash(dir)
+	if err != nil {
+		return nil, fmt.Errorf("couldn't move %s to the Trash: %w", tildePath(dir), err)
 	}
-	return nil
+	return []movedAway{{dir, to}}, nil
 }
 
 // folderInfo is what the delete confirmation shows: what goes to the Trash, and what would be

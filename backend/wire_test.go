@@ -21,7 +21,7 @@ var ownFields = map[reflect.Type]string{
 		permits need checked holds was undos no_copy drafts`,
 	reflect.TypeOf(ChatMeta{}): `idea effort_said started titled turn_costs resumed_costs session next_compact after_compact handoff left joined
 		prompt_rev moved_from was moving_to told heard thread_rev thread_told thread_heard tasks_told news telling telling_id unsorted later later_n by_itself
-		question_n dropped permits authors cut becomes twin copy pages`,
+		question_n dropped permits authors cut becomes twin copy pages deleted`,
 	reflect.TypeOf(Auto{}): "paused fails two now",
 }
 

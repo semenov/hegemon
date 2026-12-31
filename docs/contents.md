@@ -38,7 +38,7 @@
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/lock-screen.md`: answers right from a notification, the work on the lock screen and in the Dynamic Island, the widget: what goes where sealed, how often, how an answer isn't lost or sent twice.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
-- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
+- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, deleted chats and bringing them back, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/mine.md`: the user's own, not in git: the ids of their phone and iPad, the install commands filled in, the servers, where each key lies. Read it before installing, deploying or touching a key. How it's kept: `docs/instructions.md`.
 - `docs/credentials.md`: signing, app ids, which keys there are.

@@ -120,14 +120,16 @@ func moveFolderState(from, to string) {
 	}
 }
 
-func dropFolderState(key string) {
-	moveTasks(key, "") // kept apart: a new folder of that name doesn't get them
+// dropFolderState says what the tasks are kept under now.
+func dropFolderState(key string) string {
+	tasks := moveTasks(key, "") // kept apart: a new folder of that name doesn't get them
 	foldersMu.Lock()
 	defer foldersMu.Unlock()
 	if _, ok := readFolders()[key]; ok {
 		delete(folders, key)
 		writeFolders()
 	}
+	return tasks
 }
 
 // migrateFolderState: chats archived before folders.json had it in their meta only.
@@ -297,18 +299,20 @@ func renameProject(name string, body json.RawMessage) (int, any) {
 }
 
 // removeProject: a project of the projects' folder goes to the Trash with its copies, a connected one is only forgotten.
-func removeProject(name, dir string) error {
+func removeProject(name, dir string) ([]movedAway, error) {
 	if isConnected(name) {
-		return forgetPlace(name)
+		return nil, forgetPlace(name)
 	}
-	if err := trashCopies(dir); err != nil {
-		return err
+	copies, err := trashCopies(dir)
+	if err != nil {
+		return nil, err
 	}
-	if err := trashFolder(dir); err != nil {
-		return err
+	itself, err := trashFolder(dir)
+	if err != nil {
+		return nil, err
 	}
 	log.Printf("project %s moved to the Trash", dir)
-	return changeIfPlaced(name)
+	return append(copies, itself...), changeIfPlaced(name)
 }
 
 // deleteProject removes a project; with a chat, the chat goes too.
@@ -322,7 +326,7 @@ func deleteProject(name string) (int, any) {
 	if err != nil {
 		return 200, map[string]bool{"ok": true} // gone already
 	}
-	if err := removeProject(name, dir); err != nil {
+	if _, err := removeProject(name, dir); err != nil {
 		return 500, errBody(err.Error())
 	}
 	dropFolderState(folderKey(false, name))

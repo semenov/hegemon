@@ -117,7 +117,7 @@
   the Mac about the folder (`GET /api/chats/:id/folder`: path, size, uncommitted changes, commits
   on no remote) and says so in the confirmation; then `DELETE /api/chats/:id?trash=1` moves the
   folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
-  deleting for good) and the history to `chats/deleted/`; pictures, files and Claude's
+  deleting for good) and the history to `chats/deleted/` (back from there: `docs/storage.md`, Deleted chats); pictures, files and Claude's
   transcript stay. Only a folder right under ~/Dev can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
   `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user

@@ -224,6 +224,8 @@ type ChatMeta struct {
 	Copy int `json:"copy,omitempty"`
 	// How many pages its old part is in (pages.go).
 	Pages int `json:"pages,omitempty"`
+	// Of a deleted one: when, and where all that was its went (deleted.go).
+	Deleted *deletion `json:"deleted,omitempty"`
 }
 
 // session is the Claude session this chat talks to.

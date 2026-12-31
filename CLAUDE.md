@@ -46,7 +46,7 @@ What each holds in full: `docs/contents.md`.
 - `versions.md`: versions of the apps, the server and the relay together
 - `devices.md`: tying devices, what the relay keeps, the direct way
 - `traffic.md`: how much goes through the relay
-- `storage.md`: how chats, tasks and keys are saved, backups, the log
+- `storage.md`: how chats, tasks and keys are saved, deleted chats and back, backups, the log
 - `restart.md`: how the server goes over to a new version
 - `control.md`: the server run from the Mac app, "Report a problem"
 - `secrets-push.md`: secrets, push notifications; `lock-screen.md`: answers from a notification, Dynamic Island, widget

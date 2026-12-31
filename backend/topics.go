@@ -583,9 +583,9 @@ func finishBecoming() {
 }
 
 // trashTopic: its folder goes to the Trash; an empty one, as most are, just goes.
-func trashTopic(dir string) error {
+func trashTopic(dir string) ([]movedAway, error) {
 	if left, err := os.ReadDir(dir); err == nil && len(left) == 0 {
-		return os.Remove(dir)
+		return nil, os.Remove(dir)
 	}
 	return trashFolder(dir)
 }

@@ -30,7 +30,7 @@ func TestTrash(t *testing.T) {
 		t.Helper()
 		os.MkdirAll(dir, 0o755)
 		os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o644)
-		if err := trashFolder(dir); err != nil || isDir(dir) {
+		if _, err := trashFolder(dir); err != nil || isDir(dir) {
 			t.Fatal(err)
 		}
 	}

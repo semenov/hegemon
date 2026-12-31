@@ -1,4 +1,12 @@
 {
+ "Restored from the deleted chats": "Возвращено из удалённых",
+ "The folder couldn't be taken out of the Trash. Put it back by hand, then restore the chat: *": "Не удалось достать папку из Корзины. Верните её на место вручную, потом восстановите чат: *",
+ "there's a folder * already": "папка * уже есть",
+ "Its folder is no longer in the Trash: it has a new, empty one": "Папки проекта в Корзине уже нет: у него новая, пустая",
+ "There's another project * by now: this one is called *": "Проект * уже есть, поэтому этот теперь называется *",
+ "Its tasks are paused: they go on when you let them": "Его задачи на паузе: продолжатся, когда вы их запустите",
+ "The project * has a new chat, so this one is a topic; its tasks are in the project's chat": "У проекта * уже новый чат, поэтому этот стал темой, а его задачи перешли в чат проекта",
+ "The chat can't be moved out of the deleted ones: *": "Не удалось вернуть чат из удалённых: *",
  "A task's review": "Проверка задачи",
  "What was put off": "Отложенное",
  "This repository has no address: there's nowhere to send the branch": "У этого репозитория нет адреса: ветку некуда отправить",

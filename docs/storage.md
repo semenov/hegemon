@@ -110,6 +110,22 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
 - `hegemon.log` past 10 MB is put aside as `hegemon.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
   to the new one. Only when they do go to that file: a scratch server's output isn't touched. Looking for something older than today, `grep` in both.
 
+## Deleted chats, and back (`backend/deleted.go`, hgm-d2r8zr, Dec 31)
+
+Deleting moves the chat to `chats/deleted/` (its pages too), its folder to the Trash, its tasks and schedules to `trash/<project>@<time>` in the store. Nothing there is ever erased by us. Since Dec 31 the chat's file says where all of it went (`meta.deleted`),
+and **Settings › Deleted chats** (the row is there only when there's something) lists them, the latest first, and brings one back: `GET /api/deleted`, `POST /api/deleted/:id/restore`.
+
+- **The folder** comes out of the Trash by the path `/usr/bin/trash -v` told: macOS lets us rename a thing there whose path we know, though not list `~/.Trash`, nor delete in it (a test moves it out first). Put back by hand, it's known by its number on the disk, under another name too.
+  No longer there (or deleted before Dec 31, when nothing was noted): a new, empty one with git, and the chat says so. The Trash refusing it: nothing is changed, and the error says to put it back by hand.
+- **A new project of that name is never touched**: what comes back is `<name>-2`, with its own tasks; its agent is told of the move, its session goes along.
+- **The very same folder has a new chat** (put back by hand, or connected again): one chat per project, so the old one becomes a topic, and its tasks go to the new chat's list, the open ones waiting for Start.
+- Nothing begins by itself: with open tasks the queue comes back paused, a schedule's missed times aren't made up for, what the deletion cut off isn't gone on with, old reports don't wake the agent. Only what it had promised for a time or after a task still comes (`ledger.go`).
+- The project's copies come back only to the same folder; else they're made anew, their branches are in the project's git.
+- The deleted `*Chat` still saves its agent's last words in `chats/deleted/`: `letGone` ends that before another one is made of the file, or two would write it.
+- Not in the list: chats where nothing was ever said. A project without a chat isn't there either: its folder is in the Trash.
+
+`TestRestore*`.
+
 ## Pages: the old part of a chat (`backend/pages.go`, hgm-cphcum, Dec 25)
 
 The user saw that three weeks had made all of this, asked for measurements and a plan first, and said yes to the plan: only the end of each chat in memory, the rest packed on the disk, a full copy before the move. Nothing of the history is ever deleted.

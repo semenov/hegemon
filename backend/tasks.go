@@ -439,8 +439,8 @@ func dropTask(id string) {
 }
 
 // moveTasks follows a project's folder: renamed, or put in the Trash
-// (to: "" keeps them apart, under "trash/").
-func moveTasks(from, to string) {
+// (to: "" keeps them apart, under "trash/"); it says what they go by now.
+func moveTasks(from, to string) string {
 	if to == "" {
 		to = "trash/" + from + "@" + time.Now().Format("20060102-150405")
 	}
@@ -461,6 +461,7 @@ func moveTasks(from, to string) {
 	for _, w := range writes {
 		w.do()
 	}
+	return to
 }
 
 // storedTasks is every task in the store, the latest first (GET /api/tasks; the history).

@@ -52,7 +52,7 @@ extension AppStore {
 }
 
 /// The panels' frame, as the settings' own.
-private struct Panel<Content: View>: View {
+struct Panel<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
 

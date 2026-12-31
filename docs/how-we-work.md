@@ -128,5 +128,4 @@ Voice and dictation: `docs/dictation.md`.
 The protocol, versions of several apps, what to do before Android: `docs/protocol-review.md` (taken up Dec 31); Android itself: `docs/android.md`.
 
 Importing hangar/terminal sessions. Offered and not
-taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
-from `chats/deleted/`.
+taken up yet: confirming before deleting a chat.
