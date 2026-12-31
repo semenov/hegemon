@@ -8,7 +8,7 @@ import (
 )
 
 // The computer as a server: with the settings' switch on it doesn't fall asleep by itself while it's plugged in, so that a phone always
-// reaches it. Apart from keepAwake (auto.go), which holds it for the time of work, on battery too. docs/projects-list.md, Settings.
+// reaches it. Apart from keepAwake (auto.go), which holds it for the time of work, on battery too. docs/settings.md, Settings.
 
 var (
 	powerMu   sync.Mutex

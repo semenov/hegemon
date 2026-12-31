@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The settings: only what differs between people and can't be found out; the rest has one way of working, in the code (the user, Dec
-/// 25; docs/projects-list.md, Settings). The model and the notifications are kept on the computer (settings.go), the same for every
+/// 25; docs/settings.md, Settings). The model and the notifications are kept on the computer (settings.go), the same for every
 /// device; the interface's language is this device's own (Language.swift). Opened by the gear over the list.
 struct SettingsSheet: View {
     @Environment(AppStore.self) private var store

@@ -105,7 +105,7 @@ What was learned of our server on the way:
 
 ## How much memory there is
 
-For what's heavy (`docs/projects-list.md`, Room on the computer; `memoryAt` in `platform_linux.go`): `MemAvailable`, or less where this process may only have so much, in a container or by its service's limit. Every cgroup above it is looked at, version 2 (`memory.max`, `memory.current`) and 1 (`memory.limit_in_bytes`), files kept in memory counted as free. "The system complains": over 10% of the last ten seconds everything stood waiting for memory (`/proc/pressure/memory`, `full`). `TestMemoryAt`.
+For what's heavy (`docs/computer-room.md`, Room on the computer; `memoryAt` in `platform_linux.go`): `MemAvailable`, or less where this process may only have so much, in a container or by its service's limit. Every cgroup above it is looked at, version 2 (`memory.max`, `memory.current`) and 1 (`memory.limit_in_bytes`), files kept in memory counted as free. "The system complains": over 10% of the last ten seconds everything stood waiting for memory (`/proc/pressure/memory`, `full`). `TestMemoryAt`.
 
 ## Trying it
 

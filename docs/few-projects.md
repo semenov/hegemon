@@ -5,7 +5,7 @@ Theirs (four agents, many projects) has to stay as it is unless they pick otherw
 
 ## What the app did already
 
-- The limits: a ring for each agent that's ready; fewer than four have more said beside them (since Dec 31, `docs/projects-list.md`, With one, two or three agents). The model panel has no tabs with one agent, and none of an absent one (`offered`): seen with Claude alone and with Claude and Codex.
+- The limits: a ring for each agent that's ready; fewer than four have more said beside them (since Dec 31, `docs/settings.md`, With one, two or three agents). The model panel has no tabs with one agent, and none of an absent one (`offered`): seen with Claude alone and with Claude and Codex.
 
 ## What was wrong (looked at with `tools/person.sh`)
 

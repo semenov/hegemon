@@ -11,11 +11,11 @@ should be predefined, we'll change them for everybody at once, so that one can't
 - One working folder, `~/Dev`; what's in it are the projects. A project has one chat, which is its manager; the work goes by tasks.
 - **A project lies right in the working folder and has git in its own folder: then its tasks go in parallel**, each that changes files in a copy of the project (a git worktree), always, also with one at a time; the user picks how many, 1 to 12. No git
   there, for whatever reason (repositories deeper in it don't count): one after another, in the folder itself. A restriction on purpose (the user, Dec 25: "the project has to lie on the top level and have git, to be able to work in parallel. That's
-  the restriction we have"): the app sees which it is by itself, and no ways around it are built for other layouts. New projects get git at once; old ones without it stay as they are (`docs/projects-list.md`, In copies).
+  the restriction we have"): the app sees which it is by itself, and no ways around it are built for other layouts. New projects get git at once; old ones without it stay as they are (`docs/task-copies.md`, In copies).
 - Beside the projects there are only **topics** (the user, Dec 26): light chats to ask or talk something over, with a folder nobody has to know of, no git, no tasks, no settings. What needs more becomes a project; a topic never grows into a small one (`docs/topics.md`).
 - Circumstances (no agent, a sign-in that ran out, one project only) the app finds out itself, and shows them only to those who have them.
 - **No setting for taste, no question "what if it's otherwise for somebody", no step at the first launch that one can begin without.** Choose the behavior, put it in the code; it changes for all at once.
-  What the settings have, and what's fixed with which value: `docs/projects-list.md`, Settings.
+  What the settings have, and what's fixed with which value: `docs/settings.md`, Settings.
 
 ## How we work
 
@@ -65,7 +65,7 @@ beside others. Then what's above and below holds with these differences:
 - Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
 - After `hegemon task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.
   "server: not yet" is no failure: it goes there by itself, and the report says so. Cut off by a restart: run it again, what was under way has gone on.
-  Don't install by hand beside it. The report says "installed" only of what its last lines say is in place; what isn't, with why (`docs/projects-list.md`, Merging). If only the Mac app fails to build: a task for that, and report yours.
+  Don't install by hand beside it. The report says "installed" only of what its last lines say is in place; what isn't, with why (`docs/task-copies.md`, Merging). If only the Mac app fails to build: a task for that, and report yours.
 - The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`), after landing, held: `hegemon use hegemon-relay -- ...`: the user's uncommitted `homebase.toml` is there.
 
 ## Build and deploy
@@ -120,6 +120,13 @@ A few that are easy to break without knowing:
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 
 New notes go to the topic's file, not here; here only what every session needs.
+
+## The notes
+
+Since Dec 31 (hgm-v8gsb9): CLAUDE.md took 5% of what Hegemon's own tasks spend, the notes 11%. So CLAUDE.md has a line per note, and the big
+ones are split by topic: lines of 300 characters at most (a search returns whole lines), files of 30 KB at most.
+`tools/notes-check.py`, part of `tools/test.sh`, says when CLAUDE.md is over 12 KB, a file is named that isn't there, or a note has no line
+in CLAUDE.md and `docs/contents.md`; with `-v` which notes are over 30 KB.
 
 ## Ideas not done yet
 

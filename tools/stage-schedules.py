@@ -1,4 +1,4 @@
-"""A scratch server's state: tasks by the clock (docs/projects-list.md, By the clock), in a project and in the general chat.
+"""A scratch server's state: tasks by the clock (docs/task-queue.md, By the clock), in a project and in the general chat.
 python3 tools/stage-schedules.py $S; start it with $S/bin first in PATH. Then the app with -demoSchedule list | sch-aaaaa | edit:sch-aaaaa."""
 import json,time,sys,os
 S=sys.argv[1]; St=S+'/state/'; now=int(time.time()*1000); m=60000

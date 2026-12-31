@@ -1,4 +1,4 @@
-"""A scratch server, stopped: tasks that continue others, in every way (docs/projects-list.md, What it continues).
+"""A scratch server, stopped: tasks that continue others, in every way (docs/task-queue.md, What it continues).
 python3 tools/stage-continues.py $S [en]; start it with $S/bin first in PATH and TOWER_AGENTS=staged. Then HegemonUITests/Continues."""
 import json,time,sys,os
 S=sys.argv[1]; St=S+'/state/'; en=len(sys.argv)>2; now=int(time.time()*1000); m=60000

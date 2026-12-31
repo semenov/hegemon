@@ -48,7 +48,7 @@ Mended, each a place where one stopped or lost something without a word:
 
 - **`hegemon pair`, `claude auth login`: "command not found".** `~/.local/bin` isn't in a new Mac's PATH at all, on Linux only after the next login. So texts give `~/.local/bin/hegemon ...`, the server's own words what works in that terminal (`calledHere`), and an agent's command comes with its path from the computer (`program` in `agents`).
   Turned down: adding a line to the shell's settings; it would help only in the next window, and it's the person's file.
-- **New projects were without git** where git knew no name for commits: `docs/projects-list.md`, In copies.
+- **New projects were without git** where git knew no name for commits: `docs/task-copies.md`, In copies.
 - **A sign-in made in a terminal** was seen only with that sheet open, else within 6 hours. Now in 15 s.
 - **The question about notifications** stood over "Which subscription do you have?". It comes with the first message (`Push.enable(may:)`, `somethingSaid`).
 - **git on a Mac** was a command to copy out by hand, broken in the middle; a button now.

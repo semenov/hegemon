@@ -1,7 +1,7 @@
 import Foundation
 
 // A new task from the screen of all tasks: a message to the project's agent, who makes the task of it, as in the project's chat
-// (docs/projects-list.md, A new task there; backend/new_task.go).
+// (docs/task-screens.md, A new task there; backend/new_task.go).
 
 /// One that was sent, until its task is there: the agent needs some seconds to write it.
 struct AskedTask: Identifiable, Equatable {

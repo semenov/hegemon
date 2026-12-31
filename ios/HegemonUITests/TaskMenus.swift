@@ -1,6 +1,6 @@
 import XCTest
 
-/// Every task's ••• menu fits the screen: each item is in it whole, in one line, nothing to scroll to (docs/projects-list.md, The page's menu).
+/// Every task's ••• menu fits the screen: each item is in it whole, in one line, nothing to scroll to (docs/task-screens.md, The page's menu).
 /// `tools/stage-menus.py`, on a small iPhone too; TOWER_MENUS=1, TOWER_SHOTS=<dir>, TOWER_RU=1.
 final class TaskMenus: XCTestCase {
     func testLook() throws {

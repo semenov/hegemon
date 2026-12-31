@@ -1,7 +1,7 @@
 # Tasks: the plan (agreed with the user, Dec 23)
 
 The aim, in the user's words: as much work as possible done by itself from the list, then they come and check.
-How tasks work now: `docs/projects-list.md`, Tasks and Auto mode. Strike out here what's done, and describe it there.
+How tasks work now: `docs/task-queue.md`, Tasks and Auto mode. Strike out here what's done, and describe it there.
 
 - A task is a conversation of its own (its Claude session) with a status: New, In progress, Needs you, Done. Claude
   sets it and logs its main steps in the task.
@@ -36,30 +36,30 @@ a new one starts at ~20-30k and rereads the files it needs; steps are a few hund
 on the same code is what "Continues the previous one" is for.
 
 1. ~~Tasks belong to a project, not a chat: a store of their own on the Mac, full history, an id each.~~ Built Dec 23
-   (`backend/tasks.go`; `docs/projects-list.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
-2. ~~A task's page as an issue~~ (built Dec 23; `docs/projects-list.md`, The task's page): status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
+   (`backend/tasks.go`; `docs/task-store.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
+2. ~~A task's page as an issue~~ (built Dec 23; `docs/task-screens.md`, The task's page): status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
    the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
 3. ~~The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.~~ Built Dec 23, night.
 4. ~~Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
-   one before stays in its session.~~ Built Dec 23, night (`docs/projects-list.md`, Rooms).
+   one before stays in its session.~~ Built Dec 23, night (`docs/task-store.md`, Rooms).
 Step 4 of the earlier plan (messages become tasks, auto by default) was built with these: the user wanted all at once.
 
-~~Left for later: adding a task from the all-tasks screen with a choice of project.~~ Built Dec 31 (`docs/projects-list.md`, A new task there).
+~~Left for later: adding a task from the all-tasks screen with a choice of project.~~ Built Dec 31 (`docs/task-screens.md`, A new task there).
 
 ## Several tasks at once (agreed Dec 24)
 
 The user: "let's think how to do it so that several tasks can work on a project in parallel". They chose steps 1 and 2 together, as two tasks.
 
 1. ~~Tasks that change nothing in the files (research, finding a cause) go at once, beside the one being done.~~ Built Dec 24
-   (`backend/lanes.go`; `docs/projects-list.md`, Several at once).
+   (`backend/lanes.go`; `docs/task-queue.md`, Several at once).
 2. ~~Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
    one at a time; turned on per project, off by default, tried on Hegemon first.~~ Built Dec 24 (`backend/copies.go`;
-   `docs/projects-list.md`, In copies).
+   `docs/task-copies.md`, In copies).
 3. ~~A number per project, 1 to 3, also set through the project's chat with the project's rules; projects of several repositories.~~ Built Dec 24 (the user: "it depends on the
    project what can be done in parallel there, what's shared"; "I don't think there'll be trouble if something gets merged"). Each copy of Hegemon takes about 1.3 GB, its simulator more.
-4. ~~All tasks in copies, also one at a time.~~ Built Dec 25 (`docs/projects-list.md`, In copies). Projects without git in their own folder go one at a time, for good: the user's restriction, Dec 25. Several repositories in one folder were taken out again with it.
+4. ~~All tasks in copies, also one at a time.~~ Built Dec 25 (`docs/task-copies.md`, In copies). Projects without git in their own folder go one at a time, for good: the user's restriction, Dec 25. Several repositories in one folder were taken out again with it.
 
-Small tasks about one place are done in one session (built Dec 24, `backend/together.go`; `docs/projects-list.md`, Several small tasks in one session).
+Small tasks about one place are done in one session (built Dec 24, `backend/together.go`; `docs/task-queue.md`, Several small tasks in one session).
 
 Turned down: several tasks in one folder without copies. They break each other's builds and commit each other's work.
 
@@ -76,9 +76,9 @@ a list of runs, not one session. Projects are mostly one git repository, but a f
 
 ## Commands of hours (agreed Dec 25)
 
-~~A task hands a long command to Hegemon, leaves the queue and goes on by itself when it ends.~~ Built Dec 25 (`docs/projects-list.md`, Long commands). Of the ways offered the user picked this one, not tied to the session.
+~~A task hands a long command to Hegemon, leaves the queue and goes on by itself when it ends.~~ Built Dec 25 (`docs/task-queue.md`, Long commands). Of the ways offered the user picked this one, not tied to the session.
 
 ## Projects that work for one another (agreed Dec 25)
 
 ~~A matter that takes several projects is finished by itself: moved work reports back, a task asks another project's chat, asks for a task there and waits for it.~~ Built Dec 25
-(`docs/projects-list.md`, Work for one another).
+(`docs/other-projects.md`, Work for one another).

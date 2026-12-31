@@ -21,7 +21,7 @@ import (
 // disk had filled up twice in a day with mimic's: 42 GB in six copies). dropOldCopies takes a whole copy only after a week.
 //
 // Only what its tool surely makes anew, by the tool's own names: agents keep logs, measurements and a virtual machine's scripts in
-// target/ too, and those stay. docs/projects-list.md, In copies.
+// target/ too, and those stay. docs/task-copies.md, In copies.
 
 const (
 	buildIdle  = 3 * time.Hour

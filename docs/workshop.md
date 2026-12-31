@@ -42,7 +42,7 @@ for (`aroundHint`): a repository that has an address and in whose last 200 commi
 
 ## Tasks
 
-- A task's copy is a worktree of the project and, in the same places inside it, a worktree of each repository, all on the task's branch (`openInner`). What git doesn't have is brought into each as into the copy (`docs/projects-list.md`, In copies).
+- A task's copy is a worktree of the project and, in the same places inside it, a worktree of each repository, all on the task's branch (`openInner`). What git doesn't have is brought into each as into the copy (`docs/task-copies.md`, In copies).
 - What a branch began from is kept in the repository's own config (`branch.<task>.hegemonBase`), whatever the user switches to there meanwhile.
 - **The end**: the project's own files are merged by themselves, as ever. What was done in a repository **stays on the task's branch there: not merged, not sent** (until the person sends it: A request for the branch). `hegemon task done` isn't taken until the report names each changed repository and its branch
   (`unnamed`); the task's page shows them too, as not merged. Branches with nothing on them are removed.

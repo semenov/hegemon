@@ -13,7 +13,7 @@
   compact) tells Claude of them. It stops leaks by accident, not a Claude set on reading the file.
   Talked over and not built: a card when Claude needs one, a list in the project's panel, asking before each use, a
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
-  With an answer to a task too (`docs/projects-list.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
+  With an answer to a task too (`docs/task-screens.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
 
 - Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.
 - Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple

@@ -30,7 +30,15 @@ What each holds in full: `docs/contents.md`.
 - `chat-ui.md`: the chat's screen: composer, keyboard, replies, answers, scrolling, search in it
 - `mac-ipad.md`: the Mac app and the iPad
 - `inbox.md`: questions, permissions and notices from all projects
-- `projects-list.md`: projects, the list, the manager, HQ, tasks, copies and merging, the queue, settings
+- `projects-list.md`: projects, names, the list, archive
+- `project-chat.md`: the chat as the project's manager, news of tasks
+- `other-projects.md`: work between projects, HQ, `hegemon send`
+- `task-queue.md`: the queue, several at once, long commands, by the clock
+- `task-copies.md`: tasks in copies, merging
+- `computer-room.md`: `hegemon use`, `hegemon heavy`, the line, room on the computer
+- `task-store.md`: a task's states, text, cancelling, undoing, storage
+- `task-screens.md`, `task-history.md`: tasks on the screen; the feed, done tasks, statistics
+- `settings.md`: the settings, the agents' panel
 - `files.md`: a project's files, git's colors, what a task changed
 - `share.md`: Hegemon in other apps' "Share"
 - `site.md`: a project's site or page opened on the phone

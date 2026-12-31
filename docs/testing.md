@@ -293,7 +293,7 @@ For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; W
 hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run, some 25 minutes: end the stage's `hegemon runner` too.
 `MadeLook` (what a task made outside the project): `python3 tools/stage-made.py $S`, `projects_dir` `$S/projects`; `TOWER_MADE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 
-`ThingLineLook` (the line for a shared thing, `docs/projects-list.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+`ThingLineLook` (the line for a shared thing, `docs/computer-room.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testRoom` there (what waits for memory, and a new task an overloaded computer holds): `stage-long.py $S room`, the server also with `TOWER_MACHINE=$S/machine.json`, then `stage-line.py $S room`; `TOWER_ROOM=1`.
 
 **In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 3G -- xcodebuild -jobs 6 …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
@@ -375,7 +375,7 @@ hgm-mezupq, Dec 31: six tasks at once kept the 14 cores full, and builds stood i
 - **`tools/test.sh`** remembers what has passed (`~/Library/Caches/hegemon-tests-passed`, a week), by the contents of all the project but the apps' own files, for all copies: after a rebase that brought only the app nothing runs. `--again` runs it all the same. A test that reads another file of `ios/`, `android/` or `docs/` has to have it in `state()` there (`TestPassedKey`).
   Of 65 runs of a day in the sessions' records 42 had failures (how many by the load isn't known; of two measured here, one had only that). Now up to five that fail are tried three times more by themselves, and only all three passes count; it names them, and such a run isn't remembered. Never after a data race, a crash or a hang.
 - **The Mac app** is built once an hour at most (`tools/deliver.py`), the last one goes there by itself; the server likewise, once in half an hour (`docs/restart.md`). A change of the app's tests alone builds nothing for the devices any more; one of `backend/russian.json` does, the app has it inside.
-- What starts at once does the most harm: `hegemon heavy` lets them go one after another (`docs/projects-list.md`, Room on the computer).
+- What starts at once does the most harm: `hegemon heavy` lets them go one after another (`docs/computer-room.md`, Room on the computer).
 - The gate itself (`backend/load.go`) goes by how busy the processors really are, not by the load average alone (`trueLoad`): 100% busy it was.
 
 ## What heavy commands take

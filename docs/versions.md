@@ -92,9 +92,9 @@ with today's server and relay; the server from before behind today's relay. For 
 
 API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and signs in to them (`docs/agent-setup.md`). The app hides those buttons with an older one and doesn't ask to update, so `AppVersion.server` is still 3.
 
-API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/projects-list.md`). With an older one the box answers at once, as it did; nobody is asked to update.
+API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/task-screens.md`). With an older one the box answers at once, as it did; nobody is asked to update.
 
-API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restoretodo`, `docs/projects-list.md`). With an older one the app has no Cancel; an older app shows a cancelled task as done, and what's written to it is refused with why. Nobody is asked to update.
+API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restoretodo`, `docs/task-store.md`). With an older one the app has no Cancel; an older app shows a cancelled task as done, and what's written to it is refused with why. Nobody is asked to update.
 
 API 9 (Dec 27): `GET /api/speech`, the token with which a device loads the speech model, the Mac app too since Dec 28 (`docs/dictation.md`, On the device). With an older one the loading says to update the computer; a model that is there already needs no server.
 
@@ -114,4 +114,4 @@ API 15 (Dec 31): sites (`GET`, `POST /api/site`, `tun` messages; `docs/site.md`)
 
 `worked_out` (Dec 31, hgm-3z9ay6; no number, as all from then on): the server says itself whose words an item is, which card it's in, how a task stands, what an answer asks (`docs/protocol.md`). Our app relies on it without asking and doesn't say "Update the computer": the only server is the user's, updated before the app. With an older one everything is a bubble of the user's own and nothing is waiting; one for Android asks.
 
-API 16 (Dec 31): what a finished task changed can be undone, and brought back (`GET /api/chats/:id/undo`, `POST /api/chats/:id/undotodo`; `docs/projects-list.md`, Undoing). With an older one the app has no such button; an older app shows such a task as done. Nobody is asked to update.
+API 16 (Dec 31): what a finished task changed can be undone, and brought back (`GET /api/chats/:id/undo`, `POST /api/chats/:id/undotodo`; `docs/task-store.md`, Undoing). With an older one the app has no such button; an older app shows such a task as done. Nobody is asked to update.

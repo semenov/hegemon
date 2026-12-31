@@ -11,7 +11,7 @@ import (
 
 // Settings: what differs between people and can't be guessed. Everything else has one way of working, the same for all, in
 // the code (the user, Dec 25: "most settings should be predefined, we'll change them for everybody at once, so that one can't
-// tune them"; docs/projects-list.md). So before adding one: can the app find it out itself, or can we choose for everybody?
+// tune them"; docs/settings.md). So before adding one: can the app find it out itself, or can we choose for everybody?
 //
 // One set for all devices, kept in settings.json in the state folder, sent with the list; the app changes them one at a time
 // (PATCH /api/settings). config.json stays what is set up once, by hand. The settings there were until Dec 25 are passed over in

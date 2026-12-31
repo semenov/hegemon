@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** The settings: only what differs between people and can't be found out (SettingsSheet.swift; docs/projects-list.md, Settings). */
+/** The settings: only what differs between people and can't be found out (SettingsSheet.swift; docs/settings.md, Settings). */
 @Composable fun SettingsPage(store: Store, back: () -> Unit, go: (Route) -> Unit, forget: () -> Unit) = Page(tr("Settings", "Настройки"), back) {
     var forgetting by rememberSaveable { mutableStateOf(false) }; var tied by remember { mutableStateOf<DeviceList?>(null) }
     // Anew each time the page is come back to

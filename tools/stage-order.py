@@ -1,4 +1,4 @@
-"""A scratch server's state: a list of tasks some of which the manager has moved (docs/projects-list.md, The order).
+"""A scratch server's state: a list of tasks some of which the manager has moved (docs/project-chat.md, The order).
 python3 tools/stage-order.py $S; start it with $S/bin first in PATH (a `claude` that only sleeps). Then HegemonUITests/MovedTasks."""
 import json,time,sys,os
 S=sys.argv[1]; St=S+'/state/'; now=int(time.time()*1000); m=60000

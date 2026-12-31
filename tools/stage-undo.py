@@ -1,4 +1,4 @@
-"""A project with finished tasks whose changes can be undone, or not (docs/projects-list.md, Undoing what a task changed): python3 tools/stage-undo.py <dir> [en] [busy].
+"""A project with finished tasks whose changes can be undone, or not (docs/task-store.md, Undoing what a task changed): python3 tools/stage-undo.py <dir> [en] [busy].
 <dir>/projects/garden is a real repository, <dir>/remote.git what it was pushed to. hgm-undo22 comes apart cleanly (another's later work in one of its files, something
 not committed, hgm-undo33 goes on from it), hgm-undo44 doesn't, hgm-undo55 left its work on a branch in repos/, hgm-undo66 changed nothing, hgm-undo77 waited for its turn and
 then didn't go. With busy hgm-undo88 is merging, so an undo waits.

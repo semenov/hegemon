@@ -7,9 +7,16 @@
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, the tasks as a third column, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling, search in a chat.
 - `docs/inbox.md`: the inbox: questions, permissions and notices from all projects, what a question has to say, comments under questions and tasks, who wrote what (authors), a yes that's carried out.
-- `docs/projects-list.md`: projects, the chat as the project's manager, messages from scripts (`hegemon send`), New and the old sketches, tasks in copies of the project (which projects, how many at once, the rules, merging over uncommitted changes, old copies),
-  room on the computer for heavy commands (`hegemon heavy`), HQ (the chat over all the projects, once Planning), the list and its search, archive, delete, unread, a chat's task list, cancelling a task, undoing what a finished one changed, tasks by the clock,
-  moving a task to another chat or a fresh session, the settings.
+- `docs/projects-list.md`: projects, one chat per project, names and folders, old sketches, New, the list and its search, archive, delete, unread; where the rest of it went.
+- `docs/project-chat.md`: the chat as the project's manager: work becomes tasks, news of tasks, silence, the order, putting right what hangs, what it still has to do.
+- `docs/other-projects.md`: chats that keep to their project, work for one another, HQ (the chat over all the projects, once Planning), messages from scripts (`hegemon send`).
+- `docs/settings.md`: the settings and what's fixed with which value, the agents' panel and screen.
+- `docs/task-queue.md`: the queue, several at once, several small ones in one session, long commands, tasks by the clock, the pause before a limit.
+- `docs/task-copies.md`: tasks in copies of the project (which projects, how many at once, the rules), merging, also over uncommitted changes, old copies.
+- `docs/computer-room.md`: things there's one of (`hegemon use`) and the line for them, what a task made outside, room on the computer for heavy commands (`hegemon heavy`).
+- `docs/task-store.md`: a task's states, conversation, title and text, cancelling one, undoing what a finished one changed, how tasks are stored; moving a task to another chat or a fresh session.
+- `docs/task-screens.md`: the tasks on the main screen, a project's task list, a task's page and card.
+- `docs/task-history.md`: the feed, the history of done tasks, how long they take, the statistics.
 - `docs/files.md`: a project's files to look at: the tree, git's branch and colors, what's left out of git, a file's page and its highlighting, what the server may read and how it asks git; what a task changed.
 - `docs/share.md`: Hegemon in other apps' "Share": the extension that sends by itself, the shared folder, what goes later and how, never twice.
 - `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `hegemon site`, starting and ending it, the way of the bytes, what it can't do.
@@ -26,7 +33,8 @@
 - `docs/protocol-review.md`: what's wrong with the protocol and what to change before a second app, what of it is done, what not to touch.
 - `docs/versions.md`: versions of several apps, the server and the relay: the rules in force (what may change, names for what each can, how long the old is kept), "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
 - `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
-- `docs/example.md`: the example without a computer, from the first screen (for Apple's reviewer too): a made-up computer inside the app, how it's kept apart from the real; `docs/app-store/`: the privacy policy, the card, the texts for the review. What the relay keeps or sends changes, so does the policy.
+- `docs/example.md`: the example without a computer, from the first screen (for Apple's reviewer too): a made-up computer inside the app, how it's kept apart from the real; `docs/app-store/`: the privacy policy, the card, the texts for the review.
+  What the relay keeps or sends changes, so does the policy.
 - `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`); "Report a problem" in the app and where it goes; why `Log.add` takes no plain String.
 - `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, the warning that a sign-in ends soon, why Claude and Antigravity don't sign in from a phone.
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.

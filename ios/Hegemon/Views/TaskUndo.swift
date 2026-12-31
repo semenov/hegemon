@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Taking what a finished task changed out of the project again, and putting it back (backend/undo.go; docs/projects-list.md, Undoing what a
+// Taking what a finished task changed out of the project again, and putting it back (backend/undo.go; docs/task-store.md, Undoing what a
 // task changed). Not cancelling (TaskCancel.swift), which is for one that isn't finished: here it's "undo changes" / «убрать изменения».
 
 /// What would happen, as the computer sees it now.

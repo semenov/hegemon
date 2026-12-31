@@ -1,6 +1,6 @@
 # After stage-tasks.py, the scratch server stopped: a third project, site, whose task waits for two others;
 # and its chat with what other agents wrote.
-# python3 tools/stage-links.py $S; then HegemonUITests/LinkedTasksLook (docs/projects-list.md, Work for one another).
+# python3 tools/stage-links.py $S; then HegemonUITests/LinkedTasksLook (docs/other-projects.md, Work for one another).
 import json,time,sys,os
 S=sys.argv[1]+'/state/'; now=int(time.time()*1000); m=60000
 iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))

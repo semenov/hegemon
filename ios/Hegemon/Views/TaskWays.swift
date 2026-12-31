@@ -2,7 +2,7 @@ import SwiftUI
 
 /// How a task that hasn't begun is to be done: what it goes on from, whether it changes files, whether others may go beside it. Rare, and the
 /// chat sets them itself, so they're a panel behind an item of the page's ••• menu. In the menu itself, with their explanations, they
-/// made it higher than the screen (the user, Dec 29; docs/projects-list.md, The page's menu).
+/// made it higher than the screen (the user, Dec 29; docs/task-screens.md, The page's menu).
 struct TaskWays: View {
     let chat: ChatModel
     let id: String

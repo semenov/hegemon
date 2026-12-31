@@ -1,6 +1,6 @@
 import XCTest
 
-/// Undoing what a finished task changed, and bringing it back (docs/projects-list.md): the server of tools/stage-undo.py. TOWER_UNDO=<the chat it printed>,
+/// Undoing what a finished task changed, and bringing it back (docs/task-store.md): the server of tools/stage-undo.py. TOWER_UNDO=<the chat it printed>,
 /// TOWER_SHOTS=<dir>, TOWER_RU=1 (staged without `en`). testUndo once a staging; testWaits with `busy`.
 final class UndoTask: XCTestCase {
     private let env = ProcessInfo.processInfo.environment

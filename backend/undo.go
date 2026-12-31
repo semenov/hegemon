@@ -1,6 +1,6 @@
 package main
 
-// Taking a finished task's changes out of the project again, and putting them back (docs/projects-list.md, Undoing what a task changed).
+// Taking a finished task's changes out of the project again, and putting them back (docs/task-store.md, Undoing what a task changed).
 // Another thing than cancelling a task (cancel.go), which is about one that isn't finished.
 //
 // It's one new commit on the branch the tasks are merged into, never a rewritten history: for each file the task changed, what each of its

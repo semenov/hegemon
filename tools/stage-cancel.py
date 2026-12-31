@@ -1,4 +1,4 @@
-"""A scratch server, stopped: cancelled tasks beside all the other states (docs/projects-list.md, Cancelling).
+"""A scratch server, stopped: cancelled tasks beside all the other states (docs/task-store.md, Cancelling).
 python3 tools/stage-cancel.py $S [en]; start it with $S/bin first in PATH (a `claude` that only sleeps) and TOWER_AGENTS=staged. Then
 HegemonUITests/CancelTask, testLook as often as wanted, testCancel once a staging."""
 import json,time,sys,os,subprocess

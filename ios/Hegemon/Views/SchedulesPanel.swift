@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Over a list of tasks: what goes by the clock, in a quiet line with the next time; the rest is a tap away. Nothing while there's none, since
-/// they're made by words in the chat (docs/projects-list.md, By the clock).
+/// they're made by words in the chat (docs/task-queue.md, By the clock).
 struct SchedulesRow: View {
     let store: AppStore
     /// Only this chat's; nil: all.

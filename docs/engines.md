@@ -69,7 +69,7 @@
   - **What the user sends meanwhile is held by our server** (`heldBack`, `hold`, `sayHeld`) and goes to the agent after it, in order.
     A restart or a switch of the agent in the middle takes the held ones along (`underWay`); the compact itself isn't taken up. One that lasts over 10 minutes is ended.
   - **So that nothing is lost**: Claude's `/compact` goes with what to keep (`compactPrompt`); for all four the next message brings `compactNote` (`meta.after_compact`): the user's words, the last answer whole, since
-    the next message is often a reply to its question, and the path of `conversation.md` with everything. What a project's chat promised, and reports nothing came of yet, are no part of the conversation at all (`ledger.go`; `docs/projects-list.md`, What the chat still has to do).
+    the next message is often a reply to its question, and the path of `conversation.md` with everything. What a project's chat promised, and reports nothing came of yet, are no part of the conversation at all (`ledger.go`; `docs/project-chat.md`, What the chat still has to do).
   - In the app the chat isn't folded there (`Item.auto`): a line "Compacted" with the summary on a tap; the question above keeps its buttons, during it too (`state.compacting`). `snapshotFrom`: a phone
     gets 150 items above the last such compact, the rest by "Earlier conversation". Its turn is "quiet": no footer, push, unread mark or move up the list; an error goes to the log only.
   - `TestCompact*`, `TestNoFreshTold`; `TestCompactLive` (`docs/testing.md`) with the real agents.
@@ -140,14 +140,14 @@
       works for one it waits for too) and cuts the file once it no longer grows (`ocStopRunaways`). The model hears only "Command cancelled", the reason stands in the file. Live: `TOWER_PARITY_ONLY=opencode,opencode-background` with the test below.
     - **Codex** keeps the output for the model itself; the file is ours, for the app to show, and past 16 MB only its last 1 MB stays (`cxRun.cut`), the command goes on. `TestCodexOutputCut`.
     - `TestRunaway`, `TestRunawaySparesClaude`; live `TOWER_RUNAWAY_LIVE=1 go test -run TestRunawayLive` (20 s).
-  - How the queue of tasks goes by them: `docs/projects-list.md`, "The queue and background work"; what takes longer than ten minutes, "Long commands" there.
+  - How the queue of tasks goes by them: `docs/task-queue.md`, "The queue and background work"; what takes longer than ten minutes, "Long commands" there.
   - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
 
 ## What's installed and signed in
 
-`backend/agents.go`, for the app's screen of agents (`docs/projects-list.md`). Each program is asked itself, no model is called, nothing is taken of the limits,
+`backend/agents.go`, for the app's screen of agents (`docs/settings.md`). Each program is asked itself, no model is called, nothing is taken of the limits,
 no token is read, and the account's email and name aren't kept or sent. Asked at the start, every 6 hours (Antigravity every half hour; all every 15 s while an app looks at the list and none is ready, so a sign-in made in a terminal is seen), when the app
 connects (not oftener than every 5 minutes) and when that screen opens. While tasks are being done, their agents' limits alone are asked oftener (`spareLoop`): every 5 minutes, from 70% every 2, from 85% every minute. Kept in `agents.json`, sent with the list as `agents`. No answer leaves what was known.
 
@@ -173,7 +173,7 @@ connects (not oftener than every 5 minutes) and when that screen opens. While ta
 
 ## What waking the chat costs (hgm-xnkn7d, Dec 25)
 
-News of the tasks (`docs/projects-list.md`, "The project's chat is its manager") wake the project's chat at least twice per task. What one adds to the conversation: 300-1100 tokens with a one-line report, up to 2-3 thousand with a long one
+News of the tasks (`docs/project-chat.md`, "The project's chat is its manager") wake the project's chat at least twice per task. What one adds to the conversation: 300-1100 tokens with a one-line report, up to 2-3 thousand with a long one
 (cut at 4000 characters). On Haiku in a new chat $0.0005. In a long one it's the reading of the whole conversation that counts: in this project's own chat on Opus 5.6 (100-200 thousand tokens) a short answer took $0.03-0.15 at API prices while the
 last one was less than an hour ago, and $0.4-2.3 after more, when nothing is cached any more (941 answers looked at). So one wake is about a dime, and about a dollar if the chat had slept. The user knows and wants all of them at once.
 
@@ -343,7 +343,7 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   Everything else works under `hegemon-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
   `codex sandbox -P <name> -- <command>` with `[permissions.<name>]` in a scratch `CODEX_HOME`. The profile is named by the config's `default_permissions`: named by `thread/start`'s `permissions`,
   Codex 0.180.0 failed its first requests, the reviewer's too ("failed to load workspace requirements"); several threads at once lost whole turns.
-- **Limits are each engine's own** (`limitOf`; tasks stop a little before the end, `taskLimit`, docs/projects-list.md "Paused before the limit"): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
+- **Limits are each engine's own** (`limitOf`; tasks stop a little before the end, `taskLimit`, docs/task-queue.md "Paused before the limit"): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
   with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
 - The queue runs in a project whose chat is on Codex.
 - After an error the first try again comes in 30 s, not 5 minutes. "failed to load workspace requirements" stayed with the loaded thread

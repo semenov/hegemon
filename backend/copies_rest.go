@@ -15,7 +15,7 @@ import (
 
 // What git doesn't have in a copy that goes (hgm-vzf8mz): folders it ignores, files over 1 MB, a repository begun there. What tools make
 // again is deleted, all else is moved to .kept for a month: measurements, a virtual machine's disk, a database may be there only.
-// docs/projects-list.md, In copies.
+// docs/task-copies.md, In copies.
 
 // By what git has beside them, tools make these anew. Broader than buildsIn, which takes them from copies still in use.
 var madeAgain = []struct{ name, beside *regexp.Regexp }{

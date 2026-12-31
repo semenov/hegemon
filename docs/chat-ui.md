@@ -13,7 +13,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   as "Allowed" while the agent waited on, and the error was thrown away. The card says "Sending the answer…" until the request's item comes changed (`ChatModel.answering`); not sent: the reason on the card and its buttons again. A second answer
   isn't applied twice, the server passes over a request that's no longer open (`answer`, `answerHeld`). Stop turns into a spinner, the picked model's name is faint until it's taken; what fails is said in an alert over whatever is on the screen.
   A new call from the chat doesn't get a `try?` where the user has pressed something. Checked by `ConfirmedTests`, and on the screen by `AnswerCut` with `tools/answer-cut.sh`.
-- `AgentTalk`: what agents write to each other: one folded card, never as words to the user (`docs/projects-list.md`, Work for one another). A new kind of message by an agent goes there, not into the user's bubble. News of the tasks: `NewsCard` (`docs/projects-list.md`, News that are seen).
+- `AgentTalk`: what agents write to each other: one folded card, never as words to the user (`docs/other-projects.md`, Work for one another). A new kind of message by an agent goes there, not into the user's bubble. News of the tasks: `NewsCard` (`docs/project-chat.md`, News that are seen).
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
@@ -30,7 +30,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
   The thresholds are our judgement, not Anthropic's. The 5-hour limit: the color of its forecast (`docs/engines.md`, The same limits elsewhere), without one mint, yellow from 50%,
-  pink from 80%. The ring is over the list too, with "used" beside it (`docs/projects-list.md`). A window whose
+  pink from 80%. The ring is over the list too, with "used" beside it (`docs/settings.md`). A window whose
   `resetsAt` has passed shows no number anywhere ("—", "Has reset, not measured since"):
   always read limits through `AppStore.windows(_:at:)`, and the number through `known`.
 - Which agent and model work in the chat, and whose limit the ring is (hgm-vs5vka; the user asked, Dec 24: with several agents it was
@@ -84,7 +84,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - **One box everywhere a message is written** (the user, Dec 25: "why does a task have a different input from the chat's?"): the chat, a new
   project, a task's page, a task's session all use `Composer` whole. There was an `attachable` switch that hid the plus for tasks; don't bring one back.
   Not it, on purpose: a question card's "Something else…" (`AskCard`; the agents' question tools take only a text back, the chat's own box is right below), and the
-  fields for a name, a search, digits, an email. A new task and a change to one have no field at all: both are said in the chat (`docs/projects-list.md`).
+  fields for a name, a search, digits, an email. A new task and a change to one have no field at all: both are said in the chat (`docs/project-chat.md`).
 - Task numbers in the composer's field are violet (`Views/FieldKeys.swift`; the user asked, Dec 24): only the color, no
   diamond, and only those of tasks that exist (`AppStore.knowsTask`; others are asked of the Mac, `lookUpTasks`), so a mistyped
   one shows. The color is TextKit 2's rendering attribute, set in `renderingAttributesValidator` of the field's own text view:
@@ -137,7 +137,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
     now and then, and GPT-6 Luna, told by the user "ask if we take it", goes on asking "Берём его?", with its buttons saying what. The dear models weren't tried.
   - Chats already going hear of it once by `promptRev` 31 (`wholeNote`); tried with a chat on Haiku and one on Codex begun under the older server. `TestWholeTold`; live `TOWER_PARITY_ONLY=whole-fix,whole-ways,whole-pick,whole-offer,whole-try,whole-card,whole-task`: read the questions in `result.txt`, the check looks only for a word that has to be there.
   **Answered in the task meanwhile** (`backend/settled.go`, `Item.settled`; hgm-jw4c25, the user, Dec 25, came from a task they had just answered and saw the chat ask the same): the buttons stay in their place, gray, not tappable, with
-  "Answered in the task" under them. Which question it was is told in `docs/projects-list.md`, "The same question in two places". Look: `SettledLook`.
+  "Answered in the task" under them. Which question it was is told in `docs/project-chat.md`, "The same question in two places". Look: `SettledLook`.
   `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since
   Dec 24, through the session's instructions (`docs/engines.md`). Claude Code records the
   system prompt with a conversation's first request and resumes with that record until a compact,
@@ -295,7 +295,7 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   A tap on `inline code` copies the whole span (the user couldn't select it: a long press picks
   one word, a path breaks at every slash): `.inlineCode` marks it in Prose, `PlainCopyTextView`
   flashes it mint with "Copied", as Telegram does with monospace. `CodeSelect` drives it
-  A task's key alone in `code` is a link instead (`docs/projects-list.md`, The task store).
+  A task's key alone in `code` is a link instead (`docs/task-store.md`, The task store).
   A known project's name as `#name` (or alone in `code`, 2+ chars, for older messages) is a project link (`Views/ProjectLinks.swift`, hgm-97ds7x): violet Exo 2 Medium with `#`, opens that project's chat or draft (pushes on the phone so Back returns, replaces the right pane in split view, closes open task pages/panels first).
   (`-demoTables YES -demoSelect YES`; `xcrun simctl pbpaste <sim>` shows what was copied).
 - Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of

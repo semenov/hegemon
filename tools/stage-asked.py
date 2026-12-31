@@ -1,6 +1,6 @@
 # A scratch server, stopped: tasks of the project site that have asked tasks of hegemon, which has no free place.
 # python3 tools/stage-asked.py $S; start it with $S/bin first in PATH (a `claude` that only sleeps): hgm-an5wer then answers now,
-# hgm-pl4ces has to work for its answer and waits for a place. Then HegemonUITests/AskedTasksLook (docs/projects-list.md).
+# hgm-pl4ces has to work for its answer and waits for a place. Then HegemonUITests/AskedTasksLook (docs/other-projects.md).
 import json,time,sys,os
 S=sys.argv[1]; St=S+'/state/'; now=int(time.time()*1000); m=60000
 iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))

@@ -24,7 +24,7 @@ import (
 // the processors, and wait in the line of `hegemon use` (line.go) while there's no room. All else runs as ever, and nothing that runs is stopped.
 //
 // Two at once can't both take the same room: who goes is decided under one lock, and what it's going to take is written down (grant) and
-// counted until it can be measured. No server is needed, as with the line. docs/projects-list.md, Room on the computer.
+// counted until it can be measured. No server is needed, as with the line. docs/computer-room.md, Room on the computer.
 
 const heavyUsage = `usage: hegemon heavy [--memory 4G] [--disk 10G] -- <command>: runs a big build or a whole test run once the computer has room for it
   without the numbers it counts on 2G of memory and 5G of disk; how things are now: hegemon load`
