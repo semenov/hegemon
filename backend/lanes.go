@@ -23,10 +23,11 @@ import (
 
 const (
 	// Not more than these at once in a project: they all draw on one subscription's limit.
-	maxAside = 2
+	maxAside = 4
 	// Of those that change files, each in a copy of the project (copies.go); where there are none, one. It was 3 until Dec 31 (the user:
-	// "why is 3 our maximum, if I want more and faster?"). Six, since they're merged one at a time: with more they'd mostly stand in that line.
-	maxTurns = 6
+	// "why is 3 our maximum, if I want more and faster?"), then 6 for some hours ("raise the number of parallel tasks, so that we go at it full tilt"). The turn to merge
+	// is short since hgm-22pj7c; what they wait for first is the processors and the memory (load.go).
+	maxTurns = 12
 )
 
 // full: no other task can start now, aside or in the queue. Caller holds c.mu.

@@ -8,7 +8,7 @@ import (
 )
 
 func TestAtOnceBefore(t *testing.T) {
-	for in, want := range map[string]int{`{"two":true,"jobs":[]}`: 2, `{"two":false}`: 1, `{}`: 1, `{"at_once":3,"two":true}`: 3, `{"at_once":9}`: maxTurns, `{"at_once":1,"two":true}`: 1} {
+	for in, want := range map[string]int{`{"two":true,"jobs":[]}`: 2, `{"two":false}`: 1, `{}`: 1, `{"at_once":3,"two":true}`: 3, `{"at_once":99}`: maxTurns, `{"at_once":1,"two":true}`: 1} {
 		var a Auto
 		if err := json.Unmarshal([]byte(in), &a); err != nil || a.AtOnce != want {
 			t.Errorf("%s: %d, %v", in, a.AtOnce, err)
@@ -110,5 +110,27 @@ func TestParallelCommand(t *testing.T) {
 	}
 	if _, err := parallel(id, "", "rules", strings.Repeat("x", maxRules+1)); err == nil {
 		t.Fatal("rules of any length")
+	}
+}
+
+// Twelve really go beside each other, each in its copy, those with two digits in their number too.
+func TestTwelveAtOnce(t *testing.T) {
+	r := newAutoRig(t)
+	makeRepo(t, r.c.projectDir())
+	if !isNumber("12") {
+		t.Fatal("hegemon parallel 12 isn't taken")
+	}
+	if s, err := parallel(r.c.meta.ID, "12", "", ""); err != nil || !strings.Contains(s, "Up to 12 tasks") {
+		t.Fatal(s, err)
+	}
+	ids := strings.Split("ABCDEFGHIJKLM", "")
+	r.add(ids...)
+	r.doing(ids[:12]...)
+	used := map[string]bool{}
+	for _, id := range ids[:12] {
+		used[r.room(id).projectDir()] = true
+	}
+	if len(used) != 12 {
+		t.Fatal(used)
 	}
 }

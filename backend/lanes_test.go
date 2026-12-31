@@ -86,10 +86,10 @@ func TestAside(t *testing.T) {
 	r := newAutoRig(t)
 	r.call("POST", "messages", map[string]any{"text": "hello"}) // Claude in the chat is busy
 	r.add("A", "B")
-	r.look("R", "S", "T")
-	r.doing("R", "S") // not waiting for the chat; no room for T
+	r.look("P", "Q", "R", "S", "T")
+	r.doing("P", "Q", "R", "S") // not waiting for the chat; no room for T
 	r.lineIn(r.c, turnDone)
-	r.doing("R", "S", "A")
+	r.doing("P", "Q", "R", "S", "A")
 	for id, want := range map[string]bool{"R": true, "A": false} {
 		c := r.room(id)
 		c.mu.Lock()

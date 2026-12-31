@@ -367,8 +367,8 @@
   - `TestRoomAdopts`, `TestAuto*`, `TestTaskPage`.
 
 - Several at once (`backend/lanes.go`, Dec 24, step 1 of the plan's "Several tasks at once"): a task that changes nothing in the project's files
-  (`Todo.ReadOnly`, `readonly` in the app's JSON; `hegemon task add --read-only`) doesn't wait for its turn nor take one. At most 2 at once
-  in a project (`maxAside`; ours: all tasks draw on one subscription's limit), beside the one that changes files (`maxTurns`).
+  (`Todo.ReadOnly`, `readonly` in the app's JSON; `hegemon task add --read-only`) doesn't wait for its turn nor take one. At most 4 at once
+  in a project (`maxAside`, 2 until Dec 31; ours: all tasks draw on one subscription's limit), beside the one that changes files (`maxTurns`).
   - Claude in the chat marks it when the user's words make it clear (`workPrompt`, `promptRev` 6); on the task's page the switch "Changes no
     files" shows it and changes it until the task starts (after Stop too). On cards an eye beside the time.
   - Not only words: its Claude runs under `sandbox-exec` with the project's folder closed for writing (`guarded`), so all it starts is
@@ -396,8 +396,10 @@
 - In copies (`backend/copies.go`, `merging.go`, `parallel.go`; Dec 24 for projects set to several at once, since hgm-yfupc3, Dec 25, for all tasks that change files):
   - **Two kinds of project, and the server sees which it is** (the user, Dec 25): "projects of 2 types: ... there's no git in the project's root, let's say so, no matter for what reasons. If it's not there, it's a sequential project that can't be parallel.
     And if it can be, we do everything in worktrees. All tasks." And: "the project has to lie on the top level and have git, to be able to work in parallel. That's the restriction we have". On purpose, not for the time being: no ways around it for other layouts.
-    - **Git in the project's own folder**: every task that changes files works in a copy (a git worktree), also with one at a time. How many at once: 1 to 6 (`Auto.AtOnce`, 1 by default).
-    - **Six** (`maxTurns`; hgm-6jwgga, the user, Dec 31: "why is 3 our maximum, if I want more and faster?"). Not more: they're merged one at a time and share one computer and one subscription's limit. An app from before shows the number and offers 1 to 3, changes nothing by itself; a new one takes `most` from `GET …/parallel`.
+    - **Git in the project's own folder**: every task that changes files works in a copy (a git worktree), also with one at a time. How many at once: 1 to 12 (`Auto.AtOnce`, 1 by default).
+    - **Twelve** (`maxTurns`; hgm-xvv6mf, the user, Dec 31: "raise the number of parallel tasks... so that we go at it full tilt"; 3 until that day, then 6 for some hours, hgm-6jwgga). Only the ceiling: a project keeps the number it has, a new one begins with 1.
+      What gives out first at twelve, looked at on this Mac (36 GB, 14 cores) with six going: the processors (load at 400 to 1000 % already), then the memory: some three simulators, emulators or builds at once; the others wait by themselves (`hegemon heavy`), so more tasks go faster only where they don't all build.
+      Then the subscription's limit. Not in the way: copies (any number; 1 to 3 GB each with a build), simulators by name, emulators' ports (5600 + twice the copy's number), a Claude (some 200 MB each), the turn to merge (minutes). An app from before shows the number and offers 1 to 3, changes nothing by itself; a new one takes `most` from `GET …/parallel`.
     - **None there**: one after another, in the folder itself. Repositories deeper in it don't count. The app shows no choice, only why, in a line (`AtOnce.swift`). `hegemon parallel` says what it takes; nobody makes git there by himself.
     - The reason is `Auto.Serial` (`oneByOne`, looked up anew by `lookOneByOne` before a task starts, with a message to the chat and as the tasks' screen opens), `""` for copies. The same for git without a commit (until the first), a folder on no
       branch where there's no main or master either, submodules. In a rebase the branch that's rebased counts (`mergeBase`).
@@ -408,7 +410,7 @@
     "Start", no remote. Without git on the computer the project is made without it, and goes one at a time, for good.
     A new computer's git knows no name and email for commits, so "Start" is Hegemon's own then (`hegemon@localhost`) and nothing is set for later ones; till Dec 31 such a project was made without git, silently. An agent copes with it by itself: macOS makes a name up, on Linux git refuses and Haiku set one for that repository (tried once).
   - Agreed with the user, Dec 24: copies used in turn, so builds stay warm; the task's own agent merges, one at a time; installs only from main. The rest is ours:
-  - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1-6] [--rules | --no-rules]`.
+  - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1-12] [--rules | --no-rules]`.
     `parallelPrompt` sends the agent to `hegemon parallel`, whose answer (`parallelSteps`) has it look at the project first, ask two questions at most, and write what's shared and under which name it's held (`hegemon use`),
     what a copy takes of its own by `$HEGEMON_COPY`, what goes alone. The rules go to every task (`projectRules`, also read-only ones and those in the folder), and to the
     chat with the list of tasks. A task's session sees them, but can't set them.

@@ -49,8 +49,9 @@ The user, Dec 24: tests take a cheap model by default ("or they'll run Claude on
 
 ```sh
 cd relay && ../tools/go.sh build -o $S/relayd . && mkdir -p $S/data
-PORT=18471 DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:18471 $S/relayd > $S/relay.log 2>&1 &   # letters are written to MAIL_FILE
-# in the server's config.json: "relay": "ws://127.0.0.1:18471"; in the app: -relay ws://127.0.0.1:18471
+P=$((18471 + 100 * ${HEGEMON_COPY:-0})) # each copy's own
+PORT=$P DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:$P $S/relayd > $S/relay.log 2>&1 &   # letters are written to MAIL_FILE
+# in the server's config.json: "relay": "ws://127.0.0.1:$P"; in the app: -relay ws://127.0.0.1:$P (the number itself)
 ```
 
 `Connecting` (`testFirst`, `testDigits`, `testDevices`, `testEmail`) goes through it, with `TOWER_RELAY`, `TOWER_DIGITS` (from `hegemon pair --no-wait`), `TOWER_OTHER`, `TOWER_RU`, `TOWER_SHOTS`.
@@ -280,7 +281,7 @@ staged file can't be fetched. An older server for the app: `git archive <commit>
 hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"task":"T-uuzmj6","copy":1,"base":"main","merge":"now","merge_at":1},{"task":"T-xtz35c","copy":2,"base":"main","merge":"waits","merge_at":2}]}`.
 For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; With an older server `TOWER_OLD=1`, one that knows only two `=2`.
 `TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
-`TwoTasks/testFew` (why fewer go than set), `testOptions` (the switches in a task's menu), `testSerial` (without git no choice) `testSix` (as many as the server lets) and `testBeside` (work beside a task in the folder itself, finished ones that wait to be merged; on a fresh stage) want only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
+`TwoTasks/testFew` (why fewer go than set), `testOptions` (the switches in a task's menu), `testSerial` (without git no choice) `testTwelve` (as many as the server lets) and `testBeside` (work beside a task in the folder itself, finished ones that wait to be merged; on a fresh stage) want only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
 `TaskMenus/testLook` (every state's ••• menu fits and has one line for each item, and the switches of "How to do it") wants only `python3 tools/stage-menus.py $S`, the server with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_MENUS=1`, `TOWER_SHOTS`, `TOWER_RU=1`; on an iPhone SE too (`simctl create`, and delete it after).
 `LongRuns` (tasks that wait for a long command) wants only `python3 tools/stage-long.py $S` with the new `hegemon` in `$S/bin`, `projects_dir` `$S/projects`, the server started with `$S/bin` first in PATH; `TOWER_LONG=1`, `TOWER_SHOTS`, `TOWER_RU=1`. For `testFolder` first say `hegemon task wait` from the room of
 hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run, some 25 minutes: end the stage's `hegemon runner` too.

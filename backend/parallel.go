@@ -26,9 +26,9 @@ var parallelPrompt = strings.ReplaceAll(`How many tasks go at once. In a project
 
 // parallelSteps is said by the command itself, when it's asked how things are: until Dec 25 every chat had it in its
 // instructions, for what's done in a project once or never.
-const parallelSteps = `To change it:
+var parallelSteps = strings.ReplaceAll(`To change it:
 1. For going up from one, or for a task that couldn't manage in a copy, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build, nothing uncommitted)? Is the kind of work here such that most tasks would change the same files?
-2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 and more only where little is shared. Up to 6 are possible: they're merged one at a time and share this ` + computer + `'s memory and the limits of the subscription, so past 3 or 4 it goes faster only where the tasks are long and their builds and checks light.
+2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 and more only where little is shared. Up to {most} are possible: they're merged one at a time and share this ` + computer + `'s memory and the limits of the subscription, so past 3 or 4 it goes faster only where the tasks are long and their builds and checks light.
 3. Set it: the number, and with --rules the project's rules, whole (they replace the former ones), on standard input:
 
 hegemon parallel 2 --rules <<'EOF'
@@ -40,7 +40,7 @@ The rules go to every task of this project, whose session knows nothing of this 
 - what there's really only one of (a phone, a test stand), and the command that holds it, for the shortest time, without the builds before it: hegemon use <name> -- <command> runs the command once nobody else has that name, and others wait in line. Name what belongs to this project with its name (shop-db), what the whole ` + computer + ` has one of plainly (phone);
 - what has to be done in a new copy first (npm ci);
 - what goes alone: add such tasks with --alone; a session that finds its task is one can't change that any more, so it holds what it needs.
-hegemon parallel 1 goes back to one at a time, the rules stay; --no-rules drops them. Then say in a sentence or two what is set. If the project itself has to be changed for this (a fixed port made a setting), offer it as a task.`
+hegemon parallel 1 goes back to one at a time, the rules stay; --no-rules drops them. Then say in a sentence or two what is set. If the project itself has to be changed for this (a fixed port made a setting), offer it as a task.`, "{most}", strconv.Itoa(maxTurns))
 
 // parallelRev brought it.
 const parallelRev = 15
@@ -168,9 +168,11 @@ func (c *Chat) parallelText() string {
 	return b.String()
 }
 
-const parallelUsage = `usage: hegemon parallel                                 how many tasks go at once in this project, and its rules
-       hegemon parallel <1-6> [--rules | --no-rules]  set the number; --rules: the project's rules for tasks, on standard input
-       hegemon parallel --rules | --no-rules            only the rules`
+var parallelUsage = strings.ReplaceAll(`usage: hegemon parallel                                 how many tasks go at once in this project, and its rules
+       hegemon parallel <1-{most}> [--rules | --no-rules] set the number; --rules: the project's rules for tasks, on standard input
+       hegemon parallel --rules | --no-rules            only the rules`, "{most}", strconv.Itoa(maxTurns))
+
+func isNumber(s string) bool { _, err := strconv.Atoi(s); return err == nil }
 
 func cmdParallel(args []string) error {
 	r := localRequest{Cmd: "parallel"}
@@ -181,7 +183,7 @@ func cmdParallel(args []string) error {
 			return nil
 		case (a == "--rules" || a == "--no-rules") && r.To == "":
 			r.To = a[2:]
-		case r.Key == "" && len(a) == 1:
+		case r.Key == "" && isNumber(a):
 			r.Key = a
 		default:
 			return errors.New(parallelUsage)

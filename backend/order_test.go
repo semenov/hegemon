@@ -161,12 +161,12 @@ func TestMoveAlone(t *testing.T) {
 	needSandbox(t)
 	r := newAutoRig(t)
 	r.held("A", "B", "C")
-	r.look("R", "S", "T")
+	r.look("R", "S", "U", "V", "T")
 	r.call("PATCH", "todos", map[string]any{"id": "C", "alone": true})
 	r.moves("C", "first", "goes alone")
 	r.moves("T", "first", "changes no files")
 	r.call("POST", "auto", map[string]any{"on": true})
-	r.doing("C", "R", "T")
+	r.doing("C", "R", "S", "U", "T")
 }
 
 func TestAddInPlace(t *testing.T) {

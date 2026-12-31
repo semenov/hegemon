@@ -352,7 +352,7 @@
  "* is working on this task": "* работает над этой задачей",
  "The background command has ended.": "Команда в фоне закончилась.",
  "two tasks in a row failed": "две задачи подряд не получились",
- "From 1 to 6 tasks can go at once": "Сразу могут идти от 1 до 6 задач",
+ "From 1 to 12 tasks can go at once": "Сразу могут идти от 1 до 12 задач",
  "There's no git in the project's own folder, so tasks that change files go one at a time.": "В самой папке проекта нет git, поэтому задачи, которые меняют файлы, идут по одной.",
  "The project has no commits yet. Until the first one, tasks that change files go one at a time.": "В проекте ещё нет ни одного коммита. До первого задачи, которые меняют файлы, идут по одной.",
  "The project's folder is on no git branch. Until it's back on one, tasks that change files go one at a time.": "Папка проекта сейчас не на ветке git. Пока это так, задачи, которые меняют файлы, идут по одной.",

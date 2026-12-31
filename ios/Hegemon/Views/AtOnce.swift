@@ -130,7 +130,8 @@ private struct AtOncePanel: View {
     }
 
     private var picker: some View {
-        HStack(spacing: 2) {
+        // Six in a row: twelve don't fit across a phone.
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 2), count: min(choices, 6)), spacing: 2) {
             ForEach(1...choices, id: \.self) { n in
                 let on = n == now
                 Button { if !on { Haptics.tap(); Task { error = await chat.setAtOnce(n) } } } label: {
@@ -146,6 +147,7 @@ private struct AtOncePanel: View {
             }
         }
         .padding(3)
-        .background(Theme.raised, in: Capsule())
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 20))
+        .fixedSize()
     }
 }
