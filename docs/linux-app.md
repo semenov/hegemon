@@ -123,7 +123,10 @@ DISPLAY=:7 import -window root shot.png; DISPLAY=:7 xdotool mousemove 480 600 cl
 ```
 
 - **The server's settings are `~/.config/hegemon/config.json`**, not in the state folder: written elsewhere, the relay's address was passed over and only `/etc/hosts` kept it from the real one.
-- Not tried: a real graphics card (drawing was in software), a scaled screen.
+- x86_64, without such a computer (hgm-dvabbq): Ubuntu's userland by `debootstrap --arch=amd64` in the arm64 machine, qemu-user, Xvfb and
+  openbox. `install.sh --window` put the package there, the window opened and drew its first screen; nothing was tied. Ubuntu's own
+  qemu-user 8.2 crashes in it: take Debian's, 10.0.13.
+- Not tried: a real x86_64 computer, a real graphics card (drawing was in software), a scaled screen.
 
 **The package**, Dec 31, the same Ubuntu, with GNOME 46 on Wayland without a screen (the window goes through Xwayland there, Java has no Wayland of its own):
 the one command, the menu with the icon, the dock knows the window as ours, `hegemon://` opened by the system in the window that's there; a foreign signature refused, a version that dies at its start taken back, 0.1.1 in place and still tied; an odd home folder; removing. ![The menu](linux-menu.png)
