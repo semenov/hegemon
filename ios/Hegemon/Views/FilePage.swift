@@ -252,12 +252,15 @@ struct FilePage: View {
         if !to.isEmpty, to != path { Haptics.tap(); open(.file(to, was: false)) }
     }
 
-    private func picture(_ src: String) async throws -> UIImage {
-        if let web = WebPicture(src) { return try await web.load() }
+    private func picture(_ src: String) async throws -> ShownPicture {
+        if let web = WebPicture(src) {
+            let d = try await web.load()
+            return try await ShownPicture(d, for: .answer) { await Task.detached { WebPicture.image(d) }.value }
+        }
         let f = OpenedFile(path: near(src), project: files.project, store: store)
         await f.load()
-        guard let img = f.picture else { throw AppStore.StoreError.server(f.problem ?? tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
-        return img
+        guard let d = f.packed else { throw AppStore.StoreError.server(f.problem ?? tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
+        return try await ShownPicture(d, for: .answer) { UIImage(data: d) }
     }
 }
 

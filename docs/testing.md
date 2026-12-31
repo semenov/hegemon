@@ -125,6 +125,8 @@ and pushes.
 
 UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with
 `TEST_RUNNER_TOWER_SHOTS=<dir>` they write screenshots there to look at):
+`PicturesMemory` (a chat of big pictures read through, what memory it takes): `tools/stage-pictures.py $S`, `relayd` and `hegemon` in `$S/bin`,
+then `tools/pictures-memory.sh $S <port> <sim> <Build/Products>`, which also sends the simulator a memory warning,
 `AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
 adds them), `ChatMenu` (on the phone opens the limits from the ring, then the session panel from the name, and presses Start fresh, which resets that
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`

@@ -836,7 +836,7 @@ extension EnvironmentValues {
     /// Opens a file on the Mac that an answer links, by the link's target; set by the answer's row.
     @Entry var openMacFile: ((String) -> Void)? = nil
     /// Loads a picture an answer shows, by its `src`; set by the answer's row.
-    @Entry var loadPicture: ((String) async throws -> UIImage)? = nil
+    @Entry var loadPicture: ((String) async throws -> ShownPicture)? = nil
 }
 
 /// A picture in an answer: loaded from the Mac, as wide as the text (at most 360 tall), tap
@@ -846,10 +846,14 @@ struct AnswerPicture: View {
     let alt: String
     let src: String
     @Environment(\.loadPicture) private var load
-    @State private var image: UIImage?
+    @State private var picture: ShownPicture?
+    /// Its size, once it has been here: it keeps its place when it's let go of (`spare`).
+    @State private var size: CGSize?
     @State private var failure: String?
     @State private var viewing = false
     @State private var page = 0
+    /// Not read by the body, so scrolling past draws nothing anew.
+    @State private var onScreen = true
     /// From the internet, and not tapped yet.
     @State private var web: Bool
     @Namespace private var ns
@@ -863,23 +867,34 @@ struct AnswerPicture: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let image {
+            if let size {
                 Button {
+                    guard picture != nil else { Task { await fetch() }; return }
                     Haptics.tap()
                     viewing = true
                 } label: {
-                    Image(uiImage: image).resizable().scaledToFit()
+                    Group {
+                        if let picture { Image(uiImage: picture.small).resizable() } else { Theme.surface }
+                    }
+                        .aspectRatio(size, contentMode: .fit)
                         .clipShape(Self.corner)
                         .overlay(Self.corner.strokeBorder(Theme.line))
-                        .frame(maxWidth: image.size.width, maxHeight: 360, alignment: .leading)
+                        .frame(maxWidth: size.width, maxHeight: ShownPicture.Place.tall, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 .matchedTransitionSource(id: 0, in: ns) { $0.clipShape(Self.corner) }
                 .fullScreenCover(isPresented: $viewing) {
-                    ImageViewer(thumbs: [image], page: $page) { _ in image }
-                        .navigationTransition(.zoom(sourceID: 0, in: ns))
+                    if let picture {
+                        ImageViewer(thumbs: [picture.small], page: $page) { _ in await picture.whole() }
+                            .navigationTransition(.zoom(sourceID: 0, in: ns))
+                    }
                 }
+                .onScrollVisibilityChange(threshold: 0.01) { seen in
+                    onScreen = seen
+                    if seen, picture == nil { Task { await fetch() } }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in spare() }
                 .accessibilityIdentifier("answer.picture")
             } else {
                 HStack(spacing: 10) {
@@ -919,7 +934,7 @@ struct AnswerPicture: View {
                 .accessibilityAddTraits(web ? .isButton : [])
                 .accessibilityIdentifier(web ? "answer.web" : "answer.loading")
             }
-            if !alt.isEmpty, image != nil {
+            if !alt.isEmpty, size != nil {
                 Text(alt).font(.ui(13)).foregroundStyle(Theme.muted)
             }
         }
@@ -929,14 +944,20 @@ struct AnswerPicture: View {
         }
     }
 
+    /// The phone is short of memory: what isn't on the screen goes, and comes back when it's scrolled to.
+    private func spare() {
+        if !onScreen, !viewing { picture = nil }
+    }
+
     private func fetch() async {
         guard let load else { failure = tr("Not available here", "Здесь недоступно"); return }
         failure = nil
         do {
-            image = try await load(src)
+            let p = try await load(src)
+            (picture, size) = (p, p.size)
         } catch is CancellationError {
         } catch {
-            failure = error.localizedDescription
+            if size == nil { failure = error.localizedDescription } // else its place stays, and it's asked for again when it's next seen
         }
     }
 }

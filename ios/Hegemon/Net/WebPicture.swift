@@ -22,23 +22,30 @@ struct WebPicture {
     var allowed: Bool { Self.taps.contains(url.absoluteString) }
     func allow() { Self.taps.insert(url.absoluteString) }
 
-    func load() async throws -> UIImage {
+    /// As it came, once it's known to be a picture that isn't too big.
+    func load() async throws -> Data {
         guard allowed else { throw CancellationError() } // nobody but the tap asks for it
         let data = try await Fetch.data(url, limit: Self.limit)
-        guard let img = await Task.detached(operation: { Self.image(data) }).value else {
+        guard await Task.detached(operation: { Self.fits(data) != nil }).value else {
             throw AppStore.StoreError.server(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может"))
         }
-        return img
+        return data
     }
 
-    /// Few bytes can unpack into gigabytes: its size is looked at first, and it's unpacked no bigger than a screen needs.
-    nonisolated private static func image(_ data: Data) -> UIImage? {
+    /// Few bytes can unpack into gigabytes: its size is looked at first.
+    nonisolated private static func fits(_ data: Data) -> (CGImageSource, side: Int)? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int,
               w > 0, h > 0, w <= pixels, h <= pixels, w * h <= pixels else { return nil }
+        return (src, max(w, h))
+    }
+
+    /// The whole one, unpacked no bigger than a screen needs.
+    nonisolated static func image(_ data: Data) -> UIImage? {
+        guard let (src, longest) = fits(data) else { return nil }
         let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                    kCGImageSourceThumbnailMaxPixelSize: min(max(w, h), side)]
+                                    kCGImageSourceThumbnailMaxPixelSize: min(longest, side)]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, how as CFDictionary).map { UIImage(cgImage: $0) }
     }
 

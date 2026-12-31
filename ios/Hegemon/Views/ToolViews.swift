@@ -577,7 +577,7 @@ struct PictureStrip: View {
     let item: String
     let count: Int
     let chat: ChatModel
-    @State private var images: [Int: UIImage] = [:]
+    @State private var images: [Int: ShownPicture] = [:]
     @State private var viewing = false
     @State private var page = 0
     @Namespace private var ns
@@ -594,8 +594,8 @@ struct PictureStrip: View {
                             page = n
                             viewing = true
                         } label: {
-                            Image(uiImage: img).resizable().scaledToFill()
-                                .frame(width: thumbWidth(img), height: 120)
+                            Image(uiImage: img.small).resizable().scaledToFill()
+                                .frame(width: ShownPicture.Place.stripWidth(img.size), height: ShownPicture.Place.stripTall)
                                 .clipShape(Self.corner)
                                 .overlay(Self.corner.strokeBorder(Theme.line))
                         }
@@ -612,19 +612,13 @@ struct PictureStrip: View {
         }
         .task(id: item) {
             for n in 0..<count where images[n] == nil {
-                if let img = await chat.fullImage(item: item, n: n) { images[n] = img }
+                if let img = await chat.toolPicture(item: item, n: n) { images[n] = img }
             }
         }
         .fullScreenCover(isPresented: $viewing) {
             let shown = (0..<count).compactMap { images[$0] }
-            ImageViewer(thumbs: shown, page: $page) { n in shown.indices.contains(n) ? shown[n] : nil }
+            ImageViewer(thumbs: shown.map(\.small), page: $page) { n in shown.indices.contains(n) ? await shown[n].whole() : nil }
                 .navigationTransition(.zoom(sourceID: page, in: ns))
         }
-    }
-
-    /// As wide as the picture's shape at 120 tall, within reason.
-    private func thumbWidth(_ img: UIImage) -> CGFloat {
-        guard img.size.height > 0 else { return 120 }
-        return min(max(120 * img.size.width / img.size.height, 60), 280)
     }
 }

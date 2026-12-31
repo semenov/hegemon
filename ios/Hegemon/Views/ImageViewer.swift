@@ -14,8 +14,6 @@ struct ImageViewer: View {
     /// How far the picture is pushed up (negative). Down is the system's zoom transition's own
     /// gesture; it has none for up (the user asked, Dec 20).
     @State private var lift: CGFloat = 0
-    /// The pictures as sent, by page, once they've come: these are what Save keeps.
-    @State private var loaded: [Int: UIImage] = [:]
     @State private var saved: Set<Int> = []
     @State private var saving = false
     @State private var saveError: String?
@@ -25,11 +23,7 @@ struct ImageViewer: View {
             Color.black.ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach(thumbs.indices, id: \.self) { n in
-                    ViewerPage(thumb: thumbs[n], load: {
-                        let img = await load(n)
-                        if let img { loaded[n] = img }
-                        return img
-                    }, onPull: { p in
+                    ViewerPage(thumb: thumbs[n], load: { await load(n) }, onPull: { p in
                         withAnimation(.easeOut(duration: 0.15)) { pulling = p }
                     }, onLift: { y in
                         lift = y
@@ -87,16 +81,19 @@ struct ImageViewer: View {
         }
     }
 
-    /// Saves the picture shown to the photo library: as sent if it has come, else what's shown.
+    /// Saves the picture shown to the photo library, as sent: never the small one in its place.
     private func save() async {
         let n = page
         guard thumbs.indices.contains(n), !saving, !saved.contains(n) else { return }
         saving = true
         defer { saving = false }
-        let image = loaded[n] ?? thumbs[n]
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
             saveError = tr("Hegemon can't add to your photos. Allow it in Settings › Privacy › Photos.", "Hegemon не может добавлять фото. Разрешите это в «Настройки › Конфиденциальность › Фото».")
+            return
+        }
+        guard let image = await load(n) else {
+            saveError = tr("The picture hasn't come whole. Try again when there's a connection.", "Картинка не загрузилась целиком. Попробуйте ещё раз, когда будет связь.")
             return
         }
         do {
@@ -144,6 +141,7 @@ private struct ViewerPage: View {
                 full = await load()
                 loading = false
             }
+            .onDisappear { full = nil } // unpacked it's big: only what's looked at
     }
 }
 

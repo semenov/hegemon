@@ -300,6 +300,8 @@ final class OpenedFile {
     private(set) var marks: [LineMark] = []
     private(set) var problem: String?
     private(set) var picture: UIImage?
+    /// The same as it came, for one shown small in a document.
+    private(set) var packed: Data?
     /// When it changed under the reader's eyes.
     private(set) var changedAt: Date?
     /// The one with keys, asked for.
@@ -345,6 +347,7 @@ final class OpenedFile {
             if let d = p.data {
                 let bytes = Data(base64Encoded: d)
                 picture = await Task.detached { bytes.flatMap { UIImage(data: $0) } }.value
+                packed = picture == nil ? nil : bytes
                 if picture == nil { p.kind = "binary" }
                 p.data = nil
             }

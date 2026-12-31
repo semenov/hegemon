@@ -237,7 +237,7 @@ final class DocumentRows {
     @ObservationIgnored private var made: (text: String, width: CGFloat)?
     /// Heights that came with a picture.
     @ObservationIgnored private var grown: [String: CGFloat] = [:]
-    @ObservationIgnored private var pictures: [String: UIImage] = [:]
+    @ObservationIgnored private var pictures: [String: ShownPicture] = [:]
     private static let ahead: CGFloat = 900
 
     func show(_ text: String, width: CGFloat) {
@@ -338,7 +338,10 @@ final class DocumentRows {
         look()
     }
 
-    func picture(_ src: String, _ load: (String) async throws -> UIImage) async throws -> UIImage {
+    /// The phone is short of memory: what's near the screen keeps its own.
+    func spare() { pictures = [:] }
+
+    func picture(_ src: String, _ load: (String) async throws -> ShownPicture) async throws -> ShownPicture {
         if let p = pictures[src] { return p }
         let p = try await load(src)
         pictures[src] = p
@@ -390,6 +393,7 @@ struct DocumentView: View {
             if s.top + s.view * 3 > doc.height { more() }
         }
         .onChange(of: text) { doc.show(text, width: doc.width) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in doc.spare() }
         .onAppear { doc.keep = { y in
             var t = Transaction()
             t.disablesAnimations = true

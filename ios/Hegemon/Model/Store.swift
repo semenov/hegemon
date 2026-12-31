@@ -1246,8 +1246,8 @@ final class ChatModel: Identifiable {
         return run
     }
 
-    /// Pictures as sent, fetched from the Mac when one is opened (the chat has thumbnails).
-    @ObservationIgnored private var fullImages: [String: UIImage] = [:]
+    /// The pictures that came from the Mac, within a limit.
+    @ObservationIgnored let pictures = ChatPictures()
 
     /// Brings the part of the chat before what's loaded (the snapshot starts at the last compact).
     func loadEarlier() async {
@@ -1262,48 +1262,52 @@ final class ChatModel: Identifiable {
         tick += 1
     }
 
+    /// A message's picture as sent, for the viewer.
     func fullImage(item: String, n: Int) async -> UIImage? {
-        let key = "\(item)#\(n)"
-        if let img = fullImages[key] { return img }
-        guard let store, !item.hasPrefix("local-"),
-              let data = try? await store.call("GET", "/api/chats/\(id)/image?item=\(item)&n=\(n)", timeout: 40),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let bytes = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }),
-              let img = UIImage(data: bytes) else { return nil }
-        fullImages[key] = img
-        return img
+        guard let data = try? await pictures.data("\(item)#\(n)", { try await self.imageData(item, n) }) else { return nil }
+        return await Task.detached { UIImage(data: data) }.value
+    }
+
+    /// One of a tool's result, small in its card.
+    func toolPicture(item: String, n: Int) async -> ShownPicture? {
+        try? await pictures.shown("\(item)#\(n)", for: .strip) { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await imageData(item, n)
+        }
+    }
+
+    private func imageData(_ item: String, _ n: Int) async throws -> Data {
+        guard !item.hasPrefix("local-") else { throw CancellationError() }
+        return try await pictureData("/api/chats/\(id)/image?item=\(item)&n=\(n)")
     }
 
     /// A picture an answer shows (`![alt](src)`): a file on the Mac, which keeps a copy beside the
     /// chat, or a web address, loaded by the phone itself once the user has tapped it (WebPicture).
-    func answerPicture(item: String, src: String) async throws -> UIImage {
+    func answerPicture(item: String, src: String) async throws -> ShownPicture {
         try await picture("\(item)#\(src)", src: src, from: "/api/chats/\(id)/picture?item=\(Self.query(item))&src=\(Self.query(src))")
     }
 
     /// The same in a task's text, question or report; a new text may show another picture at the same path.
-    func taskPicture(_ task: String, text: String, src: String) async throws -> UIImage {
+    func taskPicture(_ task: String, text: String, src: String) async throws -> ShownPicture {
         try await picture("task:\(task)#\(text.hashValue)#\(src)", src: src, from: "/api/tasks/\(Self.query(task))/picture?src=\(Self.query(src))")
     }
 
-    private func picture(_ key: String, src: String, from path: String) async throws -> UIImage {
-        if let img = fullImages[key] { return img }
-        let bytes: Data
-        if let web = WebPicture(src) {
-            let img = try await web.load()
-            fullImages[key] = img
-            return img
-        } else {
-            guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
-            let data = try await store.call("GET", path, timeout: 40)
-            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let b = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
-                throw AppStore.StoreError.server(trc("The Mac sent no picture", "Мак не прислал картинку"))
-            }
-            bytes = b
+    private func picture(_ key: String, src: String, from path: String) async throws -> ShownPicture {
+        if let web = WebPicture(src) { return try await pictures.shown(key, for: .answer, unpack: WebPicture.image) { try await web.load() } }
+        return try await pictures.shown(key, for: .answer) { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await pictureData(path)
         }
-        guard let img = UIImage(data: bytes) else { throw AppStore.StoreError.server(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
-        fullImages[key] = img
-        return img
+    }
+
+    private func pictureData(_ path: String) async throws -> Data {
+        guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
+        let data = try await store.call("GET", path, timeout: 40)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let bytes = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+            throw AppStore.StoreError.server(trc("The Mac sent no picture", "Мак не прислал картинку"))
+        }
+        return bytes
     }
 
     /// A file an answer links, `[name](path)`, from the Mac: it comes through the relay's file
