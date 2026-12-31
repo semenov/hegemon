@@ -491,6 +491,8 @@ func realOf(dir string) string {
 // movePlace: the project's folder lies elsewhere now, moved by the user; the conversation, secrets and copies follow.
 // (No chat's lock is held.)
 func movePlace(name, to string) error {
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
 	p, ok := placeOf(name)
 	if !ok {
 		return errors.New("No project " + name)

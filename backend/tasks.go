@@ -250,6 +250,9 @@ func (t Todo) own() Todo {
 // saveTasks writes a project's tasks as the chat has them, and gives each a key it lacks. Caller
 // holds c.mu.
 func (c *Chat) saveTasks() {
+	if c.deleted { // the project's next chat has them, or they went to the Trash with it
+		return
+	}
 	project := c.folderKey()
 	taskStore.Lock()
 	defer taskStore.Unlock()

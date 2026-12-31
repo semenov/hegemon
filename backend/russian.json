@@ -228,6 +228,8 @@
  "About a message in General chat": "О сообщении из общего чата",
  "About a message in HQ": "О сообщении из общего чата",
  "Passed on to *": "Передано в «*»",
+ "This was a second chat of the project *, made by mistake. It's a topic now, and the tasks are in the project's chat": "Это был второй чат проекта *, заведённый по ошибке. Теперь это тема, а задачи в чате проекта",
+ "This project had a second chat, made by mistake. What was said there is in the topics now; its tasks are here": "У проекта был второй чат, заведённый по ошибке. Переписка оттуда теперь в темах, а задачи здесь",
  "This topic is a project now: *, in *": "Эта тема стала проектом: *, папка *",
  "This topic couldn't become the project *: *": "Тема не смогла стать проектом *: *",
  "there's one of that name already": "проект с таким именем уже есть",

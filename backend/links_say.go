@@ -57,7 +57,7 @@ func (c *Chat) sideOf(project string) (*Chat, error) {
 		}
 		return nil, fmt.Errorf("%v (`hegemon projects` lists them)", err)
 	}
-	return chatOf(project), nil
+	return chatOf(nameOnDisk(project)), nil
 }
 
 // asksLeft: what a task may still ask since the user's last word on it, so that two agents don't write to each
@@ -401,19 +401,10 @@ func unmet(task string) error {
 	return fmt.Errorf("what this task asked for isn't there yet: %s. If the rest depends on it, hegemon task wait, and you go on when it's done; don't leave the rest to the user. If it isn't needed any more, hegemon task drop <ID>, then report", strings.Join(out, ", "))
 }
 
-// openProject makes the chat of a project that has none, without a word in it: for a task there.
+// openProject is the project's chat, made without a word in it if there was none: for a task there.
 func openProject(project string) (*Chat, error) {
-	s, err := startingModel()
-	if err != nil {
-		return nil, err
-	}
-	model, effort := leveled(s.Model, s.Effort)
-	c := makeChat(ChatMeta{Project: project, Title: project, Effort: effort}, model)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.emitMeta()
-	c.scheduleSave()
-	return c, nil
+	c, _, err := oneChat(ChatMeta{Project: project, Title: project}, "")
+	return c, err
 }
 
 // ---- what they're told ----

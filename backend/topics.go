@@ -93,6 +93,13 @@ func readTopics() {
 			continue
 		}
 		chatsMu.Lock()
+		if chats[c.meta.ID] != nil && c.twinFirst() {
+			delete(chats, c.meta.ID)
+			if ownsState {
+				c.file.remove(chatsDir(), false)
+				os.RemoveAll(filepath.Join(chatsDir(), c.meta.ID))
+			}
+		}
 		switch {
 		case chats[c.meta.ID] != nil: // it had just become a project when the server ended
 			log.Printf("topic %s is a project's chat by now", c.meta.ID)
@@ -286,7 +293,7 @@ func createTopic(body json.RawMessage) (int, any) {
 		return 500, errBody(err.Error())
 	}
 	meta.Project = topicMark + folder
-	status, resp := startChat(meta, in.messageIn, in.Model, first...)
+	status, resp := startTopic(meta, in.messageIn, in.Model, first...)
 	if s, ok := resp.(wireRow); ok && status == 200 {
 		go nameTopic(s.ID, in.Text)
 	}
@@ -482,6 +489,8 @@ func (c *Chat) becomeProject() {
 	if name == "" {
 		return
 	}
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
 	free := nameFree(name) // takes the chats' locks
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -547,25 +556,22 @@ func (c *Chat) changeHome(from string) error {
 	if err := os.MkdirAll(to, 0o755); err != nil {
 		return err
 	}
-	move := func(from, to string) error {
-		if len(c.pages) == 0 {
-			return nil
-		}
-		if err := os.Rename(filepath.Join(from, id), filepath.Join(to, id)); err != nil {
-			return err
-		}
-		for _, p := range c.pages {
-			p.path = pagePath(to, id, p.Page)
-		}
-		return nil
-	}
-	if err := move(from, to); err != nil {
+	if err := c.linkPages(from, to); err != nil {
 		return err
 	}
+	lie := func(dir string) {
+		for _, p := range c.pages {
+			p.path = pagePath(dir, id, p.Page)
+		}
+	}
+	lie(to)
 	if err := c.writeNow(true); err != nil {
-		return errors.Join(err, move(to, from))
+		lie(from)
+		os.RemoveAll(filepath.Join(to, id))
+		return err
 	}
 	c.file.remove(from, false)
+	os.RemoveAll(filepath.Join(from, id))
 	return nil
 }
 

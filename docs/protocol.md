@@ -216,7 +216,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 
 | Request | Body → answer |
 |---|---|
-| `POST /api/chats` | `{project, create?, model?, effort?, idea?, repos?}` and a message's fields → the chat's row, with `id`. `idea:true` with no project: a new one, named after the message. `create`: this name, if there's no such project |
+| `POST /api/chats` | `{project, create?, model?, effort?, idea?, repos?}` and a message's fields → the chat's row, with `id`. `idea:true` with no project: a new one, named after the message. `create`: this name, if there's no such project. If the project has a chat already (another device was first), the message goes to it and its row comes back; `model` and `effort` are then nothing to it |
 | `POST /api/topics` | a message's fields and `{model?, effort?, about?: {chat, item, part?}}` → the row |
 | `GET /api/topics?q=` | those found, the older ones too |
 | `POST /api/chats/:id/messages` | `{text, client_id, images?: [{data, media_type, thumb}], files?: [{blob, key, name, size}], secrets?: [text], answers?, shown?}` → `{ok, id}` |

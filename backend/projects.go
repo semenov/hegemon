@@ -153,7 +153,7 @@ func migrateFolderState() {
 	}
 }
 
-// chatOf is the chat of a project (not an idea), if it has one.
+// chatOf is the chat of a project (not an idea), if it has one; oneChat makes it if not.
 func chatOf(project string) *Chat {
 	for _, c := range allChats() {
 		c.mu.Lock()
@@ -253,8 +253,10 @@ func projectFolder(name string) (int, any) {
 
 // renameProject renames a project's folder; one with a chat is renamed as the chat is.
 func renameProject(name string, body json.RawMessage) (int, any) {
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
 	if c := chatOf(name); c != nil {
-		return renameChat(c.meta.ID, body)
+		return nameChat(c.meta.ID, body)
 	}
 	from, err := projectDir(name)
 	if err != nil {
@@ -311,8 +313,10 @@ func removeProject(name, dir string) error {
 
 // deleteProject removes a project; with a chat, the chat goes too.
 func deleteProject(name string) (int, any) {
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
 	if c := chatOf(name); c != nil {
-		return deleteChat(c.meta.ID, true)
+		return dropChat(c.meta.ID, true)
 	}
 	dir, err := projectDir(name)
 	if err != nil {

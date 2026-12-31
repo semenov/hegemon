@@ -566,6 +566,9 @@ func (c *Chat) findTask(key string) *Todo {
 // claudeAdds: by is "chat" (the user asked for it there), "claude" or another engine (found on the way). Caller
 // holds c.mu.
 func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
+	if c.deleted {
+		return "", errors.New("no such chat")
+	}
 	n, found := 0, by != "chat"
 	for _, t := range c.todos {
 		if t.By == "claude" || t.By == "codex" || t.By == engineOpenCode || t.By == engineAntigravity {

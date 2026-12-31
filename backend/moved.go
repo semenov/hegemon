@@ -138,6 +138,13 @@ func moveClaudeFiles(from, to string) {
 // renameChat renames a chat's folder (the user asked): ~/Dev/<name>. Claude's files
 // for it move along, so --resume goes on with the conversation; the paths it remembers are the old ones, so it's told (moved.go).
 func renameChat(id string, body json.RawMessage) (int, any) {
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
+	return nameChat(id, body)
+}
+
+// nameChat: caller holds oneChatMu.
+func nameChat(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")

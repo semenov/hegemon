@@ -132,7 +132,7 @@ func (c *Chat) giveTask(req localRequest) (string, error) {
 	if _, err := projectDir(req.Project); err != nil {
 		return "", fmt.Errorf("%v (hegemon projects lists them; hegemon handoff --new makes a new one)", err)
 	}
-	to := chatOf(req.Project)
+	to := chatOf(nameOnDisk(req.Project))
 	if to == nil {
 		var err error
 		if to, err = openProject(req.Project); err != nil {

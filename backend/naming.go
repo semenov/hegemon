@@ -259,6 +259,9 @@ func (c *Chat) nameProject(n *naming, old, model, text string) {
 	}
 	defer serving.RUnlock()
 	name := askedName(allocation{Purpose: "name", Chat: n.chat, Project: "@new/" + n.chat}, model, text, n.stopped)
+	oneChatMu.Lock() // the folder gets its name; let go before the agent begins
+	named := sync.OnceFunc(oneChatMu.Unlock)
+	defer named()
 	if name != "" {
 		base := name
 		for i := 2; name != old && !nameFree(name); i++ { // takes the chats' locks
@@ -276,6 +279,7 @@ func (c *Chat) nameProject(n *naming, old, model, text string) {
 			log.Printf("chat %s: %s stays: %v", c.meta.ID[:8], old, err)
 		}
 	}
+	named()
 	meter.record(observation{Named: &projectName{"@new/" + n.chat, c.meta.Project}})
 	c.state.Status = "idle" // not shown: the message begins the turn at once
 	c.sayHeldNow()

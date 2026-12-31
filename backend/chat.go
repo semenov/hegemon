@@ -212,6 +212,7 @@ type ChatMeta struct {
 	// A topic's (topics.go), whose Project is "topic/…": the project of the message it was begun from; the project it's about to become.
 	TopicOf string `json:"topic_of,omitempty"`
 	Becomes string `json:"becomes,omitempty"`
+	Twin    bool   `json:"twin,omitempty"` // it was a second chat of that project (one_chat.go)
 	// It may write nothing in the project's folder (lanes.go).
 	ReadOnly bool `json:"read_only,omitempty"`
 	// It works in this copy of the project (copies.go); 0: in the project's folder.
@@ -344,6 +345,7 @@ func loadChats() {
 	backfillQuestions()
 	fixTurnCosts()
 	fixResumedCosts()
+	oneChatEach()
 	log.Printf("loaded %d chats", len(chats))
 }
 

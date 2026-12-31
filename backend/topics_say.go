@@ -92,7 +92,7 @@ func (c *Chat) passOn(r localRequest) (string, error) {
 	title, agent := c.meta.Title, agentName(c.meta.Engine)
 	c.mu.Unlock()
 	in := messageIn{Text: r.Text, ClientID: "topic-" + newUUID(), From: "From the topic " + title, note: fmt.Sprintf(passedNote, title, agent)}
-	target, id := chatOf(r.To), ""
+	target, id := chatOf(nameOnDisk(r.To)), ""
 	var status int
 	var resp any
 	if target != nil {

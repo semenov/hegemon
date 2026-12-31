@@ -4,6 +4,11 @@
   picking a project that has a chat opens it. Several chats per project would need git worktrees:
   offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
   assumptions: a project may have several git repositories, or none.
+- **One chat** is kept by `oneChat` (`backend/one_chat.go`, hgm-sw8kut, Dec 31): whoever needs a project's chat, a message of the user's, a handoff, a topic, a task for another project, a script, finds or makes it there, under `oneChatMu`;
+  nothing else may call `makeChat` for a project. Before, two devices or agents at once could make two chats, whose lists of the same tasks were saved over each other. Renaming, deleting, moving a folder and a topic becoming a project hold the same lock, so no chat is made for a folder that's just leaving.
+  It's taken before any chat's lock and let go before an agent starts. A chat deleted meanwhile takes no message (404) and saves no tasks. "Shop" is the project `shop` where the disk takes them for one (`nameOnDisk`).
+  **Two of them on the disk** (from before, or a deleted chat restored from the copy): at the start the one used last stays and has the tasks, their conversations, news and links; the other becomes a topic (`oneChatEach`), where all that was said is read, and its agent begins anew. A task it was doing goes on
+  from its conversation, in its copy unless that's taken. Both say so in a notice.
 - **There are only projects** (the user, Dec 24: "I don't like that sketches and projects behave differently... it's a complication").
   Topics (Dec 26, `docs/topics.md`) aren't projects at all, and aren't in this list.
   New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev gets 1-3 English words,

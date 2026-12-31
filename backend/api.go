@@ -427,6 +427,9 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.Project == planningProject {
 		in.Project = ""
 	}
+	if status, resp, ok := chatMadeBy(in.messageIn); ok { // before the folder is looked at: it may have another name by now
+		return status, resp
+	}
 	_, placed := placeOf(in.Project)
 	dir, made := dirOf(in.Project), false
 	if in.Project != "" && !nameRe.MatchString(in.Project) && !(goodName(in.Project) && (placed || isDir(dir))) {
@@ -453,19 +456,6 @@ func createChat(body json.RawMessage) (int, any) {
 	}
 	if in.empty() {
 		return 400, errBody("Empty message")
-	}
-	if status, resp, ok := chatMadeBy(in.messageIn); ok {
-		return status, resp
-	}
-	if in.Project == "" { // there's one, whichever device started it
-		if c := chatOf(""); c != nil {
-			if status, resp := c.send(in.messageIn); status != 200 {
-				return status, resp
-			}
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			return 200, c.summary().wire()
-		}
 	}
 	if made {
 		return startNew(in.Project, false, in.messageIn, in.Model, in.Effort)
@@ -496,21 +486,23 @@ func chatMadeBy(in messageIn) (int, any, bool) {
 	return 0, nil, false
 }
 
-// startChat makes a chat (its folder is there already) and sends it the first message; before goes above that.
-// Without a model it's the settings', or what can be had (start_model.go); "default" is Claude Code's own, picked by hand.
-func startChat(meta ChatMeta, in messageIn, model string, before ...*Item) (int, any) {
-	word := ""
-	switch model {
-	case "":
-		s, err := startingModel()
-		if err != nil {
-			return 409, errBody(err.Error())
-		}
-		model, meta.Effort, word = s.Model, s.Effort, s.word()
-	case "default":
-		model = ""
+// startChat sends a message to the project's chat, made for it if there's none yet (one_chat.go); whichever device or agent was first, all
+// that's written comes to the same one. The project's folder is there already.
+func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
+	c, status, err := oneChat(meta, model)
+	if err != nil {
+		return status, errBody(err.Error())
 	}
-	model, meta.Effort = leveled(model, meta.Effort)
+	return c.begin(in)
+}
+
+// startTopic makes a topic (its folder is there already) and sends it the first message; before goes above that.
+func startTopic(meta ChatMeta, in messageIn, model string, before ...*Item) (int, any) {
+	model, effort, word, err := modelToStart(model, meta.Effort)
+	if err != nil {
+		return 409, errBody(err.Error())
+	}
+	meta.Effort = effort
 	c := makeChat(meta, model)
 	if word != "" {
 		before = append(before, &Item{Kind: "notice", Text: word})
@@ -521,6 +513,11 @@ func startChat(meta ChatMeta, in messageIn, model string, before ...*Item) (int,
 		c.put(it)
 	}
 	c.mu.Unlock()
+	return c.begin(in)
+}
+
+// begin sends the message, and answers with the chat's row.
+func (c *Chat) begin(in messageIn) (int, any) {
 	if status, resp := c.send(in); status != 200 {
 		return status, resp
 	}
@@ -529,7 +526,7 @@ func startChat(meta ChatMeta, in messageIn, model string, before ...*Item) (int,
 	return 200, c.summary().wire()
 }
 
-// makeChat is a new chat with nothing in it yet.
+// makeChat is a new chat with nothing in it yet: a project's only for oneChat.
 func makeChat(meta ChatMeta, model string) *Chat {
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
@@ -618,6 +615,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.deleted {
+		return 404, errBody("No such chat")
+	}
 	itemID := "u-" + in.ClientID
 	if in.ClientID == "" {
 		itemID = c.newID("u")
@@ -1003,6 +1003,13 @@ func (c *Chat) startOver() {
 // stay where they are, and Claude's own transcript stays (`claude --resume`). With trash, its
 // folder (an idea's, or a project's in ~/Dev) goes to the Mac's Trash first (archive.go).
 func deleteChat(id string, trash bool) (int, any) {
+	oneChatMu.Lock()
+	defer oneChatMu.Unlock()
+	return dropChat(id, trash)
+}
+
+// dropChat: caller holds oneChatMu.
+func dropChat(id string, trash bool) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 200, map[string]bool{"ok": true}

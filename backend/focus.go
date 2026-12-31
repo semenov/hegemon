@@ -374,7 +374,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 
 	var target *Chat
 	if !r.New {
-		if target = chatOf(r.To); target == c {
+		if target = chatOf(nameOnDisk(r.To)); target == c {
 			return "", errors.New("that's this chat")
 		}
 	}
