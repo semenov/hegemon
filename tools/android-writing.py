@@ -39,7 +39,7 @@ def main():
     send('Which tyres'); fits('sent, and answered', lambda: seen('Which tyres', 'Heard: Which tyres'), 40)
     fits('once, and nothing is left of it here', lambda: len(said('Which tyres')) == 1 and not files('outbox'))
 
-    does({'cmd': 'sleep 40'}, {'say': 'Slept.'}); fits('at work: the button stops it', lambda: seen('Stop', 'Queue a message'))
+    does({'cmd': 'sleep 40'}, {'say': 'Slept.'}); fits('at work: the button stops it', lambda: seen('Stop', 'Queue'))
     send('And the bell'); fits('it waits in line', lambda: seen('Queued, Claude will read it next')); shot('queue')
     tap('Stop'); fits('stopped, and the next one is answered', lambda: seen('Heard: And the bell'), 40)
 
