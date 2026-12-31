@@ -72,7 +72,12 @@ func TestVersions(t *testing.T) {
 		for k, v := range more {
 			msg[k] = v
 		}
-		return r.say(ch, msg)
+		w := r.say(ch, msg)
+		if pc := r.m.chans[ch]; pc != nil { // what it says of itself counts from its first sealed message; this one asks for nothing
+			zero := make([]byte, 12)
+			r.m.handle(ch, frameData, pc.sc.recv.Seal(zero, zero, []byte("x"), nil))
+		}
+		return w
 	}
 	row := func() deviceRow {
 		_, body := listDevices(nil)
