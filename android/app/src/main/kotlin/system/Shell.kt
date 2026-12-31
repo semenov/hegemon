@@ -52,6 +52,8 @@ internal val CAN = listOf("sites")
 
 /** Whether one can dictate here at all. */
 internal const val HEARS = true
+/** Whether it opens again by itself once it's updated: Android opens nothing. */
+internal const val REOPENS = false
 /** Whether a code is scanned with a camera here. */
 internal const val SCANS = true
 

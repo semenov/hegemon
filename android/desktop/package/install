@@ -1,0 +1,62 @@
+#!/bin/sh
+# Puts the window that lies beside this file in its place for this user, no root (docs/linux-app.md, The package): relay/install.sh runs it at the first
+# installation, the window itself at an update (ThisInstaller.kt).
+#   install              ~/.local/share/lunokod/<version>, "current" beside it, the command ~/.local/bin/lunokod, the entry in the menu, the icon, hegemon:// links
+#   install --replace    the same version once more, over the one that's there (tools/linux-app.sh put)
+#   install --remove [--delete-chats]   all of that away; what the window keeps stays, or goes too
+# A window that's open goes on with its own folder: nothing in it is touched, the window deletes it once a newer one has worked (Installer.tidy).
+set -u
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/ai.semenov.hegemon
+mimes=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
+root=$data/lunokod
+command=$HOME/.local/bin/lunokod
+entry=$data/applications/lunokod.desktop
+icon=$data/icons/hicolor/512x512/apps/lunokod.png
+stop() { echo "lunokod: $*" >&2; exit 1; }
+menu() { command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data/applications" >/dev/null 2>&1; touch "$data/icons/hicolor" 2>/dev/null; :; }
+
+if [ "${1:-}" = --remove ]; then
+  # Without its files it would break at the next step: closed, as by the user
+  for p in /proc/[0-9]*; do case $(readlink "$p/exe" 2>/dev/null) in "$(readlink -f "$root")"/*) kill "${p#/proc/}" 2>/dev/null; gone=1 ;; esac; done
+  [ -n "${gone:-}" ] && sleep 3
+  case $(readlink "$command") in "$root"/*) rm -f "$command" ;; esac
+  rm -f "$entry" "$icon"; rm -rf "$root" || exit 1
+  [ -f "$mimes" ] && grep -q '=lunokod\.desktop;*$' "$mimes" && sed -i '/^x-scheme-handler\/hegemon=lunokod\.desktop;*$/d' "$mimes"
+  menu
+  if [ "${2:-}" = --delete-chats ]; then rm -rf "$state"; echo "✓ The window is removed, with what it kept"
+  else echo "✓ The window is removed"; [ -d "$state" ] && echo "  What it kept stays in $state"; fi
+  exit 0
+fi
+
+[ "$(id -u)" != 0 ] || stop "run it as the user who will use the window, not as root"
+version=$(cat "$here/version") && [ -n "$version" ] || stop "this isn't a whole package"
+name=$version
+if [ -d "$root/$name" ]; then
+  if [ "${1:-}" = --replace ]; then name=$version.$(date +%s); elif [ "$here" != "$(readlink -f "$root/$name")" ]; then # left by one that was broken off, or taken back
+    [ "$(readlink "$root/current")" = "$name" ] || { rm -rf "$root/$name.gone"; mv "$root/$name" "$root/$name.gone" && rm -rf "$root/$name.gone"; }
+  fi
+fi
+
+if [ ! -d "$root/$name" ]; then
+  # It has to run here before anything is changed: another processor, a library that's missing
+  said=$("$here/lunokod" --check 2>&1) && [ "${said##*
+}" = "lunokod $version" ] || stop "the window doesn't run here: $(printf %s "$said" | grep -v '^[[:space:]]*at ' | head -5)"
+  find "$root" -maxdepth 1 -name '.new-*' -mmin +60 -exec rm -rf {} + 2>/dev/null # of one that was broken off
+  mkdir -p "$root" && new=$(mktemp -d "$root/.new-XXXXXX") || stop "can't write to $root"
+  trap 'rm -rf "$new"' EXIT
+  cp -R "$here/." "$new/" && chmod 755 "$new" && mv "$new" "$root/$name" || stop "can't write to $root"
+fi
+# In one step: whoever starts it meanwhile gets the old one or the new one
+ln -sfn "$name" "$root/.current" && mv -T "$root/.current" "$root/current" || stop "can't write to $root"
+
+mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$icon")" || exit 1
+if [ ! -e "$command" ] || [ -L "$command" ]; then ln -sfn "$root/current/lunokod" "$command"; fi
+cp "$here/icon.png" "$icon"
+# In an entry a path stands in quotes, with \ before what a shell would take, and \ itself doubled once more; % doubled
+path=$(printf %s "$root/current/lunokod" | sed 's/[\\"`$]/\\&/g; s/\\/\\\\/g; s/%/%%/g')
+awk -v p="$(printf %s "$path" | sed 's/\\/\\\\/g')" '{ i = index($0, "@LUNOKOD@"); if (i) $0 = substr($0, 1, i - 1) p substr($0, i + 9); print }' "$here/lunokod.desktop" > "$entry.new" && mv "$entry.new" "$entry" || exit 1
+command -v xdg-mime >/dev/null 2>&1 && xdg-mime default lunokod.desktop x-scheme-handler/hegemon >/dev/null 2>&1
+menu
+echo "✓ The window is installed, Lunokod $version: it's in the applications menu"

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"os"
+	"strings"
 )
 
 // What the relay says of itself, GET /v1/about: the computer asks as it connects and tells its devices (backend/versions.go). One from before
@@ -11,13 +12,15 @@ import (
 const relayAPI = 1
 
 // The version last released of each app that people can get by themselves (TestFlight, a store, a download), by what the app calls itself:
-// "ios", "mac", "android". A device with an older one says that a newer one is out. None is released yet. Change it once people can get the version,
+// "ios", "mac", "android", "linux". A device with an older one says that a newer one is out. None is released yet. Change it once people can get the version,
 // not when it's sent in (docs/versions.md).
 var appsOut = map[string]string{}
 
 func init() {
-	if v := os.Getenv("ANDROID_OUT"); v != "" { // for a trial, as RELEASES_URL (tools/android-update.py)
-		appsOut["android"] = v
+	for _, app := range []string{"android", "linux"} { // for a trial, as RELEASES_URL: ANDROID_OUT, LINUX_OUT (tools/android-update.py, docs/linux-app.md)
+		if v := os.Getenv(strings.ToUpper(app) + "_OUT"); v != "" {
+			appsOut[app] = v
+		}
 	}
 }
 

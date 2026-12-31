@@ -337,6 +337,11 @@ func uninstall(args []string) error {
 		os.Remove(oldProgram(path))
 		fmt.Println("✓ The program is removed: " + path)
 	}
+	if out, err := removeWindow(*drop); err != nil {
+		fmt.Printf("! The window couldn't be removed: %v %s\n", err, out)
+	} else if out != "" {
+		fmt.Println(out)
+	}
 	if copies, _ := os.ReadDir(copiesAt); len(copies) > 0 {
 		fmt.Println("  Copies of projects that tasks worked in stay in " + copiesAt)
 	}

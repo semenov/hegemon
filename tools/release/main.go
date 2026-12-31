@@ -1,6 +1,7 @@
 // The key that releases of Lunokod are signed with, and a release's list of files (docs/release.md). tools/release.sh runs it.
 //
 //	release key <file>                                  makes the key if there's none, prints its public half
+//	release sign <file> <list>                          signs a list made elsewhere (tools/linux-release.py): <list>.sig
 //	release list <file> <version> <date> <commit> <dir>  writes release.txt with the sums of the .gz files in dir, and release.txt.sig
 package main
 
@@ -42,6 +43,10 @@ func key(path string, make bool) (ed25519.PrivateKey, error) {
 	return ed25519.NewKeyFromSeed(seed), nil
 }
 
+func sign(k ed25519.PrivateKey, text []byte, path string) error {
+	return os.WriteFile(path+".sig", []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(k, text))+"\n"), 0o644)
+}
+
 func run(a []string) error {
 	switch {
 	case len(a) == 2 && a[0] == "key":
@@ -50,6 +55,16 @@ func run(a []string) error {
 			fmt.Println(base64.StdEncoding.EncodeToString(k.Public().(ed25519.PublicKey)))
 		}
 		return err
+	case len(a) == 3 && a[0] == "sign":
+		k, err := key(a[1], false)
+		if err != nil {
+			return err
+		}
+		text, err := os.ReadFile(a[2])
+		if err != nil {
+			return err
+		}
+		return sign(k, text, a[2])
 	case len(a) == 6 && a[0] == "list":
 		k, err := key(a[1], false)
 		if err != nil {
@@ -68,10 +83,9 @@ func run(a []string) error {
 		if err := os.WriteFile(filepath.Join(dir, "release.txt"), []byte(text), 0o644); err != nil {
 			return err
 		}
-		sig := base64.StdEncoding.EncodeToString(ed25519.Sign(k, []byte(text)))
-		return os.WriteFile(filepath.Join(dir, "release.txt.sig"), []byte(sig+"\n"), 0o644)
+		return sign(k, []byte(text), filepath.Join(dir, "release.txt"))
 	}
-	return errors.New("release key <file> | release list <key> <version> <date> <commit> <dir>")
+	return errors.New("release key <file> | release sign <key> <list> | release list <key> <version> <date> <commit> <dir>")
 }
 
 func main() {

@@ -36,6 +36,7 @@ import (
 //	uninstallService, ownService,
 //	serviceJob, registerService, servicesNaming,
 //	serviceName, serviceProgram                  who starts us, at login and after an update
+//	removeWindow                                 the window that was installed along with us (setup.go)
 
 // foldersGuarded: a command that walks the home folder would have the system ask the user (folders.go).
 const foldersGuarded = foldersPrompt != ""

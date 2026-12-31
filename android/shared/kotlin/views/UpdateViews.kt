@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
             if (!update.allowed) Text(tr("It's downloaded. Android wants your permission once: allow Lunokod to install apps, then come back.", "Уже скачано. Один раз Android попросит разрешение: разрешите Lunokod устанавливать приложения и вернитесь сюда."), style = quiet(14))
             MainButton(tr("Install ${s.version}", "Установить ${s.version}"), down) { update.finish() }
         }
-        is AppUpdate.State.Installing -> Text(tr("Installing. The app closes when it's done.", "Устанавливается. Когда будет готово, приложение закроется."), style = quiet(14))
+        is AppUpdate.State.Installing -> Text(if (REOPENS) tr("Installing. The window closes and opens again by itself.", "Устанавливается. Окно закроется и само откроется снова.") else tr("Installing. The app closes when it's done.", "Устанавливается. Когда будет готово, приложение закроется."), style = quiet(14))
         is AppUpdate.State.Failed -> { Text(s.why, style = ui(14, color = Theme.attention).airy()); QuietButton(tr("Try again", "Попробовать снова"), down) { update.go() } }
     }
 }

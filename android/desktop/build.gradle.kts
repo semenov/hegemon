@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-version = "0.1.0" // here for each release by hand
+version = providers.gradleProperty("appVersion").getOrElse("0.1.0") // here for each release by hand; -PappVersion for a trial
 
 kotlin { jvmToolchain(21) }
 
@@ -16,6 +16,7 @@ kotlin { jvmToolchain(21) }
 abstract class Config : DefaultTask() {
     @get:Input abstract val number: Property<String>
     @get:Input abstract val released: Property<Boolean>
+    @get:Input abstract val key: Property<String>
     @get:OutputDirectory abstract val out: DirectoryProperty
     @TaskAction fun write() = out.get().asFile.resolve("BuildConfig.kt").writeText("""
         package ai.semenov.hegemon
@@ -25,12 +26,15 @@ abstract class Config : DefaultTask() {
             /** One that people get: only that one may put a newer one in its place, and none of the doors for trials are in it. */
             const val RELEASED = ${released.get()}
             const val DEBUG = ${!released.get()}
+            /** What releases are signed with, its public half: the server's own (backend/release.go). */
+            const val RELEASE_KEY = "${key.get()}"
         }
     """.trimIndent() + "\n")
 }
 val config = tasks.register<Config>("config") {
     number = project.version.toString()
     released = providers.gradleProperty("released").isPresent
+    key = providers.gradleProperty("releaseKey").orElse(providers.fileContents(rootProject.layout.projectDirectory.file("../backend/release.go")).asText.map { Regex("releaseKey = \"([^\"]+)\"").find(it)!!.groupValues[1] }) // another for a trial
     out = layout.buildDirectory.dir("generated/config")
 }
 
@@ -39,7 +43,7 @@ val shared = tasks.register<Sync>("shared") {
     from(rootDir.resolve("../ios/Hegemon/Fonts")) { include("*.ttf"); into("fonts") }
     from(rootDir.resolve("../backend/russian.json")) { into("words") }
     from(rootDir.resolve("../backend/words")) { include("*-*.json"); into("words") }
-    from(rootDir.resolve("../ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png"))
+    from("package/icon.png")
     into(layout.buildDirectory.dir("generated/shared"))
 }
 
@@ -69,14 +73,16 @@ dependencies {
 
 compose.desktop.application { mainClass = "ai.semenov.hegemon.MainKt" }
 
-/** The window as a folder: lib/ and a command that starts it with the Java there is. A package with a Java of its own is a task of its own. */
+/** The window as a folder: lib/, a command that starts it with the Java there is, and what the package needs. tools/linux-release.py makes a package of it, with a Java of its own. */
 val window = tasks.register<Sync>("window") {
     into("lib") { from(tasks.jar) }
     // Google's libraries and JetBrains' of the same name have files of the same name: the group goes before it
     for (a in configurations.runtimeClasspath.get().incoming.artifacts.resolvedArtifacts.get()) (a.id.componentIdentifier as? ModuleComponentIdentifier)?.let { m ->
         into("lib") { from(a.file) { rename { "${m.group}.$it" } } }
     }
-    from("lunokod") { filePermissions { unix("755") } }
+    from("package") { filePermissions { unix("755") }; include("lunokod", "install", "renew") }
+    from("package") { include("lunokod.desktop", "icon.png") }
+    from(resources.text.fromString("${project.version}\n")) { rename { "version" } }
     into(layout.buildDirectory.dir("window/$target"))
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }

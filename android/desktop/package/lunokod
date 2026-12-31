@@ -1,0 +1,12 @@
+#!/bin/sh
+# Lunokod's window (docs/linux-app.md). Its own Java lies beside it in what people get; without it: Java 21 or newer, JAVA_HOME's or the one in PATH.
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+[ "${1:-}" = --uninstall ] && exec sh "$here/install" --remove
+java=$here/java/bin/java
+[ -x "$java" ] || java=${JAVA_HOME:+$JAVA_HOME/bin/}java
+command -v "$java" >/dev/null || { echo "Lunokod needs Java 21 or newer (on Ubuntu: sudo apt install openjdk-21-jre)" >&2; exit 1; }
+# The memory: what a chat takes, and no more kept than needed. The name is by which the desktop knows the window.
+[ "$(uname)" = Linux ] && open="--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED" # for the name
+# In the package the library that draws lies ready; else it's unpacked from its jar into ~/.skiko
+[ -d "$here/native" ] && set -- "-Dskiko.library.path=$here/native" -cp "$here/lib/*" ai.semenov.hegemon.MainKt "$@" || set -- -cp "$here/lib/*" ai.semenov.hegemon.MainKt "$@"
+exec "$java" $open -Xmx768m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -Dlunokod.home="$here" --enable-native-access=ALL-UNNAMED "$@"

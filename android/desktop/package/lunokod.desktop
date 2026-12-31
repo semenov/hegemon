@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Lunokod
+Comment=Chat with the coding agents on your computers
+Comment[ru]=Чат с агентами на ваших компьютерах
+Comment[de]=Chat mit den Agenten auf deinen Computern
+Comment[fr]=Discutez avec les agents de vos ordinateurs
+Comment[es]=Chatea con los agentes de tus ordenadores
+Comment[pt_BR]=Converse com os agentes nos seus computadores
+Comment[ja]=コンピュータ上のエージェントとチャット
+Comment[ko]=컴퓨터의 에이전트와 채팅
+Exec="@LUNOKOD@" %u
+Icon=lunokod
+Terminal=false
+Categories=Development;
+Keywords=Claude;Codex;agents;chat;
+MimeType=x-scheme-handler/hegemon;
+StartupNotify=true
+StartupWMClass=lunokod

@@ -91,6 +91,9 @@ func madeNet(name string) bool {
 
 func inCloud() bool { return false }
 
+// removeWindow: the Mac's app is installed, and deleted, by itself.
+func removeWindow(drop bool) (string, error) { return "", nil }
+
 // ---- small services ----
 
 // trashPlace is where a deleted project is to be looked for, "" for the Trash everybody knows.

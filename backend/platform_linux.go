@@ -136,6 +136,22 @@ func dataHome() string {
 	return cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(homeDir, ".local", "share"))
 }
 
+// removeWindow takes away the window (docs/linux-app.md, The package), by its own script; "" if there's none. drop: what it kept too.
+func removeWindow(drop bool) (string, error) {
+	script := filepath.Join(dataHome(), "lunokod", "current", "install")
+	if _, err := os.Stat(script); err != nil {
+		return "", nil
+	}
+	args := []string{script, "--remove"}
+	if drop {
+		args = append(args, "--delete-chats")
+	}
+	cmd := exec.Command("sh", args...)
+	cmd.Env = append(os.Environ(), "HOME="+homeDir)
+	out, err := cmd.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
 // ownTrash is where deleted projects go on a machine without a desktop. Nothing empties it.
 func ownTrash() string { return filepath.Join(stateDir, "trash") }
 

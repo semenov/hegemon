@@ -46,6 +46,9 @@ internal const val HEARS = false
 /** Whether a code is scanned with a camera here. */
 internal const val SCANS = false
 
+/** Whether it opens again by itself once it's updated (ThisInstaller.kt). */
+internal const val REOPENS = true
+
 /** The window's place in the system. */
 class Shell(val world: World?)
 val LocalShell = staticCompositionLocalOf { Shell(null) }

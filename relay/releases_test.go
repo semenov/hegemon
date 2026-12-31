@@ -42,6 +42,38 @@ func TestReleases(t *testing.T) {
 	}
 }
 
+// The window for Linux: its own numbers, and nothing of it before it's out.
+func TestLinuxWindow(t *testing.T) {
+	rl, err := newRelay(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := appsOut
+	defer func() { appsOut = was }()
+	for out, all := range map[string]map[string]string{
+		"": {"latest/linux.txt": "", "latest/linux.txt.sig": ""},
+		"0.2.0": {
+			"latest/linux.txt":                  "/download/linux-v0.2.0/linux.txt",
+			"latest/linux.txt.sig":              "/download/linux-v0.2.0/linux.txt.sig",
+			"0.1.0/lunokod-linux-x64.tar.gz":    "/download/linux-v0.1.0/lunokod-linux-x64.tar.gz",
+			"latest/hegemon-linux-amd64.gz":     "/latest/download/hegemon-linux-amd64.gz",
+			"latest/lunokod-linux-arm64.tar.gz": "/download/linux-v0.2.0/lunokod-linux-arm64.tar.gz",
+		},
+	} {
+		appsOut = map[string]string{"linux": out}
+		for path, want := range all {
+			w := httptest.NewRecorder()
+			rl.routes().ServeHTTP(w, httptest.NewRequest("GET", "/dl/"+path, nil))
+			if want != "" {
+				want = releasesAt + want
+			}
+			if got := w.Header().Get("Location"); got != want || want == "" && w.Code != 404 {
+				t.Errorf("%q out, %s: %d %q, want %q", out, path, w.Code, got, want)
+			}
+		}
+	}
+}
+
 func TestAndroid(t *testing.T) {
 	rl, err := newRelay(t.TempDir())
 	if err != nil {

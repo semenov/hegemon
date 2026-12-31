@@ -1,0 +1,18 @@
+#!/bin/sh
+# Left behind by a window that has put a newer one in its place and closes (ThisInstaller.kt): starts the new one, and if that one can't stay up, puts
+# the old one back and starts it, as the server does with itself (docs/release.md, Updates).
+#   renew <the closing window's process> <its folder>, both from the old version
+old=$1 mine=$2 root=$(dirname "$2")
+i=0; while kill -0 "$old" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
+new=$(readlink "$root/current")
+"$root/current/lunokod" & started=$!
+i=0; while [ $i -lt 100 ]; do
+  kill -0 $started 2>/dev/null || { wait $started; code=$?; break; }
+  sleep 0.2; i=$((i + 1))
+done
+# It stays; or was closed by the person or with the session (a signal to end)
+case ${code:-0} in 0 | 129 | 130 | 143) exit 0 ;; esac
+[ "$(readlink "$root/current")" = "$new" ] && [ -x "$mine/lunokod" ] || exit 1
+ln -sfn "$(basename "$mine")" "$root/.current" && mv -T "$root/.current" "$root/current"
+echo "$new" > "$root/bad"
+exec "$mine/lunokod"

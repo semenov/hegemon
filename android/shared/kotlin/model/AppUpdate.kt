@@ -14,6 +14,17 @@ import kotlinx.coroutines.withContext
 
 /** The system's part of an update; the tests give another. */
 interface Installer {
+    /** What's released for this device: its name in the list, and the list, beside which its signature lies if there's one to check. */
+    val name: String get() = "hegemon-android"
+    val list: String get() = "android.txt"
+    val ending: String get() = "apk"
+    /** Whether the list is ours. Android looks at whose the app itself is, so there the list has no signature. */
+    val signed: Boolean get() = false
+    fun trusts(list: ByteArray, signature: String): Boolean = false
+    /** How much room it all takes, by the file's size: Android makes a copy of its own. */
+    fun takes(size: Long): Long = size * 2
+    /** Why the last one isn't here though it was installed. Said once. */
+    fun trouble(): String? = null
     fun room(at: File): Long = Long.MAX_VALUE
     /** It's this very app, later than the one here, and signed with the same key. Android looks at that too, but says it badly. */
     fun fits(apk: File): Boolean = false
@@ -45,12 +56,15 @@ class AppUpdate(private val world: World, private val installer: Installer) {
     /** The person was sent to the system's settings: back from there it goes on by itself. */
     private var asked = false
 
-    init { world.scope.launch { withContext(world.io) { whole() }?.let { if (state == State.None) state = State.Ready(it.first) } } }
+    init { world.scope.launch {
+        val (here, trouble) = withContext(world.io) { whole() to installer.trouble() }
+        if (state == State.None) { if (trouble != null) state = State.Failed(trouble) else if (here != null) state = State.Ready(here.first) }
+    } }
 
     /** What's here whole and later than this app; the rest, that of the last update too, goes. */
     private fun whole(): Pair<String, File>? {
         val all = dir.listFiles().orEmpty().mapNotNull { f -> named.matchEntire(f.name)?.let { it.groupValues[1] to f } }.filter { AppVersion.later(it.first, AppVersion.number) }
-        val best = all.filter { it.second.extension == "apk" }.maxWithOrNull { a, b -> if (AppVersion.later(a.first, b.first)) 1 else if (AppVersion.later(b.first, a.first)) -1 else 0 }
+        val best = all.filter { it.second.name.endsWith("." + installer.ending) }.maxWithOrNull { a, b -> if (AppVersion.later(a.first, b.first)) 1 else if (AppVersion.later(b.first, a.first)) -1 else 0 }
         dir.listFiles().orEmpty().forEach { f -> if (all.none { it.second == f } || best != null && f != best.second) f.delete() }
         return best
     }
@@ -72,18 +86,19 @@ class AppUpdate(private val world: World, private val installer: Installer) {
 
     private suspend fun fetch(): Pair<String, File> {
         val at = Relay.http(Relay.forCodes) + "/dl"
-        val said = world.net.read("$at/latest/android.txt", null, 0) { status, s -> if (status == 200) s.reader().buffered(1_000).readLine().orEmpty() else if (status == 404) "" else null } ?: throw RelayError.NoRelay()
-        val r = line.find(said)?.destructured?.let { (v, sha, size) -> Release(v, sha, size.toLong()) }?.takeIf { it.size < MOST && AppVersion.later(it.version, AppVersion.number) }
+        val said = small("$at/latest/${installer.list}")
+        if (installer.signed && said.isNotEmpty() && !withContext(world.io) { installer.trusts(said, small("$at/latest/${installer.list}.sig").decodeToString()) }) { Log.add("update: the list isn't signed"); throw Failed(tr("This version isn't signed with Lunokod's key, so it wasn't installed.", "Эта версия не подписана ключом Lunokod, поэтому она не установлена.")) }
+        val r = Regex("""^${installer.name} $line""", RegexOption.MULTILINE).find(said.decodeToString())?.destructured?.let { (v, sha, size) -> Release(v, sha, size.toLong()) }?.takeIf { it.size < MOST && AppVersion.later(it.version, AppVersion.number) }
             ?: throw Failed(tr("There's no newer version to download yet. Try again later.", "Новой версии для загрузки пока нет. Попробуйте позже."))
-        val name = "${r.version}-${r.sha.take(16)}"; val part = File(dir, "$name.part"); val file = File(dir, "$name.apk")
+        val name = "${r.version}-${r.sha.take(16)}"; val part = File(dir, "$name.part"); val file = File(dir, "$name.${installer.ending}")
         if (withContext(world.io) { whole() }?.second == file) return r.version to file
         var got = withContext(world.io) { dir.mkdirs(); if (part.length() > r.size) part.delete(); part.length() }
-        val lacks = r.size * 2 - got + SPARE - withContext(world.io) { installer.room(dir) } // the system makes a copy of its own
+        val lacks = installer.takes(r.size) - got + SPARE - withContext(world.io) { installer.room(dir) }
         if (lacks > 0) throw Failed((lacks / 1_000_000 + 1).let { tr("Not enough space: $it MB more is needed.", "Не хватает места: нужно освободить ещё $it МБ.") })
         var tries = 0
         while (got < r.size) {
             val before = got
-            val status = try { world.net.read("$at/${r.version}/hegemon-android.apk", null, before) { status, s ->
+            val status = try { world.net.read("$at/${r.version}/${installer.name}.${installer.ending}", null, before) { status, s ->
                 if (status == 200 || status == 206) FileOutputStream(part, status == 206).use { out ->
                     val some = ByteArray(1 shl 16); var n = if (status == 206) before else 0
                     while (n < r.size) { val k = s.read(some, 0, minOf(some.size.toLong(), r.size - n).toInt()); if (k < 0) break; out.write(some, 0, k); n += k; val now = n; world.scope.launch { if (state is State.Coming) state = State.Coming(now, r.size) } }
@@ -99,6 +114,12 @@ class AppUpdate(private val world: World, private val installer: Installer) {
         Log.add("update: ${r.version} is here")
         return r.version to file
     }
+
+    /** A list or its signature; empty if there's none. */
+    private suspend fun small(url: String): ByteArray = world.net.read(url, null, 0) { status, s -> if (status == 200) {
+        val some = ByteArray(10_000); var n = 0; while (n < some.size) { val k = s.read(some, n, some.size - n); if (k < 0) break; n += k }
+        some.copyOf(n)
+    } else if (status == 404) ByteArray(0) else null } ?: throw RelayError.NoRelay()
 
     private fun sum(f: File): String {
         val d = MessageDigest.getInstance("SHA-256")
@@ -125,8 +146,8 @@ class AppUpdate(private val world: World, private val installer: Installer) {
     }
 
     private companion object {
-        val line = Regex("""^hegemon-android (\d{1,3}\.\d{1,3}\.\d{1,3}) ([0-9a-f]{64}) (\d{1,10})\b""")
-        val named = Regex("""(\d+\.\d+\.\d+)-[0-9a-f]{16}\.(apk|part)""")
+        val line = """(\d{1,3}\.\d{1,3}\.\d{1,3}) ([0-9a-f]{64}) (\d{1,10})\b"""
+        val named = Regex("""(\d+\.\d+\.\d+)-[0-9a-f]{16}\.(apk|tar\.gz|part)""")
         const val MOST = 500_000_000L; const val SPARE = 50_000_000L
     }
 }

@@ -16,6 +16,12 @@ var installScript []byte
 
 const releasesAt = "https://github.com/semenov/hegemon/releases"
 
+// The window for Linux (docs/linux-app.md, The package): lunokod-linux-x64.tar.gz, -arm64, and their signed list.
+const (
+	linuxPackage = "lunokod-linux-"
+	linuxList    = "linux.txt"
+)
+
 var (
 	releaseVersion = regexp.MustCompile(`^\d{1,6}\.\d{1,6}\.\d{1,6}$`)
 	releaseName    = regexp.MustCompile(`^[a-z0-9][a-zA-Z0-9.-]{0,60}$`)
@@ -34,12 +40,18 @@ func serveRelease(w http.ResponseWriter, r *http.Request) {
 		at = releasesAt
 	}
 	version, file := r.PathValue("version"), r.PathValue("file")
-	// Android's app has releases of its own, and "latest" at GitHub is always the server's (tools/android-release.py)
-	tag := "v"
-	if file == androidApp || file == androidSum {
-		tag = "android-v"
+	// Android's app and Linux's window have releases of their own, and "latest" at GitHub is always the server's (tools/android-release.py, linux-release.py)
+	tag, app := "v", ""
+	switch {
+	case file == androidApp || file == androidSum:
+		app = "android"
+	case file == linuxList || file == linuxList+".sig" || strings.HasPrefix(file, linuxPackage):
+		app = "linux"
+	}
+	if app != "" {
+		tag = app + "-v"
 		if version == "latest" {
-			version = appsOut["android"] // "" isn't a version: not found
+			version = appsOut[app] // "" isn't a version: not found
 		}
 	}
 	switch {

@@ -66,6 +66,16 @@ picture(set + "icon.png", ground: (top, bottom), rails: (mint, deep), moon: crea
 // Dark is the same: without a picture of its own iOS makes one up. Tinted is by brightness alone: the moon the brightest, on black.
 picture(set + "icon-dark.png", ground: (top, bottom), rails: (mint, deep), moon: cream)
 picture(set + "icon-tinted.png", ground: ("#000000", "#000000"), rails: ("#B4B4B4", "#7C7C7C"), moon: "#FFFFFF")
+// Linux masks nothing: its tile has round corners and a margin of its own (docs/linux-app.md, The package)
+do {
+    let side = 512.0, tile = CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 28, dy: 28)
+    let c = CGContext(data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.interpolationQuality = .high
+    c.addPath(CGPath(roundedRect: tile, cornerWidth: 100, cornerHeight: 100, transform: nil)); c.clip()
+    c.draw(NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: set + "icon.png")))!.cgImage!, in: tile)
+    let path = "android/desktop/package/icon.png"
+    try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path)); print("wrote", path)
+}
 
 // MARK: SVG
 

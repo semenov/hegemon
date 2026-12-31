@@ -35,7 +35,7 @@ class UpdateTest {
         val sha = MessageDigest.getInstance("SHA-256").digest(sum).joinToString("") { "%02x".format(it) }
         far.shelf["$dl/latest/android.txt"] = "hegemon-android $version $sha ${apk.size} 2026-12-31 0123456789ab\n".toByteArray(); far.shelf["$dl/$version/hegemon-android.apk"] = apk
     }
-    private fun test(body: suspend TestScope.(AppUpdate) -> Unit) = runTest {
+    private fun test(system: Installer = this.system, body: suspend TestScope.(AppUpdate) -> Unit) = runTest {
         val d = StandardTestDispatcher(testScheduler); val scope = CoroutineScope(d + SupervisorJob())
         try { val u = World(far, Pocket(), Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = false, installer = system).update; wait(); body(u) } finally { scope.cancel(); runCurrent() }
     }
@@ -57,6 +57,27 @@ class UpdateTest {
         u.finish(); system.yes = true; u.back(); wait(); assertEquals(1, system.put.size)
         u.back(); wait(6_000); assertEquals("its question was left", AppUpdate.State.Ready("99.0.1"), u.state)
     } }
+
+    /** The window on Linux: a list for several kinds of computers, signed. */
+    @Test fun signedList() {
+        val put = ArrayList<String>(); val at = "$dl/latest/linux.txt"; val sha = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }; var sorry: String? = null
+        val linux = object : Installer {
+            override val name = "lunokod-linux-x64"; override val list = "linux.txt"; override val ending = "tar.gz"; override val signed = true; override val allowed = true
+            override fun trusts(list: ByteArray, signature: String) = signature == "ours" + list.size
+            override fun fits(apk: File) = true
+            override fun trouble() = sorry
+            override fun install(apk: File, failed: (String?) -> Unit) { put += apk.name }
+        }
+        val list = "lunokod-linux-arm64 99.0.1 ${"0".repeat(64)} 5 2026-12-31 0123456789ab\nlunokod-linux-x64 99.0.1 $sha ${apk.size} 2026-12-31 0123456789ab\n".toByteArray()
+        far.shelf[at] = list; far.shelf["$dl/99.0.1/lunokod-linux-x64.tar.gz"] = apk
+        test(linux) { u ->
+            fun why() = (u.state as AppUpdate.State.Failed).why
+            u.go(); wait(); assertTrue(why(), why().contains("isn't signed")); assertEquals("nothing is loaded", 0, files.size)
+            far.shelf["$at.sig"] = "theirs".toByteArray(); u.go(); wait(); assertTrue(why(), why().contains("isn't signed"))
+            far.shelf["$at.sig"] = "ours${list.size}".toByteArray(); u.go(); wait(); assertEquals(listOf("99.0.1-${sha.take(16)}.tar.gz"), put); assertEquals(AppUpdate.State.Installing("99.0.1"), u.state)
+        }
+        sorry = "back again"; test(linux) { u -> assertEquals(AppUpdate.State.Failed("back again"), u.state) }
+    }
 
     /** Android may end the app as the permission is given. */
     @Test fun outlivesTheApp() { out("99.0.1"); system.yes = false; test { u -> u.go(); wait() }; test { u -> assertEquals(AppUpdate.State.Ready("99.0.1"), u.state) } }

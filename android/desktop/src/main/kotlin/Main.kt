@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,8 +78,18 @@ private object Only {
 }
 
 fun main(args: Array<String>) {
+    if ("--check" in args) return check()
     // Without a window nothing would end the rest: no screen, or no libEGL
     try { begin(args) } catch (e: Throwable) { e.printStackTrace(); System.err.println("Lunokod's window can't be shown here"); exitProcess(1) }
+}
+
+/** For package/install: whether this one runs on this computer at all, before it's put in place. Without a screen (over ssh) the window's own part isn't tried. */
+private fun check() {
+    try {
+        org.jetbrains.skia.Surface.makeRasterN32Premul(8, 8).close()
+        if (!java.awt.GraphicsEnvironment.isHeadless()) java.awt.Toolkit.getDefaultToolkit()
+    } catch (e: Throwable) { System.err.println(e); exitProcess(1) }
+    println("lunokod ${BuildConfig.VERSION_NAME}"); exitProcess(0)
 }
 
 private fun begin(args: Array<String>) {
@@ -87,12 +98,15 @@ private fun begin(args: Array<String>) {
     if (System.getenv("HEGEMON_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
     Language.start()
     if (BuildConfig.DEBUG) System.getenv("HEGEMON_RELAY")?.let(Relay::address)?.let { Relay.forCodes = it } // digits typed go to a scratch relay
+    if (BuildConfig.DEBUG && System.getenv("HEGEMON_UPDATES") != null) Update.byItself = true
     if (OS.here == OS.Linux) nameWindow()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val leave = CompletableDeferred<Unit>(); val installer = ThisInstaller { leave.complete(Unit) }
+    scope.launch(Dispatchers.IO) { installer.tidy() }
     val dir = ThisComputer.folder; var networks = Networks.now()
     val disk = Disk(dir); val local = LocalNetwork(disk)
     val world = World(OkNet(local) { networks.all.isNotEmpty() }, FileKeys(dir.resolve("keys")), disk, scope, ::elapsed, local = local, passed = dir.resolve("passed"),
-        told = object : Told { override fun forget(computer: String) { if (computer == ThisComputer.id) ThisComputer.forgotten = true } })
+        installer = installer, told = object : Told { override fun forget(computer: String) { if (computer == ThisComputer.id) ThisComputer.forgotten = true } })
     val computers = Computers(world) { (try { InetAddress.getLocalHost().hostName } catch (_: IOException) { null } ?: "Linux").substringBefore('.').take(40) }
     local.changed = { computers.nearChanged() }
 
@@ -117,6 +131,7 @@ private fun begin(args: Array<String>) {
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(size = DpSize(880.dp, 860.dp))
         Window(::exitApplication, state, title = "Lunokod", icon = icon) {
+            LaunchedEffect(Unit) { leave.await(); exitApplication() } // a newer one is in place
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(380, 480); Only.called.collect { l -> state.isMinimized = false; window.toFront(); window.requestFocus(); PairLink.of(l)?.let(computers.tying::opened) } }
             DisposableEffect(state.isMinimized) { if (state.isMinimized) computers.pause() else computers.start(); onDispose {} }
             CompositionLocalProvider(LocalShell provides Shell(world)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }

@@ -70,7 +70,8 @@ object Update {
     var byItself by mutableStateOf(BuildConfig.RELEASED)
     val appTitle get() = tr("Update the app", "Обновите приложение")
     val computerTitle get() = tr("Update the computer", "Обновите компьютер")
-    val appHow get() = if (byItself) tr("It downloads and installs by a tap. The app closes for that: open it again afterwards. The chats stay on the computer.", "Скачается и установится по нажатию. Приложение при этом закроется: откройте его потом снова. Чаты останутся на компьютере.")
+    val appHow get() = if (byItself && REOPENS) tr("It downloads and installs by a click. The window closes for that and opens again by itself. The chats stay on the computer.", "Скачается и установится по нажатию. Окно при этом закроется и само откроется снова. Чаты останутся на компьютере.")
+        else if (byItself) tr("It downloads and installs by a tap. The app closes for that: open it again afterwards. The chats stay on the computer.", "Скачается и установится по нажатию. Приложение при этом закроется: откройте его потом снова. Чаты останутся на компьютере.")
         else tr("Install the new version of Lunokod from where you got this one.", "Установите новую версию Lunokod оттуда же, откуда ставили эту.") +
         tr(" Built from the sources, it has to be built and installed again.", " Если приложение собрано из исходников, соберите и установите его заново.")
 
