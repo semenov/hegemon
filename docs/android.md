@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read, so far only with recorded messages ("Reading a chat"): step 4 joins it to the connection, and to `Route.Chat` in `views/Root.kt`. Until then a chat, and also the tasks, the inbox, the usage and new projects, open a page that says it isn't there yet.
+The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"). The tasks, the inbox and the usage open a page that says it isn't there yet.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -43,9 +43,9 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 `net/` knows how to talk to a computer and nothing of what about; `model/Store.kt` is one computer's state, `model/Computers.kt` all of them, with tying. The views only read these. All of it lives in `HegemonApp`, not in a screen, so turning the phone changes nothing.
 
 - **Showing a chat** (step 3): implement `ChatFeed` and give it to `Store.open(id, feed)`, `close` when it goes. `take` gets each `snap` and `evs` as JSON, in order, on the main thread: read it elsewhere. After a break the store subscribes again from `feed.after` by itself; if something doesn't fit, set `after` to 0 and call `again`.
-- **Asking for something** (steps 4, 5): `store.call("POST", path, body)` gives the body or throws `RelayError` or `ServerError`; `shown` is the text of either for the person. What's done twice is taken care of (`key`, `client_id`). A message that has to outlive the app's end needs its `client_id` on the disk before it's sent: that's step 4's.
+- **Asking for something** (steps 4, 5): `store.call("POST", path, body)` gives the body or throws `RelayError` or `ServerError`; `shown` is the text of either for the person. What's done twice is taken care of (`key`, `client_id`). A message that has to outlive the app's end needs its `client_id` on the disk before it's sent: `Outbox`, below.
 - **A new field of the list**: into `ChatRow`, `TaskRow` or `Project` (`model/Lists.kt`), with a default unless a row makes no sense without it. The rest of the list (`inbox`, `limits`…) is in `ListState.rest` as it came. A row that can't be read is left out, but keeps its place for the changes.
-- **What the app can** is told by `AppVersion.can`, empty now: each step adds its names (`docs/protocol.md`, Versions). A server without `worked_out` gets "Update the computer" over the list.
+- **What the app can** is told by `AppVersion.can`: each step adds its names (`docs/protocol.md`, Versions). A server without `worked_out` gets "Update the computer" over the list.
 - **A subscription belongs to one connection** (`on`, the number `connect()` gives) and is never sent again over another: else, broken in the middle of subscribing, the app has a chat but a list that stands still. The iPhone had that gap: hgm-eyszqm.
 - **OkHttp can't send a ping when asked to.** A connection quiet for 12 s is checked with `GET /api/version`, and any message at all within 4 s counts.
 - **The clock** for "quiet" and "away" is `elapsedRealtime`, which goes on in the phone's sleep; `nanoTime` and coroutines' `delay` don't. Android also freezes a process in the background, so the minute after which the socket is closed may never end there: coming back after longer than that, the old connection is thrown away unasked.
@@ -78,12 +78,11 @@ Otherwise than there:
 
 Step 3 (hgm-5523uj, Dec 31). It knows no connection: `model/Chat.kt` takes messages as JSON, the views ask for things through `LocalTaps` and `LocalPictures`.
 
-**To join it to the connection** (step 4):
-- A class with the store's interface `ChatFeed`: `take` does `ChatPush.read(message)` off the main thread, then `ChatModel.apply(push)` on it; false from `apply` means something doesn't fit: set `after` to 0 and call `Store.again`. `after` is `ChatModel.seq`. What `refused` shows isn't made yet. `ChatModel.seen` is true while the chat is on the screen: what comes otherwise is there at once, not letter by letter.
-- `ChatLines(chat, room = ...)` draws it; `room` is what lies over its edges: the bars above, the composer and the keyboard below.
-- `Taps`: a link, a task, a chat, a quick reply, a question put aside, an answer to a question or a permission, an important notice (its place in the inbox), the earlier part. `ChatModel.answered` shows an answer at once and takes it back if it didn't arrive; `before(items, left)` puts the earlier part in, the view stays where it was.
+**What it wants from whoever shows it** (`OpenChat` and `ChatPage` are that for a real chat, `DemoActivity` for a recorded one):
+- `ChatPush.read(message)` off the main thread, then `ChatModel.apply(push)` on it; false means something doesn't fit, and the chat has to be asked for whole. `ChatModel.seen` is true while the chat is on the screen: what comes otherwise is there at once, not letter by letter.
+- `ChatLines(chat, room = ...)` draws it; `room` is what lies over its edges: the bar above, the composer and the keyboard below.
+- `Taps`: a link, a task, a chat, a quick reply, a question put aside, an answer to a question or a permission, an important notice (its place in the inbox), the earlier part (it gets `placing`, which puts the part in and keeps the view where it was).
 - `Pictures`: `of(item, n)` and `file(item, src)` give bytes or throw `PictureTrouble` with words for the person. Unpacking, sizes and what's kept is done here.
-- A message being sent: `ChatModel.add(local)`, its ID `LOCAL` and the `client_id`: the computer's own takes its place, and it stays when the chat comes whole without it. `taken(local)` once the computer said it has it.
 
 **To look at it** without a computer: `DemoActivity`, only in the builds `debug` and `measure`:
 
@@ -118,6 +117,27 @@ The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames o
 
 **Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models; comments under questions and the last line of a task's card (step 5). A short chat is pushed up by a card nobody waited for.
 
+## Writing in a chat
+
+Step 4, its first part (hgm-caftcf, Dec 31): the composer, sending, the queue, Stop, ready answers, questions, permissions, drafts. What the iPhone decided about messages that aren't sent and answers that aren't confirmed holds here too (`docs/chat-ui.md`, Not sent; `Confirmed.swift`).
+
+- **`OpenChat`** (`model/OpenChat.kt`) is a chat that's open: what comes goes into its `ChatModel`, what the person does goes to the computer. `store.chat(id)` gives it, the page calls `enter` and `leave`; it stays for 30 s after the page has gone, so turning the phone or a page over it asks for nothing anew. What a person can do in a chat is a function there: a model, an attachment, "Discuss separately" come beside `send` and `answer`.
+- **`Beginning`** is a chat before its first message (`BeginPage`). The words stay in the field until the chat is made. Its `client_id` is kept with the draft, and the same words go under the same one: a chat whose making was heard only by the computer isn't made twice. Changed words get another.
+- **`Outbox`** (`model/Outbox.kt`): what was written and the computer hasn't said it has. On the disk (`outbox/<client_id>.json`) before it's sent; gone when the computer took it or its `u-<client_id>` is in the chat. What was on its way when the app was ended is "Not sent" at the next start, until the chat comes and says otherwise. **Nothing is sent again by itself**: "Send again", with the same `client_id`. The project's row in the list says it wasn't sent.
+- **`Drafts`, `Field`**: a draft is written at every change, not when the app is left, which Android may not let it know of. While one is being written only the latest waits. `Field` holds Compose's `TextFieldState` outside the screen; its draft is deleted only when the message is safe on the disk.
+- **`Composer`**: Return is a new line, the button sends. The field's text is never changed under the keyboard: Android's keyboards hold the last word open, and changing it doubles letters (so no coloring by changing the text either: an `OutputTransformation`). At most 30% of the window high. After sending, the keyboard goes, to make room for the answer.
+- **An answer to a question or a permission** isn't shown as done until the computer has said so (`ChatModel.answering`): "Sending the answer…", then what its item says, or why it wasn't sent, with the buttons again. What's chosen and typed in the card outlives its leaving the screen (`rememberSaveable`).
+- **To try it**: `WritingTest.kt` (the logic, with the pretend computer of `ConnectionTest`), and on the emulator `tools/android-writing.py <dir>`, with `tools/claude-mock.py` for the agent: it can ask now, `{"ask": "AskUserQuestion", "input": …}`. `ExitPlanMode` stands for a permission: any other tool goes to the gate's judge, which is a real model. What both checks share is in `tools/android_check.py`.
+
+**What broke, and would again**
+- `ChatModel.seen` and the connection's `front` aren't one thing: read is what's on the screen of an app that's in front.
+- `tools/claude-mock.py` told by `TestSend` is another device to the app: the chat isn't pulled to it, the button at the end leads there.
+- A server that lost the relay waits up to half a minute between two tries: a check gives it 90 s.
+
+**Checked** on Android 16: all of it, turned, 200% on a narrow phone, the app ended with a draft, with a message that wasn't sent and in the middle of sending; on Android 10 a project's first message with the keyboard. **Not yet**: a real phone, other makers' keyboards (the emulator has Google's), TalkBack.
+
+**Not there yet**: attachments, pictures, secrets, the model and the agent, sharing into the app (hgm-v8ecsu); the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; links to files and sites, which say so; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
+
 ## The main screen and the settings
 
 hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, `Topics.swift`, `SettingsSheet.swift`, `Devices.swift`, `ProjectSheet.swift`), what a finger does is Android's.
@@ -129,7 +149,7 @@ hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, 
 - **Decided**: settings, devices and the email are pages, not panels: back leads out of each. A long press on a row in place of the iPhone's swipes, which on Android belong to going back. The computers' menu over the list only with two or more; one more is added, and one forgotten, in the settings.
 - **An action** is a function on `Store` in `model/Actions.kt`: `act { call(...) }` shows what went wrong by itself (`store.problem`). Nothing is changed in the list by the app itself: the change comes from the computer half a second later.
 - **The logic is without Compose** and tested so (`HomeTest`): `model/Home.kt` (order, search, "few projects"), `model/Agents.kt` (the card of limits). The usage page takes its windows and colors from there.
-- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): with the page of a chat, step 3 and 4; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6); the speech model (step 7).
+- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): not begun; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6); the speech model (step 7).
 
 ## Which technology
 
@@ -330,8 +350,8 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | done Dec 31: tied to a scratch server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone. Done Dec 31 (hgm-5523uj): Reading a chat, above; a weak phone itself wasn't at hand | 1; the recorded messages of 0 |
-| 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions, model, attachments, secrets, sharing into the app | a whole day's work with one project | 2, 3 |
-| 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); left: the tasks, the inbox, comments, a new project and topic | 2; the card's Markdown from 3 |
+| 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions (done Dec 31, hgm-caftcf: Writing in a chat, above), model, attachments, secrets, sharing into the app (hgm-v8ecsu) | a whole day's work with one project | 2, 3 |
+| 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; left: the tasks, the inbox, comments | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
 | 7 | **Dictation through the computer** | the microphone in the composer | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |

@@ -29,7 +29,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
 /** A computer and the relay before it, with everything that can go wrong on the way. */
-private class Pretend : Net {
+internal class Pretend : Net {
     val key = ByteArray(32) { 9 }
     val id = "0123456789abcdef0123456789abcdef"
     var secret = ByteArray(16) { 5 }
@@ -104,7 +104,7 @@ private class Pretend : Net {
     }
 }
 
-private class Pocket : Keys {
+internal class Pocket : Keys {
     val all = HashMap<String, ByteArray>()
     override fun get(computer: String) = all[computer]
     override fun set(computer: String, key: ByteArray) { all[computer] = key }

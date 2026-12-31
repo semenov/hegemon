@@ -4,6 +4,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonArray
@@ -195,6 +196,9 @@ class NewsTurn(val news: ItemBox, val lines: List<NewsLine>, val inside: List<It
 const val LOCAL = "local-"
 
 /** A chat as it's shown. On the main thread, but for the making of what `ChatPush` brings. */
+/** An answer to an agent's request: on its way, taken by the computer (how the request ended comes as its item), or why it isn't known to have got there. */
+sealed interface Answering { data object Sending : Answering; data object Taken : Answering; data class Failed(val why: String) : Answering }
+
 class ChatModel(val id: String) {
     var loaded by mutableStateOf(false); private set
     var meta by mutableStateOf(ChatMeta(id)); private set
@@ -204,6 +208,8 @@ class ChatModel(val id: String) {
     var done by mutableStateOf(TaskRows.whole(null)); private set
     /** Messages before the first one here, still on the computer. */
     var earlier by mutableIntStateOf(0); private set
+    /** They're on their way. */
+    var fetching by mutableStateOf(false)
     var seq = 0L; private set
     /** Words still come out: `reveal` has something to do. */
     var writing by mutableStateOf(false); private set
@@ -218,6 +224,9 @@ class ChatModel(val id: String) {
     /** Questions answered or put away here, before the computer says so; and those that went by themselves while they were looked at. */
     var answeredHere by mutableStateOf(emptySet<String>()); private set
     var gone by mutableStateOf(emptySet<String>()); private set
+    /** Answers to requests, by the request's item: shown as done only once the computer has said so (Confirmed.swift). */
+    val answering = mutableStateMapOf<String, Answering>()
+    private fun settle() { answering.keys.filter { k -> item(k)?.asksNow == false }.forEach(answering::remove) }
     fun answered(id: String, really: Boolean = true) { answeredHere = if (really) answeredHere + id else answeredHere - id }
 
     /** Messages from here the computer hasn't said it has: on their way, or not sent. The chat whole, coming meanwhile, doesn't have them. */
@@ -225,6 +234,11 @@ class ChatModel(val id: String) {
     /** A message the person sends: shown at once. Its ID is LOCAL and the number it's sent under. */
     fun add(local: Item) { unsent += local.id; boxes += ItemBox(local, true) }
     fun taken(local: String) { unsent -= local }
+    fun has(id: String) = at(id) >= 0
+    fun item(id: String) = at(id).let { if (it >= 0) boxes[it].item else null }
+    /** What the person did, before the computer says so, or back again. */
+    fun change(item: Item) { val i = at(item.id); if (i >= 0) boxes[i].put(item, seen) }
+    fun remove(id: String) { val i = at(id); if (i >= 0) boxes.removeAt(i) }
 
     /** False: it doesn't follow what's here, so the chat has to be asked for whole again. */
     fun apply(p: ChatPush): Boolean {
@@ -236,6 +250,8 @@ class ChatModel(val id: String) {
                 val mine = boxes.filter { it.id in unsent && "u-" + it.id.removePrefix(LOCAL) !in there }
                 boxes.clear(); boxes.addAll(now); boxes.addAll(mine)
                 meta = p.meta; state = p.state; todos = p.todos; done = p.done; earlier = p.earlier; seq = p.seq; loaded = true
+                // What it says of a request it has answered counts; an answer on its way or not sent stays
+                answering.filterValues { it == Answering.Taken }.keys.forEach(answering::remove); settle()
             }
             is ChatPush.Events -> for (e in p.all) { if (e.seq <= seq) continue; if (!take(e)) return false; seq = e.seq }
         }
@@ -254,6 +270,7 @@ class ChatModel(val id: String) {
                 if (i < 0 && !state.works && item.fold == null && item.parent == null && item.kind != "turn" && item.kind != "thinking") unasked++
                 if (i < 0) boxes += ItemBox(item, !seen || item.kind != "text" && item.kind != "thinking")
                 else if (boxes[i].item.kind == item.kind) boxes[i].put(item, seen) else boxes[i] = ItemBox(item, true)
+                if (item.kind == "ask" && !item.asksNow) answering -= item.id
             }
             "append" -> at(e.id).let { if (it >= 0) boxes[it].append(e.field, e.add, seen) }
             "del" -> at(e.id).let { if (it >= 0) boxes.removeAt(it) }

@@ -23,12 +23,12 @@ private suspend fun Store.projectCall(method: String, path: String, body: JsonOb
 fun Store.pin(e: Entry, on: Boolean) = act { projectCall("POST", (e.chat?.let { "/api/chats/${it.id}" } ?: project(e.name)) + "/pin", buildJsonObject { put("pinned", on) }) }
 fun Store.archive(e: Entry, on: Boolean) = act { projectCall("POST", (e.chat?.let { "/api/chats/${it.id}" } ?: project(e.name)) + "/archive", buildJsonObject { put("archived", on) }) }
 fun Store.renameProject(name: String, to: String) = act { projectCall("POST", project(name) + "/rename", buildJsonObject { put("name", to) }, 40_000) }
-fun Store.deleteProject(name: String) = act { projectCall("DELETE", project(name), timeout = 60_000) }
+fun Store.deleteProject(name: String) = act { val chat = projects?.firstOrNull { it.name == name }?.chat; projectCall("DELETE", project(name), timeout = 60_000); chat?.let(::forgetUnsent) }
 fun Store.describe(name: String): Job = act { projectCall("POST", project(name) + "/describe", timeout = 150_000) }
 suspend fun Store.folder(name: String): FolderInfo? = try { call("GET", project(name) + "/folder", timeout = 30_000).read(FolderInfo.serializer()) } catch (_: RelayError) { null } catch (_: ServerError) { null }
 
 fun Store.retitle(topic: String, to: String) = act { call("PATCH", "/api/chats/$topic", buildJsonObject { put("title", to.trim()) }) }
-fun Store.deleteTopic(id: String) = act { call("DELETE", "/api/chats/$id?trash=1", timeout = 60_000) }
+fun Store.deleteTopic(id: String) = act { call("DELETE", "/api/chats/$id?trash=1", timeout = 60_000); forgetUnsent(id) }
 /** The old ones too, by the title and by what was said. Null if it couldn't be asked. */
 suspend fun Store.findTopics(q: String): List<ChatRow>? = try { call("GET", "/api/topics?q=" + encoded(q)).readRows(ChatRow.serializer()) } catch (_: RelayError) { null } catch (_: ServerError) { null }
 

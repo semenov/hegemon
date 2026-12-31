@@ -123,7 +123,7 @@ private fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant()
 
 @Immutable @Serializable data class ChatMeta(
     val id: String = "", val project: String = "", val title: String = "", val engine: String? = null, val model: String? = null, @SerialName("model_id") val modelId: String? = null,
-    val questions: List<OpenQuestion> = emptyList(), val holds: Boolean = false,
+    val questions: List<OpenQuestion> = emptyList(), val holds: Boolean = false, @SerialName("context_tokens") val contextTokens: Int? = null,
 ) {
     val agent get() = (Engine.of(engine) ?: Engine.Claude)
     /** The chat over all the projects. */

@@ -42,6 +42,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -86,6 +88,9 @@ import java.time.Instant
 fun plainLine(s: String) = s.replace("`", "").replace("**", "")
 fun two(a: String, colorA: Color, b: String, colorB: Color) = buildAnnotatedString { withStyle(SpanStyle(colorA)) { append(a) }; withStyle(SpanStyle(colorB)) { append(b) } }
 
+/** Whether a chat has a message that wasn't sent. */
+private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
+
 /** The main screen: the projects or the topics, over them how the agents and the tasks are and what waits (ChatListView in ListViews.swift). */
 @Composable fun HomePage(computers: Computers, store: Store, onTopics: Boolean, turn: (Boolean) -> Unit, go: (Route) -> Unit) {
     val list = store.list; val projects = store.projects; val now by minute()
@@ -107,7 +112,7 @@ fun two(a: String, colorA: Color, b: String, colorB: Color) = buildAnnotatedStri
     BackHandler(topics && !searching) { turn(false) }
     BackHandler(searching) { leaveSearch() }
 
-    Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
+    CompositionLocalProvider(LocalUnsent provides store::notSent) { Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
         Bar(store, hasTopics, topics, { leaveSearch(); turn(it) }, ::open)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             key(topics) { // each from its top
@@ -149,7 +154,7 @@ fun two(a: String, colorA: Color, b: String, colorB: Color) = buildAnnotatedStri
             SearchBar(query, searching, if (topics) mine.isNotEmpty() || older > 0 else !home.few, topics, home.few, Modifier.align(Alignment.BottomCenter).onSizeChanged { under = it.height },
                 { searching = true }, ::leaveSearch) { go(if (topics) Route.NewTopic else Route.Draft("")) }
         }
-    }
+    } }
 
     held?.let { e -> Panel({ held = null }) { leave ->
         Text(e.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
@@ -267,7 +272,7 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
 }
 
 @Composable private fun ChatLine(c: ChatRow, tasks: List<TaskRow>, start: StartsOn?, now: Long, press: () -> Unit, hold: (() -> Unit)?) {
-    val own = c.atWork(tasks); val unread = c.unread && !own && !c.waiting
+    val own = c.atWork(tasks); val unread = c.unread && !own && !c.waiting; val lost = LocalUnsent.current(c.id)
     Line({ Beacon(if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (unread) Beacon.Unread else Beacon.Idle, 8.dp) }, row, press, hold) {
         NameRow(c.name, c.pinned, c.at, now, {
             // The agent, only where it isn't the one new projects start on: said in every row, it's noise
@@ -279,7 +284,7 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         }
         c.topicOf?.let { Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Into, 12, Theme.violet); Text(it, style = ui(13, FontWeight.Medium, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         // Always two lines' room: a row that changes its height as the agent works would shake the list
-        Text(subtitle(c, own), style = ui(14.5, color = if (c.waiting) Theme.attention else if (unread) Theme.text.copy(alpha = 0.85f) else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle(c, own, lost), style = ui(14.5, color = if (c.waiting || lost) Theme.attention else if (unread) Theme.text.copy(alpha = 0.85f) else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -287,8 +292,9 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
     Sign(glyph, 12.5, color); if (n.isNotEmpty()) Text(n, style = ui(12.5, FontWeight.Medium, color))
 }
 
-private fun subtitle(c: ChatRow, own: Boolean): String {
+private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
     if (c.waiting) return tr("Waiting for your answer", "Ждёт вашего ответа")
+    if (notSent) return tr("Your message wasn't sent", "Ваше сообщение не отправлено")
     if (own) return c.doing ?: if (c.status == "thinking") tr("Thinking…", "Думает…") else tr("Working…", "Работает…")
     var p = plainLine(c.preview.orEmpty())
     if (Language.russian && p.startsWith("You: ")) p = "Вы: " + p.drop(5) // the computer's
@@ -304,10 +310,11 @@ private fun subtitle(c: ChatRow, own: Boolean): String {
 
 /** The chat over all the projects: always first, before its first message too. */
 @Composable private fun GeneralCard(c: ChatRow?, now: Long, press: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.violet.copy(alpha = 0.11f))) {
+    val lost = c != null && LocalUnsent.current(c.id)
     Line({ Beacon(if (c == null) Beacon.Idle else if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (c.unread) Beacon.Unread else Beacon.Idle, 8.dp) }, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), press, null) {
         NameRow(General.name, false, c?.at ?: Instant.MIN, now)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Stack, 12.5, Theme.violet); Text(General.over, style = ui(13, FontWeight.Medium, Theme.violet)) }
-        Text(if (c == null) General.about else subtitle(c, c.busy), style = ui(14.5, color = if (c?.waiting == true) Theme.attention else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (c == null) General.about else subtitle(c, c.busy, lost), style = ui(14.5, color = if (c?.waiting == true || lost) Theme.attention else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

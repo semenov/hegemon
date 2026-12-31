@@ -119,12 +119,12 @@ class End(following: Boolean) {
 /** A chat to read. `room`: what lies over it above and below (bars, the field). What taps do is in `LocalTaps`, pictures come from `LocalPictures`. */
 @Composable fun ChatLines(chat: ChatModel, modifier: Modifier = Modifier, room: PaddingValues = PaddingValues()) {
     LifecycleStartEffect(chat) { chat.seen = true; onStopOrDispose { chat.seen = false } }
-    if (!chat.loaded) { Box(modifier.fillMaxSize(), Alignment.Center) { Beacon(Beacon.Working) }; return }
+    if (!chat.loaded && chat.boxes.isEmpty()) { Box(modifier.fillMaxSize(), Alignment.Center) { Beacon(Beacon.Working) }; return }
     val feed = remember(chat) { Feed(chat) }; val end = rememberSaveable(chat, saver = End.Saver) { End(true) }
     val list = rememberLazyListState(remember(feed) { feed.lines.lastIndex }); val near = with(LocalDensity.current) { 100.dp.toPx() }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
 
-    LaunchedEffect(chat) {
+    LaunchedEffect(chat, chat.loaded) { // what couldn't be sent is there before the rest
         if (end.on) list.scrollToItem(feed.lines.lastIndex) // also when the phone was turned meanwhile
         end.go(list, near)
     }
@@ -152,13 +152,15 @@ class End(following: Boolean) {
                 items(feed.lines, { it.key }, { if (it is Line.Whole) it.item!!.kind else it::class }) { line ->
                     Box(readable.fillMaxWidth()) { LineView(line, chat, { menu = it }) {
                         // What's read stays where it is as the earlier part comes in above it
-                        if (!feed.unfolded && feed.lines.first().let { it is Line.Earlier && it.count > chat.earlier }) {
+                        val placing = { put: () -> Unit ->
                             // By the first row that's still there: the day above it may be said elsewhere now
                             val seen = list.layoutInfo.visibleItemsInfo
-                            feed.unfolded = true; end.on = false
+                            put(); feed.unfolded = true; end.on = false
                             val now = feed.lines.withIndex().associate { (i, l) -> l.key to i }
                             seen.firstOrNull { it.index > 0 && it.key in now }?.let { list.requestScrollToItem(now.getValue(it.key as String), -it.offset) }
-                        } else taps.earlier()
+                            Unit
+                        }
+                        if (!feed.unfolded && feed.lines.first().let { it is Line.Earlier && it.count > chat.earlier }) placing {} else taps.earlier(placing)
                     } }
                 }
             }
@@ -182,7 +184,7 @@ class End(following: Boolean) {
     CompositionLocalProvider(LocalItem provides item?.id.orEmpty(), LocalHold provides hold) {
         val top = Modifier.padding(top = maxOf(0, line.room).dp)
         when (line) {
-            is Line.Earlier -> EarlierRow(line.count, false, earlier)
+            is Line.Earlier -> EarlierRow(line.count, chat.fetching, earlier)
             is Line.Day -> Box(top.fillMaxWidth(), Alignment.Center) { Text(Times.label(line.at), style = ui(12.5, FontWeight.Medium, Theme.faint)) }
             is Line.Time -> Text(Times.clock(line.at), top, style = small)
             is Line.Whole -> Box(top) { ItemRow(line.row, chat) }

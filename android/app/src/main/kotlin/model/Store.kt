@@ -35,7 +35,12 @@ class World(
     val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
     val told: Told = object : Told {},
     val local: LocalNetwork = LocalNetwork(),
-)
+) {
+    /** What's written goes to the disk in its order: what's gone must not come back. */
+    val writing = io.limitedParallelism(1)
+    val outbox = Outbox(this)
+    val drafts = Drafts(this)
+}
 
 sealed interface Connection {
     data object Online : Connection
@@ -369,6 +374,30 @@ class Store(val computer: Paired, private val world: World) {
     private suspend fun subscribe(id: String, feed: ChatFeed, on: Int) {
         try { call("SUB", "/chats/$id", buildJsonObject { put("after", feed.after); put("changes", true) }, 15_000, on) } catch (e: ServerError) { feed.refused(e) }
     }
+
+    // Open chats' pages
+
+    private val chats = HashMap<String, OpenChat>()
+    private val beginnings = HashMap<Route, Beginning>()
+    /** The one there is, or a new one, which gets something once its page is there (`enter`). */
+    fun chat(id: String) = chats.getOrPut(id) { OpenChat(id, this, world) }
+    fun opened(id: String) = chats[id]
+    fun enter(c: OpenChat) { c.pages++; c.closing?.cancel(); chats[c.id] = c; if (feeds[c.id] !== c) open(c.id, c) }
+    /** Its page is gone, maybe only because the phone was turned or another page lies over it: back soon, it's all there. */
+    fun leave(c: OpenChat) {
+        if (--c.pages > 0) return
+        c.closing = scope.launch { delay(30_000); close(c.id, c); if (chats[c.id] === c) chats.remove(c.id) }
+    }
+    /** A chat before its first message; one that has become a chat is over. */
+    fun beginning(what: Route) = beginnings[what]?.takeIf { it.made == null } ?: Beginning(what, this, world).also { beginnings[what] = it }
+
+    /** Something nobody asked for by a tap: if it doesn't work, there's nothing to say. */
+    /** Whether something written to this chat didn't go. */
+    fun notSent(chat: String) = world.outbox.failed(computer.id, chat)
+    /** The chat isn't there any more. */
+    fun forgetUnsent(chat: String) = world.outbox.forget(computer.id, chat)
+
+    fun quietly(work: suspend Store.() -> Unit) { scope.launch { try { work() } catch (_: RelayError) {} catch (_: ServerError) {} } }
 
     // What the computer sends
 

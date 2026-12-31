@@ -110,7 +110,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
             "failed" -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Sign(Glyph.Alert, 12, Theme.red, Modifier.padding(top = 1.dp))
                 Text(item.error?.let(ServerText::show) ?: tr("Not sent", "Не отправлено"), style = ui(12, color = Theme.red))
-            }
+            }.also { NotSent(item) }
             else -> item.at?.let { Text(Times.clock(it), style = small) }
         }
     }

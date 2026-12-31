@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 /** Where taps in a chat lead. Whoever shows the chat says it; here nothing knows of a connection or of other screens. */
 class Taps(val link: (item: String, Link) -> Unit = { _, _ -> }, val task: (Todo) -> Unit = {}, val chat: (String) -> Unit = {}, val reply: (ItemBox, String) -> Unit = { _, _ -> },
     val drop: (ItemBox) -> Unit = {}, val answer: (Item, allow: Boolean, answers: Map<String, String>?) -> Unit = { _, _, _ -> },
-    val entry: (item: String) -> Unit = {}, val earlier: () -> Unit = {})
+    val entry: (item: String) -> Unit = {}, val earlier: (placing: (put: () -> Unit) -> Unit) -> Unit = {})
 val LocalTaps = staticCompositionLocalOf { Taps() }
 /** The item whose words are drawn: a file or a picture in them is asked for by it. */
 val LocalItem = compositionLocalOf { "" }

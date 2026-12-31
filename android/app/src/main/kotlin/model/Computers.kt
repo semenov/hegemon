@@ -67,6 +67,7 @@ class Computers(private val world: World, /** What this phone is called, for the
         world.disk.save(Disk.Computers(left, next))
         world.keys.delete(id)
         world.disk.forget(id)
+        world.outbox.forget(id)
         all = left
         if (next != current?.computer?.id) { current = left.firstOrNull()?.let(::store); if (active) start() }
     }

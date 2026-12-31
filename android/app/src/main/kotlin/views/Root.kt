@@ -46,6 +46,8 @@ import androidx.navigation3.ui.NavDisplay
             Route.AddDevice -> AddDevicePage(now, back)
             Route.Account -> AccountPage(now, back)
             is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true)
+            is Route.Chat -> ChatPage(now, r.id, back, go)
+            is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back) { made -> pages.instead(id, r, Route.Chat(made)) }
             else -> LaterPage(r, now, back)
         } } }
     }
@@ -67,10 +69,6 @@ import androidx.navigation3.ui.NavDisplay
 
 /** In place of a page that a later step of docs/android.md makes. */
 @Composable private fun LaterPage(r: Route, store: Store, back: () -> Unit) = Page(when (r) {
-    is Route.Chat -> store.list?.row(r.id)?.name ?: tr("Chat", "Чат")
-    is Route.Draft -> r.project.ifEmpty { tr("New project", "Новый проект") }
-    Route.GeneralDraft -> General.name
-    Route.NewTopic -> tr("New topic", "Новая тема")
     is Route.Tasks, is Route.Task, Route.Done -> tr("Tasks", "Задачи")
     Route.Feed -> tr("Activity", "Лента")
     Route.Usage -> tr("Usage", "Расход")

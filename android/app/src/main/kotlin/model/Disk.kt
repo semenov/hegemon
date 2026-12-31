@@ -25,7 +25,7 @@ class Disk(private val dir: File) {
     @Synchronized fun saveList(id: String, m: JsonObject) {
         try { if (computers().all.any { it.id == id }) listFile(id).writeAside(m.toString().toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the list: ${e.brief}") }
     }
-    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete() }
+    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
 
     // The direct way (net/Direct.kt)
 
@@ -39,4 +39,20 @@ class Disk(private val dir: File) {
     var askedNear: Boolean
         get() = askedFile.exists()
         set(yes) { try { if (yes) askedFile.writeAside(ByteArray(0)) else askedFile.delete() } catch (e: IOException) { Log.add("couldn't keep that it was asked: ${e.brief}") } }
+
+    // What's written and not sent (Outbox.kt)
+
+    private fun unsentFile(id: String) = File(dir, "outbox/$id.json")
+    @Synchronized fun unsent(): List<Unsent> = File(dir, "outbox").listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f -> try { f.readBytes().json()?.read(Unsent.serializer()) } catch (_: IOException) { null } }
+    /** False: it couldn't be written. */
+    @Synchronized fun keep(m: Unsent) = written("a message") { unsentFile(m.id).writeAside(wire.encodeToString(Unsent.serializer(), m).toByteArray()) }
+    @Synchronized fun dropUnsent(id: String) { unsentFile(id).delete() }
+
+    /** Named by its hash: a box's name has a project's in it. */
+    private fun draftFile(computer: String, box: String) = File(dir, "drafts/$computer/${Crypto.sha(box.toByteArray()).take(16).joinToString("") { "%02x".format(it) }}.json")
+    @Synchronized fun draft(computer: String, box: String): Draft? = try { draftFile(computer, box).takeIf { it.exists() }?.readBytes()?.json()?.read(Draft.serializer()) } catch (_: IOException) { null }
+    @Synchronized fun keepDraft(computer: String, box: String, d: Draft) = draftFile(computer, box).let { f ->
+        if (d.text.isEmpty()) f.delete() else written("a draft") { if (computers().all.any { it.id == computer }) f.writeAside(wire.encodeToString(Draft.serializer(), d).toByteArray()) }
+    }
+    private fun written(what: String, write: () -> Unit) = try { write(); true } catch (e: IOException) { Log.add("couldn't keep $what: ${e.brief}"); false }
 }

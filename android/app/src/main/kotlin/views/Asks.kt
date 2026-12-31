@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,9 +126,12 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
 /** A step that waits for a yes, or the agent's questions with their options; then what came of it. */
 @Composable fun AskCard(item: Item, chat: ChatModel) {
     val asks = item.asksNow; val taps = LocalTaps.current
+    val way = if (asks) chat.answering[item.id] else null; val waits = way == Answering.Sending || way == Answering.Taken
     Card(round = 18, edge = if (asks) Theme.attention.copy(alpha = 0.6f) else Theme.line) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp)) {
-            if (item.tool == "AskUserQuestion") Questions(item, asks) else Permission(item, chat, asks) { taps.answer(item, it, null) }
+            if (item.tool == "AskUserQuestion") Questions(item, asks, !waits) else Permission(item, chat, asks, !waits) { taps.answer(item, it, null) }
+            if (waits) Text(tr("Sending the answer…", "Отправляю ответ…"), style = ui(14, color = Theme.muted))
+            else if (way is Answering.Failed) Text(tr("The answer wasn't sent: ", "Ответ не отправлен: ") + way.why, style = ui(14, color = Theme.red).airy())
             if (!asks) {
                 val (glyph, words, color) = when (item.state) {
                     "answered" -> Triple(Glyph.Check, item.answer ?: tr("Answered", "Есть ответ"), Theme.green)
@@ -139,20 +145,24 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
     }
 }
 
-@Composable private fun Permission(item: Item, chat: ChatModel, asks: Boolean, answer: (Boolean) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+@Composable private fun Permission(item: Item, chat: ChatModel, asks: Boolean, on: Boolean, answer: (Boolean) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val info = remember(item, Language.russian) { ToolInfo.of(item) }; val claude = chat.meta.agent == Engine.Claude
     Text(chat.meta.agent.title + tr(" wants to: ", " просит разрешения: ") + info.title.replaceFirstChar { it.lowercase() }, style = ui(16, FontWeight.SemiBold, Theme.text).airy())
     (info.detail ?: if (claude) item.text else null)?.let { if (it.isNotEmpty()) Output(it, 10, Theme.codeText) }
     if (!claude && !item.text.isNullOrEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { Sign(Glyph.Shield, 14, Theme.muted, Modifier.padding(top = 1.dp)); Text(ServerText.show(item.text), style = ui(14, color = Theme.muted).airy()) }
     if (asks) Grid {
-        Press(tr("Don't allow", "Не разрешать"), false) { answer(false) }
-        Press(tr("Allow", "Разрешить"), true) { answer(true) }
+        Press(tr("Don't allow", "Не разрешать"), false, on = on) { answer(false) }
+        Press(tr("Allow", "Разрешить"), true, on = on) { answer(true) }
     }
 }
 
-@Composable private fun Questions(item: Item, asks: Boolean) {
+private val chosen = listSaver<SnapshotStateMap<String, Set<String>>, String>({ m -> m.flatMap { (k, v) -> v.flatMap { listOf(k, it) } } }, { l -> mutableStateMapOf<String, Set<String>>().apply { for ((k, v) in l.chunked(2)) this[k] = this[k].orEmpty() + v } })
+private val written = listSaver<SnapshotStateMap<String, String>, String>({ m -> m.flatMap { listOf(it.key, it.value) } }, { l -> mutableStateMapOf<String, String>().apply { for ((k, v) in l.chunked(2)) this[k] = v } })
+
+@Composable private fun Questions(item: Item, asks: Boolean, free: Boolean) {
     val all = item.input.all("questions"); val taps = LocalTaps.current
-    val picked = remember(item.id) { mutableStateMapOf<String, Set<String>>() }; val other = remember(item.id) { mutableStateMapOf<String, String>() }
+    // What's chosen and written outlives the card's leaving the screen, and Android's ending the app
+    val picked = rememberSaveable(item.id, saver = chosen) { mutableStateMapOf() }; val other = rememberSaveable(item.id, saver = written) { mutableStateMapOf() }
     fun key(q: JsonElement) = q.str("question")
     val several = all.size > 1 || all.any { it.yes("multiSelect") }
     fun send() = taps.answer(item, true, all.associate { q -> key(q) to (other[key(q)]?.ifBlank { null } ?: picked[key(q)].orEmpty().sorted().joinToString(", ")) })
@@ -164,7 +174,7 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
             for (o in q.all("options")) {
                 val label = o.str("label"); val on = label in picked[k].orEmpty()
                 Row(Modifier.fillMaxWidth().clip(shape).background(if (on) Theme.accent.copy(alpha = 0.14f) else Theme.raised).border(1.dp, if (on) Theme.accent.copy(alpha = 0.6f) else Color.Transparent, shape)
-                    .clickable(role = if (multi) Role.Checkbox else Role.Button) {
+                    .clickable(free, role = if (multi) Role.Checkbox else Role.Button) {
                         other.remove(k)
                         picked[k] = if (!multi) setOf(label) else if (on) picked[k].orEmpty() - label else picked[k].orEmpty() + label
                         if (!several) send()
@@ -177,13 +187,13 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
                 }
             }
             val typed = other[k].orEmpty()
-            BasicTextField(typed, { other[k] = it; if (it.isNotEmpty()) picked.remove(k) }, Modifier.fillMaxWidth(), textStyle = ui(15, color = Theme.text), cursorBrush = SolidColor(Theme.accent),
+            BasicTextField(typed, { other[k] = it; if (it.isNotEmpty()) picked.remove(k) }, Modifier.fillMaxWidth(), enabled = free, textStyle = ui(15, color = Theme.text), cursorBrush = SolidColor(Theme.accent),
                 keyboardOptions = KeyboardOptions(imeAction = if (several) ImeAction.Default else ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (typed.isNotBlank()) send() }),
                 decorationBox = { field -> Row(Modifier.background(Theme.raised, shape).heightIn(min = 48.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { if (typed.isEmpty()) Text(tr("Something else…", "Другое…"), style = ui(15, color = Theme.faint)); field() }
-                    if (!several && typed.isNotBlank()) { val words = tr("Send", "Отправить"); Box(Modifier.clip(CircleShape).background(Theme.aurora).clickable(role = Role.Button) { send() }.size(40.dp).semantics { contentDescription = words }, Alignment.Center) { Sign(Glyph.ArrowUp, 14, Theme.ground) } }
+                    if (!several && typed.isNotBlank()) { val words = tr("Send", "Отправить"); Box(Modifier.clip(CircleShape).background(Theme.aurora).clickable(free, role = Role.Button) { send() }.size(40.dp).semantics { contentDescription = words }, Alignment.Center) { Sign(Glyph.ArrowUp, 14, Theme.ground) } }
                 } })
         }
     }
-    if (asks && several) Press(tr("Send answers", "Отправить ответы"), true, Modifier.fillMaxWidth(), all.all { !picked[key(it)].isNullOrEmpty() || !other[key(it)].isNullOrBlank() }) { send() }
+    if (asks && several) Press(tr("Send answers", "Отправить ответы"), true, Modifier.fillMaxWidth(), free && all.all { !picked[key(it)].isNullOrEmpty() || !other[key(it)].isNullOrBlank() }) { send() }
 }

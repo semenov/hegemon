@@ -45,6 +45,8 @@ class Pages private constructor(was: Kept) {
     fun of(computer: String) = open[computer] ?: home
     /** A second tap while the page is on its way opens it once. */
     fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = now + r }
+    /** What was to become `r` has: back doesn't lead there any more. Not if the person has gone elsewhere meanwhile. */
+    fun instead(computer: String, was: Route, r: Route) { val now = of(computer); if (now.last() == was) open[computer] = now.dropLast(1) + r }
     fun back(computer: String) { val now = of(computer); if (now.size > 1) open[computer] = now.dropLast(1) }
     fun home(computer: String) { open.remove(computer) }
     /** From a notification: over the main screen, whatever was open before, so that back leads to the list. */

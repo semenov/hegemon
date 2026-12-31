@@ -1,0 +1,168 @@
+package ai.semenov.hegemon
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** What's written here: on its way, not sent, after the app was ended, answers to questions. Nothing of it is lost, and nothing goes twice. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class WritingTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val far = Pretend()
+    private val pocket = Pocket().also { it.all[far.id] = ByteArray(32) { 3 }; far.devices += Crypto.publicKey(ByteArray(32) { 3 }).base64() }
+    /** What the computer has of the chat. */
+    private var items = """{"id":"t1","kind":"text","state":"done","text":"Now?\n\n- → Yes\n- → No","question":"Now?","replies":["Yes","No"],"tail":"Now?\n\n- → Yes\n- → No"},{"id":"a1","kind":"ask","state":"pending","request_id":"r1","tool":"Bash","input":{"command":"ls"}}"""
+    private val messages get() = far.asked("/api/chats/a/messages").map { it.obj("body")!! }
+    private var takes: ((JsonObject) -> Pair<Int, String>?)? = null
+
+    private fun serve(w: Pretend.Wire, m: JsonObject): Pair<Int, String>? = when (m.text("path")) {
+        "/chats" -> 200 to "{}".also { w.say("""{"t":"list","rev":1,"chats":[{"id":"a"}]}""") }
+        "/chats/a" -> 200 to "{}".also { if (m.text("method") == "SUB" && m.obj("body")!!.long("after") == 0L) w.say("""{"t":"snap","chat":"a","seq":5,"items":[$items],"state":{},"meta":{"id":"a","project":"p","holds":true,"questions":[{"id":"t1","text":"Now?","replies":["Yes","No"]}]},"earlier":2}""") }
+        "/api/projects" -> 200 to "[]"
+        else -> takes?.invoke(m) ?: (200 to """{"ok":true,"id":"new"}""")
+    }
+    private fun test(body: suspend TestScope.(Store) -> Unit) = runTest {
+        far.answer = ::serve
+        Disk(folder.root).save(Disk.Computers(listOf(far.paired), far.id))
+        app(body)
+    }
+    /** The app from its start to its end, which comes without a word. */
+    private suspend fun TestScope.app(body: suspend TestScope.(Store) -> Unit) {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
+        val all = Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d })) { "Anna's phone" }
+        try { all.start(); wait(); body(all.current!!) } finally { scope.cancel(); runCurrent() }
+    }
+    private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
+    private fun TestScope.opened(s: Store) = s.chat("a").also { s.enter(it); it.model.seen = true; it.front = true; wait() }
+    private fun OpenChat.type(s: String) { field.state.setTextAndPlaceCursorAtEnd(s); field.typed() }
+    private fun files(what: String) = folder.root.resolve(what).walkTopDown().filter { it.extension == "json" }.map { it.readText() }.toList()
+    private val OpenChat.last get() = model.boxes.last().item
+
+    @Test fun aMessageOnItsWay() = test { s ->
+        val c = opened(s)
+        assertTrue(c.model.loaded); assertEquals(1, far.asked("/api/chats/a/read").size)
+        c.type("Paint it"); wait()
+        assertTrue(files("drafts").single().contains("Paint it"))
+        takes = { m -> if (m.text("path")!!.endsWith("messages")) { assertTrue("on the disk before it goes", files("outbox").single().contains("Paint it")); null.also { silent = true } } else null }
+        c.send()
+        assertEquals("sending", c.last.state); assertEquals("", c.field.text)
+        wait()
+        assertTrue(files("drafts").isEmpty())
+        val id = messages.single().text("client_id")!!
+        assertEquals("shown under the question", "t1", messages.single().text("shown"))
+        far.wires.last().say("""{"t":"evs","chat":"a","events":[{"seq":6,"op":"put","item":{"id":"u-$id","kind":"user","state":"sent","text":"Paint it"}}]}"""); wait()
+        assertEquals("u-$id", c.last.id); assertEquals(3, c.model.boxes.size)
+        assertTrue(files("outbox").isEmpty())
+    }
+    private var silent = false
+
+    @Test fun notSentAndSentAgain() = test { s ->
+        val c = opened(s)
+        takes = { m -> if (m.text("path")!!.endsWith("messages")) 500 to """{"error":"full"}""" else null }
+        c.type("Paint it"); c.send(); wait()
+        assertEquals("failed", c.last.state); assertEquals("full", c.last.error); assertTrue(c.canSendAgain(c.last))
+        // The app is ended, and there's no connection at the next start: it's there all the same
+        far.online = false; far.refuses = { it.breaks() }; far.wires.last().breaks()
+        app { s2 ->
+            val again = opened(s2)
+            assertFalse(again.model.loaded); assertEquals("Paint it", again.last.text); assertEquals("failed", again.last.state)
+            far.online = true; far.refuses = null; takes = null; wait(10_000)
+            assertEquals("after the rest", listOf("t1", "a1", again.last.id), again.model.boxes.map { it.id })
+            again.sendAgain(again.last); wait()
+            assertEquals(1, messages.map { it.text("client_id") }.distinct().size)
+            assertTrue(files("outbox").isEmpty())
+            wait(3_000) // the computer had it before what's in the chat: the whole is asked for, and it isn't in it
+            assertEquals(listOf("t1", "a1"), again.model.boxes.map { it.id })
+        }
+    }
+
+    /** It got there, and the app was ended before it heard of it. */
+    @Test fun endedOnTheWay() = test { s ->
+        val c = opened(s)
+        far.answer = { w, m -> if (m.text("path")!!.endsWith("messages")) null else serve(w, m) }
+        c.type("Paint it"); c.send(); wait()
+        val id = messages.single().text("client_id")
+        app { s2 ->
+            val again = s2.chat("a")
+            assertEquals("failed", again.last.state)
+            items += ""","x":0},{"id":"u-$id","kind":"user","state":"sent","text":"Paint it"}""".removePrefix(""","x":0}""")
+            s2.enter(again); wait()
+            assertEquals(listOf("t1", "a1", "u-$id"), again.model.boxes.map { it.id })
+            assertTrue(files("outbox").isEmpty())
+        }
+    }
+
+    @Test fun aRemovedOneStaysAway() = test { s ->
+        val c = opened(s)
+        takes = { m -> if (m.text("path")!!.endsWith("messages")) 500 to """{"error":"full"}""" else null }
+        c.type("Paint it"); c.send(); wait(); c.remove(c.last); wait()
+        assertEquals("a1", c.last.id); assertTrue(files("outbox").isEmpty())
+    }
+
+    @Test fun answersToQuestions() = test { s ->
+        val c = opened(s); val q = c.model.boxes[0]; val ask = c.model.boxes[1].item
+        takes = { m -> if (m.text("path")!!.let { it.endsWith("messages") || it.endsWith("answer") || it.endsWith("question") }) 409 to """{"error":"no"}""" else null }
+        c.reply(q, "Yes"); assertTrue(q.id in c.model.answeredHere); wait()
+        assertEquals("t1", messages.single().text("answers")); assertFalse("its buttons are back", q.id in c.model.answeredHere)
+        c.answer(ask, true, null); assertEquals(Answering.Sending, c.model.answering["a1"]); wait()
+        assertEquals("it still waits", "pending", c.model.item("a1")!!.state); assertEquals(Answering.Failed("no"), c.model.answering["a1"])
+        c.putAway(q); wait(); assertFalse(q.id in c.model.answeredHere); assertEquals("no", s.problem)
+        takes = null
+        c.answer(ask, false, mapOf("Which?" to "This")); wait()
+        val body = far.asked("/api/chats/a/answer").last().obj("body")!!
+        assertEquals("r1", body.text("request_id")); assertEquals("This", body.obj("answers")!!.text("Which?")); assertEquals(Answering.Taken, c.model.answering["a1"])
+        far.wires.last().say("""{"t":"evs","chat":"a","events":[{"seq":6,"op":"put","item":{"id":"a1","kind":"ask","state":"answered","answer":"This","request_id":"r1"}}]}"""); wait()
+        assertEquals("answered", c.model.item("a1")!!.state); assertTrue(c.model.answering.isEmpty())
+    }
+
+    @Test fun theDraftOutlivesTheApp() = test { s ->
+        val c = opened(s)
+        c.type("Pai"); c.type("Paint"); c.type("Paint it"); wait()
+        app { s2 -> val again = s2.chat("a"); wait(); assertEquals("Paint it", again.field.text); again.type(""); wait(); assertTrue(files("drafts").isEmpty()) }
+    }
+
+    @Test fun whatDoesNotFitIsAskedForWhole() = test { s ->
+        val c = opened(s); val n = far.asked("/chats/a").size
+        far.wires.last().say("""{"t":"evs","chat":"a","events":[{"seq":7,"op":"todos+","todos_new":{"n":9}}]}"""); wait()
+        assertEquals(listOf(0L), far.asked("/chats/a").drop(n).map { it.obj("body")!!.long("after") })
+        assertEquals(5L, c.after)
+        // Turned: the page goes and comes back, and nothing is asked for anew
+        s.leave(c); wait(1_000); s.enter(s.chat("a")); wait(60_000)
+        assertEquals(n + 1, far.asked("/chats/a").size)
+        s.leave(c); wait(31_000)
+        assertEquals("UNSUB", far.asked("/chats/a").last().text("method")); assertNull(s.opened("a"))
+    }
+
+    /** The chat is made, only nobody heard of it here: the same words go under the same number, others under another. */
+    @Test fun aChatIsNotMadeTwice() = test { s ->
+        val what = Route.Draft("garden"); val b = s.beginning(what); wait()
+        takes = { m -> if (m.text("path") == "/api/chats") 500 to """{"error":"full"}""" else null }
+        fun number() = far.asked("/api/chats").last().obj("body")!!.text("client_id")
+        b.field.state.setTextAndPlaceCursorAtEnd("A pond"); b.send(); wait()
+        assertEquals("full", b.error); assertEquals("A pond", b.field.text); val first = number()
+        app { s2 ->
+            val again = s2.beginning(what); wait(); assertEquals("A pond", again.field.text)
+            again.send(); wait(); assertEquals(first, number())
+            takes = null
+            again.field.state.setTextAndPlaceCursorAtEnd("A pond and a bridge"); again.send(); wait()
+            assertNotEquals(first, number()); assertEquals("new", again.made); assertEquals("", again.field.text); assertTrue(files("drafts").isEmpty())
+        }
+    }
+}

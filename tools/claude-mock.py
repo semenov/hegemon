@@ -4,6 +4,7 @@ first in PATH as `claude`, executable. It needs nothing but Python, calls nobody
 
 It does what the last message says, a JSON list of steps between <<< and >>>:
   {"say": "text"}  {"think": "text"}  {"cmd": "ls"}  {"sleep": 2}  {"bg": "what it does"} (a command that stays in the background, its seconds counting in the chat; "" ends it)
+  {"ask": "ExitPlanMode", "input": {...}} (waits for the user's word on a tool, AskUserQuestion too, and says it back)
 or, without one, what the file claude-mock.json in the folder it's started in has. Anything else it repeats back.
 With claude-mock-now.json put into that folder it begins a turn by itself, as Claude does when a command in its background has ended; the file goes.
 A `cmd` is really run, by a shell, in that folder; its output is the step's.
@@ -56,6 +57,22 @@ def cmd(line):
     out(type="user", parent_tool_use_id=None, message={"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": tid, "content": r.stdout[-4000:], "is_error": r.returncode != 0}]})
 
+def ask(tool, inp):
+    rid, tid = uuid.uuid4().hex[:12], "toolu_" + uuid.uuid4().hex[:12]
+    mid = message({"type": "tool_use", "id": tid, "name": tool, "input": {}}, [{"type": "input_json_delta", "partial_json": json.dumps(inp)}])
+    out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "tool_use", "id": tid, "name": tool, "input": inp}]})
+    print(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": tool, "tool_use_id": tid, "input": inp}}), flush=True)
+    while not stopped.is_set():
+        try:
+            r = answers.get(timeout=0.2)
+        except queue.Empty:
+            continue
+        if r["request_id"] == rid:
+            r = r["response"]
+            text = "; ".join(r.get("updatedInput", {}).get("answers", {}).values()) or r["behavior"]
+            out(type="user", parent_tool_use_id=None, message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "content": text, "is_error": r["behavior"] != "allow"}]})
+            return say("You said: " + text)
+
 def steps(text):
     found = re.findall(r"<<<(.*?)>>>", text, re.S)
     if found:
@@ -66,7 +83,7 @@ def steps(text):
         return [{"say": "Heard: " + text[-200:]}]
 
 turns = threading.Lock()
-running, stopped = {"cmd": None}, threading.Event()
+running, stopped, answers = {"cmd": None}, threading.Event(), queue.Queue()
 
 def stop():
     stopped.set()
@@ -86,6 +103,8 @@ def turn(steps):
             stopped.wait(s["sleep"])
         elif "bg" in s:
             out(type="system", subtype="background_tasks_changed", tasks=[{"task_id": "bg1", "task_type": "local_bash", "description": s["bg"], "start_time": int(time.time() * 1000)}] if s["bg"] else [])
+        elif "ask" in s:
+            ask(s["ask"], s.get("input", {}))
         elif "cmd" in s:
             cmd(s["cmd"])
         elif "think" in s:
@@ -134,6 +153,8 @@ for line in sys.stdin:
             stop()
         r = {"models": []} if m["request"].get("subtype") == "initialize" else {}
         print(json.dumps({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": r}}), flush=True)
+    elif m.get("type") == "control_response":
+        answers.put(m["response"])
     elif m.get("type") == "user":
         messages.put(m)
 messages.put(None)
