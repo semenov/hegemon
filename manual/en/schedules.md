@@ -14,6 +14,8 @@ In the [general chat](general-chat-and-topics.md#general-chat) it works too: "ev
 
 ## See and change it
 
+![Work on schedule](img/schedules.webp)
+
 When a project has something planned, **On schedule** appears above its tasks, with the next time. Tap it to change the time or the text, pause it, delete it, or run it with **Start now**.
 
 ## Good to know

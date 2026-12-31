@@ -4,7 +4,7 @@ By default a project does one task at a time. Allow more, and each works in a co
 
 ## Turn it on
 
-Open the project's tasks, then **Tasks at once**, and choose a number, up to 12. Or tell the chat: "do three tasks at once".
+Open the project's tasks, tap **At once** and choose a number, up to 12. Or tell the chat: "do three tasks at once".
 
 Two or three is a good start. More tasks use your [limits](limits.md) faster and need more of the computer: builds take memory.
 

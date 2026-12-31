@@ -28,6 +28,7 @@ What each holds in full: `docs/contents.md`.
 - `from-source.md`: building, settings, where things are kept, how it works, for people
 - `testing.md`: scratch server, simulator, UI tests, build caches, checks on GitHub
 - `vm.md`: a clean macOS for trying the installation
+- `manual.md`: the docs for people, `manual/`, on lunokod.app/docs: **what a person sees or does changes, so does its page there**
 - `film.md`: the film that shows the app, `tools/film.py`: its words, voice, shots
 - `look.md`: colors, fonts, icon; before anything visible
 - `chat-ui.md`: the chat's screen: composer, keyboard, replies, answers, scrolling, search in it

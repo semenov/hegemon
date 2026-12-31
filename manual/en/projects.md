@@ -19,7 +19,7 @@ Is the folder somewhere else and has to stay there? Run this in it, on the compu
 - Projects you've used in the last two weeks are on top. The rest are under **Other projects**.
 - Swipe a project right to **Pin** it: it stays at the top.
 - Swipe it left to **Archive** it, or for **More**: rename it, look at its files, delete it.
-- **Search** looks for a project by name, and through what was said in the chats.
+- **Search** finds a project by its name, its description or the last message. To look through a whole chat, open **Search** in that chat's menu.
 
 With a single project the app opens right in its chat, and the list is one step back.
 

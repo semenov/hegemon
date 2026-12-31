@@ -5,6 +5,7 @@
 - `docs/from-source.md`: for people: the folders, building the server and the app from the sources, the relay, the settings' file, where things are kept, dictation's ways, how a chat works inside. `README.md` is the page for somebody who has just come: what it is, installing, the state of the apps, what our server sees, what isn't there yet; a release, an app given out or a change in the policy changes it too. Its picture, `docs/readme.webp`, is of the built-in example (`ExampleLook`).
 - `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
 - `docs/vm.md`: the virtual Mac, a clean macOS for trying the installation, updates, the Mac app's first launch and connecting devices: `tools/vm.sh test`, held by `hegemon use mac-vm`.
+- `docs/manual.md`: the docs for people, `manual/en`, on the site as lunokod.app/docs: how they are written, checked and put there, how the pictures and schemes are made.
 - `docs/film.md`: the film about the app that makes one want it, made anew by `tools/film.py`: where the words, the stresses and what's pressed are changed, the draft voice, how it is shot on a made-up computer.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, the tasks as a third column, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling, search in a chat.
