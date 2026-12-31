@@ -130,7 +130,7 @@ class Field(private val world: World, val store: Store, private val box: String)
  * A chat that's open: what the computer sends of it goes into `model`, what the person does goes to the computer. It belongs to the store, so a phone
  * that's turned, or a page over it, changes nothing.
  */
-class OpenChat(val id: String, private val store: Store, private val world: World) : ChatFeed, Pictures {
+class OpenChat(val id: String, val store: Store, private val world: World) : ChatFeed, Pictures {
     val model = ChatModel(id)
     val field = Field(world, store, id)
     /** Why there's nothing to show. */
@@ -269,6 +269,9 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
     /** The chat doesn't go on by itself once the limit is back. */
     var stopsWaiting by mutableStateOf(false); private set
     fun dontGoOn() { if (!stopsWaiting) { stopsWaiting = true; store.act { try { call("POST", "/api/chats/$id/dontgoon") } finally { stopsWaiting = false } } } }
+
+    /** After signing in: what broke off for want of it goes on. The computer sees by itself whether there's something to take up. */
+    fun goOn() = agreed { store.quietly { call("POST", "/api/chats/$id/goon") } }
 
     // The model
 

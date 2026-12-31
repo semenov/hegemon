@@ -140,6 +140,8 @@ class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val
     val start = rest["start"]?.read(StartsOn.serializer())
     val settings = rest["settings"]?.read(ServerSettings.serializer())
     val switched = rest["switched"]?.read(Switched.serializer()) ?: Switched()
+    /** What one can go over to at a limit; null from a computer that doesn't say. */
+    val moves = (rest["moves"] as? JsonArray)?.readRows(Taker.serializer())
     val olderTopics = (rest["older_topics"] as? JsonPrimitive)?.intOrNull ?: 0
     val agents = Agent.all(rest)
     val general = chats.rows.find { it.general }

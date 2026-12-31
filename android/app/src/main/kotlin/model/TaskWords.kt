@@ -35,7 +35,7 @@ val Todo.placeName: String get() = if (waitsForRun) tr("Long process running", "
 /** The agent's words that stand on top now: the report, the question, what broke. */
 val Todo.report: String get() {
     val last = thread?.lastOrNull { it.kind == "asked" || it.kind == "failed" || it.kind == "done" }
-    return last?.text?.ifEmpty { null }?.let { if (last.kind == "failed") ServerText.show(it) else it } ?: skippedWords ?: result.orEmpty()
+    return last?.text?.ifEmpty { null }?.let { if (last.kind == "failed") ServerText.show(it) else it } ?: signedOut(signin, skipped)?.let { tr("${it.signedOutWords}. Once you sign in, the task goes on by itself.", "${it.signedOutWords}. После входа задача продолжится сама.") } ?: skippedWords ?: result.orEmpty()
 }
 
 /** Under "Finished", with why it isn't merged yet. */

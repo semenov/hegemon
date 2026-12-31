@@ -3,7 +3,9 @@ package ai.semenov.hegemon
 import kotlinx.serialization.Serializable
 
 /** A model and how hard it thinks, as chosen: "" is the default model, and the model's usual level. */
-@Serializable data class ModelPick(val model: String = "", val effort: String = "")
+@Serializable data class ModelPick(val model: String = "", val effort: String = "") {
+    companion object { /** A task's: whatever its chat is on, in the computer's own word. */ val asChat = ModelPick("chat") }
+}
 
 /** A model to choose, of any agent (GET /api/models; ModelInfo in Models.swift). */
 @Serializable data class ModelInfo(
@@ -84,14 +86,22 @@ class SwitchAsk(val from: Side, val to: Side, val lines: List<Pair<Glyph, String
 
     companion object {
         /** Null: nothing has to be asked, it goes at once. */
-        fun of(chat: ChatModel, p: ModelPick, models: Models, known: Switched): SwitchAsk? {
+        fun of(chat: ChatModel, p: ModelPick, models: Models, known: Switched, /** All of it before the first switch; not where the button itself says that it goes on from here. */ explains: Boolean = true): SwitchAsk? {
             val m = chat.meta; val now = m.model.orEmpty(); val to = Engine.running(p.model); val other = to != m.agent
-            val lines = if (other && !known.before) goes(chat) + price(p.model) else (if (other) listOfNotNull(ended(chat)) else emptyList()) + when {
+            val lines = if (other && explains && !known.before) goes(chat) + price(p.model) else (if (other) listOfNotNull(ended(chat)) else emptyList()) + when {
                 to == Engine.Antigravity && other && !known.google -> listOf(google)
                 else -> emptyList()
             }
             if (lines.isEmpty()) return null
             return SwitchAsk(Side(m.agent.title, models.label(now, m.modelId), models.level(ModelPick(now, m.effort.orEmpty()))), Side(to.title, models.label(p.model), models.level(p)), lines)
+        }
+
+        /** The same for a task alone, for which nothing is explained: its page says that another goes on from the same place. `chat`: what its chat is on. */
+        fun of(t: Todo, p: ModelPick, chat: ModelPick, models: Models, known: Switched): SwitchAsk? {
+            val to = if (p == ModelPick.asChat) chat else p; val e = Engine.running(to.model); val other = e != t.doer
+            val lines = listOfNotNull(if (other && t.running && t.background.isNotEmpty()) Glyph.Stop to tr("What this task runs in the background is ended.", "То, что эта задача запустила в фоне, остановится.") else null,
+                if (p != ModelPick.asChat && e == Engine.Antigravity && other && !known.google) google else null)
+            return if (lines.isEmpty()) null else SwitchAsk(Side(t.doer.title, models.label(t.model), null), Side(e.title, models.label(to.model), models.level(to)), lines)
         }
 
         private val google get() = Glyph.Eye to Engine.googleKeeps

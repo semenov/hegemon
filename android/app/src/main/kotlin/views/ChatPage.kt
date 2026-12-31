@@ -74,14 +74,23 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     val taps = remember(chat, go, link) { Taps(link,
         task = { go(Route.Task(id, it.id, it.key)) }, chat = { go(Route.Chat(it)) }, reply = chat::reply, drop = chat::putAway, answer = chat::answer, entry = { go(Route.Waiting(InboxEntry.id(id, it))) }, about = { i -> store.inbox.firstOrNull { it.chat == id && it.item == i.id && it.closed == null } }, earlier = chat::earlier) }
 
-    Written({ ChatBar(store, chat, back) { go(Route.Search(id)) } }, { Under(store, chat, go); Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
+    var door by rememberSaveable { mutableStateOf<String?>(null) }; val doer = chat.model.meta.agent; val out = chat.model.loaded && !chat.model.state.works && store.cannotWork(doer)
+    // Signed in, here or in a terminal: what broke off for want of it goes on, as the card has said
+    var wasOut by rememberSaveable { mutableStateOf(false) }; val ready = store.agent(doer)?.ready == true
+    LaunchedEffect(out, ready) { if (out) wasOut = true else if (wasOut && ready) { wasOut = false; if (chat.model.brokeOffSignedOut) chat.goOn() } }
+    Door(store, door) { door = it }
+
+    Written({ ChatBar(store, chat, back) { go(Route.Search(id)) } }, { Under(store, chat, go); if (out) NoAgentCard(store, doer, chat.model.brokeOffSignedOut, { door = it }, { go(Route.Usage) }) { chat.Moves() } else Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
         val why = chat.refused; val trouble = (store.connection as? Connection.Offline)?.trouble
         if (!chat.model.loaded && chat.model.boxes.isEmpty() && (why != null || trouble != null)) Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(16.dp), Alignment.Center) {
             if (why != null) Text(why, style = quiet(16)) else trouble?.let { Note(it.title(store.computer.name), it.advice) }
         } else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalOpenChat provides chat, LocalReply provides chat.field::quote) { ChatLines(chat.model, room = room, at = r.at) }
     }
-    if (choosing) ModelPanel(store, chat.pick, true, { SwitchAsk.of(chat.model, it, store.models, store.list?.switched ?: Switched()) }, { choosing = false }, chat::setModel)
+    if (choosing) ModelPanel(store, chat.pick, true, { SwitchAsk.of(chat.model, it, store.models, store.list?.switched ?: Switched()) }, { choosing = false }, set = chat::setModel)
 }
+
+/** The agents that can take this chat over, a tap each. */
+@Composable fun OpenChat.Moves() { val list = store.list ?: return; ContinueOn(list.moves(model.meta.agent), question = { SwitchAsk.of(model, ModelPick(it.model), store.models, list.switched, false) }) { setModel(ModelPick(it.model)) } }
 
 /** Over the field: what of this chat waits for the person, and its tasks (TasksLine in TaskList.swift). The chat over all the projects counts everybody's; a topic has neither. */
 @Composable private fun Under(store: Store, chat: OpenChat, go: (Route) -> Unit) {
@@ -181,14 +190,16 @@ fun Context.web(url: String) {
 }
 
 /** A chat before its first message: say what you want, and it starts (DraftChatView). */
-@Composable fun BeginPage(store: Store, what: Route, back: () -> Unit, begun: (String) -> Unit) {
+@Composable fun BeginPage(store: Store, what: Route, back: () -> Unit, go: (Route) -> Unit, begun: (String) -> Unit) {
     val b = remember(store, what) { store.beginning(what) }; val made = b.made
     LaunchedEffect(made) { if (made != null) begun(made) }
     val project = (what as? Route.Draft)?.project.orEmpty(); val info = store.projects?.firstOrNull { it.name == project }
     val agent = (b.field.pick?.let { Engine.running(it.model) } ?: Engine.of(store.list?.start?.engine) ?: Engine.Claude).title; var choosing by rememberSaveable { mutableStateOf(false) }
     val face = store.models.let { m -> ModelFace(m.label(b.pick.model), m.level(b.pick)?.let(ModelInfo::effortName)) { choosing = true } }
-    if (choosing) ModelPanel(store, b.pick, false, { null }, { choosing = false }, b.field::choose)
-    Written({ TopBar(back, null, null) }, { Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
+    if (choosing) ModelPanel(store, b.pick, false, { null }, { choosing = false }, set = b.field::choose)
+    var door by rememberSaveable { mutableStateOf<String?>(null) }; val doer = Engine.running(b.pick.model); Door(store, door) { door = it }
+    Written({ TopBar(back, null, null) }, { if (store.cannotWork(doer)) NoAgentCard(store, doer, false, { door = it }, { go(Route.Usage) }) { ContinueOn(store.list?.moves(doer).orEmpty(), tr("Or begin with", "Или начать на")) { b.field.choose(ModelPick(it.model)) } }
+        else Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
         Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), Alignment.Center) {
             Column(readable.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 Beacon(if (b.sending) Beacon.Working else Beacon.Idle, 12.dp)

@@ -148,7 +148,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
         if (waits) when (e.kind) {
             "ask" -> { val say = settled<Boolean>(item != null) { allow -> decide { store.answer(e, item!!, allow) } }
                 Grid { Press(tr("Don't allow", "Не разрешать"), false, on = item != null) { say(false) }; Press(tr("Allow", "Разрешить"), true, on = item != null) { say(true) } } }
-            "signin" -> Text(tr("Signing in isn't in the app for Android yet. On an iPhone, an iPad or a Mac it is.", "Войти из приложения для Android пока нельзя. С айфона, айпада и Мака можно."), style = quiet(14))
+            "signin" -> { var door by rememberSaveable { mutableStateOf<String?>(null) }; Door(store, door, true) { door = it }; MainButton(tr("Sign in", "Войти")) { door = e.signin } }
             "stopped" -> MainButton(tr("Let the tasks go on", "Продолжить задачи")) { decide { store.goOn(e) } }
             else -> if (e.replies.isNotEmpty()) Replies(e.replies, true, settled(e.id) { words -> decide { store.answer(e, words) } })
         }

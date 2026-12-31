@@ -31,6 +31,8 @@ private fun Store.task(chat: String, method: String, path: String, body: JsonObj
 fun Store.startTask(chat: String, id: String) = agreed(doer(chat, id)) { task(chat, "POST", "starttodo") { put("id", id) } }
 /** `what`: auto, readonly, alone, follows. */
 fun Store.setTask(chat: String, id: String, what: String, on: Boolean) = task(chat, "PATCH", "todos") { put("id", id); put(what, on) }
+/** Who does it: a model, or what its chat is on. One that was begun goes over with its conversation. */
+fun Store.setTaskModel(chat: String, id: String, p: ModelPick) = agreed(if (p == ModelPick.asChat) hears(chat) else Engine.running(p.model)) { task(chat, "PATCH", "todos") { put("id", id); put("model", p.model.ifEmpty { "default" }); put("effort", p.effort) } }
 fun Store.cancelTask(chat: String, id: String, why: String) = task(chat, "POST", "canceltodo") { put("id", id); put("reason", why) }
 fun Store.restoreTask(chat: String, id: String) = task(chat, "POST", "restoretodo") { put("id", id) }
 fun Store.deleteTask(chat: String, id: String) = task(chat, "DELETE", "todos?todo=" + encoded(id))

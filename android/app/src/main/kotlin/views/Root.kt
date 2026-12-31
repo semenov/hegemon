@@ -67,7 +67,7 @@ import javax.crypto.Mac
             Route.Inbox -> InboxPage(now, null, back, go)
             is Route.Questions -> InboxPage(now, r.chat, back, go)
             is Route.Waiting -> EntryPage(now, r.entry, back, go)
-            is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back) { made -> pages.instead(id, r, Route.Chat(made)) }
+            is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back, go) { made -> pages.instead(id, r, Route.Chat(made)) }
             Route.Usage -> UsagePage(now, back, go)
             is Route.UsageOf -> UsageOfPage(now, r, back)
             is Route.Files -> FilesPage(now, r.project, back, go)

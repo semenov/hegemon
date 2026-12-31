@@ -38,7 +38,7 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
 @Immutable @Serializable data class Todo(
     val id: String, val key: String? = null, val title: String? = null, val text: String = "", val created: Double? = null, val stage: String = "",
     val auto: Boolean = false, val go: Boolean = false, val running: Boolean = false, val sent: Boolean = false, val readonly: Boolean = false,
-    val model: String = "", /** The model was named for it. */ val chosen: Boolean = false, val engine: String? = null, val cost: Double? = null, val by: String? = null, val events: List<Event>? = null,
+    val model: String = "", val effort: String? = null, /** The model was named for it. */ val chosen: Boolean = false, val engine: String? = null, val cost: Double? = null, val by: String? = null, val events: List<Event>? = null,
     val pictures: Int = 0, val files: List<FileRef> = emptyList(), val secrets: Int = 0,
     val until: Double? = null, val spare: Int? = null, val cap: Int? = null, val pace: PaceWait? = null, val merge: String? = null, val background: List<BgTask> = emptyList(), val long: List<BgTask> = emptyList(), val keeps: String? = null,
     val skipped: String? = null, val failed: Boolean = false, val signin: String? = null, val question: String? = null, val answer: String? = null, val enclosed: Attached? = null,

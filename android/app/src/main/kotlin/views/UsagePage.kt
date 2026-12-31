@@ -123,7 +123,8 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
     val now by minute(); val agents = store.list?.agents
     if (agents == null) { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() }; return }
     val all = remember(agents, now) { AgentsNow(agents.map { it.at(now) }) }
-    Overview(all, now, asking && online, { asked++ }) { go(Route.UsageOf("pool", it, days)) }
+    var door by rememberSaveable { mutableStateOf<String?>(null) }; Door(store, door) { door = it }
+    Overview(all, now, asking && online, { asked++ }, if (store.setsUpAgents) ({ door = it.tag }) else null) { go(Route.UsageOf("pool", it, days)) }
     if (report == null) { if (problem == null && counts && all.known) Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
     else if (report.total.n > 0 || agents.any { it.ready }) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -144,18 +145,18 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
 
 // The agents
 
-@Composable private fun Overview(all: AgentsNow, now: Long, asking: Boolean, ask: () -> Unit, open: (pool: String) -> Unit) {
+@Composable private fun Overview(all: AgentsNow, now: Long, asking: Boolean, ask: () -> Unit, connect: ((Engine) -> Unit)?, open: (pool: String) -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (!all.known) return Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() }
     if (all.here.isEmpty()) return Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Group(tr("Connect an agent", "Подключите агента"))
         Text(trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного."), Modifier.padding(horizontal = 4.dp), style = quiet(14))
-        for (a in all.absent) Plate { AgentCard(a) }
+        for (a in all.absent) Plate { AgentCard(a, connect) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val (verdict, color) = all.verdict
         Group(verdict, color = color)
-        Plate { all.here.forEachIndexed { i, a -> if (i > 0) Between(); if (a.ready) AgentRow(a, now) { open(a.pools.firstOrNull()?.first()?.pool ?: a.engine.pools[0]) } else AgentCard(a) } }
+        Plate { all.here.forEachIndexed { i, a -> if (i > 0) Between(); if (a.ready) AgentRow(a, now) { open(a.pools.firstOrNull()?.first()?.pool ?: a.engine.pools[0]) } else AgentCard(a, connect) } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             @Composable fun Small(text: String, press: () -> Unit) = Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = press).heightIn(min = 48.dp).padding(horizontal = 4.dp), Alignment.Center) { Text(text, style = ui(14, FontWeight.Medium, Theme.accent)) }
             if (all.absent.isNotEmpty()) Small(tr("Add an agent", "Добавить агента")) { adding = true } else Spacer(Modifier)
@@ -165,7 +166,7 @@ private val LimitWindow.mark get() = cap?.let { it / 100.0 }
     if (adding) Panel({ adding = false }) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), Arrangement.spacedBy(14.dp)) {
             Text(tr("Add an agent", "Добавить агента"), Modifier.padding(horizontal = 6.dp).semantics { heading() }, style = ui(22, FontWeight.SemiBold))
-            for (a in all.absent) Plate { AgentCard(a) }
+            for (a in all.absent) Plate { AgentCard(a, connect?.let { c -> { e -> adding = false; c(e) } }) }
         }
     }
 }
@@ -202,7 +203,7 @@ private val Agent.planName get() = plan?.replaceFirstChar { it.uppercase() }
 private fun rich(write: AnnotatedString.Builder.() -> Unit) = AnnotatedString.Builder().apply(write).toAnnotatedString()
 
 /** An agent that can't work yet, and what to do in a terminal there: the iPhone's app does it for one (docs/android-usage.md). */
-@Composable private fun AgentCard(a: Agent) = Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
+@Composable private fun AgentCard(a: Agent, connect: ((Engine) -> Unit)?) = Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
     val web = LocalUriHandler.current; val e = a.engine; val linux = Computer.linux
     val (word, color) = when (a.state) {
         "signed_out" -> tr("Sign in needed", "Нужен вход") to Theme.attention
@@ -213,7 +214,11 @@ private fun rich(write: AnnotatedString.Builder.() -> Unit) = AnnotatedString.Bu
     }
     Ends(end = { Text(word, style = ui(13.5, FontWeight.Medium, color)) }) { Text(e.program, style = ui(17, FontWeight.SemiBold)) }
     @Composable fun Step(text: String, command: String) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Plain(text); Command(command) }
-    when (a.state) {
+    @Composable fun Go(words: String) = QuietButton(words, Theme.accent, Modifier.background(Theme.accent.copy(alpha = 0.14f), RoundedCornerShape(14.dp))) { connect?.invoke(e) }
+    if (connect != null && a.state in listOf("signed_out", "no_plan", "absent")) {
+        if (a.state == "absent") { Plain(e.about); if (e == Engine.Antigravity) Plain(Engine.googleKeeps) }
+        Go(if (a.state == "absent") tr("Install", "Установить") else if (a.state == "no_plan") tr("What to do", "Что сделать") else tr("Sign in", "Войти"))
+    } else when (a.state) {
         "signed_out" -> { Step(if (linux) tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.") else tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), a.signIn); if (linux) Plain(e.signInHow) }
         "no_plan" -> Plain(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
         "closed" -> Plain(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))

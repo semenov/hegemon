@@ -407,6 +407,13 @@ class ChatModel(val id: String) {
     fun open(box: ItemBox) = meta.questions.firstOrNull { it.id == box.id && it.id !in answeredHere }
 
     /** No message of the person's, other answer or new session after it. */
+    /** The chat's last answer, if nothing has been said since. */
+    private val ended get() = if (state.works) null else boxes.lastOrNull { it.item.kind != "notice" && it.item.kind != "task" && !it.item.isUnknown }?.item?.takeIf { it.kind == "turn" }
+    /** A limit broke it off, so another agent can take it up. */
+    fun canContinue(item: Item) = item.limit && ended?.id == item.id
+    /** It broke off since its agent was signed out. */
+    val brokeOffSignedOut get() = ended?.let { signedOut(it.signin, it.error) } != null
+
     fun isLastWord(box: ItemBox): Boolean {
         for (i in boxes.indices.reversed()) {
             if (boxes[i] === box) return true

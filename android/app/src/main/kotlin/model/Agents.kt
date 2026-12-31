@@ -31,7 +31,7 @@ enum class Engine(val tag: String, val title: String) {
 }
 
 /** An agent as the computer found it, with what's used of its limits: a pool for each limit of its own (Antigravity has two). */
-class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>, /** The subscription, by its own name. */ val plan: String? = null, /** When it has to be signed in to anew, unix ms. */ private val signInEnds: Double? = null,
+class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>, /** The subscription, by its own name. */ val plan: String? = null, /** When it has to be signed in to anew, unix ms. */ val signInEnds: Double? = null,
     /** What to type for it in a terminal there. */ val program: String? = null) {
     val ready get() = state == "ready"
     fun at(now: Long) = Agent(engine, state, metered, pools.map { p -> p.map { it.at(now) } }, plan, signInEnds, program)

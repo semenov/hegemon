@@ -56,16 +56,17 @@ private val keeps = Saver<ModelPick?, String>({ it?.let { p -> p.model + "\n" + 
  * agent only by the button (`begun`: it's a chat that has one), and so whatever has a question to be answered first (`ask`), which comes in this same panel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ModelPanel(store: Store, now: ModelPick, begun: Boolean, ask: (ModelPick) -> SwitchAsk?, close: () -> Unit, set: (ModelPick) -> Unit) {
+@Composable fun ModelPanel(store: Store, now: ModelPick, begun: Boolean, ask: (ModelPick) -> SwitchAsk?, close: () -> Unit,
+    /** A task's: the row that leaves it to the chat, with what that has now, and the agent it opens at. */ asChat: String? = null, startsAt: Engine? = null, set: (ModelPick) -> Unit) {
     val models = store.models; val own = Engine.running(now.model)
-    var tab by rememberSaveable { mutableStateOf(own) }; var picked by rememberSaveable(stateSaver = keeps) { mutableStateOf<ModelPick?>(now) }
+    var tab by rememberSaveable { mutableStateOf(startsAt ?: own) }; var picked by rememberSaveable(stateSaver = keeps) { mutableStateOf<ModelPick?>(now) }
     /** Another agent's model: only the button takes it. */
     var other by rememberSaveable(stateSaver = keeps) { mutableStateOf<ModelPick?>(null) }
     var asking by remember { mutableStateOf<SwitchAsk?>(null) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true); val scope = rememberCoroutineScope()
 
-    val elsewhere = begun && tab != own; val here = (if (elsewhere) other else picked)?.takeIf { Engine.running(it.model) == tab }
-    val offered = store.offered(tab); val chosen = here?.let { p -> offered.firstOrNull { it.holds(p.model) } }
+    val elsewhere = begun && tab != own; val here = (if (elsewhere) other else picked)?.takeIf { it != ModelPick.asChat && Engine.running(it.model) == tab }
+    val offered = store.offered(tab).filter { asChat == null || it.value != "default" }; val chosen = here?.let { p -> offered.firstOrNull { it.holds(p.model) } }
     fun take(p: ModelPick) { if (elsewhere) other = p else picked = p }
     fun shut(then: () -> Unit) { scope.launch { state.hide() }.invokeOnCompletion { close(); then() } }
     // Closed with a question not answered, it's as it was
@@ -74,8 +75,14 @@ private val keeps = Saver<ModelPick?, String>({ it?.let { p -> p.model + "\n" + 
     ModalBottomSheet({ left() }, sheetState = state, sheetMaxWidth = 640.dp, containerColor = Theme.surface) {
         val q = asking; val density = LocalDensity.current; var high by remember { mutableIntStateOf(0) } // as it opened: the agents don't move under the finger
         val most = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
-        if (q != null) Question(q, { asking = null }) { shut { set(if (elsewhere) other!! else picked!!) } }
+        if (q != null) SwitchQuestion(q, no = { asking = null }) { shut { set(if (elsewhere) other!! else picked!!) } }
         else Column(Modifier.fillMaxWidth().then(if (high == 0) Modifier.heightIn(max = minOf(most, 640.dp)).onSizeChanged { high = it.height } else Modifier.height(with(density) { high.toDp() })).navigationBarsPadding()) {
+            if (asChat != null) { val on = picked == ModelPick.asChat
+                Row(Modifier.padding(horizontal = 22.dp).padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.raised).selectable(on, role = Role.RadioButton) { picked = ModelPick.asChat }.heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(tr("As the chat", "Как в чате"), style = ui(16, FontWeight.Medium)); Text(asChat, style = ui(13, color = Theme.muted), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Sign(Glyph.Check, 14, Theme.accent, Modifier.alpha(if (on) 1f else 0f))
+                }
+            }
             val agents = Engine.entries.filter { store.offered(it).isNotEmpty() }
             if (agents.size > 1) Segments(agents, tab, { it.title }, Modifier.padding(horizontal = 22.dp).padding(bottom = 12.dp)) { tab = it }
             Column(Modifier.weight(1f, false).heightIn(min = 220.dp).verticalScroll(remember(tab) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 22.dp).selectableGroup(), Arrangement.spacedBy(14.dp)) {
@@ -143,8 +150,8 @@ private fun parts(e: Engine, all: List<ModelInfo>): List<Pair<String, List<Model
 }
 
 /** What has to be asked before the switch: from whom to whom, and why (SwitchSheet.swift). */
-@Composable private fun Question(q: SwitchAsk, no: () -> Unit, yes: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
-    Text(tr("Switch to another agent?", "Сменить агента?"), Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
+@Composable fun SwitchQuestion(q: SwitchAsk, title: String = tr("Switch to another agent?", "Сменить агента?"), button: String = tr("Switch", "Переключить"), no: () -> Unit, yes: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
+    Text(title, Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.raised).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         for (s in listOf(q.from, q.to)) {
             if (s === q.to) Sign(Glyph.Right, 15, Theme.accent)
@@ -156,5 +163,5 @@ private fun parts(e: Engine, all: List<ModelInfo>): List<Pair<String, List<Model
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) { for ((g, text) in q.lines) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Sign(g, 16, Theme.violet, Modifier.padding(top = 2.dp)); Text(text, style = ui(15.5).airy()) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { QuietButton(tr("Cancel", "Отмена"), Modifier.weight(1f), press = no); MainButton(tr("Switch", "Переключить"), Modifier.weight(1f), press = yes) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { QuietButton(tr("Cancel", "Отмена"), Modifier.weight(1f), press = no); MainButton(button, Modifier.weight(1f), press = yes) }
 }

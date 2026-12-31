@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import javax.crypto.Mac
@@ -95,7 +96,9 @@ import kotlinx.coroutines.launch
             if (t.continues != null || t.follows) part("continues") { ContinuesRow(t) { store.openTask(it, go) } }
             if (t.text.isNotEmpty() || t.attached.words != null) part("text") { Assignment(t, all, here) }
             part("place") { Place(t, own.changes.takeIf { store.server?.can("task_changes") == true }, { undoing = true }, now, r.chat, store, chat, apart, back, go) }
-            if ((t.limit || t.pace != null) && !apart) part("limit") { Limited(t, store, r.chat) }
+            if ((t.limit || t.pace != null) && !apart) part("limit") { Limited(t, store, chat) }
+            // One that failed too: its limit may be what's wrong. One being done goes over from where it is
+            if ((t.status == Stage.New || t.failed || t.running && store.list?.moves != null) && !apart) part("doer") { Doer(t, store, chat) }
             if (t.with.isNotEmpty()) part("with") { Together(t.with, m, link) }
             if (!t.isParked && !(t.status == Stage.New && t.asker != null) && (t.awaits.isNotEmpty() || t.next.isNotEmpty())) part("linked") { LinkedTasks(t) }
             if (t.work?.parts?.isNotEmpty() == true) part("commits") { Commits(t, t.work.parts) }
@@ -208,7 +211,10 @@ import kotlinx.coroutines.launch
         Text(if (t.replies.isNotEmpty()) tr("Tap an answer, and the task goes on. To ask something first, write below.", "Нажмите на ответ, и задача пойдёт дальше. Чтобы сначала спросить, напишите ниже.")
             else tr("Write your answer below, or ask something first.", "Напишите ответ ниже или сначала спросите."), style = quiet(13.5))
     }
-    if (t.failed && !apart) MainButton(tr("Continue", "Продолжить")) { store.startTask(id, t.id) }
+    val out = signedOut(t.signin, t.skipped)?.takeIf { t.status == Stage.NeedsYou && store.setsUpAgents && store.agent(it)?.ready == false }
+    var door by rememberSaveable { mutableStateOf<String?>(null) }; Door(store, door) { door = it }
+    if (out != null) MainButton(tr("Sign in", "Войти")) { door = out.tag }
+    else if (t.failed && !apart) MainButton(tr("Continue", "Продолжить")) { store.startTask(id, t.id) }
 }
 
 /** What it changed is out of the project, or on its way there, or couldn't be taken out. */
@@ -280,18 +286,42 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
 }
 
 /** Its agent's limit has run out, or little of it is left. Another agent is given it on an iPhone or a Mac so far. */
-@Composable private fun Limited(t: Todo, store: Store, chat: String) = Column(Modifier.pageCard(), Arrangement.spacedBy(12.dp)) {
+@Composable private fun Limited(t: Todo, store: Store, chat: OpenChat) = Column(Modifier.pageCard(), Arrangement.spacedBy(12.dp)) {
+    val list = store.list; val others = list?.taskMoves(t.doer).orEmpty(); val or = if (others.isEmpty()) "" else tr(" Or another agent does it now.", " Или сейчас её сделает другой агент.")
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(if (t.pace != null) tr("The ${t.agent} limit is spread evenly", "Лимит ${t.agent} тратится равномерно") else t.cap?.let { tr("Tasks have reached $it% of the ${t.agent} limit", "Задачи дошли до $it% лимита ${t.agent}") }
             ?: t.spare?.let { tr("$it% of the ${t.agent} limit is left", "Осталось $it% лимита ${t.agent}") } ?: tr("The ${t.agent} limit is used up", "Лимит ${t.agent} исчерпан"), style = ui(15.5, FontWeight.SemiBold))
         val till = t.pausedTill?.let { " ($it)" }.orEmpty()
-        Text(if (t.pace != null) t.pace.words else if (t.spare == null) (if (t.running) tr("It goes on by itself once the limit is back.", "Продолжится сама, когда лимит обновится.") else tr("It starts by itself once the limit is back.", "Начнётся сама, когда лимит обновится."))
-            else if (t.cap != null) (if (t.running) tr("That's the ceiling you set, the rest is for your chats. The task is paused where it was, and goes on by itself once the limit is back$till or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача на паузе и продолжится сама с того же места, когда лимит обновится$till или вы поднимете потолок.")
+        Text(if (t.pace != null) t.pace.words + or else if (t.spare == null) (if (others.isNotEmpty()) (if (t.running) tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
+                else tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент.")) else if (t.running) tr("It goes on by itself once the limit is back.", "Продолжится сама, когда лимит обновится.") else tr("It starts by itself once the limit is back.", "Начнётся сама, когда лимит обновится."))
+            else (if (t.cap != null) (if (t.running) tr("That's the ceiling you set, the rest is for your chats. The task is paused where it was, and goes on by itself once the limit is back$till or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача на паузе и продолжится сама с того же места, когда лимит обновится$till или вы поднимете потолок.")
                 else tr("That's the ceiling you set, the rest is for your chats. The task starts by itself once the limit is back or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача начнётся сама, когда лимит обновится или вы поднимете потолок."))
             else if (t.running) tr("It's kept for your chats, so the task is paused where it was. It goes on by itself once the limit is back$till.", "Они для ваших чатов, поэтому задача стоит на паузе. Продолжится сама с того же места, когда лимит обновится$till.")
-            else tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится."), style = quiet(13))
+            else tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится.")) + or, style = quiet(13))
     }
-    if ((t.spare != null || t.pace != null) && !t.go) QuietButton(if (t.running) tr("Go on now", "Продолжить сейчас") else tr("Start now", "Начать сейчас"), Modifier.border(1.dp, Theme.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))) { store.startTask(chat, t.id) }
+    if ((t.spare != null || t.pace != null) && !t.go) QuietButton(if (t.running) tr("Go on now", "Продолжить сейчас") else tr("Start now", "Начать сейчас"), Modifier.border(1.dp, Theme.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))) { store.startTask(chat.id, t.id) }
+    if (list != null) ContinueOn(others, question = { SwitchAsk.of(t, ModelPick(it.model), chat.pick, store.models, list.switched) }) { store.setTaskModel(chat.id, t.id, ModelPick(it.model)) }
+}
+
+/** Who does it: the chat's model, unless another is named, by a word in the chat or here. One that was begun goes over with its conversation. */
+@Composable private fun Doer(t: Todo, store: Store, chat: OpenChat) {
+    var choosing by rememberSaveable { mutableStateOf(false) }; val m = store.models; val now = ModelPick(t.model, t.effort.orEmpty())
+    fun named(p: ModelPick) = m.label(p.model) + (m.level(p)?.let { " · " + ModelInfo.effortName(it) } ?: "")
+    // Which agent, where the model's name doesn't tell, and whose limit
+    val who = when (t.doer) {
+        Engine.Codex -> tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT"); Engine.OpenCode -> tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
+        Engine.Antigravity -> tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google"); Engine.Claude -> tr("on your Claude plan", "по вашему плану Claude")
+    }
+    Column(Modifier.pageCard { choosing = true }, Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Who does it", "Кто делает"), Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
+            Text(named(now), Modifier.weight(1.4f, false), style = ui(15, FontWeight.Medium, Theme.accent), textAlign = TextAlign.End); Sign(Glyph.Right, 11, Theme.faint)
+        }
+        Text((if (t.chosen) tr("Picked for this task", "Выбрано для этой задачи") else tr("As in the chat", "Как в чате")) + (if (t.doer == Engine.Claude) ", " else ": ") + who + "." +
+            if (t.running) tr(" Another would go on from the same place.", " Другой продолжит с того же места.") else "", style = quiet(13))
+        if (t.doer == Engine.Antigravity) Text(Engine.googleKeeps, style = quiet(13))
+    }
+    if (choosing) ModelPanel(store, if (t.chosen) now else ModelPick.asChat, false, { SwitchAsk.of(t, it, chat.pick, m, store.list?.switched ?: Switched()) }, { choosing = false }, chat.model.meta.agent.title + " · " + named(chat.pick), t.doer) { store.setTaskModel(chat.id, t.id, it) }
 }
 
 /** The other tasks its session did, or does. */

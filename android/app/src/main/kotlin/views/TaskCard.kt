@@ -131,6 +131,7 @@ private fun edged(tint: Color) = Modifier.fillMaxWidth().clip(RoundedCornerShape
 
 /** The one thing that matters now, and what it is. */
 private fun detail(t: Todo): Pair<String?, String>? {
+    signedOut(t.signin, t.skipped)?.let { return null to it.signedOutWords }
     t.skippedWords?.let { return if (t.failed) null to Markdown.plain(it) else tr("Question", "Вопрос") to Markdown.plain(t.questionWords ?: it) }
     if (t.status == Stage.Cancelled) return t.result?.ifEmpty { null }?.let { tr("Why", "Почему") to Markdown.plain(it) }
     if (t.lost != null && t.status == Stage.New) return null to tr("Continues the cancelled ${t.lost.key}", "Продолжала отменённую ${t.lost.key}")

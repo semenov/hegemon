@@ -194,13 +194,14 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
     if (!item.error.isNullOrEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Sign(Glyph.Warning, 13, Theme.red, Modifier.padding(top = 1.dp))
-            Text(ServerText.show(item.error), style = ui(13, color = Theme.red).airy())
+            Text(signedOut(item.signin, item.error)?.signedOutWords ?: ServerText.show(item.error), style = ui(13, color = Theme.red).airy())
         }
         val open = LocalOpenChat.current; val on = item.goesOn
         if (on != null) {
             Text(Times.goesOn((on * 1000).toLong(), item.until != null, now(60_000)), style = ui(13.5, color = Theme.muted).airy())
             if (open != null) Text(tr("Don't go on", "Не продолжать"), Modifier.clip(CircleShape).clickable(!open.stopsWaiting, role = Role.Button, onClick = open::dontGoOn).heightIn(min = 44.dp).wrapContentHeight().padding(end = 20.dp).alpha(if (open.stopsWaiting) 0.5f else 1f), style = ui(13.5, FontWeight.SemiBold, Theme.link))
         } else item.until?.let { Text(Times.back((it * 1000).toLong(), now(60_000)), style = ui(13, color = Theme.muted).airy()) }
+        if (open != null && open.model.canContinue(item)) Box(Modifier.padding(top = 8.dp)) { open.Moves() }
     } else if ((item.durationMs ?: 0) > 0) Row(verticalAlignment = Alignment.CenterVertically) {
         val context = LocalContext.current; var copied by remember { mutableStateOf(false) }
         Text(listOfNotNull(item.at?.let(Times::clock), Times.duration(item.durationMs!!), item.costUsd?.takeIf { it >= 0.00005 }?.let(::dollars)).joinToString(" · "), Modifier.weight(1f, false), style = small)
