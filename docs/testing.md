@@ -68,6 +68,7 @@ The card about the local network stands over the list of every scratch server: `
   `<data>/models/`, a server tied to it, `TOWER_WAVS` with short.wav (~8 s) and long.wav (~16 s). Put a slow proxy between the two and the app (14 MB/s), or the loading is over at once. Debug arguments: `-speechLoad YES` (load it, not the Mac's copy), `-speechFails <n>`, `-speechSlow YES`.
 `SpeechThere` (recognized on the computer: chosen, its model loaded, the computer gone in the middle, a slow phone, too little memory, the list of models and the one suggested by the phone's language): `tools/speech-there.sh <dir> <port> <sim>` beside it, `<dir>` with `relayd` and `hegemon`, the app newly installed;
   `TOWER_CHAT` as it prints, `TOWER_WAVS` as above, `TOWER_SHOTS=<dir>/shots`; `touch <dir>/stop` ends it. The files: `~/.hegemon/speech-model/`, made by `tools/hear.sh`. The model alone, over recordings: `TestHearingArchive`.
+  `DictationCut` (a call in the middle of a dictation) wants the same script and long.wav; `testGivesUp` takes over two minutes.
   All the other tests that dictate go through the device's model too, the Mac's copy in `~/.hegemon/speech-model`.
 A question about notifications left on a simulator's screen stays there for the next runs, and the app never becomes active: restart the simulator.
 Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.

@@ -27,6 +27,8 @@ final class Dictation {
     private(set) var stuckWhy: String?
     /// The computer doesn't answer just now; what's said is kept here and goes there later.
     private(set) var waiting = false
+    /// A call, Siri or an alarm has the microphone: nothing is heard, and it goes on by itself once it's free.
+    private(set) var cut = false
     /// The model is still being loaded into memory; the microphone hears already.
     private(set) var preparing = false
     /// The text so far, for the panel: Whisper's readings, held still (`SteadyText`).
@@ -47,10 +49,8 @@ final class Dictation {
     @ObservationIgnored private var applied = -1       // the latest piece whose text is shown
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var onEnd: ((String) -> Void)?
-    #if DEBUG
-    @ObservationIgnored private var fromFile = Data() // -demoDictateFile
-    #endif
     private static let onDevice = true
+    @ObservationIgnored private var broken: String?     // why the microphone is gone, until the text is there
     @ObservationIgnored private var all = Data()        // everything said, until the final text: the model may have to hear it again
     @ObservationIgnored private var handed = 0          // of it, to the model
     @ObservationIgnored private var hearing = false     // the model has a piece now
@@ -91,7 +91,16 @@ final class Dictation {
             guard let self, self.phase == .recording else { return }
             self.level = self.level * 0.5 + l * 0.5
         }
-        mic.onFail = { [weak self] in self?.fail($0) }
+        mic.onFail = { [weak self] in self?.broke($0) }
+        mic.onCut = { [weak self] cut in
+            guard let self, self.phase == .recording || self.phase == .starting else { return }
+            self.cut = cut
+            self.level = 0
+            if cut { Haptics.attention() } // they may be talking on without looking
+        }
+        #if DEBUG
+        mic.takeFile()
+        #endif
         self.mic = mic
         Task {
             let allowed = await AVAudioApplication.requestRecordPermission()
@@ -107,7 +116,7 @@ final class Dictation {
             do {
                 // The microphone starts at once; what it hears before the Mac answers waits in
                 // `pending`, so the first words aren't lost to the round trip.
-                if !startFile() { try await mic.start() }
+                try await mic.start()
                 guard self.mic === mic else { return }
                 phase = .recording
                 timer = Timer.scheduledTimer(withTimeInterval: Self.step, repeats: true) { [weak self] _ in
@@ -135,6 +144,7 @@ final class Dictation {
     func finish() {
         guard phase == .recording else { if phase == .starting { cancel() }; return }
         phase = .finishing
+        cut = false
         Haptics.tap()
         mic?.stop()
         if Self.onDevice { hear() } else if id != nil { flush(final: true) } // else when the Mac answers
@@ -160,6 +170,8 @@ final class Dictation {
         timer?.invalidate(); timer = nil
         id = nil
         mic = nil
+        cut = false
+        broken = nil
         phase = .idle
         level = 0
         onEnd = nil
@@ -172,27 +184,21 @@ final class Dictation {
         cancel()
     }
 
-    /// -demoDictateFile <16 kHz mono wav> (Debug): the file instead of the microphone, at its pace
-    /// (for checking in the simulator without playing anything aloud).
-    private func startFile() -> Bool {
-        #if DEBUG
-        guard let path = UserDefaults.standard.string(forKey: "demoDictateFile"),
-              let wav = FileManager.default.contents(atPath: path), wav.count > 44 else { return false }
-        var pcm = wav.dropFirst(44)
-        fromFile = Data()
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
-            MainActor.assumeIsolated {
-                guard let self, self.phase == .recording || self.phase == .starting, !pcm.isEmpty else { t.invalidate(); return }
-                let n = min(3200, pcm.count)
-                self.fromFile.append(pcm.prefix(n))
-                pcm = pcm.dropFirst(n)
-                self.level = Float.random(in: 0.2...0.9)
-            }
-        }
-        return true
-        #else
-        return false
-        #endif
+    /// The microphone is gone for good: what it heard until then is still recognized to the end, and the reason is said with the text.
+    private func broke(_ why: String) {
+        hearRest()
+        guard Self.onDevice, phase == .recording, !all.isEmpty else { return fail(why) }
+        Log.add("dictation: \(why)")
+        broken = why
+        finish()
+    }
+
+    /// The final text.
+    private func end(_ text: String) {
+        if let broken { error = text.isEmpty ? broken : broken + " " + tr("What you said before that is in the text field.", "Сказанное до этого осталось в поле ввода.") }
+        onEnd?(text)
+        reset()
+        Haptics.done()
     }
 
     // MARK: On the device
@@ -254,9 +260,6 @@ final class Dictation {
     /// end, it goes on when the app is back.
     private func hear() {
         all.append(mic?.take() ?? Data())
-        #if DEBUG
-        all.append(fromFile); fromFile = Data()
-        #endif
         guard phase != .idle, !hearing, !stuck else { return }
         if by == .computer { hearThere(); return }
         guard phase != .starting else { return }
@@ -290,9 +293,7 @@ final class Dictation {
             if last {
                 if let ms = await Recognizer.shared.lastPace, !away { SpeechPlace.shared.measured(ms) }
                 guard self.run == run else { return }
-                onEnd?(text)
-                reset()
-                Haptics.done()
+                end(text)
                 return
             }
             // Heard again from the start, it's shorter than what's shown until it has caught up.
@@ -329,10 +330,8 @@ final class Dictation {
                 hearing = false
                 lostAt = nil; waiting = false; preparing = false
                 if r.final {
-                    onEnd?(r.text)
                     session = "" // it's forgotten there by itself
-                    reset()
-                    Haptics.done()
+                    end(r.text)
                     return
                 }
                 failures = r.have > from || piece.isEmpty ? 0 : failures + 1
@@ -410,9 +409,6 @@ final class Dictation {
     /// (if no later piece's text came first: requests can overtake each other).
     private func flush(final: Bool) {
         pending.append(mic?.take() ?? Data())
-        #if DEBUG
-        pending.append(fromFile); fromFile = Data()
-        #endif
         guard let id, let store else { return }
         if !final && pending.isEmpty { return }
         let offset = sent

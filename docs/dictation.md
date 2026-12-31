@@ -274,6 +274,21 @@ Since Dec 28 no app asks it: every device recognizes by itself and always has th
 The app keeps the answer between launches (`AppStore.canDictate`); a server that doesn't say has the microphone. It's told with the next change of the list or a new connection: whatever installs steno
 from the app has to send the list afterwards. Checked by `TestCanDictate`.
 
+## Cut off: a call, Siri, an alarm, a headset (Dec 31, hgm-7aj4x5)
+
+On the iPhone and iPad these stop the engine without an error; the app went on showing that it listens, and what was said was lost. Now (`Net/Microphone.swift`, `check` and `listen`; the rule alone, by a clock from outside, `Net/MicrophoneCut.swift`, `CutTests`):
+
+- **The sound is watched**, four times a second, as on the Mac: 0.7 s without it, or 1.5 s after opening, and the microphone is opened anew. That covers a headset, a changed setup, the audio service started anew. It isn't opened at the notices of a changed setup:
+  opening changes the setup itself, and it went round in a loop once (7a2ff2e). Only one place opens it, `check`, never a notice; a try that failed is followed by the next after a second.
+- **From the system's notices** only who has the microphone: taken away (`interruptionNotification`, began) closes it and nothing is tried while it's held, so as not to cut off an alarm; given back (ended) opens it, whatever the notice says of resuming.
+  The iPhone doesn't always say "ended": so there's one try each time the app is in front again. "Taken" because a headset went away (`routeDisconnected`) has no end and is opened at once.
+- **What the user sees**: "Not recording" in pink in place of the time, a warning tap of the phone, and with no words yet "Goes on by itself once the microphone is free". It counts as back only when sound comes, not when it opens. A headset changed quickly shows nothing.
+- **Given up** after two minutes of being held (nobody expects to be recorded after a long call), or ten seconds of trying with nobody holding it. Then all that was heard is recognized to the end, goes into the field, and a message says why; it isn't sent by itself.
+  Stop and Send work meanwhile as always. A call answered on the full screen puts the app in the background, which ends the dictation as before, with its text in the field.
+- Half a second of silence goes in where it was cut, so that a broken word and the next one don't become one.
+- To try it: `-demoDictateFile <wav> -demoDictateCut <s> [-demoDictateBack <s>]` (Debug): the file stands in for the microphone, and the app sends itself the notices. UI test `DictationCut` (`TOWER_CHAT`, `TOWER_WAVS` with long.wav), server and tie by `tools/speech-there.sh`.
+  A simulator has no calls, no Siri with the microphone, no headsets: which notices a real iPhone sends, and in what order, wasn't seen. The app's log says it: `microphone: taken away, reason ...`, `given back`, `goes on`, `given up`.
+
 ## The microphone on the Mac (Dec 27, hgm-k2xjxy)
 
 Dictation in the Mac app said "No microphone" with the microphone there and allowed. The cause: the audio session's category was
@@ -286,7 +301,7 @@ app's log begins that evening, the system's keeps no more), so it isn't known wh
 - Ways, one after another until one opens: the engine, the engine again after 0.25 s, and on the Mac each microphone straight from CoreAudio (`MacMicrophone`, an IOProc, past the
   audio session): the default one, other real ones, an iPhone's last. Virtual ones only if one is the default: they'd record silence.
 - AVCaptureDevice and `availableInputs` know nothing on Catalyst but one "Microphone"; CoreAudio's `AudioObject...` calls do work there and list the real ones.
-- On the Mac only, while recording: no sound at all for 1.5 s takes the next way, sound that stopped for 0.7 s opens it again from the first. It watches the sound,
+- On the Mac, while recording (the iPhone: above): no sound at all for 1.5 s takes the next way, sound that stopped for 0.7 s opens it again from the first. It watches the sound,
   not the notices of a changed setup: reopening at each of those went round in a loop on the iPhone once (7a2ff2e).
 - "No microphone" only if there is none; else "The microphone is there, but it didn't turn on (code)". Each failed way goes to the app's log with its code (`microphone: way 0, ...`).
 - **To check it on the Mac** without the user's window: `open -g -n <the built Hegemon.app> --args -demoMic /tmp/mic.txt` (Debug). Before any window or connection it opens the

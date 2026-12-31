@@ -14,10 +14,16 @@ final class Microphone {
         #if targetEnvironment(macCatalyst)
         case device(MacMicrophone) // a particular one, straight from the Mac's hardware layer, past the audio session
         #endif
+        #if DEBUG
+        case file(Data)           // -demoDictateFile, instead of any microphone
+        #endif
 
         var name: String {
             switch self {
             case .engine: "engine"
+            #if DEBUG
+            case .file: "file"
+            #endif
             #if targetEnvironment(macCatalyst)
             case .device(let d): "device \(d.name)"
             #endif
@@ -27,6 +33,8 @@ final class Microphone {
 
     /// Nothing worked, or it broke while recording and couldn't be opened again.
     var onFail: ((String) -> Void)?
+    /// Taken away while recording, by a call say (true), and heard again (false). iPhone and iPad.
+    var onCut: ((Bool) -> Void)?
     private let sink: Sink
     private var engine: AVAudioEngine?
     #if targetEnvironment(macCatalyst)
@@ -35,8 +43,17 @@ final class Microphone {
     private var on = false
     private var at = 0 // which of the ways is open
     private var watch: Task<Void, Never>?
+    #if !targetEnvironment(macCatalyst)
+    private var cut: MicrophoneCut? // no sound since, and what to do about it
+    private var cutShown = false
+    private var isOpen = false      // while `cut`: opened again, its first sound awaited
+    private var takings = 0         // how many times it was taken away
+    private var notices: [NSObjectProtocol] = []
+    #endif
     #if DEBUG
     var only: [Way]? // for the trial
+    private var file: Timer?
+    private var filePlayed = 0
     #endif
 
     init(level: @escaping @MainActor (Float) -> Void) { sink = Sink(level: level) }
@@ -46,8 +63,10 @@ final class Microphone {
 
     func start() async throws {
         on = true
+        #if !targetEnvironment(macCatalyst)
+        listen()
+        #endif
         try await open(from: 0)
-        #if targetEnvironment(macCatalyst)
         watch = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.25))
@@ -55,13 +74,16 @@ final class Microphone {
                 await self.check()
             }
         }
-        #endif
     }
 
     func stop() {
         guard on else { return }
         on = false
         watch?.cancel(); watch = nil
+        #if !targetEnvironment(macCatalyst)
+        notices.forEach(NotificationCenter.default.removeObserver)
+        notices = []; cut = nil; cutShown = false
+        #endif
         close()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -90,15 +112,24 @@ final class Microphone {
 
     private func open(from first: Int) async throws {
         var last: Error?
+        #if !targetEnvironment(macCatalyst)
+        let takings = takings
+        #endif
         for (i, way) in ways().enumerated().dropFirst(first) {
             if i > first { try? await Task.sleep(for: .seconds(0.25)) }
             guard on else { throw CancellationError() }
+            #if !targetEnvironment(macCatalyst)
+            guard takings == self.takings else { throw DictationError(errorDescription: Self.busy) } // taken between two ways
+            #endif
             do {
                 sink.begin()
                 switch way {
                 case .engine: try openEngine()
                 #if targetEnvironment(macCatalyst)
                 case .device(let d): try openDevice(d)
+                #endif
+                #if DEBUG
+                case .file(let pcm): openFile(pcm)
                 #endif
                 }
                 guard on else { close(); throw CancellationError() }
@@ -113,7 +144,14 @@ final class Microphone {
             }
         }
         guard Self.present else { throw DictationError(errorDescription: tr("No microphone", "Нет микрофона")) }
+        #if !targetEnvironment(macCatalyst)
+        if let e = last as NSError?, e.code == AVAudioSession.ErrorCode.insufficientPriority.rawValue { throw DictationError(errorDescription: Self.busy) }
+        #endif
         throw DictationError(errorDescription: Self.didNotStart(last.map(Self.code) ?? "no sound"))
+    }
+
+    private static var busy: String {
+        tr("The microphone is taken by a call or another app.", "Микрофон занят звонком или другим приложением.")
     }
 
     private static func didNotStart(_ code: String) -> String {
@@ -187,6 +225,9 @@ final class Microphone {
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
+        #if DEBUG
+        file?.invalidate(); file = nil
+        #endif
         #if targetEnvironment(macCatalyst)
         if let (id, proc) = device { AudioDeviceStop(id, proc); AudioDeviceDestroyIOProcID(id, proc) }
         device = nil
@@ -195,6 +236,7 @@ final class Microphone {
 
     // MARK: Sound that stops coming
 
+    #if targetEnvironment(macCatalyst)
     /// The Mac's: headphones pulled out or a new default device stop the engine without a word. With no sound it's opened
     /// again: from the first way if there was sound before, else by the next. As long as sound comes, nothing is touched.
     private func check() async {
@@ -208,6 +250,123 @@ final class Microphone {
             onFail?(error.localizedDescription)
         }
     }
+    #else
+    /// Also what the system doesn't tell of, or says in another way each time: a headset put in or pulled out, its audio service started anew.
+    /// So the sound is watched, and only what nobody can see from it is taken from the system's notices (`listen`): who has the microphone now, and
+    /// when it's free. Never opened at a notice of a changed setup: opening changes the setup, and that went round in a loop once (7a2ff2e).
+    private func check() async {
+        let quiet = sink.quiet, now = ProcessInfo.processInfo.systemUptime
+        guard var c = cut else {
+            guard quiet.time > (quiet.heard ? 0.7 : 1.5) else { return }
+            Log.add(String(format: "microphone: %@ for %.1f s, opening again", quiet.heard ? "sound stopped" : "no sound at all", quiet.time))
+            close()
+            isOpen = false
+            sink.gap()
+            cut = MicrophoneCut(held: false, at: now)
+            return await check()
+        }
+        if isOpen {
+            if quiet.heard { // not before: what opens may still be mute
+                Log.add("microphone: goes on")
+                cut = nil
+                showCut()
+            } else if quiet.time > 1.5 {
+                Log.add("microphone: opened, but no sound")
+                close()
+                isOpen = false
+                c.didNotOpen(at: now)
+                cut = c
+                showCut()
+            }
+            return
+        }
+        switch c.step(at: now) {
+        case .wait: return
+        case .giveUp:
+            Log.add("microphone: given up")
+            stop()
+            onFail?(tr("The recording was cut off by a call or another app and couldn't go on.", "Запись прервал звонок или другое приложение, и продолжить её не удалось."))
+        case .open:
+            let before = takings
+            do {
+                try await open(from: 0)
+                isOpen = true
+            } catch {
+                guard on, takings == before else { return } // stopped, or taken once more, which `taken` has noted
+                cut?.didNotOpen(at: ProcessInfo.processInfo.systemUptime)
+                showCut()
+            }
+        }
+    }
+
+    private func showCut() {
+        let shows = cut?.shows ?? false
+        guard shows != cutShown else { return }
+        cutShown = shows
+        onCut?(shows)
+    }
+
+    private func listen() {
+        func on(_ name: Notification.Name, _ what: @escaping @MainActor (Microphone, Notification) -> Void) {
+            notices.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] n in
+                nonisolated(unsafe) let n = n
+                MainActor.assumeIsolated { if let self, self.on { what(self, n) } }
+            })
+        }
+        on(AVAudioSession.interruptionNotification) { mic, n in
+            let kind = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let why = (n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt).flatMap(AVAudioSession.InterruptionReason.init)
+            if kind == .ended {
+                Log.add("microphone: given back")
+                mic.cut?.over(at: ProcessInfo.processInfo.systemUptime) // whatever it says of going on: the user hasn't pressed Stop
+            } else if kind == .began {
+                Log.add("microphone: taken away, reason \(why.map { "\($0.rawValue)" } ?? "none")")
+                // A headset that went away, or (1) the app that was asleep: nobody has it, and no end of it is told.
+                mic.taken(held: why != .routeDisconnected && why?.rawValue != 1)
+            }
+        }
+        on(UIApplication.didBecomeActiveNotification) { mic, _ in mic.cut?.back(at: ProcessInfo.processInfo.systemUptime) }
+    }
+
+    private func taken(held: Bool) {
+        takings += 1
+        close()
+        isOpen = false
+        let now = ProcessInfo.processInfo.systemUptime
+        if held, cut != nil { cut?.taken(at: now) } else if cut == nil { sink.gap(); cut = MicrophoneCut(held: held, at: now) }
+        showCut()
+    }
+    #endif
+
+    #if DEBUG
+    /// The file at its pace, then silence, as a microphone has it. What goes by while it's closed isn't heard.
+    private func openFile(_ pcm: Data) {
+        file = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let from = min(self.filePlayed, pcm.count), piece = pcm[(pcm.startIndex + from)..<(pcm.startIndex + min(from + 3200, pcm.count))]
+                self.filePlayed += 3200
+                self.sink.add(piece + Data(count: 3200 - piece.count))
+            }
+        }
+    }
+
+    /// -demoDictateFile <16 kHz mono wav>: the file instead of the microphone, for checking in the simulator without playing anything aloud.
+    /// With -demoDictateCut <s> a call takes it away after that time, with -demoDictateBack <s> it's over so long after that (docs/dictation.md, Cut off).
+    func takeFile() {
+        let d = UserDefaults.standard
+        guard let path = d.string(forKey: "demoDictateFile"), let wav = FileManager.default.contents(atPath: path), wav.count > 44 else { return }
+        only = [.file(Data(wav.dropFirst(44)))]
+        let cut = d.double(forKey: "demoDictateCut"), back = d.double(forKey: "demoDictateBack")
+        func say(_ kind: AVAudioSession.InterruptionType, after s: Double) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + s) {
+                NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: kind.rawValue])
+            }
+        }
+        if cut > 0 { say(.began, after: cut) }
+        if cut > 0, back > 0 { say(.ended, after: cut + back) }
+    }
+    #endif
 
     // MARK: The sound
 
@@ -226,6 +385,19 @@ final class Microphone {
         func begin() { lock.withLock { last = ProcessInfo.processInfo.systemUptime; heard = false; converter = nil } }
         func take() -> Data { lock.withLock { let d = data; data = Data(); return d } }
         var quiet: (time: TimeInterval, heard: Bool) { lock.withLock { (ProcessInfo.processInfo.systemUptime - last, heard) } }
+
+        /// Half a second of silence: a word broken off and the first one after don't become one.
+        func gap() { lock.withLock { data.append(Data(count: 16000)) } }
+
+        #if DEBUG
+        /// 16 kHz mono 16-bit already.
+        func add(_ pcm: Data) {
+            guard let buf = AVAudioPCMBuffer(pcmFormat: Self.to, frameCapacity: AVAudioFrameCount(pcm.count / 2)) else { return }
+            buf.frameLength = buf.frameCapacity
+            pcm.withUnsafeBytes { buf.int16ChannelData![0].update(from: $0.bindMemory(to: Int16.self).baseAddress!, count: pcm.count / 2) }
+            add(buf)
+        }
+        #endif
 
         func add(_ buf: AVAudioPCMBuffer) {
             let peak: Int32? = lock.withLock {

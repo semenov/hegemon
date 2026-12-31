@@ -25,7 +25,8 @@ struct DictationText: View {
 
     /// Nothing until the microphone hears: a word said before that is lost.
     private var hint: String {
-        dictation.phase == .starting ? "" : dictation.waiting ? tr("Speak, the text comes once the computer answers…", "Говорите, текст появится, когда компьютер ответит…")
+        dictation.phase == .starting ? "" : dictation.cut ? tr("Goes on by itself once the microphone is free", "Продолжится сама, когда микрофон освободится")
+            : dictation.waiting ? tr("Speak, the text comes once the computer answers…", "Говорите, текст появится, когда компьютер ответит…")
             : dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")
     }
 
@@ -123,7 +124,10 @@ struct DictationStatus: View {
     var body: some View {
         HStack(spacing: 10) {
             VoiceBars(dictation: dictation)
-            if dictation.waiting {
+            if dictation.cut, !finishing {
+                Text(tr("Not recording", "Запись прервана")).font(.ui(14, .medium)).foregroundStyle(Theme.attention)
+                    .accessibilityIdentifier("dictation.cut")
+            } else if dictation.waiting {
                 Text(tr("No connection", "Нет связи")).font(.ui(14, .medium)).foregroundStyle(Theme.attention)
                     .accessibilityIdentifier("dictation.waiting")
             } else if finishing {
@@ -136,7 +140,7 @@ struct DictationStatus: View {
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(finishing ? tr("Finishing", "Заканчиваю") : tr("Listening", "Слушаю"))
+        .accessibilityLabel(finishing ? tr("Finishing", "Заканчиваю") : dictation.cut ? tr("Not recording", "Запись прервана") : tr("Listening", "Слушаю"))
     }
 }
 
