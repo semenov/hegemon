@@ -356,7 +356,7 @@ hgm-mezupq, Dec 31: six tasks at once kept the 14 cores full, and builds stood i
 
 | What | Before | Now |
 |---|---|---|
-| The app for the simulator from nothing, `generic/platform=iOS Simulator` | 405 | half: Intel's half isn't built any more |
+| The app for the simulator from nothing, `generic/platform=iOS Simulator` | 405 | 195: Intel's half isn't built any more |
 | The app for the Mac: from nothing / one view changed / nothing changed | 326 / 35 / 2 | the same |
 | `tools/test.sh` | 377 | 308; 0 when just this has passed |
 | `tools/test.sh -race` | 539 | 0 here, by `tools/test-there.sh` |
