@@ -77,8 +77,27 @@ final class Computers {
         return true
     }
 
+    /// The example (Example.swift), only where there's no computer yet: it's never in `all`, nor on the disk.
+    func showExample() {
+        guard all.isEmpty, !current.isExample else { return }
+        Example.clean()
+        ExampleComputer.shared = ExampleComputer()
+        current = AppStore(mac: .example)
+        if active { start() }
+    }
+
+    func leaveExample() {
+        guard current.isExample else { return }
+        let was = current
+        current = AppStore(mac: nil)
+        was.leave()
+        ExampleComputer.shared.end()
+        Example.clean()
+    }
+
     /// Newly tied, or again: goes to its chats.
     func paired(_ mac: PairedMac) {
+        leaveExample()
         all = Macs.all
         ShareInbox.shared.learn()
         stores[mac.id]?.reattach(mac)

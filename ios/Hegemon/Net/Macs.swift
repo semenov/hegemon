@@ -1,6 +1,6 @@
 import Foundation
 
-/// A Mac the app talks to: paired through the relay, or the built-in demo.
+/// A Mac the app talks to: paired through the relay, or the made-up one of the example (Example.swift), which is never in `Macs`.
 struct PairedMac: Codable, Identifiable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable { case relay, demo }
 
@@ -10,8 +10,6 @@ struct PairedMac: Codable, Identifiable, Equatable, Sendable {
     // relay
     var relay: String?
     var macKey: Data? // the Mac's X25519 public key
-
-    static let demo = PairedMac(id: "demo", name: "Demo Mac", kind: .demo)
 
     /// Keychain account of the phone's private key for this Mac.
     var keyAccount: String { "phone-key." + id }

@@ -31,7 +31,7 @@ struct RootView: View {
                 #else
                 // The iPad full screen (or a wide half) gets the Mac's layout, a narrow one the phone's.
                 if sizeClass == .regular {
-                    WideSplit(route: route)
+                    WideSplit(route: route).exampleBar(store.isExample)
                 } else {
                     NavigationStack(path: pathBinding) {
                         ChatListView(path: pathBinding)
@@ -50,6 +50,7 @@ struct RootView: View {
                                 }
                             }
                     }
+                    .exampleBar(store.isExample)
                 }
                 #endif
             }
@@ -60,6 +61,8 @@ struct RootView: View {
         .onOpenURL { url in
             if let l = OpenLink(url) { Push.shared.open(l); return } // the widget, the lock screen
             if let l = PairLink(url.absoluteString) {
+                Computers.shared.leaveExample() // to the first screen, as with no computer
+                let store = Computers.shared.current
                 if store.mac != nil { LinkOpened.show(l, store) }
                 else if l.elsewhere { LinkOpened.show(l, store) { pairLink = l } }
                 else { pairLink = l } // the camera on the code at the first launch: nothing to ask

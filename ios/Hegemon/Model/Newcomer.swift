@@ -5,7 +5,7 @@ import Foundation
 
 extension AppStore {
     /// There's a conversation, or this isn't the first computer: then it's plain what a notification would be about (Push.enable).
-    var somethingSaid: Bool { listLoaded && (Computers.shared.all.count > 1 || !chats.isEmpty || topics?.isEmpty == false) }
+    var somethingSaid: Bool { listLoaded && !isExample && (Computers.shared.all.count > 1 || !chats.isEmpty || topics?.isEmpty == false) }
 }
 
 /// The task under whose card it says that the work goes on apart and one can go on writing: the very first one, till it's over.
@@ -15,6 +15,8 @@ extension AppStore {
     private var ids: [String: String] = UserDefaults.standard.dictionary(forKey: "firstTask") as? [String: String] ?? [:]
 
     func has(_ id: String, _ store: AppStore?) -> Bool { store?.mac.map { ids[$0.id] == id } ?? false }
+
+    func forget(_ mac: String) { if ids.removeValue(forKey: mac) != nil { UserDefaults.standard.set(ids, forKey: "firstTask") } }
 
     func look(_ store: AppStore?) {
         guard let store, let mac = store.mac?.id, ids[mac] == nil, store.listLoaded, Computers.shared.all.count < 2 else { return }

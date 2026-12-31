@@ -152,9 +152,23 @@ actor RelayConnection {
 
     var isConnected: Bool { socket != nil && sendKey != nil }
 
+    /// The example's computer is in the app itself: from here nothing of it gets to a socket, a key or the network (Example.swift).
+    private var isExample: Bool { mac.kind == .demo }
+
     /// Connects now if it isn't connected; the connection's number, for subscriptions (`request`, `on`).
     @discardableResult
     func connectIfNeeded() async throws -> Int {
+        #if !SHARE_EXTENSION
+        if isExample {
+            if number == 0 {
+                number = 1
+                let sink = eventSink
+                await ExampleComputer.shared.connect { sink.yield(.push($0)) }
+                eventSink.yield(.on(.relay, moved: false, number: 1))
+            }
+            return number
+        }
+        #endif
         do { try await ensureConnected() } catch { throw Self.plain(error) }
         guard isConnected else { throw RelayError.connectionLost } // broken again by now
         return number
@@ -162,6 +176,7 @@ actor RelayConnection {
 
     /// A message nobody answers by a request's number: a site's bytes (SitePipe).
     func post(_ message: Data) async throws {
+        if isExample { throw RelayError.connectionLost }
         try await ensureConnected()
         guard let socket else { throw RelayError.connectionLost }
         socket.send(try seal(message)) { error in
@@ -177,6 +192,9 @@ actor RelayConnection {
     /// recognises a repeated request by its key.
     /// `on`: over the connection of this number or not at all, and never again: a subscription alone on another one, without the rest, is worth nothing.
     func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval, on only: Int? = nil) async throws -> (Int, Data) {
+        #if !SHARE_EXTENSION
+        if isExample { return await ExampleComputer.shared.answer(method, path, body) }
+        #endif
         let key = method == "GET" ? nil : UUID().uuidString
         if let only {
             if only == number, isConnected, Date.now.timeIntervalSince(lastHeard) >= timing.idle { _ = await alive() }
@@ -292,6 +310,7 @@ actor RelayConnection {
     // MARK: Connection
 
     private func ensureConnected() async throws {
+        if isExample { throw RelayError.connectionLost } // never by the network
         if socket != nil, sendKey != nil {
             if Date.now.timeIntervalSince(lastHeard) < timing.idle { return }
             if await alive() { return }

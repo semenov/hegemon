@@ -92,9 +92,11 @@ struct SettingsSheet: View {
                     .padding(.horizontal, 16).padding(.vertical, 13)
                     .accessibilityIdentifier("newer.app")
             }
-            divider
-            opens(ReportSheet.title, "", id: "report") { report = true }
-                .panel(isPresented: $report) { ReportSheet().environment(store) }
+            if !store.isExample { // nothing leaves the device from there; the first screen has it
+                divider
+                opens(ReportSheet.title, "", id: "report") { report = true }
+                    .panel(isPresented: $report) { ReportSheet().environment(store) }
+            }
         }
     }
 
@@ -239,25 +241,7 @@ struct SettingsSheet: View {
                 opens(tr("Deleted chats", "Удалённые чаты"), "\(gone)", id: "deleted") { deleted = true }
                     .panel(isPresented: $deleted, onDismiss: look) { DeletedChatsSheet().environment(store) }
             }
-            divider
-            Button { confirmForget = true } label: {
-                Text(trc("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
-                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("settings.forget")
-            .asks(trc("Forget this Mac?", "Забыть этот Мак?"), $confirmForget, yes: tr("Forget", "Забыть"),
-                  note: tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.",
-                           "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/hegemon pair» на компьютере.")) {
-                dismiss()
-                guard let id = store.mac?.id else { return }
-                Task { // the panel goes first: with the other computer's screens it was drawn anew for a moment
-                    try? await Task.sleep(for: .seconds(0.45))
-                    Computers.shared.forget(id)
-                }
-            }
+            if !store.isExample { divider; forget }
         }
         .onAppear {
             look()
@@ -269,6 +253,27 @@ struct SettingsSheet: View {
             default: break
             }
             #endif
+        }
+    }
+
+    private var forget: some View {
+        Button { confirmForget = true } label: {
+            Text(trc("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                .padding(.horizontal, 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings.forget")
+        .asks(trc("Forget this Mac?", "Забыть этот Мак?"), $confirmForget, yes: tr("Forget", "Забыть"),
+              note: tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.",
+                       "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/hegemon pair» на компьютере.")) {
+            dismiss()
+            guard let id = store.mac?.id else { return }
+            Task { // the panel goes first: with the other computer's screens it was drawn anew for a moment
+                try? await Task.sleep(for: .seconds(0.45))
+                Computers.shared.forget(id)
+            }
         }
     }
 

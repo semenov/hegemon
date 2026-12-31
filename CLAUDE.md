@@ -56,6 +56,7 @@ What each holds in full: `docs/contents.md`.
 - `mine.md`: the user's own, not in git: device ids, servers, where keys lie; before installing, deploying or touching a key
 - `language.md`: every new text in English and Russian, the app's words
 - `first-launch.md`, `few-projects.md`: the first launch; the app with one project
+- `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the privacy policy (what the relay keeps or sends changes: so does it), the card
 - `linux.md`: the server on Linux
 - `android.md`: the app for Android
 - `release.md`: installing for others, a release (only with the user's yes)

@@ -116,6 +116,7 @@ struct PairView: View {
                     .buttonStyle(QuietButton())
                     .accessibilityIdentifier("pair.byHand")
                 }
+                if !mac, !adding, again == nil, !byHand, !scanning, connecting == nil { ExampleButton() }
                 if let error {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red)
                         .fixedSize(horizontal: false, vertical: true)

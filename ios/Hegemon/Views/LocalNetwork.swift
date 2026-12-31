@@ -74,6 +74,7 @@ struct WayRow: View {
     }
 
     private var now: String {
+        if store.isExample { return tr("None, it's the example", "Нет, это пример") }
         guard store.connection == .online, let way = store.way else { return tr("None now", "Сейчас нет") }
         if way == .relay { return tr("Through Hegemon's server", "Через сервер Hegemon") }
         return here ? tr("On this Mac", "На этом Маке") : tr("Directly, in one network", "Напрямую, в одной сети")

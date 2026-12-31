@@ -324,6 +324,7 @@ final class AppStore {
 
     /// Gives the Mac this phone's push token (on every connect; the Mac keeps it per phone).
     private func registerPush() {
+        guard !isExample else { return }
         let push = Push.shared
         push.onToken = { _ in Computers.shared.current.sendPushToken() } // the others get it when they're next asked
         Push.keepKeys()
@@ -332,6 +333,7 @@ final class AppStore {
     }
 
     func sendPushToken() {
+        if isExample { Task { _ = try? await call("POST", "/api/push", body: ["lang": Language.shared.code]) }; return } // it speaks the app's language
         guard let token = Push.shared.token else { return }
         let lang = Language.shared.code
         Task {
@@ -344,6 +346,7 @@ final class AppStore {
 
     /// Uploads a file for a message; its reference for it, with the key.
     func upload(_ file: FileAttachment) async throws -> [String: Any] {
+        if isExample { return ["name": file.name, "size": file.data.count] } // it stays here
         try await Upload.put(file) { try await self.call("POST", $0, body: $1, timeout: 20) }
     }
 
@@ -685,7 +688,9 @@ final class AppStore {
 
     private func passedOnce(_ path: String) async throws -> URL {
         let d = try await call("GET", path, timeout: 300)
-        guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
+        let said = try JSONSerialization.jsonObject(with: d) as? [String: Any]
+        if isExample, let data = (said?["example"] as? String).flatMap({ Data(base64Encoded: $0) }) { return try Self.save(data, said?["name"] as? String ?? "") }
+        guard let ref = said,
               let url = (ref["url"] as? String).flatMap(URL.init(string:)),
               let token = ref["token"] as? String,
               let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
@@ -701,6 +706,10 @@ final class AppStore {
             Task.detached { _ = try? await URLSession.shared.data(for: r) }
         }
         let plain = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed), using: SymmetricKey(data: key))
+        return try Self.save(plain, name)
+    }
+
+    private static func save(_ plain: Data, _ name: String) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("files/" + UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "-")

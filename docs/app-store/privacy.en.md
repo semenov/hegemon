@@ -1,0 +1,81 @@
+# Hegemon: Privacy Policy
+
+*Draft, not published. In force from: [date]. Contact: [support address].*
+
+Hegemon is an app for iPhone, iPad and Mac that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
+
+- Your chats, tasks and files stay on your computer and your devices. We can't read them.
+- Between your devices and your computer they travel encrypted from end to end, directly or through our server.
+- What you write to an agent goes from your computer to the company that makes that agent, under your account there.
+- There are no ads, no analytics and no tracking, and we sell nothing about you.
+
+## What is on your devices
+
+- The keys that connect this device to your computer, in the system's keychain.
+- Messages that aren't sent yet, what you've typed and not sent, and small marks such as which folders are open. Chats themselves are loaded from your computer.
+- If you use dictation, the speech model (some 300 MB or less, downloaded once from our server).
+
+Deleting the app deletes all of it except the keys, which iOS may keep in the keychain. To make them useless, remove the device first: Settings, Forget this Mac, or Settings, Devices on another device.
+
+## What is on your computer
+
+The Hegemon program there keeps the chats, the tasks, the files you've attached, the secrets you've given it and the list of connected devices. All of it is in your user's own folders. It's removed with `~/.local/bin/hegemon uninstall`, which asks about the chats.
+
+## What our server sees
+
+Our server (the relay, hegemon.semenov.ai) connects your devices with your computer when they aren't in the same network, and passes notifications on. It has no keys to what goes through it. It does see, because it has to:
+
+- **network (IP) addresses** of your computer and devices;
+- the computer's **ID**, a random-looking number made from its key, and the public keys of the devices that connect to it;
+- **when** they connect, and **how much** passes.
+
+Of this:
+
+- **In memory only**: network addresses and marks of the devices' keys, to hold off abuse. They're forgotten within about two days after the computer was last connected, and whenever the server restarts. Addresses aren't written to the log or to disk.
+- **In the server's log**: the first eight characters of the computer's ID, when it connected and disconnected, the time and size of files and notifications it passed, that a sign-in was asked for. No addresses, emails, names, or contents. The log has a fixed size (30 MB), and the oldest lines are overwritten.
+- **Files** you attach or open lie on the server encrypted, with a key the server doesn't have, until they're fetched, an hour at most.
+
+In the same network your devices can talk to the computer directly, and then the chats don't touch our server at all.
+
+## Your email, if you give it
+
+An email is optional, everything works without it. If you enter one (Settings, Email, or `hegemon login`), our server keeps: the email, the names and kinds of your computers and their devices ("Anna's iPhone", iPhone), when each was added and last seen. It serves to sign your computers in, and for nothing else: no newsletters.
+
+"Sign out" takes that computer and its devices off this record; the email is deleted together with its last computer. You can also write to us, and we'll delete it.
+
+## When you report a problem
+
+"Report a problem" sends us what you wrote, your email if you gave one for an answer, the versions, the kind of device and the technical logs of the app and your computer's program, cleaned of names and contents. All of it is shown to you word for word before you send it. Nothing is sent without your tap. This is the one thing our server can read: it keeps it until the letter with it has gone to us, a month at most. We keep the letter as long as we need it to find and fix the problem.
+
+## Backups
+
+**Backups** of the server are made every night, encrypted, and kept up to six months. What you've deleted, and files that happened to be on their way at that moment (still encrypted with your key), goes from them as they expire.
+
+## Who else gets something
+
+- **The agents' companies.** Your messages, attachments and the project files an agent reads are sent by the agent on your computer to its maker or to the service whose model you chose: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode or OpenRouter and the model's provider. If Claude is there, it also gets the readme and the list of files of your projects, to write their short descriptions. This happens under your own account and those companies' terms and privacy policies. We aren't between you and them.
+- **Apple**, to deliver notifications: the device's address for notifications, and a text encrypted with a key that only your device and your computer have. Apple sees that there's a new message, not what it says.
+- **Resend** (resend.com), which sends our letters: your email and the sign-in letter, with your computer's name and a link good for 15 minutes; and the problems you report, on their way to us.
+- **GitHub or other sites**, only if you open a link or tap to show a picture that lies there: that site sees your address, as in a browser.
+- **OpenRouter**, only from computers with Hegemon 0.1.1 or older: the beginning of the first message of a new project (600 characters at most) passes through our server, unencrypted for it, to a language model that names the project's folder. We store none of it, and providers that keep such texts for training are excluded. Newer versions don't do this.
+
+## What the app asks permission for
+
+- **Microphone**: to dictate. Speech is turned into text on the device itself, or on your own computer if you choose that in the settings; it then goes there encrypted. Recordings are kept nowhere and never come to us. Answers are read aloud by the system's own voices, on the device.
+- **Camera**: to scan the connection code and take pictures you attach. **Photos**: to attach pictures and to save them.
+- **Local network**: to reach your computer directly.
+- **Notifications**: to tell you that an agent is done or waits for you.
+
+Each can be refused, the rest goes on working.
+
+## The example
+
+"Look at an example" on the first screen shows made-up projects. It works inside the app: what you type there is sent to nobody and disappears when you close it.
+
+## Your rights
+
+You may ask what we hold about you, have it corrected or deleted, or object to its use; the law of your country may give you more, including a complaint to your data protection authority. Without an email we have no way of telling which computer is yours, so tell us its ID. We keep data only for what's described here: to provide the service you asked for and to protect it from abuse.
+
+Hegemon isn't meant for children under 13, and we don't knowingly keep their data.
+
+If this policy changes, the new text appears here with its date, and important changes are told in the app.
