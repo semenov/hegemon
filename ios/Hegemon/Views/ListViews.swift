@@ -1340,14 +1340,11 @@ struct ChatScreen: View {
         }
         .onAppear {
             if model == nil { model = store.chat(id) }
-            (SidePages.shared.chat, SidePages.shared.screen) = (model, me)
+            if let model { SidePages.shared.shows(model, on: me) }
         }
         .onDisappear {
-            let side = SidePages.shared
-            // An iPad's window that goes from narrow to wide or back: the same chat is on a new screen before this one goes. It's that one's now.
-            if side.screen != me, let model, side.chat === model { self.model = nil; return }
-            if side.screen == me { (side.chat, side.screen) = (nil, nil) }
-            model?.store?.close(id) // the model's: another computer's may be on the screen by now
+            // The model's store: another computer's may be on the screen by now.
+            if let model, SidePages.shared.gone(me, with: model) { model.store?.close(id) }
             model = nil
         }
     }
@@ -1588,7 +1585,7 @@ struct WideSplit: View {
     /// How wide the column is, or would be if it weren't put away; nil: no room for it.
     @State private var room: CGFloat?
 
-    private var chat: ChatModel? { SidePages.shared.chat.flatMap { $0.id == chatID ? $0 : nil } }
+    private var chat: ChatModel? { SidePages.shared.chat(chatID) }
     /// Counted from the list's end to the window's, so the column itself doesn't change it.
     private var free: CGFloat { right.width > 0 ? edge - right.minX : 0 }
     private var column: CGFloat? { hasTasks && !SidePages.shared.columnAway && chat != nil ? room : nil }

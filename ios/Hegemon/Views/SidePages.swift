@@ -34,10 +34,20 @@ final class SidePages {
         if sides == 0 { (columnRoom, column) = (nil, nil) }
     }
 
-    /// The one on the screen beside the list, as that screen has it (ChatScreen opens and closes it).
-    var chat: ChatModel?
-    /// Which screen that is: two have the same chat for a moment as a window changes between narrow and wide.
-    @ObservationIgnored var screen: UUID?
+    /// The chats on the screens (ChatScreen). Several screens have the same one for a moment as an iPad's window changes between narrow and
+    /// wide: one comes before the last one goes, another only comes and goes.
+    private var screens: [(id: UUID, chat: ChatModel)] = []
+    func chat(_ id: String?) -> ChatModel? { screens.last { $0.chat.id == id }?.chat }
+    func shows(_ chat: ChatModel, on screen: UUID) {
+        screens.removeAll { $0.id == screen }
+        screens.append((screen, chat))
+    }
+    /// Says whether that was the chat's last screen: only then it's closed.
+    func gone(_ screen: UUID, with chat: ChatModel) -> Bool {
+        screens.removeAll { $0.id == screen }
+        return !screens.contains { $0.chat === chat }
+    }
+
     /// The chat whose tasks have room beside it as a column (TasksColumn), put away or not.
     var columnRoom: String?
     /// The chat whose tasks are in the column now.

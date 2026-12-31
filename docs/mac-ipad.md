@@ -98,7 +98,8 @@ Easy to break:
 
 - The column stands beside the whole split view (`HStack`), not in its right part: there its bar would become one with the chat's. The split view is the same one with and without it, so the chat keeps its place. `free` is measured from the list's end to the window's
   edge: measured on the right part itself it would change with the column, and blink.
-- The chat's model is the one on the screen (`SidePages.chat`, set by `ChatScreen`). Whether it's the chat over all the projects is asked of the list's row (`overAll`), not of the model: opened before the list came (a cold start) it has no project yet and looks
+- The chat's model is the one on the screen (`SidePages.chat(_:)`, told by `ChatScreen`). As an iPad's window goes from narrow to wide, iPadOS makes a chat's screen, and one more that comes and goes at once: the chat is closed only with the last of them, or it stopped getting anything and the column
+  didn't come back. Whether it's the chat over all the projects is asked of the list's row (`overAll`), not of the model: opened before the list came (a cold start) it has no project yet and looks
   like that one, and everybody's tasks stayed beside a project.
 - Until the chat has loaded the column stays as it was (`HasTasks`), or it would jump at each change of chat.
 - Tested by `WideChat/testColumn` and `testColumnWindow` (iPad; `TOWER_COLUMN=1`, `TOWER_SHOTS`, `TOWER_RU=1`): `python3 tools/stage-column.py <empty dir>`, the server with `<dir>/bin` first in PATH and `TOWER_AGENTS=staged`. XCUITest's own pictures of landscape are cut just where the column is: `simctl io screenshot` beside it.
