@@ -1,128 +1,171 @@
 # What the stand-in for Claude says and does in the film (tools/claude-mock.py plays it, tools/film/stage.py puts it in place; docs/film.md).
 # The first [[play]] whose `when` is found in what was sent to it is played. A `cmd` is really run, a `write` really writes: the tasks,
-# the files, the commits and the site are the app's own. ${garden} is the folder with the garden made for the film, ${app} the app's name.
+# the files, the commits and the page are the app's own. ${city} is the folder with the game made for the film, ${icons} its icons, ${game} it as an app, ${phone} the simulator it's put on, ${app} the app's name.
 
 [[play]]
 when = "You name folders for chats"
-answer = "palm-garden"
+answer = "city-rush"
 
-# ---- the garden: the project's chat ----
-
-[[play]]
-when = 'Хочу сад на ладони'
-steps = [
-  { sleep = 0.6 },
-  { cmd = """hegemon task add --title "Сад, который растёт от касаний" <<'END'
-Страница на весь экран телефона: небо, земля, трава. Касание сажает цветок, он вырастает на глазах. К цветам прилетают пчёлы. Без интернета и библиотек.
-END""", what = "Завести задачу" },
-  { say = "Красивая идея! Сделаю одну страницу, которая открывается прямо в телефоне: касание сажает цветок, а на цветы прилетают пчёлы.\n\nЗадачу завёл, агент уже начинает." },
-]
+# ---- on the big screen the three tasks go on and on (stage.py, world "busy") ----
 
 [[play]]
-when = 'пусть темнеет'
+when = 'This task is hgm-\w+ ."Карта и захват.*Без спешки'
 steps = [
-  { sleep = 0.6 },
-  { cmd = """hegemon task add --title "Вечер и светлячки" <<'END'
-Когда в саду вырастет шесть цветов, медленно темнеет: садится солнце, выходят луна и звёзды, над травой загораются светлячки. Пчёлы улетают спать.
-END""", what = "Завести задачу" },
-  { say = "Будет вечер! Стемнеет само, когда сад разрастётся, и над травой загорятся светлячки. Завёл задачу." },
-]
-
-# ---- the garden: its tasks ----
-
-[[play]] # the answer to the question, in the same session
-when = 'Полевые, все разные'
-steps = [
-  { say = "Полевые, и все разные: ромашки, маки, васильки и подсолнухи." },
-  { write = "index.html", from = "${garden}/day.html" },
-  { sleep = 1 },
-  { cmd = "hegemon task step 'Пять видов цветов, к ним прилетают пчёлы'", what = "Записать шаг" },
-  { sleep = 2 },
-  { cmd = "git add -A && git commit -qm 'A garden that grows where you touch it' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
-  { cmd = "hegemon task merge", what = "Влить в main" },
-  { cmd = "hegemon task land", what = "Влить в main" },
-  { cmd = """hegemon task done <<'END'
-**Сад готов.** Коснитесь экрана, и на этом месте вырастет цветок. На каждый третий прилетает пчела.
-
-[Открыть сад](index.html)
-
-- Пять видов цветов, каждый раз разного роста.
-- Всё в одном файле, интернет не нужен.
-- Проверил на экране телефона: движется плавно.
-END""", what = "Сдать работу" },
-  { say = "Готово." },
-]
-
-[[play]]
-when = 'This task is hgm-\w+ ."Вечер и светлячки'
-steps = [
-  { say = "Сад уже есть, добавляю к нему вечер." },
-  { cmd = "ls -la && git log --oneline -3", what = "Посмотреть, что уже сделано" },
-  { sleep = 2 },
-  { cmd = "hegemon task step 'Солнце садится, выходят луна и звёзды'", what = "Записать шаг" },
-  { write = "index.html", from = "${garden}/night.html" },
-  { sleep = 4 },
-  { cmd = "hegemon task step 'Сорок шесть светлячков, каждый мигает по-своему'", what = "Записать шаг" },
-  { sleep = 3 },
-  { cmd = "git add -A && git commit -qm 'Evening comes, with fireflies' -m \"Task: $(git branch --show-current)\" && git show --stat --oneline HEAD", what = "Закоммитить" },
-  { cmd = "hegemon task merge", what = "Влить в main" },
-  { cmd = "hegemon task land", what = "Влить в main" },
-  { cmd = """hegemon task done <<'END'
-**В саду теперь есть вечер.** Вырастут шесть цветов, и начнёт темнеть: солнце садится, выходят луна и звёзды, над травой загораются светлячки.
-
-[Открыть сад вечером](index.html)
-
-- Пчёлы на ночь улетают.
-- Светлячков сорок шесть, каждый мигает по-своему.
-END""", what = "Сдать работу" },
-  { say = "Готово." },
-]
-
-[[play]]
-when = 'This task is hgm-\w+ ."Сад, который растёт от касаний'
-steps = [
-  { say = "Начну с неба, земли и травы, потом научу цветы расти." },
-  { write = "index.html", from = "${garden}/day.html" },
-  { sleep = 3 },
-  { cmd = "hegemon task step 'Небо, трава и ветер нарисованы'", what = "Записать шаг" },
-  { sleep = 4 },
-  { cmd = "hegemon task step 'Стебель вытягивается там, где коснулись'", what = "Записать шаг" },
-  { sleep = 3 },
-  { cmd = "git add -A && git commit -qm 'Sky, grass and stems' && git log --oneline -1", what = "Закоммитить" },
-  { cmd = """hegemon task blocked <<'END'
-happened: Сад уже растёт: коснулись экрана, и вытягивается стебель. Осталось решить, какие на нём распустятся цветы.
-need: decide Выбрать цветы: полевые, где все разные, или ровную клумбу тюльпанов.
-then: Нарисую выбранные цветы и запущу к ним пчёл, это пара минут.
-advice: Полевые: сад каждый раз будет получаться новым.
-question: Какие цветы посадить в саду: полевые, все разные, или одни тюльпаны?
-
-- → Полевые, все разные
-- → Одни тюльпаны
-END""", what = "Спросить о цветах" },
-  { say = "Жду ответа." },
-]
-
-# ---- the bakery, already at work when the film begins ----
-
-[[play]]
-when = 'This task is hgm-\w+ ."Время самовывоза'
-steps = [
-  { say = "Часы работы уже есть в настройках, возьму их оттуда." },
-  { cmd = "hegemon task step 'Часы работы берутся из настроек'", what = "Записать шаг" },
-  { cmd = "cat src/pickup.js", what = "Посмотреть код самовывоза" },
-  { cmd = "hegemon task step 'Выбор времени есть в форме, пишутся тесты'", what = "Записать шаг" },
-  { say = "В форме есть выбор времени. Теперь тесты: время закрытия, заказ за пять минут до него, праздник." },
+  { cmd = "hegemon task step 'Улицы и бегун на месте'", what = "Записать шаг" },
+  { sleep = 9 },
+  { cmd = "hegemon task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
   { sleep = 100000 },
 ]
 
 [[play]]
-when = 'В пятницу утром'
+when = 'This task is hgm-\w+ ."Значок.*Без спешки'
 steps = [
-  { say = "Хорошо, письмо уйдёт в пятницу в девять утра." },
+  { cmd = "hegemon task step 'Первые наброски: башни, комета, квартал'", what = "Записать шаг" },
+  { sleep = 12 },
+  { cmd = "hegemon task step 'Проверяю, как значок виден на домашнем экране'", what = "Записать шаг" },
+  { sleep = 100000 },
+]
+
+[[play]]
+when = 'This task is hgm-\w+ ."Неоновые высотки.*Без спешки'
+steps = [
+  { cmd = "hegemon task step 'Первые башни стоят'", what = "Записать шаг" },
+  { sleep = 15 },
+  { cmd = "hegemon task step 'В окнах загорается свет'", what = "Записать шаг" },
+  { sleep = 100000 },
+]
+
+# ---- the game: the project's chat ----
+
+[[play]]
+when = 'Хочу приложение для айфона'
+steps = [
+  { cmd = "hegemon parallel 3", what = "Делать три задачи сразу" },
+  { cmd = """hegemon task add --title "Карта и захват кварталов" <<'END'
+Ночной город, вид сверху. Коснулся улицы, и бегун бежит туда. Замкнул круг, и всё внутри твоё.
+END""", what = "Завести задачу" },
+  { cmd = """hegemon task add --title "Неоновые высотки и соперники" <<'END'
+Город объёмный: башни, окна, луна. Захваченный квартал светится цветом хозяина. Двое соперников отбирают чужое.
+END""", what = "Завести задачу" },
+  { cmd = """hegemon task add --title "Значок приложения" <<'END'
+Три варианта, заметных на домашнем экране. Показать картинками и спросить, какой берём.
+END""", what = "Завести задачу" },
+  { cmd = """hegemon task add --title "Поставить на iPhone и часы" <<'END'
+Когда готовы город и значок: собрать приложение и поставить на мой iPhone и Apple Watch.
+END""", what = "Завести задачу" },
+  { say = "Мощно! Завёл четыре задачи. Три идут сразу, каждая у своего агента, последняя поставит игру на телефон." },
+]
+
+# ---- the game: its tasks ----
+
+[[play]] # the answer to the question, in the same session
+when = 'Захваченный квартал'
+steps = [
+  { say = "Берём захваченный квартал. Он и в игре такой: загорается и вырастает." },
+  { cmd = "cp design/block.png icon.png && git add -A && git commit -qm 'The icon: a captured block' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
+  { cmd = "git rebase -q main; hegemon task merge", what = "Влить в main" },
+  { cmd = "hegemon task land", what = "Влить в main" },
   { cmd = """hegemon task done <<'END'
-**Письмо уйдёт в пятницу в 9:00**, его получат 412 покупателей.
+**Значок выбран: захваченный квартал.** Встанет на домашний экран вместе с приложением.
 END""", what = "Сдать работу" },
   { say = "Готово." },
+]
+
+[[play]]
+when = 'This task is hgm-\w+ ."Карта и захват'
+steps = [
+  { say = "Начну с улиц и бегуна, потом научу его захватывать кварталы." },
+  { write = "index.html", from = "${city}/index.html" },
+  { sleep = 3 },
+  { cmd = "hegemon task step 'Улицы и бегун на месте'", what = "Записать шаг" },
+  { sleep = 5 },
+  { cmd = "hegemon task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
+  { sleep = 4 },
+  { cmd = "git add -A && git commit -qm 'A city to run in and to capture' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
+  { cmd = "hegemon task merge", what = "Влить в main" },
+  { cmd = "hegemon task land", what = "Влить в main" },
+  { cmd = """hegemon task done <<'END'
+**По городу уже можно бежать.** Замкнутый круг захватывает всё, что внутри.
+
+[Открыть первую версию](index.html)
+
+- Пока город плоский: высотки и соперники ещё в работе.
+END""", what = "Сдать работу" },
+  { say = "Готово." },
+]
+
+[[play]]
+when = 'This task is hgm-\w+ ."Неоновые высотки'
+steps = [
+  { say = "Ставлю башни на каждый квартал. В центре выше, к окраинам ниже." },
+  { write = "skyline.js", from = "${city}/skyline.js" },
+  { sleep = 6 },
+  { cmd = "hegemon task step 'Башни стоят, в окнах горит свет'", what = "Записать шаг" },
+  { write = "rivals.js", from = "${city}/rivals.js" },
+  { sleep = 45 },
+  { cmd = "hegemon task step 'Кира и Макс вышли на старт'", what = "Записать шаг" },
+  { sleep = 55 },
+  { cmd = "git add -A && git commit -qm 'The city stands up in neon, Kira and Max run for it too' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
+  { cmd = "git rebase -q main; hegemon task merge", what = "Влить в main" },
+  { cmd = "hegemon task land", what = "Влить в main" },
+  { cmd = """hegemon task done <<'END'
+**Город встал в полный рост, а в нём бегут Кира и Макс.** Захваченный квартал вырастает и загорается цветом хозяина.
+END""", what = "Сдать работу" },
+  { say = "Готово." },
+]
+
+[[play]]
+when = 'This task is hgm-\w+ ."Значок приложения'
+steps = [
+  { say = "Набросаю несколько и оставлю три лучших." },
+  { cmd = "mkdir -p design && cp ${icons}/*.png design/", what = "Нарисовать варианты" },
+  { cmd = "hegemon task step 'Три варианта нарисованы, сравниваю на домашнем экране'", what = "Записать шаг" },
+  { sleep = 40 },
+  { cmd = """hegemon task blocked <<'END'
+happened: Нарисовал три значка для «Захвати город». Все три хорошо видны на домашнем экране.
+need: decide Выбрать один.
+then: Поставлю его на приложение.
+advice: Захваченный квартал: сразу видно, в чём суть игры.
+question: Какой значок берём для «Захвати город»?
+
+- → Башни под луной
+- → Комета
+- → Захваченный квартал
+END""", what = "Спросить о значке" },
+  { say = "Жду ответа." },
+]
+
+[[play]]
+when = 'This task is hgm-\w+ ."Поставить на iPhone'
+steps = [
+  { say = "Соберу приложение, как только в проекте будут и город, и значок." },
+  { cmd = "until git cat-file -e main:skyline.js && git cat-file -e main:icon.png; do sleep 1; done 2>/dev/null; git rebase -q main; ls", what = "Дождаться города и значка" },
+  { cmd = "hegemon task step 'Приложение собрано'", what = "Записать шаг" },
+  { cmd = "xcrun simctl install ${phone} ${game}", what = "Поставить на iPhone" },
+  { cmd = """hegemon task done <<'END'
+**«Захвати город» стоит на вашем iPhone и на часах.** Значок на домашнем экране.
+END""", what = "Сдать работу" },
+  { say = "Готово." },
+]
+
+# ---- the boxing coach ----
+
+[[play]]
+when = 'This task is hgm-\w+ ."Голос тренера'
+steps = [
+  { say = "Подсказки беру из ошибок, которые уже видит камера." },
+  { cmd = "hegemon task step 'Тренер замечает опущенные руки'", what = "Записать шаг" },
+  { cmd = "cat src/punch.js", what = "Посмотреть, как считаются удары" },
+  { sleep = 100000 },
+]
+
+[[play]]
+when = 'Добавь спарринг'
+steps = [
+  { cmd = """hegemon task add --title "Спарринг с тенью" <<'END'
+Телефон называет удар, боец бьёт, камера проверяет. С каждым раундом быстрее.
+END""", what = "Завести задачу" },
+  { say = "Телефон будет называть удар, а камера проверять. Поставил следующей задачей." },
 ]
 
 [[play]]

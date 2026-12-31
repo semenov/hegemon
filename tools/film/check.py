@@ -3,7 +3,7 @@ computer and projects. The words are taken from this computer as it runs, so tha
 import glob, os, re, shutil, subprocess, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__)); F = os.path.expanduser('~/.hegemon/film')
-OURS = {'bakery', 'trail-app', 'home-budget', 'garden', 'hegemon', 'tower'} # the stage's own, and the app's
+OURS = {'city-rush', 'knockout', 'drone-show', 'ticket-hunter', 'hegemon', 'tower'} # the stage's own, and the app's
 
 
 def out(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()

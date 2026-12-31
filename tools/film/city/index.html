@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Захвати город</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07070d; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  #top { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 18px; right: 18px; font: 800 15px ui-rounded, system-ui; color: #fff; pointer-events: none; }
+  #me { font-size: 46px; line-height: 1; letter-spacing: -1px; color: #5CF2CF; text-shadow: 0 0 24px #5cf2cf99; }
+  #name { opacity: .75; margin-bottom: 4px; }
+  #bar { display: flex; gap: 3px; height: 7px; margin-top: 10px; border-radius: 4px; overflow: hidden; background: #ffffff1c; }
+  #bar i { display: block; border-radius: 4px; transition: width .5s; }
+  #toast { position: fixed; top: 30%; left: 0; right: 0; text-align: center; font: 900 34px ui-rounded, system-ui; color: #fff; pointer-events: none; opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"><div id="name">Мой район</div><div id="me">0%</div><div id="bar"></div></div>
+<div id="toast"></div>
+<script>
+// The city is N by N blocks between streets. A tap: the runner goes there by the streets; a loop that's closed is captured, with all inside.
+const $ = id => document.getElementById(id), canvas = $('c'), g = canvas.getContext('2d')
+const N = 16, ROAD = 0.13
+let W, H, now = 0, last = 0, shake = 0
+function fit() {
+  const d = Math.min(devicePixelRatio || 1, 2.5)
+  W = innerWidth; H = innerHeight; canvas.width = W * d; canvas.height = H * d
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; g.setTransform(d, 0, 0, d, 0, 0)
+}
+addEventListener('resize', fit); fit()
+
+let seed = 11
+const chance = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647) }
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const rgb = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+const DARK = [22, 23, 38], FOG = [9, 9, 18]
+
+const blocks = []
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) blocks.push({ x, y, owner: null, at: -9, was: null, park: chance() < 0.09 })
+const block = (x, y) => x < 0 || y < 0 || x >= N || y >= N ? null : blocks[y * N + x]
+const runners = [], waves = [], parts = {}
+
+function runner(name, color, x, y) {
+  const r = { name, color, x, y, node: [x, y], way: [], trail: [], walls: new Set(), speed: 4.6 }
+  runners.push(r)
+  for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const b = block(x + dx, y + dy); if (b) { b.owner = r; b.at = -9 } }
+  return r
+}
+const wall = (a, b) => a[0] === b[0] ? `v${a[0]},${Math.min(a[1], b[1])}` : `h${Math.min(a[0], b[0])},${a[1]}`
+
+function go(r, x, y) { // by the streets, the longer way first
+  x = clamp(Math.round(x), 0, N); y = clamp(Math.round(y), 0, N)
+  let [cx, cy] = r.way.length ? r.way[r.way.length - 1] : r.node
+  const across = Math.abs(x - cx) >= Math.abs(y - cy)
+  for (const axis of across ? [0, 1] : [1, 0])
+    while (axis ? cy !== y : cx !== x) { if (axis) cy += Math.sign(y - cy); else cx += Math.sign(x - cx); r.way.push([cx, cy]) }
+}
+
+function capture(r) { // what can't be reached from outside without crossing the runner's way is inside
+  const out = new Set(), next = []
+  const visit = (x, y) => { const k = y * (N + 2) + x; if (x < -1 || y < -1 || x > N || y > N || out.has(k)) return; const b = block(x, y); if (b && b.owner === r) return; out.add(k); next.push([x, y]) }
+  visit(-1, -1)
+  while (next.length) {
+    const [x, y] = next.pop()
+    if (!r.walls.has(`v${x},${y}`)) visit(x - 1, y)
+    if (!r.walls.has(`v${x + 1},${y}`)) visit(x + 1, y)
+    if (!r.walls.has(`h${x},${y}`)) visit(x, y - 1)
+    if (!r.walls.has(`h${x},${y + 1}`)) visit(x, y + 1)
+  }
+  const got = blocks.filter(b => b.owner !== r && !out.has(b.y * (N + 2) + b.x))
+  if (!got.length) return
+  for (const b of got) { b.was = b.owner; b.owner = r; b.at = now + Math.hypot(b.x + .5 - r.x, b.y + .5 - r.y) * 0.07 }
+  r.walls.clear(); r.trail = [[r.x, r.y]]
+  waves.push({ x: r.x, y: r.y, at: now, color: r.color })
+  if (r === runners[0]) { shake = 1; const t = $('toast'); t.textContent = '+' + got.length; t.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.25)', offset: .25 }, { opacity: 1, transform: 'scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-50px)' }], 1100) }
+  score()
+}
+function score() {
+  const part = r => blocks.filter(b => b.owner === r).length / blocks.length
+  $('me').textContent = Math.round(part(runners[0]) * 100) + '%'
+  $('bar').innerHTML = runners.map(r => `<i style="width:${part(r) * 100}%;background:${rgb(r.color)}"></i>`).join('')
+}
+
+function move(r, dt) {
+  let left = r.speed * dt
+  while (left > 0 && r.way.length) {
+    const [x, y] = r.way[0], d = Math.hypot(x - r.x, y - r.y)
+    if (d > left) { r.x += (x - r.x) / d * left; r.y += (y - r.y) / d * left; return }
+    left -= d; r.x = x; r.y = y; r.walls.add(wall(r.node, [x, y])); r.node = [x, y]; r.way.shift(); r.trail.push([x, y]); if (r.trail.length > 60) r.trail.shift()
+    capture(r)
+  }
+}
+
+// The eye: behind and above the runner, turning a little. to() is a point of the city on the screen.
+const eye = { x: N / 2, y: N / 2, turn: 0.62, tilt: 0.56, far: 8.5 }
+let c1, s1, c2, s2, lens
+function look() { c1 = Math.cos(eye.turn); s1 = Math.sin(eye.turn); c2 = Math.cos(eye.tilt); s2 = Math.sin(eye.tilt); lens = H * 0.8 }
+function to(x, y, z = 0) {
+  const dx = x - eye.x, dy = y - eye.y, a = dx * c1 - dy * s1, b = dx * s1 + dy * c1
+  const deep = eye.far - b * c2 - z * s2, k = lens / Math.max(0.6, deep)
+  return [W / 2 + a * k, H * 0.56 + (b * s2 - z * c2) * k, deep]
+}
+function from(px, py) { // and back, on the ground
+  const u = (px - W / 2) / lens, v = (py - H * 0.56) / lens, b = v * eye.far / (s2 + v * c2), a = u * (eye.far - b * c2)
+  return [eye.x + a * c1 + b * s1, eye.y - a * s1 + b * c1]
+}
+const fog = deep => clamp((deep - 8.5) / 11)
+const shape = (points, fill) => { g.fillStyle = fill; g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill() }
+
+function sky() {
+  g.fillStyle = '#07070d'; g.fillRect(0, 0, W, H)
+}
+const taken = b => clamp((now - b.at) / 0.45)
+const paint = b => { const t = taken(b); return b.owner ? mix(b.was ? b.was.color : DARK, b.owner.color, t) : DARK }
+
+function ground(b) {
+  const a = ROAD / 2, p = [to(b.x + a, b.y + a), to(b.x + 1 - a, b.y + a), to(b.x + 1 - a, b.y + 1 - a), to(b.x + a, b.y + 1 - a)]
+  if (p.some(q => q[2] < 0.7)) return
+  const f = fog(p[0][2]), c = b.owner ? mix(DARK, paint(b), parts.building ? 0.34 : 0.62) : b.park ? [20, 42, 40] : DARK
+  shape(p, rgb(mix(c, FOG, f)))
+  if (b.owner) { g.strokeStyle = rgb(mix(paint(b), FOG, f), 0.9); g.lineWidth = 1.5; g.stroke() }
+}
+
+function trail(r, a0 = 1) {
+  const way = [...r.trail, [r.x, r.y]].map(p => to(p[0], p[1], 0.02)).filter(p => p[2] > 0.7)
+  g.lineJoin = g.lineCap = 'round'
+  for (const [w, a] of [[20, .16], [10, .35], [4, 1]]) { g.strokeStyle = rgb(w === 4 ? mix(r.color, [255, 255, 255], .5) : r.color, a * a0); g.lineWidth = w; g.beginPath(); way.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke() }
+}
+function body(r) {
+  const p = to(r.x, r.y, 0.12 + Math.abs(Math.sin(now * 11)) * (r.way.length ? 0.1 : 0.03)), k = lens / p[2] * 0.13
+  if (p[2] < 0.7) return
+  const glow = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], k * 4.5)
+  glow.addColorStop(0, rgb(r.color, .75)); glow.addColorStop(1, rgb(r.color, 0)); g.fillStyle = glow; g.fillRect(p[0] - k * 5, p[1] - k * 5, k * 10, k * 10)
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(p[0], p[1], k, 0, 7); g.fill()
+}
+
+function draw() {
+  look(); sky()
+  g.save(); if (shake > 0) g.translate(Math.sin(now * 90) * 5 * shake, Math.cos(now * 70) * 5 * shake)
+  const seen = blocks.map(b => [to(b.x + .5, b.y + .5)[2], b]).sort((a, b) => b[0] - a[0])
+  for (const [, b] of seen) ground(b)
+  for (const r of runners) trail(r)
+  for (const w of waves) {
+    const t = (now - w.at) / 0.9; if (t > 1) continue
+    g.strokeStyle = rgb(w.color, (1 - t) * .9); g.lineWidth = 7 * (1 - t) + 1; g.beginPath()
+    for (let i = 0; i <= 40; i++) { const p = to(w.x + Math.cos(i / 20 * Math.PI) * t * 5, w.y + Math.sin(i / 20 * Math.PI) * t * 5, .03); if (p[2] > .7) i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]) }
+    g.stroke()
+  }
+  if (parts.building) for (const [, b] of seen) parts.building(b)
+  if (parts.building) for (const r of runners) trail(r, .55) // seen through the houses
+  for (const r of runners) body(r)
+  g.restore()
+  if (parts.over) parts.over()
+}
+
+function step(dt) {
+  now += dt; shake = Math.max(0, shake - dt * 3)
+  for (const r of runners) { if (r.think && !r.way.length) r.think(r); move(r, dt) }
+  const me = runners[0], k = 1 - Math.exp(-dt * 2.4)
+  eye.x += (me.x - eye.x) * k; eye.y += (me.y - eye.y) * k; eye.turn = 0.62 + Math.sin(now * 0.16) * 0.22
+}
+addEventListener('pointerdown', e => { look(); const [x, y] = from(e.clientX, e.clientY); go(runners[0], x, y); waves.push({ x: clamp(Math.round(x), 0, N), y: clamp(Math.round(y), 0, N), at: now - .45, color: [255, 255, 255] }) })
+
+runner('Я', [92, 242, 207], 8, 9)
+eye.x = 8; eye.y = 9
+addEventListener('load', () => { score(); requestAnimationFrame(function frame(t) { step(Math.min(0.05, (t - (last || t)) / 1000)); last = t; draw(); requestAnimationFrame(frame) }) })
+</script>
+<script src="rivals.js"></script> <!-- the other runners -->
+<script src="skyline.js"></script> <!-- the towers -->
+</body>
+</html>

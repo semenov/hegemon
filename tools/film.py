@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The film about Lunokod, made and made again by one command (docs/film.md):
   tools/film.py                      whatever is out of date: voice, shots, picture; the film is ~/.hegemon/film/film.mp4
-  tools/film.py --scene garden       that scene alone, as ~/.hegemon/film/scene-garden.mp4
+  tools/film.py --scene result       that scene alone, as ~/.hegemon/film/scene-result.mp4
   tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it
   tools/film.py shoot [take ...]     these takes anew (all without a name), as after a change of the app; new: those never shot
   tools/film.py list                 pieces with their lengths, and what's out of date
@@ -87,7 +87,7 @@ def voice(pieces):
 
 def take_key(name):
     """A take is out of date once what's pressed in it, or what the stand-ins play, has changed. The app's own changes: `shoot`."""
-    files = [f'{here}/takes/{name}.toml', here + '/agent.toml', here + '/stage.py', here + '/garden/garden.html']
+    files = [f'{here}/takes/{name}.toml', here + '/agent.toml', here + '/stage.py', *sorted(glob.glob(here + '/city/*'))]
     return sha(film['name'], film['computer'], *[open(f).read() for f in files])
 
 
@@ -101,6 +101,7 @@ def stale(name):
 
 def shoot(names):
     import shoot as s
+    node()
     s.shoot(names, F, PORT, take_key)
 
 
@@ -123,6 +124,7 @@ def moment(take, at):
 
 def cut(v, seconds):
     """A shot of exactly that length: faster than life if it's longer than the words, its last picture held if it's shorter."""
+    kind = 'phone' if v.get('of') == 'phone' else load(f"{here}/takes/{v['take']}.toml")['on']
     src = f"{F}/takes/{v['take']}/{v.get('of', 'screen')}.mp4"; info = marks(v['take'])
     a, b = moment(v['take'], v['from']), moment(v['take'], v['to'])
     rate = max(1.0, min((b - a) / seconds, v.get('fastest', film['look']['fastest'])))
@@ -134,10 +136,10 @@ def cut(v, seconds):
             '-c:v', 'h264_videotoolbox', '-b:v', '14M', '-g', 15, '-an', out + '.part.mp4')
         os.replace(out + '.part.mp4', out)
     touches = [dict(t, at=(t['t'] - a) / rate) for t in info['touches'] if t.get('of', 'screen') == v.get('of', 'screen') and a - 1.2 <= t['t'] <= b]
-    return dict(src=f'cut/{key}.mp4', touches=touches, size=info['size'][v.get('of', 'screen')], rate=rate)
+    return dict(kind=kind, src=f'cut/{key}.mp4', touches=touches, size=info['size'][v.get('of', 'screen')], rate=rate)
 
 
-def plan(s, number):
+def plan(s, number, last):
     """What Remotion draws: every piece with its frames, its shots cut to them."""
     pieces = []
     for p in s['piece']:
@@ -148,8 +150,8 @@ def plan(s, number):
                 seconds = max(seconds, need)
         frames = round(seconds * 30)
         shots = [dict(v, **(cut(v, frames / 30) if 'take' in v else {})) for v in views(p)]
-        pieces.append(dict(id=p['id'], frames=frames, text=p['text'], big=named(p.get('big', '')), card=named(p.get('card')) if 'card' in p else None, shots=shots, wav='voice/' + os.path.basename(p['wav']), speech=speech))
-    return dict(id=s['id'], number=number, title=named(s.get('title', '')), pieces=pieces, frames=sum(p['frames'] for p in pieces), name=film['name'], shown=film['look']['shown'])
+        pieces.append(dict(id=p['id'], frames=frames, text=p['text'], draw=p.get('draw', ''), look={k: p[k] for k in ('at', 'tone', 'note', 'zoom') if k in p}, big=named(p.get('big', '')), card=named(p.get('card')) if 'card' in p else None, shots=shots, wav='voice/' + os.path.basename(p['wav']), speech=speech))
+    return dict(id=s['id'], number=number, last=last, title=named(s.get('title', '')), pieces=pieces, frames=sum(p['frames'] for p in pieces), name=film['name'], shown=film['look']['shown'])
 
 
 def node():
@@ -162,14 +164,14 @@ def node():
     shutil.copytree(here + '/remotion/src', d + '/src')
     # Inside the text itself: a font that's loaded holds the render up, or isn't there in its first frames.
     face = lambda n, w: "@font-face{font-family:'Exo 2';font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(f'{root}/ios/Hegemon/Fonts/{n}.ttf', 'rb').read()).decode())
-    open(d + '/src/fonts.ts', 'w').write('export const fonts = ' + json.dumps(face('Exo2-Regular', 400) + face('Exo2-SemiBold', 600) + face('Exo2-Bold', 700)) + ';\n')
+    open(d + '/src/fonts.ts', 'w').write('export const fonts = ' + json.dumps(face('Exo2-Regular', 400) + face('Exo2-SemiBold', 600) + face('Exo2-Bold', 700) + face('JetBrainsMono-Regular', 400).replace('Exo 2', 'JetBrains Mono')) + ';\n')
     return d
 
 
 def picture(some, every):
     d = None; out = []
     for s in some:
-        props = plan(s, every.index(s['id']) + 1)
+        props = plan(s, every.index(s['id']) + 1, s['id'] == every[-1])
         src = [open(f).read() for f in sorted(glob.glob(here + '/remotion/src/*'))]
         key = sha(props, src); f = f"{F}/scene-{s['id']}.mp4"; out.append(f)
         if os.path.exists(f) and os.path.exists(f + '.key') and open(f + '.key').read() == key: continue

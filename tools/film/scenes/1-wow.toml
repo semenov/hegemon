@@ -1,0 +1,28 @@
+# The strongest first: what came of it. A piece: text (as written on the screen), say (as spoken; without it the text itself with words.toml),
+# big (large words, *so* in the piece's color), at (left | right | full | card: where the picture stands), tone (mint | pink | violet | amber),
+# view (what's shown: takes and their moments), draw (a drawn picture instead), note (small print), zoom ([x, y, times] of the screen), pause. docs/film.md
+title = ""
+
+[[piece]]
+id = "city"
+text = "Вот город. Я бегу, и его кварталы становятся моими."
+big = "Захвати *свой* город"
+at = "full"
+view = [{ take = "wide", from = 0.3, to = 6.5, fastest = 1.4 }]
+pause = 0.15
+
+[[piece]]
+id = "mine"
+text = "Это моё приложение. Оно у меня на айфоне и на часах, а началось с одной фразы в чате."
+big = "Моё приложение. *На айфоне и на часах*"
+at = "right"
+view = [{ take = "city", from = "home2+0.6", to = "play+3", fastest = 2.0 }, { take = "watch", from = 1.5, to = 7 }]
+pause = 0.15
+
+[[piece]]
+id = "coffee"
+text = "Пока оно делалось, я пил кофе и гулял. Сейчас покажу, как так вышло."
+big = "А я в это время *гулял*"
+at = "full"
+draw = "life"
+pause = 0.4

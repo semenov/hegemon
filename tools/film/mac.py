@@ -121,8 +121,8 @@ def shoot(takes, F, port, key, phones):
                     ssh(f"""D=/Library/Developer/CommandLineTools; sudo mkdir -p $D/usr/bin $D/usr/lib; sudo touch $D/usr/lib/libxcrun.dylib $D/usr/bin/xcrun; printf '#!/bin/sh\\necho git version 2.50.1\\n' | sudo tee $D/usr/bin/git >/dev/null; sudo chmod +x $D/usr/bin/*; sudo xcode-select -s $D; echo '{{"relay": "ws://127.0.0.1:{RELAY}"}}' > ~/.config/hegemon/config.json""")
                     app += f" -relay ws://127.0.0.1:{RELAY} -installFrom http://127.0.0.1:{RELAY}"
                 else:
-                    stage = Stage(port); mac.way(port); app += f" -relay ws://127.0.0.1:{port}"
-                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'bakery', 60); mac.sweep()
+                    stage = Stage(port, t.get('world', 'new')); mac.way(port); app += f" -relay ws://127.0.0.1:{port}"
+                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'knockout', 60); mac.sweep()
                 before = filled(t.get('before', []), dict(app=app, port=str(port)))
                 starts = {}; act(mac, before, tmp, phone, stage, starts)
                 rec, starts['screen'] = mac.record(tmp + '/screen.mp4')

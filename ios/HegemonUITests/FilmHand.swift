@@ -3,6 +3,7 @@ import XCTest
 /// The hand on the phone in the film (docs/film.md): does the steps of a list, tools/film/takes/*.toml as JSON, and notes when and where each was.
 /// FILM_STEPS=<the list>, FILM_LOG=<the file for the notes, a JSON object a line>. Without them it's skipped.
 ///   launch: [arguments]         tap: what, or at: [x, y] in shares of the screen      type: text       wait: what (for: seconds)
+///   home: true (the home button; after it "board": true beside an `at`, as the app isn't in front)
 ///   gone: what                  swipe: up | down | left | right (on: what)            sleep: seconds   mark: a name for this moment, beside any
 /// "what" is an identifier, the words of an element, or a part of them; "maybe": true goes on without it.
 final class FilmHand: XCTestCase {
@@ -65,8 +66,11 @@ final class FilmHand: XCTestCase {
             note(["do": "launch"].merging(mark) { $1 })
         } else if let what = s["tap"] as? String {
             if let e = got(what) { touch(e.coordinate(withNormalizedOffset: CGVector(dx: s["dx"] as? Double ?? 0.5, dy: s["dy"] as? Double ?? 0.5))) }
+        } else if s["home"] as? Bool == true {
+            XCUIDevice.shared.press(.home)
+            note(["do": "home"].merging(mark) { $1 })
         } else if let at = s["at"] as? [Double] {
-            touch(app.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])))
+            touch((s["board"] as? Bool == true ? board : app).coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])))
         } else if let text = s["type"] as? String {
             note(["do": "type"].merging(mark) { $1 })
             app.typeText(text)

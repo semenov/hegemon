@@ -1,0 +1,12 @@
+# All of it is kept: the game's finished tasks, a report, what changed in the files.
+on = "mac"
+begins = "paired"
+world = "done"
+before = [{ click = "city-rush", sleep = 3 }]
+step = [
+  { mark = "begin", sleep = 2 },
+  { click = "Неоновые высотки и", mark = "report", sleep = 4 },
+  { click = "Что изменилось", mark = "changed", sleep = 2 },
+  { click = "skyline.js", mark = "file", sleep = 5 },
+  { mark = "end" },
+]

@@ -1,0 +1,24 @@
+title = "Теперь ты"
+
+[[piece]]
+id = "install"
+text = "Хочешь так же? Ставишь ${app} на мак, одна кнопка. Агента он найдёт сам."
+big = "Одна *кнопка*"
+at = "mac"
+view = [{ take = "install", from = "install-1.5", to = "end", look = [0.21, 0.10, 0.85, 0.80], fastest = 5.0 }]
+pause = 0.1
+
+[[piece]]
+id = "pair"
+text = "Привязал телефон по коду, и вся команда у тебя в кармане."
+big = "Команда *в кармане*"
+at = "right"
+view = [{ take = "pair", of = "phone", from = "digits", to = "in+3" }]
+pause = 0.2
+
+[[piece]]
+id = "go"
+text = "Ну что, какая идея пылится у тебя дольше всех? Доставай. Погнали!"
+at = "card"
+card = { title = "${app}", line = "Доставай свою идею. Погнали!" }
+pause = 2.2

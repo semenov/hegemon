@@ -1,0 +1,51 @@
+title = "И вот оно готово"
+
+[[piece]]
+id = "done"
+text = "И вот оно, готово! Агент собрал приложение и сам поставил его мне на айфон. С тем самым значком."
+big = "Готово. *Уже на телефоне*"
+at = "right"
+view = [{ take = "city", from = "done", to = "launch+0.6" }]
+note = "Чтобы ставить свои приложения на iPhone, нужен Mac с Xcode"
+pause = 0.1
+
+[[piece]]
+id = "run"
+text = "Запускаю. Город встал в полный рост! Круг по улицам, и квартал мой."
+big = "Круг, и *квартал мой*"
+at = "right"
+view = [{ take = "city", from = "launch+0.6", to = "play2", fastest = 1.5 }]
+pause = 0.1
+
+[[piece]]
+id = "rivals"
+text = "А это соперники. Ну уж нет, ребята, это мой район!"
+big = "*Мой* район!"
+at = "right"
+tone = "pink"
+view = [{ take = "city", from = "play2", to = "play3+2", fastest = 1.5 }]
+pause = 0.1
+
+[[piece]]
+id = "wrist"
+text = "И на часах тоже: бежишь и видишь, сколько города уже твоё."
+big = "И *на руке*"
+at = "watch"
+view = [{ take = "watch", from = 1.0, to = 12, fastest = 1.8 }]
+pause = 0.1
+
+[[piece]]
+id = "kept"
+text = "И ничего не пропало: каждая задача, каждый отчёт, каждая правка в коде. Вернёшься через месяц и продолжишь."
+big = "Всё *сохранилось*"
+at = "mac"
+view = [{ take = "kept", from = "begin", to = "end", look = [0.34, 0.03, 0.92, 0.59] }]
+pause = 0.1
+
+[[piece]]
+id = "proud"
+text = "Ни строчки кода руками. И ни часа перед монитором в ожидании ответа."
+big = "Ни строчки кода *руками*"
+at = "full"
+view = [{ take = "wide", from = 13, to = 23, fastest = 1.4 }]
+pause = 0.4

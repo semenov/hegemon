@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""The made-up computer the film is shot on (docs/film.md): stage.py make <dir>, then stage.py serve <dir> <port>, which stays until it's ended; stage.py link <dir>: its link and digits.
-A bakery with tasks in every state, a hiking app that asks for a permission, a home budget; finished work of two weeks; limits of two agents.
+"""The made-up computer the film is shot on (docs/film.md): stage.py make <dir> [new | busy | done], then stage.py serve <dir> <port>, which stays until it's ended; stage.py link <dir>: its link and digits.
+A boxing coach with tasks in every state, a show of drones that asks for a permission, a hunter for cheap tickets; finished work of two weeks; limits of two agents.
+The city game is made in front of the camera (new), is already there with its three tasks at work (busy), or with all of them done (done).
 A relay of its own on <port>, the real server on a state of its own, and tools/claude-mock.py as `claude`, which plays agent.toml.
 Nothing here is the user's: names, texts and folders are made up, no model is called."""
 import json, os, re, shutil, signal, subprocess, sys, time, tomllib
 
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
 cmd, S = sys.argv[1], os.path.abspath(sys.argv[2])
+world = sys.argv[3] if cmd == 'make' and len(sys.argv) > 3 else 'new'
 P = S + '/Dev'
+GAME = os.path.expanduser('~/.hegemon/film/app') # tools/film/city/build.sh
 film = tomllib.load(open(here + '/film.toml', 'rb'))
 now = int(time.time() * 1000); m = 60000
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
@@ -22,15 +25,8 @@ def git(d, *a):
     return subprocess.run(['git', '-C', d, '-c', 'user.name=Film', '-c', 'user.email=film@localhost', *a], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def garden():
-    """The garden as it's first made and with the evening: one file, garden.html, has both."""
-    whole = open(here + '/garden/garden.html').read()
-    day = re.sub(r'[ \t]*// night>\n.*?// <night\n', '', whole, flags=re.S)
-    put(S + '/garden/day.html', day); put(S + '/garden/night.html', re.sub(r'[ \t]*// (night>|<night)\n', '', whole))
-
-
 def rules():
-    text = open(here + '/agent.toml').read().replace('${garden}', S + '/garden').replace('${app}', film['name'])
+    text = open(here + '/agent.toml').read().replace('${city}', here + '/city').replace('${icons}', GAME + '/icons').replace('${game}', GAME + '/City.app').replace('${phone}', os.environ.get('FILM_PHONE', 'none')).replace('${app}', film['name'])
     plays = tomllib.loads(text)['play']
     put(S + '/agent.json', plays)
 
@@ -57,23 +53,17 @@ def task(key, proj, title, text, status='new', ago=60, order=0, **k):
     return t
 
 
+WISH = 'Хочу приложение для айфона: захватываешь свой город на бегу. Неон, высотки, соперники. И крутой значок. Делай всё сразу!'
 ID = lambda n: f'{n}{n}{n}{n}{n}{n}{n}{n}-1111-4222-8333-444444444444'
-ORDER = """import { pay } from './bank.js'
+PUNCH = """import { pose } from './camera.js'
 
-export async function submit(form) {
-  const order = read(form)
-  const answer = await pay(order)
-  if (answer.declined) location.reload()
-  location.href = `/thanks/${answer.id}`
-}
-"""
-PICKUP = """import { hours } from './settings.js'
-
-// The first time that can be chosen: in an hour, while it's open.
-export function slot(time) {
-  const [open, close] = hours(new Date())
-  if (time < open || time > close) throw new Error('closed then')
-  return time
+export function count(frames) {
+  let hits = 0
+  for (const f of frames) {
+    const { wrist, elbow } = pose(f)
+    if (wrist.speed > 4 && elbow.angle > 150) hits++
+  }
+  return hits
 }
 """
 
@@ -83,60 +73,46 @@ def make():
     for d in ('state/chats', 'state/tasks', 'state/usage', 'bin', 'data', 'Dev', 'home'): os.makedirs(f'{S}/{d}')
     put(S + '/config.json', dict(projects_dir=P, mac_name=film['computer']))
     put(S + '/bin/claude', f'#!/bin/sh\nCLAUDE_MOCK_MODEL=claude-opus-5-6 CLAUDE_MOCK_RULES={S}/agent.json exec python3 {root}/tools/claude-mock.py "$@"\n'); os.chmod(S + '/bin/claude', 0o755)
-    garden(); rules()
-    bakery(); trail(); budget(); usage()
+    rules(); boxing(); drones(); tickets(); usage()
+    if world != 'new': city()
 
 
-def bakery():
-    # The card's text and the history of what's finished.
-    done1 = """**После отказа банка в форме остаются имя, телефон и пожелание.** Номер карты намеренно не сохраняется.
+card = lambda i, ago, t: dict(id=i, kind='task', ts=iso(now - ago * m), state='done', todo=t)
 
-- Причина: после любого ответа банка страница загружалась заново.
-- Проверено: проходят 14 тестов, два из них новые.
 
-Правка в файле [src/order.js](src/order.js)."""
-    done2 = 'Главная открывается за **1,4 с** вместо 6. Фотографии занимают 780 КБ вместо 9,2 МБ, каждый экран получает свой размер.'
-    card = lambda i, ago, t: dict(id=i, kind='task', ts=iso(now - ago * m), state='done', todo=t)
-    project('bakery', 'Сайт пекарни: витрина, заказы, самовывоз.', {'src/order.js': ORDER, 'src/pickup.js': PICKUP, 'src/settings.js': 'export const hours = () => [8, 20]\n'}, ID(1), [])
-    d = P + '/bakery'
-    put(d + '/src/order.js', ORDER.replace("  if (answer.declined) location.reload()\n", "  if (answer.declined) {\n    // The page isn't loaded anew: what was typed stays.\n    show(form, answer.reason)\n    return\n  }\n"))
-    put(d + '/test/order.test.js', "import test from 'node:test'\nimport assert from 'node:assert'\nimport { submit } from '../src/order.js'\n\ntest('a declined card leaves the form alone', async () => {\n  const form = sample({ card: 'declined' })\n  await submit(form)\n  assert.equal(form.name.value, 'Anna')\n})\n")
-    git(d, 'add', '-A'); base = git(d, 'rev-parse', 'HEAD'); git(d, 'commit', '-qm', 'Keep the order form after a declined payment')
-    commit = dict(hash=git(d, 'rev-parse', '--short', 'HEAD'), subject='Keep the order form after a declined payment')
-    form = task('f0rmfx', 'bakery', 'Форма заказа теряет введённое', 'Если карту отклонили, покупатель заполняет всю форму заново. Введённое должно оставаться.', 'done', 190, done=now - 165 * m, result=done1, sent=True,
-                runs=[dict(started=now - 187 * m, ended=now - 165 * m, how='done', repos=[dict(path='.', branch='main', commits=[commit])])],
-                events=[dict(at=now - 190 * m, kind='added', text='chat'), dict(at=now - 187 * m, kind='started', text='claude'), dict(at=now - 184 * m, kind='step', text='Причина найдена: страница загружается заново после ответа банка'),
-                        dict(at=now - 172 * m, kind='step', text='Исправлено, добавлены два теста'), dict(at=now - 165 * m, kind='done', text=done1)])
-    photos = task('ph0t0s', 'bakery', 'Лёгкие фотографии на витрине', 'Главная открывается на телефоне 6 секунд. Сделай фотографии легче без заметной потери качества.', 'done', 180, done=now - 95 * m, result=done2, sent=True,
-                  runs=[dict(started=now - 126 * m, ended=now - 95 * m, how='done')], events=[dict(at=now - 180 * m, kind='added', text='chat'), dict(at=now - 95 * m, kind='done', text=done2)])
-    q = 'Отправлять письмо о рождественском хлебе в пятницу утром или в субботу?'; replies = ['В пятницу утром', 'В субботу']
-    need = dict(kind='decide', happened='Письмо о рождественском хлебе готово, его получат 412 покупателей. По пятницам письма открывают 38%, по субботам 29%.', need='Выбрать день отправки.',
-                then='Письмо само уйдёт в этот день в 9:00.', advice='Пятница: в этот день письма открывают чаще.')
-    text = '**Что произошло.** ' + need['happened'] + '\n\n**Что нужно от вас.** ' + need['need'] + '\n\n**Что будет дальше.** ' + need['then'] + '\n\n**Мой совет.** ' + need['advice'] + '\n\n' + q
-    letter = task('n3wslt', 'bakery', 'Письмо о рождественском хлебе', 'Подготовь рассылку о рождественском хлебе для тех, кто согласился получать письма.', 'needs_you', 130, 1, skipped=text, need=need, replies=replies, sent=True,
-                  events=[dict(at=now - 130 * m, kind='added', text='chat'), dict(at=now - 60 * m, kind='started', text='claude'), dict(at=now - 50 * m, kind='step', text='Письмо свёрстано, проверено на трёх экранах'), dict(at=now - 38 * m, kind='asked', text=text)])
-    pickup = task('p1ckup', 'bakery', 'Время самовывоза в заказе', 'Покупатель выбирает, когда заберёт заказ. Только в часы работы, не раньше чем через час.', 'new', 80, 2)
-    allergens = task('a11erg', 'bakery', 'Аллергены на странице каждого товара', 'Показать значками орехи, молоко, яйца и глютен, в списке добавить фильтр.', 'new', 75, 3)
-    hours = task('h0urs1', 'bakery', 'Часы работы в праздники', 'Чтобы владелец сам задавал другие часы на отдельные дни, без программиста.', 'new', 74, 4)
-    items = [
-        said('b1', 'user', 'Если карту отклонили, форма заказа всё забывает. Почему так и можно ли исправить? И главная медленно открывается с телефона.', 192),
-        said('b2', 'text', """Форма всё забывает, потому что после отказа страница загружается заново. Достаточно показать сообщение и не трогать поля.
+def fill(n, items, **meta):
+    f = f'{S}/state/chats/{ID(n)}.json'; c = json.load(open(f)); c['items'] = items; c['meta'] |= meta; put(f, c)
 
-Главная медленная по другой причине, из-за фотографий:
 
-| Страница | Фотографии | На телефоне |
+def boxing():
+    done1 = """**Быстрая тройка теперь считается как три удара.** Раньше камера видела один длинный.
+
+- Причина: между ударами рука не успевала вернуться, и счёт не сбрасывался.
+- Проверено на 40 записях, проходят 22 теста.
+
+Правка в файле [src/punch.js](src/punch.js)."""
+    done2 = 'Удары видны и в полутёмном зале: ошибок **3 из 100** вместо 17.'
+    project('knockout', 'Тренер по боксу в телефоне: видит удары через камеру.', {'src/punch.js': PUNCH}, ID(1), [])
+    fast = task('c0mb03', 'knockout', 'Быстрая серия считается одним ударом', 'Джеб, джеб, кросс подряд считаются как один удар. Должно быть три.', 'done', 190, done=now - 165 * m, result=done1, sent=True, runs=[dict(started=now - 187 * m, ended=now - 165 * m, how='done')])
+    dark = task('d4rkgm', 'knockout', 'Счёт ударов в тёмном зале', 'Вечером в зале камера теряет руки.', 'done', 180, done=now - 95 * m, result=done2, sent=True, runs=[dict(started=now - 126 * m, ended=now - 95 * m, how='done')])
+    voice = task('v01cex', 'knockout', 'Голос тренера во время раунда', 'Тренер подсказывает голосом: выше руки, дыши, двигайся. Не чаще раза в пять секунд.', 'new', 80, 2)
+    clock = task('r0undz', 'knockout', 'Таймер раундов на часах', 'Раунд три минуты, отдых одна, вибрация в начале и в конце.', 'new', 74, 4)
+    fill(1, [
+        said('b1', 'user', 'Бью быструю тройку, а он считает один удар. И вечером в зале вообще теряет руки.', 192),
+        said('b2', 'text', """Две разные причины:
+
+| Что | Почему | Ошибок |
 |---|---|---|
-| Главная | 9,2 МБ | 6 с |
-| Товар | 1,1 МБ | 1,5 с |
+| Быстрая серия | счёт не сбрасывается | 31 из 100 |
+| Тёмный зал | мало света для камеры | 17 из 100 |
 
-Я завёл две задачи.""", 190),
-        card('b3', 190, form), card('b4', 180, photos), turn('b5', 179, 74),
-        said('b6', 'user', 'Отлично! Теперь пусть покупатели выбирают, когда заберут заказ, и видят аллергены. И ещё часы работы в праздники.', 82),
-        card('b7', 80, pickup), card('b8', 75, allergens), card('b9', 74, hours),
-        said('b10', 'text', 'Время самовывоза делается первым, остальные две ждут очереди.', 73), turn('b11', 73, 12)]
-    f = f'{S}/state/chats/{ID(1)}.json'; c = json.load(open(f)); c['items'] = items; c['meta']['pinned'] = True; put(f, c)
-    for n, (days, title) in enumerate([(1, 'Карта с дорогой к пекарне'), (2, 'Заказы приходят пекарю на телефон'), (2, 'Цены с НДС'), (4, 'Поиск по каталогу'), (5, 'Корзина хранится неделю'), (8, 'Ошибки в английских текстах'), (9, 'Скидка постоянным покупателям'), (13, 'Ежедневная копия заказов')]):
-        older('bakery', f'bak{n:03}', days, title)
+Завёл две задачи.""", 190),
+        card('b3', 190, fast), card('b4', 180, dark), turn('b5', 179, 74),
+        said('b6', 'user', 'Огонь! Теперь пусть подсказывает голосом, как живой тренер. И таймер раундов на часы.', 82),
+        card('b7', 80, voice), card('b9', 74, clock),
+        said('b10', 'text', 'Голос тренера уже делается, таймер следующий.', 73), turn('b11', 73, 12)])
+    for n, (days, title) in enumerate([(1, 'Разбор защиты по видео'), (2, 'Сила удара по скорости руки'), (2, 'История тренировок'), (4, 'Апперкот и хук различаются'), (5, 'Работает без интернета'), (8, 'Музыка тише, когда говорит тренер'), (9, 'Левша или правша'), (13, 'Скелет поверх видео')]):
+        older('knockout', f'box{n:03}', days, title)
 
 
 def older(proj, key, days, title):
@@ -144,21 +120,44 @@ def older(proj, key, days, title):
     task(key, proj, title, title + '.', 'done', at + 40, done=now - at * m, result='Сделано и проверено, тесты проходят.', sent=True, runs=[dict(started=now - (at + 30) * m, ended=now - at * m, how='done')])
 
 
-def trail():
-    project('trail-app', 'Походные маршруты в телефоне, с картами без интернета.', {'Sources/Route.swift': 'struct Route: Codable {\n    var name: String\n    var points: [Point]\n}\n'}, ID(2), [
-        said('h1', 'user', 'Карты на моём телефоне работают. Отправь на GitHub.', 40),
-        said('h2', 'text', 'Все 31 тест проходят. В открытый репозиторий уйдут три коммита, поэтому сначала спрошу.', 38),
+def drones():
+    project('drone-show', 'Шоу дронов: рисуешь фигуру, сто дронов собирают её в небе.', {'swarm.py': 'import math\n'}, ID(2), [
+        said('h1', 'user', 'Дракон в небе получился! Отправь на GitHub.', 40),
+        said('h2', 'text', 'Все 31 тест проходят, дроны не сталкиваются. В открытый репозиторий уйдут три коммита, поэтому сначала спрошу.', 38),
         said('h3', 'ask', 'Отправляет код в открытый репозиторий', 26, state='held', tool='Bash', request_id='held-1', input=dict(command='git push origin main', description='Отправить три коммита на GitHub')),
         turn('h4', 26, 40)], holds=True)
-    for n, (days, title) in enumerate([(0, 'Карты без интернета'), (3, 'График высоты подъёма'), (6, 'Батарея: вдвое меньше в фоне'), (7, 'Мили или километры'), (11, 'Падение на пустом маршруте')]): older('trail-app', f'tra{n:03}', days, title)
+    for n, (days, title) in enumerate([(0, 'Дракон из ста дронов'), (3, 'Дроны не сталкиваются'), (6, 'Фигура по рисунку пальцем'), (7, 'Огни в такт музыке'), (11, 'Посадка при слабой батарее')]): older('drone-show', f'dro{n:03}', days, title)
 
 
-def budget():
-    project('home-budget', 'Считает банковские выписки по категориям.', {'report.py': 'import csv, sys\n'}, ID(3), [
-        said('m1', 'user', 'Посчитай ноябрь по категориям.', 1520),
-        said('m2', 'text', 'За ноябрь вышло **851,30 €**, на 6% меньше, чем в октябре.\n\n| Категория | € | К октябрю |\n|---|---|---|\n| Продукты | 412,80 | −3% |\n| Дом | 268,10 | −12% |\n| Кафе | 96,40 | +8% |\n| Транспорт | 74,00 | 0% |', 1500),
+def tickets():
+    project('ticket-hunter', 'Ловит дешёвые билеты и пишет, когда пора брать.', {'hunt.py': 'import json, sys\n'}, ID(3), [
+        said('m1', 'user', 'Куда можно сорваться на выходные недорого?', 1520),
+        said('m2', 'text', 'Лучшее на эти выходные, **Стамбул за 7 900 ₽**.\n\n| Куда | ₽ | К обычной цене |\n|---|---|---|\n| Стамбул | 7 900 | −46% |\n| Тбилиси | 9 400 | −31% |\n| Алтай | 11 200 | −28% |', 1500),
         turn('m3', 1500, 41)])
-    for n, (days, title) in enumerate([(10, 'Читать выписки второго банка'), (12, 'Подписки отдельным списком')]): older('home-budget', f'bud{n:03}', days, title)
+    for n, (days, title) in enumerate([(10, 'Сообщать, когда цена упала'), (12, 'Билеты с одной пересадкой')]): older('ticket-hunter', f'tic{n:03}', days, title)
+
+
+def city():
+    """The game as it is a while after it was asked for: with its three tasks at work, or all done."""
+    page = lambda *names: {n: open(f'{here}/city/{n}').read() for n in names}
+    project('city-rush', 'Захвати город: бежишь по улицам, и кварталы становятся твоими.', page('index.html') if world == 'done' else {}, ID(4), [])
+    what = [('m4pcty', 'Карта и захват кварталов', 'Замкнул круг по улицам, и всё внутри твоё.', '**По городу можно бежать.** Замкнутый круг захватывает всё, что внутри.\n\n[Открыть первую версию](index.html)', 'Улицы и бегун на месте', 'Круг замыкается, квартал меняет цвет'),
+            ('n30nxx', 'Неоновые высотки и соперники', 'Город объёмный: башни, окна, луна. Захваченный квартал светится цветом хозяина. Двое соперников отбирают чужое.', '**Город встал в полный рост, а в нём бегут Кира и Макс.** Захваченный квартал вырастает и загорается цветом хозяина.\n\n- Башни, окна, луна и звёзды.\n- Соперники не стесняются отбирать ваше.\n- На экране телефона движется плавно.\n\n[Открыть игру](index.html)', 'Башни стоят, в окнах горит свет', 'Кира и Макс вышли на старт'),
+            ('1c0nzz', 'Значок приложения', 'Три варианта, заметных на домашнем экране.', '**Значок выбран: захваченный квартал.** Встанет на домашний экран вместе с приложением.', 'Три варианта нарисованы', 'Выбран захваченный квартал'),
+            ('1ph0ne', 'Поставить на iPhone и часы', 'Собрать приложение и поставить на мой iPhone и Apple Watch.', '**«Захвати город» стоит на вашем iPhone и на часах.** Значок на домашнем экране.', 'Приложение собрано', 'Поставлено на iPhone и часы')]
+    d, all = P + '/city-rush', []
+    for n, (key, title, text, result, *steps) in enumerate(what):
+        if world == 'busy': all.append(task(key, 'city-rush', title, text + ' Без спешки.', 'new', 4, n + 1)); continue
+        commits = []
+        if n == 1:
+            subject = 'The city stands up in neon, Kira and Max run for it too'
+            for k, v in page('rivals.js', 'skyline.js').items(): put(f'{d}/{k}', v)
+            git(d, 'add', '-A'); git(d, 'commit', '-qm', subject); commits = [dict(hash=git(d, 'rev-parse', '--short', 'HEAD'), subject=subject)]
+        done = now - (40 - n * 12) * m
+        all.append(task(key, 'city-rush', title, text, 'done', 62, done=done, result=result, sent=True, runs=[dict(started=now - 60 * m, ended=done, how='done', repos=[dict(path='.', branch='main', commits=commits)])],
+                        events=[dict(at=now - 62 * m, kind='added', text='chat'), dict(at=now - 60 * m, kind='started', text='claude'), dict(at=now - 56 * m, kind='step', text=steps[0]), dict(at=done - 3 * m, kind='step', text=steps[1]), dict(at=done, kind='done', text=result)]))
+    fill(4, [said('c1', 'user', WISH, 63), *[card(f'c{n + 2}', 62, t) for n, t in enumerate(all)], said('c6', 'text', 'Завёл четыре задачи. Три идут сразу, каждая у своего агента, последняя поставит игру на телефон.', 61), turn('c7', 61, 9)],
+         auto=dict(on=True, at_once=3, jobs=[]), pinned=True, updated=iso(now - m // 2))
 
 
 def usage():
@@ -166,7 +165,7 @@ def usage():
     def limit(pool, minutes, used, passed, plan): return dict(pool=pool, plan=plan, minutes=minutes, used=used, at=s, resets=int(s + minutes * 60 * (1 - passed)))
     limits = [limit('Claude', 300, .34, .56, 'max'), limit('Claude', 10080, .41, .58, 'max'), limit('Codex', 300, .12, .3, 'plus'), limit('Codex', 10080, .2, .35, 'plus')]
     rows = [dict(at=(s - 3 * 86400) * 1000)]
-    for i, (pool, model, proj, purpose, n) in enumerate([('Claude', 'claude-opus-5-6', 'bakery', 'task', 18_400_000), ('Claude', 'claude-opus-5-6', 'bakery', 'chat', 3_250_000), ('Claude', 'claude-sonnet-5-6', 'home-budget', 'chat', 785_220), ('Codex', 'gpt-6.2-sol', 'trail-app', 'task', 9_850_200)]):
+    for i, (pool, model, proj, purpose, n) in enumerate([('Claude', 'claude-opus-5-6', 'city-rush', 'task', 18_400_000), ('Claude', 'claude-opus-5-6', 'knockout', 'task', 11_250_000), ('Claude', 'claude-sonnet-5-6', 'ticket-hunter', 'chat', 785_220), ('Codex', 'gpt-6.2-sol', 'drone-show', 'task', 6_850_200)]):
         rows.append(dict(at=(s - 1000 + i) * 1000, charges=[dict(pool=pool, model=model, project=proj, task='', purpose=purpose, chat='chat-' + proj, values=dict(input=n - n // 50, output=n // 50, total=n, read=n * 9 // 10, write=0, reason=0))]))
     rows.append(dict(at=s * 1000, limits=limits))
     put(S + '/state/usage/000000001.json', rows)

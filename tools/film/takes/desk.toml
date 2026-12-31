@@ -1,14 +1,10 @@
-# The app on the computer with several projects: the list, a project's chat, its tasks, a report and what changed.
+# The computer goes on by itself: the game's tasks at work, three at once.
 on = "mac"
 begins = "paired"
-# The list is scrolled to the projects.
-before = [{ drag = ["1052,700", "1052,1250"], sleep = 1.5 }]
+world = "busy"
 step = [
-  { mark = "begin", sleep = 4 },
-  { click = "bakery#2", mark = "bakery", sleep = 5 },
-  { click = "4 задачи", mark = "tasks", sleep = 5 },
-  { click = "Форма заказа теряет", mark = "report", sleep = 4 },
-  { click = "Что изменилось", sleep = 2.5 },
-  { click = "order.js", sleep = 5 },
+  { mark = "begin", sleep = 2 },
+  { click = "city-rush", mark = "chat", sleep = 4 },
+  { click = "4 задачи", mark = "tasks", sleep = 14 },
   { mark = "end" },
 ]

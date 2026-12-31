@@ -25,9 +25,9 @@ def until(what, seconds, why):
 
 class Stage:
     """The made-up computer, made anew."""
-    def __init__(self, port):
+    def __init__(self, port, world='new'):
         self.dir = f'/tmp/hegemon-film-{port}'; self.port = port
-        run('python3', here + '/stage.py', 'make', self.dir)
+        run('python3', here + '/stage.py', 'make', self.dir, world)
         self.p = subprocess.Popen(['python3', '-u', here + '/stage.py', 'serve', self.dir, str(port)], stdout=open(self.dir + '/stage.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
         log = self.dir + '/serve.log'
         until(lambda: self.p.poll() is None and os.path.exists(log) and 'relay: connected' in open(log).read(), 180, 'the stage does not start')
@@ -51,7 +51,7 @@ class Phone:
         run('xcrun', 'simctl', 'ui', self.id, 'appearance', 'dark')
 
     def fresh(self):
-        run('xcrun', 'simctl', 'uninstall', self.id, APP, check=False); run('xcrun', 'simctl', 'install', self.id, self.app)
+        [run('xcrun', 'simctl', 'uninstall', self.id, x, check=False) for x in (APP, 'film.city')]; run('xcrun', 'simctl', 'install', self.id, self.app)
 
     def record(self, to):
         p = subprocess.Popen(['xcrun', 'simctl', 'io', self.id, 'recordVideo', '--codec', 'h264', '--force', to], stderr=subprocess.PIPE, text=True)
@@ -124,7 +124,7 @@ def finish(tmp, F, name, starts, all, key):
 
 def phone_take(name, t, F, port, key):
     tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
-    phone, stage = Phone(), Stage(port); bad = True
+    phone = Phone(); os.environ['FILM_PHONE'] = phone.id; stage = Stage(port, t.get('world', 'new')); bad = True
     try:
         phone.fresh(); link, digits = stage.link()
         steps = (paired(link) if t.get('begins', 'paired') == 'paired' else []) + filled(t['step'], dict(digits=digits, stage=stage.dir))
@@ -143,11 +143,43 @@ def phone_take(name, t, F, port, key):
         stage.end()
 
 
+def page_take(name, t, F, key):
+    """The game itself, wide: drawn picture by picture (page.mjs), not recorded."""
+    tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    run('node', here + '/page.mjs', F + '/node', json.dumps(dict(page=f"{here}/{t['page']}", size=t['size'], seconds=t['seconds'], touches=t['touches'], style=t.get('style', ''), out=tmp + '/screen.mp4')))
+    kept(name, tmp, F, dict(begin=0, end=t['seconds']) | t.get('marks', {}), t['size'], key)
+
+
+def watch_take(name, t, F, key):
+    """The game on a watch: a simulator made for it and deleted after."""
+    tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    id = run('xcrun', 'simctl', 'create', 'Hegemon film watch', 'com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm', re.findall(r'com.apple.CoreSimulator.SimRuntime.watchOS\S+', run('xcrun', 'simctl', 'list', 'runtimes', 'available'))[-1]).strip()
+    try:
+        run(*(['hegemon', 'heavy', '--memory', '3G', '--'] if os.environ.get('HEGEMON_CHAT') else []), 'xcrun', 'simctl', 'bootstatus', id, '-b')
+        run('xcrun', 'simctl', 'install', id, F + '/app/CityWatch.app')
+        run('xcrun', 'simctl', 'launch', id, 'film.city.watch'); time.sleep(8); run('xcrun', 'simctl', 'terminate', id, 'film.city.watch') # the first launch is slow
+        rec = subprocess.Popen(['xcrun', 'simctl', 'io', id, 'recordVideo', '--codec', 'h264', '--force', tmp + '/raw.mp4'], stderr=subprocess.PIPE, text=True)
+        for l in rec.stderr:
+            if 'Recording started' in l: break
+        run('xcrun', 'simctl', 'launch', id, 'film.city.watch'); time.sleep(t['seconds']); rec.send_signal(signal.SIGINT); rec.wait(60)
+        run('ffmpeg', '-y', '-v', 'error', '-i', tmp + '/raw.mp4', '-vf', 'fps=30,format=yuv420p', '-c:v', 'h264_videotoolbox', '-b:v', '8M', '-an', tmp + '/screen.mp4')
+    finally: run('xcrun', 'simctl', 'shutdown', id, check=False); run('xcrun', 'simctl', 'delete', id, check=False)
+    kept(name, tmp, F, dict(begin=0, end=t['seconds']) | t.get('marks', {}), [416, 496], key)
+
+
+def kept(name, tmp, F, marks, size, key):
+    json.dump(dict(marks=marks, touches=[], size=dict(screen=size)), open(tmp + '/marks.json', 'w')); open(tmp + '/key', 'w').write(key); open(tmp + '/id', 'w').write(str(time.time()))
+    to = f'{F}/takes/{name}'; shutil.rmtree(to, ignore_errors=True); os.rename(tmp, to)
+
+
 def shoot(names, F, port, key):
+    run('bash', here + '/city/build.sh', F + '/app')
     os.makedirs(F + '/takes', exist_ok=True)
     takes = {n: tomllib.load(open(f'{here}/takes/{n}.toml', 'rb')) for n in names}
     def phones():
         for n, t in takes.items():
+            if t['on'] == 'page': say(f'drawing {n}'); page_take(n, t, F, key(n))
+            if t['on'] == 'watch': say(f'shooting {n}, on the watch'); watch_take(n, t, F, key(n))
             if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
     # Both at once, each with a stage of its own; what needs the two together goes last.
     with ThreadPoolExecutor(1) as one:
