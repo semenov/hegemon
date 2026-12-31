@@ -22,7 +22,9 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 > • Chats with your agents, project by project
 > • Tasks with steps, reports, and the changed code to look through
 > • Questions and permission requests in one inbox, answered with a tap
-> • Notifications when something is done or waits for you
+> • Notifications when something is done or waits for you, answered right there
+> • The work on the lock screen, in the Dynamic Island and in a widget
+> • Work by the clock: every morning, or once
 > • Your project's files, and the sites you're building, opened in the app
 > • Links, text, pictures and files shared to a project from any app
 > • Dictation recognized on the device, answers read aloud
@@ -44,7 +46,9 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 > • Чаты с агентами по каждому проекту
 > • Задачи с шагами, отчётами и изменённым кодом
 > • Вопросы и просьбы о разрешении в одном списке, ответ одним нажатием
-> • Уведомления, когда готово или когда ждут вас
+> • Уведомления, когда готово или когда ждут вас, с ответом прямо из них
+> • Ход работы на экране блокировки, в Dynamic Island и в виджете
+> • Дела по расписанию: каждое утро или один раз
 > • Файлы проекта и сайты, которые вы делаете, прямо в приложении
 > • Ссылки, текст, картинки и файлы из любых приложений через «Поделиться»
 > • Диктовка с распознаванием на самом устройстве, ответы вслух

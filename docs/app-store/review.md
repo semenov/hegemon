@@ -12,7 +12,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 >
 > Instead, the first screen has "Look at an example, without a computer". It opens the complete interface with three sample projects: chats, tasks in every state, questions and permission requests to answer, code and changes, files, notifications inbox, history and usage. It is interactive: messages get a clearly marked sample reply and turn into a task that runs to its report. It works offline, is labelled "Example", and is available to every user, not only to App Review.
 >
-> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, downloading the speech model for dictation, opening a project's local website, sharing to Hegemon from other apps, and adding devices.
+> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, the lock screen and the widget, downloading the speech model for dictation, opening a project's local website, sharing to Hegemon from other apps, and adding devices.
 >
 > Would this be acceptable? We are glad to provide anything else you need, including a live session with a paired computer.
 >

@@ -51,6 +51,7 @@ import XCTest
             XCTAssertEqual(Set(list.inbox?.open.map(\.kind) ?? []), ["question", "ask", "task", "notice"])
             XCTAssertEqual(list.agents?.count, 4)
             XCTAssertEqual(list.forecast?.count, 4)
+            XCTAssertEqual(list.schedules?.filter { $0.next != nil && !$0.rule.isEmpty }.count, 2)
             XCTAssertNotNil(list.feed); XCTAssertNotNil(list.settings)
             for id in ExampleComputer.shared.order {
                 try await call("SUB", "/chats/\(id)", ["after": 0, "changes": true])

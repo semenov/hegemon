@@ -26,6 +26,7 @@ typealias Fields = [String: Any]
     var changes: [String: [Fields]] = [:]
     var past: [Fields] = []
     var notices: [Fields] = []
+    var schedules: [Fields] = []
     var comments: [String: [Fields]] = [:]
     var settings: Fields = ["model": "", "push_done": true]
     private var lang = ""
@@ -70,7 +71,7 @@ typealias Fields = [String: Any]
         let isTopic = { (r: Fields) in ChatMeta.isTopic(r["project"] as? String ?? "") }
         var l: Fields = ["t": "list", "rev": rev, "chats": rows.filter { !isTopic($0) }, "topics": rows.filter(isTopic), "older_topics": 0, "tasks": openTasks(),
                          "inbox": ["open": inbox(), "history": past.first?["closed"] ?? 0] as Fields, "system": "mac", "dictation": false, "models": "m", "settings": settings,
-                         "projects": "p\(projects.count)", "start": ["model": settings["model"] ?? "", "engine": "claude"] as Fields, "agents": agents(), "forecast": windows(),
+                         "projects": "p\(projects.count)", "schedules": schedules.map(timed), "start": ["model": settings["model"] ?? "", "engine": "claude"] as Fields, "agents": agents(), "forecast": windows(),
                          "switched": ["before": true, "paid": true, "google": true]]
         if let f = feed().first { l["feed"] = f }
         send(l)
@@ -360,6 +361,7 @@ typealias Fields = [String: Any]
             return ["api": 16, "app_api": AppVersion.api, "name": Example.name, "waiting": inbox().count, "unread": 0, "working": 1,
                     "can": ["repeat", "agent_setup", "task_talk", "cancel", "topics", "files", "naming", "task_changes", "usage", "undo", "worked_out"]] as Fields
         case ("GET", "projects") where p.count == 2: return projects
+        case (_, "schedules"): return try schedule(method, id, b)
         case (_, "projects"): return try project(method, id, last, q, all, b)
         case ("GET", "models"): return models()
         case (_, "agents"): return p.count == 2 ? agents() : ["setups": [Fields](), "agents": agents()] as Fields
@@ -384,6 +386,46 @@ typealias Fields = [String: Any]
         case (_, "chats") where p.count > 2: return try chat(method, id, last, q, b)
         default: throw Self.refusal
         }
+    }
+
+    // MARK: By the clock
+
+    private func schedule(_ method: String, _ id: String, _ b: Fields) throws -> Any {
+        guard let i = schedules.firstIndex(where: { $0["id"] as? String == id }) else { throw Refusal(status: 404, words: "No such schedule") }
+        switch method {
+        case "DELETE": schedules.remove(at: i)
+        case "PATCH":
+            if b["once"] != nil { for k in ["at", "days", "dates"] { schedules[i][k] = nil } } else if b["at"] != nil { schedules[i]["once"] = nil }
+            schedules[i].merge(b) { _, n in n }
+        default: // now, out of turn
+            let s = schedules[i], t = add(s["title"] as! String, to: s["chat"] as! String)
+            schedules[i]["runs"] = [["due": Self.ms(), "at": Self.ms(), "task": t["id"]!, "key": t["key"]!] as Fields] + (s["runs"] as? [Fields] ?? [])
+            todos(s["chat"] as! String)
+            run(t["id"] as! String, Self.done)
+        }
+        list()
+        return ["ok": true]
+    }
+
+    /// With the next time, and how its runs stand.
+    private func timed(_ s: Fields) -> Fields {
+        var s = s
+        s["runs"] = (s["runs"] as? [Fields] ?? []).map { r in
+            var r = r
+            if let t = r["task"] as? String { r["stage"] = find(t)?.todo["stage"] ?? "done" }
+            return r
+        }
+        guard s["paused"] as? Bool != true else { return s }
+        if let o = s["once"] { s["next"] = o; return s }
+        let days = s["days"] as? [Int] ?? [], dates = s["dates"] as? [Int] ?? [], c = Calendar.current
+        let times = (s["at"] as? [String] ?? []).map { $0.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }
+        for ahead in 0..<62 {
+            let day = c.date(byAdding: .day, value: ahead, to: .now) ?? .now
+            guard days.isEmpty || days.contains((c.component(.weekday, from: day) + 5) % 7 + 1), dates.isEmpty || dates.contains(c.component(.day, from: day)) else { continue }
+            let next = times.compactMap { c.date(bySettingHour: $0[0], minute: $0[1], second: 0, of: day) }.filter { $0 > .now }.min()
+            if let next { s["next"] = next.timeIntervalSince1970 * 1000; break }
+        }
+        return s
     }
 
     private func begin(_ b: Fields, topic: Bool) -> Fields {

@@ -5,7 +5,7 @@ Dec 31, for Apple's reviewer (guideline 2.1(a)) and for anyone who has no comput
 ## How it works
 
 - It's **a computer that lives in the app**: a `PairedMac` of kind `.example`. `RelayConnection` sees the kind and hands every request to `ExampleComputer` (`ios/Hegemon/Example/`), which answers as `docs/protocol.md` says and sends the same events. The screens don't know of it, so they show what they show with a real one, and nothing is drawn twice.
-- `ExampleData.swift` is the content in both languages: three projects (a bakery's site, an app for trails, a home budget), chats, two topics, tasks in every state, questions, a permission, files, changes, usage. No real names, emails or paths. `ExampleComputer.swift` is the behavior.
+- `ExampleData.swift` is the content in both languages: three projects (a bakery's site, an app for trails, a home budget), chats, two topics, tasks in every state, questions, a permission, work by the clock, files, changes, usage. No real names, emails or paths. `ExampleComputer.swift` is the behavior.
 - What's sent there is played: an answer that says it's the example and that nobody has read the message, and a task that goes to its report in some 12 seconds. We never pretend an agent has answered: that would mislead the person and the reviewer.
 - What needs a real computer answers 409 "This needs a computer of yours: it isn't in the example.": a project's site, connecting devices, email, the speech model.
 

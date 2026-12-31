@@ -40,6 +40,12 @@ extension ExampleComputer {
         budget()
         others()
         order = ["example-bakery", "example-trail", "example-budget", "example-all", "example-bread", "example-name", "example-room"]
+        schedules = [["id": "s-1", "chat": "example-bakery", "project": "bakery", "title": tr("Check the site's links", "Проверить ссылки на сайте"),
+                      "text": tr("Go through all the pages, find links that lead nowhere and put them right.", "Пройти все страницы, найти ссылки, которые никуда не ведут, и исправить их."),
+                      "at": ["09:00"], "days": [1, 2, 3, 4, 5], "runs": [Fields]()] as Fields,
+                     ["id": "s-2", "chat": "example-budget", "project": "home-budget", "title": tr("Add up last month", "Подвести итог месяца"),
+                      "text": tr("Read the new statements and write a report by category.", "Прочитать новые выписки и написать отчёт по категориям."),
+                      "at": ["10:00"], "dates": [1], "runs": [Fields]()] as Fields]
         notices = [["id": "n-1", "kind": "notice", "need": "know", "at": Self.ms(200), "chat": "example-bakery", "project": "bakery", "by": ["kind": "chat", "engine": "claude"],
                     "question": tr("The bakery's certificate was renewed by itself and is good until March.", "Сертификат сайта пекарни продлился сам и действует до марта.")]]
         past = [["id": "p-1", "kind": "question", "need": "decide", "at": Self.ms(1600), "closed": Self.ms(1580), "how": "answered", "chat": "example-bakery", "project": "bakery", "by": ["kind": "agent", "engine": "claude"],
