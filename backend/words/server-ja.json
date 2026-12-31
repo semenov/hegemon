@@ -614,6 +614,7 @@
 "no such call: *": "該当する呼び出しがありません: {1}",
 "no such chat": "チャットが見つかりません",
 "no such day": "その日はありません",
+"not from a browser": "ブラウザからは利用できません",
 "not paired": "ペアリングされていません",
 "pairing code expired or already used; run `~/.local/bin/hegemon pair` for a new one": "ペアリングコードが期限切れか、使用済みです。`~/.local/bin/hegemon pair`を実行して新しいコードを取得してください",
 "replayed frame": "フレームが再送されました",

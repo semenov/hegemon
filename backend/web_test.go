@@ -27,9 +27,9 @@ type testBrowser struct {
 
 func webRig(t *testing.T) *webDoor {
 	t.Helper()
-	was := stateDir
-	stateDir = t.TempDir()
-	t.Cleanup(func() { stateDir = was })
+	forget := func() { os.Remove(webPath()) } // the state folder is one for all tests
+	forget()
+	t.Cleanup(forget)
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -264,11 +264,8 @@ func TestWebGuests(t *testing.T) {
 }
 
 func TestWebNotForAgents(t *testing.T) {
-	was := stateDir
-	stateDir = ownState()
-	defer func() { stateDir = was }()
 	t.Setenv("HEGEMON_CHAT", "x")
-	if err := cmdWeb(nil); err == nil || !strings.Contains(err.Error(), "agent's session") {
+	if err := webAllowed(ownState()); err == nil || !strings.Contains(err.Error(), "agent's session") {
 		t.Fatal(err)
 	}
 }

@@ -17,9 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -555,8 +553,8 @@ func cmdWeb(args []string) error {
 	if len(args) > 0 && !show {
 		return errors.New("hegemon web [--link]")
 	}
-	if err := pairAllowed(stateDir); err != nil {
-		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `hegemon web` in a terminal of their own")
+	if err := webAllowed(stateDir); err != nil {
+		return err
 	}
 	// The server itself says where its door is: another program may have the port.
 	a, err := askLocal(localRequest{Cmd: "web"})
@@ -594,18 +592,10 @@ func webLocal() (a localReply) {
 	return a
 }
 
-// openLink opens the user's own browser. On a Mac the link goes by stdin, so that it isn't in the list of processes, which other users see.
-func openLink(link string) bool {
-	if runtime.GOOS == "darwin" {
-		if os.Getenv("SSH_CONNECTION") != "" {
-			return false
-		}
-		cmd := exec.Command("/usr/bin/osascript", "-")
-		cmd.Stdin = strings.NewReader(`open location "` + link + `"`)
-		return cmd.Run() == nil
+// webAllowed: a link into the real server is for the user to get, not for an agent.
+func webAllowed(state string) error {
+	if pairAllowed(state) != nil {
+		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `hegemon web` in a terminal of their own")
 	}
-	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" || os.Getenv("SSH_CONNECTION") != "" {
-		return false
-	}
-	return exec.Command("xdg-open", link).Start() == nil
+	return nil
 }

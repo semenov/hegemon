@@ -492,6 +492,16 @@ func stopService() error {
 	return nil
 }
 
+// openLink opens the user's own browser. The link goes by stdin, so that it isn't in the list of processes, which other users see.
+func openLink(link string) bool {
+	if os.Getenv("SSH_CONNECTION") != "" {
+		return false
+	}
+	cmd := exec.Command("/usr/bin/osascript", "-")
+	cmd.Stdin = strings.NewReader(`open location "` + link + `"`)
+	return cmd.Run() == nil
+}
+
 // sayOnScreen is for when the server can't even start, so no phone can be told. Not from a scratch server.
 func sayOnScreen(text string) {
 	if os.Getenv("TOWER_STATE") != "" {

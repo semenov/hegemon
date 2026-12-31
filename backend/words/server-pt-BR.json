@@ -614,6 +614,7 @@
 "no such call: *": "essa chamada não existe: {1}",
 "no such chat": "esse chat não existe",
 "no such day": "esse dia não existe",
+"not from a browser": "indisponível no navegador",
 "not paired": "não pareado",
 "pairing code expired or already used; run `~/.local/bin/hegemon pair` for a new one": "o código de pareamento expirou ou já foi usado; rode `~/.local/bin/hegemon pair` para gerar outro",
 "replayed frame": "pacote repetido",

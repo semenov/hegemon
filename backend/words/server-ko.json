@@ -614,6 +614,7 @@
 "no such call: *": "그런 호출이 없어요: {1}",
 "no such chat": "그런 채팅이 없어요",
 "no such day": "없는 날짜예요",
+"not from a browser": "브라우저에서는 사용할 수 없습니다",
 "not paired": "연결되지 않음",
 "pairing code expired or already used; run `~/.local/bin/hegemon pair` for a new one": "연결 코드가 만료됐거나 이미 사용됐어요. `~/.local/bin/hegemon pair`를 실행해 새 코드를 받으세요",
 "replayed frame": "중복된 프레임",

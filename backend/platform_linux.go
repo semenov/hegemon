@@ -897,6 +897,14 @@ func stopService() error {
 	return err
 }
 
+// openLink opens the user's own browser, if there's a screen.
+func openLink(link string) bool {
+	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" || os.Getenv("SSH_CONNECTION") != "" {
+		return false
+	}
+	return exec.Command("xdg-open", link).Start() == nil
+}
+
 // sayOnScreen: nobody may be at the screen of a server; `hegemon` in the terminal and the log say it.
 func sayOnScreen(string) {}
 
