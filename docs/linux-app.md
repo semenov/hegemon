@@ -33,6 +33,8 @@ tools/android.sh gradle :desktop:window   # for this Mac: only to look at someth
 - On Linux itself, with a JDK 21: `android/gradlew -p android :desktop:window`.
 - `HEGEMON_LOG=1` prints the log. For trials: `HEGEMON_WINDOW=<folder>` keeps its state elsewhere, `TOWER_STATE` is a scratch server's folder, `HEGEMON_RELAY=ws://…` (not in a released one) is where typed digits are asked about.
 - **On this Mac start it only with `HEGEMON_WINDOW` and a scratch `TOWER_STATE`**: else it ties itself to the real server.
+- `screencapture` of the window on the Mac failed for an agent (Jan 1): a view is drawn into a file by `ImageComposeScene` in a throwaway test.
+- **A date's pattern goes through `datePattern`**: Java gives "ccc" for a weekday, `SimpleDateFormat` throws at it, and a chat two days old ended the window on its main screen (hgm-c4gmxu). `DatePatternTest` has all the languages.
 - `-Preleased`: the build for people, without the doors for trials.
 
 ## The package (hgm-dvabbq, Dec 31)
