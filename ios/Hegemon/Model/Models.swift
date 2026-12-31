@@ -1190,6 +1190,15 @@ enum Models {
         return list.of(chosen)?.displayName
     }
 
+    /// What tells a model from its neighbors, in one word: "DeepSeek V4.1 Flash" → "Flash", "GPT-6.2 Astra" → "Astra",
+    /// "Opus 5.6" → "Opus". Where there's no such word, the name as it is.
+    static func short(_ name: String) -> String {
+        let words = withoutLevel(name).split(separator: " ").map(String.init)
+        guard words.count > 1, let last = words.last, last.first?.isLowercase != true else { return withoutLevel(name) } // "По умолчанию"
+        let named = words.filter { $0.first?.isUppercase == true && !$0.contains(where: \.isNumber) }
+        return named.last ?? withoutLevel(name)
+    }
+
     /// "Gemini Neon (High)" → "Gemini Neon", where there's no room for the level.
     static func withoutLevel(_ name: String) -> String {
         guard name.hasSuffix(")"), let i = name.range(of: " (", options: .backwards) else { return name }

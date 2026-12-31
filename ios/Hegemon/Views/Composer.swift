@@ -67,6 +67,10 @@ struct Composer: View {
     @Namespace private var ns
     /// The model button in the button row.
     var model: ComposerModel? = nil
+    /// The width inside the box: how much of the model's name stands beside the words at rest (`modelAtRest`).
+    @State private var inside: CGFloat = 0
+    /// The names are measured, so that they're measured again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The keyboard is up for this field. Changed in the same animation as `keyboard`, so the
     /// box's height and position move as one.
@@ -233,6 +237,7 @@ struct Composer: View {
                             send()
                         }
                         #endif
+                        .frame(minWidth: Self.leastField)
                         // Collapsed, one line is exactly as tall as the buttons beside it, so
                         // the box's margin is the same above, below and around them.
                         .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.ui(17).lineHeight) / 2))
@@ -247,6 +252,11 @@ struct Composer: View {
                         .accessibilityHidden(dictation.active)
                         .accessibilityIdentifier("composer.field" + idSuffix)
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
+                    if !rows, let model {
+                        Color.clear.frame(width: modelAtRest(model).width, height: side)
+                            .anchorPreference(key: ModelSlots.self, value: .bounds) { [.rest: $0] }
+                            .padding(.trailing, 4) // with the row's own gap: a finger for the microphone doesn't get here
+                    }
                     if !rows {
                         if micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
@@ -263,10 +273,9 @@ struct Composer: View {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     if let model, !dictation.active {
-                        modelPill(model)
-                            .opacity(expanded ? 1 : 0)
-                            .scaleEffect(expanded ? 1 : 0.9, anchor: .leading)
-                            .allowsHitTesting(expanded)
+                        Color.clear.frame(maxWidth: ModelFace.open(model.label, level(model))).frame(height: 36)
+                            .anchorPreference(key: ModelSlots.self, value: .bounds) { [.row: $0] }
+                            .layoutPriority(1)
                     }
                     Spacer(minLength: 0)
                     if rows {
@@ -276,6 +285,17 @@ struct Composer: View {
                 }
                 .frame(height: rows ? nil : 0, alignment: .top)
                 .padding(.top, rows ? 8 : 0)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inside = $0 }
+            // One button for both its places, over the empty ones left for it there: it goes from one to the other with the box.
+            .overlayPreferenceValue(ModelSlots.self) { slots in
+                GeometryReader { g in
+                    if let model, !dictation.active, let slot = slots[rows ? .row : .rest] {
+                        modelButton(model, in: g[slot])
+                            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                                                    removal: .opacity.animation(.easeOut(duration: 0.1))))
+                    }
+                }
             }
             .padding(6)
             .background(Theme.surface, in: .rect(cornerRadius: small ? 26 : 28, style: .continuous))
@@ -531,8 +551,52 @@ struct Composer: View {
 
     private var placeholder: String {
         if let placeholderText { return placeholderText }
-        if busy { return tr("Queue a message", "Сообщение в очередь") }
-        return ModelInfo.isOpenCode(model?.pick.model ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.pick.model ?? "").agent
+        // The agent isn't named: its model stands in the same row.
+        guard let model else { return wordings[0] }
+        return modelAtRest(model).words
+    }
+
+    /// The field is never narrower: what's left of it opens the keyboard.
+    private static let leastField: CGFloat = 72
+
+    /// The words of the empty box, the short ones for where the model's name leaves no room.
+    private var wordings: [String] {
+        busy ? [tr("Queue a message", "Сообщение в очередь"), tr("Queue", "В очередь")] : [tr("Message", "Сообщение")]
+    }
+
+    private func level(_ m: ComposerModel) -> String? { store.models.level(m.pick).map(ModelInfo.effortName) }
+
+    /// What of the model's name and of the box's words fits into the row at rest. The words give way first, then the name
+    /// ("DeepSeek Flash" → "Flash"); the button always stays.
+    private func modelAtRest(_ m: ComposerModel) -> (name: String, words: String, width: CGFloat) {
+        _ = typeSize
+        let short = Models.short(m.label)
+        // Not for the focus alone: with the keyboard the button leaves this row at once, and its name would blink.
+        let second = busy || canSend
+        let room = (inside > 0 ? inside : 360) - (side + 8) * (second ? 3 : 2) - 12
+        let texts = noText ? wordings : [text]
+        for name in [m.label, short] {
+            for words in texts where max(Self.leastField, ModelFace.width(words, 17, .regular)) + 8 + ModelFace.closed(name) <= room {
+                return (name, noText ? words : wordings[0], ModelFace.closed(name))
+            }
+        }
+        return (short, wordings.last!, max(ModelFace.closed(""), min(ModelFace.closed(short), room - 8 - Self.leastField)))
+    }
+
+    private func modelButton(_ m: ComposerModel, in place: CGRect) -> some View {
+        Button {
+            Haptics.tap()
+            choosing = true
+        } label: {
+            ModelFace(name: rows ? m.label : modelAtRest(m).name, level: level(m), open: rows, size: place.size)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(m.label + (level(m).map { " · " + $0 } ?? ""))
+        .accessibilityIdentifier("composer.model")
+        .geometryGroup() // moves as one: without it the name left its plate on the way
+        .position(x: place.midX, y: place.midY)
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.

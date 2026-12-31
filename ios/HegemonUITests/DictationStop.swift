@@ -16,7 +16,7 @@ final class DictationStop: XCTestCase {
     private var value: String {
         let v = field.value as? String ?? ""
         // An empty field's value is its placeholder.
-        return ["Message ", "Queue ", "Tell ", "Write in ", "Something to ", "Your answer", "Ask or "].contains { v.hasPrefix($0) } ? "" : v
+        return ["Message", "Queue", "Tell ", "Write in ", "Something to ", "Your answer", "Ask or "].contains { v.hasPrefix($0) } ? "" : v
     }
 
     private func launch(_ wav: String, chat: Bool = true) {

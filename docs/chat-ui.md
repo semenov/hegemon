@@ -44,7 +44,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   and the user didn't take it for all. Without the level, for room (our choice). The project's name comes first: the model is cut, and gone where under 44 pt is left; counters and the time stay whole.
   A model the list doesn't know leaves the agent's name (`Models.known`). VoiceOver says both, the hidden one too. `ListModels`, `tools/stage-list.py`.
   The model changes from the capsule too: the session panel's first row, Model, opens the composer's panel (`ModelSheet`);
-  it's the only way to the model on the Mac (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
+  on the Mac it was the only way until Dec 31, now the box has the name too. `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
@@ -160,6 +160,12 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   So if the mic was not alone when the picture came (Claude working, the keyboard up), it stays on the left as it was, and Claude starting or ending a turn doesn't swap them (`micAlone`).
   Dictating and with text the order is the usual one; that puts Send under the finger that tapped the mic, so neither button takes a tap for the first 0.7 s (`justBegan`). After Stop with
   nothing heard the mic stays where Stop was; after the cross it goes back to the edge. `PictureThenWords` checks all of it.
+- **The model is picked without the keyboard** (the user, Dec 31, hgm-7uhv3f: they hardly type, and it took a tap into the field first): at rest its name stands before the mic, `+  Message        Opus 5.6 ⌄   (mic)`; a tap opens `ModelSheet`,
+  the box stays closed. Against tightness the agent's name went out of the placeholder (it was "Message Claude"). Not on a line above the box: the user was against it. No level here, it's in the panel; no plate.
+  What fits is measured (`modelAtRest`): first the words give way ("Queue a message" → "Queue"), then the name (`Models.short`: "DeepSeek Flash" → "Flash"), the button never goes. The field keeps 72 pt; the mic is 12 pt away from the button's area.
+  One button for both places, over the box: the rows hold only empty places for it (`ModelSlots`), and it goes between them with the box; its name has the same width in both (`ModelFace`), so nothing is cut on the way.
+  Without `geometryGroup` its name flew out of its plate, down and sideways, while the keyboard moved (seen frame by frame).
+  A task's page and comments have no model of their own in the box, so no button. `ModelAtRest` checks it.
 - A new project opens on the phone with the keyboard closed, so that mic can be hit at once (the user
   asked, Dec 22); a tap on the field opens it. A project's first chat, the iPad and the Mac still
   start in the field (`DraftChatView.autofocus`; not asked about). `NewProject` checks it.
@@ -259,7 +265,7 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   is left as it was: its field stays ready after Send. `DictationSend` checks all the ways to send
   (it sends messages: a scratch server, with a `claude` that only sleeps first in PATH).
 - A view removed with a transition fades where it was instead of moving with its parent: keep
-  such views in the layout and fold them (the model pill in the composer).
+  such views in the layout (the model's button in the composer: one view over the box, moved between two places).
 - Answer prose is one UITextView (`RichText`) per run of prose blocks so selection spans
   paragraphs and lists; code, tables and quotes are separate views. Quotes are parsed
   recursively (`MD.Block.quote([Block])`). Bullets are a drawn `●`, so `PlainCopyTextView.copy`

@@ -85,7 +85,7 @@ final class DictationPanel: XCTestCase {
         let discard = app.buttons["dictation.discard"]
 
         shot("composer-rest")
-        if empty == nil || empty == "Message Claude" {
+        if empty == nil || empty == "Message" {
             XCTAssertFalse(app.buttons["composer.send"].exists, "nothing to send: the mic is alone")
         }
 
