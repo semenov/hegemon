@@ -29,7 +29,10 @@ final class DeletedChats: XCTestCase {
         shot(env, "restored")
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["row." + project].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(gear.waitForExistence(timeout: 30))
+        let back = app.buttons["row." + project].firstMatch
+        for _ in 0..<6 where !back.waitForExistence(timeout: 3) { app.swipeUp() } // the list makes only the rows near the screen
+        XCTAssertTrue(back.exists)
         shot(env, "list")
     }
 
