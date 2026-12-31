@@ -52,6 +52,7 @@ The user, Dec 31 (hgm-xnf3jq): "for some reason there are no pictures in these q
 
 - **A task's feed is its whole history in one**: what was asked, passed on, answered, reported, and the text before a change ("was", "now"). Not a second feed beside the history: `TaskHistory` went. Built from the task's events (`taskComments`), nothing is kept twice.
 - Under a chat's question the chat's own agent answers, who knows the matter. An agent has only one conversation, so the comments lie in it, marked `Item.Thread`, and the apps don't get them with the chat (`forApps`): the feed doesn't move for them.
+- Whatever sends an item to the apps checks `inThread()` itself: `put`, `appendTo`, `unveil`. The last two didn't, and the first word of a hidden answer stood in the chat till it was opened anew (hgm-56m986).
 - **Asking back isn't answering**: the question stays open. A comment that decides ("да, ставь") counts as the button: under a question the agent says so (`hegemon task go q3`, only in a turn with a word of the user's); under a permission the server alone reads it (`permitWord`), and only a plain yes.
 - While Claude, OpenCode or Antigravity wait for Allow they hear nothing. So a comment takes the request back from them (`takeBack`) and the card stays (`askHeld`): a later Allow lets that step through once, to the letter (`takePermit`).
 

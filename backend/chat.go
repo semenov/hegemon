@@ -758,8 +758,10 @@ func (c *Chat) appendTo(id, field, s string) {
 		if it.Kind == "text" && !maySilent(it.Text) && shownText(it.Text, true) != "" { // it does say something
 			c.unveil()
 			it.Veiled = false
-			cp := *it.forApp()
-			c.emit(Event{Op: "put", Item: &cp})
+			if !it.inThread() {
+				cp := *it.forApp()
+				c.emit(Event{Op: "put", Item: &cp})
+			}
 		}
 		return
 	}

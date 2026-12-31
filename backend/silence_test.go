@@ -70,6 +70,22 @@ func TestSilentAnyTurn(t *testing.T) {
 	}
 }
 
+// What's said and thought under a question, or to a check of ours, never gets into the chat, not for a moment (hgm-56m986).
+func TestThreadUnseen(t *testing.T) {
+	for _, words := range [][]string{{"Do", "ne, noted."}, {"SIL", "VER it is."}, {"SIL", "ENT"}} {
+		r := newNewsRig(t)
+		from := r.seq()
+		if st, resp := r.c.send(messageIn{Text: "About the questions.", From: fromCheck, thread: quietThread, byAgent: true, quiet: true}); st != 200 {
+			t.Fatal(st, resp)
+		}
+		r.taken()
+		r.says(words...)
+		if s := r.seen(from); s != "" {
+			t.Fatalf("%q: the apps saw %q", words, s)
+		}
+	}
+}
+
 // With something to say the same turns are as they were.
 func TestSpokenAnyTurn(t *testing.T) {
 	r := newNewsRig(t)

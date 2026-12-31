@@ -337,8 +337,10 @@ func (c *Chat) unveil() {
 			cp := *it
 			cp.Veiled = false
 			c.items[i] = &cp
-			shown := cp
-			c.emit(Event{Op: "put", Item: &shown})
+			if !cp.inThread() {
+				shown := cp
+				c.emit(Event{Op: "put", Item: &shown})
+			}
 		}
 	}
 }
