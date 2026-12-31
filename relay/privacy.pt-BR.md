@@ -13,7 +13,7 @@ Lunokod é um app para iPhone, iPad e Mac que conversa com agentes de programaç
 
 - As chaves que conectam este dispositivo ao seu computador, nas Chaves do sistema.
 - Mensagens e respostas dadas em notificações que ainda não foram enviadas, entre elas o que você compartilhou de outros apps com Lunokod, o que você digitou e não enviou, e pequenas marcas, como quais pastas estão abertas. Para que o compartilhamento funcione, também os nomes dos seus computadores, projetos e tópicos. Os chats em si são carregados do seu computador.
-- Se você usa o ditado, o modelo de fala (cerca de 300 MB ou menos, baixado uma vez do nosso servidor).
+- Se você usa o ditado, o modelo de fala (cerca de 480 MB ou menos, baixado uma vez do nosso servidor).
 
 Excluir o app apaga tudo isso, exceto as chaves, que o iOS pode manter nas Chaves do sistema. Para torná-las inúteis, remova antes o dispositivo: Ajustes, Esquecer este Mac, ou Ajustes, Dispositivos em outro dispositivo.
 

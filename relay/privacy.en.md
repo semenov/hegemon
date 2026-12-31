@@ -13,7 +13,7 @@ Lunokod is an app for iPhone, iPad and Mac that talks to coding agents, such as 
 
 - The keys that connect this device to your computer, in the system's keychain.
 - Messages and answers from notifications that aren't sent yet, among them what you've shared to Lunokod from other apps, what you've typed and not sent, and small marks such as which folders are open. So that sharing works, also the names of your computers, projects and topics. Chats themselves are loaded from your computer.
-- If you use dictation, the speech model (some 300 MB or less, downloaded once from our server).
+- If you use dictation, the speech model (some 480 MB or less, downloaded once from our server).
 
 Deleting the app deletes all of it except the keys, which iOS may keep in the keychain. To make them useless, remove the device first: Settings, Forget this Mac, or Settings, Devices on another device.
 

@@ -13,7 +13,7 @@ Lunokod est une app pour iPhone, iPad et Mac qui dialogue avec des agents de cod
 
 - Les clés qui relient cet appareil à votre ordinateur, dans le trousseau du système.
 - Les messages et les réponses aux notifications qui ne sont pas encore envoyés, y compris ce que vous avez partagé vers Lunokod depuis d’autres apps, ce que vous avez tapé sans l’envoyer, et de petits repères, comme les dossiers ouverts. Pour que le partage fonctionne, aussi les noms de vos ordinateurs, projets et sujets. Les conversations elles-mêmes sont chargées depuis votre ordinateur.
-- Si vous utilisez la dictée, le modèle vocal (environ 300 Mo ou moins, téléchargé une seule fois depuis notre serveur).
+- Si vous utilisez la dictée, le modèle vocal (environ 480 Mo ou moins, téléchargé une seule fois depuis notre serveur).
 
 Supprimer l’app efface tout cela, sauf les clés, qu’iOS peut conserver dans le trousseau. Pour les rendre inutilisables, retirez d’abord l’appareil : Réglages, Oublier ce Mac, ou Réglages, Appareils sur un autre appareil.
 
