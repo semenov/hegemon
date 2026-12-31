@@ -281,7 +281,8 @@ func (d *webDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cache-Control", "no-cache")
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+	blob, isFile := strings.CutPrefix(r.URL.Path, "/v1/blobs/")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !isFile {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
@@ -298,6 +299,10 @@ func (d *webDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.session(w, r)
 		return
 	}
+	if isFile {
+		d.passed(w, r, blob)
+		return
+	}
 	f, ok := d.files[r.URL.Path]
 	if !ok {
 		w.WriteHeader(http.StatusNotFound)
@@ -312,11 +317,26 @@ func (d *webDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(f.body)
 }
 
+// passed is a file on its way to or from the page: as with a device that's connected directly (direct.go), sealed, by a word that only the page
+// has got, over its connection. The word is in a header another site's page can't send without asking first, which nobody answers here; and where
+// a browser says whose page it is, it has to be ours.
+func (d *webDoor) passed(w http.ResponseWriter, r *http.Request, blob string) {
+	from := r.Header.Get("Origin")
+	if from != d.origin && (from != "" || r.Method != http.MethodGet) || !blobRE.MatchString(blob) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	servePassed(w, r, blob)
+}
+
 // ---- a browser's connection ----
 
 type webSession struct {
 	browser webBrowser
 	conn    *websocket.Conn
+	here    string // the door's address, for files
 	ctx     context.Context
 	mu      sync.Mutex // one message at a time
 	pc      *phoneChannel
@@ -383,7 +403,7 @@ func (d *webDoor) session(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s := &webSession{conn: conn, ctx: ctx}
+	s := &webSession{conn: conn, here: d.origin, ctx: ctx}
 	conn.SetReadLimit(8 << 10)
 	nonce := make([]byte, 32)
 	rand.Read(nonce)
@@ -501,7 +521,7 @@ func (s *webSession) serve(msg []byte) {
 		}
 		return
 	}
-	req.from, req.packs, req.here = s.pc.phoneKey, true, ""
+	req.from, req.packs, req.here, req.web = s.pc.phoneKey, true, s.here, true
 	serving.RLock() // as macMux.serveRequest
 	defer serving.RUnlock()
 	noteUser(req)
@@ -522,7 +542,8 @@ func webDevices(me string) any {
 }
 
 // webCalls is all that the page asks for; ":id" is one part of the path. Nothing that ties a device or removes another. Of files only what's inside a
-// project's own folder or what a task changed there, to look at, and never one that may hold keys (webMay).
+// project's own folder, what a task changed there, or what a message, an answer or a report in sight has or links to (sendFile, sendTaskFile); never
+// one that may hold keys (webMay, passFile).
 var webCalls = map[string]bool{
 	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
 	"GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id comments": true,
@@ -534,6 +555,8 @@ var webCalls = map[string]bool{
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
+	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
+	"GET inbox picture": true,
 }
 
 // webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself.
@@ -579,7 +602,7 @@ func webMay(method, path string) bool {
 		return false
 	}
 	parts := strings.Split(at[1:], "/") // as callAPI cuts it
-	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects") {
+	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects") || len(parts) == 3 && parts[0] == "tasks" {
 		if parts[1] == "" {
 			return false
 		}

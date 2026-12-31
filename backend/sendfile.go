@@ -172,17 +172,19 @@ func passFile(path string) (int, any) {
 	if err != nil {
 		return 500, errBody(err.Error())
 	}
-	return passData(filepath.Base(path), data)
+	real, _ := filepath.EvalSymlinks(path)
+	return 200, fileToPass{filepath.Base(path), data, holdsKeys(path) || holdsKeys(real)}
 }
 
 func passData(name string, data []byte) (int, any) {
-	return 200, fileToPass{name, data}
+	return 200, fileToPass{name: name, data: data}
 }
 
 // fileToPass is an answer that's a file: which way it goes, the request says (callAPI's caller).
 type fileToPass struct {
 	name string
 	data []byte
+	keys bool // it may hold some: not for a browser
 }
 
 func (f fileToPass) pass(here string) (int, any) {

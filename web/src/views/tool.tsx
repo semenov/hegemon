@@ -4,6 +4,7 @@ import type { Box } from "../model/chat.ts"
 import { many, tr } from "../model/language.ts"
 import { diff, toolInfo } from "../model/tools.ts"
 import { duration, moment, running } from "../model/times.ts"
+import { FromItem, PictureStrip } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
 import { Text } from "./prose.tsx"
 import { Output } from "./parts.tsx"
@@ -22,7 +23,8 @@ export const ToolCard = memo(function ToolCard({ box }: { box: Box }) {
       <Icon of={open ? "down" : "right"} size={12} color="var(--faint)" />
     </button>
     {!open && info.detail && <div className="tool-detail">{info.detail}</div>}
-    {open && <div className="tool-body"><Inside it={it} detail={info.detail} />
+    {!!it.pictures && <div className="tool-shots"><PictureStrip chat={chat.model.id} item={it.id} n={it.pictures} /></div>}
+    {open && <div className="tool-body"><FromItem chat={chat.model.id} item={it.id}><Inside it={it} detail={info.detail} /></FromItem>
       {agent && <Steps boxes={chat.model.children(it.tool_id)} all={open} />}</div>}
     {!open && agent && goes && <Steps boxes={chat.model.children(it.tool_id)} />}
   </div>

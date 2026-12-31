@@ -4,6 +4,7 @@ import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { ChangesPage } from "./changes.tsx"
 import { ChatPane } from "./chat.tsx"
+import { Viewer } from "./enclosed.tsx"
 import { FilesPage } from "./files.tsx"
 import { Home, NewChat } from "./home.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
@@ -20,7 +21,7 @@ export function Root({ app }: { app: App }) {
   if (s === "out" || s === "ticket") return <Door old={s === "ticket"} again={() => app.link.retry()} />
   if (s === "connecting" && !app.link.welcome) return <div className="wait full"><span className="spinner big" /></div>
   if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("{app} isn't running on it, or is just starting. The page connects by itself.", "{app} на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
-  return <AppContext value={app}><Panes route={app.route} />{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
+  return <AppContext value={app}><Panes route={app.route} />{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
 }
 
 function Panes({ route }: { route: Route }) {

@@ -2,6 +2,8 @@ import { type ReactNode, useEffect, useState } from "react"
 import { newId, why } from "../app.ts"
 import { cancelledWords, type Comment, commentWords, eventWords, remarks, reports } from "../model/comments.ts"
 import { type Author, authorWords, chatName, engineOf } from "../model/items.ts"
+import { type Enclosed } from "../model/enclosed.ts"
+import { entryWaits } from "../model/inbox.ts"
 import { tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
 import {
@@ -11,6 +13,7 @@ import { clock, dated, dayLabel, running } from "../model/times.ts"
 import { Replies } from "./asks.tsx"
 import { ChangesCard } from "./changes.tsx"
 import { Composer } from "./composer.tsx"
+import { FromTask, QuestionPictures } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
 import { AuthorName, Beacon, Press, Sure, TaskNumber } from "./parts.tsx"
 import { Text, Typed, Words } from "./prose.tsx"
@@ -40,12 +43,13 @@ export function TaskPage({ id }: { id: string }) {
   const s = statusOf(t), here = chat.meta.project, all = [...comments ?? [], ...mine], works = s === "running" && !waitsForRun(t) && !t.background?.length
   const now = s === "needs_you" || s === "done" ? all.findLast(reports) : undefined, added = all.find(c => c.event?.kind === "added"), attached = attachedWords(taskAttached(t))
   const act = async (what: string) => { begin(true); await open.act(what, { id }); begin(false) }
-  const speak = async (text: string, answer: boolean) => {
-    const c: Comment = { id: "local-" + newId(), at: Date.now(), by: { kind: "user" }, kind: "say", text, state: "sending" }
+  const speak = async (text: string, answer: boolean, enclosed: Enclosed[] = []) => {
+    const c: Comment = { id: "local-" + newId(), at: Date.now(), by: { kind: "user" }, kind: "say", text, state: "sending" }, pictures = enclosed.filter(e => e.is === "picture").length
+    if (enclosed.length) c.with = { pictures, files: enclosed.flatMap(e => e.is === "file" ? [{ name: e.name, size: e.file.size }] : []) }
     say(m => [...m, c])
-    try { await open.say(id, text, answer); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
+    try { await open.say(id, text, answer, enclosed); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
   }
-  return <>
+  return <FromTask task={id}>
     <div className="page"><div className="page-in">
       <div className="small violet strong">{chatName(chat.meta)}</div>
       {t.title && <h1 className="task-name"><Words of={t.title} /></h1>}
@@ -73,13 +77,13 @@ export function TaskPage({ id }: { id: string }) {
       {t.talking && <div className="line"><AuthorName of={{ kind: "agent", engine: t.engine }} /><span className="muted shimmer">{tr("is writing an answer", "пишет ответ")}</span></div>}
     </div></div>
     {sure && <Sure title={tr("Cancel the task?", "Отменить задачу?")} yes={tr("Cancel the task", "Отменить задачу")} no={tr("Keep it", "Не отменять")} onNo={() => ask(false)} onYes={() => { ask(false); act("canceltodo") }} />}
-    {s !== "cancelled" && <Composer key={"t " + id} keep={`${chat.id} ${id}`} hint={tr("Write a comment", "Написать комментарий")} send={w => speak(w, false)} />}
-  </>
+    {s !== "cancelled" && <Composer key={"t " + id} keep={`${chat.id} ${id}`} hint={tr("Write a comment", "Написать комментарий")} send={(w, enclosed) => speak(w, false, enclosed)} />}
+  </FromTask>
 }
 
 /** The agent's place: how it stands, or what it says. */
 function Place({ t, words, answer }: { t: Todo; words?: string; answer(s: string): void }) {
-  const s = statusOf(t), step = lastStep(t), now = useNow(1000, waitsForRun(t))
+  const app = useApp(), s = statusOf(t), step = lastStep(t), now = useNow(1000, waitsForRun(t))
   const things = !!t.things?.length && <div className="small muted">{t.things.map((x, i) => <div key={i}>{thingWords(x)}</div>)}</div>
   if (waitsForRun(t)) return <>{t.long!.map((r, i) => <div key={i} className="card left"><div className="line"><b className="cut">{r.description}</b>{r.start && <span className="time">{running(Math.max(0, now - r.start))}</span>}</div><div className="mono small muted">{r.last || tr("No output yet", "Вывода пока нет")}</div></div>)}<p className="muted">{standsLine(t)}</p></>
   if (s === "running") return <>{step ? <div><Words of={plain(step.text ?? "")} /> <span className="time">{step.at && clock(step.at)}</span></div> : <p className="muted">{tr("It has begun; its first step will show here.", "Начал; первый сделанный шаг появится здесь.")}</p>}{things}</>
@@ -87,9 +91,9 @@ function Place({ t, words, answer }: { t: Todo; words?: string; answer(s: string
   if (s === "new") { const line = standsLine(t); return <>{line && <p className="muted">{line}</p>}{things}</> }
   const said = words || report(t), q = s === "needs_you" && !t.failed ? questionWords(t) : undefined
   if (!q || !said.endsWith(q)) return <Text of={said} />
-  const rest = said.slice(0, -q.length).trim()
+  const rest = said.slice(0, -q.length).trim(), e = app.list?.inbox.find(e => e.task === t.id && entryWaits(e))
   return <>{rest && <Text of={rest} />}
-    <div className="question open"><div className="asked"><Text of={q} /></div>{!!t.replies?.length && <Replies all={t.replies} on send={answer} />}</div>
+    <div className="question open"><div className="asked"><Text of={q} /></div>{/* A report shows its own */ e && !rest.includes("![") && <QuestionPictures entry={e.id} of={e.pictures} />}{!!t.replies?.length && <Replies all={t.replies} on send={answer} entry={e?.id} pictures={e?.pictures} />}</div>
     <p className="small muted">{t.replies?.length ? tr("Tap an answer, and the task goes on. To ask something first, write below.", "Нажмите на ответ, и задача пойдёт дальше. Чтобы сначала спросить, напишите ниже.")
       : tr("Write your answer below, or ask something first.", "Напишите ответ ниже или сначала спросите.")}</p></>
 }

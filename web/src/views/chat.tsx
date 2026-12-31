@@ -39,6 +39,6 @@ export function ChatPane({ open, back, tasks }: { open: OpenChat; back: boolean;
       {tasks && !topic && <a className="pill" href={hrefOf({ at: "todos", chat: chat.id })}><Icon of="list" size={15} color={row?.need_you ? "var(--attention)" : "var(--violet)"} />{tr("Tasks", "Задачи")}{n > 0 && <b>{n}</b>}</a>}
     </header>
     <Feed open={open} key={chat.id} />
-    <Composer key={"c " + chat.id} keep={chat.id} focus hint={busy ? tr("Queue a message", "Сообщение в очередь") : tr("Message", "Сообщение")} busy={busy} stop={() => open.act("interrupt")} send={t => open.send(t, { shown: shown() })} />
+    <Composer key={"c " + chat.id} keep={chat.id} focus hint={busy ? tr("Queue a message", "Сообщение в очередь") : tr("Message", "Сообщение")} busy={busy} stop={() => open.act("interrupt")} send={(t, enclosed) => open.send(t, enclosed, { shown: shown() })} />
   </main>
 }

@@ -3,6 +3,7 @@ import { tr } from "../model/language.ts"
 import { lang } from "../model/syntax.ts"
 import { type Block, inline, type Link, marks, parse, type Run, safeHref } from "../model/markdown.ts"
 import { Colored } from "./code.tsx"
+import { FileLink, ProsePicture } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
 import { copied } from "./parts.tsx"
 import { useApp } from "./use.ts"
@@ -19,7 +20,7 @@ function To({ link, children }: { link: Link; children: ReactNode }) {
     }
     case "task": return <button className="number inline" onClick={e => { e.stopPropagation(); app.openTask(link.key) }}>◆ {children}</button>
     case "project": return <button className="link" onClick={e => { e.stopPropagation(); app.openProject(link.name) }}>{children}</button>
-    case "file": { const href = around?.href(link.src); return href ? <a href={href}>{children}</a> : <span className="file" title={link.src}>{children}</span> }
+    case "file": { const href = around?.href(link.src); return href ? <a href={href}>{children}</a> : <FileLink src={link.src}>{children}</FileLink> }
   }
 }
 
@@ -59,8 +60,7 @@ const One = memo(function One({ b }: { b: Block }) {
       <thead><tr>{b.rows[0]?.map((c, i) => <th key={i}><Words of={c} /></th>)}</tr></thead>
       <tbody>{b.rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><Words of={c} /></td>)}</tr>)}</tbody>
     </table></div>
-    // Nothing is fetched for a text: a picture from the web would tell its owner that it was read
-    case "picture": return around ? around.picture(b.src, b.alt) : <span className="file" title={b.src}><Icon of="clip" size={13} /> {b.alt || b.src.slice(b.src.lastIndexOf("/") + 1)}</span>
+    case "picture": return around ? around.picture(b.src, b.alt) : <ProsePicture src={b.src} alt={b.alt} />
   }
 })
 

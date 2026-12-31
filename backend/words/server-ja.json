@@ -490,6 +490,7 @@
 "The weekly OpenCode Go limit is used up": "OpenCode Goの週の上限に達しました",
 "The work on it is just starting: try again in a moment": "作業が始まるところです。少し待ってからもう一度お試しください",
 "There are no new remarks": "新しい指摘はありません",
+"There may be keys or passwords in this file: it isn't shown in a browser, only in the app": "このファイルには鍵やパスワードが含まれている可能性があります。ブラウザでは表示されず、アプリでのみ表示できます",
 "There's a branch * on the server already, and it isn't this task's": "サーバーにはすでにブランチ{1}があり、このタスクのものではありません",
 "There's a chat for * already": "{1}のチャットはすでにあります",
 "There's a folder * already": "フォルダ{1}はすでにあります",

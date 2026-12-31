@@ -1,30 +1,79 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import type { Enclosed } from "../model/enclosed.ts"
+import { meansFiles, sizeWords } from "../model/kinds.ts"
 import { tr } from "../model/language.ts"
 import { Icon } from "./icons.tsx"
+import { useApp, useWatched } from "./use.ts"
 
-/** Where one writes. What's written is kept under `keep` till it's sent: also when the page loads anew. */
-export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: string; hint: string; busy?: boolean; stop?(): void; send(s: string): void | Promise<boolean>; focus?: boolean; note?: ReactNode }) {
-  const at = "draft " + keep, [text, set] = useState(() => read(at)), ref = useRef<HTMLTextAreaElement>(null), [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false)
+/** Where one writes. What's written is kept under `keep` till it's sent: also when the page loads anew. What's attached, while the page is there. */
+export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: string; hint: string; busy?: boolean; stop?(): void; send(s: string, enclosed: Enclosed[]): void | Promise<boolean>; focus?: boolean; note?: ReactNode }) {
+  const at = "draft " + keep, [text, set] = useState(() => read(at)), ref = useRef<HTMLTextAreaElement>(null), box = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null)
+  const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false), [over, hold] = useState(false)
+  const app = useApp(), all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
   useEffect(() => { try { if (text) sessionStorage.setItem(at, text); else sessionStorage.removeItem(at) } catch { /* it's only not kept */ } }, [at, text])
   useLayoutEffect(() => { const e = ref.current!; e.style.height = "0"; e.style.height = e.scrollHeight + "px" }, [text])
   useEffect(() => { if (focus && !coarse) ref.current?.focus({ preventScroll: true }) }, [focus, keep])
-  const said = text.trim()
+
+  const locked = useRef(goes)
+  locked.current = goes
+  const take = (files: File[], folders?: string[]) => {
+    if (locked.current) return
+    all.take(keep, files, folders).then(trouble => { if (trouble) app.tell(trouble) })
+    if (!coarse) ref.current?.focus({ preventScroll: true })
+  }
+  // Dropped anywhere on the pane this belongs to
+  useEffect(() => {
+    const pane = box.current!.closest<HTMLElement>(".pane")
+    if (!pane) return
+    const has = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files")
+    const on = (e: DragEvent) => { if (has(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = "copy"; hold(true) } }
+    const off = (e: DragEvent) => { if (!pane.contains(e.relatedTarget as Node | null)) hold(false) }
+    const drop = (e: DragEvent) => {
+      hold(false)
+      if (!has(e)) return
+      e.preventDefault()
+      const files: File[] = [], folders: string[] = []
+      for (const i of e.dataTransfer!.items) {
+        const entry = i.kind === "file" ? i.webkitGetAsEntry() : null, f = i.kind === "file" ? i.getAsFile() : null
+        if (entry?.isDirectory) folders.push(entry.name); else if (f) files.push(f)
+      }
+      take(files, folders)
+    }
+    pane.addEventListener("dragover", on); pane.addEventListener("dragleave", off); pane.addEventListener("drop", drop)
+    return () => { pane.removeEventListener("dragover", on); pane.removeEventListener("dragleave", off); pane.removeEventListener("drop", drop) }
+  }, [keep])
+
+  const said = text.trim(), some = !!said || enclosed.length > 0
   const press = async () => {
-    if (!said || goes) return
-    const way = send(said)
-    if (!way) return set("")
+    if (!some || goes || reading) return
+    const way = send(said, enclosed), clear = () => { set(""); all.put(keep, []) }
+    if (!way) return clear()
     going(true)
     const ok = await way
     going(false)
-    if (ok) set("")
+    if (ok) clear()
   }
-  return <div className="composer">{note}<div className="field">
-    <textarea ref={ref} rows={1} value={text} placeholder={hint} aria-label={hint} readOnly={goes} onChange={e => set(e.target.value)} onKeyDown={e => {
-      // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
-      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
-    }} />
-    {busy && !said && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
-      : <button className="send" disabled={!said || goes} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
+  return <div className="composer" ref={box}>{note}<div className={"field" + (over ? " over" : "")}>
+    {(enclosed.length > 0 || reading) && <div className="enclosed">
+      {enclosed.map(e => <div key={e.id} className={e.is === "picture" ? "pic" : "file"} title={e.name}>
+        {e.is === "picture" ? <img src={"data:image/jpeg;base64," + e.thumb} alt={e.name} draggable={false} /> : <><Icon of="doc" size={17} color="var(--violet)" /><span className="clamp2">{e.name}</span><span className="faint">{sizeWords(e.file.size)}</span></>}
+        {!goes && <button className="off-it" aria-label={(e.is === "picture" ? tr("Remove the picture", "Убрать картинку") : tr("Remove the file", "Убрать файл")) + ": " + e.name} onClick={() => all.remove(keep, e.id)}><Icon of="cross" size={11} /></button>}
+      </div>)}
+      {reading && <div className="wait"><span className="spinner" /></div>}
+    </div>}
+    <div className="field-row">
+      <input ref={pick} type="file" multiple hidden onChange={e => { take([...e.target.files ?? []]); e.target.value = "" }} />
+      <button className="attach" disabled={goes} aria-label={tr("Attach", "Прикрепить")} title={tr("Attach", "Прикрепить")} onClick={() => pick.current?.click()}><Icon of="plus" size={19} /></button>
+      <textarea ref={ref} rows={1} value={text} placeholder={over ? tr("Drop the files here", "Отпустите файлы здесь") : hint} aria-label={hint} readOnly={goes} onChange={e => set(e.target.value)} onPaste={e => {
+        const files = [...e.clipboardData.files]
+        if (meansFiles(files.map(f => f.name), e.clipboardData.getData("text/plain"))) { e.preventDefault(); take(files) }
+      }} onKeyDown={e => {
+        // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
+      }} />
+      {busy && !some && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
+        : <button className="send" disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
+    </div>
   </div></div>
 }
 const read = (at: string) => { try { return sessionStorage.getItem(at) ?? "" } catch { return "" } }

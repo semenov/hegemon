@@ -490,6 +490,7 @@
 "The weekly OpenCode Go limit is used up": "OpenCode Go의 주간 한도를 모두 사용했어요",
 "The work on it is just starting: try again in a moment": "작업이 막 시작되고 있어요. 잠시 후 다시 시도해 주세요",
 "There are no new remarks": "새 의견이 없어요",
+"There may be keys or passwords in this file: it isn't shown in a browser, only in the app": "이 파일에는 키나 비밀번호가 있을 수 있어 브라우저에서는 표시되지 않고 앱에서만 볼 수 있습니다",
 "There's a branch * on the server already, and it isn't this task's": "서버에 이미 {1} 브랜치가 있는데 이 작업의 것이 아니에요",
 "There's a chat for * already": "{1} 채팅이 이미 있어요",
 "There's a folder * already": "{1} 폴더가 이미 있어요",

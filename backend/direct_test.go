@@ -107,7 +107,7 @@ func TestDirect(t *testing.T) {
 	}
 
 	// And one back.
-	_, ref := fileToPass{"b.txt", data}.pass("http" + strings.TrimPrefix(way, "ws"))
+	_, ref := fileToPass{name: "b.txt", data: data}.pass("http" + strings.TrimPrefix(way, "ws"))
 	r := ref.(map[string]any)
 	s, got := ask("GET", r["url"].(string), r["token"].(string), nil)
 	key, _ = base64.StdEncoding.DecodeString(r["key"].(string))

@@ -31,7 +31,11 @@ func callAPI(req rpcRequest) (status int, body any) {
 			status, body = 500, errBody(fmt.Sprint("internal error: ", p))
 		}
 		if f, ok := body.(fileToPass); ok {
-			status, body = f.pass(req.here)
+			if req.web && f.keys {
+				status, body = 403, errBody("There may be keys or passwords in this file: it isn't shown in a browser, only in the app")
+			} else {
+				status, body = f.pass(req.here)
+			}
 		}
 		body = withCode(status, body)
 	}()

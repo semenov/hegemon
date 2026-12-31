@@ -8,9 +8,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -196,7 +198,7 @@ func TestWebLogin(t *testing.T) {
 	}
 	for _, c := range [][2]string{{"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/devices/x"}, {"POST", "/api/agents/codex/install"},
 		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/history"}, {"SUB", "/other"},
-		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/file?item=1&src=a"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffile"},
+		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
 		// Files are only looked at, and those with keys aren't
 		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}} {
 		if m := b.call(t, c[0], c[1], nil); m["status"] != float64(403) {
@@ -279,6 +281,114 @@ func TestWebOld(t *testing.T) {
 	writeAside(webPath(), mustJSON(f))
 	if m := b.call(t, "GET", "/api/projects", nil); m["t"] != "gone" {
 		t.Fatal("not seen for months:", m)
+	}
+}
+
+// A file goes there and back through the door, sealed; not without the word, and not for another site's page.
+// An answer may link to a file with keys, and an app shows it: a browser doesn't get it, by whatever name it's linked.
+func TestWebKeyFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{".env", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, ".env"), filepath.Join(dir, "plain.txt")); err != nil {
+		t.Fatal(err)
+	}
+	for n, keys := range map[string]bool{".env": true, "plain.txt": true, "notes.txt": false} {
+		if _, body := passFile(filepath.Join(dir, n)); body.(fileToPass).keys != keys {
+			t.Error(n, "keys should be", keys)
+		}
+	}
+}
+
+func TestWebFiles(t *testing.T) {
+	d := webRig(t)
+	b := newBrowser(t)
+	word, _ := newWebTicket()
+	if m := b.come(t, d, word, d.origin); m["t"] != "welcome" {
+		t.Fatal(m)
+	}
+	m := b.call(t, "POST", "/api/uploads", map[string]any{"size": 5})
+	up, _ := m["body"].(map[string]any)
+	at, _ := up["url"].(string)
+	token, _ := up["token"].(string)
+	if m["status"] != float64(200) || !strings.HasPrefix(at, d.origin+"/v1/blobs/") || token == "" {
+		t.Fatal(m)
+	}
+	ask := func(method, at, word, origin, host, body string) (int, string, http.Header) {
+		t.Helper()
+		req, _ := http.NewRequest(method, at, strings.NewReader(body))
+		if word != "" {
+			req.Header.Set("Authorization", "Bearer "+word)
+		}
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		if host != "" {
+			req.Host = host
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		data, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(data), r.Header
+	}
+	for _, c := range []struct {
+		method, word, origin, host string
+		status                     int
+	}{
+		{"PUT", "", d.origin, "", 404}, {"PUT", "guessed", d.origin, "", 404}, {"PUT", token, "", "", 403}, {"PUT", token, "https://evil.example", "", 403}, {"PUT", token, "http://127.0.0.1:3000", "", 403},
+		{"PUT", token, d.origin, "evil.example", 421}, {"GET", token, "", "", 404}, {"OPTIONS", "", "https://evil.example", "", 403}, {"POST", token, d.origin, "", 404},
+	} {
+		s, _, h := ask(c.method, at, c.word, c.origin, c.host, "sealed")
+		if s != c.status || h.Get("Access-Control-Allow-Origin") != "" {
+			t.Errorf("%+v: %d %v", c, s, h)
+		}
+	}
+	if s, _, _ := ask("PUT", d.origin+"/v1/blobs/../web.json", token, d.origin, "", "x"); s == 200 {
+		t.Error("a path in place of a number:", s)
+	}
+	if s, _, _ := ask("PUT", at, token, d.origin, "", strings.Repeat("x", 5+65)); s != 400 {
+		t.Error("more than was said:", s)
+	}
+	if s, _, _ := ask("PUT", at, token, d.origin, "", "sealed"); s != 200 {
+		t.Fatal("the page's own:", s)
+	}
+	if got := string(takePassed(up["id"].(string))); got != "sealed" {
+		t.Fatalf("%q", got)
+	}
+	dropFile(up["id"].(string))
+
+	// From the computer
+	ref, err := uploadBlob([]byte("a report"), d.origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, token = ref["url"].(string), ref["token"].(string)
+	if s, _, _ := ask("GET", at, token, "https://evil.example", "", ""); s != 403 {
+		t.Error("another site's page:", s)
+	}
+	s, body, h := ask("GET", at, token, "", "", "")
+	if s != 200 || strings.Contains(body, "report") || len(body) != 8+28 || h.Get("Cache-Control") != "no-store" || h.Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("%d %q %v", s, body, h)
+	}
+	if s, _, _ := ask("DELETE", at, token, d.origin, "", ""); s != 200 {
+		t.Error("done with it:", s)
+	}
+	if s, _, _ := ask("GET", at, token, "", "", ""); s != 404 {
+		t.Error("it's still there:", s)
+	}
+
+	// Only what's linked in the item it's asked by
+	if m := b.call(t, "GET", "/api/chats/x/file?item=1&src=/etc/passwd", nil); m["status"] != float64(404) {
+		t.Error(m)
+	}
+	if m := b.call(t, "GET", "/api/tasks/x/file?src=/etc/passwd", nil); m["status"] != float64(404) {
+		t.Error(m)
 	}
 }
 

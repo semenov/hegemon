@@ -88,8 +88,8 @@ export function NewChat({ project, back }: { project: string; back: boolean }) {
   const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project)
   return <main className="pane chat"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}<div className="head-name"><h1 className="cut">{project}</h1></div><FilesPill project={project} /></header>
     <div className="wait"><Empty title={project} words={projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.")} /></div>
-    <Composer key={project} keep={"new " + project} focus hint={tr("Message", "Сообщение")} send={async text => {
-      try { await app.begin(project, text, numberOf(project, text)); return true } catch (e) { app.tell(why(e)); return false }
+    <Composer key={project} keep={"new " + project} focus hint={tr("Message", "Сообщение")} send={async (text, enclosed) => {
+      try { await app.begin(project, text, enclosed, numberOf(project, [text, ...enclosed.map(e => e.id)].join("\n"))); return true } catch (e) { app.tell(why(e)); return false }
     }} />
   </main>
 }

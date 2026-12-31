@@ -8,7 +8,7 @@ export type QuestionPicture = { id: string; alt?: string; reply?: string; w?: nu
 /** What waits for the person, or is told to them, from any of the projects (docs/protocol.md, Inbox entry). `kind`: question, ask, task, stopped, notice, signin. */
 export type InboxEntry = {
   id: string; kind?: string; need?: string; at?: number; chat?: string; project?: string; project_ru?: string; item?: string; task?: string; key?: string; title?: string; failed?: boolean
-  question?: string; question_ru?: string; replies?: string[]; brief?: Brief; command?: string; by?: Author; closed?: number
+  question?: string; question_ru?: string; replies?: string[]; brief?: Brief; pictures?: QuestionPicture[]; command?: string; by?: Author; closed?: number
 }
 
 export const entryAsks = (e: InboxEntry) => own(e.question ?? "", e.question_ru)

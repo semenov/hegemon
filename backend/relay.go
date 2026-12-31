@@ -48,6 +48,7 @@ type rpcRequest struct {
 	from  []byte // the device's key
 	packs bool   // it takes messages packed
 	here  string // where it gets and brings files, if it's connected directly (direct.go); "": the relay's store
+	web   bool   // from a browser (web.go): no file that may hold keys
 }
 
 type rpcResponse struct {

@@ -1,14 +1,17 @@
 import { Chat, LOCAL } from "./model/chat.ts"
+import { type Enclosed, Enclosures } from "./model/enclosed.ts"
 import { entryWaits } from "./model/inbox.ts"
-import { hasId } from "./model/items.ts"
+import { hasId, type Item } from "./model/items.ts"
 import { onLinux, said, tr } from "./model/language.ts"
 import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
+import { Pictures, type Shot } from "./model/pictures.ts"
 import type { Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
 import type { ModelInfo } from "./model/models.ts"
 import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
 import { Watched } from "./model/watched.ts"
+import { upload, type Uploaded } from "./net/files.ts"
 import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
 
@@ -61,6 +64,10 @@ export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.me
 /** How long a message waits for the connection before it's said not to be sent. */
 const PATIENCE = 10 * 60_000
 
+type Said = { answers?: string; shown?: string }
+/** Opened over the page: pictures, one of them first, or a file. `path`: the request that brings it. */
+export type Shown = { pictures: { path: string; name: string }[]; at: number } | { file: string; name: string; line?: number }
+
 /** A chat with its connection to the computer. The last few stay as they were, so going back to one shows it at once. */
 export class OpenChat {
   readonly model: Chat
@@ -88,19 +95,31 @@ export class OpenChat {
   post(what: string, body: object = {}, o?: { timeout?: number }) { return this.app.link.call("POST", `/api/chats/${this.model.id}/${what}`, body, o) }
 
   /** `answers`: the question's item a ready answer was pressed under; `shown`: the one in sight when own words were written. */
-  send(text: string, o: { answers?: string; shown?: string } = {}) {
-    const id = newId()
-    this.model.add({ id: LOCAL + id, kind: "user", role: "user", state: "sending", text, ts: new Date().toISOString() })
+  send(text: string, enclosed: Enclosed[] = [], o: Said = {}) {
+    const id = newId(), it: Item = { id: LOCAL + id, kind: "user", role: "user", state: "sending", text, ts: new Date().toISOString() }
+    const pictures = enclosed.flatMap(e => e.is === "picture" ? [e.thumb] : []), files = enclosed.flatMap(e => e.is === "file" ? [{ name: e.name, size: e.file.size }] : [])
+    if (pictures.length) it.images = pictures
+    if (files.length) it.files = files
+    this.model.add(it)
     if (o.answers) this.model.answered(o.answers)
-    this.deliver(id, text, o)
+    this.deliver(id, text, enclosed, o)
   }
-  private waiting = new Map<string, { answers?: string; shown?: string }>()
-  private async deliver(id: string, text: string, o: { answers?: string; shown?: string }) {
-    const local = LOCAL + id, m = this.model
-    this.waiting.set(local, o)
+  /** Those the computer hasn't said it has. */
+  private waiting = new Map<string, { enclosed: Enclosed[]; o: Said }>()
+  get unsent() { return this.waiting.size > 0 }
+  /** Files among them: they go with the page. */
+  get sending() { return [...this.waiting].some(([k, w]) => w.enclosed.length > 0 && this.model.item(k)?.state === "sending") }
+  /** What was written before goes before: a message waits for the files of those above it. */
+  private line: Promise<unknown> = Promise.resolve()
+  private async deliver(id: string, text: string, enclosed: Enclosed[], o: Said) {
+    const local = LOCAL + id, m = this.model, until = Date.now() + PATIENCE
+    this.waiting.set(local, { enclosed, o })
+    const packed = this.line.then(() => this.app.pack(enclosed, until))
+    this.line = packed.catch(() => {})
     try {
-      await this.post("messages", { text, client_id: id, ...(text.startsWith("/") ? {} : o) }, { timeout: PATIENCE })
+      await this.post("messages", { text, client_id: id, ...await packed, ...(text.startsWith("/") ? {} : o) }, { timeout: PATIENCE })
       this.waiting.delete(local)
+      this.app.renew()
     } catch (e) {
       const it = m.item(local)
       if (it) m.change({ ...it, state: "failed", error: why(e) })
@@ -109,12 +128,14 @@ export class OpenChat {
   }
   /** Under the same number: the computer doesn't take it twice. */
   again(local: string) {
-    const it = this.model.item(local), o = this.waiting.get(local) ?? {}
+    const it = this.model.item(local), { enclosed, o } = this.waiting.get(local) ?? { enclosed: [], o: {} as Said }
     if (!it) return
     this.model.change({ ...it, state: "sending", error: undefined })
     if (o.answers) this.model.answered(o.answers)
-    this.deliver(local.slice(LOCAL.length), it.text ?? "", o)
+    this.deliver(local.slice(LOCAL.length), it.text ?? "", enclosed, o)
   }
+  /** One that wasn't sent, and won't be. */
+  forget(local: string) { this.waiting.delete(local); this.model.remove(local); this.app.renew() }
 
   /** To a permission or to the agent's questions. */
   async answer(item: string, request: string, allow: boolean, answers?: Record<string, string>) {
@@ -148,8 +169,8 @@ export class OpenChat {
     return this.app.link.call("GET", `/api/chats/${this.model.id}/comments?todo=${encodeURIComponent(task)}`).then(b => (b.comments ?? []).filter((c: any) => typeof c?.id === "string"))
   }
   /** To a task: its answer, or something said under it. */
-  say(task: string, text: string, answer: boolean, id = newId()) {
-    return this.post(answer ? "answertodo" : "saytodo", { id: task, text, client_id: id }, { timeout: PATIENCE })
+  async say(task: string, text: string, answer: boolean, enclosed: Enclosed[] = [], id = newId()) {
+    return this.post(answer ? "answertodo" : "saytodo", { id: task, text, client_id: id, ...await this.app.pack(enclosed) }, { timeout: PATIENCE })
   }
 }
 
@@ -161,6 +182,11 @@ export class App extends Watched {
   projects: Project[] | undefined
   /** Something to say for a moment: what didn't go. */
   notice = ""
+  /** What's attached where one writes, and not sent yet. */
+  readonly enclosed = new Enclosures()
+  readonly pictures: Pictures
+  shown: Shown | undefined
+  private old = false
   private noticeOver: ReturnType<typeof setTimeout> | undefined
   /** Those to choose from; undefined until they have come. */
   models: ModelInfo[] | undefined
@@ -174,20 +200,49 @@ export class App extends Watched {
   constructor(dial: Dial) {
     super()
     this.link = new Link(dial)
+    this.pictures = new Pictures(path => this.link.call("GET", path))
     let page: string | undefined
     this.link.onState = () => {
       const w = this.link.welcome
       if (w && this.link.state === "online") {
         onLinux(w.system === "linux")
-        // The server went over to a new version, and has a page that goes with it. What's being written is kept (Composer)
-        if (page !== undefined && w.page !== page) return location.reload()
+        // The server went over to a new version, and has a page that goes with it
+        if (page !== undefined && w.page !== page) this.old = true
         page = w.page
+        this.renew()
       }
       this.changed()
     }
   }
 
+  /** Loads the new page, if there's one. Words being written are kept (Composer); files aren't, so it waits till they and what's on its way are gone. */
+  renew() { if (this.old && !this.enclosed.any && ![...this.chats.values()].some(c => c.unsent)) location.reload() }
+
+  show(what: Shown | undefined) { this.shown = what; this.changed() }
+  /** The file itself, out of what has come. */
+  save(of: Shot | Blob, name: string) {
+    const url = URL.createObjectURL("blob" in of ? of.blob : of), a = document.createElement("a")
+    a.href = url; a.download = name; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  /** What a message carries, as the computer takes it. Files go first, by a way of their own, and wait for the connection as the message does. */
+  async pack(all: Enclosed[], until = Date.now() + PATIENCE): Promise<{ images?: object[]; files?: Uploaded[] }> {
+    const files: Uploaded[] = []
+    for (const e of all) while (e.is === "file") try { files.push(await upload(this.link, e.file)); break } catch (x) {
+      if (!(x instanceof CallError)) throw new CallError(400, tr("The file wasn't kept: attach it again.", "Файл не сохранился: приложите его снова.")) // it was moved or changed meanwhile
+      if (!x.lost || Date.now() > until) throw x
+      await new Promise(r => setTimeout(r, 2000))
+    }
+    const images = all.flatMap(e => e.is === "picture" ? [{ data: e.data, media_type: "image/jpeg", thumb: e.thumb }] : [])
+    return { ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) }
+  }
+
   start() {
+    this.enclosed.watch(() => this.renew())
+    // A file dropped beside the place for it would open in the page's stead
+    for (const what of ["dragover", "drop"] as const) addEventListener(what, e => { if (!e.defaultPrevented && e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "none" } })
+    addEventListener("beforeunload", e => { if ([...this.chats.values()].some(c => c.sending)) e.preventDefault() })
     const sub = this.link.sub("/chats", () => ({ changes: true }), m => {
       if (m.t === "list") this.list = List.of(m)
       else if (!this.list || m.from < this.list.rev) return
@@ -202,7 +257,7 @@ export class App extends Watched {
     })
     this.link.start()
     this.route = routeOf(location.hash)
-    addEventListener("hashchange", () => { this.route = routeOf(location.hash); this.changed() })
+    addEventListener("hashchange", () => { this.route = routeOf(location.hash); this.shown = undefined; this.changed() })
     addEventListener("online", () => this.link.hurry())
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })
   }
@@ -269,8 +324,8 @@ export class App extends Watched {
   get waiting() { return this.list?.inbox.filter(entryWaits) ?? [] }
 
   /** The first message of a project that has no chat yet. */
-  async begin(project: string, text: string, id: string): Promise<void> {
-    const row = await this.link.call("POST", "/api/chats", { project, text, client_id: id }, { timeout: PATIENCE })
+  async begin(project: string, text: string, enclosed: Enclosed[], id: string): Promise<void> {
+    const row = await this.link.call("POST", "/api/chats", { project, text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
     goInstead({ at: "chat", chat: row.id })
   }
 

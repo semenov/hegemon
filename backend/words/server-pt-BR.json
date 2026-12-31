@@ -490,6 +490,7 @@
 "The weekly OpenCode Go limit is used up": "O limite semanal do OpenCode Go acabou",
 "The work on it is just starting: try again in a moment": "O trabalho nela está começando agora: tente de novo daqui a pouco",
 "There are no new remarks": "Não há novas observações",
+"There may be keys or passwords in this file: it isn't shown in a browser, only in the app": "Este arquivo pode conter chaves ou senhas: ele não é mostrado no navegador, só no app",
 "There's a branch * on the server already, and it isn't this task's": "Já existe um branch {1} no servidor, e ele não é desta tarefa",
 "There's a chat for * already": "Já existe um chat para {1}",
 "There's a folder * already": "Já existe uma pasta {1}",

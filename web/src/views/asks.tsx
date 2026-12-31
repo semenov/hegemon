@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import type { Box, Chat } from "../model/chat.ts"
+import type { QuestionPicture } from "../model/inbox.ts"
 import { asksNow, engineTitle, given, type Item, str, works } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { toolInfo } from "../model/tools.ts"
+import { FromItem, QuestionPictures, ReplyPicture } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Press } from "./parts.tsx"
 import { Prose, Words } from "./prose.tsx"
@@ -17,28 +19,32 @@ function standOf(b: Box, chat: Chat): Stand {
 }
 
 /** Ready answers. A click meant for what was here a moment ago doesn't count. */
-export function Replies({ all, on, send }: { all: string[]; on: boolean; send(s: string): void }) {
+export function Replies({ all, on, send, entry, pictures }: { all: string[]; on: boolean; send(s: string): void; /** The inbox's number of the question, and its pictures: one that stands for an answer is over it. */ entry?: string; pictures?: QuestionPicture[] }) {
   const since = useRef(0), key = on + all.join("\n")
   useEffect(() => { since.current = performance.now() }, [key])
-  return <div className="replies">{all.map((r, i) => <button key={i} disabled={!on} onClick={() => { if (performance.now() - since.current > 600) send(r) }}><Words of={r} /></button>)}</div>
+  const shown = entry ? all.flatMap(r => pictures?.find(p => p.reply === r) ?? []) : []
+  return <div className={"replies" + (shown.length ? " shown" : "")}>{all.map((r, i) => {
+    const button = <button key={i} disabled={!on} onClick={() => { if (performance.now() - since.current > 600) send(r) }}><Words of={r} /></button>, at = shown.findIndex(p => p.reply === r)
+    return at < 0 ? button : <div key={i}><ReplyPicture entry={entry!} of={shown} at={at} />{button}</div>
+  })}</div>
 }
 
 export function Answer({ box }: { box: Box }) {
   useWatched(box)
   const open = useChat()!, end = box.closing
-  if (!end) return <Prose blocks={box.blocks} />
   // Whether it's still open is known to the chat, not to the answer
-  return <>{box.blocks.length > 0 && <Prose blocks={box.blocks} />}<Question box={box} key={open.model.id} /></>
+  return <FromItem chat={open.model.id} item={box.id}>{(!end || box.blocks.length > 0) && <Prose blocks={box.blocks} />}{end && <Question box={box} key={open.model.id} />}</FromItem>
 }
 
 function Question({ box }: { box: Box }) {
-  const open = useChat()!, chat = useWatched(open.model), end = box.closing!, stand = standOf(box, chat)
+  const open = useChat()!, chat = useWatched(open.model), end = box.closing!, stand = standOf(box, chat), entry = `q/${chat.id}/${box.id}`, pictures = chat.open(box)?.pictures
   if (!stand) return end.question ? <div className={box.blocks.length ? "after" : ""}><Words of={end.question} /></div> : null
   return <div className={"question " + stand}>
     <div className="question-head"><div className="asked"><Words of={end.question ?? tr("Your answer?", "Что ответить?")} /></div>
       {stand === "open" && <button className="icon-press small" aria-label={tr("Leave the question unanswered", "Оставить вопрос без ответа")} title={tr("Leave the question unanswered", "Оставить вопрос без ответа")} onClick={() => open.drop(box.id)}><Icon of="cross" size={14} /></button>}
     </div>
-    {end.replies.length > 0 && <Replies all={end.replies} on={stand === "open"} send={r => open.send(r, { answers: box.id })} />}
+    <QuestionPictures entry={entry} of={pictures} />
+    {end.replies.length > 0 && <Replies all={end.replies} on={stand === "open"} send={r => open.send(r, [], { answers: box.id })} entry={entry} pictures={pictures} />}
     {stand === "settled" && <div className="muted small line"><Icon of="check" size={14} />{tr("Answered in the task", "Отвечено в задаче")}</div>}
   </div>
 }

@@ -1,6 +1,7 @@
 import { memo, type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { type Box, newsSteps, type Row, rowsOf } from "../model/chat.ts"
 import { asksChat, type Author, authorWords, type BgTask, bgName, type ChatState, engineTitle, isLetter, isNews, isNudge, isUnknown, type Item, type NewsLine, stateWords, str, timeOf } from "../model/items.ts"
+import { sizeWords } from "../model/kinds.ts"
 import { many, said, saidMessage, tr, trc } from "../model/language.ts"
 import { plain, preview } from "../model/markdown.ts"
 import { signedOut, signedOutWords } from "../model/tasks.ts"
@@ -8,6 +9,7 @@ import { back, clock, dollars, duration, goesOn, running } from "../model/times.
 import { toolInfo } from "../model/tools.ts"
 import { go } from "../app.ts"
 import { Answer, AskCard } from "./asks.tsx"
+import { filePath, imagePath } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Beacon, copied, IconPress, Press, TaskNumber } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
@@ -50,18 +52,20 @@ function Unknown({ row }: { row: Row }) {
 
 function Bubble({ it }: { it: Item }) {
   const open = useChat()!, app = useApp(), agent = engineTitle(open.model.meta.engine), text = it.text ?? "", known = it.from ? saidMessage(text) : text
+  // The computer has them by the message's number, which one that isn't there yet hasn't got
+  const there = !it.id.startsWith("local-"), chat = open.model.id, pictures = it.images?.map((_, k) => ({ path: imagePath(chat, it.id, k), name: "" })) ?? []
   return <div className={"mine" + (it.state === "sending" ? " sending" : "")}>
     {it.from && (it.by ? <AuthorName of={it.by} here={open.model.meta.project} /> : <span className="author violet"><Icon of="into" size={13} />{said(it.from)}</span>)}
     {it.re && <div className="re clamp2"><Words of={plain(it.re)} /></div>}
-    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <img key={k} src={i.startsWith("data:image/") ? i : "data:image/jpeg;base64," + i} alt={tr("Picture", "Картинка")} />)}</div>}
-    {it.files?.map((f, k) => <div key={k} className="bubble attached"><Icon of="doc" size={17} color="var(--violet)" />{f.name}</div>)}
+    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <button key={k} disabled={!there} onClick={() => app.show({ pictures, at: k })}><img src={i.startsWith("data:image/") ? i : "data:image/jpeg;base64," + i} alt={tr("Picture", "Картинка")} /></button>)}</div>}
+    {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="doc" size={17} color="var(--violet)" /><span>{f.name}</span>{!!f.size && <span className="time">{sizeWords(f.size)}</span>}</button>)}
     {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" />{tr("Secret", "Секрет")}</div>)}
     {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <div className="typed"><Typed of={known} /></div>}</div>}
     {it.state === "sending" ? <span className="time">{app.link.state === "online" ? tr("Sending…", "Отправляется…") : tr("No connection. It will go by itself.", "Нет связи. Отправится само.")}</span>
       : it.state === "queued" ? <span className="time">{tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`)}</span>
         : it.state === "failed" ? <>
           <span className="time bad"><Icon of="alert" size={13} />{it.error ? said(it.error) : tr("Not sent", "Не отправлено")}</span>
-          {it.id.startsWith("local-") && <div className="presses"><Press small onClick={() => open.model.remove(it.id)}>{tr("Remove", "Убрать")}</Press><Press small onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</Press></div>}
+          {it.id.startsWith("local-") && <div className="presses"><Press small onClick={() => open.forget(it.id)}>{tr("Remove", "Убрать")}</Press><Press small onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</Press></div>}
         </> : <Clock it={it} />}
   </div>
 }

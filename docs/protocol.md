@@ -149,6 +149,7 @@ The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/w
 - `{"t":"welcome","name","api","run","system","version","page"}` (`version`: of Lunokod there, empty when built from the sources; another `page` than before: load the page again), or `{"t":"no","why":"unknown"|"ticket"}` and the end.
 - Then requests and subscriptions as below, unpacked. Only what's in `webCalls`; the rest is 403. `PATCH /api/settings` takes only `model`, `effort`, `push_done`, `stay_awake`, `pace`, and `PATCH /api/chats/:id` only `model`, `effort`, `go_on`.
 - `GET /api/devices` → `{computer, devices}`, without the account. `POST /api/unpair` takes off the browser that asks, no other; its connection ends.
+- Files as below (Files), by addresses of the same origin, `http://127.0.0.1:47434/v1/blobs/<id>`, with the words the requests give. `Origin` must be the page's; only a GET may be without one.
 
 ## Staying connected
 
