@@ -145,7 +145,7 @@ private fun begin(args: Array<String>) {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent) = here.focus(true)
                     override fun windowLostFocus(e: java.awt.event.WindowEvent) = here.focus(false)
                 })
-                here.raise = { state.isMinimized = false; scope.launch { delay(50); window.toFront(); window.requestFocus() } } // it may have to be shown first
+                here.raise = { state.isMinimized = false; scope.launch { delay(50); window.toFront(); (window.mostRecentFocusOwner?.takeIf { it !== window } ?: window.contentPane.typedInto() ?: window).requestFocus() } } // it may have to be shown first; the keys go to what is in the window, not to its frame
                 Only.called.collect { l -> if (l != HIDDEN) { here.open(); PairLink.of(l)?.let(computers.tying::opened) } }
             }
             DisposableEffect(state.isMinimized || !here.shown) { if (state.isMinimized || !here.shown) computers.pause() else computers.start(); onDispose {} }
@@ -158,6 +158,8 @@ private fun begin(args: Array<String>) {
     runBlocking { withTimeoutOrNull(3_000) { withContext(world.writing) {} } }
     exitProcess(0)
 }
+
+private fun java.awt.Container.typedInto(): java.awt.Component? = (focusCycleRootAncestor ?: this).let { it.focusTraversalPolicy?.getDefaultComponent(it) }
 
 /** By this name the desktop knows whose window it is: Java would say "ai-semenov-hegemon-MainKt". */
 private fun nameWindow() {

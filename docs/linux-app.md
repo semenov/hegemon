@@ -135,6 +135,7 @@ Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (
 
 - `OnKeys` where the thing is; `Hears` in the computer's `Hands.kt` gives a key to the last one that asked. With a Russian layout Java names the letter, not the key: `cyrillic` puts it back, a new shortcut's letter goes there too.
 - After Ctrl and a comma Java also says "a comma was typed": `Hears.first` swallows it, or it lands in the field that has just opened.
+- Called to the front, the window gives the keys to what's in it (`typedInto`, `Main.kt`): `window.requestFocus()` gives them to its frame, and nothing hears them.
 - What's typed while no field has the focus goes into the message (`TypedInto`), as in the Mac app.
 - The mouse's back button is X11's 8th and Java's 6th, and Compose passes on five only: it's heard from AWT (`Framed`). 4 and 5 are the wheel pushed sideways.
 
