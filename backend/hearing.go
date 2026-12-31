@@ -365,7 +365,7 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 	if err != nil || len(audio)%2 != 0 || args.Offset < 0 || args.Offset%2 != 0 {
 		return 400, errBody("bad audio")
 	}
-	if args.Offset+len(audio) > hearMost { // the iPhone begins the next part long before
+	if args.Offset+len(audio) > hearMost { // the apps begin the next part long before
 		return 413, coded(whyTooBig, errBody("The computer takes a dictation of an hour at most. Stop, and begin another one"))
 	}
 	m := hearModelOf(args.Model)

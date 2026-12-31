@@ -42,7 +42,7 @@ class World(
     val local: LocalNetwork = LocalNetwork(),
     /** A new one for each time it's opened. */
     var mic: () -> Mic = { throw MicTrouble("", "none") },
-    /** How much sound of one dictation is kept in memory, in bytes. */
+    /** How much sound that isn't text yet is kept in memory, in bytes. */
     val mostSound: Int = Dictation.most(Runtime.getRuntime().maxMemory()),
     /** Where files that came whole lie until another app has them (Passed). */
     val passed: File = File(System.getProperty("java.io.tmpdir"), "passed"),

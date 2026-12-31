@@ -17,26 +17,9 @@ import kotlinx.serialization.json.put
 import java.io.IOException
 import java.util.UUID
 
-/** All that was said, until the final text. In pieces: one array that doubles itself would need three times the memory for a moment. */
-private class Sound {
-    private val parts = ArrayList<ByteArray>()
-    var size = 0; private set
-    fun add(b: ByteArray) { if (b.isNotEmpty()) { parts += b; size += b.size } }
-    fun part(from: Int, to: Int): ByteArray {
-        val out = ByteArray(to - from); var at = 0
-        for (p in parts) {
-            val a = maxOf(from, at); val b = minOf(to, at + p.size)
-            if (a < b) p.copyInto(out, a - from, a - at, b - at)
-            at += p.size
-            if (at >= to) break
-        }
-        return out
-    }
-}
-
 /**
  * One field's dictation (Dictation.swift): the microphone's sound goes piece by piece to this phone's own model or to the computer (Speech), and each
- * answer has the text so far. All of the sound stays here until the final text, so a lost connection or a server started anew loses nothing; it's never written to the disk. It belongs to the
+ * answer has the text so far. The sound stays here until its final text, which for a long one comes in parts (DictationParts), so a lost connection or a server started anew loses nothing; it's never written to the disk. It belongs to the
  * field, not to the screen: a phone that's turned goes on listening.
  */
 class Dictation(private val world: World, private val store: Store, private val field: Field) {
@@ -69,6 +52,7 @@ class Dictation(private val world: World, private val store: Store, private val 
     private var tappedAt = 0L
     private var mic: Mic? = null
     private var sound = Sound()
+    private var parts = DictationParts.of(world.mostSound)
     private var session = ""
     private var job: Job? = null
     /** The microphone is closed, and all it heard is in `sound`. */
@@ -84,7 +68,7 @@ class Dictation(private val world: World, private val store: Store, private val 
     fun start(from: Int? = null, to: Int? = from) {
         if (active) return
         splice = Splice.of(field.text, from, to)
-        heard = ""; error = null; sound = Sound(); allIn = false; tappedAt = world.clock(); startedAt = tappedAt
+        heard = ""; error = null; sound = Sound(); parts = DictationParts.of(world.mostSound); allIn = false; tappedAt = world.clock(); startedAt = tappedAt
         session = UUID.randomUUID().toString(); told = false
         phase = Phase.Starting
         world.dictating = this
@@ -158,7 +142,7 @@ class Dictation(private val world: World, private val store: Store, private val 
             if (!m.held && !m.broken && (since == null || came.isNotEmpty())) {
                 if (since != null) { sound.add(ByteArray(BYTES / 2)); since = null; cut = false; Log.add("microphone: goes on") } // half a second: a word broken off and the next one don't become one
                 sound.add(came); level = level * 0.5f + m.level * 0.5f
-                if (sound.size >= world.mostSound) return broke(tr("One dictation can't be longer than this.", "Длиннее одна диктовка быть не может."))
+                if (sound.size >= world.mostSound) return broke(tr("Recording stopped: the phone can't hold more sound until what you said has become text.", "Запись остановлена: пока сказанное не стало текстом, больше звука телефон не удержит."))
                 continue
             }
             sound.add(came)
@@ -186,7 +170,7 @@ class Dictation(private val world: World, private val store: Store, private val 
         while (if (here) hear() else talk()) { here = !here; Log.add("dictation: goes on ${if (here) "here" else "by the computer"}") }
     }
     /** What's understood so far. Heard again from the start, it's shorter than what's shown until it has caught up. */
-    private fun shows(text: String) { answered = true; preparing = false; if (text.length >= heard.length && text != heard) { heard = text; field.typed() } }
+    private fun shows(part: String) { val text = parts.with(part); answered = true; preparing = false; if (text.length >= heard.length && text != heard) { heard = text; field.typed() } }
     /** The person is asked, and the sound stays. True: all of it once more. */
     private suspend fun asked(why: String?): Boolean {
         waiting = false
@@ -200,6 +184,14 @@ class Dictation(private val world: World, private val store: Store, private val 
         return again
     }
     private val done get() = phase == Phase.Finishing && allIn
+    /** Up to where this part goes, and whether that's its end. */
+    private fun reach(handed: Int): Pair<Int, Boolean> { parts.look(sound, handed); return parts.cut?.let { it to true } ?: (sound.size to done) }
+    /** This part's final text. True: another one has begun. */
+    private fun partOver(text: String): Boolean {
+        if (parts.cut == null) { end(parts.with(text)); return false }
+        shows(text); parts.next(text, sound); session = UUID.randomUUID().toString()
+        Log.add("dictation: the next part"); return true
+    }
 
     /** On this phone, nothing leaves it. A failure begins from the start with the model loaded anew, the second one is said. */
     private suspend fun hear(): Boolean {
@@ -210,7 +202,7 @@ class Dictation(private val world: World, private val store: Store, private val 
                     val gate = VoiceGate(); var at = 0
                     while (true) {
                         while (!done && sound.size - at < STEP) delay(TICK)
-                        val to = minOf(sound.size, at + MOUTHFUL); val last = done && to == sound.size
+                        val (all, whole) = reach(at); val to = minOf(all, at + MOUTHFUL); val last = whole && to == all
                         val piece = sound.part(at, to); at = to
                         val text = own.feed(h, withContext(world.work) { gate.feed(piece, last) }, last)
                         if (last) return@using text
@@ -218,7 +210,8 @@ class Dictation(private val world: World, private val store: Store, private val 
                     }
                     @Suppress("UNREACHABLE_CODE") ""
                 }
-                end(text); return false
+                if (partOver(text)) { failures = 0; continue }
+                return false
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 Log.add("dictation: here: ${e.brief}")
                 if (++failures < 2) continue
@@ -234,19 +227,19 @@ class Dictation(private val world: World, private val store: Store, private val 
 
     /** True: this phone is to go on with it. One request at a time, each with all that was said since the last: on a slow connection they're fewer and longer. What's there is what the answer says. */
     private suspend fun talk(): Boolean {
-        val speech = world.speech; val model = speech.model; val languages = speech.languages(model).joinToString("-"); val id = session
+        val speech = world.speech; val model = speech.model; val languages = speech.languages(model).joinToString("-")
         var handed = 0; var failures = 0; var lost: Long? = null; var warm = true
         told = true
         while (true) {
             while (!warm && !done && sound.size - handed < STEP) delay(TICK)
             warm = false
-            val to = minOf(sound.size, handed + BITE); val last = done && to == sound.size
+            val (all, whole) = reach(handed); val to = minOf(all, handed + BITE); val last = whole && to == all
             val why: String? = try {
                 val piece = sound.part(handed, to)
                 val body = withContext(world.work) { buildJsonObject { put("model", model); put("language", languages); put("offset", handed); put("audio", piece.base64()); put("final", last) } }
-                val r = store.call("POST", "/api/hearing/$id", body, 40_000).read(Heard.serializer()) ?: throw RelayError.Protocol("no text")
+                val r = store.call("POST", "/api/hearing/$session", body, 40_000).read(Heard.serializer()) ?: throw RelayError.Protocol("no text")
                 lost = null; waiting = false
-                if (r.final) { end(r.text); return false }
+                if (r.final) { if (!partOver(r.text)) return false; handed = 0; failures = 0; continue }
                 failures = if (r.have > handed || piece.isEmpty()) 0 else failures + 1
                 handed = minOf(r.have, sound.size)
                 shows(r.text)
@@ -286,7 +279,7 @@ class Dictation(private val world: World, private val store: Store, private val 
         /** How long somebody else may have the microphone: nobody expects to be recorded again after a long call. And how long it's tried when nobody has it. */
         private const val PATIENCE = 120_000L
         private const val EFFORT = 10_000L
-        /** The computer takes an hour. Here a third of what the app may have in memory at most: a phone may give as little as 192 MB. */
-        fun most(memory: Long) = minOf(3_600L * BYTES, memory / 3).toInt() / 2 * 2
+        /** How much sound that isn't text yet is held: a third of what the app may have in memory, and a phone may give as little as 192 MB; two hours at most. */
+        fun most(memory: Long) = minOf(7_200L * BYTES, memory / 3).toInt() / 2 * 2
     }
 }

@@ -44,12 +44,12 @@ class ListTest {
 
     /** One that can't be read isn't shown, and the changes after it still fit. */
     @Test fun aBadRowKeepsItsPlace() {
-        val l = ListState.of(parse("""{"rev":1,"chats":[{"id":"a"},{"id":"b","title":7,"unread":"what"},{"project":"no id"},{"id":"c","new_field":[1]}]}"""))!!
+        val l = ListState.of(parse("""{"rev":1,"chats":[{"id":"a"},{"id":"b","title":7,"unread":"zebra"},{"project":"no id"},{"id":"c","new_field":[1]}]}"""))!!
         assertEquals(listOf("a", "c"), l.chats.rows.map { it.id })
         val then = l.changed(parse("""{"from":1,"rev":2,"chats":{"n":5,"set":[{"at":3,"row":{"id":"d"}}]}}"""))!!
         assertEquals(listOf("a", "d", "c"), then.chats.rows.map { it.id })
         assertEquals(listOf("a", "c"), l.changed(parse("""{"from":1,"rev":2,"chats":{"n":3,"gone":["b"]}}"""))!!.chats.rows.map { it.id })
-        assertTrue(Log.lines.none { "what" in it.text })
+        assertTrue(Log.lines.none { "zebra" in it.text })
         assertNotNull(Log.lines.find { it.text == "can't read ChatRow: id missing" })
     }
 

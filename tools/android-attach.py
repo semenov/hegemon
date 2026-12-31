@@ -2,7 +2,7 @@
 """What goes with a message on Android, the model and "Share", tried on this copy's emulator against a relay and a server of its own
 (docs/android-attach.md): the system's pickers, a pasted picture, a secret, the model with the keyboard closed, sharing with and without a connection.
   tools/android.sh run && tools/android-attach.py <dir with relayd, hegemon and client.test> [port]
-As android-writing.py; with `writing` or `sharing` after the port only that half, about a minute each."""
+As android-writing.py; with `writing`, `sharing` or `again` (Android closes us with the page open) after the port only that, about a minute each."""
 import json, os, re, subprocess, sys, time
 sys.dont_write_bytecode = True
 from android_check import *
@@ -37,8 +37,9 @@ def main():
     shell('mkdir -p /sdcard/Pictures /sdcard/Download'); adb('push', from_here, '/sdcard/Pictures/icon.png'); open(S + '/Plan.txt', 'w').write('the plan\n' * 2000); adb('push', S + '/Plan.txt', '/sdcard/Download/Plan.txt')
     shell('content call --uri content://media --method scan_volume --arg external_primary', quiet=True)
     start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike'))
+    if 'again' in sys.argv: return again()
     if 'sharing' not in sys.argv: writing()
-    if 'writing' not in sys.argv: sharing()
+    if 'writing' not in sys.argv: sharing(); again()
 
 def writing():
     shell(f'am start -W -n {APP}/.TestClip'); tap('city-bike'); fits('the chat is open', lambda: seen('Attach', 'Message')); time.sleep(1.5); shot('rest'); print('  ', [t for t, _ in screen()][-6:], flush=True)
@@ -79,5 +80,18 @@ def sharing():
     shell('input keyevent HOME'); time.sleep(1.5); shell(f'am kill {APP}'); fits('the app is ended', lambda: not shell(f'pidof {APP}', quiet=True).strip())
     on('relay'); time.sleep(20); assert 'Later-please' not in state() + state('topics')
     shell(f'cmd jobscheduler run -f {APP} 1'); fits('the system wakes it, and it goes', lambda: 'Later-please' in state() + state('topics') + state('rooms'), 60)
+
+def again():
+    """Another app comes over the page, Android ends ours, and one goes back: what was sent isn't offered once more, what wasn't is."""
+    def left_and_back(first=''):
+        # In one go: a page that has sent closes by itself after some seconds
+        out = shell(f'{first} am start -W -a android.settings.SETTINGS >/dev/null; sleep 1.2; am kill {APP}; sleep 0.5; echo "pid:$(pidof {APP})"; dumpsys activity activities | grep -c "Hist.*ShareActivity"', quiet=True)
+        assert re.search(r'pid:\s+[1-9]', out), 'not ended, or the page had closed before: ' + out
+        shell('input keyevent BACK'); time.sleep(4)
+    share('-t text/plain', '--es android.intent.extra.TEXT Not-sent-yet'); fits('the page', lambda: seen('Where to', 'Not-sent-yet')); left_and_back()
+    fits('what was not sent is still there', lambda: seen('Where to', 'Not-sent-yet')); tap('Cancel')
+    # The computer is away, so the page is still sending when it's ended: once it has sent, it closes by itself in a second
+    off('a'); time.sleep(1); share('-t text/plain', '--es android.intent.extra.TEXT Only-once'); fits('the page', lambda: seen('Where to', 'Only-once')); tap('city-bike'); x0, y0, x1, y1 = next(b for t, b in reversed(screen()) if t == 'Send')
+    left_and_back(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; sleep 0.5;'); shot('again'); again = seen('Where to'); on('a'); start(*DEBUG); fits('sent', lambda: 'Only-once' in state(), 60); assert not again, 'the page has come once more'
 
 run(main)

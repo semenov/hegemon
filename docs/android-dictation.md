@@ -13,7 +13,9 @@ before), `Splice.kt`; `views/Dictating.kt` (the composer's box), `SpeechViews.kt
 - **A call, the assistant, the microphone switched off for all apps**: Android doesn't close our recording, it makes it mute without a word. `isClientSilenced` tells, asked five times a second; it goes on by itself. A recording that breaks (`read` gives an error, or nothing for
   1.5 s) is opened anew, for ten seconds.
 - **The source is `VOICE_RECOGNITION`** at 16 kHz, which Android converts to by itself, and the phone's own microphone also with a Bluetooth headset on. Music is paused meanwhile (audio focus).
-- **The sound is in memory only**, a third of what the app may have at most: about half an hour with 192 MB. Then the dictation ends with its text and says so.
+- **A long one goes in parts**, on the phone and by the computer alike (`model/DictationParts.kt`, after the iPhone's): the computer takes an hour at most, the memory may hold less. A part ends at the first pause after 50 minutes
+  (after half of what the memory holds, if that's sooner: some 16 minutes with 192 MB), its text stays, its sound goes. So there's no limit to meet while the text keeps up.
+- **The sound is in memory only**, a third of what the app may have at most. Only sound that isn't text yet counts: with the computer out of reach for long the recording stops there, says why, and what was said is still heard to the end.
 - **No dictionary**: Android gives none that says whether a word is a name, so a Russian word dictated into the middle of a sentence always gets a small letter ("в москве"), where the iPhone looks it up.
 - **To try it**: `DictationTest` (a pretend microphone and computer), on the emulator `tools/android-dictation.py <dir>`, two to three minutes. `--es dictateFile <wav>` plays a file in place of the microphone in a debug build, `--ez dictateHeld true` a call. The emulator runs
   without sound, so its real microphone hears silence.

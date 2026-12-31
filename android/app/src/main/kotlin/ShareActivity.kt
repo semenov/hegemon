@@ -36,11 +36,16 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
+        // Built anew by Android after it had closed us, with the same intent: what was sent from here isn't offered once more
+        if (savedInstanceState?.getBoolean(USED) == true && !sharing.begun) return finish()
         sharing.begin(app, intent)
         setContent { Look { SharePage(app.computers, sharing) { finish() }; ConsentCard(app.consent) } }
     }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putBoolean(USED, sharing.stage != Sharing.Stage.Writing) }
     override fun onStart() { super.onStart(); app.front(true) }
     override fun onStop() { super.onStop(); app.front(false) }
+
+    private companion object { const val USED = "used" }
 }
 
 /** What's being shared. It outlives the phone's being turned; closed before it was sent, what was copied here goes. */
@@ -59,6 +64,7 @@ class Sharing : ViewModel() {
     val nothing get() = text.isEmpty() && enclosed.isEmpty()
 
     private var app: HegemonApp? = null
+    val begun get() = app != null
     private var reading: Job? = null
     private var closed = false
     /** The card about the agent's company is over the page. */

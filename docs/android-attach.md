@@ -20,6 +20,7 @@ Android's.
   why): at each connection, when the app opens, and by a `JobScheduler` job when there's a network (`ShareJob`; no WorkManager, that's a library for the same). Until then it's on a card over the list. What the computer refuses says why and waits for
   the person.
 - `HegemonApp.front` counts our pages on the screen: with two activities, `onStop` of one may come after `onStart` of the other, and the connection would go.
-- **To try it**: `AttachTest.kt`; on the emulator `tools/android-attach.py <dir> [port] [writing|sharing]`.
+- **Android closes us under another app** and builds the page anew with the same intent: what was sent from it is noted in the saved state (`USED`), and then the page closes; what wasn't sent is offered again, without the words added to it.
+- **To try it**: `AttachTest.kt`; on the emulator `tools/android-attach.py <dir> [port] [writing|sharing|again]`.
 
 **Not there**: chats offered right in the system's sheet (Direct Share); several pictures in a row from the camera.

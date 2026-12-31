@@ -54,7 +54,7 @@ class DictationTest {
     private val opens = ArrayDeque<Boolean>()
 
     /** What the computer has heard, by dictation. A word for each second. */
-    private val has = HashMap<String, ByteArrayOutputStream>()
+    private val has = LinkedHashMap<String, ByteArrayOutputStream>()
     private var models = """[{"id":"gigaam-v4","name":"GigaAM v4","languages":["ru","en"],"state":"ready","size":292000000},{"id":"multi","name":"Multi","languages":["de","fr"],"several":true,"state":"absent","size":847000000}]"""
     private var instead: ((JsonObject) -> Pair<Int, String>?)? = null
     private fun words(n: Int) = (1..n / 32_000).joinToString(" ") { "word$it" }
@@ -281,9 +281,36 @@ class DictationTest {
         opens.clear(); opens += false; d.start(); wait(); assertFalse(d.active); assertEquals("no microphone", d.error)
     }
 
+    /** The sound that isn't text yet fills the memory: said, and all of it is in the text once the computer is back. */
     @Test fun notLongerThanTheMemory() = test(most = 96_000) { _, c ->
-        c.field.dictation.start(); wait(4_000)
-        assertFalse(c.field.dictation.active); assertTrue(c.field.text.startsWith("word1 word2 word3")); assertNotNull(c.field.dictation.error)
+        val d = c.field.dictation; d.start(); wait(500); far.online = false; far.refuses = { it.breaks() }; far.wires.last().breaks(); wait(3_500)
+        assertEquals(Dictation.Phase.Finishing, d.phase); far.online = true; far.refuses = null; wait(6_000)
+        assertFalse(d.active); assertTrue(d.error!!.contains("Recording stopped") && d.error!!.contains("text field")); whole(joined(), 3..3)
+    }
+
+    private fun joined() = has.values.fold(ByteArray(0)) { a, b -> a + b.toByteArray() }
+    /** Longer than the computer takes at once, and than the memory holds: heard in parts, nothing lost between them. */
+    @Test fun longInParts() = test(most = 20 * 32_000) { _, c ->
+        val d = c.field.dictation; d.start(); wait(25_000); assertTrue("goes on", d.phase == Dictation.Phase.Recording && has.size == 3)
+        val before = d.heard; far.online = false; far.refuses = { it.breaks() }; far.wires.last().breaks(); wait(5_000); assertEquals(before, d.heard); far.online = true; far.refuses = null
+        wait(10_000); d.finish(); wait(2_000)
+        assertFalse(d.active); assertNull(d.error); whole(joined(), 40..41); assertTrue(has.values.all { it.size() <= 13 * 32_000 })
+        assertEquals("each part's text once", has.values.joinToString(" ") { words(it.size()) + "." }, c.field.text)
+    }
+    @Test fun longInPartsHere() { put(); val phone = Able(); test(most = 20 * 32_000, phone = phone) { _, c ->
+        val d = c.field.dictation; d.start(); wait(15_000); phone.fails = 1; wait(10_000); d.finish(); wait(1_000)
+        assertFalse(d.active); assertNull(d.error); assertFalse(byComputer); assertEquals(phone.heard.size, phone.over)
+        assertEquals("of the one that broke only its part anew", "word1 word2", c.field.text.substringBefore(" word3")); assertEquals(3, c.field.text.count { it == '.' })
+    } }
+    @Test fun whereAPartEnds() {
+        fun tone(s: Double, loud: Int) = ByteArray((s * 32_000).toInt()) { i -> val v = if (i / 2 % 40 < 20) loud else -loud; (v shr (8 * (i % 2))).toByte() }
+        fun sound(vararg b: ByteArray) = Sound().also { s -> b.forEach(s::add) }
+        fun parts() = DictationParts(320_000, 160_000)
+        val all = sound(tone(12.0, 3_000), tone(1.0, 5), tone(1.0, 3_000)); val was = all.part(0, all.size); val p = parts(); p.look(all, 0); val cut = p.cut!!
+        assertTrue("in the pause: $cut", cut in 384_000..416_000 && cut % 2 == 0); p.next("one", all); assertArrayEquals(was.copyOfRange(cut, was.size), all.part(0, all.size)); assertEquals("one two", p.with("two")); assertEquals("one", p.with(""))
+        val early = parts(); early.look(sound(tone(14.9, 3_000)), 0); assertNull(early.cut)
+        val none = parts(); none.look(sound(tone(16.0, 3_000)), 0); assertEquals("without a pause", 480_000, none.cut)
+        val late = parts(); late.look(sound(tone(12.0, 3_000), tone(1.0, 5)), 414_000); assertEquals("heard already", 414_000, late.cut)
     }
 
     @Test fun whatIsAskedBefore() = test { s, _ ->
