@@ -37,7 +37,7 @@ func TestMemoryAt(t *testing.T) {
 	check("the old kind", 2*gb, gb, false)
 	put("proc/pressure/memory", "some avg10=90.00 avg60=1\nfull avg10=25.10 avg60=1 avg300=0 total=1\n")
 	check("pressed", 2*gb, gb, true)
-	if total, free, _, err := memoryNow(); err != nil || total <= 0 || free < 0 || free > total {
+	if total, free, _, _, err := memoryNow(); err != nil || total <= 0 || free < 0 || free > total {
 		t.Error("this one:", total, free, err)
 	}
 	if l, err := loadNow(); err != nil || l < 0 {

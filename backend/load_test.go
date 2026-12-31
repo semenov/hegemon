@@ -41,6 +41,10 @@ func TestRoomFits(t *testing.T) {
 		"just enough":       {with(func(m *machine) { m.Free = keep + 8*gb }), vm, nil, ""},
 		"taken by another":  {with(func(m *machine) { m.Free = keep + 12*gb }), vm, []grant{{need: vm}}, "memory"},
 		"pressed":           {with(func(m *machine) { m.Pressed = true }), small, nil, "memory"},
+		"warned, room":      {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), vm, nil, ""},
+		"warned, less":      {with(func(m *machine) { m.Warned, m.Free = true, keep+8*gb }), vm, nil, "memory"},
+		"warned, taken":     {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), small, []grant{{need: vm}}, "memory"},
+		"warned, full":      {with(func(m *machine) { m.Warned, m.Free = true, 0 }), small, nil, "memory"},
 		"little disk":       {with(func(m *machine) { m.DiskFree = 24 * gb }), vm, nil, "disk"},
 		"disk, by another":  {with(func(m *machine) { m.DiskFree = 40 * gb }), vm, []grant{{need: need{Disk: 20 * gb}}}, "disk"},
 		"busy":              {with(func(m *machine) { m.Load = 17 }), need{CPU: true}, nil, "cpu"},
@@ -58,6 +62,20 @@ func TestRoomFits(t *testing.T) {
 	}
 	if l := with(func(m *machine) { m.Free = 0 }).short(need{Memory: 2 * gb}, nil); (l == nil) != memoryGives {
 		t.Errorf("something small while the system doesn't complain: %v", l)
+	}
+	for name, x := range map[string]struct {
+		m    machine
+		want bool
+	}{
+		"idle":           {idle, false},
+		"warned, room":   {with(func(m *machine) { m.Warned = true }), false},
+		"warned, little": {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+gb/2 }), true},
+		"little":         {with(func(m *machine) { m.Free = 0 }), false},
+		"critical":       {with(func(m *machine) { m.Pressed = true }), true},
+	} {
+		if x.m.overloaded() != x.want {
+			t.Errorf("a new task, %s: held %v", name, !x.want)
+		}
 	}
 	if idle.never(vm) != nil || idle.never(need{Memory: 31 * gb}) == nil || idle.never(need{Disk: 998 * gb}) == nil {
 		t.Error("what never fits")
@@ -246,10 +264,23 @@ func TestRoomOrder(t *testing.T) {
 		t.Fatal("it could have gone past one that doesn't fit yet", l)
 	}
 	big.leave()
+	// One that has waited long isn't passed any more, if those that run are what it waits for.
 	inRoomLine(t, need{Memory: 8 * gb}, passFor+time.Second)
-	if l, _ := inRoomLine(t, need{Memory: gb}, 0).takeRoom(); l == nil || l.What != "memory" {
+	small := inRoomLine(t, need{Memory: gb}, 0)
+	runs := inRoomLine(t, need{Memory: 5 * gb}, time.Hour)
+	runs.Held = time.Now().Add(-time.Hour).UnixMilli()
+	runs.write()
+	if l, _ := small.takeRoom(); l == nil || l.What != "memory" {
 		t.Fatal("it went past one that has waited long", l)
 	}
+	if l, _ := inRoomLine(t, need{Disk: gb}, 0).takeRoom(); l != nil {
+		t.Fatal("it takes nothing of what the other lacks", l)
+	}
+	runs.leave()
+	if l, _ := small.takeRoom(); l != nil {
+		t.Fatal("holding it back brings the big one nothing", l)
+	}
+	small.leave()
 	setMachine(t, nil)
 	late := inRoomLine(t, need{Memory: gb}, 0)
 	if l, _ := late.takeRoom(); l == nil || l.What != "turn" {

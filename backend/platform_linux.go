@@ -891,7 +891,11 @@ func folderBorn(dir string) int64 {
 // memoryGives: MemAvailable has it all already.
 const memoryGives = false
 
-func memoryNow() (total, free int64, pressed bool, err error) { return memoryAt("/") }
+// memoryNow never only warns: what it goes by is time really lost.
+func memoryNow() (total, free int64, warned, pressed bool, err error) {
+	total, free, pressed, err = memoryAt("/")
+	return total, free, false, pressed, err
+}
 
 // memoryAt: the computer's memory, or less if this process may only have so much: in a container, or by its service's limit.
 func memoryAt(root string) (total, free int64, pressed bool, err error) {

@@ -56,7 +56,8 @@ var (
 // that near nothing always.
 type machine struct {
 	Memory, Free     int64
-	Pressed          bool // the system itself says that memory is short
+	Warned           bool // the system warns of its memory, and goes on doing so when it has come free: what's measured counts, with twice the reserve
+	Pressed          bool // the system itself says that memory is short: nothing is given
 	Disk, DiskFree   int64
 	Load             float64 // over the last minute
 	Cores            int
@@ -98,7 +99,7 @@ func machineIs() (m machine) {
 	}
 	m.Cores = runtime.NumCPU()
 	var err error
-	if m.Memory, m.Free, m.Pressed, err = memoryNow(); err != nil || m.Memory <= 0 {
+	if m.Memory, m.Free, m.Warned, m.Pressed, err = memoryNow(); err != nil || m.Memory <= 0 {
 		m.NoMemory = true
 	}
 	if m.Load, err = loadNow(); err != nil {
@@ -115,6 +116,17 @@ func machineIs() (m machine) {
 
 // keep is the memory that's left to everything else.
 func (m machine) keep() int64 { return min(max(m.Memory/20, gb/4), 2*gb) }
+
+// spare is the memory that what's heavy may have.
+func (m machine) spare() int64 {
+	switch {
+	case m.Pressed:
+		return 0
+	case m.Warned:
+		return max(m.Free-2*m.keep(), 0)
+	}
+	return max(m.Free-m.keep(), 0)
+}
 
 // never says that it can't fit even on the empty computer.
 func (m machine) never(n need) error {
@@ -138,11 +150,8 @@ func (m machine) short(n need, given []grant) *lacks {
 		}
 	}
 	if n.Memory > 0 && !m.NoMemory {
-		free := m.Free - m.keep()
-		switch {
-		case m.Pressed:
-			free = 0
-		case memoryGives: // while macOS doesn't complain, it finds room for something small
+		free := m.spare()
+		if memoryGives && !m.Warned && !m.Pressed { // while macOS doesn't complain, it finds room for something small
 			free = max(free, 2*gb)
 		}
 		if free -= memory; n.Memory > free {
@@ -156,6 +165,35 @@ func (m machine) short(n need, given []grant) *lacks {
 		return &lacks{"cpu", 0, int64(100 * load / float64(m.Cores))}
 	}
 	return nil
+}
+
+// takes: of what the other one lacks.
+func (n need) takes(what string) bool {
+	switch what {
+	case "memory":
+		return n.Memory > 0
+	case "disk":
+		return n.Disk > 0
+	}
+	return n.CPU
+}
+
+// fitsLater: there will be room for it once the heavy commands that run now are over. If not, it waits for something else (the user's own
+// programs, say), and holding others back wouldn't bring that closer.
+func (m machine) fitsLater(n need, given []grant, line []ticket) bool {
+	m.NoLoad = true // the processors come free in any case
+	var stay []grant
+	for _, g := range given {
+		if g.Stays {
+			stay = append(stay, g)
+		}
+	}
+	for _, o := range line {
+		if o.Held > 0 && o.Need != nil && !slices.ContainsFunc(given, func(g grant) bool { return g.ID == o.ID }) {
+			m.Free += o.Need.Memory // it's in what's measured by now; what a build wrote to the disk stays there
+		}
+	}
+	return m.short(n, stay) == nil
 }
 
 func (l lacks) String() string {
@@ -251,17 +289,32 @@ func (t *ownTicket) takeRoom() (*lacks, error) {
 		}
 		return s
 	}
-	mine := short(t.ticket)
-	if mine == nil {
-		for _, o := range t.ahead(list) { // one that fits goes in a moment; one that has waited long isn't passed any more
-			if s := short(o); s == nil || waited(o) >= passFor || o.Merging {
-				if mine = s; s == nil {
-					mine = &lacks{What: "turn"}
+	seen := map[string]*lacks{}
+	var stops func(o ticket) *lacks // what it waits for, nil if it goes now
+	stops = func(o ticket) *lacks {
+		if s, was := seen[o.ID]; was {
+			return s
+		}
+		seen[o.ID] = nil
+		s := short(o)
+		if s == nil && o.Need != nil {
+			for _, a := range o.ahead(list) {
+				w := stops(a)
+				if w == nil || w.What == "turn" { // that one goes in a moment
+					s = &lacks{What: "turn"}
+					break
 				}
-				break
+				// The one that merges is never passed, one that has waited long isn't any more where that helps it.
+				if l := short(a); l != nil && o.Need.takes(l.What) && (a.Merging || waited(a) >= passFor && m.fitsLater(*a.Need, given, list)) {
+					s = l
+					break
+				}
 			}
 		}
+		seen[o.ID] = s
+		return s
 	}
+	mine := stops(t.ticket)
 	if mine != nil {
 		return mine, nil
 	}
@@ -517,9 +570,12 @@ func loadText(m machine, given []grant, list []ticket) string {
 	var b strings.Builder
 	memory := "can't be told here"
 	if !m.NoMemory {
-		memory = fmt.Sprintf("%s of %s can still be used", inGB(max(m.Free-m.keep(), 0)), inGB(m.Memory))
-		if m.Pressed {
+		memory = fmt.Sprintf("%s of %s can still be used", inGB(m.spare()), inGB(m.Memory))
+		switch {
+		case m.Pressed:
 			memory += "; the system says it's short"
+		case m.Warned:
+			memory += "; the system warns of its memory, so more is kept back"
 		}
 	}
 	load := "can't be told here"
@@ -579,9 +635,10 @@ func madeNowText() string {
 
 // ---- tasks ----
 
-// overloaded: so much that a new session would only slow all down. Well above what heavy commands wait at: those are what fills it.
+// overloaded: so much that a new session would only slow all down. Well above what heavy commands wait at: those are what fills it. A mere
+// warning of the system counts only if there's little left by our own measure too.
 func (m machine) overloaded() bool {
-	return !m.NoMemory && m.Pressed || !m.NoLoad && m.Load > 4*float64(m.Cores) || m.DiskFree < diskKeep/2
+	return !m.NoMemory && (m.Pressed || m.Warned && m.spare() < gb) || !m.NoLoad && m.Load > 4*float64(m.Cores) || m.DiskFree < diskKeep/2
 }
 
 var overload struct {

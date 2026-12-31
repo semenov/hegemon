@@ -4,17 +4,20 @@ import "testing"
 
 func TestReadMemory(t *testing.T) {
 	pages := "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:   4000.\nPages wired down:   400000.\nPages purgeable:   10000.\nAnonymous pages:   660000.\nPages occupied by compressor:   680000.\n"
-	total, free, pressed, err := readMemory("38654705664\n1\n", pages)
-	if err != nil || total != 36*gb || free != 36*gb-1730000*16384 || pressed {
-		t.Error(total, free, pressed, err)
+	total, free, warned, pressed, err := readMemory("38654705664\n1\n", pages)
+	if err != nil || total != 36*gb || free != 36*gb-1730000*16384 || warned || pressed {
+		t.Error(total, free, warned, pressed, err)
 	}
-	if _, _, pressed, _ = readMemory("38654705664\n2\n", pages); !pressed {
-		t.Error("not pressed")
+	if _, free, warned, pressed, _ = readMemory("38654705664\n2\n", pages); !warned || pressed || free != 36*gb-1730000*16384 {
+		t.Error("a warning:", free, warned, pressed)
 	}
-	if _, _, _, err = readMemory("", ""); err == nil {
+	if _, _, warned, pressed, _ = readMemory("38654705664\n4\n", pages); warned || !pressed {
+		t.Error("critical:", warned, pressed)
+	}
+	if _, _, _, _, err = readMemory("", ""); err == nil {
 		t.Error("read from nothing")
 	}
-	if total, free, _, err := memoryNow(); err != nil || total < gb || free < 0 || free >= total {
+	if total, free, _, _, err := memoryNow(); err != nil || total < gb || free < 0 || free >= total {
 		t.Error("this one:", total, free, err)
 	}
 	if l, err := loadNow(); err != nil || l < 0 {
