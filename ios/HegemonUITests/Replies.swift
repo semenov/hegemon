@@ -75,7 +75,7 @@ final class Replies: XCTestCase {
     }
 
     func testFile() throws {
-        guard env["TOWER_CHANGES"] != nil else { throw XCTSkip("TOWER_CHANGES") }
+        guard let chat = env["TOWER_CHANGES"] else { throw XCTSkip("TOWER_CHANGES") }
         launch(["-demoFiles", "garden", "-demoOpenFile", "Sources/Garden/Water.swift"])
         let text = app.textViews["file.text"]
         XCTAssertTrue(text.waitForExistence(timeout: 25))
@@ -87,8 +87,12 @@ final class Replies: XCTestCase {
         pick(text, CGVector(dx: 0.35, dy: 0.12), "Написать об этом", "8-file")
         app.textFields["composer.field.files"].typeText("rename this")
         shot("9-file-box")
-        app.buttons["composer.send.files"].tap()
-        XCTAssertTrue(any("about.sent").waitForExistence(timeout: 10))
+        app.buttons["composer.send.files"].tap() // the word about it is gone before the test can look
+        XCTAssertTrue(app.textFields["composer.field.files"].waitForNonExistence(timeout: 5))
+        app.terminate()
+        launch(["-openChat", chat])
+        XCTAssertTrue(app.staticTexts["Sources/Garden/Water.swift:4"].firstMatch.waitForExistence(timeout: 25) || any("message.quote").exists)
+        shot("b-in-chat")
     }
 
     /// One with keys, shown: nothing of it goes anywhere.

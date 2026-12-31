@@ -171,6 +171,7 @@ struct TaskFilePage: View {
                 }
             }
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change.page")
     }
