@@ -31,8 +31,9 @@ minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon
 
 ## On the site
 
-It stands on https://lunokod.app/ru/, right under the first screen (hgm-cbatrs, Dec 31; the user: "yes, but without the caption" that the game was made for the film).
-Russian only; no note about the game in it or beside it. The file isn't in git but in the volume `/media` of our server. A new film goes there so, publishing with the user's yes:
+It stands on https://lunokod.app/ru/, right under the first screen (hgm-cbatrs, Dec 31; the user: "yes, but without the caption" that the game was made for the film),
+and the English one on the seven other pages (hgm-tp497w): `tools/film.py --in en web` makes `~/.hegemon/film/en/film-web.mp4` and its `.jpg`, on the server it's `/media/film-en.mp4`.
+No note about the game in it or beside it. The files aren't in git but in the volume `/media` of our server. A new film goes there so, publishing with the user's yes:
 
 1. `tools/film.py web` here, after choosing `film.jpg` (looks for the user's words in the pictures again).
 2. `python3 build.py film` in `~/Dev/hegemon-site`, commit, onto its main. By a task: `hegemon task need hegemon-site`.
@@ -69,6 +70,8 @@ One film, two languages: the scenes, the shots and the look are the same files, 
 - `film.toml`: the voice, the language and locale of the app and the virtual Mac. The name is written `Loonocode` for the voice: said as spelled, it's heard as "Lunacod".
 - All that's made (voice, takes, game, montage) is in `~/.hegemon/film/en`, so both can be made again at any time, but not at once: one simulator, one virtual Mac.
 - After a change of the Russian film: the words here too, then `tools/film.py --in en`. `hear` listens with Whisper, on this computer; the check at the end looks for Cyrillic as well.
+- That check only shows an ordinary English word that is also the name of a project of the user's ("something"): look at the picture it names.
+- English is shorter: a question the server takes has a least length (`backend/brief.go`), and with "Pick one." the take `city` hung, the question sent back.
 - Another language: a folder like `en`, and a recognizer for it in `hear.py`.
 
 ## How the picture keeps up with the voice

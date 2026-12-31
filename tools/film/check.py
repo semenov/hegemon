@@ -37,6 +37,10 @@ def check(film, russian=True):
         pics = sorted(glob.glob(d + '/*.jpg'))
         r = subprocess.run([look, d + '/words', *pics], capture_output=True, text=True, check=True).stdout.splitlines()
         r = [l for l in r if l.split('\t')[1] != 'math' or 'math' in re.sub(r'Math\.\w', '', l.split('\t')[2]).lower()] # JavaScript's, not a project of the user's
+        if not russian: # in English a project's name may be an ordinary word, or a part of one ("allo" in "Allow"): the first is only shown
+            r = [l for l in r if l.split('\t')[1] == '<cyrillic>' or re.search(r'(?<!\w)' + re.escape(l.split('\t')[1]) + r'(?!\w)', l.split('\t')[2].lower())]
+            plain = set(open('/usr/share/dict/words').read().lower().split())
+            for l in [l for l in r if l.split('\t')[1] in plain]: r.remove(l); print(f'  an ordinary word, look yourself: "{l.split(chr(9))[1]}" in: {l.split(chr(9))[2]}', flush=True)
         for l in sorted(r):
             f, w, t = l.split('\t'); print(f'  {int(os.path.basename(f)[:-4]) - 1} s: "{w}" in: {t}', flush=True)
         print(f'looked for the user\'s words in {len(pics)} pictures: {len(r)} found', flush=True)
