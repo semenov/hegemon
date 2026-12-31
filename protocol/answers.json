@@ -30,7 +30,8 @@
           "note_answers",
           "glance",
           "chat_search",
-          "question_pictures"
+          "question_pictures",
+          "notes"
         ],
         "name": "Workbench",
         "system": "mac",
