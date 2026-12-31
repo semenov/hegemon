@@ -146,6 +146,7 @@ struct RootView: View {
             if let id = UserDefaults.standard.string(forKey: "openChat") {
                 path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
             }
+            await demoMidway()
             // -demoReopen <times> [-demoReopenChats <id,id>]: chats opened from the list and closed again, for a freeze that comes now and then (HangWatch).
             if case let n = UserDefaults.standard.integer(forKey: "demoReopen"), n > 0 {
                 let ids = (UserDefaults.standard.string(forKey: "demoReopenChats") ?? UserDefaults.standard.string(forKey: "openChat") ?? "").split(separator: ",").map(String.init)
@@ -220,6 +221,23 @@ extension RootView {
             }
         }
     }
+
+    #if DEBUG
+    /// -demoMidway "<chat>,<another>,<ms>,open|leave": the other's notification tapped so long after the first began to open or go (PushTap).
+    private func demoMidway() async {
+        guard let s = UserDefaults.standard.string(forKey: "demoMidway") else { return }
+        let parts: [String] = s.components(separatedBy: ",")
+        guard parts.count == 4, let ms = Int(parts[2]) else { return }
+        try? await Task.sleep(for: .seconds(2))
+        path = [Route.chat(parts[0])]
+        if parts[3] == "leave" {
+            try? await Task.sleep(for: .seconds(2))
+            path = []
+        }
+        try? await Task.sleep(for: .milliseconds(ms))
+        Push.shared.opened = parts[1]
+    }
+    #endif
 
     /// Leads to what was tapped, by `from`'s computer; the last tap counts, one still on its way gives up.
     private func go(_ there: @escaping (_ from: String?) async -> Void) {

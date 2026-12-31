@@ -155,19 +155,14 @@ final class PushTap: XCTestCase {
                 app.navigationBars.buttons.firstMatch.tap(); sleep(1)
             }
         }
-        with("moving", list: true) { // the list is still going away as the banner is tapped
-            app.swipeUp()
-            let b = push(garden).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            app.buttons["row.steno"].firstMatch.tap(); b.tap(); on("garden")
-        }
-        with("leaving") { // and as the chat is
-            let b = push(garden).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            app.navigationBars.buttons.firstMatch.tap(); b.tap(); on("garden")
-        }
-        with("closing") { // a panel is
-            tap("chat.title")
-            let b = push(garden).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            app.swipeDown(velocity: .fast); b.tap(); on("garden")
+        // A screen is just coming or going as the banner is tapped: a test's own taps wait until all is still, so the app does it (-demoMidway).
+        for way in ["open", "leave"] {
+            for ms in [30, 150, 350] where only?.contains("midway") != false {
+                name = "midway-\(way)-\(ms)"
+                launch(["-demoMidway", "\(Self.steno),\(Self.garden),\(ms),\(way)"])
+                sleep(way == "open" ? 4 : 6)
+                on("garden")
+            }
         }
         with("topic") { push(["chat": Self.topic]).tap(); on("router") }
         with("startTopic") { app.terminate(); push(["chat": Self.topic]).tap(); on("router") }

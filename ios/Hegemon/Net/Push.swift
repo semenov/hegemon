@@ -35,18 +35,24 @@ final class Push: NSObject {
 
     /// A chat is about to open: what's over the list goes, whoever opened it. Pages, panels, a picture, a file, a menu: any of them stayed over the
     /// chat a notification led to, and the tap seemed to do nothing (hgm-zhsffg). Waits until they're gone and no screen is on its way: UIKit
-    /// drops a dismissal in the middle of another change without a word. Two seconds at most.
+    /// drops a dismissal in the middle of another change without a word, and a path set 30 ms after a chat began to close was lost. Two seconds at most.
     func clearPages() async {
         SidePages.shared.closeAll()
         chatsOpened += 1
-        guard let root = MacFiles.root, root.presentedViewController != nil else { return }
-        hideKeyboard()
+        guard let root = MacFiles.root else { return }
+        if root.presentedViewController != nil { hideKeyboard() }
         for _ in 0..<40 {
-            guard let over = root.presentedViewController else { return }
-            if !over.isBeingPresented, !over.isBeingDismissed { root.dismiss(animated: false) }
+            if let over = root.presentedViewController {
+                if !over.isBeingPresented, !over.isBeingDismissed { root.dismiss(animated: false) }
+            } else if !moves(root) { return }
             try? await Task.sleep(for: .milliseconds(50))
         }
         Log.add("push: something stays over the chat")
+    }
+
+    /// A screen is being opened or left in a stack of the window's.
+    private func moves(_ c: UIViewController) -> Bool {
+        (c as? UINavigationController)?.transitionCoordinator != nil || c.children.contains(where: moves)
     }
 
     /// The chat on screen: its notifications don't show while the app is in front.
@@ -154,6 +160,7 @@ extension Push: UNUserNotificationCenterDelegate {
             if let chat, !chat.isEmpty {
                 MainActor.assumeIsolated {
                     Push.shared.from = mac
+                    Log.add("push: tapped, about \(task?.isEmpty == false ? "a task" : entry?.isEmpty == false ? "an entry" : "a chat")")
                     if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) }
                     else if let entry, !entry.isEmpty { Push.shared.openedEntry = (chat, entry) } else { Push.shared.opened = chat }
                 }

@@ -34,7 +34,7 @@ sleep 10; echo ready
 while [ ! -e "$S/stop" ]; do
   for f in "$S"/shots/push-*.json; do
     [ -e "$f" ] || continue
-    xcrun simctl push "$SIM" ai.semenov.hegemon "$f"; rm -f "$f"
+    for i in 1 2 3; do xcrun simctl push "$SIM" ai.semenov.hegemon "$f" && break; sleep 1; done; rm -f "$f" # its first call after a while may fail
   done
   sleep 0.2
 done
