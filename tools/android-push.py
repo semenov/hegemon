@@ -25,7 +25,7 @@ def has(title, words, channel): return [t for t, n in shade().items() if n[0] ==
 def answer(text, b='a', **more): call(b, dict(TOWER_SEND_TEXT='<<<[{"say":%s}]>>>' % json.dumps(text, ensure_ascii=False), **more))
 def state(b, change=None):
     p = f'{S}/{b}/state/devices.json'; d = json.load(open(p))
-    if change: change(d[-1]); json.dump(d, open(p, 'w'))
+    if change: change([x for x in d if x.get('kind') == 'android'][-1]); json.dump(d, open(p, 'w')) # TestSend's phones come after it
     return d
 def device(b='a'): return [d for d in state(b) if d.get('kind') == 'android'][-1] # the ones before are of earlier runs
 def ended(): shell('input keyevent HOME'); fits('the app is ended', lambda: shell(f'am kill {APP}') is not None and not shell(f'pidof {APP}', quiet=True).strip())
