@@ -46,7 +46,10 @@ class SitePipe(private val conn: RelayConnection, private val source: Source, /*
         val out = MutableStateFlow(0)
         /** From the computer; it ends when the server there has said all. */
         val coming = Channel<ByteArray>(Channel.UNLIMITED)
+        /** Nothing more is taken from the page for it. What it said before that is still on its way. */
         @Volatile var over = false
+        /** The connection it went by is gone: what waits has nowhere to go. */
+        @Volatile var dead = false
         /** Its socket goes on with another port: it isn't to be closed with this one. */
         @Volatile var left = false
         var writing: Job? = null
@@ -68,7 +71,7 @@ class SitePipe(private val conn: RelayConnection, private val source: Source, /*
     /** Listens; on which port. */
     suspend fun open(): Int {
         // One after another: a stream's bytes have to stay in their order
-        scope.launch { for ((s, m) in outbox) if (!s.over || "end" in m) try { conn.post(m) } catch (_: RelayError) { lost(s) } }
+        scope.launch { for ((s, m) in outbox) if (!s.dead || "end" in m) try { conn.post(m) } catch (_: RelayError) { lost(s) } }
         scope.launch { for (e in conn.events) when (e) { is RelayConnection.Event.Push -> take(e.message); is RelayConnection.Event.Lost -> streams.values.forEach(::lost); is RelayConnection.Event.On -> {} } }
         val s = withContext(io) { ServerSocket(0, 64, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))) }
         server = s
@@ -144,7 +147,7 @@ class SitePipe(private val conn: RelayConnection, private val source: Source, /*
 
     private fun end(s: Stream) { if (!s.over) { post(s) { put("end", true) }; done(s) } }
     private fun done(s: Stream) { s.over = true; streams -= s.id; s.coming.close(); s.out.update { 0 } }
-    private fun lost(s: Stream) { if (!s.over) { refused(s.port, "lost"); done(s) } }
+    private fun lost(s: Stream) { s.dead = true; if (!s.over) { refused(s.port, "lost"); done(s) } }
     private fun post(s: Stream, what: JsonObjectBuilder.() -> Unit) { outbox.trySend(s to buildJsonObject { put("tun", s.id); what() }) }
 
     // The computer's side

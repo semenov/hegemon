@@ -48,10 +48,12 @@ class WritingTest {
         Disk(folder.root).save(Disk.Computers(listOf(far.paired), far.id))
         app(body)
     }
+    /** So much later by the clock on the wall. */
+    private var later = 0L
     /** The app from its start to its end, which comes without a word. */
     private suspend fun TestScope.app(body: suspend TestScope.(Store) -> Unit) {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
-        world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent, now = { currentTime })
+        world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent, now = { currentTime + later })
         val all = Computers(world) { "Anna's phone" }
         try { all.start(); wait(); body(all.current!!) } finally { scope.cancel(); runCurrent() }
     }
@@ -258,5 +260,16 @@ class WritingTest {
             again.field.state.setTextAndPlaceCursorAtEnd("A pond and a bridge"); again.send(); wait()
             assertNotEquals(first, number()); assertEquals("new", again.made); assertEquals("", again.field.text); assertTrue(files("drafts").isEmpty())
         }
+    }
+
+    /** The chat was asked to start a site, and it isn't known whether it heard: pressed again, also after a new start, it's the same request, for a day. */
+    @Test fun askedTheSameAgain() = test { s ->
+        val at = Route.Site(chat = "a", url = "http://localhost:5173/"); val no: (JsonObject) -> Pair<Int, String>? = { m -> if (m.text("path")!!.endsWith("messages")) 500 to """{"error":"full"}""" else null }
+        fun TestScope.press(s: Store): String { val n = messages.size; val site = Site(s, at); site.askChat(); wait(); assertEquals(n + 1, messages.size); assertEquals(takes == null, site.phase == Site.Phase.Asked); return messages.last().text("client_id")!! }
+        takes = no
+        val first = press(s); assertEquals(first, press(s))
+        app { s2 -> assertEquals(first, press(s2)); s2.answerTask("a", "T1", "Yes"); wait() }
+        later = 86_400_000
+        app { s3 -> val next = press(s3); assertNotEquals(first, next); takes = null; assertEquals(next, press(s3)); assertTrue(files("tried").isEmpty()); assertNotEquals("heard: another request", next, press(s3)) }
     }
 }

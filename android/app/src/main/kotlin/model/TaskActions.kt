@@ -13,6 +13,7 @@ import javax.crypto.Mac
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -265,11 +266,25 @@ class OpenEntry(store: Store, val id: String, field: Field) : Saying(store, fiel
 
 // Answers right from the inbox. The entry leaves the lists at once, and is back if the computer didn't take it.
 
-/** The number of an answer that may have arrived although the connection was lost: sent again the same, it isn't taken twice (SameAgain.swift). */
-class SameAgain {
-    private val tried = HashMap<String, Pair<String, String>>()
-    fun id(place: String, what: String): String = (tried[place]?.takeIf { it.first == what } ?: (what to UUID.randomUUID().toString()).also { tried[place] = it }).second
-    fun arrived(place: String) { tried -= place }
+/**
+ * The number of an answer that may have arrived although the connection was lost, or the app was ended on the way: sent again the same, it isn't taken twice
+ * (SameAgain.swift). After a new start only within a day: later the same words are more likely another answer. What has a field keeps its number with the draft.
+ */
+class SameAgain(private val world: World, private val computer: String) {
+    /** `words`: only their hash. */
+    @Serializable data class Tried(val words: String, val id: String, val at: Long)
+    private val tried by lazy { HashMap(world.disk.tried(computer).filterValues { world.now() - it.at < DAY }) }
+
+    fun id(place: String, what: String): String {
+        val words = Crypto.sha(what.toByteArray()).base64()
+        tried[place]?.let { if (it.words == words) return it.id }
+        return UUID.randomUUID().toString().also { tried[place] = Tried(words, it, world.now()); keep() }
+    }
+    /** It's there: the same words once more are another answer. */
+    fun arrived(place: String) { if (tried.remove(place) != null) keep() }
+    private fun keep() { val now = tried.toMap(); world.scope.launch(world.writing) { world.disk.saveTried(computer, now) } }
+
+    private companion object { const val DAY = 86_400_000L }
 }
 
 private fun Store.closing(e: InboxEntry, path: String, then: () -> Unit = {}, body: JsonObjectBuilder.() -> Unit): Job {

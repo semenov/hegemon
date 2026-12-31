@@ -30,7 +30,7 @@ class Disk(private val dir: File) {
     @Synchronized fun saveList(id: String, m: JsonObject) {
         try { if (computers().all.any { it.id == id }) listFile(id).writeAside(m.toString().toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the list: ${e.brief}") }
     }
-    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); foldersFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
+    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); foldersFile(id).delete(); triedFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
 
     /** The folders open in each project's files, by its name. */
     private fun foldersFile(id: String) = File(dir, "folders/$id.json")
@@ -77,6 +77,14 @@ class Disk(private val dir: File) {
     @Synchronized fun draft(computer: String, box: String): Draft? = try { draftFile(computer, box).takeIf { it.exists() }?.readBytes()?.json()?.read(Draft.serializer()) } catch (_: IOException) { null }
     @Synchronized fun keepDraft(computer: String, box: String, d: Draft) = draftFile(computer, box).let { f ->
         if (d.copy(tried = null) == Draft()) f.delete() else written("a draft") { if (computers().all.any { it.id == computer }) f.writeAside(wire.encodeToString(Draft.serializer(), d).toByteArray()) }
+    }
+
+    /** The numbers of answers that may have arrived (SameAgain), by their place. */
+    private fun triedFile(id: String) = File(dir, "tried/$id.json")
+    private val triedAnswers = MapSerializer(String.serializer(), SameAgain.Tried.serializer())
+    @Synchronized fun tried(id: String): Map<String, SameAgain.Tried> = try { triedFile(id).takeIf { it.exists() }?.readBytes()?.json()?.read(triedAnswers) } catch (_: IOException) { null }.orEmpty()
+    @Synchronized fun saveTried(id: String, all: Map<String, SameAgain.Tried>) {
+        if (all.isEmpty()) triedFile(id).delete() else written("an answer's number") { if (computers().all.any { it.id == id }) triedFile(id).writeAside(wire.encodeToString(triedAnswers, all).toByteArray()) }
     }
 
     // What goes with them: pictures and files, each by its number (Enclosure.kt)

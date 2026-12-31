@@ -15,6 +15,7 @@ What each page shows and why is the iPhone's: `docs/files.md`, `docs/task-store.
 - `net/SitePipe.kt`, `model/Site.kt`, `views/SitePage.kt`. The iPhone gives its web view a proxy of its own (`docs/site.md`); Android's web view knows only a proxy **for the whole app** (`ProxyController`, androidx.webkit). Nothing else of ours goes through a web view, so it's set while a site is open.
 - **The proxy is a socket on 127.0.0.1**, which any app on the phone could reach. So it asks for a password made anew each time, which only our web view is told (`onReceivedHttpAuthRequest`, tried: it is called for a proxy's 407). A question for a password from a site itself isn't answered with it.
 - **`localhost` goes past a proxy by default.** The rule for it is turned round (`setReverseBypassEnabled`, only `localhost` and what's like it goes through the proxy). A page's address outside goes as in any browser.
+- **A stream that has ended** still sends what the page said before (`over`); only a lost connection throws it away (`dead`). `SiteEndTest`.
 - Behind it the way is the iPhone's: a sealed connection of its own to the computer, which opens only this project's ports and pages.
 - **Tried**: another program's port is refused, `.env` gives 403, 9 MB come whole, Vite's WebSocket changes the page on the go.
 - **Without those abilities** (an old Android System WebView) the page says that the web view has to be updated in the shop.

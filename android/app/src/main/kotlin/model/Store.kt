@@ -103,8 +103,8 @@ class Store(val computer: Paired, private val world: World) {
     /** Whether it has answered, or failed to, since the app started. */
     var asked by mutableStateOf(false); private set
 
+    val sameAgain = SameAgain(world, computer.id)
     /** What of the inbox was answered here, before the computer says so. */
-    val sameAgain = SameAgain()
     var closedHere by mutableStateOf(emptySet<String>())
     /** What's in the inbox, and what of it waits for the person. */
     val inbox get() = list?.inbox.orEmpty().filter { it.id !in closedHere }
