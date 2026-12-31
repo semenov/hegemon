@@ -266,6 +266,7 @@ struct UserBubble: View {
                 case "failed":
                     Label(item.error.map(ServerText.show) ?? tr("Not sent", "Не отправлено"), systemImage: "exclamationmark.circle")
                         .font(.ui(12)).foregroundStyle(Theme.red)
+                    if chat.canSendAgain(item) { NotSent(item: item, chat: chat) }
                 default:
                     if let ts = item.ts {
                         Text(TimeStamp.clock(ts)).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
@@ -292,6 +293,46 @@ struct UserBubble: View {
                 SelectableText(text: known, size: 16.5, spacing: 3)
             }
         }
+    }
+}
+
+/// Under a message that didn't go: once more, or away with it. One whose secret or file isn't on the device any more goes back into the box.
+private struct NotSent: View {
+    let item: Item
+    let chat: ChatModel
+    @State private var asking = false
+
+    var body: some View {
+        let mine = chat.unsent(item)
+        VStack(alignment: .trailing, spacing: 4) {
+            if let m = mine, !m.whole {
+                Text(m.lostSecrets ? tr("Secrets aren't kept on this device: attach it again.", "Секреты не хранятся на этом устройстве: приложите его снова.")
+                     : tr("The file wasn't kept: attach it again.", "Файл не сохранился: приложите его снова."))
+                    .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
+            }
+            HStack(spacing: 8) {
+                if mine != nil {
+                    button(tr("Remove", "Убрать"), Theme.muted, "message.remove") { asking = true }
+                }
+                if let m = mine, !m.whole {
+                    button(tr("Back to the field", "Вернуть в поле"), Theme.link, "message.toField") { chat.unsentToBox(item) }
+                } else {
+                    button(tr("Send again", "Отправить ещё раз"), Theme.link, "message.again") { chat.sendAgain(item) }
+                }
+            }
+        }
+        .asks(tr("Remove this message?", "Убрать это сообщение?"), $asking, yes: tr("Remove", "Убрать"),
+              note: tr("It wasn't sent, and it's only on this device.", "Оно не отправлено и есть только на этом устройстве.")) { chat.dropUnsent(item) }
+    }
+
+    private func button(_ title: String, _ color: Color, _ id: String, _ run: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); run() } label: {
+            Text(title).font(.ui(14, .medium)).foregroundStyle(color)
+                .padding(.horizontal, 14).frame(height: 36)
+                .background(Theme.raised, in: .capsule).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 }
 

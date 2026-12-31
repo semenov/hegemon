@@ -90,6 +90,7 @@ final class Computers {
         store(mac).leave()
         stores[id] = nil
         Macs.remove(id)
+        Outbox.shared.forget(computer: id)
         all = Macs.all
         guard current.mac?.id == id else { return }
         if let next = all.first {

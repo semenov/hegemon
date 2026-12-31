@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Text typed in a composer and not sent, per chat (a new chat's per project), so it's there
@@ -9,6 +10,12 @@ import Foundation
         let name = "composerDrafts", d = UserDefaults.standard
         if let all = d.dictionary(forKey: name) as? [String: String], let mac = Macs.current?.id, all.keys.contains(where: { !$0.contains("|") }) {
             d.set(Dictionary(all.map { ($0.key.contains("|") ? $0.key : mac + "|" + $0.key, $0.value) }, uniquingKeysWith: { a, _ in a }), forKey: name)
+        }
+        // What was on its way when the app was closed: whether it got there isn't known, so it's in its box again.
+        if let going = d.dictionary(forKey: goingKey) as? [String: String], !going.isEmpty {
+            let typed = d.dictionary(forKey: name) as? [String: String] ?? [:]
+            d.set(typed.merging(going) { t, was in was + "\n\n" + t }, forKey: name)
+            d.removeObject(forKey: goingKey)
         }
         return name
     }()
@@ -60,11 +67,53 @@ extension Drafts {
 
     /// Sends it by `call`; if that didn't work, it's back in the box, before what was typed meanwhile. The error, if any.
     static func send(_ text: String, _ e: Enclosed, from id: String, by call: () async -> String?) async -> String? {
-        guard let error = await call() else { return nil }
+        going(id, text)
+        let error = await Behind.finish("draft", call)
+        going(id, nil)
+        trouble[id] = error
+        if error == nil { made(id) } else { putBack(text, e, in: id) }
+        return error
+    }
+
+    static func putBack(_ text: String, _ e: Enclosed, in id: String) {
         let typed = self.text(id) ?? ""
         keep([text, typed].filter { !$0.isEmpty }.joined(separator: "\n\n"), for: id)
         keep(e + enclosed(id), for: id)
         NotificationCenter.default.post(name: changed, object: id)
-        return error
+    }
+
+    /// Why the last try from this box didn't work, for a screen opened after it.
+    private(set) static var trouble: [String: String] = [:]
+
+    private static let goingKey = "composerGoing"
+    private static func going(_ id: String, _ text: String?) {
+        _ = key // what the last start left is taken first
+        var all = UserDefaults.standard.dictionary(forKey: goingKey) as? [String: String] ?? [:]
+        all[id] = text?.isEmpty == true ? nil : text
+        UserDefaults.standard.set(all, forKey: goingKey)
+    }
+
+    // MARK: The same thing sent again
+
+    private static let triedKey = "composerTried"
+    private static func tried(_ id: String, _ what: [String]?) {
+        var all = UserDefaults.standard.dictionary(forKey: triedKey) as? [String: [String]] ?? [:]
+        guard all[id] != what else { return }
+        all[id] = what
+        UserDefaults.standard.set(all, forKey: triedKey)
+    }
+
+    /// It's there: the same words again are something new.
+    static func made(_ id: String) { tried(id, nil) }
+
+    /// The `client_id` for a try from this box: the same as the last time while it's the same that's sent, so that a chat whose making
+    /// was heard of only by the computer isn't made twice. `send` forgets it once it's there (`made`).
+    static func clientID(_ text: String, _ e: Enclosed, for id: String) -> String {
+        let what = ([text] + e.images.map(\.id.uuidString) + e.files.map(\.id.uuidString) + e.secrets.map(\.id.uuidString)).joined(separator: "\n")
+        let hash = SHA256.hash(data: Data(what.utf8)).map { String(format: "%02x", $0) }.joined()
+        if let was = (UserDefaults.standard.dictionary(forKey: triedKey) as? [String: [String]])?[id], was.count == 2, was[0] == hash { return was[1] }
+        let new = UUID().uuidString
+        tried(id, [hash, new])
+        return new
     }
 }

@@ -16,6 +16,8 @@ import XCTest
         XCTFail("waited in vain: \(what)", line: line)
     }
 
+    override func setUp() async throws { Outbox.shared.forget(chat: "a") }
+
     // MARK: A chat by itself
 
     /// A chat holds it only weakly.
@@ -134,6 +136,93 @@ import XCTest
             s.pause()
         }
     }
+
+    /// Not sent, and the chat left: it's there in the next one and after a new start, and goes under the same ID, once, to the chat's end.
+    func testNotSentIsKept() async throws {
+        log = [put(1, item("u-1", "user", "Hello"))]
+        let s = await store()
+        let answers = computer.fate
+        var refuses = true, ids: [String] = []
+        computer.fate = { [unowned self] r in
+            guard r.path == "/api/chats/a/messages" else { return answers(r) }
+            ids.append(r.body["client_id"] as! String)
+            if refuses { return .answer(500, ["error": "couldn't reach Claude"]) }
+            XCTAssertEqual((r.body["images"] as? [Any])?.count, 1)
+            let it = put(9, item("u-" + ids.last!, "user", "Paint it", "queued"))
+            log.append(it)
+            computer.push(["t": "evs", "chat": "a", "events": [it]])
+            return .answer(200, ["ok": true])
+        }
+        s.start()
+        var c: ChatModel? = s.chat("a")
+        await until("the chat") { c?.boxes.count == 1 && s.connection == .online }
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { $0.fill(CGRect(x: 0, y: 0, width: 20, height: 20)) }
+        c?.send("Paint it", images: [try XCTUnwrap(Attachment(image: picture))])
+        s.close("a") // Back, while it's on its way
+        c = nil
+        await until("it failed") { Outbox.shared.failed(in: "a") }
+        Outbox.shared.readAgain()
+        let d = s.chat("a")
+        XCTAssertEqual(texts(d), ["Paint it"]) // before the computer says anything
+        await until("the chat again") { d.boxes.count == 2 }
+        let mine = try XCTUnwrap(d.boxes.last?.item)
+        XCTAssertEqual(mine.state, "failed")
+        XCTAssertEqual(mine.images?.count, 1)
+        d.apply(try decoded(EventsPush.self, ["chat": "a", "events": [put(8, item("t-8", "text", "Meanwhile"))]]).events)
+        refuses = false
+        d.sendAgain(mine)
+        await until("it's there") { d.boxes.last?.item.state == "queued" }
+        XCTAssertEqual(texts(d), ["Hello", "Meanwhile", "Paint it"])
+        XCTAssertEqual(Set(ids).count, 1)
+        XCTAssertEqual(ids.count, 2)
+        XCTAssertTrue(Outbox.shared.of("a", on: computer.id).isEmpty)
+        Outbox.shared.readAgain()
+        XCTAssertTrue(Outbox.shared.of("a", on: computer.id).isEmpty)
+        s.pause()
+    }
+
+    /// A secret isn't written: after a new start the message goes back into the box, with what there is of it.
+    func testSecretIsNotWritten() async throws {
+        let c = try chat()
+        c.send("The key", images: [], files: [FileAttachment(name: "a.txt", data: Data("plan".utf8))], secrets: [SecretAttachment(value: "hunter2-hunter2")])
+        await until("it failed") { c.boxes.last?.item.state == "failed" }
+        try? await Task.sleep(for: .milliseconds(200)) // the file is written beside
+        let home = URL.applicationSupportDirectory.appendingPathComponent("ai.semenov.hegemon/outbox")
+        let files = FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)?.compactMap { try? Data(contentsOf: $0 as! URL) } ?? []
+        XCTAssertGreaterThan(files.count, 1)
+        XCTAssertFalse(files.contains { $0.range(of: Data("hunter2".utf8)) != nil })
+        Outbox.shared.readAgain()
+        c.apply(try decoded(SnapPush.self, snap(9, [])))
+        let it = try XCTUnwrap(c.boxes.last?.item), m = try XCTUnwrap(c.unsent(it))
+        XCTAssertTrue(m.lostSecrets && !m.lostFiles)
+        c.sendAgain(it) // not without it
+        XCTAssertEqual(c.boxes.last?.item.state, "failed")
+        c.unsentToBox(it)
+        let box = Drafts.take(Composer.draftKey(nil, "a"))
+        XCTAssertEqual(box.text, "The key")
+        XCTAssertEqual(box.enclosed.files.map(\.data), [Data("plan".utf8)])
+        XCTAssertTrue(c.boxes.isEmpty)
+    }
+
+    /// The first message of a project: back in the box, and under the same ID while it's the same.
+    func testDraftComesBack() async {
+        let box = "m|new:garden", with = Enclosed(files: [FileAttachment(name: "a.txt", data: Data())])
+        _ = Drafts.take(box)
+        let id = Drafts.clientID("Plant", with, for: box)
+        let e = await Drafts.send("Plant", with, from: box) { "no connection" }
+        XCTAssertEqual(e, "no connection")
+        XCTAssertEqual(Drafts.text(box), "Plant")
+        XCTAssertEqual(Drafts.enclosed(box).files, with.files)
+        XCTAssertEqual(Drafts.clientID("Plant", Drafts.enclosed(box), for: box), id)
+        XCTAssertNotEqual(Drafts.clientID("Plant trees", with, for: box), id)
+        let last = Drafts.clientID("Plant", with, for: box)
+        _ = Drafts.take(box)
+        _ = await Drafts.send("Plant", with, from: box) { nil }
+        XCTAssertNil(Drafts.text(box))
+        XCTAssertNotEqual(Drafts.clientID("Plant", with, for: box), last)
+    }
+
+    func testHugeNumber() { XCTAssertNotNil(JSONValue.number(1e300).string); XCTAssertEqual(JSONValue.number(12).string, "12") }
 
     /// What was subscribed to over the last connection, in order.
     private func lastSubscribed() -> [String] { computer.came.filter { $0.method == "SUB" && $0.on == computer.sockets.count }.map(\.path) }

@@ -1205,7 +1205,7 @@ struct ChatRow: View {
                 // Always two lines' room: a step's description often takes two, "Thinking…"
                 // one, and the row changing height as Claude works shook the list.
                 LinkedText(subtitle, size: 14.5 * Self.k, links: false)
-                    .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
+                    .foregroundStyle(chat.waiting == true ? Theme.attention : notSent ? Theme.red : unread ? Theme.text.opacity(0.85) : Theme.muted)
                     .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.leading) // a button's label centers it on the Mac
             }
@@ -1258,8 +1258,11 @@ struct ChatRow: View {
     /// A finished answer nobody has read yet: a steady mint light, the preview brighter.
     private var unread: Bool { chat.unread == true && !busy && chat.waiting != true }
 
+    private var notSent: Bool { Outbox.shared.failed(in: chat.id) }
+
     private var subtitle: String {
         if chat.waiting == true { return tr("Waiting for your answer", "Ждёт вашего ответа") }
+        if notSent { return tr("Your message wasn't sent", "Ваше сообщение не отправлено") }
         if busy, let a = chat.words { return a }
         if busy { return chat.status == "thinking" ? tr("Thinking…", "Думает…") : tr("Working…", "Работает…") }
         var p = (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
@@ -1398,6 +1401,7 @@ struct DraftChatView: View {
     private var agent: String { Engine(model).agent }
     @State private var sending = false
     @State private var error: String?
+    @State private var here = Here()
     @State private var about = false
     @State private var signing: Engine?
     @State private var picking = false
@@ -1459,7 +1463,7 @@ struct DraftChatView: View {
                 .disabled(sending || store.cannotWork(Engine(model)))
                 .accessibilityIdentifier("draft.repos")
             } else if info != nil {
-                AroundCard(project: name, say: { start($0, [], [], []) }, brief: true).padding(.top, 14).disabled(sending)
+                AroundCard(project: name, say: { start($0) }, brief: true).padding(.top, 14).disabled(sending)
             }
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
@@ -1478,8 +1482,8 @@ struct DraftChatView: View {
                                                                           title: tr("Or begin with", "Или начать на")) { picked = ModelPick($0.model) },
                                 connecting: $signing, picking: $picking, agents: $agents)
                 } else {
-                    Composer(project: isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
-                        start(text, images, files, secrets)
+                    Composer(project: box, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+                        start(text, Enclosed(images: images, files: files, secrets: secrets), typed: true)
                     }, example: example, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
                 }
             }
@@ -1491,6 +1495,11 @@ struct DraftChatView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
+        .onAppear {
+            here.on = true
+            if error == nil, !sending, Drafts.text(key) != nil || !Drafts.enclosed(key).isEmpty { error = Drafts.trouble[key] } // it was left before it failed
+        }
+        .onDisappear { here.on = false }
         .asksRepos(name)
         .toolbar {
             // A project that's there already: all about it (pin, rename, archive, delete).
@@ -1506,7 +1515,7 @@ struct DraftChatView: View {
         .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
         .panel(isPresented: $repos) {
             AroundSheet(sending: sending, error: error) { text, links in
-                start(text, [], [], [], repos: links)
+                start(text, repos: links)
             }
         }
         .panel(isPresented: $about) {
@@ -1545,47 +1554,67 @@ struct DraftChatView: View {
         }
     }
 
-    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment], _ secrets: [SecretAttachment], repos: [String] = []) {
+    /// What the box is for, and where its text is kept.
+    private var box: String { isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name }
+    private var key: String { Composer.draftKey(store.mac?.id, "new:" + box) }
+    private var route: Route { isTopic ? .topic(aside) : .draft(project) }
+
+    /// `typed`: from the box, where it's back if it couldn't be sent.
+    private func start(_ text: String, _ with: Enclosed = Enclosed(), repos: [String] = [], typed: Bool = false) {
         sending = true
         error = nil
+        let key = typed ? key : key + "|made" // the app's own words, for repositories
+        let clientID = Drafts.clientID(text, with, for: key)
         Task {
-            do {
-                var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isFresh /* its name in the API since it was a sketch */, "text": text, "client_id": UUID().uuidString,
-                                           "images": images.map(\.json), "secrets": secrets.map(\.value)]
-                var refs: [[String: Any]] = []
-                for f in files { refs.append(try await store.upload(f)) }
-                body["files"] = refs
-                if !repos.isEmpty { body["repos"] = repos }
-                // "default" is over the settings' model; a server without settings doesn't know the word.
-                if let picked, !picked.model.isEmpty || store.settings != nil {
-                    body["model"] = picked.model.isEmpty ? "default" : picked.model
-                    body["effort"] = picked.effort
-                }
-                let wait: TimeInterval = files.isEmpty ? 40 : 300
-                let s: ChatSummary
-                if isTopic {
-                    for k in ["project", "create", "idea"] { body[k] = nil }
-                    body["about"] = aside?.body
-                    s = try await store.createTopic(body, timeout: wait)
-                } else {
-                    s = try Coding.decoder.decode(ChatSummary.self, from: try await store.call("POST", "/api/chats", body: body, timeout: wait))
-                }
-                Haptics.send()
-                self.repos = false
-                Composer.begun = s.id
-                var p = path
-                p.removeLast()
-                p.append(.chat(s.id))
-                var t = Transaction()
-                t.disablesAnimations = true
-                withTransaction(t) { path = p }
-            } catch {
-                self.error = error.localizedDescription
-                sending = false
+            var made: ChatSummary?
+            let call = { () async -> String? in
+                do { made = try await make(text, with, repos, clientID); return nil } catch { return error.localizedDescription }
             }
+            let failed = typed ? await Drafts.send(text, with, from: key, by: call) : await Behind.finish("draft", call)
+            guard let made else {
+                error = failed
+                sending = false
+                return
+            }
+            Drafts.made(key)
+            Haptics.send()
+            self.repos = false
+            // Left meanwhile, by Back or for another chat: what's on the screen stays (hgm-mqugmu; it crashed there).
+            guard here.on, path.last == route else { return }
+            Composer.begun = made.id
+            var p = path
+            p.removeLast()
+            p.append(.chat(made.id))
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { path = p }
         }
     }
+
+    private func make(_ text: String, _ with: Enclosed, _ repos: [String], _ clientID: String) async throws -> ChatSummary {
+        var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isFresh /* its name in the API since it was a sketch */, "text": text, "client_id": clientID,
+                                   "images": with.images.map(\.json), "secrets": with.secrets.map(\.value)]
+        var refs: [[String: Any]] = []
+        for f in with.files { refs.append(try await store.upload(f)) }
+        body["files"] = refs
+        if !repos.isEmpty { body["repos"] = repos }
+        // "default" is over the settings' model; a server without settings doesn't know the word.
+        if let picked, !picked.model.isEmpty || store.settings != nil {
+            body["model"] = picked.model.isEmpty ? "default" : picked.model
+            body["effort"] = picked.effort
+        }
+        let wait: TimeInterval = refs.isEmpty ? 40 : 300
+        if isTopic {
+            for k in ["project", "create", "idea"] { body[k] = nil }
+            body["about"] = aside?.body
+            return try await store.createTopic(body, timeout: wait)
+        }
+        return try Coding.decoder.decode(ChatSummary.self, from: try await store.call("POST", "/api/chats", body: body, timeout: wait))
+    }
 }
+
+/// Whether a screen is there: asked long after it may have gone, when its own state isn't to be relied on.
+private final class Here { var on = false }
 
 /// The Mac and the iPad: the chat list as a sidebar, the open chat (or a new one's draft) beside it.
 struct WideSplit: View {

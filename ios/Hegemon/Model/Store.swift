@@ -431,7 +431,7 @@ final class AppStore {
     /// The model for a chat, subscribed while someone holds it.
     func chat(_ id: String, borrowed: Bool = false) -> ChatModel {
         if let m = open[id]?.model {
-            if m.borrowed, !borrowed { m.borrowed = false; markRead(id) }
+            if m.borrowed, !borrowed { m.borrowed = false; m.showUnsent(); markRead(id) }
             return m
         }
         let m = ChatModel(id: id, store: self)
@@ -440,10 +440,14 @@ final class AppStore {
             m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, engineName: s.engineName, effort: s.effort, modelId: s.modelId, auto: s.auto, topicOf: s.topicOf)
         }
         open[id] = WeakChat(model: m)
+        if !borrowed { m.showUnsent() }
         askWhole(id)
         markRead(id)
         return m
     }
+
+    /// The model of a chat that's open.
+    func model(_ id: String) -> ChatModel? { open[id]?.model }
 
     /// The chat whole, and then what changes in it. While there's no connection it waits for `subscribeAll`.
     func askWhole(_ id: String) {
@@ -575,6 +579,7 @@ final class AppStore {
     func delete(_ id: String) async -> String? {
         do {
             _ = try await call("DELETE", "/api/chats/\(id)?trash=1", timeout: 60)
+            Outbox.shared.forget(chat: id)
             chats.removeAll { $0.id == id }
             topics?.removeAll { $0.id == id }
             foundTopics[id] = nil
@@ -1004,6 +1009,12 @@ struct Attachment: Identifiable, Equatable {
         ["data": data.base64EncodedString(), "media_type": "image/jpeg", "thumb": thumb.base64EncodedString()]
     }
 
+    /// Kept from before (Outbox).
+    init?(data: Data, thumb: Data) {
+        guard let small = UIImage(data: data)?.scaled(maxSide: 480) else { return nil }
+        (self.data, self.thumb, preview) = (data, thumb, small)
+    }
+
     init?(image: UIImage) {
         guard let full = image.scaled(maxSide: 1568).jpegData(compressionQuality: 0.82),
               let small = image.scaled(maxSide: 240).jpegData(compressionQuality: 0.7) else { return nil }
@@ -1165,8 +1176,6 @@ final class ChatModel: Identifiable {
     var partError: String?
 
     @ObservationIgnored var index: [String: Int] = [:]
-    /// Messages from here ("local-…") the computer hasn't said it has: on their way, or not sent. The chat whole, coming meanwhile, doesn't have them.
-    @ObservationIgnored private var unsent: Set<String> = []
     @ObservationIgnored private(set) weak var store: AppStore?
     @ObservationIgnored private var ticker: FrameTicker?
 
@@ -1393,7 +1402,9 @@ final class ChatModel: Identifiable {
     func apply(_ s: SnapPush) { holding(true) { take(s) } }
 
     private func take(_ s: SnapPush) {
-        let there = Set(s.items.map(\.id)), mine = boxes.filter { unsent.contains($0.id) && !there.contains("u-" + $0.id.dropFirst(6)) }
+        // Messages from here ("local-…") it doesn't have: on their way, or not sent.
+        let there = Set(s.items.map(\.id)), all = waitingHere(), mine = all.filter { !there.contains("u-" + $0.id.dropFirst(6)) }
+        for b in all where !mine.contains(where: { $0 === b }) { Outbox.shared.got(String(b.id.dropFirst(6))) }
         boxes = s.items.map { ItemBox($0, revealed: true) } + mine
         reindex()
         // What it says of a request it has answered counts; an answer on its way or not sent stays.
@@ -1523,6 +1534,7 @@ final class ChatModel: Identifiable {
             let streams = (it.kind == "text" || it.kind == "thinking") && it.state == "streaming"
             let b = ItemBox(it, revealed: !streams)
             index[it.id] = boxes.count
+            if it.kind == "user", it.id.hasPrefix("u-") { Outbox.shared.got(String(it.id.dropFirst(2))) }
             if it.kind == "user", let i = localCopy(of: it) {
                 // Our optimistic copy: replace it in place.
                 boxes[i] = b
@@ -1536,11 +1548,42 @@ final class ChatModel: Identifiable {
         }
     }
 
+    /// What the outbox has for this chat, in the boxes there are.
+    private func waitingHere() -> [ItemBox] {
+        guard task == nil else { return [] }
+        return Outbox.shared.of(id, on: store?.mac?.id).map { m in index["local-" + m.id].map { boxes[$0] } ?? ItemBox(m.item, revealed: true) }
+    }
+
+    /// A chat just opened has them before the computer says anything: there may be no connection.
+    func showUnsent() {
+        boxes += waitingHere().filter { index[$0.id] == nil }
+        reindex()
+    }
+
+    func notSent(_ m: Outbox.Message) {
+        guard index["u-" + m.id] == nil else { return }
+        if let i = index["local-" + m.id] { boxes[i].item = m.item } else { showUnsent() }
+        if m.tapped, let q = m.question { answeredHere.remove(q) }
+    }
+
+    func toEnd(_ i: Int, _ it: Item) {
+        boxes.remove(at: i)
+        boxes.append(ItemBox(it, revealed: true))
+        reindex()
+        tick += 1
+    }
+
+    func remove(_ id: String) {
+        guard let i = index[id] else { return }
+        boxes.remove(at: i)
+        reindex()
+    }
+
     /// The "Sending…" copy of a message the Mac now confirms: the same client id ("local-<id>",
     /// "u-<id>"), or failing that the same text (a picture alone has none, so not by text only).
     private func localCopy(of it: Item) -> Int? {
         if it.id.hasPrefix("u-"), let i = index["local-" + it.id.dropFirst(2)] { return i }
-        return boxes.lastIndex { $0.id.hasPrefix("local-") && ($0.item.text ?? "") == (it.text ?? "") && !($0.item.text ?? "").isEmpty }
+        return boxes.lastIndex { $0.id.hasPrefix("local-") && $0.item.state == "sending" && ($0.item.text ?? "") == (it.text ?? "") && !($0.item.text ?? "").isEmpty }
     }
 
     private func reindex() {
@@ -1589,43 +1632,19 @@ final class ChatModel: Identifiable {
             Task { partError = await parent?.answerTodo(task, text, Enclosed(images: images, files: files, secrets: secrets)) }
             return
         }
-        let clientID = UUID().uuidString
         // Words of yours right under a question may answer it: whether they do, the agent sees (backend/open_question.go).
         let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? openQuestions.first(where: isInSight)
-        let re = answers.flatMap { isInSight($0) ? nil : $0.text }
         if let answers { answeredHere.insert(answers.id) }
         hold = nil
         withAnimation(.smooth(duration: 0.3)) { pad = ChatPad() }
-        let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
-                         images: images.map { $0.thumb.base64EncodedString() },
-                         files: files.isEmpty ? nil : files.map(\.ref),
-                         secrets: secrets.isEmpty ? nil : secrets.map(\.id.uuidString))
-        var shown = local
-        shown.re = re
-        boxes.append(ItemBox(shown, revealed: true))
-        unsent.insert(local.id)
+        let m = Outbox.Message(id: UUID().uuidString, computer: store?.mac?.id ?? "", chat: id, text: text, with: Enclosed(images: images, files: files, secrets: secrets),
+                               question: question?.id, tapped: answers != nil, re: answers.flatMap { isInSight($0) ? nil : $0.text },
+                               files: files.map(\.ref), secrets: secrets.count)
+        boxes.append(ItemBox(m.item, revealed: true))
         reindex()
         tick += 1
         Haptics.send()
-        Task {
-            do {
-                guard let store else { return }
-                var refs: [[String: Any]] = []
-                for f in files { refs.append(try await store.upload(f)) }
-                // With files the Mac fetches them before it answers.
-                var body: [String: Any] = ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs,
-                                           "secrets": secrets.map(\.value)]
-                if let question { body[answers == nil ? "shown" : "answers"] = question.id }
-                try await store.call("POST", "/api/chats/\(id)/messages", body: body, timeout: files.isEmpty ? 40 : 300)
-                unsent.remove(local.id)
-            } catch {
-                if let answers { answeredHere.remove(answers.id) }
-                if let i = index["local-" + clientID] {
-                    boxes[i].item.state = "failed"
-                    boxes[i].item.error = error.localizedDescription
-                }
-            }
-        }
+        Outbox.shared.send(m, by: store, from: self)
     }
 
     #if DEBUG

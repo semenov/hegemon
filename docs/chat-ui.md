@@ -71,6 +71,16 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   when the chat opens, cleared on send. Pictures, files and secrets stay too since Dec 25 (`Enclosed`), but only in memory, till
   the app is closed: a secret isn't written on the phone. `Drafts.take` empties a box from outside, `Drafts.send` puts it all back if sending failed. `DraftKeeps` checks it
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+- **Not sent** (hgm-v4d2nd, Dec 31: a message that couldn't go went off with the screen, the draft long cleared). What you've written is never lost without your word:
+  - A message to an open chat is in `Outbox` (`Model/Outbox.swift`) from the tap on Send until the computer has it: by its event, the whole chat, or the answer to the request. In memory and on the disk, `outbox/<client_id>/` in Application Support
+    (`message.json`, the pictures, the files; not in the backup), so it outlives the screen, the `ChatModel` and the app. The chat shows it, its line in the list says "Your message wasn't sent".
+  - Under one that failed: **Send again**, always the same `client_id`, and it goes to the chat's end; Remove, which asks. Nothing is sent again by itself: hours later the words may be out of date.
+  - One that was on its way when the app was closed comes back as not sent: the chat takes it away if it did get there. If the chat has been compacted since, Send again does (the computer says it has it, and the chat is asked for whole).
+  - **A secret's value isn't written on the phone.** After a new start such a message says so and has "Back to the field" in place of Send again; so has one whose file wasn't written in time.
+  - The computer has it, but its agent didn't get it (`u-…`, `failed`): Send again too, only the words go, the rest is there (`backend/send_again.go`). No Remove: it's in the chat's history.
+  - The first message of a project, a topic or the general chat goes back into its box with what was attached, as with a task's and a comment's (`Drafts.send`). The text of one under way is kept beside (`composerGoing`) and is in the box again if the app is closed meanwhile; pictures and files then aren't.
+    Its `client_id` stays while the same is sent (`Drafts.clientID`): else a lost answer made a second chat. Left by Back while it's sent: the screen you're on stays (`DraftChatView.start`; it crashed).
+  - Around each of these iOS is asked for time in the background (`Behind.finish`), some 30 s: Send and lock at once. `LostTests`, UI test `NotSent`.
 - **One box everywhere a message is written** (the user, Dec 25: "why does a task have a different input from the chat's?"): the chat, a new
   project, a task's page, a task's session all use `Composer` whole. There was an `attachable` switch that hid the plus for tasks; don't bring one back.
   Not it, on purpose: a question card's "Something else…" (`AskCard`; the agents' question tools take only a text back, the chat's own box is right below), and the

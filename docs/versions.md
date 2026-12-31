@@ -76,7 +76,7 @@ When the connection breaks before the answer, the app sends the request again ov
 Since API 3 `backend/repeat.go` does it once and gives the first one's answer to both, for 10 minutes, in memory.
 
 - A server started anew remembers nothing: the welcome has `run`, new with each start, and the app repeats only to the same one. No `run` (0.1.0): not repeated, the error is shown.
-- Always repeated, to any server (`RelayConnection.harmless`): what only asks, `/read`, the address for pushes, and what carries a `client_id`, which the server looks for among the saved chats and tasks.
+- Always repeated, to any server (`RelayConnection.harmless`): what only asks, `/read`, the address for pushes, and what carries a `client_id`, which the server looks for among the saved chats and tasks. Found, but `failed` (its agent never got it): sent for real since Dec 31, `backend/send_again.go`; till then the app heard "ok" and nobody saw the message.
 - Apps from before repeat by `api >= 2`, so with a new server they're safe too, but for a restart in that very second.
 
 ## Trying it

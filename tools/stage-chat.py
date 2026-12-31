@@ -24,5 +24,5 @@ add(40,"text",text="Готово, вот код:\n\n```\nabc\n```\n\n[чат](x)
 add(40,"notice",text="Background command “Собрать проект” failed (exit code 2)"); add(39,"notice",text="Switched to the default model")
 add(38,"notice",text="Claude stopped unexpectedly: signal: killed",state="error"); add(37,"notice",text="Moved to meds",chat="bbbbbbbb-1111-4222-8333-444444444444")
 add(36,"ask",tool="Bash",input={"command":"rm -rf build"},state="denied",request_id="r1"); add(35,"turn",duration_ms=734000,cost_usd=1.23)
-add(3,"user",text="А ещё добавь поиск",state="queued")
+add(3,"user",text="А ещё добавь поиск",state="queued"); items[-1]["id"]="u-queued"
 json.dump(dict(meta=dict(id=ID,project="showcase",title="showcase",created=iso(5000),updated=iso(3),started=True,prompt_rev=5,context_tokens=187000,context_window=1000000,model_id="claude-opus-5-6"),items=items),open(f"{S}/state/chats/{ID}.json","w"),ensure_ascii=False)

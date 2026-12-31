@@ -168,6 +168,7 @@ More may come: go by the status then. A server from before Dec 31 gives none; th
 It keeps them in memory: repeat only if the new welcome's `run` is the same as before, else show that it isn't known. Always safe to repeat: GET, SUB, UNSUB, `/read`, `/api/push`, `/api/device`, and whatever has a `client_id`, which is kept with the chat on disk.
 
 `client_id` is a UUID the app gives to a message, an answer or a task. The message's item is then `u-<client_id>`: that's how an app that shows the message at once finds its own among what comes.
+A message under the ID of one that's there and `failed` is sent anew, in its place and at the chat's end (`del`, then `put`). `text` and `client_id` are enough then: pictures, files and secrets are taken from the failed one; 409, if they aren't there any more or it's too old. Under the ID of any other: 200, nothing is done.
 
 ## The computer, devices, account
 
@@ -558,7 +559,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 
 Not on the wire, and to be made again in each app:
 
-- **A message is shown at once**, as sending, under the ID it will have; a failure stays with "Send again" and the same `client_id`. So with tasks, answers and the inbox: what the person did is seen before the computer says so, and goes back if it refuses.
+- **A message is shown at once**, as sending, under the ID it will have; a failure stays, also after the screen is left and after a new start, with "Send again" and the same `client_id` (secrets are never written on the device: such a one has to be made anew). So with tasks, answers and the inbox: what the person did is seen before the computer says so, and goes back if it refuses.
 - The text appears evenly, not in the jerks it comes in; the feed follows it unless the person reads above (`docs/chat-ui.md`).
 - `POST …/read` when a chat is on the screen and in front.
 - Thinking in a row is one line; without words it's shown only from 10 s. A turn's steps, a task's question and the news fold (Whose words).
