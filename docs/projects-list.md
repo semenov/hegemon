@@ -326,7 +326,7 @@
     - The user sees it on the card ("The manager put it first: …") and in the task's history (`evMoved`), not in the feed and with no notification. A drag of theirs takes the line off. `hegemon task list` tells the agent what the user has put somewhere, and what it moved itself.
     - Tests: `TestMove…`, `TestAddInPlace`, `TestDragged`, `TestOrderTold`; live `TOWER_PARITY_ONLY=tasks`; `MovedTasks` after `tools/stage-order.py`.
   - Cost: `docs/engines.md`, "What waking the chat costs".
-  - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
+  - Tests: `TestNews…` (one that expects several news in one message calls `slowly` and `toldOf`: with the 60 ms the news settle in there, a slow machine starts the next task too late), `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
 
 - **Programs and scripts write to a project's chat: `hegemon send`** (`backend/send.go`; hgm-gdxnt5, the user, Dec 25: "is there a way for some program or script to hand over a task, so that one of the chats deals with it"):
 

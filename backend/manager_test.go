@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -63,6 +64,43 @@ func (r *newsRig) told() Item {
 		return true
 	})
 	return it
+}
+
+// slowly: the news settle only when toldOf says so, however slow the machine is.
+func (r *newsRig) slowly() {
+	serving.Lock() // newNewsRig puts it back
+	newsSettle = time.Minute
+	serving.Unlock()
+}
+
+// toldOf, after slowly: these news have gathered, in this order ("done A"), nobody is told before they settle, and
+// then of all of them in one message.
+func (r *newsRig) toldOf(want ...string) Item {
+	r.t.Helper()
+	var got []string
+	waitFor(r.t, fmt.Sprint("the news ", want), func() bool {
+		r.c.tellNews()
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		if len(r.c.meta.Telling) > 0 {
+			r.t.Fatalf("told before they settled, having waited for %q: %+v", want, r.c.meta.Telling)
+		}
+		got = nil
+		for _, n := range r.c.meta.News {
+			got = append(got, n.What+" "+n.ID)
+		}
+		return len(got) >= len(want)
+	})
+	if !slices.Equal(got, want) {
+		r.t.Fatalf("%q, not %q", got, want)
+	}
+	r.c.mu.Lock()
+	r.c.meta.News = slices.Clone(r.c.meta.News)
+	for i := range r.c.meta.News {
+		r.c.meta.News[i].At -= newsSettle.Milliseconds()
+	}
+	r.c.mu.Unlock()
+	return r.told()
 }
 
 // says: the agent's whole answer in the chat, streamed.
@@ -152,11 +190,14 @@ func TestNewsSilent(t *testing.T) {
 
 func TestNewsAnswer(t *testing.T) {
 	r := newNewsRig(t)
+	r.slowly()
 	r.add("A", "B")
-	r.told()
+	r.doing("A") // it's told of before its Claude is there
+	r.toldOf("started A")
 	r.says("SILENT")
 	r.report("done", "A is built")
-	it := r.told() // with B's start
+	r.doing("B")
+	it := r.toldOf("done A", "started B")
 	if !it.Veiled || it.From != "Tasks" || !strings.Contains(it.Text, "do A") || !strings.Contains(it.Text, "do B") {
 		t.Fatalf("%+v", it)
 	}
@@ -166,7 +207,7 @@ func TestNewsAnswer(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	r.report("done", "B is built")
-	r.told()
+	r.toldOf("done B")
 	markRead(r.c.meta.ID)
 	time.Sleep(2 * time.Millisecond)
 	from, before := r.seq(), r.pushed()
@@ -184,7 +225,7 @@ func TestNewsAnswer(t *testing.T) {
 
 	// Something to say, but nothing to ask: no second notification of the same.
 	r.add("C")
-	r.told()
+	r.toldOf("started C")
 	before = r.pushed()
 	r.says("I put the release after it, as agreed.")
 	if r.pushed() != before || lastOf(r.c, "text").Text != "I put the release after it, as agreed." {
