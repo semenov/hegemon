@@ -657,7 +657,7 @@ func cmdWeb(args []string) error {
 	}
 	link := a.Out + "/#" + word
 	if !show && openLink(link) {
-		fmt.Println("Lunokod opens in the browser. If it doesn't, or for another browser on this " + computer + ": hegemon web --link")
+		fmt.Println("Lunokod opens in the browser. If it doesn't, or for another browser on this " + computer + ": ~/.local/bin/hegemon web --link")
 		return nil
 	}
 	fmt.Println("\n  Open this in a browser on this " + computer + ":\n\n  " + link + "\n\n  It works once, for 10 minutes. Afterwards the address is " + a.Out)
@@ -682,7 +682,7 @@ func webLocal() (a localReply) {
 // webAllowed: a link into the real server is for the user to get, not for an agent.
 func webAllowed(state string) error {
 	if pairAllowed(state) != nil {
-		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `hegemon web` in a terminal of their own")
+		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `~/.local/bin/hegemon web` in a terminal of their own")
 	}
 	return nil
 }

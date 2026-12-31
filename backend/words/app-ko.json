@@ -1355,7 +1355,7 @@
 "The chats are still on the computer. To see them here again, connect with a new code.": "채팅은 컴퓨터에 그대로 있어요. 여기서 다시 보려면 새 코드로 연결해 주세요.",
 "The chats are where they were, and the devices are still connected. Other computers with this email will notice within an hour; one that's off, once it's on.": "채팅은 그대로 있고 기기도 계속 연결되어 있어요. 이 이메일을 쓰는 다른 컴퓨터에는 1시간 안에 반영되고, 꺼져 있는 컴퓨터에는 켜진 뒤에 반영돼요.",
 "The chats go through {app}'s server encrypted: it can't read them. But the page itself comes from there too: whoever managed to replace it could see the chats of those who open it. The apps don't have this risk.": "채팅은 암호화되어 {app} 서버를 지나가므로 서버는 읽을 수 없어요. 하지만 페이지 자체도 그곳에서 와요. 누군가 페이지를 바꿔치기한다면 페이지를 여는 사람의 채팅을 볼 수 있어요. 앱에는 이런 위험이 없어요.",
-"The chats stay on the computer. To open them here again, run “hegemon web” in its Terminal.": "채팅은 컴퓨터에 그대로 남습니다. 여기서 다시 열려면 컴퓨터의 터미널에서 ‘hegemon web’을 실행하세요.",
+"The chats stay on the computer. To open them here again, run “~/.local/bin/hegemon web” in its Terminal.": "채팅은 컴퓨터에 그대로 남습니다. 여기서 다시 열려면 컴퓨터의 터미널에서 ‘~/.local/bin/hegemon web’을 실행하세요.",
 "The chats stay on the computer. To see them here again, connect with a new code.": "채팅은 컴퓨터에 남아요. 여기서 다시 보려면 새 코드로 연결하세요.",
 "The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.": "채팅은 컴퓨터에 그대로 남아요. 여기서 다시 보려면 다른 기기나 컴퓨터의 ‘~/.local/bin/hegemon pair’에서 새 코드를 받아 연결하세요.",
 "The chats stay, and the devices stay connected.": "채팅은 그대로 남고 기기 연결도 유지돼요.",

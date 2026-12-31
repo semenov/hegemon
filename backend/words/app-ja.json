@@ -1355,7 +1355,7 @@
 "The chats are still on the computer. To see them here again, connect with a new code.": "チャットはコンピュータに残っています。ここでまた見るには、新しいコードで接続してください。",
 "The chats are where they were, and the devices are still connected. Other computers with this email will notice within an hour; one that's off, once it's on.": "チャットはそのまま残り、デバイスも接続されています。このアドレスを使うほかのコンピュータには1時間以内に反映されます。電源が切れているものは、起動後に反映されます。",
 "The chats go through {app}'s server encrypted: it can't read them. But the page itself comes from there too: whoever managed to replace it could see the chats of those who open it. The apps don't have this risk.": "チャットは暗号化されて{app}のサーバを通るため、サーバには読めません。ただし、このページ自体も同じ所から届きます。ページをすり替えられる人がいれば、開いた人のチャットを見ることができます。アプリにはこの危険はありません。",
-"The chats stay on the computer. To open them here again, run “hegemon web” in its Terminal.": "チャットはコンピュータに残ります。ここでもう一度開くには、コンピュータのターミナルで「hegemon web」を実行してください。",
+"The chats stay on the computer. To open them here again, run “~/.local/bin/hegemon web” in its Terminal.": "チャットはコンピュータに残ります。ここでもう一度開くには、コンピュータのターミナルで「~/.local/bin/hegemon web」を実行してください。",
 "The chats stay on the computer. To see them here again, connect with a new code.": "チャットはコンピュータに残ります。ここで再び見るには、新しいコードで接続してください。",
 "The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.": "チャットはコンピュータに残ります。ここでまた見るには、別のデバイス、またはコンピュータの「~/.local/bin/hegemon pair」で新しいコードを表示して接続してください。",
 "The chats stay, and the devices stay connected.": "チャットは残り、デバイスも接続されたままです。",

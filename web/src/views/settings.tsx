@@ -48,7 +48,7 @@ export function SettingsPage() {
       <Opens name={tr("Devices", "Устройства")} value="" to={hrefOf({ at: "devices" })} />
     </Section>
     <div className="leave"><Press danger onClick={() => app.remote ? go({ at: "computer" }) : leave(true)}>{tr("Disconnect this browser", "Отключить этот браузер")}</Press></div>
-    {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “hegemon web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «hegemon web» в его Терминале.")}
+    {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “~/.local/bin/hegemon web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «~/.local/bin/hegemon web» в его Терминале.")}
       yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onYes={() => { leave(false); app.leave() }} onNo={() => leave(false)} />}
   </>
 }
