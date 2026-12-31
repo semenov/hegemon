@@ -50,6 +50,8 @@ def fresh(extra=''):
     shell(f"am start -W -a android.intent.action.VIEW -d '{link()}'"); tap('Connect')
 
 def main():
+    for f in ('relayd', 'hegemon'):
+        if not os.path.exists(f'{S}/{f}'): sys.exit(f'no {f} in {S}: nothing is touched there')
     shutil.rmtree(S + '/state', ignore_errors=True)
     for d in ('state', 'data', 'bin', 'projects/shop'): os.makedirs(f'{S}/{d}', exist_ok=True)
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
@@ -78,7 +80,8 @@ def main():
     assert not re.search(r'FATAL', adb('logcat', '-d', '-s', 'AndroidRuntime:E')), 'it crashed'
     print('all is well')
 
-try: main()
-finally:
-    for b in list(running): off(b)
-    shell('svc wifi enable', quiet=True)
+if __name__ == '__main__':
+    try: main()
+    finally:
+        for b in list(running): off(b)
+        shell('svc wifi enable', quiet=True)
