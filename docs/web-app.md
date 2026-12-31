@@ -101,7 +101,8 @@ hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rule
 - The page from other devices may meet a server without `/notes`: it's refused, and the switch says to update Lunokod there.
 - **With the page closed** nothing comes. It would take a service worker with Web Push: a subscription at the browser maker's service (Google, Mozilla, Apple; free), the server sending there itself with a VAPID key and its text sealed (RFC 8291), or the relay for it. The browser has to be running, Safari on a Mac aside; on an iPhone the page
   has to be on the Home Screen and on https. The worker would open the page from the click, and could have the buttons. Not made: there are the apps.
-- Tried in Chromium on a scratch server with a stand-in for `Notification` that writes down what's shown (the system's own can't be seen or clicked by a script; that Chrome takes ours was tried apart), `document.hasFocus` replaced, for Playwright's pages always have the focus. Not in Safari or Firefox.
+- Tried in Chromium on a scratch server with a stand-in for `Notification` that writes down what's shown (the system's own can't be seen or clicked by a script; that Chrome takes ours was tried apart), `document.hasFocus` replaced, for Playwright's pages always have the focus.
+  Firefox takes ours too; in WebKit the stand-in only, Playwright refuses it the permission.
 
 ## Trying it
 
@@ -112,12 +113,15 @@ hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rule
 - With a scratch server: `TOWER_STATE` **and** `TOWER_CONFIG` (a `projects_dir` of its own and a `relay` that leads nowhere, `ws://127.0.0.1:9`). Without the second it takes the real `~/Dev` and the real relay.
   Its port is any free one, kept in `<state>/web-port`. `hegemon web --link` with the same two gives the link; in an agent's session also `HEGEMON_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.
 - Seen in Chromium only, Dec 31: 1440, 1000 and 390 wide; an answer as it's written, ready answers, a permission, a question with options, tasks and comments, a new project, a break (what was sent meanwhile went by
-  itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read. Not in Safari or Firefox.
+  itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read.
 - Undoing, tried on a scratch project with real git, from both pages: a double click, others' later work and uncommitted files kept, brought back byte for byte, a file changed while the window was open, a merge going on.
   Its refusals "shared", "mixed" and "gone" were seen in tests only.
   Settings, devices and usage the same way, with `tools/stage-usage.py` and `TOWER_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
 - Files, Dec 31, on a scratch server: Chromium all of it, 1440, 1000 and 390 wide; WebKit (Safari's engine, not Safari) sending and the viewer. Drops and pastes were events made by a script, not a hand.
-- Search and the rest, Dec 31: Chromium, the same three widths, a scratch server with `tools/stage-search.py` and `claude-mock.py`. Not in Safari or Firefox, nor a selection made by a finger.
+- Search and the rest, Dec 31: Chromium, the same three widths, a scratch server with `tools/stage-search.py` and `claude-mock.py`.
+- **Other browsers** (hgm-t4yc6f, Dec 31): all of the above, writing about lines and undoing too, in Playwright's WebKit and Firefox, on a scratch server; 14 screens at the three widths. Not Safari for Mac itself, nor a click on the system's own notification.
+  Safari in the iPhone's simulator, driven by touch from an XCUITest: a selection, "Reply", an answer. There the box was left under the keyboard (`preventScroll`), and iOS's menu covered "Reply": on touch screens it stands at the feed's foot.
+- Firefox of Playwright in an agent's session needs `CFFIXED_USER_HOME` (a folder of one's own), else "Could not find profile folder"; and the pref `pdfjs.disabled=false`, or a PDF is downloaded. An unsent message holds back the new page (`App.renew`), in tests too.
 - Playwright copies the body of a PUT to itself and falls over at about 100 MB: that's not the page.
 
 ## Who may come in
@@ -169,8 +173,8 @@ What lessens it: nothing else on that host, no scripts from outside, the CSP wit
 `tools/web-remote.py check <address>` (is what's served what git makes). Not made: that check by the clock from another machine, a service worker that keeps the version one has. What removes it: only the page from one's own computer, or the app.
 
 **Trying it**: a scratch relay (`docs/testing.md`) with `WEB_ORIGIN=http://127.0.0.1:<port>`, a scratch server with that `relay`, `tools/web-remote.py serve <port> ws://127.0.0.1:<relay's>`; the headers are those of `nginx.conf`. `hegemon pair --no-wait` gives digits and a link.
-Seen so, Dec 31, in Chromium and Playwright's WebKit: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
-  the computer gone and back, taken off from either side. Not in Firefox, nor on a real iPhone.
+Seen so, Dec 31, in Chromium, Playwright's WebKit and Firefox: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
+  the computer gone and back, taken off from either side. Not on a real iPhone.
 
 **A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user's yes was for this address and this page.
 Search, quotes, the queue and keys (hgm-zrqf7f) aren't there yet: that task was to publish nothing.

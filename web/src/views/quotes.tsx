@@ -38,9 +38,9 @@ function picked(): Picked | undefined {
   if (!quote) return
   const see = (room.closest(".feed, .page") ?? room).getBoundingClientRect(), shown = (lines ? lines.at.map(l => l.getBoundingClientRect()) : [...r.getClientRects()].filter(b => b.width > 0)).filter(b => b.bottom > see.top && b.top < see.bottom)
   if (!shown.length) return
-  // A phone has its own menu above what's selected
-  const under = matchMedia("(pointer: coarse)").matches || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0], x = lines ? Math.min(at.left + 190, at.left + at.width / 2) : at.left + at.width / 2
-  return { box: room.dataset.reply!, quote, lines: !!lines, under, x: Math.max(110, Math.min(innerWidth - 110, x)), y: Math.min(under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
+  // A phone has a menu of its own at what's selected, above it or right under it: there the button stands at the foot of what's read, away from both
+  const touch = matchMedia("(pointer: coarse)").matches, under = touch || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0], x = lines ? Math.min(at.left + 190, at.left + at.width / 2) : at.left + at.width / 2
+  return { box: room.dataset.reply!, quote, lines: !!lines, under, x: Math.max(110, Math.min(innerWidth - 110, x)), y: Math.min(touch ? Math.max(at.bottom + 8, see.bottom - 52) : under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
 }
 
 /** "Reply" at what's selected. */

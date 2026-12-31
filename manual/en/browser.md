@@ -26,7 +26,6 @@ The number in the tab's title is how many things wait for you.
 
 ## What stays in the app
 
-
 - adding, renaming and removing other devices;
 - dictation;
 - secrets, and files that may hold keys or passwords;

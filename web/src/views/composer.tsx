@@ -29,7 +29,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   useEffect(() => {
     const e = ref.current
     if (!e || drafts.wanted !== keep) return // while one dictates there's no box
-    e.focus({ preventScroll: true })
+    e.focus({ preventScroll: !coarse }) // a phone's browser moves the page so that the box isn't under the keyboard, unless it's told not to
     if (document.activeElement === e) { drafts.wanted = ""; e.setSelectionRange(e.value.length, e.value.length) }
   })
 
@@ -77,7 +77,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     if (ok) clear()
   }
   return <div className="composer" ref={box}>{note}<div className={"field" + (over ? " over" : "")}>
-    {quotes.length > 0 && <QuotesOver all={quotes} remove={goes ? undefined : i => { drafts.put(keep, { quotes: quotes.filter((_, k) => k !== i), words: text }); ref.current?.focus({ preventScroll: true }) }} />}
+    {quotes.length > 0 && <QuotesOver all={quotes} remove={goes ? undefined : i => { drafts.put(keep, { quotes: quotes.filter((_, k) => k !== i), words: text }); if (!coarse) ref.current?.focus({ preventScroll: true }) }} />}
     {(enclosed.length > 0 || reading) && <div className="enclosed">
       {enclosed.map(e => <div key={e.id} className={e.is === "picture" ? "pic" : "file"} title={e.name}>
         {e.is === "picture" ? <img src={"data:image/jpeg;base64," + e.thumb} alt={e.name} draggable={false} /> : <><Icon of="doc" size={17} color="var(--violet)" /><span className="clamp2">{e.name}</span><span className="faint">{sizeWords(e.file.size)}</span></>}
