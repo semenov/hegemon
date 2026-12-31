@@ -260,23 +260,7 @@ with what varies turned into `*`, and fails when the same English has another Ru
 
 ## What one doesn't see from a fresh iPhone
 
-| Case | What we do | How it's checked |
-|---|---|---|
-| **Weak and old phones**: slow processor, 3 to 4 GB of memory | blocks and fewer steps, above; nothing heavy on the main thread (decrypting, unpacking, JSON, Markdown); a chat in memory only while it's open | the slowed emulator, `tools/android-probe` as the measure; the user's phone; frame times in a log, as `docs/testing.md` has them |
-| **Android ends the app in the background**, often after minutes, and starts it again on the same page as if nothing had been | where one was, the draft and the unsent are on disk at once, not on leaving; the start shows the last known list, then connects | `adb shell am kill`, with "Don't keep activities" on; also in the middle of a sending |
-| **The phone turned, folded, the font or theme changed**: Android builds the screen anew | what's on the screen lives outside it (`ViewModel`); the answer goes on growing | UI test that turns the emulator in mid-answer; a foldable's emulator |
-| **All sizes**: from 320 dp wide to a tablet; Android 16 ignores a fixed orientation on large screens | one column under 600 dp, two from there, tasks as the third from 1,000; phones both ways up | `adb shell wm size`/`wm density`: 320×640, 412×915, 673×841, 1280×800 |
-| **Large system font**, up to 200% | all text in `sp`, no fixed heights, rows break into two lines; the header alone grows to 130% at most | `adb shell settings put system font_scale 2.0`, pictures of each screen, both languages |
-| **No Google services** (Huawei since 2019, some Chinese phones, systems without Google) | all works but notifications; the settings and the first question about them say so plainly. The QR scanner is ours, not Google's. A connection held open by a service in the background: only when somebody has such a phone | Android 8's image without Google (`default`), which is here already |
-| **Makers that end apps in the background**: [Huawei, Xiaomi, OnePlus, Samsung first](https://dontkillmyapp.com/) | Google's messages of high priority wake the app nonetheless, unless it was stopped by force. The app sees that notes came late (their time against the clock) and only then shows what to switch on this maker's phone. Not beforehand | only on real phones; the user's, whatever it is |
-| **Stopped by force** in the settings | [nothing comes until it's opened](https://firebase.blog/posts/2024/07/understand-fcm-delivery-rates/), nobody can change that | `adb shell am force-stop`, then open: all that was missed is there |
-| **The network changes** (Wi-Fi to mobile) all the time | `ConnectivityManager` says so: a new connection at once instead of waiting for the old to die; requests with `key` and `client_id` are sent again (`docs/protocol.md`) | `adb shell svc wifi disable` in mid-answer and mid-sending; the emulator's `-netdelay`, `-netspeed` |
-| **In the background the process lives on** and would go on receiving | the socket is closed a minute after leaving the screen; an answer that's being dictated or a file being sent finishes first | the server's log: the device is gone |
-| **Keyboards**: Gboard, Samsung, SwiftKey, Yandex | no work on the text while it's composed (Android's keyboards hold the last word open, and changing it doubles letters); Return is a new line, the button sends; a picture pasted from the keyboard is an attachment | Gboard on the emulator; the user's own keyboard on their phone |
-| **QR by the camera**: cheap cameras, no autofocus | CameraX with ZXing (no Google services); beside it always the digits and the link | the emulator's camera shown a picture (`-camera-back virtualscene`); the user's phone |
-| **The clock is wrong** | nothing in the encryption depends on it; times come from the server | the emulator's clock put off by a day |
-| **The key is lost** when an app is moved to a new phone by Google's backup | the backup is off for keys (`dataExtractionRules`): a new phone is tied anew. The private key lies encrypted by one from the Keystore (an X25519 key can't be made in it below 13) | `adb shell bmgr backupnow`, restore |
-| **16 KB memory pages** (new phones) | only matters for ONNX Runtime, the one thing not in Kotlin; [Play demands it](https://developer.android.com/guide/practices/page-sizes) | Android 16's image here has such pages; the probe ran on it. `zipalign -c -P 16` in the build |
+Weak phones, an app ended in the background, sizes and folds, large letters, no Google, the network, keyboards, the clock: what we do about each, how it's checked and what came of it is in `docs/android-cases.md`.
 
 ## Notifications
 
@@ -315,16 +299,7 @@ On the computer, and on the phone itself, both there since Dec 31: `docs/android
 
 ## On a real phone
 
-The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how to connect: `docs/mine.md`. It has a PIN: once its screen is off, nothing more can be tapped, so what needs the screen goes first.
-
-- **Two apps.** The signed one is the user's, tied to the real computer: only installed over, never cleared. Everything tried goes into a build of its own beside it: `tools/android.sh gradle :app:assembleDebug -Ptrial` is `ai.semenov.hegemon.trial`, with data of its own.
-- **`tools/android-phone.py <dir>`** with `ANDROID_PHONE=<serial>` and `ANDROID_ADB_SERVER_PORT=5039`, some two and a half minutes: a chat, the model's loading with the app away and ended, a dictation from a file, memory. With `ANDROID_PHONE` set the scripts touch only the trial build and none of the system's settings (`tools/android_check.py`).
-- **A note to one device**: `hegemon push-test --to "<its name>" [text]`; `TOWER_PUSH_CHAT=<chat>` for where a tap leads. Without `--to` it goes to all of them, the user's iPhone too.
-- **A release build's log**: `adb shell setprop log.tag.hegemon DEBUG`, then the app started anew; gone with the phone's restart, or by an empty value.
-- `run-as <app> kill` can't see the app's process there, and `am kill` leaves one alone that has a job at work: `am crash`.
-- **Notes** came in under a second: with the app away, ended by the system, and swiped out of the recent ones (HiOS doesn't end it by that). A tap on one opened its chat from an app that wasn't running.
-- **Asleep**: the screen off for 80 minutes, not charging, adb gone too, the last 17 of them in Doze's deep idle: notes with a sound took 0.7 to 0.9 s, HiOS held none back. Quiet ones wait for Android's next window, up to nine minutes: as meant (normal priority). Not tried: a night.
-- HiOS has its own switch for apps that start by themselves, Phone Master, Auto-start Management; the advice under "came late" names it.
+The user's Tecno: `docs/android-cases.md`, On a real phone.
 
 ## Building and checking
 
@@ -384,9 +359,9 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; the tasks, the inbox, comments: done Dec 31 (hgm-cdxwxf) | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
-| 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
+| 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | done Dec 31 (hgm-twn4ts): the list is in `docs/android-cases.md` | 4, 5, 6; the user's phone |
 | 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive; all prepared, nothing published (Dec 31, hgm-cy4p4n): `docs/android-release.md` | 8; **the limited account**; the user's yes for the release |
-| 10 | **Later**, each by itself: files and changes, sites, usage: done Dec 31 (hgm-mbdpae: `docs/android-files.md`, `docs/android-usage.md`); tablets and foldables. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
+| 10 | **Later**, each by itself: files and changes, sites, usage: done Dec 31 (hgm-mbdpae: `docs/android-files.md`, `docs/android-usage.md`); tablets and foldables open and hold together in one column (hgm-twn4ts), two and three columns: to do. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
 
 **At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
 1 goes alone, since all stand on it. Two tasks that both build and run an emulator are the most this Mac bears.

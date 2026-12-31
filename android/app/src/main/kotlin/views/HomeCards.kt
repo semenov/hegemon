@@ -135,7 +135,7 @@ fun InboxEntry.glyph() = when (need) { "allow" -> Glyph.Unlock; "do" -> Glyph.Ha
     Row(Modifier.fillMaxWidth().press(all).heightIn(min = 48.dp).padding(horizontal = 16.dp).clearAndSetSemantics { contentDescription = label }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Text(tr("Inbox", "Входящие"), style = ui(17, FontWeight.SemiBold))
         Box(Modifier.clip(CircleShape).background(Theme.attention).widthIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 1.dp), Alignment.Center) { Text("${rows.size}", style = ui(14, FontWeight.Bold, Theme.ground).tabular) }
-        Text(tr("All", "Все"), Modifier.weight(1f), style = ui(13.5, FontWeight.Medium), textAlign = TextAlign.End)
+        if (LocalDensity.current.fontScale > 1.5f) Box(Modifier.weight(1f)) else Text(tr("All", "Все"), Modifier.weight(1f), style = ui(13.5, FontWeight.Medium), textAlign = TextAlign.End) // no room beside the count: the arrow says it
         Sign(Glyph.Right, 11, Theme.muted)
     }
     rows.take(most).forEach { e ->

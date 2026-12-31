@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The hard cases of docs/android.md that no other script has (docs/android-cases.md), on this copy's emulator: a photo from the camera, the largest file and one above it, a file
-chosen and windows inside a site, the screen thrown away in the background, stopped by force, a wrong clock, names for a reader for the blind.
+chosen and windows inside a site, the screen thrown away in the background, stopped by force, a wrong clock, a link that opens the app, TalkBack.
   tools/android.sh run [29] && tools/android-hard.py <dir with relayd, hegemon and client.test> [port] [parts]
 About three minutes; its screenshots are in <dir>/shots. The clock needs an image with root (all but Play's)."""
 import json, os, shutil, sys, time
@@ -71,7 +71,30 @@ def clock():
             shell(f'date @{int(time.time()) + days * 86400} >/dev/null'); shell(f'am force-stop {APP}'); adb('logcat', '-c'); start(*DEBUG); fits(f'{how}: connected', lambda: connected() > 0, 30); shot('clock' + str(days))
             tap('city-bike'); write(f'Clock {abs(days)}'); tap('Send'); fits('sent and answered', lambda: seen(f'Heard: Clock {abs(days)}'), 40); time.sleep(0.5); shot(f'clock-chat{days}'); home()
     finally: shell(f'date @{int(time.time())} >/dev/null; settings put global auto_time 1'); adb('unroot', quiet=True); time.sleep(3); adb('wait-for-device'); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
-PARTS = [site, camera, thrown, forced, big, clock]
+def links():
+    """A scanned code's page opens the app itself, once Android trusts the relay's word for it (assetlinks.json, given out with a release): that word is said by hand here."""
+    shell(f'pm set-app-links --package {APP} 1 hegemon.semenov.ai'); shell("input keyevent HOME; am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://hegemon.semenov.ai/pair#nonsense'"); time.sleep(2)
+    print('   on top:', re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity)[:=].*', shell('dumpsys activity activities'))[:1], '|', [t for t, _ in screen()][:8], flush=True); shot('link')
+    fits('the app, not the browser', lambda: APP + '/' in ' '.join(re.findall(r'ResumedActivity.*', shell('dumpsys activity activities')))); shell(f'pm set-app-links --package {APP} 0 hegemon.semenov.ai')
+    if seen('Cancel'): tap('Cancel')
+    home()
+READER = 'com.google.android.marvin.talkback'
+def finger(*points):
+    """A touch as of the glass itself: TalkBack doesn't see those of `input`."""
+    for x, y in points: adb('emu', 'event', 'mouse', str(x), str(y), '0', '1')
+    adb('emu', 'event', 'mouse', *map(str, points[-1]), '0', '0')
+def aloud():
+    """TalkBack on: its frame goes from one thing to the next, a double tap presses. uiautomator would switch it off and this image has no voice, so it's seen in the pictures only."""
+    if READER not in shell('pm list packages'): return print('   no TalkBack here', flush=True)
+    home(); shell(f'settings put secure enabled_accessibility_services {READER}/{READER}.TalkBackService; settings put secure accessibility_enabled 1'); time.sleep(8); shell('input keyevent BACK'); start(); time.sleep(2); n = 0
+    def on(steps):
+        nonlocal n
+        for _ in range(steps): finger((300, 1300), (600, 1300), (900, 1300)); time.sleep(0.8); shot(f'aloud{n:02}'); n += 1
+    try:
+        finger((400, 1180)); time.sleep(1); shot('aloud-touched'); on(8); finger((500, 1500)); finger((500, 1500)); time.sleep(2.5); shot('aloud-pressed'); on(8)
+    finally: shell('settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0')
+    time.sleep(2); home()
+PARTS = [links, aloud, site, camera, thrown, forced, big, clock]
 def main():
     links = stage('a', fill=fill); start(*DEBUG); opens(links['a']); tap('Connect'); fits('connected', lambda: seen('city-bike')); bad = []
     for part in [p for p in PARTS if p.__name__ in sys.argv] or PARTS:

@@ -63,6 +63,12 @@ def usage():
     pace = lambda: json.load(open(S + '/a/state/settings.json')).get('pace', {}).get('claude')
     fits('evenly: the computer keeps it, and the forecast is another', lambda: pace() == dict(even=True) and seen('Tasks are held back')); tap('None'); tap('60%')
     fits('the ceiling', lambda: pace() == dict(even=True, cap=60) and seen('Tasks have reached 60%')); shot('pace'); home()
+def agents():
+    """One is signed out, another isn't there: their cards, and "Check again"."""
+    fits('tied', lambda: seen('MacBook Pro', 'done today'), 40); f = S + '/a/state/agents.json'; was = open(f).read(); d = json.loads(was); d['codex']['state'] = 'signed_out'; d['opencode']['state'] = 'absent'
+    off('a'); open(f, 'w').write(json.dumps(d)); on('a'); home(); fits('connected again', lambda: seen('MacBook Pro') and not seen('Connecting') and not seen('offline'), 40)
+    tap('Usage'); fits('signed out: what to do', lambda: seen('Codex', 'Sign in needed', 'Sign in')); shot('signed-out'); to('Add an agent'); fits("the one that isn't there", lambda: seen('OpenCode', 'Not installed', 'Install')); shot('absent'); back()
+    to('Check again'); fits('asked, and done with it', lambda: seen('Check again', 'Sign in needed')); off('a'); open(f, 'w').write(was); on('a'); fits('signed in elsewhere: the card goes by itself', lambda: seen('Check again') and not seen('Sign in needed'), 40); home()
 def history():
     to('done today'); fits('the finished ones with their chart', lambda: seen('Today, December' if time.strftime('%m') == '12' else 'Today, ', 'in 7 days', 'Today · ')); shot('history')
     tap('Weeks'); fits('by weeks', lambda: seen('This week, ')); tap([t for t, _ in screen() if re.search(r'\w \d+ – .*: \d+$', t)][2]); fits('the list goes on from the week that was picked', lambda: seen('To today') and not seen('Today · ')); shot('week')
@@ -84,7 +90,7 @@ def site():
 def waits():
     opens(link('b')); tap('Connect'); fits('the other computer', lambda: seen('doer')); tap('Tasks'); to('A search in the list'); fits('why it waits, and till when', lambda: seen('spread evenly', '62% is used', 'waits till about')); shot('waits')
     tap('Start now'); fits('its agent is at it', lambda: json.load(open(S + '/b/state/tasks/hgm-aa11aa.json'))['status'] == 'running' and seen('In progress'))
-PARTS = [first, usage, history, files, undo, site, waits]
+PARTS = [first, usage, agents, history, files, undo, site, waits]
 def main():
     """Each part begins and ends on the main screen, so one that fails doesn't hold up the rest."""
     links = stage('a', 'b', fill=fill); start(*DEBUG); opens(links['a']); tap('Connect'); bad = []

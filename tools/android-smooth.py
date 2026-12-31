@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How smooth the app is on a real phone (docs/android.md, On a real phone): the frames of a growing answer, of scrolling under it and in a long chat, the start, the phone's own
+"""How smooth the app is on a real phone (docs/android-cases.md, On a real phone): the frames of a growing answer, of scrolling under it and in a long chat, the start, the phone's own
 keyboard with a short draft and a long one, the scanner. Only the trial build, with ANDROID_PHONE set, as android-phone.py; a debug build, so a release is smoother than this.
   tools/android-smooth.py <dir with relayd, hegemon and client.test> [port]
 A minute and a half."""

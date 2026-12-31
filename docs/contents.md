@@ -69,6 +69,7 @@
 - `docs/android-chat.md`: what a chat on Android has got after the rest: search in it, quotes, taking a message back, going on after a limit, deleted chats, another agent and signing in, a place on a site; `tools/android-chat.py`.
 - `docs/android-files.md`: a project's files, what a task changed and undoing it, sites on Android: the proxy of its web view, files for other apps; `tools/android-more.py`, which tries all of it.
 - `docs/android-usage.md`: usage, limits, the tasks' pace, the history's charts and statistics on Android.
+- `docs/android-cases.md`: the hard cases on Android (weak phones, ended in the background, sizes, large letters, network, clock, TalkBack), what came of each on Android 10, 16 and the real phone; how the phone is used, `tools/android-sizes.py`, `android-hard.py`, `android-smooth.py`.
 - `docs/android-consent.md`: the card before the first words to an agent on Android: what asks, "Share", trying it.
 - `docs/android-release.md`: the app for Android as a file: the signed build, what a release takes and in which order, how the app updates itself, the page `/android`, links that open the app, trying it.
 - `docs/android-dictation.md`: dictation in the app for Android: through the computer and on the phone itself (which phones manage, the loading, why ONNX Runtime stays at 1.23.2), what Android does with the microphone, how to try both.

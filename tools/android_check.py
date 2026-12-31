@@ -2,7 +2,7 @@
 import html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
 S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('HEGEMON_COPY', 0))
 here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'ai.semenov.hegemon'
-# On a real phone (docs/android.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
+# On a real phone (docs/android-cases.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
 PHONE = os.environ.get('ANDROID_PHONE'); APP = NAMES + ('.trial' if PHONE else '')
 FOOT = 2050 if PHONE else 2290 # above the buttons at the bottom: that phone has larger letters
 began = time.time(); running = {}; step = 0
@@ -73,7 +73,7 @@ def connected(): return log().count('connected in')
 
 def stage(*boxes, fill=None):
     """The app without anything, the relay and the servers with their chats, or with what `fill` puts there. Returns each one's link; ID has their numbers."""
-    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0')
+    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0'); shell('cmd statusbar collapse', quiet=True) # the shade stays down after another script
     for d in ('a/state', 'b/state', 'data', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
     if fill: fill()
