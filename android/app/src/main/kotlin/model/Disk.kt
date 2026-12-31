@@ -25,5 +25,18 @@ class Disk(private val dir: File) {
     @Synchronized fun saveList(id: String, m: JsonObject) {
         try { if (computers().all.any { it.id == id }) listFile(id).writeAside(m.toString().toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the list: ${e.brief}") }
     }
-    @Synchronized fun forget(id: String) { listFile(id).delete() }
+    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete() }
+
+    // The direct way (net/Direct.kt)
+
+    private fun wayFile(id: String) = File(dir, "ways/$id.json")
+    @Synchronized fun way(id: String): Whereabouts.Kept? = try { wayFile(id).takeIf { it.exists() }?.readBytes()?.json()?.read(Whereabouts.Kept.serializer()) } catch (_: IOException) { null }
+    @Synchronized fun saveWay(id: String, k: Whereabouts.Kept) {
+        try { if (computers().all.any { it.id == id }) wayFile(id).writeAside(wire.encodeToString(Whereabouts.Kept.serializer(), k).toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the way: ${e.brief}") }
+    }
+    private val askedFile = File(dir, "ways/asked")
+    /** We've said why, and the system has asked about the local network. */
+    var askedNear: Boolean
+        get() = askedFile.exists()
+        set(yes) { try { if (yes) askedFile.writeAside(ByteArray(0)) else askedFile.delete() } catch (e: IOException) { Log.add("couldn't keep that it was asked: ${e.brief}") } }
 }

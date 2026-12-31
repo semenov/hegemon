@@ -50,6 +50,7 @@ import androidx.navigation3.ui.NavDisplay
         } } }
     }
 
+    tying.telling?.let { return NearPage(computers.local, it) }
     tying.question?.let { q -> Ask(q.title, q.text, tr("Connect", "Подключить"), q.dangerous) { q.say(it) } }
     if (store == null) return
     store.problem?.let { Said(tr("Couldn't do that", "Не получилось"), it) { store.problem = null } }

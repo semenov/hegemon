@@ -46,7 +46,7 @@ def call(b, what):
 CHAT = dict(a='a2000000-1111-4222-8333-444444444444', b='b2000000-1111-4222-8333-444444444445')
 
 # The app
-DEBUG = ('--ez checkList true', f'--es relay ws://127.0.0.1:{PORT}') # with every new start: the second is where digits are looked up
+DEBUG = ('--ez checkList true', '--ez byRelay true', f'--es relay ws://127.0.0.1:{PORT}') # with every new start: the last is where digits are looked up
 def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
 def start(*extra): shell(f'am start -W -n {APP}/.MainActivity ' + ' '.join(extra))
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -d '{l}'")

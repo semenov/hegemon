@@ -52,10 +52,27 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **Another network** (`registerDefaultNetworkCallback`): the old socket goes and a new one is made at once, some 50 ms; the callback also comes for the network there was at the start, which is passed over.
 - **Kept** in `noBackupFilesDir`: `computers.json`, `keys/<computer>` (encrypted by the Keystore's key), `lists/<computer>.json` (the list, the projects, the server's word of itself), 2 s after a change. A key that can't be opened ever again is as if the device had been taken off: "Connect again".
 - **Tying** keeps the key before the computer hears of it, and never deletes it if tying fails: tied later, it's the same device there. If only the answer was lost, a `hello` tells whether it worked.
-- **The direct way** isn't there (step 10): `at` in a link is passed over.
+- **The direct way** past the relay: Directly, below. `tools/android-connection.py` tries the relay's way alone (`--ez byRelay true`).
 - **The camera**: CameraX and ZXing, `views/Scanner.kt`. The reader is tried on drawn frames with noise (`QRTest`), not by a real camera yet.
 - **Tests**: `ConnectionTest.kt` has a pretend computer behind the socket and a clock of its own, so minutes pass in no time; a dispatcher that isn't given by the test (`Dispatchers.IO` written out somewhere) makes them fail at random. On the emulator: `tools/android-connection.py <dir>` (its first lines say what it wants), with a relay and two servers of its own, two or three minutes.
   The emulator reaches the Mac's port by `adb reverse`, so `ws://127.0.0.1` is let through in a debug build only (`src/debug`). `--ez checkList true` at the start has the app compare the list made of changes with the whole one (only while no chat is at work: in the middle of an answer the whole has what's still to come as a change), and hold the connection off the screen for 10 s, not a minute; `adb logcat -s hegemon` has the connection's log.
+
+## Directly
+
+Step 10's direct way (hgm-gj444v, Dec 31): at home past the relay, as `docs/devices.md` (Directly) has it for the iPhone. `net/Direct.kt` (addresses, `Net.directly`), `RelayConnection` (`both`, `tryDirect`, `nearChanged`), `model/LocalNetwork.kt`, `views/NearViews.kt`. What's the same isn't told again: which way, the head starts, home again once a minute.
+The proof that it's the computer (`docs/devices.md`, The welcome proves nothing) is the iPhone's too: `Handshake.prove`, when connecting, going over and tying.
+Otherwise than there:
+
+- **Who's in the network at home** is asked of Android apart from the way out (`registerNetworkCallback`, Wi-Fi or cable; `LocalNetwork`), and the socket is bound to it (`OkNet.Within`): Android goes over to mobile when the Wi-Fi has no internet, and home still works. A direct connection stays when only the way out changes (`networkChanged`).
+  A VPN that takes everything and lets nobody past forbids the binding: then the socket goes as the VPN has it, mostly nowhere, and it's the relay.
+- **`<name>.local`** is found by Android itself from 12 on; on 10 and 11 only the addresses count, and a changed one is learned over the relay.
+- **Without TLS**: the manifest lets http through (`res/xml/network.xml`), since an address at home can't be named there. In its place `OkNet` has two clients: the relay's takes TLS only (but for a scratch relay in a debug build), the direct one goes to private addresses only. A new use of http or a WebView has to see to that itself.
+- **Kept**: `ways/<computer>.json`, where it is and whether that worked the last time.
+- **No question of the system today.** Made for Android 16 (`targetSdk` 36) the app needs no leave, on 17 neither ([Google](https://developer.android.com/privacy-and-security/local-network-permission): given by itself until an app is made for 37). So nobody sees our explanation yet; asking about what needs no answer would be a step for nothing.
+  **Going to 37**: put `ACCESS_LOCAL_NETWORK` into the manifest (not before: named there it may no longer be given by itself, **assumed**), the rest is there: the page after the code, the card over the list, what the settings say after a no, all by `LocalNetwork.wants`. Look then whether "Nearby devices" is still what the system calls it.
+- **Files** (step 4's): `url` leads to the computer by http then. Use `OkNet`'s direct client for it, bound to the network, never the relay's, which refuses http.
+- **In the settings** "Connection" says which way it is.
+- **Tests**: `DirectTest` (a pretend computer at home, an impostor, a lost answer). On the emulator `tools/android-direct.py <dir>`, some two minutes: tied and working without the relay, Wi-Fi off and on, and the question itself: `--ez asksNear true` has a debug build ask for `NEARBY_WIFI_DEVICES`, the permission by which Android 16 can try this out.
 
 ## Reading a chat
 
@@ -171,7 +188,7 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 - Dictation through the computer.
 - The settings, with the language. The last list and drafts kept for a start without a connection.
 
-**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; the direct way over the local network (`docs/protocol.md`, Directly); installing an agent and signing it in from the phone.
+**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; installing an agent and signing it in from the phone.
 
 **Never here**: what's the Mac app's (This Mac, the server's log and restart, the first launch on this computer). An Android begins at "connect to a computer".
 
@@ -319,7 +336,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 7 | **Dictation through the computer** | the microphone in the composer | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
 | 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive | 8; **the limited account**; the user's yes for the release |
-| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables; dictation on the phone; the direct way at home | | 8 |
+| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables; dictation on the phone. The direct way at home: done Dec 31 (Directly, above) | | 8 |
 
 **At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
 1 goes alone, since all stand on it. Two tasks that both build and run an emulator are the most this Mac bears.

@@ -46,6 +46,8 @@ object AppVersion {
     val relay: RelayAbout? = null,
     /** Who waits there, for the computers that aren't on the screen. */
     val waiting: Int? = null, val unread: Int? = null, val working: Int? = null,
+    /** Where it listens in its own network. */
+    val direct: DirectInfo? = null,
 ) {
     fun can(name: String) = name in can
     /** The relay hands notifications to Google. */

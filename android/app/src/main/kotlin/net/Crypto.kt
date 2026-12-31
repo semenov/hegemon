@@ -64,6 +64,9 @@ object Crypto {
 
     class Keys(val send: ByteArray, val receive: ByteArray)
 
+    /** What a device says directly, to show that it knows whom it wants without saying the ID aloud: the relay finds a computer by it. */
+    fun to(computer: String, eph: ByteArray) = sha("hegemon-direct-v1".toByteArray(), computer.toByteArray(), eph).copyOf(16)
+
     fun keys(own: ByteArray, eph: ByteArray, computer: ByteArray, computerEph: ByteArray): Keys {
         val material = agree(own, computer) + agree(eph, computerEph) + agree(eph, computer)
         val salt = sha("hangar-v1".toByteArray(), publicKey(own), publicKey(eph), computerEph)

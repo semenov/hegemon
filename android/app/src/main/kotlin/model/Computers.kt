@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * The computers this device is tied to, each with a store of its own: what's on the way to one can't land in another, and its list is there again at
@@ -39,6 +40,9 @@ class Computers(private val world: World, /** What this phone is called, for the
     /** Over to the computer that a notification came from; from one this phone isn't tied to any more a tap only opens the app. */
     fun arrive(computer: String, place: Place) { if (show(computer)) arrived = place }
     fun networkChanged() { stores.values.toList().forEach { it.networkChanged() } }
+    /** The network at home, and the leave to go into it. */
+    val local get() = world.local
+    fun nearChanged() { stores.values.toList().forEach { it.nearChanged() } }
 
     /** Goes over to another computer; false if this device isn't tied to it. */
     fun show(id: String): Boolean {
@@ -73,9 +77,10 @@ class Computers(private val world: World, /** What this phone is called, for the
         if (on) watching = world.scope.launch { while (true) { others.forEach { it.askAttention() }; delay(5_000) } }
     }
 
-    private fun paired(c: Paired) {
+    private fun paired(c: Paired, direct: DirectInfo?) {
         val list = all.map { if (it.id == c.id) c else it }.let { if (c in it) it else it + c }
         world.disk.save(Disk.Computers(list, c.id))
+        Whereabouts(c.id, world.disk).learn(direct) // at home it's there without the relay from the first moment
         all = list
         stores.remove(c.id)?.end() // tied again: another key or server perhaps, so another connection and everything anew
         val was = current?.takeIf { it.computer.id != c.id }
@@ -93,6 +98,8 @@ class Computers(private val world: World, /** What this phone is called, for the
         var going by mutableStateOf<String?>(null); private set
         var error by mutableStateOf<String?>(null)
         var question by mutableStateOf<Question?>(null); private set
+        /** Before the system asks about the local network: a page of ours says why. It's answered once the system's question is. */
+        var telling by mutableStateOf<Question?>(null); private set
         /** How many were tied since the app started: the page that did it can go. */
         var done by mutableStateOf(0); private set
 
@@ -150,6 +157,11 @@ class Computers(private val world: World, /** What this phone is called, for the
         private suspend fun tie(l: PairLink, asked: Boolean = false) {
             val known = all.find { it.id == l.id }
             if (!asked && l.differs(known)) sure(l, known)
+            if (world.local.offers(l.direct)) {
+                val q = Question("", "", false)
+                telling = q
+                try { if (!q.answer.await()) throw SaidNo() } finally { telling = null }
+            }
             withContext(world.io) {
                 // Tied to it before: with the same key, so that it's the same device there. Kept before it's told, so that a phone which can't keep it isn't on the computer's list.
                 val own = world.keys.get(l.id) ?: Crypto.bytes(32).also { key ->
@@ -159,13 +171,21 @@ class Computers(private val world: World, /** What this phone is called, for the
                     }
                 }
                 suspend fun shake(p: Handshake.Pairing?) = Handshake.shake(world.net.connect(Relay.socket(l.computer.relay, l.id)), l.computer.key.base64(), own, p, world.timing.handshake).socket.close()
-                try { shake(Handshake.Pairing(l.secretBytes, device())) } catch (e: RelayError) {
-                    if (e !is RelayError.Lost && e !is RelayError.Timeout) throw e
-                    shake(null) // only the answer may have been lost, and the code is used up: if the computer knows us now, all is well
+                val pairing = Handshake.Pairing(l.secretBytes, device())
+                // In the same network without the relay, so without the internet too
+                val near = world.net.near
+                val word = if (near == null || l.direct == null) null else {
+                    val made = ArrayList<RelaySocket>()
+                    try { attempt { world.net.directly(near, l.direct, l.computer, own, made, pairing) }.exceptionOrNull() ?: return@withContext Log.add("tied directly") } finally { made.closeBut(null) }
                 }
+                try { shake(pairing) } catch (e: IOException) {
+                    if (word is RelayError.Refused && e.nowhere) throw word
+                    if (e !is RelayError.Lost && e !is RelayError.Timeout && (word == null || e !is RelayError.Refused)) throw e
+                    try { shake(null) } catch (no: RelayError) { throw e } // only the answer may have been lost, and the code is used up: if the computer knows us now, all is well
+                }
+                Log.add("tied")
             }
-            Log.add("tied")
-            paired(l.computer)
+            paired(l.computer, l.direct)
         }
     }
 }

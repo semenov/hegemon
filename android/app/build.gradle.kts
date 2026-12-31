@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "ai.semenov.hegemon" // as on the iPhone; it can never change
         minSdk = 29 // Android 10
-        targetSdk = 36 // 37 has to ask before it touches the home network: docs/android.md
+        targetSdk = 36 // 37 has to ask before it touches the home network: then ACCESS_LOCAL_NETWORK goes into the manifest, the rest is there (docs/android.md, Directly)
         versionCode = 1
         versionName = "0.1.0"
         // Our Firebase project, for the notifications (docs/android.md): four names out of the file it gives for this app, none of them a secret.

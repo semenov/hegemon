@@ -1,11 +1,15 @@
 package ai.semenov.hegemon
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -35,8 +39,9 @@ class HegemonApp : Application() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val keys = SealedKeys(noBackupFilesDir.resolve("keys"))
         val disk = Disk(noBackupFilesDir)
+        val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        computers = Computers(World(OkNet { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes)) {
+        computers = Computers(World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local)) {
             (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null } ?: Build.MODEL).take(40)
         }
         notes.onScreen = { computers.onScreen }
@@ -52,7 +57,25 @@ class HegemonApp : Application() {
             }
             override fun onLost(gone: Network) { if (gone == last) { last = null; Log.add("no network"); scope.launch { computers.networkChanged() } } }
         })
+        // Wi-Fi or a cable, also while the phone goes out by mobile: a computer at home can be reached there without the internet
+        local.changed = { computers.nearChanged() }
+        network.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build(), object : ConnectivityManager.NetworkCallback() {
+            private val there = ArrayList<Network>()
+            override fun onAvailable(now: Network) { if (now !in there) there += now; tell() }
+            override fun onLost(gone: Network) { there -= gone; tell() }
+            private fun tell() { val first = there.firstOrNull(); scope.launch { local.now(first) } } // the one it was in stays
+        })
     }
+
+    /** What the system wants before an app goes into the local network: from Android 17 on, if the app is made for it. Then the manifest has to have it too. */
+    private fun nearPermission() = when {
+        Build.VERSION.SDK_INT >= 37 && applicationInfo.targetSdkVersion >= 37 -> "android.permission.ACCESS_LOCAL_NETWORK"
+        BuildConfig.DEBUG && asksNear -> Manifest.permission.NEARBY_WIFI_DEVICES
+        else -> null
+    }
+    /** A debug build started with `--ez asksNear true`: Android 16 can be told to keep an app out already (tools/android-direct.py). */
+    var asksNear = false
+        set(yes) { field = yes; computers.local.look() }
 
     /** The system's language may change while the app lives, ours too, in the system's settings. */
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -84,11 +107,13 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("relay")?.let(Relay::address)?.let { Relay.forCodes = it }
             if (intent.getBooleanExtra("checkList", false)) Store.checks = true
             intent.getStringExtra("pushAddress")?.let(notes::given) // tools/android-push.py
+            if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
+            if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
         }
         Notes.tapped(intent)?.let { (computer, place) -> computers.arrive(computer, place) }
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(PairLink::of)?.let(computers.tying::opened)
     }
 
-    override fun onStart() { super.onStart(); computers.start(); notes.look() }
+    override fun onStart() { super.onStart(); computers.local.look(); computers.start(); notes.look() }
     override fun onStop() { super.onStop(); computers.pause() }
 }

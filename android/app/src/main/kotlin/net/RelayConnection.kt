@@ -1,5 +1,6 @@
 package ai.semenov.hegemon
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,12 +27,28 @@ import java.security.GeneralSecurityException
 import java.util.UUID
 
 /** An open connection, the handshake behind it. */
-class Opened(val socket: RelaySocket, val keys: Crypto.Keys, val deflate: Boolean, /** Which start of the server this is. */ val run: String?)
+class Opened(
+    val socket: RelaySocket, val keys: Crypto.Keys, val deflate: Boolean, /** Which start of the server this is. */ val run: String?,
+    /** The number of the next message each way. */
+    val sent: Long = 0, val received: Long = 0,
+) {
+    fun seal(message: JsonObject, number: Long): ByteArray {
+        val plain = message.toString().toByteArray() // what an app sends is small: as it is
+        return Crypto.seal(if (deflate) byteArrayOf(0) + plain else plain, keys.send, Crypto.nonce(number))
+    }
+    /** Throws if the computer didn't seal it, or it has come before. */
+    fun open(frame: ByteArray, atLeast: Long): JsonObject? {
+        if (frame.size < 28 || Crypto.number(frame) < atLeast) throw GeneralSecurityException("an old number")
+        val plain = Crypto.open(frame, keys.receive)
+        return (if (deflate) Crypto.unpack(plain) else plain).json()
+    }
+}
 
 object Handshake {
     class Pairing(val secret: ByteArray, val device: String)
 
-    suspend fun shake(socket: RelaySocket, computer: ByteArray, own: ByteArray, pairing: Pairing? = null, patience: Long = 15_000): Opened {
+    /** `direct`: the ID of the computer that should be there, past the relay. */
+    suspend fun shake(socket: RelaySocket, computer: ByteArray, own: ByteArray, pairing: Pairing? = null, patience: Long = 15_000, direct: String? = null): Opened {
         try {
             val eph = Crypto.bytes(32)
             val (key, ephKey) = Crypto.publicKey(own) to Crypto.publicKey(eph)
@@ -40,6 +57,7 @@ object Handshake {
                 put("key", key.base64()); put("eph", ephKey.base64())
                 put("compress", buildJsonArray { add("deflate") })
                 put("client", AppVersion.client); put("app", AppVersion.number); put("api", AppVersion.api)
+                if (direct != null) put("to", Crypto.to(direct, ephKey).base64())
                 if (pairing != null) {
                     put("name", pairing.device); put("kind", "android")
                     put("proof", Crypto.proof(pairing.secret, key, ephKey).base64())
@@ -48,17 +66,30 @@ object Handshake {
             val said = within(patience) { socket.next() }.json() ?: throw RelayError.Protocol("unexpected reply")
             said.refusal()?.let { throw it }
             val theirs = said.bytes("eph")?.takeIf { said.text("t") == "welcome" } ?: throw RelayError.Protocol("unexpected reply")
-            return Opened(socket, Crypto.keys(own, eph, computer, theirs), said.text("compress") == "deflate", said.text("run"))
+            val o = Opened(socket, Crypto.keys(own, eph, computer, theirs), said.text("compress") == "deflate", said.text("run"))
+            return if (direct == null) o else prove(o, patience)
         } catch (e: Exception) {
             val code = socket.closeCode
             socket.close()
             throw if (code == RelaySocket.offline) RelayError.Offline() else e
         }
     }
+
+    /**
+     * The welcome is said in the open, and in somebody else's network anybody can say it: the app would call itself connected and never ask the relay.
+     * Only the computer can seal an answer.
+     */
+    private suspend fun prove(o: Opened, patience: Long): Opened {
+        if (!o.socket.send(o.seal(buildJsonObject { put("id", 0); put("method", "GET"); put("path", "/api/version") }, 0))) throw RelayError.Lost()
+        val frame = within(patience) { o.socket.next() }
+        val said = o.open(frame, 0)
+        if (said?.text("t") == "error") throw said.refusal() ?: RelayError.Lost()
+        return Opened(o.socket, o.keys, o.deflate, o.run, 1, Crypto.number(frame) + 1)
+    }
 }
 
 /**
- * The way to one computer: a WebSocket to the relay, encrypted from end to end (docs/protocol.md). It knows requests and what the computer sends by
+ * The way to one computer: a WebSocket to the relay, or straight to it in the same network (Direct.kt), encrypted from end to end (docs/protocol.md). It knows requests and what the computer sends by
  * itself, and nothing of what they're about. All its state is touched on `line` only, one thing at a time.
  */
 class RelayConnection(
@@ -67,6 +98,8 @@ class RelayConnection(
     private val clock: () -> Long, dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     /** Where the key is read. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Where the computer is in its own network. */
+    private val place: Whereabouts? = null,
 ) {
     /** How long things may take, in ms; the tests shorten these. */
     class Timing(
@@ -77,6 +110,10 @@ class RelayConnection(
         val idle: Long = 12_000,
         /** Before the second try when the relay says that the computer is offline: it may be connecting anew. */
         val offlinePause: Long = 2_000,
+        /** So long the direct way is tried alone, where it worked the last time and where it didn't. */
+        val aheadAgain: Long = 1_200, val ahead: Long = 400,
+        /** Over the relay, in a network where the direct way didn't work, it's tried again so often. */
+        val directAgain: Long = 60_000,
     )
 
     class Answer(val status: Int, val body: JsonElement)
@@ -85,6 +122,8 @@ class RelayConnection(
         /** What the computer sent by itself. */
         class Push(val message: JsonObject) : Event
         class Lost(val session: Int) : Event
+        /** Connected, and which way. `moved`: gone over from the relay with nothing lost, and what was subscribed to has to be asked for anew. */
+        class On(val direct: Boolean, val moved: Boolean, val session: Int) : Event
     }
 
     private val line = dispatcher
@@ -102,8 +141,16 @@ class RelayConnection(
     /** Counts the connections: what was subscribed to on one isn't on the next. */
     private var session = 0
     private var connecting: Deferred<Unit>? = null
-    /** The socket whose handshake is under way. */
-    private var shaking: RelaySocket? = null
+    /** The sockets whose handshake is under way. */
+    private val shaking = HashSet<RelaySocket>()
+    /** The network in which it's connected directly; null over the relay. */
+    private var here: Any? = null
+    /** The one in which that has failed, and the last one it was tried in, and when. */
+    private var failed: Any? = null
+    private var tried: Any? = null
+    private var triedAt = 0L
+    /** Going over to the direct way. */
+    private var moving = false
     private var probing: Deferred<Boolean>? = null
     private var sign: CompletableDeferred<Unit>? = null
     /** This device's key while it takes itself off the computer's list. */
@@ -116,10 +163,17 @@ class RelayConnection(
     suspend fun busy(): Boolean = withContext(line) { waiting.isNotEmpty() }
 
     /** Lets this connection go: another network, or nobody looks any more. The next request makes a new one. */
-    fun drop(why: String) { scope.launch { if (open != null || shaking != null) Log.add("letting the connection go: $why"); shaking?.close(); reset(RelayError.Lost()) } }
+    fun drop(why: String) { scope.launch { letGo(why) } }
+    private fun letGo(why: String) { if (open != null || shaking.isNotEmpty()) Log.add("letting the connection go: $why"); shaking.toList().forEach { it.close() }; reset(RelayError.Lost()) }
+
+    /** The phone's way out is another one. A direct connection stays if the network at home is the same: it doesn't go by that. */
+    fun networkChanged() { scope.launch { if (open == null || here == null || here != net.near) letGo("another network") } }
+
+    /** The network at home has come or gone, or the system lets us into it now. */
+    suspend fun nearChanged() = withContext(line) { if (here == null) tryDirect(soon = true) else if (here != net.near) letGo("out of the network") }
 
     /** For good. */
-    fun close() { scope.launch { shaking?.close(); reset(RelayError.Lost()); sink.close(); scope.cancel() } }
+    fun close() { scope.launch { shaking.toList().forEach { it.close() }; reset(RelayError.Lost()); sink.close(); scope.cancel() } }
 
     suspend fun keep(key: ByteArray?) = withContext(line) { kept = key }
 
@@ -180,17 +234,14 @@ class RelayConnection(
     }
 
     private fun say(o: Opened, message: JsonObject) {
-        val plain = message.toString().toByteArray() // what an app sends is small: as it is
-        val frame = Crypto.seal(if (o.deflate) byteArrayOf(0) + plain else plain, o.keys.send, Crypto.nonce(sent++))
-        if (!o.socket.send(frame)) { reset(RelayError.Lost(), o); throw RelayError.Lost() }
+        if (!o.socket.send(o.seal(message, sent++))) { reset(RelayError.Lost(), o); throw RelayError.Lost() }
     }
 
     // The connection
 
     private suspend fun ensure() {
-        if (open != null) {
-            if (clock() - lastHeard < timing.idle || alive()) return
-        }
+        val was = open
+        if (was != null && (clock() - lastHeard < timing.idle || alive() || open != null && open !== was)) return // or gone over to the direct way meanwhile
         val c = connecting ?: scope.async(start = CoroutineStart.LAZY) { try { dial() } finally { connecting = null } }.also { connecting = it }
         c.await()
     }
@@ -214,17 +265,73 @@ class RelayConnection(
         val began = clock()
         try {
             val own = kept ?: withContext(io) { keys.get(computer.id) } ?: throw RelayError.NotPaired()
-            val socket = net.connect(Relay.socket(computer.relay, computer.id)).also { shaking = it }
-            val o = try { Handshake.shake(socket, computer.key.base64(), own, patience = timing.handshake) } finally { shaking = null }
-            open = o
-            sent = 0; received = 0; session++
-            lastHeard = clock()
-            listen(o)
-            Log.add("connected in ${clock() - began} ms")
+            val near = net.near
+            val info = if (near != null) withContext(io) { place?.direct } else null
+            if (near != null && info != null) both(own, near, info) else take(byRelay(own), null)
+            Log.add("connected in ${clock() - began} ms${if (here != null) ", directly" else ""}")
         } catch (e: Exception) {
             Log.add("couldn't connect: ${e.brief}")
             throw net.plain(e)
-        }
+        } finally { shaking.closeBut(open?.socket) }
+    }
+
+    private suspend fun byRelay(own: ByteArray) =
+        Handshake.shake(net.connect(Relay.socket(computer.relay, computer.id)).also { shaking += it }, computer.key.base64(), own, patience = timing.handshake)
+
+    private fun take(o: Opened, near: Any?, moved: Boolean = false) {
+        open = o
+        sent = o.sent; received = o.received; session++
+        here = near
+        lastHeard = clock()
+        if (near != null) failed = null
+        listen(o)
+        sink.trySend(Event.On(near != null, moved, session))
+        scope.launch(io) { place?.went(near != null) }
+    }
+
+    /** Both ways, the direct one a little ahead: whichever is open first. Away from home that costs a moment, once for each network. */
+    private suspend fun both(own: ByteArray, near: Any, info: DirectInfo) {
+        tried = near; triedAt = clock()
+        val ahead = if (failed == near) 0 else if (withContext(io) { place?.worked == true }) timing.aheadAgain else timing.ahead
+        val came = Channel<Pair<Any?, Result<Opened>>>(Channel.UNLIMITED)
+        val over = CompletableDeferred<Unit>()
+        val tries = listOf(
+            scope.launch { came.send(near to attempt { net.directly(near, info, computer, own, shaking) }); over.complete(Unit) },
+            scope.launch { withTimeoutOrNull(ahead) { over.await() }; came.send(null to attempt { byRelay(own) }) })
+        try {
+            val (way, first) = came.receive()
+            if (way == null || first.isFailure) failed = near
+            first.getOrNull()?.let { return take(it, way) }
+            val (other, second) = came.receive()
+            second.getOrNull()?.let { return take(it, other) }
+            val (relay, direct) = (if (way == null) first to second else second to first).let { (r, d) -> r.exceptionOrNull()!! to d.exceptionOrNull()!! }
+            // What it says there of this device isn't sealed: it counts only if the relay leads nowhere
+            throw if (relay.nowhere && (direct is RelayError.NotPaired || direct is RelayError.OldApp)) direct else relay
+        } finally { tries.forEach { it.cancel() } } // the other one isn't needed
+    }
+
+    /**
+     * Goes over from the relay to the direct way if there is one now, home again: opened beside the connection there is, and taken in a moment when nothing
+     * waits for its answer. The other way round it's a connection that broke. `soon`: something has changed, else once a minute.
+     */
+    suspend fun tryDirect(soon: Boolean = false): Unit = withContext(line) {
+        val old = open ?: return@withContext
+        val near = net.near ?: return@withContext
+        if (here != null || moving || !soon && tried == near && clock() - triedAt < timing.directAgain) return@withContext
+        moving = true
+        val made = ArrayList<RelaySocket>()
+        try {
+            val info = withContext(io) { place?.direct } ?: return@withContext
+            val own = withContext(io) { keys.get(computer.id) } ?: return@withContext
+            tried = near; triedAt = clock()
+            val o = net.directly(near, info, computer, own, made)
+            var left = 100
+            while (open === old && waiting.isNotEmpty() && left-- > 0) delay(100)
+            if (open !== old || waiting.isNotEmpty() || net.near != near) { tried = null; return@withContext } // another time
+            Log.add("going over to the direct way")
+            take(o, near, moved = true)
+            old.socket.close()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = near; Log.add("not directly: ${e.brief}") } finally { made.closeBut(open?.socket); moving = false }
     }
 
     private fun listen(o: Opened) = scope.launch {
@@ -235,10 +342,7 @@ class RelayConnection(
     private fun deliver(o: Opened, frame: ByteArray) {
         if (o !== open) return
         val m = try {
-            if (frame.size < 28 || Crypto.number(frame) < received) throw GeneralSecurityException("an old number")
-            val plain = Crypto.open(frame, o.keys.receive)
-            received = Crypto.number(frame) + 1
-            (if (o.deflate) Crypto.unpack(plain) else plain).json()
+            o.open(frame, received).also { received = Crypto.number(frame) + 1 }
         } catch (e: GeneralSecurityException) {
             // Not sealed by the computer: the word before closing for old apps, which the relay could have written too. No more than a lost connection.
             Log.add("a message can't be opened: ${e.brief}")
@@ -262,6 +366,7 @@ class RelayConnection(
         if (o !== of) return
         Log.add("connection closed: ${e.brief}")
         open = null
+        here = null
         o.socket.close()
         val failed = waiting.values.toList()
         waiting.clear()

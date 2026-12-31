@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http is for the direct way to a computer at home, whose address can't be named here; what goes there is encrypted by ourselves. The relay is reached by
+     https only: `Relay.address` and `OkNet` see to that, whatever stands here. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="true">semenov.ai</domain></domain-config>
+</network-security-config>

@@ -8,6 +8,7 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application android:name=".HegemonApp" android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/App"
+        android:networkSecurityConfig="@xml/network"
         android:localeConfig="@xml/languages" android:allowBackup="false" android:dataExtractionRules="@xml/no_backup">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>

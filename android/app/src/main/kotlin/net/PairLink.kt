@@ -12,7 +12,7 @@ import java.net.URLDecoder
  * A `hegemon://pair?...` link, as the computer shows it, or the https form of it, which the QR code holds (`https://<relay>/pair#...`).
  * Anybody can write one, so what's in it is checked (docs/devices.md, Links and errors).
  */
-data class PairLink(val computer: Paired, /** base64url, as it came. */ val secret: String) {
+data class PairLink(val computer: Paired, /** base64url, as it came. */ val secret: String, /** Where it is in its own network. */ val direct: DirectInfo? = null) {
     val id get() = computer.id
     val name get() = computer.name
     val secretBytes get() = secret.base64URL()!!
@@ -43,7 +43,7 @@ data class PairLink(val computer: Paired, /** base64url, as it came. */ val secr
             val key = q["key"]?.base64URL()?.takeIf { it.size == 32 } ?: return null
             val secret = q["secret"]?.takeIf { it.base64URL()?.isNotEmpty() == true } ?: return null
             val name = q["name"].orEmpty().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ").take(60).ifEmpty { "Mac" }
-            return PairLink(Paired(id, name, relay, key.base64()), secret)
+            return PairLink(Paired(id, name, relay, key.base64()), secret, q["at"]?.let(DirectInfo::of))
         }
 
         /** 32 hex digits. */

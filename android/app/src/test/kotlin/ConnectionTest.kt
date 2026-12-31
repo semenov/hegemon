@@ -32,7 +32,7 @@ import java.io.IOException
 private class Pretend : Net {
     val key = ByteArray(32) { 9 }
     val id = "0123456789abcdef0123456789abcdef"
-    val secret = ByteArray(16) { 5 }
+    var secret = ByteArray(16) { 5 }
     val paired = Paired(id, "studio", "wss://hegemon.semenov.ai", Crypto.publicKey(key).base64())
     val devices = HashSet<String>()
     var run = "one"
@@ -48,7 +48,19 @@ private class Pretend : Net {
     override fun connect(url: String): RelaySocket = Wire().also { wires += it; refuses?.invoke(it) }
     override suspend fun get(url: String) = 404 to null
 
-    inner class Wire : RelaySocket {
+    /** The network the phone is in, and what's at the computer's address there. Null: nobody answers. */
+    override var near: Any? = null
+    var home: ((Wire) -> Unit)? = {}
+    override fun connect(host: String, port: Int, near: Any): RelaySocket = Wire(host).also { wires += it; home.let { h -> if (h == null) it.shut = true else h(it) } }
+    val relayed get() = wires.filter { it.host == null }
+    val direct get() = wires.filter { it.host != null }
+
+    inner class Wire(/** Null: by the relay. */ val host: String? = null) : RelaySocket {
+        /** It never opens. */
+        var shut = false
+        /** Says welcome, and then nothing that the computer has sealed. */
+        var impostor = false
+        override suspend fun ready() { if (shut) kotlinx.coroutines.awaitCancellation() }
         private val out = Channel<ByteArray>(Channel.UNLIMITED)
         override val incoming get() = out
         override var closeCode = 0
@@ -63,7 +75,8 @@ private class Pretend : Net {
             if (!open) return false
             if (dead) return true
             val k = keys
-            if (k == null) hello(data.json()!!) else {
+            if (impostor) { if (k == null) plain("""{"t":"welcome","eph":"${Crypto.publicKey(Crypto.bytes(32)).base64()}","api":16}""") }
+            else if (k == null) hello(data.json()!!) else {
                 val m = Crypto.unpack(Crypto.open(data, k.receive)).json()!!
                 asked += m
                 answer(this, m)?.let { (status, body) -> say("""{"id":${m.int("id")},"status":$status,"body":$body}""") }
@@ -72,6 +85,7 @@ private class Pretend : Net {
         }
         private fun hello(m: JsonObject) {
             val theirs = m.bytes("key")!!
+            assertEquals("whom it wants", host != null, m.bytes("to").contentEquals(Crypto.to(id, m.bytes("eph")!!)))
             if (m.text("t") == "pair") {
                 if (!m.bytes("proof").contentEquals(Crypto.proof(secret, theirs, m.bytes("eph")!!))) return plain("""{"t":"error","code":"pairing_over","error":"used"}""")
                 devices += theirs.base64()
@@ -107,6 +121,8 @@ class ConnectionTest {
         try { body(c) } finally { c.close(); runCurrent() }
     }
     private suspend fun fails(block: suspend () -> Unit): RelayError? = try { block(); null } catch (e: RelayError) { e }
+    /** But for the word that it's connected. */
+    private suspend fun RelayConnection.next(): RelayConnection.Event { while (true) events.receive().let { if (it !is RelayConnection.Event.On) return it } }
     private suspend fun RelayConnection.post(path: String, body: JsonObject? = null) = request("POST", path, body)
 
     @Test fun asksAndHears() = test { c ->
@@ -115,7 +131,7 @@ class ConnectionTest {
         assertEquals(listOf<JsonElement>(JsonPrimitive("/a"), JsonPrimitive("/b")), both)
         assertEquals("one connection for all", 1, far.wires.size)
         far.wires[0].say("""{"t":"list","rev":1}""")
-        assertEquals("list", (c.events.receive() as RelayConnection.Event.Push).message.text("t"))
+        assertEquals("list", (c.next() as RelayConnection.Event.Push).message.text("t"))
     }
 
     /** The connection breaks before the answer: once more over a new one, with the same key, so that it isn't done twice. */
@@ -205,7 +221,7 @@ class ConnectionTest {
         w.incoming.trySend(once)
         runCurrent()
         assertFalse(w.open)
-        assertTrue(c.events.receive() is RelayConnection.Event.Lost)
+        assertTrue(c.next() is RelayConnection.Event.Lost)
     }
 
     @Test fun anotherNetworkInTheMiddleOfAnAnswer() = test { c ->
@@ -388,5 +404,169 @@ class StoreTest {
         assertEquals(setOf(other), pocket.all.keys)
         assertEquals(listOf(other), Disk(folder.root).computers().all.map { it.id })
         assertFalse(folder.root.resolve("lists/${far.id}.json").exists())
+    }
+}
+
+/** The direct way at home, past the relay. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DirectTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val far = Pretend()
+    private val pocket = Pocket()
+    private val studio = DirectInfo(47433, listOf("192.168.1.5"))
+    private var told: DirectInfo? = studio
+    private var missing: String? = null
+    private lateinit var local: LocalNetwork
+
+    private fun serve(w: Pretend.Wire, m: JsonObject): Pair<Int, String>? = when (m.text("path")) {
+        "/chats" -> { if (m.text("method") == "SUB") { w.say("""{"id":${m.int("id")},"status":200,"body":{"ok":true}}"""); w.say("""{"t":"list","rev":1,"chats":[]}"""); null } else 200 to "{}" }
+        "/api/version" -> 200 to """{"api":16,"can":["worked_out"]${told?.let { ""","direct":{"port":${it.port},"at":["${it.at[0]}"]}""" }.orEmpty()}}"""
+        "/api/projects" -> 200 to "[]"
+        else -> 200 to """{"ok":true}"""
+    }
+    private fun test(body: suspend TestScope.(Computers) -> Unit) = runTest {
+        far.answer = ::serve
+        val d = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(d + SupervisorJob())
+        val disk = Disk(folder.root)
+        local = LocalNetwork(disk) { missing }
+        val all = Computers(World(far, pocket, disk, scope, { currentTime }, d, d, line = { d }, local = local)) { "Anna's phone" }
+        local.changed = { far.near = local.open; all.nearChanged() }
+        try { body(all) } finally { scope.cancel(); runCurrent() }
+    }
+    private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
+    private fun link(direct: DirectInfo? = studio) = PairLink(far.paired, java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(far.secret), direct)
+    private fun TestScope.tied(all: Computers, link: PairLink = link()): Store { all.start(); all.tying.opened(link); wait(); assertNull(all.tying.error); return all.current!! }
+
+    @Test fun whereItMayLead() {
+        assertEquals(DirectInfo(47433, listOf("192.168.1.5", "10.0.0.2", "studio.local")), DirectInfo.of("47433,192.168.1.5,8.8.8.8,10.0.0.2,172.32.0.1,evil.com,studio.local,a/b.local"))
+        for (s in listOf("", "47433", "0,10.0.0.1", "70000,10.0.0.1", "47433,1.2.3.4", "47433,10.0.0.256", "47433,10.0.0.1:80")) assertNull(s, DirectInfo.of(s))
+        val l = PairLink.of("hegemon://pair?relay=wss://hegemon.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=47433,192.168.1.5,studio.local")!!
+        assertEquals(listOf("192.168.1.5", "studio.local"), l.direct!!.at)
+        assertNull(PairLink.of("hegemon://pair?relay=wss://hegemon.semenov.ai&mac=${far.id}&key=${"A".repeat(43)}&secret=BQUF&name=studio&at=80,8.8.8.8")!!.direct)
+    }
+
+    /** The router has no internet: tied by the code and working all the same. */
+    @Test fun tiedAtHomeWithoutTheInternet() = test { all ->
+        far.refuses = { it.breaks() }; far.online = false
+        local.now("home")
+        val s = tied(all)
+        assertEquals(Connection.Online, s.connection)
+        assertTrue(s.direct)
+        assertEquals("the code was enough, nobody asked the relay", 0, far.relayed.size)
+        assertEquals("only the one that's used is open", 1, far.wires.count { it.open })
+    }
+
+    @Test fun outOfTheHouseAndHomeAgain() = test { all ->
+        local.now("home")
+        val s = tied(all)
+        local.now(null); wait()
+        assertEquals(Connection.Online, s.connection)
+        assertFalse(s.direct)
+        assertEquals("the old one is closed", listOf<String?>(null), far.wires.filter { it.open }.map { it.host })
+        // Something is being asked for as it comes home: it's let finish first
+        far.answer = { w, m -> if (m.text("path") == "/slow") null else serve(w, m) }
+        val asked = async { try { s.call("GET", "/slow", timeout = 3_000) } catch (_: RelayError) { null } }
+        runCurrent()
+        local.now("home"); wait(2_000)
+        assertFalse(s.direct)
+        assertEquals(Connection.Online, s.connection)
+        wait(3_000); asked.await(); wait()
+        assertTrue(s.direct)
+        assertEquals("never without a connection", Connection.Online, s.connection)
+        assertEquals("/chats", far.wires.last().asked.first { it.text("method") == "SUB" }.text("path"))
+        assertEquals(1, far.wires.count { it.open })
+        // Another way out into the internet, and the network at home is the same
+        val n = far.wires.size
+        all.networkChanged(); wait()
+        assertEquals("the direct one stays", n, far.wires.size)
+    }
+
+    /** Somebody else's network, where another device has that address: a moment's wait, then the relay, and next time no wait at all. */
+    @Test fun nobodyThere() = test { all ->
+        val s = tied(all)
+        far.home = null
+        local.now("a café"); wait(5_000)
+        assertEquals(Connection.Online, s.connection)
+        val n = far.relayed.size
+        far.wires.last { it.open }.breaks(); runCurrent()
+        assertEquals("at once", n + 1, far.relayed.size)
+        wait()
+        assertEquals(Connection.Online, s.connection)
+        // The computer has come there after all
+        far.home = {}; wait(80_000)
+        assertTrue(s.direct)
+    }
+
+    /** Who says "welcome" there and can't seal an answer isn't the computer, neither when connecting, nor going over, nor tying. */
+    @Test fun anImpostor() = test { all ->
+        far.home = { it.impostor = true }
+        local.now("a café"); all.start(); all.tying.opened(link()); wait(4_000)
+        assertNull(all.tying.error)
+        assertEquals("the computer itself knows us", 1, far.devices.size)
+        val s = all.current!!
+        wait(5_000)
+        assertEquals(Connection.Online, s.connection)
+        assertFalse(s.direct)
+        wait(200_000)
+        assertFalse(s.direct)
+        assertTrue(far.direct.none { it.open })
+        // "You aren't on the list" from there counts for nothing while the relay is there
+        far.home = { it.plain("""{"t":"error","code":"not_paired","error":"not paired"}""") }
+        far.relayed.last().breaks(); wait(3_000)
+        assertEquals(Connection.Online, s.connection)
+    }
+
+    /** The computer took the code, but its answer was lost on the way. */
+    @Test fun theDirectAnswerIsLost() = test { all ->
+        local.now("home")
+        val link = link()
+        far.home = { it.dead = true }
+        all.start(); all.tying.opened(link); runCurrent()
+        far.devices += Crypto.publicKey(pocket.all[far.id]!!).base64()
+        far.secret = ByteArray(16) // used up
+        wait(8_000)
+        assertNull(all.tying.error)
+        assertEquals(Connection.Online, all.current!!.connection)
+    }
+
+    /** Tied by the digits elsewhere, or an address that has changed: the computer tells where it is. */
+    @Test fun learnsWhereItIs() = test { all ->
+        local.now("home")
+        val s = tied(all, link(direct = null)); wait(1_000)
+        assertTrue("told over the relay, then gone over", s.direct)
+        assertEquals(Whereabouts.Kept(studio, true), Disk(folder.root).way(far.id))
+        far.home = { if (it.host != "192.168.1.9") it.breaks() }
+        told = DirectInfo(47433, listOf("192.168.1.9"))
+        far.wires.last().breaks(); wait(2_000)
+        assertTrue(s.direct)
+        assertEquals("192.168.1.9", far.wires.last { it.open }.host)
+        all.forget(far.id); wait()
+        assertNull(Disk(folder.root).way(far.id))
+    }
+
+    /** Where the system asks: nothing goes there before we've said why, and a no leaves the relay. */
+    @Test fun saysWhyBeforeTheSystemAsks() = test { all ->
+        missing = "LOCAL"
+        local.now("home"); all.start(); all.tying.opened(link()); wait()
+        assertEquals(0, far.wires.size)
+        val page = all.tying.telling!!
+        missing = null; local.answered(); page.say(true); wait()
+        assertNull(all.tying.telling)
+        assertTrue(all.current!!.direct)
+        assertFalse(local.offers(studio))
+    }
+
+    @Test fun aNoLeavesTheRelay() = test { all ->
+        val s = tied(all)
+        missing = "LOCAL"; local.now("home"); wait(100_000)
+        assertEquals("not without a word", 0, far.direct.size)
+        assertTrue(local.offers(s.server!!.direct))
+        local.answered(); wait(100_000)
+        assertFalse("once", local.offers(studio))
+        assertTrue("also after a new start", LocalNetwork(Disk(folder.root)).asked)
+        assertEquals(0, far.direct.size)
+        missing = null; local.look(); wait() // allowed in the system's settings
+        assertTrue(s.direct)
     }
 }

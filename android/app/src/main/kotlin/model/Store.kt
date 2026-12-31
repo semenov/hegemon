@@ -34,6 +34,7 @@ class World(
     val timing: RelayConnection.Timing = RelayConnection.Timing(),
     val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
     val told: Told = object : Told {},
+    val local: LocalNetwork = LocalNetwork(),
 )
 
 sealed interface Connection {
@@ -60,6 +61,8 @@ class Store(val computer: Paired, private val world: World) {
     var projects by mutableStateOf<List<Project>?>(null); private set
     /** What the server said of itself; null until it has. */
     var server by mutableStateOf<ServerInfo?>(null); private set
+    /** Straight to the computer, past the relay: how it's connected now, or was the last time. */
+    var direct by mutableStateOf(false); private set
     /** While another computer is on the screen: who waits here. Null if it doesn't answer. */
     var attention by mutableStateOf<Attention?>(null); private set
     /** Whether it has answered, or failed to, since the app started. */
@@ -70,10 +73,13 @@ class Store(val computer: Paired, private val world: World) {
     /** The code for one more device, while its page is open. */
     var adding by mutableStateOf<AddingDevice?>(null)
 
+    /** The network at home, and the leave to go into it. */
+    val local get() = world.local
     val linux get() = (list?.rest?.get("system") as? JsonPrimitive)?.contentOrNull == "linux"
 
     private val scope = CoroutineScope(world.scope.coroutineContext + SupervisorJob(world.scope.coroutineContext[Job]))
-    private val conn = RelayConnection(computer, world.keys, world.net, world.timing, world.clock, world.line(), world.io)
+    private val place = Whereabouts(computer.id, world.disk)
+    private val conn = RelayConnection(computer, world.keys, world.net, world.timing, world.clock, world.line(), world.io, place)
     private val feeds = LinkedHashMap<String, ChatFeed>()
     private var active = false
     private var connecting: Job? = null
@@ -112,6 +118,10 @@ class Store(val computer: Paired, private val world: World) {
                 if (connection == Connection.Online) connection = Connection.Connecting
                 if (active) reconnect()
             }
+            is RelayConnection.Event.On -> {
+                direct = e.direct
+                if (e.moved && active) reconnect() // it's connected all the while, only the subscriptions are made anew
+            }
         } }
     }
 
@@ -134,7 +144,7 @@ class Store(val computer: Paired, private val world: World) {
         health = scope.launch {
             while (true) {
                 delay(15_000)
-                if (connection == Connection.Online) loadServer() // a dead connection turns out so
+                if (connection == Connection.Online) { loadServer(); conn.tryDirect() } // a dead connection turns out so
             }
         }
     }
@@ -187,11 +197,14 @@ class Store(val computer: Paired, private val world: World) {
 
     /** The phone is in another network, or in one again: the old socket leads nowhere, and there's no sense in waiting out the pause between two tries. */
     fun networkChanged() {
-        conn.drop("another network")
+        conn.networkChanged()
         if (!active) return
         stopConnecting(forget = false)
         reconnect()
     }
+
+    /** The network at home came or went, or the system lets us into it now. */
+    fun nearChanged() { scope.launch { conn.nearChanged() } }
 
     /** Takes this device off the computer's list and ends (`Computers.forget`). */
     fun leave() {
@@ -307,7 +320,11 @@ class Store(val computer: Paired, private val world: World) {
     fun act(work: suspend Store.() -> Unit): Job = scope.launch { try { work() } catch (e: RelayError) { problem = e.shown } catch (e: ServerError) { problem = e.shown } }
 
     private suspend fun loadServer() {
-        try { call("GET", "/api/version", timeout = 8_000).read(ServerInfo.serializer())?.let { if (it != server) { server = it; save() } } } catch (_: RelayError) {} catch (_: ServerError) {}
+        val s = try { call("GET", "/api/version", timeout = 8_000).read(ServerInfo.serializer()) ?: return } catch (_: RelayError) { return } catch (_: ServerError) { return }
+        if (s == server) return
+        server = s
+        save()
+        if (withContext(world.io) { place.learn(s.direct) }) conn.tryDirect(soon = true)
     }
 
     fun loadProjects() {
