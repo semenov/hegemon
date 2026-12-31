@@ -54,6 +54,9 @@ func marked(marks string) (out []string) {
 
 // Looking at a project runs nothing that the settings of a repository in it name.
 func TestLookingRunsNothing(t *testing.T) {
+	// Without the machine's own: git-lfs set up for all, as on GitHub's, would mix with the bait called lfs. That name stays: gitView has a rule for it.
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	dir, _ := filesProject(t)
 	marks := filepath.Join(t.TempDir(), "marks")
 	run := foreign(t, dir, marks)
@@ -96,9 +99,9 @@ func TestLookingRunsNothing(t *testing.T) {
 	}
 	change()
 	// The settings do run where git is let: else the test says nothing.
-	exec.Command("git", "-C", sub, "status").Run()
-	if got := marked(marks); !slices.Contains(got, "r1-clean") || !slices.Contains(got, "r1-lfs") && !slices.Contains(got, "r1-process") || !slices.Contains(got, "r3-clean") {
-		t.Fatal("the bait doesn't work:", got)
+	said, err := exec.Command("git", "-C", sub, "status").CombinedOutput()
+	if got := marked(marks); err != nil || !slices.Contains(got, "r1-clean") || !slices.Contains(got, "r1-worktree") || !slices.Contains(got, "r1-lfs") && !slices.Contains(got, "r1-process") || !slices.Contains(got, "r3-clean") {
+		t.Fatalf("the bait doesn't work: %v, %v\n%s", got, err, said)
 	}
 	os.RemoveAll(marks)
 	os.MkdirAll(marks, 0o755)
