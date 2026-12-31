@@ -1,0 +1,166 @@
+package ai.semenov.hegemon
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.IOException
+import java.util.Locale
+
+/** A speech model of the computer's (docs/protocol.md, Dictation on the computer). The list is its own: a new model needs no new app. */
+@Serializable data class SpeechModel(
+    val id: String, val name: String, val about: String = "", @SerialName("about_ru") val aboutRu: String = "", val languages: List<String> = emptyList(),
+    /** It takes a few languages at once. */ val several: Boolean = false,
+    /** absent, loading, preparing, ready, failed, cannot */ val state: String = "absent",
+    val size: Long = 0, val done: Long = 0, val why: String? = null,
+) {
+    val goodFor get() = if (Language.russian && aboutRu.isNotEmpty()) aboutRu else about
+    val ready get() = state == "ready"
+    val going get() = state == "loading" || state == "preparing"
+    val progress get() = if (state == "preparing" || ready) 1f else if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else 0f
+    val mb get() = size / 1_000_000
+}
+
+/** What stands between a tap on the microphone and the dictation. */
+sealed interface SpeechAsk {
+    data object Go : SpeechAsk
+    /** The model is on its way to the computer. */
+    data object Loading : SpeechAsk
+    /** All is there, and nobody has said yet that the sound goes to the computer. */
+    data object Consent : SpeechAsk
+    data class Download(val model: SpeechModel) : SpeechAsk
+    /** The phone's language isn't the usual model's, and this one knows it. */
+    data class Suited(val model: SpeechModel, val language: String) : SpeechAsk
+    data object Away : SpeechAsk
+    data class Say(val text: String) : SpeechAsk
+}
+
+/**
+ * Who turns speech into text here: always the computer the phone is tied to, for now (SpeechPlace.swift; docs/dictation.md, On the computer). Which of
+ * its models, and in what language, is this phone's own choice, sent with every dictation.
+ */
+class Speech(private val world: World) {
+    @Serializable data class Kept(
+        val model: String? = null, val languages: Map<String, List<String>> = emptyMap(),
+        /** Told that the sound goes to the computer, and said yes. */ val agreed: Boolean = false,
+        /** By computer: what it said last, for the time without a connection. */ val said: Map<String, List<SpeechModel>> = emptyMap(),
+    )
+    private var kept by mutableStateOf(world.disk.speech() ?: Kept())
+    private fun keep(k: Kept) { if (k == kept) return; kept = k; world.scope.launch(world.writing) { world.disk.saveSpeech(k) } }
+
+    val model get() = kept.model ?: OWN
+    val agreed get() = kept.agreed
+    /** What's spoken to it; none: it finds out itself. */
+    fun languages(model: String) = kept.languages[model].orEmpty()
+    fun pick(model: String) { keep(kept.copy(model = model)); Log.add("speech: by $model, as chosen") }
+    fun speak(l: List<String>, to: String) { keep(kept.copy(languages = if (l.isEmpty()) kept.languages - to else kept.languages + (to to l))) }
+    fun agree() { keep(kept.copy(agreed = true)) }
+
+    fun models(store: Store) = kept.said[store.computer.id].orEmpty()
+    /** The chosen one, or another. */
+    fun state(store: Store, id: String = model) = models(store).firstOrNull { it.id == id }
+    /** The first that knows what this phone's owner speaks, where the usual one doesn't and nobody has chosen. */
+    private fun suited(store: Store): Pair<SpeechModel, String>? {
+        val l = Language.spoken.firstOrNull() ?: return null
+        if (kept.model != null || l == "ru" || l == "en") return null
+        return models(store).firstOrNull { it.id != OWN && it.state != "cannot" && l in it.languages }?.let { it to l }
+    }
+
+    suspend fun refresh(store: Store) {
+        val rows = (store.call("GET", "/api/hearing") as? JsonObject)?.get("models")
+        took(rows.readRows(SpeechModel.serializer()), store)
+    }
+    /** What the microphone looks like depends on it. */
+    fun look(store: Store) { if (store.server?.can("hearing") == true) store.quietly { refresh(store) } }
+
+    /** May one begin? If the computer is known to be ready it isn't asked again: the first words wait for nobody. */
+    suspend fun before(store: Store): SpeechAsk {
+        if (store.connection is Connection.Offline) return SpeechAsk.Away
+        if (store.server?.can("hearing") == false) return SpeechAsk.Say(Update.cannot(store.server))
+        if (agreed && state(store)?.ready == true && suited(store) == null) return SpeechAsk.Go
+        try { refresh(store) } catch (e: IOException) { return SpeechAsk.Say(e.shown) }
+        suited(store)?.let { (m, l) -> if (!m.ready) return SpeechAsk.Suited(m, l); pick(m.id) }
+        val m = state(store) ?: return SpeechAsk.Say(Update.cannot(store.server))
+        return when {
+            m.ready -> if (agreed) SpeechAsk.Go else SpeechAsk.Consent
+            m.going -> SpeechAsk.Loading
+            m.state == "cannot" -> SpeechAsk.Say(ServerText.show(m.why.orEmpty()))
+            else -> SpeechAsk.Download(m)
+        }
+    }
+
+    // The loading
+
+    /** Bytes a second, of the chosen one. */
+    var speed by mutableStateOf(0.0); private set
+    /** By the world's clock. */
+    var lastByte by mutableStateOf(0L); private set
+    private val marks = ArrayDeque<Pair<Long, Long>>()
+    private var watching: Job? = null
+    private var watched: Store? = null
+
+    private fun took(models: List<SpeechModel>, store: Store) {
+        val was = state(store)
+        keep(kept.copy(said = kept.said + (store.computer.id to models)))
+        val now = state(store)?.takeIf { it.state == "loading" } ?: return; val t = world.clock()
+        if (now.done < (was?.done ?: 0)) marks.clear()
+        if (marks.lastOrNull().let { it == null || now.done > it.second }) lastByte = t
+        marks.addLast(t to now.done)
+        while (t - marks.first().first > 8_000) marks.removeFirst()
+        val (since, from) = marks.first()
+        if (t - since > 1_000) speed = (now.done - from) * 1000.0 / (t - since)
+    }
+    private fun change(id: String, store: Store, to: (SpeechModel) -> SpeechModel) = took(models(store).map { if (it.id == id) to(it) else it }, store)
+
+    /** Has the computer load it, and follows that until it's over. */
+    fun load(store: Store, id: String = model) {
+        marks.clear(); speed = 0.0; lastByte = world.clock()
+        change(id, store) { it.copy(state = "loading", done = 0, why = null) }
+        follow(store) {
+            try { store.call("POST", "/api/hearing", which(id)); true } catch (e: IOException) {
+                change(id, store) { it.copy(state = "failed", why = e.shown) }
+                models(store).any { it.going } // asked again, the computer wouldn't say why
+            }
+        }
+    }
+    /** Also a load begun before, or from another device. */
+    fun watch(store: Store) { if (watching?.isActive != true || watched !== store) follow(store) { true } }
+
+    /** Stops the loading, or removes it. */
+    fun remove(store: Store, id: String = model) = follow(store) { try { store.call("DELETE", "/api/hearing", which(id)) } catch (e: IOException) { store.problem = e.shown }; true }
+    private fun which(id: String) = buildJsonObject { put("model", id) }
+
+    private fun follow(store: Store, first: suspend () -> Boolean) {
+        watching?.cancel(); watched = store
+        watching = world.scope.launch {
+            if (!first()) return@launch
+            while (true) {
+                // No connection: it goes on there
+                try { refresh(store); if (models(store).none { it.going }) return@launch } catch (_: IOException) {}
+                delay(700)
+            }
+        }
+    }
+
+    /** The computer hasn't got it, though we thought so. */
+    fun gone(store: Store) = change(model, store) { it.copy(state = "absent", done = 0) }
+
+    companion object {
+        /** The one that's taken while nobody has chosen, by the computer's name for it. */
+        const val OWN = "gigaam-v4"
+        /** Said before the first sound goes there. */
+        val goes get() = tr("What you dictate goes to your computer encrypted, is recognized there and isn't kept.", "Звук уйдёт на ваш компьютер в зашифрованном виде, распознается там и не сохранится.")
+        /** By the system's name for it. `alone`: with a capital, in a list of its own. */
+        fun language(code: String, alone: Boolean = true): String {
+            val l = Language.locale; val name = Locale.forLanguageTag(code).getDisplayLanguage(l).ifEmpty { code }
+            return if (alone) name.replaceFirstChar { it.titlecase(l) } else name.replaceFirstChar { it.lowercase(l) }.takeIf { Language.russian } ?: name
+        }
+    }
+}

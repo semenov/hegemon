@@ -35,11 +35,18 @@ class World(
     val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
     val told: Told = object : Told {},
     val local: LocalNetwork = LocalNetwork(),
+    /** A new one for each time it's opened. */
+    var mic: () -> Mic = { throw MicTrouble("", "none") },
+    /** How much sound of one dictation is kept in memory, in bytes. */
+    val mostSound: Int = Dictation.most(Runtime.getRuntime().maxMemory()),
 ) {
     /** What's written goes to the disk in its order: what's gone must not come back. */
     val writing = io.limitedParallelism(1)
     val outbox = Outbox(this)
     val drafts = Drafts(this)
+    val speech = Speech(this)
+    /** The one that has the microphone, or waits for its last words. */
+    var dictating: Dictation? = null
 }
 
 sealed interface Connection {
@@ -80,6 +87,8 @@ class Store(val computer: Paired, private val world: World) {
 
     /** The network at home, and the leave to go into it. */
     val local get() = world.local
+    val speech get() = world.speech
+    val clock get() = world.clock()
     val linux get() = (list?.rest?.get("system") as? JsonPrimitive)?.contentOrNull == "linux"
 
     private val scope = CoroutineScope(world.scope.coroutineContext + SupervisorJob(world.scope.coroutineContext[Job]))
@@ -386,7 +395,7 @@ class Store(val computer: Paired, private val world: World) {
     /** Its page is gone, maybe only because the phone was turned or another page lies over it: back soon, it's all there. */
     fun leave(c: OpenChat) {
         if (--c.pages > 0) return
-        c.closing = scope.launch { delay(30_000); close(c.id, c); if (chats[c.id] === c) chats.remove(c.id) }
+        c.closing = scope.launch { delay(30_000); while (c.field.dictation.active && !c.field.dictation.stuck) delay(1_000); close(c.id, c); if (chats[c.id] === c) chats.remove(c.id) }
     }
     /** A chat before its first message; one that has become a chat is over. */
     fun beginning(what: Route) = beginnings[what]?.takeIf { it.made == null } ?: Beginning(what, this, world).also { beginnings[what] = it }

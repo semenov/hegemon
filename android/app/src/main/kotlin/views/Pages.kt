@@ -23,6 +23,8 @@ import kotlinx.serialization.Serializable
     @Serializable data class Waiting(val entry: String) : Route
     @Serializable data object Usage : Route
     @Serializable data object Settings : Route
+    /** The speech models. */
+    @Serializable data object Speech : Route
     @Serializable data object Devices : Route
     @Serializable data object AddDevice : Route
     @Serializable data object Account : Route

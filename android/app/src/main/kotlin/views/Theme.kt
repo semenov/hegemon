@@ -50,6 +50,8 @@ object Theme {
     val userBubble = Color(0xFF2E2E34)
     /** Only on what's the main thing to press. */
     val aurora = Brush.linearGradient(listOf(accent, violet))
+    /** Round the box one dictates in. */
+    val glow = Brush.linearGradient(listOf(accent.copy(alpha = 0.5f), violet.copy(alpha = 0.5f)))
 }
 
 /** Exo 2 for everything, JetBrains Mono for code. The files are the iPhone's, put in by the build (app/build.gradle.kts). */

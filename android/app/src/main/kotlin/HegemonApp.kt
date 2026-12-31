@@ -23,11 +23,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 
 class HegemonApp : Application() {
     /** All that isn't a screen: it outlives them, so a phone that's turned loses nothing. */
     lateinit var computers: Computers; private set
     lateinit var notes: Notes; private set
+    private lateinit var world: World
 
     override fun onCreate() {
         super.onCreate()
@@ -41,7 +43,7 @@ class HegemonApp : Application() {
         val disk = Disk(noBackupFilesDir)
         val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        computers = Computers(World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local)) {
+        computers = Computers(World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }).also { world = it }) {
             (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null } ?: Build.MODEL).take(40)
         }
         notes.onScreen = { computers.onScreen }
@@ -77,6 +79,11 @@ class HegemonApp : Application() {
     var asksNear = false
         set(yes) { field = yes; computers.local.look() }
 
+    /** Out of sight Android gives no app the microphone: what was said is heard to the end. */
+    fun leaves() { world.dictating?.finish() }
+    /** A debug build hears this instead (tools/android-dictation.py). */
+    fun hears(file: String) { world.mic = { FileMic(File(file)) } }
+
     /** The system's language may change while the app lives, ours too, in the system's settings. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -107,6 +114,8 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("relay")?.let(Relay::address)?.let { Relay.forCodes = it }
             if (intent.getBooleanExtra("checkList", false)) Store.checks = true
             intent.getStringExtra("pushAddress")?.let(notes::given) // tools/android-push.py
+            intent.getStringExtra("dictateFile")?.let((application as HegemonApp)::hears) // tools/android-dictation.py
+            if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)
             if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
             if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
         }
@@ -115,5 +124,5 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); computers.local.look(); computers.start(); notes.look() }
-    override fun onStop() { super.onStop(); computers.pause() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as HegemonApp).leaves(); computers.pause() }
 }

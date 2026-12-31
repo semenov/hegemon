@@ -151,7 +151,7 @@ hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, 
 - **Decided**: settings, devices and the email are pages, not panels: back leads out of each. A long press on a row in place of the iPhone's swipes, which on Android belong to going back. The computers' menu over the list only with two or more; one more is added, and one forgotten, in the settings.
 - **An action** is a function on `Store` in `model/Actions.kt`: `act { call(...) }` shows what went wrong by itself (`store.problem`). Nothing is changed in the list by the app itself: the change comes from the computer half a second later.
 - **The logic is without Compose** and tested so (`HomeTest`): `model/Home.kt` (order, search, "few projects"), `model/Agents.kt` (the card of limits). The usage page takes its windows and colors from there.
-- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): not begun; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6); the speech model (step 7).
+- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): not begun; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6).
 
 ## Which technology
 
@@ -284,20 +284,7 @@ It's a preview with a client library for trying only, and may change. The old wa
 
 ## Dictation
 
-First version: **on the computer**, ready since Dec 31 (`docs/protocol.md`, Dictation on the computer; how the iPhone does it: `docs/dictation.md`); the app sends 16 kHz sound over its ordinary connection. The models to choose from come from the computer as a ready list, with their texts and languages (`GET /api/hearing`): show it as it is. Android's own recognition isn't used: it may send the voice to Google.
-
-On the phone itself, later. What the probe says, for a step that hears 640 ms, on this Mac's cores through the emulator:
-
-| | file | a step, 4 threads | 2 threads | memory of the app |
-|---|---|---|---|---|
-| INT8 | 241 MB, with the rest 259 | 22 ms (86 ms of processor) | 33 ms | 390 MB |
-| INT4 | 151 MB | 23 ms | | 330 MB |
-
-- A step has to take well under 640 ms. By the same guess of 8 to 15 times slower: some 200 to 500 ms on a weak phone, 100 on a middling one. So **new and middling phones very likely manage it, weak ones hardly**, and there the 400 MB are as bad as the time: Android ends other apps, then ours. INT4 saves the download, hardly time or memory.
-- On a slowed emulator, with the Mac busy, 24 steps weren't done in 15 s after loading, which itself took 14 s.
-- So: offered from 6 GB of memory up, and only after the phone has heard a test recording fast enough, the same measuring as `hgm-xdr5m9` makes for iPhones. All others stay with the computer.
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/pull/4329), the usual library for this, can't do this streaming model yet (the change is open): ONNX Runtime directly, as in the probe, and the search over it written in Kotlin after `GigaEngine.swift`. Its library is 36 MB in the installed app, so it should be loaded with the model, not come with the first version.
-- The quality of these compressed files is compared by `hgm-xdr5m9`, on the computer; the numbers are the same everywhere.
+On the computer, there since Dec 31; on the phone itself later: `docs/android-dictation.md`.
 
 ## Building and checking
 
@@ -355,7 +342,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions (done Dec 31, hgm-caftcf: Writing in a chat, above), model, attachments, secrets, sharing into the app (hgm-v8ecsu) | a whole day's work with one project | 2, 3 |
 | 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; left: the tasks, the inbox, comments | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
-| 7 | **Dictation through the computer** | the microphone in the composer | 4, `hgm-xdr5m9` |
+| 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
 | 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive | 8; **the limited account**; the user's yes for the release |
 | 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables; dictation on the phone. The direct way at home: done Dec 31 (Directly, above) | | 8 |

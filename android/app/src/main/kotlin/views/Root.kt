@@ -42,6 +42,7 @@ import androidx.navigation3.ui.NavDisplay
         NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { when (r) {
             Route.Home -> HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, go)
             Route.Settings -> SettingsPage(now, back, go) { pages.home(id); computers.forget(id) }
+            Route.Speech -> SpeechPage(now, back)
             Route.Devices -> DevicesPage(now, back) { go(Route.AddDevice) }
             Route.AddDevice -> AddDevicePage(now, back)
             Route.Account -> AccountPage(now, back)

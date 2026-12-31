@@ -1,0 +1,239 @@
+package ai.semenov.hegemon
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.IOException
+import java.util.UUID
+
+/** All that was said, until the final text. In pieces: one array that doubles itself would need three times the memory for a moment. */
+private class Sound {
+    private val parts = ArrayList<ByteArray>()
+    var size = 0; private set
+    fun add(b: ByteArray) { if (b.isNotEmpty()) { parts += b; size += b.size } }
+    fun part(from: Int, to: Int): ByteArray {
+        val out = ByteArray(to - from); var at = 0
+        for (p in parts) {
+            val a = maxOf(from, at); val b = minOf(to, at + p.size)
+            if (a < b) p.copyInto(out, a - from, a - at, b - at)
+            at += p.size
+            if (at >= to) break
+        }
+        return out
+    }
+}
+
+/**
+ * One field's dictation (Dictation.swift): the microphone's sound goes to the computer piece by piece, and each answer has the text so far. All of the
+ * sound stays here until the final text, so a lost connection or a server started anew loses nothing; it's never written to the disk. It belongs to the
+ * field, not to the screen: a phone that's turned goes on listening.
+ */
+class Dictation(private val world: World, private val store: Store, private val field: Field) {
+    enum class Phase { Idle, Starting, Recording, Finishing }
+
+    var phase by mutableStateOf(Phase.Idle); private set
+    val active get() = phase != Phase.Idle
+    /** How loud it is now, 0 to 1. Read it only while drawing: it changes twenty times a second. */
+    var level by mutableFloatStateOf(0f); private set
+    /** The text so far. */
+    var heard by mutableStateOf(""); private set
+    /** What's in the way of the sound: a call or another app has the microphone. It goes on by itself. */
+    var cut by mutableStateOf(false); private set
+    /** The computer doesn't answer just now; what's said is kept here and goes there later. */
+    var waiting by mutableStateOf(false); private set
+    /** The computer takes its time to load the model. */
+    var preparing by mutableStateOf(false); private set
+    /** It couldn't be recognized; all of the sound is still here (`again`, `leave`). `stuckWhy`: the computer's word. */
+    var stuck by mutableStateOf(false); private set
+    var stuckWhy by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<String?>(null)
+    /** By the world's clock. */
+    var startedAt by mutableStateOf(0L); private set
+    /** Where the words go. */
+    var splice by mutableStateOf(Splice()); private set
+    /** It has just begun and put Send where the microphone was tapped: a second quick tap is meant for neither. */
+    val fresh get() = active && world.clock() - tappedAt < 700
+    fun seconds() = ((world.clock() - startedAt) / 1000).coerceAtLeast(0)
+
+    private var tappedAt = 0L
+    private var mic: Mic? = null
+    private var sound = Sound()
+    private var session = ""
+    private var job: Job? = null
+    /** The microphone is closed, and all it heard is in `sound`. */
+    private var allIn = false
+    /** Why the microphone is gone, until the text is there. */
+    private var broken: String? = null
+    private var word: CompletableDeferred<Boolean>? = null
+    private var then: (() -> Unit)? = null
+
+    /** The microphone may be used by now. `from`, `to`: what's selected in the field, or the cursor; null is the end. */
+    fun start(from: Int? = null, to: Int? = from) {
+        if (active) return
+        splice = Splice.of(field.text, from, to)
+        heard = ""; error = null; sound = Sound(); allIn = false; tappedAt = world.clock(); startedAt = tappedAt
+        session = UUID.randomUUID().toString()
+        phase = Phase.Starting
+        world.dictating = this
+        job = world.scope.launch {
+            launch { talk() } // at once, with nothing yet: the computer takes its model into memory meanwhile
+            launch { delay(400); preparing = heard.isEmpty() && !answered }
+            val m = world.mic(); mic = m
+            try { withContext(world.io) { m.open() } } catch (e: MicTrouble) { return@launch fail(e.text) }
+            if (phase != Phase.Starting) return@launch
+            startedAt = world.clock(); phase = Phase.Recording
+            listen()
+        }
+    }
+    private var answered = false
+
+    /** Stops the microphone and waits for the final text; `send` comes after it, if all went well. */
+    fun finish(send: (() -> Unit)? = null) {
+        if (send != null) then = send
+        if (phase == Phase.Starting) return cancel()
+        if (phase != Phase.Recording) return
+        phase = Phase.Finishing
+        cut = false; level = 0f
+        world.scope.launch { close() }
+    }
+    private suspend fun close() {
+        val m = mic ?: return; val all = sound
+        withContext(world.io + NonCancellable) { m.close() }
+        all.add(m.take())
+        if (all === sound) { mic = null; allIn = true }
+    }
+
+    /** Drops what was said. */
+    fun cancel() {
+        if (!active) return
+        val id = session
+        store.quietly { call("DELETE", "/api/hearing/$id") }
+        over()
+        field.typed()
+    }
+
+    private fun over() {
+        mic?.let { m -> world.scope.launch(world.io) { m.close() } }
+        mic = null; phase = Phase.Idle; level = 0f; cut = false; waiting = false; preparing = false; answered = false
+        stuck = false; stuckWhy = null; broken = null; word = null; then = null; sound = Sound()
+        if (world.dictating === this) world.dictating = null
+        job?.cancel() // the last thing: it may be this very one
+    }
+
+    private fun end(text: String) {
+        val why = broken; val next = then
+        if (why != null) error = if (text.isEmpty()) why else why + " " + tr("What you said before that is in the text field.", "Сказанное до этого осталось в поле ввода.")
+        val words = splice
+        over()
+        field.said(text, words)
+        if (why == null) next?.invoke()
+    }
+    private fun fail(why: String) { Log.add("dictation: $why"); error = why; val t = heard; val s = splice; val id = session; store.quietly { call("DELETE", "/api/hearing/$id") }; over(); field.said(t, s) }
+
+    // The microphone
+
+    /** Until Stop. On Android whoever has the microphone instead of us (a call, the assistant) leaves ours open and mute; one that breaks is opened anew. */
+    private suspend fun listen() {
+        var since: Long? = null; var tried = 0L
+        while (phase == Phase.Recording) {
+            delay(TICK)
+            if (phase != Phase.Recording) return
+            val m = mic ?: return; val now = world.clock(); val came = m.take()
+            if (!m.held && !m.broken && (since == null || came.isNotEmpty())) {
+                if (since != null) { sound.add(ByteArray(BYTES / 2)); since = null; cut = false; Log.add("microphone: goes on") } // half a second: a word broken off and the next one don't become one
+                sound.add(came); level = level * 0.5f + m.level * 0.5f
+                if (sound.size >= world.mostSound) return broke(tr("One dictation can't be longer than this.", "Длиннее одна диктовка быть не может."))
+                continue
+            }
+            sound.add(came)
+            if (since == null) { since = now; tried = 0; Log.add(if (m.held) "microphone: taken away" else "microphone: no sound") }
+            level = 0f
+            if (m.held) cut = true
+            if (now - since > if (m.held) PATIENCE else EFFORT) return broke(tr("The recording was cut off by a call or another app and couldn't go on.", "Запись прервал звонок или другое приложение, и продолжить её не удалось."))
+            if (m.broken && now - tried >= 1_000) {
+                if (tried != 0L) cut = true // one that's back at once is told to nobody
+                tried = now
+                val next = world.mic()
+                withContext(world.io) { m.close(); try { next.open() } catch (e: MicTrouble) { Log.add("microphone: ${e.message}") } }
+                if (phase == Phase.Recording && mic === m) mic = next else withContext(world.io + NonCancellable) { next.close() }
+            }
+        }
+    }
+    /** It's gone for good: what it heard until then is still recognized to the end, and the reason is said with the text. */
+    private fun broke(why: String) { Log.add("dictation: $why"); if (sound.size == 0) return fail(why); broken = why; finish() }
+
+    // The computer
+
+    @Serializable private data class Heard(val text: String = "", val have: Int = 0, val final: Boolean = false)
+
+    /** One request at a time, each with all that was said since the last: on a slow connection they're fewer and longer. What's there is what the answer says. */
+    private suspend fun talk() {
+        val speech = world.speech; val model = speech.model; val languages = speech.languages(model).joinToString("-"); val id = session
+        var handed = 0; var failures = 0; var lost: Long? = null; var warm = true
+        while (true) {
+            while (!warm && !(phase == Phase.Finishing && allIn) && sound.size - handed < STEP) delay(TICK)
+            warm = false
+            val to = minOf(sound.size, handed + BITE); val last = phase == Phase.Finishing && allIn && to == sound.size
+            val why: String? = try {
+                val piece = sound.part(handed, to)
+                val body = withContext(world.work) { buildJsonObject { put("model", model); put("language", languages); put("offset", handed); put("audio", piece.base64()); put("final", last) } }
+                val r = store.call("POST", "/api/hearing/$id", body, 40_000).read(Heard.serializer()) ?: throw RelayError.Protocol("no text")
+                lost = null; waiting = false; preparing = false; answered = true
+                if (r.final) return end(r.text)
+                failures = if (r.have > handed || piece.isEmpty()) 0 else failures + 1
+                handed = minOf(r.have, sound.size)
+                // Heard again from the start, it's shorter than what's shown until it has caught up
+                if (r.text.length >= heard.length && r.text != heard) { heard = r.text; field.typed() }
+                if (failures <= 3) continue
+                null
+            } catch (e: ServerError) {
+                Log.add("dictation: the computer: ${e.message}")
+                failures++; waiting = false; lost = null
+                if (e.code == "not_found") handed = 0 // started anew
+                if (e.code == "no_model") speech.gone(store) else if (failures < if (e.code == "not_found") 3 else 2) { delay(200); continue }
+                e.shown
+            } catch (e: RelayError) {
+                val since = lost ?: world.clock(); lost = since
+                waiting = true
+                if (e.passes && !(phase == Phase.Finishing && world.clock() - since > 12_000)) { delay(1_000); warm = sound.size == 0; continue }
+                e.shown
+            }
+            // The person is asked, and the sound stays
+            waiting = false; lost = null; failures = 0
+            Log.add("dictation: stuck")
+            if (phase != Phase.Finishing) { phase = Phase.Finishing; cut = false; level = 0f; close() }
+            val answer = CompletableDeferred<Boolean>()
+            word = answer; stuckWhy = why; stuck = true
+            val again = answer.await()
+            stuck = false; stuckWhy = null
+            if (!again) return end(heard)
+        }
+    }
+    /** After it failed: all of it once more, or what was understood until then. */
+    fun again() { word?.complete(true) }
+    fun leave() { then = null; word?.complete(false) }
+
+    companion object {
+        /** 16 kHz, mono, 16 bits: bytes a second. */
+        const val BYTES = 32_000
+        private const val TICK = 50L
+        /** What goes at least, 0.15 s of it, and at most. */
+        private const val STEP = 4_800
+        private const val BITE = 10 * BYTES
+        /** How long somebody else may have the microphone: nobody expects to be recorded again after a long call. And how long it's tried when nobody has it. */
+        private const val PATIENCE = 120_000L
+        private const val EFFORT = 10_000L
+        /** The computer takes an hour. Here a third of what the app may have in memory at most: a phone may give as little as 192 MB. */
+        fun most(memory: Long) = minOf(3_600L * BYTES, memory / 3).toInt() / 2 * 2
+    }
+}

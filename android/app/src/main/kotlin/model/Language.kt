@@ -30,6 +30,9 @@ object Language {
     /** What the system's own language comes to here. */
     var systemRussian by mutableStateOf(false); private set
 
+    /** The languages one has picked for the phone, by their codes: what one speaks, as far as is known. */
+    var spoken by mutableStateOf(emptyList<String>()); internal set
+
     private val own = Build.VERSION.SDK_INT >= 33
 
     fun start(context: Context) = look(context)
@@ -38,6 +41,7 @@ object Language {
     fun look(context: Context) {
         val code = if (own) context.getSystemService(LocaleManager::class.java).applicationLocales.languages().firstOrNull().orEmpty() else kept(context)
         val system = if (own) context.getSystemService(LocaleManager::class.java).systemLocales else Resources.getSystem().configuration.locales
+        spoken = system.languages().distinct()
         set(Choice.entries.firstOrNull { it.code == code } ?: Choice.System, isRussian(system.languages()))
     }
 

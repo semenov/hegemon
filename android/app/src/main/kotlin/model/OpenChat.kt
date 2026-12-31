@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -18,8 +19,10 @@ import java.io.IOException
 import java.util.UUID
 
 /** A field one writes a message in. It lives outside the screen, which Android builds anew whenever the phone is turned; what's in it is on the disk. */
-class Field(private val world: World, private val computer: String, private val box: String) {
+class Field(private val world: World, val store: Store, private val box: String) {
     val state = TextFieldState()
+    val dictation = Dictation(world, store, this)
+    private val computer = store.computer.id
     val text get() = state.text.toString()
     private var kept = Draft()
     private var read = false
@@ -34,7 +37,15 @@ class Field(private val world: World, private val computer: String, private val 
     } }
 
     /** The text has changed, or may have. */
-    fun typed() { if (read && text != kept.text && !(leaving && text.isEmpty())) keep(Draft(text)) }
+    fun typed() { val now = whole; if (read && now != kept.text && !(leaving && now.isEmpty())) keep(Draft(now)) }
+    /** With what's being dictated: Android may end the app before it's all there. */
+    private val whole get() = dictation.let { if (it.active && it.heard.isNotEmpty()) it.splice.text(it.splice.fit(it.heard)).first else text }
+
+    /** What was dictated goes in, and the cursor after it. Nothing heard changes nothing: what was selected stays. */
+    fun said(words: String, at: Splice) {
+        if (words.isNotEmpty()) at.text(at.fit(words)).let { (all, end) -> state.edit { replace(0, length, all); selection = TextRange(end) } }
+        typed()
+    }
     private fun keep(d: Draft) { kept = d; world.drafts.keep(computer, box, d) }
 
     /** Empties the field and gives what was in it, null if it was nothing. The disk keeps it until `sent`. */
@@ -52,7 +63,7 @@ class Field(private val world: World, private val computer: String, private val 
  */
 class OpenChat(val id: String, private val store: Store, private val world: World) : ChatFeed, Pictures {
     val model = ChatModel(id)
-    val field = Field(world, store.computer.id, id)
+    val field = Field(world, store, id)
     /** Why there's nothing to show. */
     var refused by mutableStateOf<String?>(null); private set
     /** On the screen, the app in front: what comes is read. */
@@ -183,7 +194,7 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
 /** A chat before its first message: a project's, a new one's, the one over all, a topic. The words stay in the field until the chat is there. */
 class Beginning(val what: Route, private val store: Store, world: World) {
     private val project = when (what) { is Route.Draft -> what.project; Route.GeneralDraft -> "*planning"; else -> "*topic" }
-    val field = Field(world, store.computer.id, "new:$project")
+    val field = Field(world, store, "new:$project")
     var sending by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     /** The chat's ID. */

@@ -40,6 +40,10 @@ class Disk(private val dir: File) {
         get() = askedFile.exists()
         set(yes) { try { if (yes) askedFile.writeAside(ByteArray(0)) else askedFile.delete() } catch (e: IOException) { Log.add("couldn't keep that it was asked: ${e.brief}") } }
 
+    private val speechFile = File(dir, "speech.json")
+    @Synchronized fun speech(): Speech.Kept? = try { speechFile.takeIf { it.exists() }?.readBytes()?.json()?.read(Speech.Kept.serializer()) } catch (_: IOException) { null }
+    @Synchronized fun saveSpeech(k: Speech.Kept) = written("the speech model's choice") { speechFile.writeAside(wire.encodeToString(Speech.Kept.serializer(), k).toByteArray()) }
+
     // What's written and not sent (Outbox.kt)
 
     private fun unsentFile(id: String) = File(dir, "outbox/$id.json")
