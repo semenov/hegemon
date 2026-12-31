@@ -20,7 +20,7 @@ final class Connecting: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("connect-" + n + (ru ? "-ru" : "") + ".png"))
     }
 
-    private func allow() { // notifications, at the first connection
+    private func allow() { // notifications, at the first connection; the local network
         let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if b.waitForExistence(timeout: 6) { b.tap() }
     }
@@ -231,9 +231,21 @@ final class Connecting: XCTestCase {
         field.typeText(try String(contentsOfFile: dir + "/code.txt", encoding: .utf8).filter(\.isNumber))
         shot(app, "why-again-typed")
         app.buttons["pair.go"].tap()
+        direct(app, instead: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: 25))
         XCTAssertTrue(again.waitForNonExistence(timeout: 25))
         shot(app, "why-back")
+    }
+
+    /// The page about working directly at home comes after the code, once in an app's life: Continue, and iOS asks about the local network.
+    private func direct(_ app: XCUIApplication, instead field: XCUIElement) {
+        let go = app.buttons["direct.continue"]
+        for _ in 0..<50 where !go.exists && field.exists { usleep(500_000) }
+        guard go.exists else { return }
+        sleep(1)
+        shot(app, "why-direct")
+        go.tap()
+        allow()
     }
 
     /// iOS asks whether to open a link that came from outside.
