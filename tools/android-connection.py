@@ -4,9 +4,14 @@ tied by a link and by the digits, the list through breaks of every kind, another
   tools/android.sh run && tools/android-connection.py <dir with relayd, hegemon and client.test> [port]
 client.test: `../tools/go.sh test -c -o <dir>/client.test .` in backend/; it changes the chats, by TestSend with a stand-in for Claude.
 Pictures go to <dir>/shots. Prints a line for each check, some two minutes; fails at the first that isn't so."""
-import os, re, shutil, sys, threading, time
+import json, os, re, shutil, sys, threading, time
 sys.dont_write_bytecode = True
 from android_check import *
+
+def mine():
+    """This phone as the computer calls it: "... 2" when one of the same name was there from an earlier run."""
+    called = shell('settings get global device_name').strip()
+    return [d['name'] for d in json.load(open(f'{S}/a/state/devices.json')) if d['name'].startswith(called)][-1]
 
 def main():
     for d in ('newcomer', 'while-away'): shutil.rmtree(f'{S}/a/projects/{d}', ignore_errors=True) # of an earlier run
@@ -55,7 +60,7 @@ def main():
     left = time.time(); shell('input keyevent HOME'); fits('a while in the background: the socket is closed', socket, 30); assert time.time() - left > 9, 'too soon'
     n = connected(); start(); fits('back: connected at once', lambda: connected() > n, 5)
 
-    name = shell('settings get global device_name').strip(); cli('a', 'devices', 'revoke', name)
+    name = mine(); cli('a', 'devices', 'revoke', name)
     fits('taken off the list: said at once', lambda: seen('no longer connected to MacBook Pro', 'Connect again', 'city-bike')); shot('removed')
     opens(link('a')); tap('Connect'); fits('a new code brings it back', lambda: seen('MacBook Pro', 'city-bike') and not seen('no longer'), 30)
     tap('Settings'); tap('Forget this Mac'); tap('Forget')

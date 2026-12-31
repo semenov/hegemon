@@ -390,7 +390,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
             if (find) Box(round.padding(2.dp)) { IconPress(Glyph.Search, tr("Search", "Поиск"), Theme.text, 18, search) }
             Row(Modifier.clip(CircleShape).background(Theme.aurora).clickable(role = Role.Button, onClick = new).heightIn(min = 52.dp).padding(horizontal = 22.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Sign(Glyph.Plus, 16, Theme.ground)
-                Text(if (topics) tr("New topic", "Новая тема") else tr("New project", "Новый проект"), style = ui(17, FontWeight.SemiBold, Theme.ground), maxLines = 1)
+                Text(if (topics) tr("New topic", "Новая тема") else tr("New project", "Новый проект"), style = ui(17, FontWeight.SemiBold, Theme.ground), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     }

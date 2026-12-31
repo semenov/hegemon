@@ -98,10 +98,7 @@ import java.io.IOException
     val asSystem = tr("As on this $device, now $system.", "Как на этом $device, сейчас $system.")
     fun name(c: Tongue?) = c?.label ?: tr("System", "Как в системе")
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(3.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Language", "Язык"), Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
-            Text(name(Language.choice), style = ui(14.5, FontWeight.Medium, Theme.accent)); Sign(Glyph.UpDown, 12, Theme.accent)
-        }
+        Ends(end = { Text(name(Language.choice), style = ui(14.5, FontWeight.Medium, Theme.accent)); Sign(Glyph.UpDown, 12, Theme.accent) }) { Text(tr("Language", "Язык"), style = ui(15.5, FontWeight.SemiBold)) }
         Text(if (Language.choice == null) asSystem else tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы."), style = quiet(13))
     }
     if (choosing) Panel({ choosing = false }) { leave ->
