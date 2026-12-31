@@ -39,7 +39,7 @@ En la misma red, tus dispositivos pueden hablar directamente con el ordenador, y
 
 ## En un navegador
 
-Lunokod también se abre en un navegador, en cualquier dispositivo, en [web.lunokod.app](https://web.lunokod.app). El navegador se vincula a tu ordenador como cualquier otro dispositivo: los chats pasan cifrados por nuestro servidor y no podemos leerlos. El navegador guarda su clave de forma que la página no puede entregarla, lo que has escrito y no has enviado, y pequeñas marcas como el idioma. «Desvincular este navegador» borra la clave.
+Lunokod también se abre en un navegador, en cualquier dispositivo, en [web.lunokod.app](https://web.lunokod.app). El navegador se vincula a tu ordenador como cualquier otro dispositivo: los chats pasan cifrados por nuestro servidor y no podemos leerlos. El navegador guarda su clave de forma que la página no puede entregarla, lo que has escrito y no has enviado, y pequeñas marcas como el idioma. Safari no puede guardar una clave de esa forma, así que allí se guarda cifrada, y quien sustituyera la página podría llevarse la propia clave. «Desvincular este navegador» borra la clave.
 
 **La propia página viene de nuestro servidor** cada vez que la abres. Quien lograra entrar en el servidor y cambiarla vería los chats de quienes la abran entonces y podría escribir a los agentes en su nombre. Las apps no tienen este riesgo.
 

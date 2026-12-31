@@ -39,7 +39,7 @@ Sur un même réseau, vos appareils peuvent parler directement à l’ordinateur
 
 ## Dans un navigateur
 
-Lunokod s’ouvre aussi dans un navigateur, sur n’importe quel appareil, à l’adresse [web.lunokod.app](https://web.lunokod.app). Le navigateur est associé à votre ordinateur comme tout autre appareil : les chats passent chiffrés par notre serveur et nous ne pouvons pas les lire. Le navigateur conserve sa clé sous une forme que la page ne peut pas divulguer, ce que vous avez saisi sans l’envoyer et de petits repères comme la langue. « Dissocier ce navigateur » supprime la clé.
+Lunokod s’ouvre aussi dans un navigateur, sur n’importe quel appareil, à l’adresse [web.lunokod.app](https://web.lunokod.app). Le navigateur est associé à votre ordinateur comme tout autre appareil : les chats passent chiffrés par notre serveur et nous ne pouvons pas les lire. Le navigateur conserve sa clé sous une forme que la page ne peut pas divulguer, ce que vous avez saisi sans l’envoyer et de petits repères comme la langue. Safari ne sait pas conserver une clé sous cette forme : elle y est donc conservée chiffrée, et quiconque remplacerait la page pourrait prendre la clé elle-même. « Dissocier ce navigateur » supprime la clé.
 
 **La page elle-même vient de notre serveur** chaque fois que vous l’ouvrez. Quiconque parviendrait à pénétrer dans le serveur et à la remplacer verrait les chats de ceux qui l’ouvrent alors et pourrait écrire aux agents en leur nom. Les apps n’ont pas ce risque.
 

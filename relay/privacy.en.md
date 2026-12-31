@@ -39,7 +39,7 @@ In the same network your devices can talk to the computer directly, and then the
 
 ## In a browser
 
-Lunokod also opens in a browser on any device, at [web.lunokod.app](https://web.lunokod.app). The browser is connected to your computer like any other device: the chats go through our server encrypted, and we can't read them. The browser keeps its key in a form the page can't give out, what you've typed and not sent, and small marks such as the language. "Disconnect this browser" deletes the key.
+Lunokod also opens in a browser on any device, at [web.lunokod.app](https://web.lunokod.app). The browser is connected to your computer like any other device: the chats go through our server encrypted, and we can't read them. The browser keeps its key in a form the page can't give out, what you've typed and not sent, and small marks such as the language. Safari can't store a key in that form, so there it is stored encrypted, and whoever replaced the page could take the key itself. "Disconnect this browser" deletes the key.
 
 **The page itself comes from our server**, each time you open it. Whoever managed to break into the server and replace the page could see the chats of those who open it then, and write to agents in their name. The apps don't have this risk.
 

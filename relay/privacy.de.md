@@ -39,7 +39,7 @@ Im selben Netzwerk können deine Geräte direkt mit dem Computer sprechen, und d
 
 ## Im Browser
 
-Lunokod läuft auch im Browser auf jedem Gerät, unter [web.lunokod.app](https://web.lunokod.app). Der Browser wird mit deinem Computer verbunden wie jedes andere Gerät: Die Chats laufen verschlüsselt über unseren Server, wir können sie nicht lesen. Der Browser speichert seinen Schlüssel so, dass die Seite ihn nicht herausgeben kann, außerdem Getipptes, das noch nicht gesendet ist, und kleine Merkposten wie die Sprache. „Diesen Browser trennen“ löscht den Schlüssel.
+Lunokod läuft auch im Browser auf jedem Gerät, unter [web.lunokod.app](https://web.lunokod.app). Der Browser wird mit deinem Computer verbunden wie jedes andere Gerät: Die Chats laufen verschlüsselt über unseren Server, wir können sie nicht lesen. Der Browser speichert seinen Schlüssel so, dass die Seite ihn nicht herausgeben kann, außerdem Getipptes, das noch nicht gesendet ist, und kleine Merkposten wie die Sprache. Safari kann einen Schlüssel so nicht speichern, deshalb liegt er dort verschlüsselt, und wer die Seite austauscht, könnte den Schlüssel selbst mitnehmen. „Diesen Browser trennen“ löscht den Schlüssel.
 
 **Die Seite selbst kommt von unserem Server**, jedes Mal, wenn du sie öffnest. Wer in den Server eindringen und die Seite austauschen könnte, sähe die Chats aller, die sie dann öffnen, und könnte in ihrem Namen an Agenten schreiben. Bei den Apps gibt es dieses Risiko nicht.
 
