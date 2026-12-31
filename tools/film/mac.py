@@ -131,5 +131,7 @@ def shoot(takes, F, port, key, phones):
                 finally: rec.send_signal(signal.SIGINT); rec.wait(60)
                 finish(tmp, F, name, starts, said, key(name))
             finally:
+                for p in mac.ways: p.terminate()
+                mac.ways.clear()
                 if stage: stage.end()
     finally: mac.end()

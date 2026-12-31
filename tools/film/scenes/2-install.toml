@@ -19,5 +19,5 @@ view = [{ take = "install", from = "agents+0.5", to = "done", look = [0.21, 0.15
 id = "ready"
 text = "Всё, можно работать. На Linux то же самое делается одной командой в терминале."
 say = "Всё, м+ожно раб+отать. На Л+инуксе то же с+амое д+елается одн+ой ком+андой в термин+але."
-view = [{ take = "install", from = "done", to = "end", look = [0.12, 0.0, 0.80, 0.68] }]
+view = [{ take = "install", from = "done", to = "end", look = [0.12, 0.0, 0.73, 0.61] }]
 pause = 0.7

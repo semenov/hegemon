@@ -13,7 +13,7 @@ tools/film.py shoot tour          # that take anew (none named: all), after a ch
 tools/film.py list                # pieces, their lengths, what's to be shot
 ```
 
-A new text or stress takes half a minute (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
+A new text or stress takes from a quarter of a minute to a minute and a half (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
 minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon/film`, never in git.
 
 ## What to change where
