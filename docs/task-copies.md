@@ -55,7 +55,7 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
     - Right before each one goes, with `autoMu` held, all is looked at anew: the copy is free, no program works in it (`copyNeeded`), none names the device or has its files open, the simulator is off,
       its script wasn't asked for it within the same time (`~/.hegemon/sims/<id>`, `~/.hegemon/android/emulator-<port>`).
     - A scratch server never does it (`realCopies`): its copies have the same numbers, and simctl is one for all.
-    - The scripts make it anew. `simctl delete` answers in 0.1 s, the room comes back seconds later, about as much as `du` says (11.4 GB of 11.5, tried on four).
+    - The scripts make it anew. `simctl delete` answers in 0.1 s, the room comes back within a minute, about as much as `du` says (11.4 GB of 11.5 on four; 25.5 of 26.9 on nine, the first time on the server).
     - The log: `grep -E "device removed|devices removed" ~/Library/Logs/hegemon.log`: each with its size, then all together with the disk's free room before and after; one that stays, with why: `grep "copy .* stays"`.
     - `TestDevices*`. What would go now, nothing deleted: `TOWER_DEVICES_DRY=1 ../tools/go.sh test -run TestDevicesDry -v .`
   - **What a copy doesn't have is told** (`workplace.note`). Ignored files up to 1 MB are brought (`bring`; not logs; `.claude`'s, and what `.worktreeinclude` names); changed in the copy: kept, and the agent is told. Ignored folders and larger files are only named

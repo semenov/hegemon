@@ -26,8 +26,8 @@ var emulatorAPIs = []string{"29", "36"}
 // the same names. A variable for the tests.
 var realCopies = func() bool { return copiesRoot() == filepath.Join(homeDir, ".hegemon", "copies") }
 
-// devicesSettle: simctl answers in 0.1 s, and the room comes back some seconds later. A variable for the tests.
-var devicesSettle = 15 * time.Second
+// devicesSettle: simctl answers in 0.1 s, and the room of nine came back in 40 s, not in 15. A variable for the tests.
+var devicesSettle = time.Minute
 
 type copyDevice struct {
 	Name  string
