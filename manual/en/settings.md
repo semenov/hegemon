@@ -23,7 +23,7 @@ There are few, on purpose: most things work one way that suits most people. Tap 
 
 - **Don't sleep while plugged in**: keeps a Mac reachable at any time.
 - **Devices**: what's connected, a code for a new one, removing an old one.
-- **Email**: optional. It shows which computers are yours and helps to connect them.
+- **Email**: optional. It says whose computer this is, and everything works without it.
 - **Deleted chats**: bring one back.
 - **Forget**: disconnects this device. The chats stay on the computer.
 

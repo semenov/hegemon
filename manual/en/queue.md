@@ -9,7 +9,7 @@ Every project has its own list of tasks. They start by themselves, top to bottom
 1. What you started or answered yourself.
 2. Then the rest, in the order of the list.
 
-Hold a task and drag it to move it. You can also just say it: "first the payment bug, then the rest". The project's chat changes the order too when it makes sense, and the card then says why.
+Drag a task by the lines at its right edge to move it. You can also just say it: "first the payment bug, then the rest". The project's chat changes the order too when it makes sense, and the card then says why.
 
 ## Start one right now
 
