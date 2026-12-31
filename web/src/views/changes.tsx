@@ -44,7 +44,7 @@ function Card({ t, chat }: { t: Todo; chat: string }) {
 }
 
 export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
-  const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat) ?? app.bygone.get(route.task)
+  const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.bygone.get(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat)
   const c = useChanges(route.chat, route.task, commitsOf(t)), two = useWide(900), all = c.all, { n } = route, at = n === undefined ? undefined : all[n]
   const to = (n: number): Route => ({ at: "changes", chat: route.chat, task: route.task, n })
   const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(!two && n !== undefined ? { ...route, n: undefined } : { at: "task", chat: route.chat, task: route.task })} />

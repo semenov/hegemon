@@ -28,12 +28,13 @@ import { useApp, useChat, useNow, useWatched } from "./use.ts"
 /** A task's page: what was asked for, how it stands, what the agent says, and all that was said and happened. As TaskPage.kt. */
 export function TaskPage({ id }: { id: string }) {
   const app = useWatched(useApp()), open = useChat()!, chat = useWatched(open.model)
-  const row = app.list?.tasks.rows.find(t => t.id === id && t.chat === chat.id), live = chat.task(id) ?? row, old = live ? undefined : app.bygone.get(id)
+  const row = app.list?.tasks.rows.find(t => t.id === id && t.chat === chat.id), live = chat.task(id)
   // One finished long ago isn't in the lists: the computer has it by its number, which its comments' answers tell too
   const [comments, set] = useState<Comment[]>(), [missing, miss] = useState(""), [mine, say] = useState<Comment[]>([]), [sure, ask] = useState(false), [busy, begin] = useState(false), [undoing, undo] = useState(false)
-  const [kept, keep] = useState(live)
+  const [kept, keep] = useState(live ?? row)
   useEffect(() => { if (live) keep(live) }, [live])
-  const t = live ?? old ?? kept, stamp = t && [t.stage, t.events?.length, t.events?.at(-1)?.at, t.steps?.at(-1)?.at, t.steps?.length, t.thread?.length, !!t.talking].join()
+  // The row of the list of all has only what a row shows
+  const t = live ?? app.bygone.get(id) ?? row ?? kept, stamp = t && [t.stage, t.events?.length, t.events?.at(-1)?.at, t.steps?.at(-1)?.at, t.steps?.length, t.thread?.length, !!t.talking].join()
   const online = app.link.state === "online"
   useEffect(() => {
     if (!online || !chat.loaded) return
@@ -42,7 +43,7 @@ export function TaskPage({ id }: { id: string }) {
     return () => { over = true }
   }, [id, stamp, online, chat.loaded])
   const found = () => { if (!live) app.findBygone(id, t?.key) }
-  useEffect(() => { if (online && chat.loaded && !live) found() }, [id, !live, online, chat.loaded])
+  useEffect(() => { if (online && chat.loaded) found() }, [id, !live, row, online, chat.loaded])
   if (!t) return <div className="wait">{missing || chat.loaded && comments ? <p className="muted">{missing || tr("There's no such task any more", "Такой задачи уже нет")}</p> : <span className="spinner big" />}</div>
 
   const s = statusOf(t), here = chat.meta.project, all = [...comments ?? [], ...mine], works = s === "running" && !waitsForRun(t) && !t.background?.length

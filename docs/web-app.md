@@ -26,7 +26,11 @@ of a comparison, after the Kotlin ones; `views/files.tsx`, `views/changes.tsx`, 
 - The code is in the page whole, in pieces of 60 lines with `content-visibility`, not a window of lines as on the phones: so the browser's own search and selection work. Numbers and signs are `::before`, so what's copied is the code alone.
 - While it's on the screen, the tree and git are asked every 4 s, the file every 3 s (`since`, `rev`: mostly "same"); the scroll stays where it was. Open folders are remembered in the browser.
 - Markdown opens as a document, with a button for its source; a link in it to another file of the project opens that. Pictures come as `data:`, which the CSP allows.
-- Left out: "Write about it" on lines, undoing a task's changes, PDFs and saving a file (that's `raw`).
+- **"Write about it"** (hgm-safdwz; `views/writes.tsx`, `linesOf`, `linesQuote`): over selected lines of a file and of a change, as in the apps (`docs/files.md`, Writing about lines): a word to the task, or to the project's chat. A box and a draft of its own.
+- **Undoing what a task changed** (hgm-safdwz; `model/undo.ts`, `views/undo.tsx`): the server's rules and words, `GET /api/chats/<id>/undo` and `POST …/undotodo` (`docs/task-store.md`, Undoing). Opening the window changes nothing. Open to other devices too.
+- A task beyond the last 30 comes shortened in the list, with no commits: its page asks for it whole by its number (`App.findBygone`), or it has neither changes nor the undoing.
+- A link `main.go:12` is a line of a file, not an address with the scheme `main.go` (`linkOf`). A link to a site on the computer, from another device, says that it opens there or in the app.
+- Left out: PDFs in a project's files and saving a file (that's `raw`).
 
 ## Settings, devices, usage
 
@@ -109,6 +113,8 @@ hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rule
   Its port is any free one, kept in `<state>/web-port`. `hegemon web --link` with the same two gives the link; in an agent's session also `HEGEMON_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.
 - Seen in Chromium only, Dec 31: 1440, 1000 and 390 wide; an answer as it's written, ready answers, a permission, a question with options, tasks and comments, a new project, a break (what was sent meanwhile went by
   itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read. Not in Safari or Firefox.
+- Undoing, tried on a scratch project with real git, from both pages: a double click, others' later work and uncommitted files kept, brought back byte for byte, a file changed while the window was open, a merge going on.
+  Its refusals "shared", "mixed" and "gone" were seen in tests only.
   Settings, devices and usage the same way, with `tools/stage-usage.py` and `TOWER_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
 - Files, Dec 31, on a scratch server: Chromium all of it, 1440, 1000 and 390 wide; WebKit (Safari's engine, not Safari) sending and the viewer. Drops and pastes were events made by a script, not a hand.
 - Search and the rest, Dec 31: Chromium, the same three widths, a scratch server with `tools/stage-search.py` and `claude-mock.py`. Not in Safari or Firefox, nor a selection made by a finger.
@@ -123,7 +129,7 @@ The door (`backend/web.go`) is on 127.0.0.1 alone, always, with no setting for t
 - **`hegemon web`** lets a browser in: a link with a word after `#` (it's in no log), once, for 10 minutes, kept as a hash. An agent's session can't get one for the real server (`pairAllowed`).
 - Then a browser is known by a **key it can't give out** (WebCrypto, ECDSA P-256, not extractable, in IndexedDB): it signs the server's random number with the origin. No cookie: one goes to every port of a host, so any project's site on localhost would get it.
   Nothing secret is sent, so a program that has taken the port while the server is off gets nothing to use later.
-- It may ask only for what's in `webCalls`: chats, tasks, the inbox, files to look at, what a message, a report or a question names, models, usage, the list of devices without the email. Not account, secrets, tying or removing devices, nor `raw`, a file as it is.
+- It may ask only for what's in `webCalls`: chats, tasks and undoing what one changed, the inbox, files to look at, what a message, a report or a question names, models, usage, the list of devices without the email. Not account, secrets, tying or removing devices, nor `raw`, a file as it is.
   Of a PATCH only the fields in `webFields`: a new setting isn't the page's by itself. A new feature of the page adds its call there, with thought.
 - **A file with keys never goes to a browser**: the apps show one after "Show anyway", which is `open` in the request, and `webMay` refuses any request with `open`. The page only says that it's for the app. The same for one that an answer links to (`fileToPass.keys`).
 - **`/v1/blobs/`** is plain HTTP, so it's guarded by itself: Host as everywhere, Origin ours (a GET of the page's own has none), and a word for that one file and that one deed, which only the WebSocket gives. What's there is sealed.
