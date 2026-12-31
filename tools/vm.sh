@@ -5,7 +5,7 @@
 #   tools/vm.sh up                a new Mac to try things by hand; on until `down`, run it in the background
 #   tools/vm.sh ssh [command]     in it, as its user (admin, password admin)
 #   tools/vm.sh put <file or folder>... <folder there>
-#   tools/vm.sh screen shot|texts|qr|wait|click|type|key|drag ...   its screen (tools/vm/screen.swift)
+#   tools/vm.sh screen shot|texts|qr|wait|click|right|type|key|drag ...   its screen (tools/vm/screen.swift)
 #   tools/vm.sh reboot | down
 #   tools/vm.sh remove            all of it, the image too
 # There's one for everybody: test and up hold it by `hegemon use mac-vm` themselves.

@@ -7,6 +7,7 @@
 //   screen <vnc url> wait <text> [seconds]      until it's there; exit 1 if it doesn't come (30 s)
 //   screen <vnc url> click <text>[#2] [seconds] waits for it, then clicks its middle; #2: the second from the top; or <x>,<y>
 //                                               <text> @ <other>: the one in line with the lowest <other> (a dialog's button: Restart @ Cancel)
+//   screen <vnc url> right <x>,<y>              the right button
 //   screen <vnc url> type <text>                US keyboard
 //   screen <vnc url> key <cmd+q>                return, tab, esc, space, delete, up, down, left, right, f1..., a letter
 //   screen <vnc url> drag <x>,<y> <x>,<y>       a wheel can't be turned there: a list is scrolled by its bar
@@ -158,7 +159,7 @@ func texts(_ image: CGImage, _ find: String? = nil) -> [Seen] {
 }
 
 let a = Array(CommandLine.arguments.dropFirst())
-guard a.count >= 2 else { die("screen <vnc url> shot|texts|qr|wait|click|type|key|drag ...") }
+guard a.count >= 2 else { die("screen <vnc url> shot|texts|qr|wait|click|right|type|key|drag ...") }
 let screen = Screen(a[0])
 func arg(_ i: Int) -> String { a.count > i ? a[i] : { die("\(a[1]): something is missing") }() }
 func point(_ s: String) -> (Int, Int)? { s.wholeMatch(of: /(\d+),(\d+)/).map { (Int($0.1)!, Int($0.2)!) } }
@@ -227,6 +228,9 @@ case "key":
     }
     keys.forEach { screen.key($0, true) }
     keys.reversed().forEach { screen.key($0, false) }
+case "right": // the right button; the menu it opens
+    guard let (x, y) = point(arg(2)) else { die("right <x>,<y>") }
+    screen.pointer(x, y, 0); screen.pointer(x, y, 4); usleep(120_000); screen.pointer(x, y, 0)
 case "drag":
     guard let (x, y) = point(arg(2)), let (x2, y2) = point(arg(3)) else { die("drag <x>,<y> <x>,<y>") }
     screen.pointer(x, y, 0); screen.pointer(x, y, 1)

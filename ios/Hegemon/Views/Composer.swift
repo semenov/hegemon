@@ -83,8 +83,9 @@ struct Composer: View {
     /// Two rows, as high as the text.
     private var expanded: Bool { typing || spoken || long }
     /// More than a line written with a real keyboard, on the Mac and the iPad: open, as with the one on the screen, else the text had three
-    /// lines beside the model's name. Until it's sent or the field is empty, so that it doesn't go to and fro at the limit.
+    /// lines beside the model's name. So does an unsent one found on coming back to the chat. Until it's sent or the field is empty, so that it doesn't go to and fro at the limit.
     @State private var long = false
+    private var isLong: Bool { !typing && UIDevice.current.userInterfaceIdiom == .pad && (text.count > 60 || text.contains("\n")) }
     /// How far the keyboard reaches above the home indicator. The composer lifts itself by
     /// this (its screen ignores the keyboard), so it and the chat above move on our curves:
     /// the keyboard's own ease-out going up, the same curve reversed coming down.
@@ -426,9 +427,7 @@ struct Composer: View {
         .onChange(of: text) {
             Drafts.keep(text, for: draftKey)
             if text.isEmpty { spoken = false }
-            if text.isEmpty { long = false } else if !long, focused, !typing, UIDevice.current.userInterfaceIdiom == .pad, text.count > 60 || text.contains("\n") {
-                withAnimation(.snappy(duration: 0.25)) { long = true }
-            }
+            if text.isEmpty { long = false } else if !long, isLong { withAnimation(.snappy(duration: 0.25)) { long = true } }
         }
         .onChange(of: enclosedIDs) { Drafts.keep(enclosed, for: draftKey) }
         .onChange(of: [enclosed.isEmpty, busy, focusShown, expanded], initial: true) {

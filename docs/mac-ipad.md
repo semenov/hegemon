@@ -67,7 +67,7 @@ Escape where nothing is open leaves the full screen: the system's way.
 
 (hgm-aujn3y, Dec 31; points 3 to 5 of the audit below.) A file or a picture let go anywhere over a chat goes to its box, which has a mint edge meanwhile (`DropFiles.swift`; the iPad too). They're read as the system's copies, deleted once attached; a folder is refused in
 words, a link or a piece of text alone isn't taken as a file. ⌘V with files copied in the Finder attaches them: files before pictures, since a file has its icon on the clipboard too. The box opens as with the keyboard on the screen once there's more than a line in it
-(`long` in `Composer`), until it's sent.
+(`long` in `Composer`), until it's sent; an unsent one found on coming back opens it too: at rest in a narrow window it was three words wide.
 
 ## Pages and panels
 

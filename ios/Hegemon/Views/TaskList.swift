@@ -226,7 +226,8 @@ struct TaskList: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(.top, 8)
+            // A narrow window of the iPad has its own three buttons over the title.
+            .padding(.top, beside == nil && !column && UIDevice.current.userInterfaceIdiom == .pad ? 32 : 8)
             .plainRow() }
             autoSwitch.plainRow()
             if auto?.atOnce != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
@@ -349,7 +350,7 @@ struct TaskList: View {
             .swipeActions(edge: .trailing) { ends(t) }
             #if targetEnvironment(macCatalyst)
             // A mouse can't swipe. Not on the iPad: a finger held there drags the task.
-            .contextMenu { begins(t); ends(t) }
+            .contextMenu { begins(t); cancels(t); Divider(); deletes(t) }
             #endif
     }
 
@@ -361,10 +362,15 @@ struct TaskList: View {
         }
     }
 
-    @ViewBuilder private func ends(_ t: Todo) -> some View {
+    @ViewBuilder private func ends(_ t: Todo) -> some View { deletes(t); cancels(t) }
+
+    @ViewBuilder private func deletes(_ t: Todo) -> some View {
         if t.running != true {
             Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
         }
+    }
+
+    @ViewBuilder private func cancels(_ t: Todo) -> some View {
         if chat.store?.cancelsTasks == true, t.canCancel {
             Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = Boxed(t) }.tint(Theme.faint)
         }
