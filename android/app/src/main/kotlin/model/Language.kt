@@ -79,7 +79,9 @@ object Language {
     val locale: Locale get() = regional(if (russian) "ru" else "en")
 
     /** A date by a template: "EEE", "dMMM". */
-    fun date(template: String, at: Date): String = locale.let { SimpleDateFormat(DateFormat.getBestDateTimePattern(it, template), it).format(at) }
+    /** Android's own; a test has another. */
+    var write: (template: String, at: Date) -> String = { template, at -> locale.let { SimpleDateFormat(DateFormat.getBestDateTimePattern(it, template), it).format(at) } }
+    fun date(template: String, at: Date): String = write(template, at)
 }
 
 /** A text of the interface, in its language now. */

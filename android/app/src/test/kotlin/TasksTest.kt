@@ -121,6 +121,14 @@ class TasksTest {
         assertEquals("[] false true", "${done.rows} ${done.loaded} ${done.problem != null}")
     }
 
+    @Test fun theChartsDayStaysTillTheNextComes() = test { s ->
+        takes = { m -> val p = m.text("path")!!; if (!p.startsWith("/api/tasks/history")) null else if (p.contains("before=5&")) 200 to """{"tasks":[{"id":"4","stage":"done","done":4}],"next":""}""" else 200 to """{"tasks":[{"id":"9","stage":"done","done":9}],"next":"9"}""" }
+        val done = s.fetched.done
+        done.fresh(DoneAsk().query); wait(); assertEquals("9", done.rows.single().id)
+        done.fresh(DoneAsk(before = 5).query); assertEquals("no blink", "9", done.rows.single().id); assertNull("nothing to go on with meanwhile", done.next)
+        wait(); assertEquals("4", done.rows.single().id)
+    }
+
     @Test fun aCommentStaysTillItsTaken() = test { s ->
         val t = s.fetched.task("a", "T1"); wait()
         t.field.mention("How long?")
