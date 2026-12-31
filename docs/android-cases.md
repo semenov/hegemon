@@ -38,11 +38,11 @@ Tried on the emulator with Android 16 and 10, and on the user's Tecno with Andro
 | The network: Wi-Fi off and on, airplane mode, turned meanwhile | connected anew at once, the answer is whole |
 | The slowed emulator | writing, the queue, Stop, questions and permissions work |
 | Inside a site | alert, question, prompt, a file chosen, a new window (opens in place, "back" returns) |
-| TalkBack | every button has a name (`unnamed()` in `tools/android-sizes.py`). Mended: the message field had none. @@TALK@@ |
+| TalkBack | every button has a name (`unnamed()` in `tools/android-sizes.py`). Mended: the message field had none. With it on, its frame goes through the main screen and a chat in the right order, and a double tap opens. Its voice wasn't heard: the image has none |
 | An answer from the inbox | goes to "Closed" with its outcome at once. The earlier miss was the check's: the button lay under the composer |
 | Updating | a signed build over a signed one keeps the tie; another key's file and another version are refused; the texts in both languages |
 | Links `https://hegemon.semenov.ai/pair#…` | open the app once Android trusts the relay's `assetlinks.json`. The relay gives that only with a release of the app (404 till then): the page's button does until it's out |
-| Android 10 | @@TEN@@ |
+| Android 10 | tasks, the inbox, writing, notifications, files, changes, sites, usage, charts, sizes in both languages work. It has no question about notifications (from 13 on) and no language for each app: the app keeps that itself |
 | The real phone | smoothness, keyboard, camera, the chat, files, sites, usage: below |
 
 **The scripts**: `tools/android-sizes.py` (every page at each size, on one sheet), `tools/android-hard.py` (what no other script has), `tools/android-smooth.py` (the real phone's frames). The rest as their files say.
@@ -50,6 +50,7 @@ Tried on the emulator with Android 16 and 10, and on the user's Tecno with Andro
 - A list's item partly under the edge "says nothing", a chart's bar is narrower than a finger: both are fine, the script only lists them.
 - A tap that misses is more often the script's: below the fold, under the composer (`FOOT`), or a node Android 12 puts at 0,0. Look at `shots/failed.png` before the app.
 - `input swipe` doesn't reach TalkBack, `adb emu event mouse` does; `uiautomator dump` switches TalkBack off.
+- An emulator with Android 10 starts locked, and `am start -W` waits there for good: `stage()` takes the lock off.
 - A file put on the emulator by `adb` isn't in the picker until the media are scanned (`scanned()`).
 
 ## On a real phone
@@ -57,7 +58,8 @@ Tried on the emulator with Android 16 and 10, and on the user's Tecno with Andro
 The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how to connect: `docs/mine.md`. It has a PIN: once its screen is off, nothing more can be tapped, so what needs the screen goes first.
 
 - **Two apps.** The signed one is the user's, tied to the real computer: only installed over, never cleared. Everything tried goes into a build of its own beside it: `tools/android.sh gradle :app:assembleDebug -Ptrial` is `ai.semenov.hegemon.trial`, with data of its own.
-- **`tools/android-phone.py <dir>`** with `ANDROID_PHONE=<serial>` and `ANDROID_ADB_SERVER_PORT=5039`, some two and a half minutes: a chat, the model's loading with the app away and ended, a dictation from a file, memory. With `ANDROID_PHONE` set the scripts touch only the trial build and none of the system's settings (`tools/android_check.py`).
+- **`tools/android-phone.py <dir>`** with `ANDROID_PHONE=<serial>` and `ANDROID_ADB_SERVER_PORT=5039`, some two and a half minutes: a chat, the model's loading with the app away and ended, a dictation from a file, memory.
+  With `ANDROID_PHONE` set the scripts touch only the trial build and none of the system's settings (`tools/android_check.py`).
 - **A note to one device**: `hegemon push-test --to "<its name>" [text]`; `TOWER_PUSH_CHAT=<chat>` for where a tap leads. Without `--to` it goes to all of them, the user's iPhone too.
 - **A release build's log**: `adb shell setprop log.tag.hegemon DEBUG`, then the app started anew; gone with the phone's restart, or by an empty value.
 - `run-as <app> kill` can't see the app's process there, and `am kill` leaves one alone that has a job at work: `am crash`.
@@ -68,7 +70,7 @@ The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how t
 - **Asleep, it lets the Wi-Fi go for seconds**, and an install breaks off ("closed", "timed out"): `input keyevent WAKEUP` first, three seconds, then the rest. "No route to host" though `ping` works: end our adb server (5039) and connect anew.
 - **Lying still with the screen off it dozes** (`dumpsys deviceidle get deep`: IDLE), and Android holds back `SpeechJob`: the model's loading goes on when the phone is moved or the app opened.
 - **Smoothness** (`tools/android-smooth.py`, 90 Hz, a debug build, so the worst case), late frames and ms at 50/90/99%: the main screen 3.5%, 13/18/32; a long chat 2.5%, 14/18/34; an answer that grows 3.4%, 19/24/40; scrolling while it grows 2.1%, 14/19/29.
-- **From nothing to the first picture**: 2.6 to 2.7 s in a debug build. @@REL@@
+- **From nothing to the first picture**: 2.6 to 2.7 s in a debug build. A release build: see the end of this list.
 - **The keyboard** (the user's own), a short draft and one of several rows, the scanner's question and camera: right.
 - **Eight minutes dictated without a stop**: all 99 sentences are there, a step takes 160 to 170 ms from the first to the last, 610 to 680 MB of memory, the battery at 32 to 33 °C (it wasn't charging).
 - Not tried: the network changed there (without Wi-Fi adb is gone too), a TalkBack user, a real QR code before its camera.

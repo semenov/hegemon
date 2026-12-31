@@ -11,7 +11,7 @@ import android_check
 def of(file): m = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location(file.replace('-', '_'), f'{here}/{file}.py')); spec.loader.exec_module(m); return m
 more = of('android-more')
 # pixels, dots to an inch, letters, language, on its side
-SIZES = dict(narrow=('720x1280', 360, 1.0, 'en', 0), large=('720x1280', 360, 2.0, 'ru', 0), large_en=('720x1280', 360, 2.0, 'en', 0), usual=('1080x2400', 420, 1.0, 'ru', 0), big=('1080x2400', 420, 1.5, 'ru', 0),
+SIZES = dict(narrow=('720x1280', 360, 1.0, 'en', 0), large=('720x1280', 360, 2.0, 'ru', 0), large_en=('720x1280', 360, 2.0, 'en', 0), large_de=('720x1280', 360, 2.0, 'de', 0), usual=('1080x2400', 420, 1.0, 'ru', 0), big=('1080x2400', 420, 1.5, 'ru', 0),
              side=('1080x2400', 420, 1.0, 'en', 1), fold=('1346x1682', 320, 1.0, 'ru', 0), tablet=('2560x1600', 320, 1.0, 'en', 0))
 def fill():
     more.fill(); D = S + '/i'; shutil.rmtree(D, ignore_errors=True); shutil.rmtree(S + '/b', ignore_errors=True)
