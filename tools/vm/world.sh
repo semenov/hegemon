@@ -20,7 +20,8 @@ open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/
     mkdir -p "$to"
     (cd "$root/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 "$root/tools/go.sh" build -trimpath $([ $v = 9.0.3 ] && echo "-overlay=$W/dies.json") \
       -ldflags="-s -w -X main.version=$v -X main.releaseKey=$public" -o "$to/hegemon-darwin-arm64" .) || die "the server doesn't build"
-    "$root/tools/sign.sh" "$to/hegemon-darwin-arm64" || die "the server isn't signed"
+    # For the film (docs/film.md) unsigned: macOS's notice about a program in the background says the name in the certificate.
+    [ -n "${HEGEMON_VM_UNSIGNED:-}" ] || "$root/tools/sign.sh" "$to/hegemon-darwin-arm64" || die "the server isn't signed"
     gzip -9n "$to/hegemon-darwin-arm64"
     (cd "$root/tools/release" && "$root/tools/go.sh" run . list "$W/key" $v "$(date +%F)" trial "$to") || die "no list for $v"
   done

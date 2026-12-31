@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""The film about Hegemon, made and made again by one command (docs/film.md):
+  tools/film.py                      whatever is out of date: voice, shots, picture; the film is ~/.hegemon/film/film.mp4
+  tools/film.py --scene garden       that scene alone, as ~/.hegemon/film/scene-garden.mp4
+  tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it
+  tools/film.py shoot [take ...]     these takes anew (all without a name), as after a change of the app; new: those never shot
+  tools/film.py list                 pieces with their lengths, and what's out of date
+What's said and shown: tools/film/scenes/*.toml. What's pressed: tools/film/takes/*.toml. The app's name, the voice: tools/film/film.toml;
+FILM_VOICE=silero/eugene before the command tries another voice."""
+import base64, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time, tomllib
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); here = root + '/tools/film'
+F = os.path.expanduser('~/.hegemon/film')
+sys.path.insert(0, here)
+load = lambda f: tomllib.load(open(f, 'rb'))
+film = load(here + '/film.toml')
+if v := os.environ.get('FILM_VOICE'): film['voice'] |= dict(zip(('engine', 'speaker'), v.split('/'))) # silero/eugene: to try one
+sha = lambda *x: hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+say = lambda *x: print(*x, flush=True)
+APP = 'ai.semenov.hegemon'
+PORT = 18471 + 100 * int(os.environ.get('HEGEMON_COPY') or 0)
+
+
+def run(*a, **k):
+    r = subprocess.run([str(x) for x in a], capture_output=True, text=True, **k)
+    if r.returncode: raise SystemExit(f'{" ".join(map(str, a))[:300]}\n{(r.stdout + r.stderr)[-2500:]}')
+    return r.stdout
+
+
+def length(f): return float(run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f))
+
+
+def named(x):
+    if isinstance(x, str): return x.replace('${app}', film['name'])
+    if isinstance(x, list): return [named(i) for i in x]
+    if isinstance(x, dict): return {k: named(v) for k, v in x.items()}
+    return x
+
+
+# ---- the script ----
+
+def scenes():
+    out = []
+    for f in sorted(glob.glob(here + '/scenes/*.toml')):
+        s = load(f); s['id'] = os.path.basename(f)[:-5].split('-', 1)[1]
+        for n, p in enumerate(s['piece']):
+            p['id'] = f"{s['id']}-{p.get('id', n + 1)}"
+            p['spoken'] = spoken(p.get('say') or p['text']); p['text'] = named(p['text'])
+            p['wav'] = f"{F}/voice/{p['id']}-{film['voice']['engine']}-{sha(film['voice']['speaker'], film['voice']['speed'], p['spoken'])}.wav"
+        out.append(s)
+    return out
+
+
+def spoken(text):
+    text = text.replace('${app}', film['name_said'])
+    for w, by in sorted(load(here + '/words.toml').items(), key=lambda x: -len(x[0])):
+        text = re.sub(rf'(?<![\w-]){re.escape(w)}(?![\w-])', by, text, flags=re.I)
+    if left := re.findall(r'[A-Za-z]+', text): raise SystemExit(f'the voice can\'t say {left}: add to tools/film/words.toml, or a `say` to the piece: {text}')
+    return text
+
+
+# ---- the voice ----
+
+def voice(pieces):
+    import voices
+    os.makedirs(F + '/voice', exist_ok=True)
+    todo = [p for p in pieces if not os.path.exists(p['wav'])]
+    if not todo: return
+    say(f"voice: {len(todo)} of {len(pieces)} pieces, {film['voice']['engine']} {film['voice']['speaker']}")
+    raw = [(p['spoken'], p['wav'][:-4] + '.raw.wav') for p in todo]
+    voices.ENGINES[film['voice']['engine']](raw, film['voice'])
+    for n, (p, (_, r)) in enumerate(zip(todo, raw), 1):
+        # One loudness for all, without the quiet at the ends: the pauses are the film's.
+        trim = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.04'
+        clean = f"{trim},areverse,{trim},areverse,atempo={film['voice']['speed']}"
+        m = subprocess.run(['ffmpeg', '-hide_banner', '-i', r, '-af', clean + ',ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+        gain = -17 - float(re.findall(r'I:\s+(-?[\d.]+) LUFS', m)[-1])
+        run('ffmpeg', '-y', '-v', 'error', '-i', r, '-af', f'{clean},volume={gain:.2f}dB,alimiter=limit=0.89:level=false', '-ar', 48000, '-ac', 1, p['wav'])
+        os.remove(r)
+        if os.path.exists(r[:-4] + '.read'): os.replace(r[:-4] + '.read', p['wav'][:-4] + '.read')
+        for old in glob.glob(f"{F}/voice/{p['id']}-{film['voice']['engine']}-" + '[0-9a-f]' * 12 + '.*'):
+            if not old.startswith(p['wav'][:-4]): os.remove(old)
+        say(f"  {n}/{len(todo)} {p['id']} {length(p['wav']):.1f} s")
+
+
+# ---- the shots: tools/film/shoot.py ----
+
+def take_key(name):
+    """A take is out of date once what's pressed in it, or what the stand-ins play, has changed. The app's own changes: `shoot`."""
+    files = [f'{here}/takes/{name}.toml', here + '/agent.toml', here + '/stage.py', here + '/garden/garden.html']
+    return sha(film['name'], film['computer'], *[open(f).read() for f in files])
+
+
+def takes_of(some): return list(dict.fromkeys(v['take'] for s in some for p in s['piece'] for v in views(p) if 'take' in v))
+
+
+def stale(name):
+    try: return open(f'{F}/takes/{name}/key').read() != take_key(name)
+    except OSError: return True
+
+
+def shoot(names):
+    import shoot as s
+    s.shoot(names, F, PORT, take_key)
+
+
+# ---- the picture ----
+
+def views(p): return p.get('view') or []
+
+
+def marks(take):
+    return json.load(open(f'{F}/takes/{take}/marks.json'))
+
+
+def moment(take, at):
+    """'sent', 'sent+1.5' or a number of seconds."""
+    if isinstance(at, (int, float)): return float(at)
+    m = re.fullmatch(r'([^+-]+?)\s*([+-]\s*[\d.]+)?', at); all = marks(take)['marks']
+    if m[1] not in all: raise SystemExit(f'take {take} has no mark {m[1]}: {", ".join(all)}')
+    return all[m[1]] + float((m[2] or '0').replace(' ', ''))
+
+
+def cut(v, seconds):
+    """A shot of exactly that length: faster than life if it's longer than the words, its last picture held if it's shorter."""
+    src = f"{F}/takes/{v['take']}/{v.get('of', 'screen')}.mp4"; info = marks(v['take'])
+    a, b = moment(v['take'], v['from']), moment(v['take'], v['to'])
+    rate = max(1.0, min((b - a) / seconds, v.get('fastest', film['look']['fastest'])))
+    key = sha(open(f"{F}/takes/{v['take']}/id").read(), v, a, b, round(seconds, 3), 3)
+    out = f'{F}/cut/{key}.mp4'
+    if not os.path.exists(out):
+        os.makedirs(F + '/cut', exist_ok=True)
+        run('ffmpeg', '-y', '-v', 'error', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src, '-vf', f'setpts=(PTS-STARTPTS)/{rate:.5f},fps=30,tpad=stop_mode=clone:stop_duration=60,format=yuv420p', '-t', f'{seconds:.3f}',
+            '-c:v', 'h264_videotoolbox', '-b:v', '14M', '-g', 15, '-an', out + '.part.mp4')
+        os.replace(out + '.part.mp4', out)
+    touches = [dict(t, at=(t['t'] - a) / rate) for t in info['touches'] if t.get('of', 'screen') == v.get('of', 'screen') and a - 1.2 <= t['t'] <= b]
+    return dict(src=f'cut/{key}.mp4', touches=touches, size=info['size'][v.get('of', 'screen')], rate=rate)
+
+
+def plan(s, number):
+    """What Remotion draws: every piece with its frames, its shots cut to them."""
+    pieces = []
+    for p in s['piece']:
+        speech = length(p['wav']); seconds = max(speech + p.get('pause', film['voice']['pause']), p.get('least', 0))
+        for v in views(p):
+            if 'take' in v: # it can't go faster than film.toml lets it: then the picture goes on in silence
+                need = (moment(v['take'], v['to']) - moment(v['take'], v['from'])) / v.get('fastest', film['look']['fastest'])
+                seconds = max(seconds, need)
+        frames = round(seconds * 30)
+        shots = [dict(v, **(cut(v, frames / 30) if 'take' in v else {})) for v in views(p)]
+        pieces.append(dict(id=p['id'], frames=frames, text=p['text'], big=named(p.get('big', '')), card=named(p.get('card')) if 'card' in p else None, shots=shots, wav='voice/' + os.path.basename(p['wav']), speech=speech))
+    return dict(id=s['id'], number=number, title=named(s.get('title', '')), pieces=pieces, frames=sum(p['frames'] for p in pieces), name=film['name'], shown=film['look']['shown'])
+
+
+def node():
+    d = F + '/node'; os.makedirs(d, exist_ok=True)
+    want = open(here + '/remotion/package.json').read()
+    if not os.path.exists(d + '/node_modules') or not os.path.exists(d + '/package.json') or open(d + '/package.json').read() != want:
+        say('Remotion: installing into ~/.hegemon/film/node')
+        open(d + '/package.json', 'w').write(want); run('npm', 'install', '--no-audit', '--no-fund', cwd=d)
+    if os.path.exists(d + '/src'): shutil.rmtree(d + '/src')
+    shutil.copytree(here + '/remotion/src', d + '/src')
+    # Inside the text itself: a font that's loaded holds the render up, or isn't there in its first frames.
+    face = lambda n, w: "@font-face{font-family:'Exo 2';font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(f'{root}/ios/Hegemon/Fonts/{n}.ttf', 'rb').read()).decode())
+    open(d + '/src/fonts.ts', 'w').write('export const fonts = ' + json.dumps(face('Exo2-Regular', 400) + face('Exo2-SemiBold', 600) + face('Exo2-Bold', 700)) + ';\n')
+    return d
+
+
+def picture(some, every):
+    d = None; out = []
+    for s in some:
+        props = plan(s, every.index(s['id']) + 1)
+        src = [open(f).read() for f in sorted(glob.glob(here + '/remotion/src/*'))]
+        key = sha(props, src); f = f"{F}/scene-{s['id']}.mp4"; out.append(f)
+        if os.path.exists(f) and os.path.exists(f + '.key') and open(f + '.key').read() == key: continue
+        d = d or node()
+        say(f"picture: {s['id']}, {props['frames'] / 30:.0f} s")
+        json.dump(props, open(f"{d}/{s['id']}.json", 'w'), ensure_ascii=False)
+        p = subprocess.run(['npx', 'remotion', 'render', 'src/index.ts', 'Scene', f + '.part.mp4', f"--props={d}/{s['id']}.json", f'--public-dir={d}/public', '--codec=h264', '--crf=20', '--concurrency=6', '--log=error',
+                            '--audio-codec=aac', '--pixel-format=yuv420p'], cwd=public(d))
+        if p.returncode: raise SystemExit(f"{s['id']} isn't drawn")
+        os.replace(f + '.part.mp4', f); open(f + '.key', 'w').write(key)
+    return out
+
+
+def public(d):
+    """What the picture is drawn from. Links, so that Remotion doesn't copy the shots each time."""
+    os.makedirs(d + '/public', exist_ok=True)
+    for n in ('voice', 'cut'):
+        if not os.path.islink(f'{d}/public/{n}'): os.symlink(f'{F}/{n}', f'{d}/public/{n}')
+    return d
+
+
+def join(files):
+    lst = F + '/join.txt'; open(lst, 'w').write(''.join(f"file '{f}'\n" for f in files)); out = F + '/film.mp4'
+    run('ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', 0, '-i', lst, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
+    used = {x['src'] for f in glob.glob(F + '/node/*.json') if os.path.basename(f) not in ('package.json', 'package-lock.json') for p in json.load(open(f)).get('pieces', []) for x in p['shots'] if 'src' in x}
+    for f in glob.glob(F + '/cut/*'):
+        if 'cut/' + os.path.basename(f) not in used: os.remove(f)
+    return out
+
+
+def main(a):
+    only = None
+    if '--scene' in a: i = a.index('--scene'); only = a[i + 1]; del a[i:i + 2]
+    all = scenes(); every = [s['id'] for s in all]
+    if only and only not in every: raise SystemExit(f'scenes: {", ".join(every)}')
+    some = [s for s in all if only in (None, s['id'])]
+    pieces = [p for s in some for p in s['piece']]; what = a[0] if a else 'all'
+    if what in ('voice', 'read', 'hear'):
+        if a[1:]: pieces = [p for p in pieces if any(p['id'].startswith(x) for x in a[1:])]
+        voice(pieces)
+        if what == 'read':
+            for p in pieces: r = p['wav'][:-4] + '.read'; say(f"{p['id']}: " + (open(r).read() if os.path.exists(r) else p['spoken']))
+        if what == 'hear': import hear; hear.hear(pieces)
+    elif what == 'shoot':
+        names = takes_of(some)
+        shoot([n for n in names if stale(n)] if a[1:] == ['new'] else a[1:] or names)
+    elif what == 'list':
+        for s in some:
+            say(f"\n{s['id']}: {s.get('title', '')}")
+            for p in s['piece']: say(f"  {p['id']:14} {length(p['wav']) if os.path.exists(p['wav']) else 0:5.1f} s  {p['text']}")
+        say('\nto shoot: ' + (', '.join(n for n in takes_of(some) if stale(n)) or 'nothing'))
+    elif what == 'all':
+        voice(pieces)
+        if old := [n for n in takes_of(some) if stale(n)]: shoot(old)
+        files = picture(some, every)
+        out = files[0] if only else join(files)
+        import check; bad = check.check(out)
+        say(f'{out}: {int(length(out) // 60)}:{length(out) % 60:04.1f}, {os.path.getsize(out) / 1e6:.0f} MB')
+        if bad: raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')
+    else: raise SystemExit(__doc__)
+
+
+if __name__ == '__main__': main(sys.argv[1:])

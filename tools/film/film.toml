@@ -1,0 +1,14 @@
+# The film as a whole (docs/film.md). The app's name is here only: scenes and the voice's words say ${app}.
+name = "Hegemon"
+name_said = "Гегем+он"           # as the voice says it; + before the stressed vowel
+computer = "MacBook"             # the made-up computer's name on the screens
+
+[voice]
+engine = "giga"                  # giga | silero: one of the functions in tools/film/voices.py
+speaker = "voice_2"              # giga: voice_1 (a woman), voice_2; silero: aidar, eugene, baya, kseniya, xenia
+speed = 1.0
+pause = 0.35                     # seconds of quiet after each piece, unless it has its own
+
+[look]
+fastest = 3.0                    # how many times faster than life a shot may go to keep up with the voice
+shown = true                     # the words under the picture

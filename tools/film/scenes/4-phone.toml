@@ -1,0 +1,22 @@
+title = "Привязываем телефон"
+
+[[piece]]
+id = "settings"
+text = "Теперь главное: телефон. На компьютере открываю настройки, устройства, добавить."
+view = [{ take = "pair", from = "begin", to = "code+0.5" }]
+
+[[piece]]
+id = "digits"
+text = "Появляется код. Его можно снять камерой, а можно просто ввести девять цифр."
+view = [{ take = "pair", from = "code", to = "code+5" }, { take = "pair", of = "phone", from = "digits-1.5", to = "go" }]
+
+[[piece]]
+id = "in"
+text = "Готово. На телефоне всё то же самое, что на компьютере: те же проекты, те же чаты, те же задачи."
+view = [{ take = "pair", from = "added-1", to = "added+5" }, { take = "pair", of = "phone", from = "go", to = "in+3" }]
+
+[[piece]]
+id = "secret"
+text = "Переписка между ними зашифрована. Сервер посередине её только передаёт и прочитать не может."
+view = [{ take = "pair", from = "added+3", to = "added+5" }, { take = "pair", of = "phone", from = "in+3", to = "in+6" }]
+pause = 0.7

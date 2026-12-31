@@ -1,0 +1,10 @@
+{
+  "name": "hegemon-film",
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.508",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.508"
+  }
+}

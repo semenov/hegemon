@@ -1,0 +1,14 @@
+# The first launch on a computer: Install, the agents there are to choose from, and one that is there is found.
+on = "mac"
+begins = "install"
+step = [
+  { mark = "begin", sleep = 1.5 },
+  { sh = "${app}" },
+  { wait = "Установить на этот Мак", for = 60, sleep = 1.5 },
+  { click = "Установить на этот Мак", mark = "install" },
+  { wait = "Claude", for = 90, mark = "agents", sleep = 5 },
+  { sh = "cp ~/claude.pl ~/.local/bin/claude" },
+  { wait = "Первый проект", for = 60, mark = "done" },
+  { sleep = 5 },
+  { mark = "end" },
+]

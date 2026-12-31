@@ -1,0 +1,136 @@
+"""The shots of the film (docs/film.md): each take is a recording of the real app, on a stage made anew for it (tools/film/stage.py), and the
+moments of its steps. takes/<name>.toml says what is pressed; ~/.hegemon/film/takes/<name>/ gets screen.mp4 (and phone.mp4), marks.json.
+Marks are seconds from the beginning of the recording. A touch is kept with its place in shares of the screen: the picture draws it."""
+import json, os, re, shutil, signal, subprocess, sys, time, tomllib
+
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
+APP = 'ai.semenov.hegemon'
+say = lambda *x: print(*x, flush=True)
+
+
+def run(*a, check=True, **k):
+    r = subprocess.run([str(x) for x in a], capture_output=True, text=True, **k)
+    if check and r.returncode: raise SystemExit(f'{" ".join(map(str, a))[:300]}\n{(r.stdout + r.stderr)[-3000:]}')
+    return r.stdout
+
+
+def until(what, seconds, why):
+    end = time.time() + seconds
+    while time.time() < end:
+        if x := what(): return x
+        time.sleep(.3)
+    raise SystemExit(f'{why} in {seconds} s')
+
+
+class Stage:
+    """The made-up computer, made anew."""
+    def __init__(self, port):
+        self.dir = f'/tmp/hegemon-film-{port}'; self.port = port
+        run('python3', here + '/stage.py', 'make', self.dir)
+        self.p = subprocess.Popen(['python3', '-u', here + '/stage.py', 'serve', self.dir, str(port)], stdout=open(self.dir + '/stage.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+        log = self.dir + '/serve.log'
+        until(lambda: self.p.poll() is None and os.path.exists(log) and 'relay: connected' in open(log).read(), 180, 'the stage does not start')
+
+    def link(self):
+        out = run('python3', here + '/stage.py', 'link', self.dir)
+        return re.search(r'hegemon://\S+', out)[0], re.search(r'\d{3} \d{3} \d{3}', out)[0].replace(' ', '')
+
+    def end(self, keep=False):
+        self.p.terminate(); self.p.wait(40)
+        if not keep: shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class Phone:
+    """The simulator of this copy (tools/sim.sh) and the hand on it, ios/HegemonUITests/FilmHand.swift."""
+    def __init__(self):
+        self.app = root + '/ios/build/sim/Build/Products/Debug-iphonesimulator/Hegemon.app'
+        if not os.path.exists(self.app): raise SystemExit('build the app first: docs/film.md, Before the first time')
+        self.id = run(root + '/tools/sim.sh').split()[-1]
+        run('xcrun', 'simctl', 'status_bar', self.id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4', '--operatorName', '')
+        run('xcrun', 'simctl', 'ui', self.id, 'appearance', 'dark')
+
+    def fresh(self):
+        run('xcrun', 'simctl', 'uninstall', self.id, APP, check=False); run('xcrun', 'simctl', 'install', self.id, self.app)
+
+    def record(self, to):
+        p = subprocess.Popen(['xcrun', 'simctl', 'io', self.id, 'recordVideo', '--codec', 'h264', '--force', to], stderr=subprocess.PIPE, text=True)
+        for l in p.stderr:
+            if 'Recording started' in l: return p, time.time()
+        raise SystemExit('the simulator records nothing')
+
+    def act(self, steps, d):
+        json.dump(steps, open(d + '/steps.json', 'w'), ensure_ascii=False)
+        tests = next(root + '/ios/build/sim/Build/Products/' + f for f in os.listdir(root + '/ios/build/sim/Build/Products') if f.endswith('.xctestrun'))
+        env = {**os.environ, 'TEST_RUNNER_FILM_STEPS': d + '/steps.json', 'TEST_RUNNER_FILM_LOG': d + '/log.jsonl'}
+        return subprocess.Popen(['xcodebuild', 'test-without-building', '-xctestrun', tests, '-destination', 'id=' + self.id, '-only-testing:HegemonUITests/FilmHand', '-resultBundlePath', d + '/run.xcresult'],
+                                env=env, stdout=open(d + '/test.log', 'w'), stderr=subprocess.STDOUT)
+
+
+def notes(d): return [json.loads(l) for l in open(d + '/log.jsonl') if l.strip()] if os.path.exists(d + '/log.jsonl') else []
+
+
+RU = ['-AppleLanguages', '(ru)', '-AppleLocale', 'ru_RU', '-directAsked', 'YES']
+
+
+def paired(link):
+    """The app tied to the stage, past its first questions: the beginning of a take, before what's shown."""
+    return [dict(launch=RU + ['-pairLink', link]), dict(tap='Allow', maybe=True, **{'for': 12}), dict(tap='launch.done', maybe=True, **{'for': 5}),
+            dict(launch=RU), dict(wait='list.settings', **{'for': 40}), dict(sleep=3)]
+
+
+def filled(x, by):
+    if isinstance(x, str):
+        for k, v in by.items(): x = x.replace('${' + k + '}', v)
+        return x
+    if isinstance(x, list): return [filled(i, by) for i in x]
+    if isinstance(x, dict): return {k: filled(v, by) for k, v in x.items()}
+    return x
+
+
+def finish(tmp, F, name, starts, all, key):
+    """Marks and touches from the notes, then the take takes its place, whole."""
+    marks, touches = {}, []
+    for n in all:
+        of = n.get('of', 'screen'); t = round(n['t'] - starts[of], 3)
+        if 'mark' in n: marks[n['mark']] = t
+        if n['do'] in ('tap', 'swipe') and 'x' in n: touches.append(dict(t=t, of=of, **{k: round(n[k], 4) for k in ('x', 'y', 'dx', 'dy') if k in n}))
+    size = {}
+    for of in starts:
+        # Recorded only as something moves: made even, or a cut would begin with the next change and not with what stood there.
+        run('ffmpeg', '-y', '-v', 'error', '-i', f'{tmp}/{of}.mp4', '-vf', 'fps=30,format=yuv420p', '-c:v', 'h264_videotoolbox', '-b:v', '16M', '-g', '30', '-an', f'{tmp}/{of}.even.mp4')
+        os.replace(f'{tmp}/{of}.even.mp4', f'{tmp}/{of}.mp4')
+        w, h = run('ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f'{tmp}/{of}.mp4').strip().split(',')[:2]; size[of] = [int(w), int(h)]
+    json.dump(dict(marks=marks, touches=touches, size=size), open(tmp + '/marks.json', 'w'), ensure_ascii=False, indent=1)
+    open(tmp + '/key', 'w').write(key); open(tmp + '/id', 'w').write(str(time.time()))
+    to = f'{F}/takes/{name}'; shutil.rmtree(to, ignore_errors=True); os.rename(tmp, to)
+    say(f'  {name}: ' + ', '.join(f'{k} {v:.1f}' for k, v in marks.items()))
+
+
+def phone_take(name, t, F, port, key):
+    tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    phone, stage = Phone(), Stage(port); bad = True
+    try:
+        phone.fresh(); link, digits = stage.link()
+        steps = (paired(link) if t.get('begins', 'paired') == 'paired' else []) + filled(t['step'], dict(digits=digits, stage=stage.dir))
+        rec, start = phone.record(tmp + '/screen.mp4')
+        try: r = phone.act(steps, tmp).wait(900)
+        finally: rec.send_signal(signal.SIGINT); rec.wait(60)
+        all = notes(tmp)
+        if r or not all or all[-1]['do'] != 'end':
+            words = [l for l in open(tmp + '/test.log') if 'error:' in l]
+            raise SystemExit(f'take {name} broke off, see {tmp}: ' + (words[0][:600] if words else str(all[-1:])))
+        shutil.rmtree(tmp + '/run.xcresult', ignore_errors=True)
+        finish(tmp, F, name, dict(screen=start), all, key); bad = False
+    finally:
+        if bad: # what the stage came to, to look at
+            subprocess.run(['cp', '-R', stage.dir + '/state/tasks', stage.dir + '/serve.log', stage.dir + '/agent.json.heard', tmp], capture_output=True)
+        stage.end()
+
+
+def shoot(names, F, port, key):
+    os.makedirs(F + '/takes', exist_ok=True)
+    takes = {n: tomllib.load(open(f'{here}/takes/{n}.toml', 'rb')) for n in names}
+    for n, t in takes.items():
+        if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
+    if mac := {n: t for n, t in takes.items() if t['on'] == 'mac'}:
+        import mac as m; m.shoot(mac, F, port, key)

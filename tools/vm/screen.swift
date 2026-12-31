@@ -12,6 +12,9 @@
 //   screen <vnc url> type <text>                US keyboard
 //   screen <vnc url> key <cmd+q>                return, tab, esc, space, delete, up, down, left, right, f1..., a letter
 //   screen <vnc url> drag <x>,<y> <x>,<y>       a wheel can't be turned there: a list is scrolled by its bar
+//   screen <vnc url> where <text>[#2] [seconds] the middle of it: <x>,<y> and the text
+//   screen <vnc url> record <file.mp4>          until it's interrupted; prints when it began, in seconds since 1970 (the film, docs/film.md)
+import AVFoundation
 import CommonCrypto
 import CoreGraphics
 import Foundation
@@ -122,9 +125,46 @@ final class Screen {
             case let k: die("a message nobody knows: \(k)")
             }
         }
+        return picture()
+    }
+
+    private func picture() -> CGImage {
         let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                        bitmapInfo: CGBitmapInfo(rawValue: info), provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+    }
+
+    /// The screen as it is now, after what has changed in the given time, if anything has.
+    func change(_ image: inout CGImage, _ milliseconds: Int32) -> Bool {
+        if !waiting { send([3, 1] + be(0, 4) + be(width, 2) + be(height, 2)); waiting = true }
+        var there = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        guard poll(&there, 1, milliseconds) > 0 else { return false }
+        image = read1() ?? image
+        return true
+    }
+    private var waiting = false
+
+    private func read1() -> CGImage? {
+        switch read(1)[0] {
+        case 0:
+            waiting = false
+            _ = read(1)
+            for _ in 0..<number(2) {
+                let x = number(2), y = number(2), w = number(2), h = number(2), kind = Int32(truncatingIfNeeded: number(4))
+                guard kind == 0 else { if kind == -223, w == width, h == height { continue }; die("the screen changed its size") }
+                let part = read(w * h * 4)
+                for row in 0..<h where y + row < height {
+                    let to = ((y + row) * width + x) * 4
+                    pixels.replaceSubrange(to..<to + w * 4, with: part[row * w * 4..<(row + 1) * w * 4])
+                }
+            }
+            return picture()
+        case 1: _ = read(3); _ = read(number(2) * 6)
+        case 2: break
+        case 3: _ = read(3); _ = read(number(4))
+        case let k: die("a message nobody knows: \(k)")
+        }
+        return nil
     }
 
     func pointer(_ x: Int, _ y: Int, _ buttons: UInt8) { send([5, buttons] + be(x, 2) + be(y, 2)); usleep(60_000) }
@@ -187,6 +227,57 @@ func appears(_ what: String, _ seconds: Double) -> Seen {
     die("\"\(what)\" isn't on the screen")
 }
 
+/// A film of the screen, a picture whenever something has changed, with the time it was at.
+func record(_ file: String) {
+    let to = URL(fileURLWithPath: file)
+    try? FileManager.default.removeItem(at: to)
+    guard let writer = try? AVAssetWriter(outputURL: to, fileType: .mp4) else { die("can't write \(file)") }
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: screen.width, AVVideoHeightKey: screen.height,
+                                                                       AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 40_000_000]])
+    input.expectsMediaDataInRealTime = true
+    let feed = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                                                                                                           kCVPixelBufferWidthKey as String: screen.width, kCVPixelBufferHeightKey as String: screen.height])
+    writer.add(input)
+    guard writer.startWriting() else { die("can't write \(file): \(writer.error.map(String.init(describing:)) ?? "")") }
+    writer.startSession(atSourceTime: .zero)
+    var over = false
+    let stops = [SIGINT, SIGTERM].map { s -> DispatchSourceSignal in
+        signal(s, SIG_IGN)
+        let d = DispatchSource.makeSignalSource(signal: s, queue: .global()); d.setEventHandler { over = true }; d.resume()
+        return d
+    }
+    var image = screen.look()
+    let from = Date()
+    func add(_ image: CGImage, _ at: Double) {
+        guard input.isReadyForMoreMediaData, let pool = feed.pixelBufferPool else { return }
+        var made: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
+        guard let b = made else { return }
+        CVPixelBufferLockBaseAddress(b, [])
+        CGContext(data: CVPixelBufferGetBaseAddress(b), width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        CVPixelBufferUnlockBaseAddress(b, [])
+        feed.append(b, withPresentationTime: CMTime(seconds: at, preferredTimescale: 6000))
+    }
+    add(image, 0)
+    print(from.timeIntervalSince1970); fflush(stdout)
+    var last = 0.0, owed = false
+    while !over {
+        let changed = screen.change(&image, 30)
+        let now = Date().timeIntervalSince(from)
+        // Thirty a second at most; and one a second when nothing moves, so that its end is where it was stopped.
+        if changed { owed = true }
+        if owed && now - last >= 0.03 || now - last >= 1 { add(image, now); last = now; owed = false }
+    }
+    add(image, Date().timeIntervalSince(from))
+    input.markAsFinished()
+    let done = DispatchSemaphore(value: 0)
+    writer.finishWriting { done.signal() }
+    done.wait()
+    withExtendedLifetime(stops) {}
+    if writer.status != .completed { die("the film broke off: \(writer.error.map(String.init(describing:)) ?? "")") }
+}
+
 let symbols = ["return": 0xff0d, "tab": 0xff09, "esc": 0xff1b, "space": 0x20, "delete": 0xff08, "up": 0xff52, "down": 0xff54, "left": 0xff51, "right": 0xff53,
                "cmd": 0xffe9, "shift": 0xffe1, "ctrl": 0xffe3, "opt": 0xffe7] // Apple's server takes Alt for Command, Meta for Option
 let shifted = Set("~!@#$%^&*()_+{}|:\"<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -205,6 +296,10 @@ case "qr":
     try? VNImageRequestHandler(cgImage: screen.look()).perform([r])
     guard let said = r.results?.compactMap(\.payloadStringValue).first else { die("no QR code on the screen") }
     print(said)
+case "where":
+    let t = appears(arg(2), a.count > 3 ? Double(a[3]) ?? 30 : 30)
+    print("\(Int(t.box.midX)),\(Int(t.box.midY))\t\(t.text)")
+case "record": record(arg(2))
 case "wait":
     print(appears(arg(2), a.count > 3 ? Double(a[3]) ?? 30 : 30).text)
 case "click":

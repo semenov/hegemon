@@ -7,7 +7,10 @@ It does what the last message says, a JSON list of steps between <<< and >>>:
   {"ask": "ExitPlanMode", "input": {...}} (waits for the user's word on a tool, AskUserQuestion too, and says it back)
 or, without one, what the file claude-mock.json in the folder it's started in has. Anything else it repeats back.
 With claude-mock-now.json put into that folder it begins a turn by itself, as Claude does when a command in its background has ended; the file goes.
-A `cmd` is really run, by a shell, in that folder; its output is the step's.
+A `cmd` is really run, by a shell, in that folder; its output is the step's; "what" beside it is what it's called in the chat.
+  {"write": "index.html", "text": "..."} (or "from": a file) really writes a file.
+CLAUDE_MOCK_RULES=<file.json> has a whole play (tools/film): [{"when": "<regex>", "steps": [...]}], the first that's found in the message, hidden notes and all, is played;
+{"when": ..., "answer": "..."} is for a short question asked with -p, as for a project's name. Every message is written to <file.json>.heard.
 """
 import json, os, queue, re, subprocess, sys, threading, time, uuid
 
@@ -16,6 +19,16 @@ if args[:1] == ["--version"]:
     print("2.1.358 (Claude Code)"); sys.exit()
 if args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "stand-in", "subscriptionType": "max"})); sys.exit()
+
+RULES = os.environ.get("CLAUDE_MOCK_RULES")
+
+def rule(text, key):
+    with open(RULES + ".heard", "a") as f:
+        f.write(text + "\n=====\n")
+    return next((r[key] for r in json.load(open(RULES)) if key in r and re.search(r["when"], text, re.S)), None)
+
+if RULES and "-p" in args and "stream-json" not in args:
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": rule(sys.stdin.read(), "answer") or "", "usage": {}})); sys.exit()
 
 def opt(name):
     return args[args.index(name) + 1] if name in args else None
@@ -47,8 +60,16 @@ def think(text):
     mid = message({"type": "thinking", "thinking": ""}, [{"type": "thinking_delta", "thinking": t} for t in re.findall(r"\S*\s*", text) if t])
     out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "thinking", "thinking": text}]})
 
-def cmd(line):
-    tid, inp = "toolu_" + uuid.uuid4().hex[:12], {"command": line, "description": "Run a step of the stand-in"}
+def write(path, text):
+    tid, inp = "toolu_" + uuid.uuid4().hex[:12], {"file_path": os.path.abspath(path), "content": text}
+    mid = message({"type": "tool_use", "id": tid, "name": "Write", "input": {}}, [{"type": "input_json_delta", "partial_json": json.dumps(inp)}])
+    out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "tool_use", "id": tid, "name": "Write", "input": inp}]})
+    with open(path, "w") as f:
+        f.write(text)
+    out(type="user", parent_tool_use_id=None, message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "content": "File written", "is_error": False}]})
+
+def cmd(line, what="Run a step of the stand-in"):
+    tid, inp = "toolu_" + uuid.uuid4().hex[:12], {"command": line, "description": what}
     mid = message({"type": "tool_use", "id": tid, "name": "Bash", "input": {}}, [{"type": "input_json_delta", "partial_json": json.dumps(inp)}])
     out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "tool_use", "id": tid, "name": "Bash", "input": inp}]})
     p = running["cmd"] = subprocess.Popen(["bash", "-c", line], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
@@ -77,6 +98,8 @@ def steps(text):
     found = re.findall(r"<<<(.*?)>>>", text, re.S)
     if found:
         return json.loads(found[-1])
+    if RULES and (play := rule(text, "steps")) is not None:
+        return play
     try:
         return json.load(open("claude-mock.json"))
     except OSError:
@@ -106,7 +129,9 @@ def turn(steps):
         elif "ask" in s:
             ask(s["ask"], s.get("input", {}))
         elif "cmd" in s:
-            cmd(s["cmd"])
+            cmd(s["cmd"], s.get("what", "Run a step of the stand-in"))
+        elif "write" in s:
+            write(s["write"], s["text"] if "text" in s else open(s["from"]).read())
         elif "think" in s:
             think(s["think"])
         else:
@@ -132,7 +157,7 @@ threading.Thread(target=by_itself, daemon=True).start()
 
 def told(m):
     with turns: # it takes a message up, and says so, only when it's done with what it was doing
-        out(type="system", subtype="init", model="claude-haiku-5-5", cwd=os.getcwd(), tools=["Bash"], permissionMode="auto")
+        out(type="system", subtype="init", model=os.environ.get("CLAUDE_MOCK_MODEL", "claude-haiku-5-5"), cwd=os.getcwd(), tools=["Bash"], permissionMode="auto")
         if "--replay-user-messages" in args:
             out(**{**m, "isReplay": True})
         content = m["message"]["content"]

@@ -1,0 +1,7 @@
+# How the voice says what's written otherwise (docs/film.md): whole words, in any case of letters, in every piece without a `say` of its own.
+# + stands before the stressed vowel. A word with two readings (замок) can't be here: give that piece a `say`.
+"Claude" = "Клод"
+"Codex" = "К+одекс"
+"GitHub" = "Гитх+аб"
+"Linux" = "Л+инукс"
+"ИИ-агентов" = "+и-и аг+ентов"
