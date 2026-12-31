@@ -64,9 +64,11 @@ import kotlinx.coroutines.launch
     // The chat has only its last finished ones: an older one comes by its number
     LaunchedEffect(m.loaded || chat.refused != null, listed == null, store.connection) { if (listed == null && (m.loaded || chat.refused != null)) own.find(row?.key ?: r.key) }
     LaunchedEffect(t != null, t?.events?.size, t?.events?.lastOrNull()?.at, t?.thread?.size, t?.talking, store.connection) { if (t != null) own.load() }
+    val parts = t?.work?.parts.orEmpty(); val changing = store.server?.can("task_changes") == true
+    LaunchedEffect(parts, changing, store.connection) { if (changing && parts.isNotEmpty() && store.connection == Connection.Online) own.changes.load() }
     // Not in the chat's lists and not finished: it left them long ago, and is only to read
     val apart = t != null && t.done == null && m.todos.rows.none { it.id == t.id }
-    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; val link = links(store, go)
+    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var undoing by rememberSaveable { mutableStateOf(false) }; val link = links(store, go)
     val taps = remember(store, go, link) { Taps(link, task = { store.openTask(it, go) }, chat = { go(Route.Chat(it)) }) }
     val name = store.list?.row(r.chat)?.takeIf { !it.general }?.name?.takeIf { (store.projects?.size ?: 2) > 1 }; val here = m.meta.name
 
@@ -92,7 +94,7 @@ import kotlinx.coroutines.launch
             if (t == null) return@LazyColumn part("wait") { Box(Modifier.fillMaxWidth().padding(top = 24.dp), Alignment.Center) { own.missing?.let { Text(it, style = quiet(15)) } ?: chat.refused?.let { Text(it, style = quiet(15)) } ?: Waiting() } }
             if (t.continues != null || t.follows) part("continues") { ContinuesRow(t) { store.openTask(it, go) } }
             if (t.text.isNotEmpty() || t.attached.words != null) part("text") { Assignment(t, all, here) }
-            part("place") { Place(t, now, r.chat, store, chat, apart, back, go) }
+            part("place") { Place(t, own.changes.takeIf { store.server?.can("task_changes") == true }, { undoing = true }, now, r.chat, store, chat, apart, back, go) }
             if (t.limit && !apart) part("limit") { Limited(t, store, r.chat) }
             if (t.with.isNotEmpty()) part("with") { Together(t.with, m, link) }
             if (!t.isParked && !(t.status == Stage.New && t.asker != null) && (t.awaits.isNotEmpty() || t.next.isNotEmpty())) part("linked") { LinkedTasks(t) }
@@ -100,7 +102,9 @@ import kotlinx.coroutines.launch
             comments(rows, here, t, now?.id, answering, t.status == Stage.NeedsYou)
         }
     } }
-    if (menu && t != null) TaskMenu(t, r.chat, store, true, { menu = false }, back)
+    if (menu && t != null) TaskMenu(t, r.chat, store, true, { menu = false }, back) { undoing = true }
+    // One finished long ago isn't in the lists, so nothing of it comes by itself
+    if (undoing && t != null) UndoPanel(t, r.chat, store, { undoing = false }) { if (own.found != null) store.quietly { own.find(t.key) } }
 }
 
 @Composable private fun Head(t: Todo, project: String?, apart: Boolean, tasks: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -139,7 +143,7 @@ import kotlinx.coroutines.launch
 }
 
 /** The agent's place: how it stands, or what it says. Only what stands now: what was said before and since is in the comments. */
-@Composable private fun Place(t: Todo, now: Comment?, id: String, store: Store, chat: OpenChat, apart: Boolean, back: () -> Unit, go: (Route) -> Unit) {
+@Composable private fun Place(t: Todo, changes: TaskChanges?, undo: () -> Unit, now: Comment?, id: String, store: Store, chat: OpenChat, apart: Boolean, back: () -> Unit, go: (Route) -> Unit) {
     val working = t.status == Stage.Running && !t.isLater && !t.waitsForRun && t.background.isEmpty(); val quiet = quiet(15)
     HorizontalDivider(color = Theme.line)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +159,8 @@ import kotlinx.coroutines.launch
         }
         Sign(Glyph.Right, 11, Theme.faint)
     }
-    if (t.status == Stage.Done) Undone(t) { store.dropUndo(id, t.id) }
+    changes?.takeIf { t.work?.parts?.isNotEmpty() == true && (it.parts == null || it.count > 0) }?.let { c -> ChangesRow(c, t.work!!.parts.sumOf { it.commits.size + it.more }) { go(Route.TaskChanges(id, t.id)) } }
+    if (t.status == Stage.Done) Undone(t, undo) { store.dropUndo(id, t.id) }
     if (t.status == Stage.Running) {
         val s = t.lastStep
         if (s == null) Text(tr("It has begun; its first step will show here.", "Начал; первый сделанный шаг появится здесь."), style = quiet)
@@ -187,7 +192,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun Tile(glyph: Glyph, color: Color) = Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.15f)), Alignment.Center) { Sign(glyph, 15, color) }
+@Composable internal fun Tile(glyph: Glyph, color: Color) = Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.15f)), Alignment.Center) { Sign(glyph, 15, color) }
 
 /** What it reported: the result, what broke, or what led to its question and the question itself with the ready answers. */
 @Composable private fun Report(t: Todo, now: Comment?, id: String, store: Store, apart: Boolean, back: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,8 +211,8 @@ import kotlinx.coroutines.launch
     if (t.failed && !apart) MainButton(tr("Continue", "Продолжить")) { store.startTask(id, t.id) }
 }
 
-/** What it changed is out of the project, or on its way there. Undoing itself isn't here yet (docs/android.md). */
-@Composable private fun Undone(t: Todo, drop: () -> Unit) {
+/** What it changed is out of the project, or on its way there, or couldn't be taken out. */
+@Composable private fun Undone(t: Todo, open: () -> Unit, drop: () -> Unit) {
     val u = t.undoing?.takeIf { !it.agent }
     val (glyph, color, title, note) = if (u?.waits == true) Four(Glyph.Hourglass, Theme.violet, if (u.back) tr("The changes will be back soon", "Изменения скоро вернутся") else tr("The changes will be undone soon", "Изменения скоро уберутся"),
             tr("Another task is being merged. This happens by itself right after it.", "Сейчас вливается другая задача. Это произойдёт само сразу после неё."))
@@ -219,7 +224,7 @@ import kotlinx.coroutines.launch
         Tile(glyph, color)
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(title, style = ui(15.5, FontWeight.SemiBold)); Text(note, style = quiet(13))
-            if (u?.waits == true) QuietButton(tr("Don't do it", "Не нужно"), Modifier.padding(top = 8.dp).border(1.dp, Theme.line, RoundedCornerShape(14.dp)), drop)
+            QuietButton(if (u?.waits == true) tr("Don't do it", "Не нужно") else if (u != null) tr("Why, and what to do", "Почему и что делать") else undoName(true), Modifier.padding(top = 8.dp).border(1.dp, Theme.line, RoundedCornerShape(14.dp)), if (u?.waits == true) drop else open)
         }
     }
 }
@@ -321,7 +326,7 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
 
 @Composable private fun Commits(t: Todo, parts: List<Todo.Part>) = SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     for (p in parts) Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        val what = if (p.branch == null) tr("Commits", "Коммиты") else if (t.status == Stage.Done || t.status == Stage.Cancelled) tr("Not merged", "Не слито") else if (t.toMerge) tr("To be merged", "Ждут слияния") else tr("Unfinished", "Не закончено")
+        val what = if (p.branch == null) tr("Commits", "Коммиты") else t.branchWord
         val place = listOfNotNull(p.repo, p.branch?.let { tr("branch ", "ветка ") + it }).joinToString()
         Text(two(what, Theme.muted, if (place.isEmpty()) "" else " · $place", Theme.faint), style = ui(13.5, FontWeight.Medium))
         if (p.more > 0) Text(tr("${p.more} earlier", "Раньше: ${p.more}"), style = small)

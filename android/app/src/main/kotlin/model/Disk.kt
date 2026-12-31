@@ -5,6 +5,9 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 
 /** What's kept on the phone: the computers, and the last list of each for a start without a connection. In a folder that no backup takes (Keys.kt). */
@@ -27,7 +30,13 @@ class Disk(private val dir: File) {
     @Synchronized fun saveList(id: String, m: JsonObject) {
         try { if (computers().all.any { it.id == id }) listFile(id).writeAside(m.toString().toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the list: ${e.brief}") }
     }
-    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
+    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); foldersFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
+
+    /** The folders open in each project's files, by its name. */
+    private fun foldersFile(id: String) = File(dir, "folders/$id.json")
+    @Synchronized fun folders(id: String): Map<String, Set<String>> = try { foldersFile(id).takeIf { it.exists() }?.readBytes()?.json()?.read(openFolders) } catch (_: IOException) { null }.orEmpty()
+    @Synchronized fun saveFolders(id: String, all: Map<String, Set<String>>) = written("the open folders") { if (computers().all.any { it.id == id }) foldersFile(id).writeAside(wire.encodeToString(openFolders, all).toByteArray()) }
+    private val openFolders = MapSerializer(String.serializer(), SetSerializer(String.serializer()))
 
     // The direct way (net/Direct.kt)
 

@@ -2,7 +2,9 @@ package ai.semenov.hegemon
 
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +57,8 @@ import javax.crypto.Mac
             is Route.ProjectTasks -> ProjectTasksPage(now, r.chat, back, go)
             is Route.Task -> TaskPage(now, r, back, go)
             is Route.Session -> SessionPage(now, r, back, go)
+            is Route.TaskChanges -> TaskChangesPage(now, r, back, go)
+            is Route.Change -> ChangePage(now, r, back)
             Route.Done -> DonePage(now, back, go)
             Route.Feed -> FeedPage(now, back, go)
             Route.Inbox -> InboxPage(now, null, back, go)
@@ -62,12 +66,16 @@ import javax.crypto.Mac
             is Route.Waiting -> EntryPage(now, r.entry, back, go)
             is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back) { made -> pages.instead(id, r, Route.Chat(made)) }
             Route.Usage -> LaterPage(back)
+            is Route.Files -> FilesPage(now, r.project, back, go)
+            is Route.FileChanges -> FileChangesPage(now, r.project, back, go)
+            is Route.File -> FilePage(now, r, back, go)
         } } }
     }
 
     tying.telling?.let { return NearPage(computers.local, it) }
     tying.question?.let { q -> Ask(q.title, q.text, tr("Connect", "Подключить"), q.dangerous) { q.say(it) } }
     if (store == null) return
+    store.passed.getting?.let { name -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { PageNote(Glyph.ArrowDown, tr("Getting $name", "Получаю $name")) } }
     store.problem?.let { Said(tr("Couldn't do that", "Не получилось"), it) { store.problem = null } }
     if (pages.of(store.computer.id).last() is Route.Pair) return // it says these itself
     val going = tying.going; val error = tying.error

@@ -50,7 +50,7 @@ class HegemonApp : Application() {
         val disk = Disk(noBackupFilesDir)
         val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }, phone = phone, asksConsent = !(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish")), installer = ThisInstaller(this))
+        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }, phone = phone, passed = cacheDir.resolve("passed"), asksConsent = !(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish")), installer = ThisInstaller(this))
         world.outbox.waits = { ShareJob.ask(this) }
         world.speech.own.away = true // until a page comes: Android may have started us for a job alone
         taking = Taking(this, world)

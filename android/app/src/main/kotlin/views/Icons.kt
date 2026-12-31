@@ -42,7 +42,11 @@ enum class Glyph(private val path: String, private val fill: Boolean = false) {
     Camera("M4 8h4l1.500-3h5L16 8h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 1 0 0-6"), Clock("M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7.500V12l3 2"),
     Mic("M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6"), Left("M15 5l-7 7 7 7"), Plus("M12 5v14M5 12h14"), Pin("M9 3h6l-1 6 4 4v2H6v-2l4-4zM12 15v6"), Archive("M3 4h18v5H3zM5 9v11h14V9M10 13h4"), Tray("M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5"),
     Bars("M6 20v-7M12 20V5M18 20V10"), Stack("M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"), Phone("M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 19h2"),
-    Tablet("M4 4h16v16H4zM11 17.500h2"), Laptop("M5 5h14v11H5zM2 19.500h20"), Dots("M5 11.500v1M12 11.500v1M19 11.500v1"), UpDown("M8 9l4-4 4 4M8 15l4 4 4-4");
+    Tablet("M4 4h16v16H4zM11 17.500h2"), Laptop("M5 5h14v11H5zM2 19.500h20"), Dots("M5 11.500v1M12 11.500v1M19 11.500v1"),
+    PlusMinus("M12 3v10M7 8h10M7 19h10"), Branch("M7 3v12M7 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6M17 4a3 3 0 1 0 0 6 3 3 0 1 0 0-6M17 10c0 5-7 3-10 7"), Page("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"),
+    Code("M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"), Braces("M9 4H8a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M15 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1"), Film("M4 5h16v14H4zM8 5v14M16 5v14M4 12h16"),
+    Wave("M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"), Letter("M5 20l7-16 7 16M8 14h8"), Box("M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"),
+    Share("M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"), Open("M14 4h6v6M20 4l-9 9M17 14v6H4V7h6"), OpenFolder("M3 19V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 8z"), UpDown("M8 9l4-4 4 4M8 15l4 4 4-4");
 
     val image: ImageVector by lazy {
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(PathParser().parsePathString(path).toNodes(), fill = if (fill) SolidColor(Color.Black) else null,

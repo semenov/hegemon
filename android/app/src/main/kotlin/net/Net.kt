@@ -1,6 +1,7 @@
 package ai.semenov.hegemon
 
 import android.net.Network
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ConnectionSpec
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
@@ -69,6 +71,10 @@ interface Net {
     suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> = throw RelayError.Lost()
     /** A file from the byte `from` on: `take` gets the status (206: from there; 200: all of it) and the bytes, off the main thread. */
     suspend fun <T> read(url: String, token: String?, from: Long, take: (Int, InputStream) -> T): T = throw RelayError.Lost()
+    /** Such a file from there, as it lies there, into `to`. The status. */
+    suspend fun fetch(url: String, token: String, to: File): Int = throw RelayError.Lost()
+    /** Away with it there; whether that worked nobody asks, it goes by itself later. */
+    suspend fun delete(url: String, token: String) {}
     /** Whether the system says that there's a network at all. */
     val online: Boolean
 
@@ -102,16 +108,29 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
     private fun home(near: Any?) = (near as? Network)?.let { direct.newBuilder().socketFactory(Within(it)).dns(names(it)).build() } ?: direct
 
     /** Without TLS only to an address at home, and what goes there is sealed already. */
-    override suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> {
+    private fun where(url: String): Pair<HttpUrl, OkHttpClient> {
         val to = url.toHttpUrlOrNull() ?: throw RelayError.Protocol("no address for a file")
-        val by = if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client
+        return to to (if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client).newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+    }
+    override suspend fun fetch(url: String, token: String, to: File): Int {
+        val (at, by) = where(url)
+        return try { runInterruptible(Dispatchers.IO) {
+            by.newCall(Request.Builder().url(at).header("Authorization", "Bearer $token").build()).execute().use { r -> if (r.code == 200) to.outputStream().use { r.body.byteStream().copyTo(it) }; r.code }
+        } } catch (e: IOException) { throw plain(e) }
+    }
+    override suspend fun delete(url: String, token: String) {
+        val (at, by) = where(url)
+        try { runInterruptible(Dispatchers.IO) { by.newCall(Request.Builder().url(at).header("Authorization", "Bearer $token").delete().build()).execute().close() } } catch (_: IOException) {}
+    }
+    override suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> {
+        val (to, by) = where(url)
         val body = object : RequestBody() {
             override fun contentType(): MediaType? = null
             override fun contentLength() = length
             override fun writeTo(sink: BufferedSink) = write(sink.outputStream())
         }
         return try { runInterruptible(Dispatchers.IO) {
-            by.newBuilder().readTimeout(60, TimeUnit.SECONDS).build().newCall(Request.Builder().url(to).header("Authorization", "Bearer $token").put(body).build()).execute().use { it.code to it.body.bytes().json() }
+            by.newCall(Request.Builder().url(to).header("Authorization", "Bearer $token").put(body).build()).execute().use { it.code to it.body.bytes().json() }
         } } catch (e: IOException) { throw plain(e) }
     }
 

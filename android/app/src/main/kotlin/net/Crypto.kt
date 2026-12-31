@@ -17,6 +17,7 @@ import javax.crypto.spec.SecretKeySpec
 import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.generators.HKDFBytesGenerator
 import org.bouncycastle.crypto.modes.ChaCha20Poly1305
+import org.bouncycastle.crypto.InvalidCipherTextException
 import org.bouncycastle.crypto.params.AEADParameters
 import org.bouncycastle.crypto.params.HKDFParameters
 import org.bouncycastle.crypto.params.KeyParameter
@@ -65,6 +66,16 @@ object Crypto {
         to.write(out, 0, c.doFinal(out, 0))
     }
     const val sealing = nonceSize + 16
+
+    /** Opens such a file. What it wrote isn't to be used if it throws: whose it is turns out at the end. */
+    fun open(from: InputStream, to: OutputStream, key: ByteArray) {
+        val nonce = ByteArray(nonceSize); var got = 0
+        while (got < nonceSize) { val n = from.read(nonce, got, nonceSize - got); if (n < 0) throw GeneralSecurityException("too short"); got += n }
+        val c = ChaCha20Poly1305().apply { init(false, AEADParameters(KeyParameter(key), 128, nonce)) }
+        val part = ByteArray(64 shl 10); val out = ByteArray(c.getUpdateOutputSize(part.size) + 64)
+        while (true) { val n = from.read(part); if (n < 0) break; to.write(out, 0, c.processBytes(part, 0, n, out, 0)) }
+        try { to.write(out, 0, c.doFinal(out, 0)) } catch (_: InvalidCipherTextException) { throw GeneralSecurityException("not sealed with this key") }
+    }
 
     /** Throws if anybody touched it, or the key is another. */
     fun open(box: ByteArray, key: ByteArray, about: ByteArray? = null): ByteArray {

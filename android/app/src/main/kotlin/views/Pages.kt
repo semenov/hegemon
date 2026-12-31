@@ -23,6 +23,9 @@ import kotlinx.serialization.Serializable
     @Serializable data class Task(val chat: String, val id: String, val key: String? = null) : Route
     /** A task's own talk with its agent, a chat only to read: its `room`. */
     @Serializable data class Session(val chat: String, val task: String, val room: String) : Route
+    /** What it changed: the files, and one of them, by its place among all. */
+    @Serializable data class TaskChanges(val chat: String, val id: String) : Route
+    @Serializable data class Change(val chat: String, val id: String, val at: Int) : Route
     @Serializable data object Done : Route
     @Serializable data object Feed : Route
     @Serializable data object Inbox : Route
@@ -31,6 +34,11 @@ import kotlinx.serialization.Serializable
     @Serializable data class Waiting(val entry: String) : Route
     @Serializable data object Usage : Route
     @Serializable data object Settings : Route
+    @Serializable data class Files(val project: String) : Route
+    /** What's changed there since the last commit. */
+    @Serializable data class FileChanges(val project: String) : Route
+    /** `was`: gone from the disk, as in the last commit. */
+    @Serializable data class File(val project: String, val path: String, val was: Boolean = false) : Route
     /** Which agents may get the person's data. */
     @Serializable data object Consent : Route
     /** The speech models. */

@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the camera may write into, and nothing else (Taking.kt) -->
-<paths><cache-path name="camera" path="camera/" /></paths>
+<!-- What the camera may write into (Taking.kt), and what came from the computer to be opened in another app (Passed, ProjectFiles.kt); nothing else -->
+<paths><cache-path name="camera" path="camera/" /><cache-path name="passed" path="passed/" /></paths>

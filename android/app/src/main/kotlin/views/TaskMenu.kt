@@ -82,7 +82,7 @@ import kotlinx.serialization.json.add
 }
 
 /** What can be done with a task: over a list by a long press, on its page behind the dots. `chat` is its project's. `gone`: it was deleted. */
-@Composable fun TaskMenu(t: Todo, chat: String, store: Store, onPage: Boolean = false, close: () -> Unit, gone: () -> Unit = {}) {
+@Composable fun TaskMenu(t: Todo, chat: String, store: Store, onPage: Boolean = false, close: () -> Unit, gone: () -> Unit = {}, undo: (() -> Unit)? = null) {
     val context = LocalContext.current; var asks by rememberSaveable { mutableStateOf("") }
     // Its project's open ones, in their order
     val all = store.list?.tasks?.rows.orEmpty().filter { it.chat == chat && it.done == null }; val here = all.any { it.id == t.id }
@@ -105,6 +105,7 @@ import kotlinx.serialization.json.add
         if (t.running && t.room != null) t.together(all).let { n -> Choice(Glyph.Stop, if (n > 1) tr("Stop all $n", "Остановить все $n") else tr("Stop", "Остановить")) { leave { store.stopTask(t.room) } } }
         t.key?.let { Choice(Glyph.Copy, tr("Copy number", "Копировать номер")) { leave { context.copy(it) } } }
         if (onPage && t.text.isNotEmpty()) Choice(Glyph.Doc, tr("Copy text", "Копировать текст")) { leave { context.copy(t.text) } }
+        if (undo != null && t.canUndo && store.server?.can("undo") == true) Choice(if (t.isUndone) Glyph.Forth else Glyph.Back, undoName(t.isUndone)) { leave(undo) }
         if (here && t.canCancel) Choice(Glyph.Cross, tr("Cancel the task", "Отменить задачу")) { asks = "cancel" }
         if (!t.running && (here || t.done != null)) Choice(Glyph.Trash, tr("Delete", "Удалить"), Theme.red) { asks = "delete" }
     }

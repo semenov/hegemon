@@ -67,6 +67,9 @@ internal class Pretend : Net {
         val b = shelf[url] ?: return take(404, none); val to = minOf(b.size.toLong(), from + gives).toInt()
         return take(if (from > 0) 206 else 200, java.io.ByteArrayInputStream(b, from.toInt(), to - from.toInt()))
     }
+    val deleted = ArrayList<String>()
+    override suspend fun fetch(url: String, token: String, to: java.io.File): Int { if (!online) throw RelayError.NoInternet(); to.writeBytes(files[url] ?: return 404); return 200 }
+    override suspend fun delete(url: String, token: String) { deleted += "$url $token" }
 
     /** The network the phone is in, and what's at the computer's address there. Null: nobody answers. */
     override var near: Any? = null

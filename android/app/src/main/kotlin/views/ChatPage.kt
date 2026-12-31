@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +95,8 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
         }
     }
     Bounded { Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { Row(readable.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
+        val project = chat.model.meta.project
+        if (!general && store.showsFiles && project.isNotEmpty()) { Pill(Glyph.Folder, Theme.violet, if (asks == 0) tr("Files", "Файлы") else "", null) { go(Route.Files(project)) }; Spacer(Modifier.weight(1f)) }
         if (asks > 0) Pill(Glyph.Ask, Theme.attention, tr("Questions", "Вопросы"), asks) { go(if (general) Route.Inbox else Route.Questions(chat.id)) }
         val n = tasks.size
         Pill(Glyph.Checklist, if (tasks.any { it.status == Stage.NeedsYou }) Theme.attention else if (tasks.any { it.status == Stage.Running }) Theme.accent else Theme.violet,

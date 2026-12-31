@@ -179,6 +179,8 @@ class OpenTask(store: Store, val chat: String, val id: String, field: Field) : S
     private var fetched by mutableStateOf<List<Comment>>(emptyList())
     /** Something was said here, and the answer to it goes to the top. */
     var said = false
+    /** Its files. */
+    val changes = TaskChanges(store, chat, id)
 
     /** What has come since they were fetched is in the task itself. */
     fun comments(t: Todo): List<Comment> { val own = t.ownComments; return if (fetched.isEmpty()) own else fetched + own.drop(fetched.size) }

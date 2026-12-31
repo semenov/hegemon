@@ -3,6 +3,7 @@ package ai.semenov.hegemon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,8 @@ class World(
     var mic: () -> Mic = { throw MicTrouble("", "none") },
     /** How much sound of one dictation is kept in memory, in bytes. */
     val mostSound: Int = Dictation.most(Runtime.getRuntime().maxMemory()),
+    /** Where files that came whole lie until another app has them (Passed). */
+    val passed: File = File(System.getProperty("java.io.tmpdir"), "passed"),
     /** Not on the emulator and in tests of other things (Consent). */
     asksConsent: Boolean = true,
     installer: Installer = object : Installer {},
@@ -101,6 +104,16 @@ class Store(val computer: Paired, private val world: World) {
     val inbox get() = list?.inbox.orEmpty().filter { it.id !in closedHere }
     val waiting get() = inbox.filter { it.waits }
     val fetched = Fetched(this) { Field(world, this, it) }
+
+    val passed = Passed(this, world)
+    private val files = HashMap<String, ProjectFiles>()
+    private var openFolders: Map<String, Set<String>>? = null
+    /** One project's tree, the same one each time it's looked at. */
+    fun files(project: String) = files.getOrPut(project) {
+        val all = openFolders ?: world.disk.folders(computer.id).also { openFolders = it }
+        ProjectFiles(this, project, all[project].orEmpty()) { open -> val next = openFolders.orEmpty() + (project to open); openFolders = next; world.scope.launch(world.writing) { world.disk.saveFolders(computer.id, next) } }
+    }
+    val showsFiles get() = server?.can("files") == true
 
     /** What was asked for by a tap and didn't work, for the person; any page shows it. */
     var problem by mutableStateOf<String?>(null)
