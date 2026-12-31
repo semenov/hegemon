@@ -353,7 +353,7 @@ type handshakeMsg struct {
 	API      int      `json:"api,omitempty"`    // what it can show (appRule)
 	Parts    bool     `json:"parts,omitempty"`  // it takes long messages in parts, and sends them so (parts.go)
 	To       []byte   `json:"to,omitempty"`     // directSign, when it comes directly
-	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android"; none from before Dec 31
+	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android", "linux"; none from before Dec 31
 }
 
 func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {

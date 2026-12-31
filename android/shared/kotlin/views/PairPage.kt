@@ -62,7 +62,7 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
  */
 @Composable fun PairPage(tying: Computers.Tying, again: Paired? = null, adding: Boolean = false) {
     var scanning by rememberSaveable { mutableStateOf(false) }
-    var byHand by rememberSaveable { mutableStateOf(false) }
+    var byHand by rememberSaveable { mutableStateOf(!SCANS) }
     val typed = rememberTextFieldState()
     val going = tying.going
     val first = again == null && !adding
@@ -75,9 +75,10 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
             Column(Modifier.padding(top = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Beacon(if (going != null) Beacon.Working else Beacon.Unread, 16.dp)
                 Text(if (again != null) tr("Connect again", "Подключить заново") else if (adding) tr("Add a computer", "Добавить компьютер")
-                    else tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет"), style = ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em))
+                    else if (!SCANS) tr("Agents do the work, this window directs them", "Работают агенты, а управляют ими из этого окна") else tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет"), style = ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em))
                 if (again != null) {
-                    Text(withCode(tr("Run `~/.local/bin/hegemon pair` on ${again.name}, then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
+                    Text(withCode(if (!SCANS) tr("Run `~/.local/bin/hegemon pair` on ${again.name} and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
+                        "Запустите `~/.local/bin/hegemon pair` на ${again.name} и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».") else tr("Run `~/.local/bin/hegemon pair` on ${again.name}, then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
                         "Запустите `~/.local/bin/hegemon pair` на ${again.name}, затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")), style = quiet(16))
                 } else {
                     if (first) Text(tr("You say what to do, and agents such as Claude or Codex do it on your Mac or a computer with Linux. Keep it on and awake.",
@@ -86,10 +87,11 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
                         tr("In a terminal, on a Mac or Linux. It installs Lunokod and shows a code.", "В терминале, на Маке или Linux. Она поставит Lunokod и покажет код."))
                     Command(installCommand, send = true)
                     Step(2, tr("Connect this device", "Подключите это устройство"),
-                        tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним."))
+                        if (!SCANS) tr("Type the digits it shows under the code.", "Введите цифры, которые он покажет под кодом.") else tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним."))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                PairHere(tying)
                 if (scanning && going == null) Scanner(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 300.dp).clip(RoundedCornerShape(22.dp))) { code ->
                     if (PairLink.of(code) != null) { scanning = false; tying.typed(code) }
                 } else if (going == null && !byHand) MainButton(tr("Scan the code", "Сканировать код")) { scanning = true }

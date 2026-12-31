@@ -1,0 +1,124 @@
+package ai.semenov.hegemon
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.net.InetAddress
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.channels.ServerSocketChannel
+import java.nio.channels.SocketChannel
+import java.nio.file.StandardOpenOption
+import kotlin.system.exitProcess
+
+// Lunokod's window on a computer (docs/linux-app.md): what HegemonApp.kt is on Android.
+
+/** The one window: a second start only brings the first to the front, with the link it was started with. Two with one key would take the computer from each other. */
+private object Only {
+    val called = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val at = UnixDomainSocketAddress.of(ThisComputer.folder.resolve("window.sock").toPath())
+    private var lock: FileChannel? = null // held to the end
+
+    /** False: there's one already, and it has heard. */
+    fun begin(link: String): Boolean {
+        ownFolder(ThisComputer.folder) // in it only this user can call
+        val file = FileChannel.open(ThisComputer.folder.resolve("window.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        if (file.tryLock() == null) {
+            try { SocketChannel.open(at).use { it.write(ByteBuffer.wrap(link.toByteArray())) } } catch (e: IOException) { System.err.println("Lunokod is open already") }
+            return false
+        }
+        lock = file
+        Thread {
+            try {
+                at.path.toFile().delete()
+                ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { door ->
+                    door.bind(at)
+                    while (true) door.accept().use { c ->
+                        val b = ByteBuffer.allocate(8 shl 10)
+                        while (b.hasRemaining() && c.read(b) >= 0) { /* to its end */ }
+                        called.tryEmit(String(b.array(), 0, b.position()))
+                    }
+                }
+            } catch (e: IOException) { Log.add("nobody can call this window: ${e.brief}") }
+        }.apply { isDaemon = true }.start()
+        return true
+    }
+}
+
+fun main(args: Array<String>) {
+    // Without a window nothing would end the rest: no screen, or no libEGL
+    try { begin(args) } catch (e: Throwable) { e.printStackTrace(); System.err.println("Lunokod's window can't be shown here"); exitProcess(1) }
+}
+
+private fun begin(args: Array<String>) {
+    val link = args.firstOrNull { it.startsWith("hegemon://") }.orEmpty()
+    try { if (!Only.begin(link)) return } catch (e: IOException) { System.err.println("Lunokod can't write to ${ThisComputer.folder}: ${e.message}"); exitProcess(1) }
+    if (System.getenv("HEGEMON_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
+    Language.start()
+    if (OS.here == OS.Linux) nameWindow()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val dir = ThisComputer.folder; var networks = Networks.now()
+    val disk = Disk(dir); val local = LocalNetwork(disk)
+    val world = World(OkNet(local) { networks.all.isNotEmpty() }, FileKeys(dir.resolve("keys")), disk, scope, ::elapsed, local = local, passed = dir.resolve("passed"),
+        told = object : Told { override fun forget(computer: String) { if (computer == ThisComputer.id) ThisComputer.forgotten = true } })
+    val computers = Computers(world) { (try { InetAddress.getLocalHost().hostName } catch (_: IOException) { null } ?: "Linux").substringBefore('.').take(40) }
+    local.changed = { computers.nearChanged() }
+
+    // Java says neither that the network is another one nor that the computer has slept
+    scope.launch {
+        local.now(networks.near.ifEmpty { null })
+        var wall = System.currentTimeMillis(); var own = System.nanoTime() / 1_000_000
+        while (isActive) {
+            delay(3_000)
+            val w = System.currentTimeMillis(); val o = System.nanoTime() / 1_000_000; val lost = (w - wall) - (o - own); wall = w; own = o
+            val now = withContext(Dispatchers.IO) { Networks.now() }; val other = now.all != networks.all; networks = now
+            if (lost > 10_000) { slept += lost; Log.add("awake again") }
+            local.now(now.near.ifEmpty { null })
+            if (other || lost > 10_000) computers.networkChanged()
+        }
+    }
+    // The server is on this very computer: no code to type
+    if (computers.all.isEmpty() && !ThisComputer.forgotten && ThisComputer.there) scope.launch { try { computers.tying.typed(ThisComputer.link()) } catch (e: IOException) { Log.add("no code from the server here") } }
+    PairLink.of(link)?.let(computers.tying::opened)
+
+    val icon = resource("icon.png")?.let { BitmapPainter(decodePicture(it, 256, 10_000_000)) }
+    application(exitProcessOnExit = false) {
+        val state = rememberWindowState(size = DpSize(880.dp, 860.dp))
+        Window(::exitApplication, state, title = "Lunokod", icon = icon) {
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(380, 480); Only.called.collect { l -> state.isMinimized = false; window.toFront(); window.requestFocus(); PairLink.of(l)?.let(computers.tying::opened) } }
+            DisposableEffect(state.isMinimized) { if (state.isMinimized) computers.pause() else computers.start(); onDispose {} }
+            CompositionLocalProvider(LocalShell provides Shell(world)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }
+        }
+    }
+    // What was written last goes to the disk
+    runBlocking { withTimeoutOrNull(3_000) { withContext(world.writing) {} } }
+    exitProcess(0)
+}
+
+/** By this name the desktop knows whose window it is: Java would say "ai-semenov-hegemon-MainKt". */
+private fun nameWindow() {
+    try { val kit = java.awt.Toolkit.getDefaultToolkit(); kit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(kit, "lunokod") } catch (e: ReflectiveOperationException) { Log.add("no name for the window: ${e.brief}") } catch (e: RuntimeException) { Log.add("no name for the window: ${e.brief}") }
+}

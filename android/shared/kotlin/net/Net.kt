@@ -100,10 +100,10 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
         OkSocket(home(near), "ws://$host:$port/v1/phone")
     private fun home(near: Any?) = near?.let { direct.within(it) } ?: direct
 
-    /** Without TLS only to an address at home, and what goes there is sealed already. */
+    /** Without TLS only to an address at home or to the server on this very computer, and what goes there is sealed already. */
     private fun where(url: String, wait: Long = 60): Pair<HttpUrl, OkHttpClient> {
         val to = url.toHttpUrlOrNull() ?: throw RelayError.Protocol("no address for a file")
-        return to to (if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client).newBuilder().readTimeout(wait, TimeUnit.SECONDS).build()
+        return to to (if (!to.isHttps && to.host == Here.ADDRESS && isServerHere(to.port)) direct else if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client).newBuilder().readTimeout(wait, TimeUnit.SECONDS).build()
     }
     override suspend fun fetch(url: String, token: String, to: File): Int {
         val (at, by) = where(url)

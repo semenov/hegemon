@@ -251,6 +251,7 @@ func (c *Chat) cxAccess(p, cfg map[string]any) {
 	} else {
 		files[realPath(locksDir())] = "write"
 	}
+	os.MkdirAll(appKeys(), 0o700) // bubblewrap would put a file in the place of a folder that isn't there
 	for _, f := range keyFiles() {
 		files[f] = "deny"
 	}

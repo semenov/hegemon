@@ -38,7 +38,7 @@ type identity struct {
 type pairedDevice struct {
 	ID       string    `json:"id"` // hex of the start of SHA-256 of the phone's public key
 	Name     string    `json:"name"`
-	Kind     string    `json:"kind,omitempty"` // iphone | ipad | mac | android; "" until an app since Dec 24 says it
+	Kind     string    `json:"kind,omitempty"` // iphone | ipad | mac | android | linux; "" until an app since Dec 24 says it
 	Key      []byte    `json:"key"`            // phone's X25519 public key
 	AddedAt  time.Time `json:"added_at"`
 	LastSeen time.Time `json:"last_seen,omitempty"`

@@ -101,7 +101,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             Dictating(said, high, Modifier.fillMaxWidth()) { refocus = false; said.finish { if (field.coming == 0) send() } }
         } else BoxWithConstraints(readable.fillMaxWidth().clip(shape).background(Theme.surface).border(1.dp, Theme.line, shape).padding(4.dp)) {
             // At rest with nothing to send the microphone is the main button, and alone but for Stop
-            val main = stop != null && empty || !empty || writing || sending; val mic = !sending; val buttons = 1 + (if (mic) 1 else 0) + (if (main) 1 else 0)
+            val main = stop != null && empty || !empty || writing || sending; val mic = HEARS && !sending; val buttons = 1 + (if (mic) 1 else 0) + (if (main) 1 else 0)
             val fit = fitting(field, words, model, buttons, with(LocalDensity.current) { maxWidth.toPx() })
             // A draft longer than the one row stays open, as after dictation: beside the buttons it would be a column a word wide
             val wide = writing || !fit.third; val open by animateFloatAsState(if (wide) 1f else 0f, tween(220))

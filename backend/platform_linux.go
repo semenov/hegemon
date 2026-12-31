@@ -713,6 +713,10 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 			}
 		}
 	}
+	// The app's keys lie outside of it. The folder is made here if the app was never there: it can't be covered once the command runs.
+	if k := appKeys(); os.MkdirAll(k, 0o700) == nil {
+		a = append(a, "--tmpfs", realPath(k))
+	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0o755); err != nil { // the copies' folder, before the first one: it can't be closed later
 			return "", nil, err

@@ -1,0 +1,82 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+// Lunokod's window on a computer: docs/linux-app.md. The screens and all behind them are the app's for Android (shared/kotlin), here is what a computer has instead of Android.
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+version = "0.1.0" // here for each release by hand
+
+kotlin { jvmToolchain(21) }
+
+/** What Android's build makes for the app there: the same names (`BuildConfig`). */
+abstract class Config : DefaultTask() {
+    @get:Input abstract val number: Property<String>
+    @get:Input abstract val released: Property<Boolean>
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @TaskAction fun write() = out.get().asFile.resolve("BuildConfig.kt").writeText("""
+        package ai.semenov.hegemon
+
+        object BuildConfig {
+            const val VERSION_NAME = "${number.get()}"
+            /** One that people get: only that one may put a newer one in its place, and none of the doors for trials are in it. */
+            const val RELEASED = ${released.get()}
+            const val DEBUG = ${!released.get()}
+        }
+    """.trimIndent() + "\n")
+}
+val config = tasks.register<Config>("config") {
+    number = project.version.toString()
+    released = providers.gradleProperty("released").isPresent
+    out = layout.buildDirectory.dir("generated/config")
+}
+
+/** What the apps share isn't copied into git: the iPhone's fonts and icon, the server's texts and translations (app/build.gradle.kts has the same). */
+val shared = tasks.register<Sync>("shared") {
+    from(rootDir.resolve("../ios/Hegemon/Fonts")) { include("*.ttf"); into("fonts") }
+    from(rootDir.resolve("../backend/russian.json")) { into("words") }
+    from(rootDir.resolve("../backend/words")) { include("*-*.json"); into("words") }
+    from(rootDir.resolve("../ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png"))
+    into(layout.buildDirectory.dir("generated/shared"))
+}
+
+sourceSets.main {
+    kotlin.srcDir("../shared/kotlin")
+    kotlin.srcDir(config)
+    resources.srcDir(shared)
+}
+
+/** Which computer it's built for, "linux-arm64", "linux-x64", "macos-arm64": this one, or -Pfor. The window is drawn by a library of each system's own. */
+val target = providers.gradleProperty("for").getOrElse(
+    (if (System.getProperty("os.name").startsWith("Mac")) "macos" else if (System.getProperty("os.name").startsWith("Win")) "windows" else "linux") + "-" + (if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"))
+
+dependencies {
+    implementation("org.jetbrains.compose.desktop:desktop-jvm-$target:1.13.0")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
+    implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("com.google.zxing:core:3.6.0") // draws the code for another device
+    testImplementation("junit:junit:4.13.2")
+}
+
+compose.desktop.application { mainClass = "ai.semenov.hegemon.MainKt" }
+
+/** The window as a folder: lib/ and a command that starts it with the Java there is. A package with a Java of its own is a task of its own. */
+val window = tasks.register<Sync>("window") {
+    into("lib") { from(tasks.jar) }
+    // Google's libraries and JetBrains' of the same name have files of the same name: the group goes before it
+    for (a in configurations.runtimeClasspath.get().incoming.artifacts.resolvedArtifacts.get()) (a.id.componentIdentifier as? ModuleComponentIdentifier)?.let { m ->
+        into("lib") { from(a.file) { rename { "${m.group}.$it" } } }
+    }
+    from("lunokod") { filePermissions { unix("755") } }
+    into(layout.buildDirectory.dir("window/$target"))
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}

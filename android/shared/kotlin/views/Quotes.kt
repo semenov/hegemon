@@ -56,6 +56,7 @@ val LocalReply = compositionLocalOf<((Quote) -> Unit)?> { null }
 }
 
 /** One more thing in the menu of what's selected. It comes last, and in Russian what the phone's own apps add (Translate, Read aloud) would push it under the three dots: they aren't there. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun Modifier.selectionItem(words: String, does: () -> Unit): Modifier {
     val now by rememberUpdatedState(does)
     return filterTextContextMenuComponents { it.key == TextContextMenuKeys.CopyKey || it.key == TextContextMenuKeys.SelectAllKey || it.key == words }.appendTextContextMenuComponents { item(words, words) { now(); close() } }

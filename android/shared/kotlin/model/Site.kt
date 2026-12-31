@@ -46,8 +46,8 @@ class Site(private val store: Store, private val at: Route.Site) {
         data object Asked : Phase
     }
     var phase by mutableStateOf<Phase>(Phase.Looking); private set
-    /** The page itself, SitePage's; kept here, so that a turn of the device doesn't begin it anew. */
-    var web: SiteWeb? = null
+    /** The page itself, whatever the platform shows it with, SitePage's; kept here, so that a turn of the device doesn't begin it anew. */
+    var web: AutoCloseable? = null
     private var pipe: SitePipe? = null
     @Volatile private var why: Pair<Int, String>? = null
     private var going: Job? = null

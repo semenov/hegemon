@@ -189,11 +189,15 @@ class RelayConnection(
     fun drop(why: String) { scope.launch { letGo(why) } }
     private fun letGo(why: String) { if (open != null || shaking.isNotEmpty()) Log.add("letting the connection go: $why"); shaking.toList().forEach { it.close() }; reset(RelayError.Lost()) }
 
+    /** The network to go directly in: this very device, if that's the computer, or the one at home. */
+    private fun near(): Any? = if (portHere(computer.id) != null) Here else net.near
+    private fun direct(near: Any): DirectInfo? = if (near == Here) portHere(computer.id)?.let { DirectInfo(it, listOf(Here.ADDRESS)) } else place?.direct
+
     /** The phone's way out is another one. A direct connection stays if the network at home is the same: it doesn't go by that. */
-    fun networkChanged() { scope.launch { if (open == null || here == null || here != net.near) letGo("another network") } }
+    fun networkChanged() { scope.launch { if (open == null || here == null || here != near()) letGo("another network") } }
 
     /** The network at home has come or gone, or the system lets us into it now. */
-    suspend fun nearChanged() = withContext(line) { if (here == null) tryDirect(soon = true) else if (here != net.near) letGo("out of the network") }
+    suspend fun nearChanged() = withContext(line) { if (here == null) tryDirect(soon = true) else if (here != near()) letGo("out of the network") }
 
     /** For good. */
     fun close() { scope.launch { shaking.toList().forEach { it.close() }; reset(RelayError.Lost()); sink.close(); scope.cancel() } }
@@ -334,8 +338,8 @@ class RelayConnection(
         val began = clock()
         try {
             val own = kept ?: withContext(io) { keys.get(computer.id) } ?: throw RelayError.NotPaired()
-            val near = net.near
-            val info = if (near != null) withContext(io) { place?.direct } else null
+            val near = withContext(io) { near() }
+            val info = if (near != null) withContext(io) { direct(near) } else null
             if (near != null && info != null) both(own, near, info) else take(byRelay(own), null)
             patience = (clock() - began).coerceAtMost(10_000) // a word is one way there and back, opening took three or four
             Log.add("connected in ${clock() - began} ms${if (here != null) ", directly" else ""}")
@@ -407,18 +411,18 @@ class RelayConnection(
      */
     suspend fun tryDirect(soon: Boolean = false): Unit = withContext(line) {
         val old = open ?: return@withContext
-        val near = net.near ?: return@withContext
+        val near = near() ?: return@withContext
         if (here != null || moving || !soon && tried == near && clock() - triedAt < timing.directAgain) return@withContext
         moving = true
         val made = ArrayList<RelaySocket>()
         try {
-            val info = withContext(io) { place?.direct } ?: return@withContext
+            val info = withContext(io) { direct(near) } ?: return@withContext
             val own = withContext(io) { keys.get(computer.id) } ?: return@withContext
             tried = near; triedAt = clock()
             val o = net.directly(near, info, computer, own, made)
             var left = 100
             while (open === old && waiting.isNotEmpty() && left-- > 0) delay(100)
-            if (open !== old || waiting.isNotEmpty() || net.near != near) { tried = null; return@withContext } // another time
+            if (open !== old || waiting.isNotEmpty() || near() != near) { tried = null; return@withContext } // another time
             Log.add("going over to the direct way")
             take(o, near, moved = true)
             old.socket.close()

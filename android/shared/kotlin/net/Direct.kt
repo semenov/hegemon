@@ -28,6 +28,9 @@ import java.io.IOException
     }
 }
 
+/** The way to a computer that's the very one the app runs on (`portHere`): its own address, whatever network there is, and without any. */
+object Here { const val ADDRESS = "127.0.0.1" }
+
 /** Where one computer is in its network, and whether going there worked the last time. On the disk, for a start at home without the internet. */
 class Whereabouts(private val id: String, private val disk: Disk) {
     @Serializable data class Kept(val direct: DirectInfo? = null, val worked: Boolean = false)

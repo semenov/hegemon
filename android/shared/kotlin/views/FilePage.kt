@@ -43,7 +43,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +59,7 @@ import kotlinx.coroutines.withContext
  * says what it is, and opens in another app. It goes along with the file while it's open.
  */
 @Composable fun FilePage(store: Store, r: Route.File, back: () -> Unit, go: (Route) -> Unit) {
-    val files = remember(store, r.project) { store.files(r.project) }; val f = remember(store, r) { OpenedFile(store, r.project, r.path, r.was) }; val context = LocalContext.current
+    val files = remember(store, r.project) { store.files(r.project) }; val f = remember(store, r) { OpenedFile(store, r.project, r.path, r.was) }; val context = LocalShell.current
     val markdown = remember(r) { f.name.substringAfterLast('.', "").lowercase() in listOf("md", "markdown", "mdown", "mkd") }
     var source by rememberSaveable { mutableStateOf(false) }; var menu by remember { mutableStateOf(false) }; val part = f.part; val reads = markdown && !source; val state = files.git.states[r.path]
     Every(3_000, f) { if (store.connection == Connection.Online || f.part == null) f.load(); if (files.git.repos.isEmpty()) files.loadChanges() }

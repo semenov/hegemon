@@ -111,10 +111,12 @@ class Computers(private val world: World, /** What this phone is called, for the
         fun typed(text: String) {
             val link = PairLink.of(text)
             val code = PairCode.of(text)
-            if (link != null) run(link.name) { tie(link) }
+            if (link != null) typed(link)
             else if (code != null) run("") { val l = withContext(world.io) { code.link(world.net) }; going = l.name; tie(l) }
             else error = tr("That isn't a code: it has nine digits.", "Это не код: в нём девять цифр.")
         }
+
+        fun typed(link: PairLink) = run(link.name) { tie(link) }
 
         /** A `hegemon://` link that the phone opened. Any page or message can hold one, so it's asked about, unless there's nothing to lose. */
         fun opened(l: PairLink) {
@@ -177,10 +179,10 @@ class Computers(private val world: World, /** What this phone is called, for the
                 suspend fun shake(p: Handshake.Pairing?) = Handshake.shake(world.net.connect(Relay.socket(l.computer.relay, l.id)), l.computer.key.base64(), own, p, world.timing.handshake).socket.close()
                 val pairing = Handshake.Pairing(l.secretBytes, device())
                 // In the same network without the relay, so without the internet too
-                val near = world.net.near
-                val word = if (near == null || l.direct == null) null else {
+                val port = portHere(l.id); val near = if (port != null) Here else world.net.near; val at = if (port != null) DirectInfo(port, listOf(Here.ADDRESS)) else l.direct
+                val word = if (near == null || at == null) null else {
                     val made = ArrayList<RelaySocket>()
-                    try { attempt { world.net.directly(near, l.direct, l.computer, own, made, pairing) }.exceptionOrNull() ?: return@withContext Log.add("tied directly") } finally { made.closeBut(null) }
+                    try { attempt { world.net.directly(near, at, l.computer, own, made, pairing) }.exceptionOrNull() ?: return@withContext Log.add("tied directly") } finally { made.closeBut(null) }
                 }
                 try { shake(pairing) } catch (e: IOException) {
                     if (word is RelayError.Refused && e.nowhere) throw word

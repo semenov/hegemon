@@ -37,7 +37,7 @@ import java.io.IOException
 
     Section(tr("App", "Приложение")) {
         LanguageRow()
-        Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) }
+        if (HEARS) { Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) } }
         Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
         if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }

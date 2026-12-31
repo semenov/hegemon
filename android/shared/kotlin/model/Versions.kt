@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 /** This app's version, and what goes together with which server (docs/versions.md). */
 object AppVersion {
     /** Which app this is, said in the hello: it has numbers and releases of its own (`appRules` in backend/versions.go). */
-    const val client = CLIENT
+    val client get() = CLIENT
     /** Of each platform its own: versionName in app/build.gradle.kts, `version` in desktop/build.gradle.kts. */
     const val number = BuildConfig.VERSION_NAME
     /** What this app can show, a number for "too old", said in the hello: a ladder of its own. The server says which it wants. */

@@ -50,6 +50,18 @@ import kotlin.math.max
 internal const val CLIENT = "android"
 internal val CAN = listOf("sites")
 
+/** Whether one can dictate here at all. */
+internal const val HEARS = true
+/** Whether a code is scanned with a camera here. */
+internal const val SCANS = true
+
+/** Where the computer with this ID listens, if it's the very one the app runs on: a phone never is. */
+internal fun portHere(@Suppress("unused") computer: String): Int? = null
+/** Whether the server on this very device listens at that port. */
+internal fun isServerHere(@Suppress("unused") port: Int) = false
+/** On the page that connects a computer: a way to the one the app runs on. */
+@Composable internal fun PairHere(@Suppress("unused") tying: Computers.Tying) {}
+
 /** The app's place in the system. */
 typealias Shell = Context
 val LocalShell get() = LocalContext

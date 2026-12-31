@@ -17,21 +17,22 @@ import (
 //   - `hegemon pair` says no in an agent's session. That one is only a sign on the door: Claude and OpenCode run as the user, with
 //     no sandbox, and can write these files themselves. docs/devices.md, What agents can't get.
 
-// keyFiles are the computer's keys, the links that work now, the list of devices, the keys of the Mac app, which is a device too,
-// and wherever copies of these are.
+// keyFiles are the computer's keys, the links that work now, the list of devices, the keys of the app on this
+// computer, which is a device too, and wherever copies of these are.
 func keyFiles() []string {
 	out := []string{identityPath(), pairingPath(), devicesPath(), filepath.Join(stateDir, "keys"), backupsDir(), damagedDir()}
 	aside, _ := filepath.Glob(filepath.Join(stateDir, "before-restore-*")) // backup.go; it's made with no agent at work
 	out = append(out, aside...)
-	if computerKind == "mac" {
-		out = append(out, filepath.Join(stateHome(), "ai.semenov.hegemon", "keys")) // ios/Hegemon/Net/Keychain.swift
-	}
+	out = append(out, appKeys())
 	dir := filepath.Dir
 	for i, p := range out { // the file itself may not be there yet
 		out[i] = filepath.Join(realPath(dir(p)), filepath.Base(p))
 	}
 	return out
 }
+
+// appKeys is where the app on this computer has its keys: ios/Hegemon/Net/Keychain.swift, and the window for Linux, ThisComputer.kt in android/desktop.
+func appKeys() string { return filepath.Join(stateHome(), "ai.semenov.hegemon", "keys") }
 
 // pairLocal gives the app on this very computer a link, so that it ties itself without a code.
 func pairLocal(conn net.Conn) (a localReply) {

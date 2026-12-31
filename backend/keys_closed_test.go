@@ -96,6 +96,18 @@ func TestGuardKeys(t *testing.T) {
 		os.MkdirAll(filepath.Join(d, "x"), 0o700)
 		os.WriteFile(filepath.Join(d, "x", "identity.json"), []byte("key"), 0o600)
 	}
+	if computerKind == "linux" { // the window's; the Mac app's are the user's own here
+		t.Setenv("XDG_STATE_HOME", t.TempDir())
+		os.MkdirAll(appKeys(), 0o700)
+		os.WriteFile(filepath.Join(appKeys(), "k"), []byte("key"), 0o600)
+		bin, args, err := guarded(dir, "/bin/sh", []string{"-c", `cat "$0/k"`, appKeys()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(bin, args...).Output(); err == nil {
+			t.Errorf("the window's key is seen: %s", out)
+		}
+	}
 	try := func(script string) (string, error) {
 		bin, args, err := guarded(dir, "/bin/sh", []string{"-c", script, "sh", stateDir})
 		if err != nil {

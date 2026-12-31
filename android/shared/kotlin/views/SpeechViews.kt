@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import java.text.Collator
@@ -140,7 +139,7 @@ import kotlin.math.sin
 @Composable private fun Bar(progress: Float, high: Int) = Box(Modifier.fillMaxWidth().height(high.dp).clip(CircleShape).background(Theme.surface)) { Box(Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(high.dp).clip(CircleShape).background(Theme.aurora)) }
 
 /** The model on its way to this phone or to the computer, over the whole screen (VoiceModelScreen.swift). It can be left: the loading goes on there, and a tap on the microphone brings it back. */
-@Composable fun SpeechLoading(store: Store, to: Speech.Place, close: () -> Unit, speak: () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+@Composable fun SpeechLoading(store: Store, to: Speech.Place, close: () -> Unit, speak: () -> Unit) = Dialog(close, wholeScreen) {
     val speech = store.speech; val own = speech.own; val here = to == Speech.Place.Phone; val coming = if (here) own.coming else speech.coming; val m = if (here) own.model else speech.state(store); val ready = m?.ready == true; val state = m?.state ?: "absent"; val failed = state == "failed" || state == "cannot"
     LaunchedEffect(store) { if (!here) speech.watch(store) }
     Box(Modifier.fillMaxSize().background(Theme.ground).background(Brush.radialGradient(listOf(Theme.violet.copy(alpha = 0.2f), Color.Transparent), radius = 1200f)).safeDrawingPadding()) {

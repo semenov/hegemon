@@ -57,7 +57,7 @@ type appRule struct {
 }
 
 // By what an app calls itself. One that isn't here is told nothing and is always let in.
-var appRules = map[string]appRule{"ios": {wanted: 1}, "mac": {wanted: 1}, "android": {wanted: 1}}
+var appRules = map[string]appRule{"ios": {wanted: 1}, "mac": {wanted: 1}, "android": {wanted: 1}, "linux": {wanted: 1}}
 
 // Those from before Dec 25 know it by its beginning.
 const errOldApp = "This app is too old for the computer it connects to. Update the app"
@@ -72,7 +72,7 @@ func clientOf(said, kind string) string {
 	switch {
 	case clientRE.MatchString(said):
 		return said
-	case kind == "mac" || kind == "android":
+	case kind == "mac" || kind == "android" || kind == "linux":
 		return kind
 	}
 	return "ios"

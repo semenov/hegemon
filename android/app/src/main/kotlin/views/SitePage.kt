@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
 
 /** The web view of a site, with what the page does in it (Site.swift). It outlives a turn of the device, so it has the app's context and only borrows the activity's. */
-class SiteWeb(private val app: Context, private val site: Site) {
+class SiteWeb(private val app: Context, private val site: Site) : AutoCloseable {
     /** What a page asks with a window of its own: the words are the page's, so its address stands over them. */
     class Asked(val text: String, val cancel: Boolean, val field: String?, val say: (String?) -> Unit)
     var view by mutableStateOf<WebView?>(null); private set
@@ -124,7 +124,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
     fun chose(all: Array<Uri>?) { choosing = null; chosen?.onReceiveValue(all); chosen = null }
     fun answer(s: String?) { val a = asked; asked = null; a?.say(s) }
     fun borrow(c: Context?) { (view?.context as? MutableContextWrapper)?.baseContext = c ?: app }
-    fun close() { answer(null); chose(null); pipe = null; view?.let { it.stopLoading(); (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; view = null }
+    override fun close() { answer(null); chose(null); pipe = null; view?.let { it.stopLoading(); (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; view = null }
 
     private fun say(s: String) { word = s; main.postDelayed({ if (word == s) word = null }, 5_000) }
     private fun outside(u: Uri) { try { app.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {} }
@@ -185,7 +185,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
 /** What a chat, a task or a file of a project shows on the computer, opened here (SitePage.swift). */
 @Composable fun SitePage(store: Store, r: Route.Site, back: () -> Unit) {
     val context = LocalContext.current; val activity = LocalActivity.current; val site = store.site(r)
-    val web = site.web ?: SiteWeb(context.applicationContext, site).also { site.web = it }
+    val web = site.web as SiteWeb? ?: SiteWeb(context.applicationContext, site).also { site.web = it }
     val phase = site.phase; val shows = phase is Site.Phase.Web
     LaunchedEffect(phase) { if (phase is Site.Phase.Web && !web.open(phase)) site.cannot() }
     LifecycleStartEffect(site) { site.back(); web.view?.onResume(); onStopOrDispose { site.away(); web.view?.onPause() } }
