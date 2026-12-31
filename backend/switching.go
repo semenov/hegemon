@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -155,7 +154,7 @@ func (c *Chat) cutOff() (gone func()) {
 		p.stopped = true
 		p.stop()
 		if busy || len(c.state.Background) > 0 {
-			syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
+			endAgent(p.leash, p.cmd, p.done)
 		}
 		c.endBackground()
 	}
@@ -171,7 +170,7 @@ func (c *Chat) cutOff() (gone func()) {
 	}
 	c.emitState()
 	return func() {
-		late := time.After(8 * time.Second)
+		late := time.After(leashMost)
 		if p != nil {
 			select {
 			case <-p.done:

@@ -12,6 +12,7 @@
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
 %v; waiting for it to end, %s at most
+Claude died and left commands running, ending them: %s
 a file for a task's session: %v
 a landing cut off in %s waits: %v
 a landing cut off in %s: %s
@@ -208,6 +209,7 @@ mail: %v
 models: %v
 models: the usual effort: %v
 no copy could be made of the chats, so they're kept as before: %v
+no leash for %v, it may outlive the server: %v
 no sandbox (%v): tasks that change nothing take turns with the others
 not started: %v
 not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)
@@ -301,6 +303,7 @@ tasks: %v
 temporary folder %s removed, %d MB: its tasks are over
 temporary folder %s stays: %s
 temporary folder %s: %v
+the agents of the server before are gone, after %.1f s
 the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)
 the computer may fall asleep during work: %v
 the copy %s has no list of its files: %v
@@ -335,3 +338,4 @@ update: the time is up, cutting in; it goes on after the start: %s
 update: version %s doesn't stay up; the old one is back
 update: version %s is downloaded
 update: waiting for %s (%d at work)
+what a Claude that died left running can't be seen: %v

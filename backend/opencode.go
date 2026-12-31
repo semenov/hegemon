@@ -87,6 +87,7 @@ func opencodeBin() string {
 }
 
 type ocServer struct {
+	leash      *tether
 	base, pass string
 	cmd        *exec.Cmd
 	out        *tailBuffer
@@ -177,18 +178,18 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 	if k := openrouterKey(); k != "" {
 		cmd.Env = append(cmd.Env, "OPENROUTER_API_KEY="+k)
 	}
-	// In our process group (not a session of its own, as Claude's are): when launchd stops us,
-	// it goes too, instead of serving on as an orphan. However else we end: leash.
+	// Not in our group: launchd ends that with us, and it would have no time to end its commands. The leash does (leash.go).
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout, cmd.Stderr = s.out, s.out
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("couldn't start OpenCode: %v", err)
 	}
 	s.cmd = cmd
 	log.Printf("opencode: started (pid %d) on port %d", cmd.Process.Pid, port)
-	over := leash(cmd)
+	s.leash = leash(cmd, 0)
 	go func() {
 		err := cmd.Wait()
-		over()
+		s.leash.over()
 		log.Printf("opencode: exited (%v): %s", err, clip(lastLines(s.out.String(), 4), 400))
 		close(s.gone)
 		if gone != nil {
@@ -215,7 +216,9 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 
 // stop ends the server, and kills it if it doesn't listen.
 func (s *ocServer) stop() {
-	s.cmd.Process.Signal(syscall.SIGTERM)
+	if !s.leash.now() {
+		s.cmd.Process.Signal(syscall.SIGTERM)
+	}
 	late := time.After(ocStopTime)
 	go func() {
 		select {

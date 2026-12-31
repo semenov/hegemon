@@ -109,11 +109,10 @@ func shutdown(why string) {
 		}
 		c.mu.Unlock()
 	}
-	// Claude runs in a session of its own, so it doesn't go with us: end it, or it answers on
-	// with nobody reading.
+	// Whoever isn't gone when we are is ended by its leash, with its commands, and the next server waits for that (leash.go).
 	for _, p := range procs {
 		p.stdin.Close()
-		syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
+		endAgent(p.leash, p.cmd, p.done)
 	}
 	for _, p := range ags {
 		p.stop()
@@ -151,25 +150,19 @@ func shutdown(why string) {
 		select {
 		case <-p.gone:
 		case <-deadline.Done():
-			p.cmd.Process.Kill()
 		}
 	}
 	if cx != nil {
 		select {
 		case <-cx.gone:
 		case <-deadline.Done():
-			cx.cmd.Process.Kill()
 		}
 	}
 	for _, s := range ocs {
 		select {
 		case <-s.gone:
 		case <-deadline.Done():
-			s.cmd.Process.Kill()
 		}
-	}
-	for _, p := range procs {
-		syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
 	}
 	log.Printf("stopped")
 	os.Exit(0)

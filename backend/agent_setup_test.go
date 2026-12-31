@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -14,7 +13,7 @@ import (
 	"time"
 )
 
-func setupRig(t *testing.T) (logged *bytes.Buffer) {
+func setupRig(t *testing.T) (logged *tailBuffer) {
 	forgetAgents(t)
 	was, every, ways := homeDir, ocAskEvery, agentWays
 	homeDir, ocAskEvery = t.TempDir(), 20*time.Millisecond
@@ -22,7 +21,7 @@ func setupRig(t *testing.T) (logged *bytes.Buffer) {
 	for k, w := range ways {
 		agentWays[k] = w
 	}
-	logged = &bytes.Buffer{}
+	logged = &tailBuffer{} // also written while it is read
 	log.SetOutput(logged)
 	t.Cleanup(func() {
 		for id := range ways {

@@ -520,11 +520,11 @@ func programs() (ps []procFiles, err error) {
 	return ps, nil
 }
 
-// writersOf is the user's programs that have the file open for writing.
-func writersOf(path string) (pids []int, err error) {
+// writersOf is the user's programs that have one of the files open for writing.
+func writersOf(paths ...string) (pids []int, err error) {
 	fds, err := filepath.Glob("/proc/[0-9]*/fd/*")
 	for _, f := range fds {
-		if to, err := os.Readlink(f); err != nil || to != path {
+		if to, err := os.Readlink(f); err != nil || !slices.Contains(paths, to) {
 			continue
 		}
 		dir := filepath.Dir(filepath.Dir(f))
@@ -657,7 +657,8 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 	if err != nil {
 		return "", nil, errors.New("bubblewrap isn't installed")
 	}
-	a := []string{"--dev-bind", "/", "/", "--die-with-parent"}
+	// Without --die-with-parent: bwrap would be gone in the moment the server dies, before the leash has seen whose commands to end (leash.go).
+	a := []string{"--dev-bind", "/", "/"}
 	state := realPath(stateDir)
 	if list, err := os.ReadDir(state); err == nil {
 		a = append(a, "--tmpfs", state)

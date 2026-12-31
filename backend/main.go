@@ -194,6 +194,9 @@ func serve() {
 	}
 	c := conf()
 	ownsState = true
+	if err := waitForLeashes(stateDir, leashMost); err != nil {
+		log.Print(err)
+	}
 	ownFolder(outsideDir())
 	ownFolder(longDir()) // the sandboxes on Linux open only what's there when they start
 	if _, err := loadIdentity(); err != nil {

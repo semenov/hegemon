@@ -19,6 +19,7 @@ import (
 // stdin, everything Claude does comes out on stdout, one JSON object per line.
 type claudeProc struct {
 	cmd     *exec.Cmd
+	leash   *tether
 	stdin   io.WriteCloser
 	wmu     sync.Mutex
 	done    chan struct{}
@@ -57,7 +58,7 @@ func (p *claudeProc) stop() {
 	p.end()
 }
 
-// end closes stdin (Claude exits when its input ends) and kills it if it lingers. Without wmu: a pipe may be closed during a
+// end closes stdin (Claude exits when its input ends) and ends it with its commands if it lingers. Without wmu: a pipe may be closed during a
 // write, which then fails; waiting for one that hangs on a Claude that doesn't read would hold the chat.
 func (p *claudeProc) end() {
 	p.stdin.Close()
@@ -65,12 +66,7 @@ func (p *claudeProc) end() {
 		select {
 		case <-p.done:
 		case <-time.After(5 * time.Second):
-			syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
-			select {
-			case <-p.done:
-			case <-time.After(5 * time.Second):
-				syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
-			}
+			endAgent(p.leash, p.cmd, p.done)
 		}
 	}()
 }
@@ -162,6 +158,7 @@ func (c *Chat) ensureProc() error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)
 	}
+	p.leash = leash(cmd, 0) // left without its input it would go on with its turn
 	log.Printf("chat %s: claude started (pid %d) in %s", c.meta.ID[:8], cmd.Process.Pid, dir)
 	c.proc = p
 	listChanged() // the list shows whether Claude is running
@@ -180,6 +177,13 @@ func (c *Chat) ensureProc() error {
 			}
 		}
 		err := cmd.Wait()
+		p.leash.over()
+		c.mu.Lock()
+		died, session := !p.stopped && !c.down, c.session()
+		c.mu.Unlock()
+		if died {
+			endOrphans(session)
+		}
 		close(p.done)
 		c.procExited(p, err)
 	}()

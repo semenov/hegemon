@@ -326,7 +326,7 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 		r.mu.Unlock()
 		select { // the next one takes up its session
 		case <-ag.gone:
-		case <-time.After(6 * time.Second):
+		case <-time.After(leashMost):
 		}
 		return
 	}
@@ -341,7 +341,7 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 	r.mu.Unlock()
 	select {
 	case <-p.done:
-	case <-time.After(6 * time.Second):
+	case <-time.After(leashMost):
 	}
 }
 

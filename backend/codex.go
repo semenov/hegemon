@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -50,6 +51,7 @@ func codexBin() string {
 }
 
 type cxServer struct {
+	leash *tether
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
 	wmu   sync.Mutex
@@ -172,7 +174,8 @@ func cxSpawn(args []string) (*cxServer, error) {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = homeDir
 	cmd.Env = cleanEnv()
-	// In our process group, as opencode; and it ends with its input, its commands too.
+	// It ends with its input, its commands too, if it's left the time: in our group launchd would end it at the same moment.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	s := &cxServer{cmd: cmd, out: &tailBuffer{}, gone: make(chan struct{}), calls: map[int]chan cxLine{}, threads: map[string]*Chat{}}
 	s.more = sync.NewCond(&s.mu)
 	cmd.Stderr = s.out
@@ -187,6 +190,7 @@ func cxSpawn(args []string) (*cxServer, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("couldn't start Codex: %v", err)
 	}
+	s.leash = leash(cmd, endsWithInput)
 	log.Printf("codex: started (pid %d)", cmd.Process.Pid)
 	go s.read(stdout)
 	go s.handle()
@@ -277,6 +281,7 @@ func (s *cxServer) read(stdout io.Reader) {
 		}
 	}
 	err := s.cmd.Wait()
+	s.leash.over()
 	close(s.gone)
 	s.mu.Lock()
 	stopped := s.stopped
@@ -323,7 +328,7 @@ func (s *cxServer) stop() {
 		select {
 		case <-s.gone:
 		case <-time.After(5 * time.Second):
-			s.cmd.Process.Kill()
+			endAgent(s.leash, s.cmd, s.gone)
 		}
 	}()
 }

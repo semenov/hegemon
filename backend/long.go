@@ -90,7 +90,9 @@ func (t Todo) awaitsRun() bool { return t.Parked && t.Relay == "" && len(longRun
 // ---- the folder of a run ----
 
 // Codex and our own sandboxes leave the first open, Antigravity's only temporary folders.
-func longDir() string { return filepath.Join(stateDir, "runs") }
+func longDir() string { return runsIn(stateDir) }
+
+func runsIn(state string) string { return filepath.Join(state, "runs") }
 
 func longDirOf(engine string) (string, error) {
 	dir := longDir()

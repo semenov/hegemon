@@ -30,6 +30,9 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - run: | # for the tasks that change nothing; Ubuntu forbids it its namespaces (docs/linux.md, Bubblewrap)
+          sudo apt-get install -y -qq bubblewrap >/dev/null
+          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
       - run: go test -race -c -o /tmp/heg.test .
         working-directory: backend
       - name: tests

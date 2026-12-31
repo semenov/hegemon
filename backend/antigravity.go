@@ -30,6 +30,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -47,6 +48,7 @@ func agyBin() string {
 
 // agProc is a chat's `agy acp`.
 type agProc struct {
+	leash   *tether
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	wmu     sync.Mutex
@@ -219,6 +221,7 @@ func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	}
 	p := &agProc{cmd: exec.Command(bin, args...), out: &tailBuffer{}, logPath: f.Name(), gone: make(chan struct{}), calls: map[int]chan cxLine{}}
 	p.more = sync.NewCond(&p.mu)
+	p.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // as Codex
 	p.cmd.Dir, p.cmd.Env, p.cmd.Stderr = dir, env, p.out
 	if p.stdin, err = p.cmd.StdinPipe(); err != nil {
 		return nil, err
@@ -230,6 +233,7 @@ func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	if err := p.cmd.Start(); err != nil {
 		return nil, fmt.Errorf("couldn't start Antigravity: %v", err)
 	}
+	p.leash = leash(p.cmd, endsWithInput)
 	agUp.Add(1)
 	go p.read(stdout)
 	if err := p.call("initialize", map[string]any{"protocolVersion": 1,
@@ -323,6 +327,7 @@ func (p *agProc) read(stdout io.Reader) {
 		}
 	}
 	err := p.cmd.Wait()
+	p.leash.over()
 	p.mu.Lock()
 	if !p.stopped {
 		log.Printf("antigravity: exited (%v): %s", err, clip(lastLines(plainOutput(p.out.String()), 4), 400))
@@ -378,7 +383,7 @@ func (p *agProc) stop() {
 		select {
 		case <-p.gone:
 		case <-time.After(5 * time.Second):
-			p.cmd.Process.Kill()
+			endAgent(p.leash, p.cmd, p.gone)
 		}
 	}()
 }

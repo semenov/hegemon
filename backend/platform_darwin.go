@@ -184,11 +184,11 @@ func programs() ([]procFiles, error) {
 	return ps, nil
 }
 
-// writersOf is the user's programs that have the file open for writing.
-func writersOf(path string) (pids []int, err error) {
+// writersOf is the user's programs that have one of the files open for writing.
+func writersOf(paths ...string) (pids []int, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nPwl", "-F", "pa", "--", path).Output()
+	out, err := exec.CommandContext(ctx, "/usr/sbin/lsof", append([]string{"-nPwl", "-F", "pa", "--"}, paths...)...).Output()
 	if ctx.Err() != nil {
 		return nil, fmt.Errorf("lsof: %v", ctx.Err())
 	}

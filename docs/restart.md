@@ -76,3 +76,17 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
   `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
   `TOWER_OPENROUTER_TASKS=1 go test -race -run TestOpenCodeRestarts`.
+
+## Agents end with the server, however it ends
+
+Until Dec 31 a Claude whose server was killed or crashed went on: it finished its command, asked the model again and began the next one, while the new server started a second Claude in the same session and copy (hgm-bgjwrc). `backend/leash.go`:
+
+- **Each agent has a leash**, a small `sh` in a session of its own, whose input is a pipe only the server holds. However the server ends, the pipe closes: the leash sends TERM to the agent's group, after 2 s to what's left of its commands, after 5 s KILL to all.
+  Codex and Antigravity end by themselves with their input, commands too: they get 2 s for that first. All four run in sessions of their own: in the server's group launchd would end them with it, with no time to end their commands.
+- **The commands too**: each runs in its own session, so the agent's group doesn't reach them, and once the agent is dead nothing ties them to it. So the leash notes the tree under the agent before it touches it, by number and time of beginning.
+- **The same way everywhere**: `endAgent`/`now` for one that doesn't listen (`claudeProc.end`, `cxServer.stop`, `agProc.stop`, `ocServer.stop`, `cutOff`) and at the server's stop. `shutdown` waits 3 s and kills nobody itself: whoever isn't gone is the leash's.
+- **The next server waits** (`waitForLeashes`, before it reads the chats): each leash holds `leashes.lock` in the state folder. After a crash 1-4 s, 12 s at most; after an ordinary stop nothing.
+- **What lives on**: `hegemon task run` (the leash passes by its runner, also while it's still under the agent), sites, copying and landing, `hegemon revive`: the server's own or let go of by their parent. A program an agent's command sent off for good (its parent ended) isn't found either.
+- **Claude died, the server lives**: its commands are found by the files of its session they write into (`endOrphans`, `writersOf`), and ended before the task goes on. A command with all its output elsewhere isn't found. Codex and Antigravity killed by themselves leave theirs, as before: they have no such files.
+- **Linux**: the same; systemd ends nobody (`KillMode=process`). Under bubblewrap TERM reaches the agent too, it's in `bwrap`'s group. Not with `--die-with-parent`: `bwrap` was gone with the server at once, and the leash, which begins from it, no longer found the agent's commands (seen on GitHub).
+- Tests: `TestLeash*` (a deaf agent with a deaf command, one that leaves its command, one that ends by itself, a long command; in the sandbox too), `TestEndOrphans`. Tried on a scratch server with all four, `kill -9` in the middle of a command; on Claude also its own death and SIGTERM.
