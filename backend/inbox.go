@@ -83,9 +83,10 @@ var inbox struct {
 }
 
 type inboxFile struct {
-	Open    []Entry `json:"open"` // as it was last: what's gone since has ended
-	History []Entry `json:"history"`
-	Notices []Entry `json:"notices"` // not read yet
+	Open    []Entry  `json:"open"` // as it was last: what's gone since has ended
+	History []Entry  `json:"history"`
+	Notices []Entry  `json:"notices"`         // not read yet
+	Taken   []string `json:"taken,omitempty"` // the client_ids of answers from notifications, the latest last (note_answer.go)
 }
 
 func inboxPath() string { return filepath.Join(stateDir, "inbox.json") }

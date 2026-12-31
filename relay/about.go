@@ -25,7 +25,7 @@ func (rl *relay) serveAbout(w http.ResponseWriter, r *http.Request) {
 		a.Can = append(a.Can, "mail")
 	}
 	if rl.push.apple != nil {
-		a.Can = append(a.Can, "apple_push") // the kind of a device's address, and "_push"
+		a.Can = append(a.Can, "apple_live", "apple_push") // live.go; the kind of a device's address, and "_push"
 	}
 	if rl.push.google != nil {
 		a.Can = append(a.Can, "google_push")

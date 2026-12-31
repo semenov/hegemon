@@ -239,6 +239,7 @@ func serve() {
 	go describeLoop()
 	go watchProjects()
 	go autoLoop()
+	go liveLoop()
 	go spareLoop()
 	go copiesLoop()
 	go watchBackground()
@@ -383,7 +384,7 @@ func cmdLogin(args []string) error {
 		fmt.Print("Your email: ")
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if mail = strings.TrimSpace(line); mail == "" {
-			return cmp.Or(err, errors.New("no email, not signed in; later: " + calledHere() + " login"))
+			return cmp.Or(err, errors.New("no email, not signed in; later: "+calledHere()+" login"))
 		}
 	}
 	lang := ""

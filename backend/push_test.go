@@ -106,7 +106,8 @@ func TestPushThroughRelay(t *testing.T) {
 func TestPushFits(t *testing.T) {
 	for _, s := range []string{"ж", "😀", "<", "\x01"} {
 		box, err := pushBox(make([]byte, 32), strings.Repeat("a", 32), pushNote{Title: strings.Repeat(s, 500), Body: strings.Repeat(s, 5000),
-			Chat: strings.Repeat("a", 36), Task: strings.Repeat("a", 36)})
+			Chat: strings.Repeat("a", 36), Task: strings.Repeat("a", 36), Entry: strings.Repeat("e", 90), Do: doPick, To: strings.Repeat("e", 90),
+			Picks: []string{strings.Repeat(s, 200), "No"}}, &Glance{Tasks: make([]glanceTask, 3)})
 		if n := len(base64.StdEncoding.EncodeToString(box)); err != nil || n > 3500 {
 			t.Errorf("%q: %d bytes, %v", s, n, err)
 		}

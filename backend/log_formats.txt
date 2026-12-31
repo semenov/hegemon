@@ -11,6 +11,7 @@
 %s: LOST, the disk doesn't take it: %v
 %s: NOT SAVED: %v
 %s: NOT SAVED: %v (%d files)
+%s isn't saved: %v
 %s: a tail without its chat stays
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
@@ -65,6 +66,7 @@ chat %s: a talk's decision: %v
 chat %s: a task moved to %s
 chat %s: a task's attachments: %v
 chat %s: a task's files: %v
+chat %s: an answer from a notification (%s): %d
 chat %s: an answer's files: %v
 chat %s: antigravity asks %s: turned down
 chat %s: antigravity: %v
@@ -223,6 +225,8 @@ local socket: %v
 local socket: no link given: %v
 log: %v
 machine %s stays: %v
+lock screen of %s: %s
+lock screen of %s: %s: %v
 mail: %v
 models: %v
 models: the usual effort: %v
@@ -367,3 +371,4 @@ update: version %s is downloaded
 update: waiting for %s (%d at work)
 what a Claude that died left running can't be seen: %v
 what was told of the sign-ins isn't saved: %v
+widget of %s: %v

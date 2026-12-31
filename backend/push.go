@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -47,15 +48,45 @@ func pushKey(id *identity, phoneKey []byte) ([]byte, error) {
 }
 
 // pushBox is the note as only that phone reads it: nonce ‖ ciphertext ‖ tag, bound to this computer's ID.
-func pushBox(key []byte, macID string, n pushNote) ([]byte, error) {
-	m := map[string]string{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task}
+func pushBox(key []byte, macID string, n pushNote, g *Glance) ([]byte, error) {
+	m := map[string]any{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task}
 	if n.Entry != "" {
 		m["entry"] = n.Entry
 	}
 	if n.Done {
 		m["done"] = "1"
 	}
-	plain, _ := json.Marshal(m)
+	if n.Do != "" {
+		m["do"], m["to"] = n.Do, n.To
+		if len(n.Picks) > 0 {
+			m["picks"] = n.Picks
+		}
+	}
+	plain := mustJSON(m)
+	if len(plain) > maxBoxPlain { // answers as long as that aren't for buttons
+		delete(m, "picks")
+		if n.Do == doPick {
+			m["do"] = doSay
+		}
+		plain = mustJSON(m)
+	}
+	for most := 200; len(plain) > maxBoxPlain && most > 0; most -= 50 {
+		m["body"] = clip(n.Body, most)
+		plain = mustJSON(m)
+	}
+	if g != nil {
+		if b := g.fit(maxBoxPlain - len(plain) - 20); len(plain)+len(b)+20 <= maxBoxPlain {
+			m["glance"] = json.RawMessage(b)
+			plain = mustJSON(m)
+		}
+	}
+	return sealBox(key, macID, plain)
+}
+
+// maxBoxPlain: the relay takes 2625 bytes (maxPushBox there), the seal is 28.
+const maxBoxPlain = 2560
+
+func sealBox(key []byte, macID string, plain []byte) ([]byte, error) {
 	aead, err := chacha20poly1305.New(key)
 	if err != nil {
 		return nil, err
@@ -87,6 +118,9 @@ type pushNote struct {
 	Quiet           bool   // no sound
 	Done            bool   // an answer nobody has to do anything about: Android lets one silence these apart from the questions
 	Entry           string // of the inbox: a tap opens that (inbox.go)
+	// How it's answered without the app (note_answer.go); "": only a tap.
+	Do, To string
+	Picks  []string
 }
 
 var pushClient = &http.Client{Timeout: 30 * time.Second}
@@ -102,12 +136,26 @@ func sendPush(d pairedDevice, n pushNote) (gone, again bool, err error) {
 	if err != nil {
 		return false, false, err
 	}
-	box, err := pushBox(key, id.macID(), n.in(d.PushLang))
+	var g *Glance
+	if slices.Contains(d.Can, canGlance) {
+		now := glanceNow(d.PushLang)
+		g = &now
+	}
+	box, err := pushBox(key, id.macID(), n.in(d.PushLang), g)
 	if err != nil {
 		return false, false, err
 	}
-	body, _ := json.Marshal(map[string]any{"kind": cmp.Or(d.PushKind, "apple"), "env": d.PushEnv, "to": d.PushToken,
+	gone, again, err = postPush(id, map[string]any{"kind": cmp.Or(d.PushKind, "apple"), "env": d.PushEnv, "to": d.PushToken,
 		"box": box, "collapse": pushCollapse(key, n), "quiet": n.Quiet, "lang": d.PushLang})
+	if err == nil && g != nil {
+		widgetTold(d.ID, *g)
+	}
+	return gone, again, err
+}
+
+// postPush hands the relay a signed request (relay/push.go).
+func postPush(id *identity, m map[string]any) (gone, again bool, err error) {
+	body, _ := json.Marshal(m)
 	sum := sha256.Sum256(body)
 	req, err := http.NewRequest("POST", relayHTTP()+"/v1/push", bytes.NewReader(body))
 	if err != nil {
@@ -219,10 +267,11 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	}
 	entry := ""
 	body, asks := "", turn.Error != ""
+	var replies []string
 	if turn.Error != "" {
 		body = "Error: " + turn.Error
 	} else {
-		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
+		if _, replies = splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
 			asks = true
 			for _, q := range c.meta.Questions {
 				if q.ID == c.lastAnswerItem().ID || q.Msg == c.lastAnswerItem().ID {
@@ -246,7 +295,13 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}
-	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry})
+	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry}
+	if entry != "" {
+		n.asks(doPick, entry, replies)
+	} else if turn.Error == "" {
+		n.asks(doSay, answerTo("c", c.meta.ID), nil)
+	}
+	notifyIf(asks, n)
 }
 
 // notifyComment: the agent has answered under a question; a quiet one, as in a talk about a task.
@@ -277,7 +332,9 @@ func (c *Chat) notifyComment(root string) {
 	if a := c.chatAuthor(); a.Kind != auChat { // HQ and a topic have their own names
 		by, ru = ": "+agentName(a.Engine)+" answers", ": отвечает "+agentName(a.Engine)
 	}
-	notify(pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + by, TitleRu: c.nameRu() + ru, Body: text, BodyRu: text})
+	n := pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + by, TitleRu: c.nameRu() + ru, Body: text, BodyRu: text}
+	n.asks(doSay, answerTo("k", c.meta.ID, root), nil)
+	notify(n)
 }
 
 // notifyIf: asks is that the agent can't go on without the user (a question, also one at the end of an answer, or it stopped),
@@ -301,8 +358,14 @@ func notifyWaiting(c *Chat, it *Item) {
 			}
 		}
 	}
-	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
-		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru, Entry: askEntry(c.meta.ID, it.ID)})
+	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
+		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru, Entry: askEntry(c.meta.ID, it.ID)}
+	if it.Tool != "AskUserQuestion" {
+		n.asks(doAllow, n.Entry, nil)
+	} else if q, picks := askPicks(it); q != "" {
+		n.asks(doPick, n.Entry, picks)
+	}
+	notifyIf(true, n)
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.

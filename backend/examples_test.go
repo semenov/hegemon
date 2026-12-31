@@ -119,7 +119,7 @@ func TestExampleCrypto(t *testing.T) {
 	aead, _ := chacha20poly1305.New(mk)
 	copy(nonce, bytes32(6))
 	box := aead.Seal(bytes.Clone(nonce), nonce, []byte(note), []byte(exampleMac))
-	made, err := pushBox(mk, exampleMac, pushNote{Title: "Garden", Body: "Готово: сайт открывается", Chat: "chat-1", Entry: "q-1"})
+	made, err := pushBox(mk, exampleMac, pushNote{Title: "Garden", Body: "Готово: сайт открывается", Chat: "chat-1", Entry: "q-1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

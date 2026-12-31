@@ -25,7 +25,9 @@
           "log",
           "hearing_models",
           "requests",
-          "screen"
+          "screen",
+          "note_answers",
+          "glance"
         ],
         "name": "Workbench",
         "unread": 1,

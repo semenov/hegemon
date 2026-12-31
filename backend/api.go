@@ -154,7 +154,14 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET inbox :id":
 		return inboxEntry(u.Query().Get("id"))
 	case "POST inbox :id":
+		if id == "answer" {
+			return answerFromNote(req.Body)
+		}
 		return readNotice(req.Body)
+	case "GET glance":
+		return 200, glanceNow(u.Query().Get("lang"))
+	case "POST live":
+		return noteLive(req.from, req.Body)
 	case "POST chats :id question":
 		return dropQuestion(id, req.Body)
 	case "POST chats :id goon":

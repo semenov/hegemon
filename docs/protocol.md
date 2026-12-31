@@ -62,7 +62,7 @@ a file's contents or name, or a notification's text.
 **Reports.** `POST /v1/report`, no token, so that it works with no computer: `{"id","words","mail"?,"attached"?}` → `{"ok":true}`. `id`: 32 random hex digits, the same when the same report is sent again (it's taken once). `words`: what the person wrote, up to 8000 characters. `mail`: where to answer.
 `attached`: versions and logs, just as the person was shown them, with no names, paths or messages. All together up to 256 KB. 400 something's wrong with it, 413, 429, 507; 404: a relay from before it. The relay reads this: it's the one thing an app sends it in the open, so only on the person's own tap.
 
-**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` and `google_push` notifications by Apple and by Google;
+**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_live","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` and `google_push` notifications by Apple and by Google, `apple_live` the lock screen and the widget on an iPhone (Notifications);
 `frame` the longest message in bytes; `apps` the version last released of each app. 404: a relay from before Dec 31.
 
 ## Tying a device
@@ -165,6 +165,7 @@ What the computer sends by itself has `t` and no `id`.
 | `refused` | 409 | not now, or not here; `error` says why |
 | `bad_request` | 400 | |
 | `forbidden` | 403 | a file that may hold keys, or that may not be read |
+| `over` | 409 | the question was answered or taken back before this answer from a notification came: say so, don't repeat |
 | `too_big` | 413 | |
 | `failed` | 5xx | something broke, or what it takes doesn't answer |
 
@@ -326,6 +327,9 @@ Ours has a SOCKS5 proxy on the phone's own loopback, with a password, for the we
 | `GET /api/inbox?before=<id>` | → `{rows, more}`: what's over, the latest first; no rows if that entry isn't kept any more (the last 500 are); what's open is in the list |
 | `GET /api/inbox/entry?id=` | → `{entry, item?, comments?}`: a notification leads there |
 | `POST /api/inbox/read` | `{id}`: a notice was read |
+| `POST /api/inbox/answer` | `{to, client_id, text?, pick?, allow?}`: an answer from a notification, by what the note said (Notifications). Name `note_answers`. The same `client_id` counts once, for good. 409 `over`: the question is over, the button wasn't pressed |
+| `GET /api/glance?lang=` | → the glance: how the work goes, for a widget and the lock screen (Notifications). Name `glance` |
+| `POST /api/live` | `{start}`: the address by which Apple puts an activity on this phone's lock screen; `{id, to}`: one is there, and its own address; `{id, over: true}`: it's gone |
 | `POST /api/uploads` | `{size}` → `{id, url, token}` (Files) |
 | `GET /api/speech` | → `{url, token}` for the speech model's files, a day, for a device that recognizes by itself |
 | `GET /api/hearing` and the others of it | speech recognized on the computer (Dictation on the computer) |
@@ -537,7 +541,11 @@ It's sent only when it changes, so the app goes on by itself: past `resets` the 
 The device gives its address on each connection: `POST /api/push {"kind":"apple","token":…,"env":"production"|"sandbox","lang":"ru"}`. The computer seals the note and hands it to the relay, which hands it to Apple with a general text, "New message". A part of the app decrypts it and puts in the real one; if it can't, the general text stays.
 
 - Key = HKDF-SHA256(DH(device permanent, computer permanent), empty salt, info "hegemon-push-v1"), 32 bytes: the same at both ends, so what decrypts it needs no connection.
-- What comes with Apple's message is `mac` (the computer's ID) and `box`: base64 of nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 with the ID's text as additional data. Inside: `{title, body, chat, task, entry?, done?}`, all strings, in the device's language. `done`, "1": an answer is ready and waits for nothing; without it something asks for the person or has stopped (the channels on Android).
+- What comes with Apple's message is `mac` (the computer's ID) and `box`: base64 of nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 with the ID's text as additional data. Inside: `{title, body, chat, task, entry?, done?}`, all strings, in the device's language, and what's below. `done`, "1": an answer is ready and waits for nothing; without it something asks for the person or has stopped (the channels on Android).
+- **Answering without the app**: a note that can be answered has `do` and `to`. `do`: `pick` (buttons with the texts in `picks`, and words of one's own), `allow` (Allow, Deny, and words), `go` (the stopped tasks go on), `say` (only words). The answer: `POST /api/inbox/answer` with that `to`; `pick` is the button's number from 0 with its text in `text`,
+  `allow` true or false (true for `go` too), or only `text`. Keep it on the disk until the computer has answered, and send it again with the same `client_id`, however late. `over`: the question was answered or taken back meanwhile; tell the person, and don't repeat.
+- **The glance**, for an app that says `glance` among what it can, comes sealed: in a note as `glance`, and by itself, being the whole content of the box, in a push that shows nothing (`content-available`) and in the state of a Live Activity (`{"box": …}`, attributes `{"mac": …}`). In it: `at`, `since` (when this stretch of work began; none: no work),
+  `working` (tasks being done), `talking` (chats that answer), `waiting` (questions), `tasks` `[{chat, task?, project, title?, step?, since?}]` and `asks` `[{entry, chat, project, text}]`, the first three of each or fewer. Times in unix seconds.
 - A tap: with `entry`, that page of the inbox; with `task`, the task; else the chat. First over to the computer `mac`.
 - A later note about the same task or chat replaces the last (`collapse`, which tells the relay nothing). Notes about the chat on the screen aren't shown, and those already seen are taken away by the app.
 - **Google's** (`docs/android.md`, Notifications): `{"kind":"google","token":<Firebase's registration token>,"lang":…}`, no `env`. What comes is a data message, all of it strings: `mac` and `box` as above, `collapse`, and `quiet`: "1", no sound. There's no general text in it: the app is woken and shows the note itself, or "New message" if it can't open the box.
@@ -571,7 +579,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review), `screen` (`POST /api/screen`, Notifications). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review), `screen` (`POST /api/screen`, Notifications), `note_answers`, `glance` (Notifications). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

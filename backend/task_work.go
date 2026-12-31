@@ -815,6 +815,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 		}
 		n.Title, n.TitleRu, n.Quiet = c.name()+": "+who+" has finished", c.nameRu()+": готово, отчёт "+who, true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
+		n.asks(doSay, answerTo("w", c.meta.ID, t.ID), nil)
 	case "blocked":
 		n.Title, n.TitleRu = c.name()+": "+who+" asks you", c.nameRu()+": вас спрашивает "+who
 		if t.asksPermit() {
@@ -825,10 +826,14 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
 		if now := c.anyTask(t.ID); now != nil {
 			n.Entry = now.entry(c.meta.ID)
+			if n.asks(doPick, n.Entry, t.Replies); t.asksPermit() {
+				n.asks(doAllow, n.Entry, nil)
+			}
 		}
 	case "reply": // the agent's own words, not "needs you" once more
 		n.Title, n.TitleRu, n.Quiet = c.name()+": "+who+" answers", c.nameRu()+": отвечает "+who, true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
+		n.asks(doSay, answerTo("w", c.meta.ID, t.ID), nil)
 	case "undo": // it waited for its turn, and then didn't go (undo.go)
 		n.Title, n.TitleRu = c.name()+": not undone", c.nameRu()+": не получилось"
 		n.Body, n.BodyRu = t.name()+"\n"+text, t.nameRu()+"\n"+textRu
@@ -841,6 +846,11 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	default:
 		n.Title, n.TitleRu = c.name()+": the tasks stopped", c.nameRu()+": задачи остановились"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
+		for _, e := range c.entries() {
+			if e.Kind == "stopped" {
+				n.asks(doGo, e.ID, nil)
+			}
+		}
 	}
 	log.Printf("chat %s: task push: %s", c.meta.ID[:8], how)
 	notify(n)

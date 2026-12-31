@@ -510,5 +510,6 @@
  "a time is written like 09:00": "время пишется так: 09:00",
  "days of the week or of the month, not both": "либо дни недели, либо числа месяца",
  "no such day": "такого дня нет",
- "it takes from one to * times of the day": "можно от одного до * раз в день"
+ "it takes from one to * times of the day": "можно от одного до * раз в день",
+ "This question is over already": "Этот вопрос уже закрыт"
 }

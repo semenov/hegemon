@@ -12,6 +12,7 @@ const (
 	whyForbidden   = "forbidden"
 	whyNotFound    = "not_found"
 	whyRefused     = "refused" // not now, or not here
+	whyOver        = "over"    // the question was answered or taken back before this answer came (note_answer.go)
 	whyTooBig      = "too_big"
 	whyFailed      = "failed"   // something broke here, or what it needs doesn't answer
 	whyNoModel     = "no_model" // the computer has no speech model: offer to load it (hearing.go)

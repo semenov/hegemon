@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
@@ -69,6 +70,10 @@ type pushRequest struct {
 	Collapse string `json:"collapse,omitempty"` // a later one with the same replaces it on the screen
 	Quiet    bool   `json:"quiet,omitempty"`
 	Lang     string `json:"lang,omitempty"` // the app's: "ru", else English
+
+	Type string `json:"type,omitempty"` // "": a notification; the others: live.go
+	High bool   `json:"high,omitempty"` // live: at once, not when the phone finds it convenient
+	Keep int    `json:"keep,omitempty"` // end: how many seconds the last word stays on the screen
 }
 
 type pusher struct {
@@ -118,12 +123,15 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		err = fmt.Errorf("can't send to %q", m.Kind)
 	case m.Kind == "apple" && m.Env != "sandbox" && m.Env != "production":
 		err = errors.New("bad env")
-	case !map[string]*regexp.Regexp{"apple": appleTokenRe, "google": googleTokenRe}[m.Kind].MatchString(m.To):
+	case m.toLive() && !liveTokenRe.MatchString(m.To),
+		!m.toLive() && !map[string]*regexp.Regexp{"apple": appleTokenRe, "google": googleTokenRe}[m.Kind].MatchString(m.To):
 		err = errors.New("bad address")
 	case len(m.Box) == 0 || len(m.Box) > maxPushBox*3/4:
 		err = errors.New("bad box")
 	case !collapseRe.MatchString(m.Collapse):
 		err = errors.New("bad collapse")
+	default:
+		err = m.checkLive()
 	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
@@ -145,7 +153,11 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusServiceUnavailable, fmt.Errorf("the relay has no key for %s", map[string]string{"apple": "Apple", "google": "Google"}[m.Kind]))
 		return
 	}
-	if who := p.limits.take(mac, m.To, st); who != "" {
+	take := p.limits.take
+	if m.live() {
+		take = p.limits.takeLive
+	}
+	if who := take(mac, m.To, st); who != "" {
 		log.Printf("push from mac %s…: over the limit (%s)", mac[:8], who)
 		w.Header().Set("Retry-After", "60")
 		fail(w, http.StatusTooManyRequests, errors.New("too many notifications, limit for "+who))
@@ -161,7 +173,7 @@ func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
 		fail(w, status, err)
 		return
 	}
-	log.Printf("push from mac %s…: sent (%s, %d bytes)", mac[:8], where, len(m.Box))
+	log.Printf("push from mac %s…: sent (%s %s, %d bytes)", mac[:8], where, cmp.Or(m.Type, "note"), len(m.Box))
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"ok":true}`))
 }
@@ -358,16 +370,21 @@ func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
 	if !m.Quiet {
 		aps["sound"] = "default"
 	}
-	payload, _ := json.Marshal(map[string]any{"aps": aps, "mac": mac, "box": m.Box})
+	content, head := map[string]any{"aps": aps, "mac": mac, "box": m.Box}, http.Header{}
+	head.Set("apns-topic", pushTopic)
+	head.Set("apns-push-type", "alert")
+	head.Set("apns-priority", "10")
+	if m.live() {
+		content, head = livePayload(mac, m, time.Now())
+	}
+	payload, _ := json.Marshal(content)
 	jwt, err := s.token()
 	if err != nil {
 		return false, err
 	}
 	req, _ := http.NewRequest("POST", s.hosts[m.Env]+"/3/device/"+m.To, bytes.NewReader(payload))
+	req.Header = head
 	req.Header.Set("authorization", "bearer "+jwt)
-	req.Header.Set("apns-topic", pushTopic)
-	req.Header.Set("apns-push-type", "alert")
-	req.Header.Set("apns-priority", "10")
 	if m.Collapse != "" {
 		req.Header.Set("apns-collapse-id", m.Collapse)
 	}
