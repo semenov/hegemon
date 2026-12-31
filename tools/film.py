@@ -122,20 +122,30 @@ def moment(take, at):
     return all[m[1]] + float((m[2] or '0').replace(' ', ''))
 
 
+def parts_of(v):
+    """From where to where of the take: one part, or with `parts` several, one after another."""
+    return [(moment(v['take'], a), moment(v['take'], b)) for a, b in v.get('parts') or [(v['from'], v['to'])]]
+
+
 def cut(v, seconds):
     """A shot of exactly that length: faster than life if it's longer than the words, its last picture held if it's shorter."""
     kind = 'phone' if v.get('of') == 'phone' else load(f"{here}/takes/{v['take']}.toml")['on']
     src = f"{F}/takes/{v['take']}/{v.get('of', 'screen')}.mp4"; info = marks(v['take'])
-    a, b = moment(v['take'], v['from']), moment(v['take'], v['to'])
-    rate = max(1.0, min((b - a) / seconds, v.get('fastest', film['look']['fastest'])))
-    key = sha(open(f"{F}/takes/{v['take']}/id").read(), v, a, b, round(seconds, 3), 3)
+    parts = parts_of(v); whole = sum(b - a for a, b in parts)
+    rate = max(1.0, min(whole / seconds, v.get('fastest', film['look']['fastest'])))
+    key = sha(open(f"{F}/takes/{v['take']}/id").read(), v, parts, round(seconds, 3), 4)
     out = f'{F}/cut/{key}.mp4'
     if not os.path.exists(out):
         os.makedirs(F + '/cut', exist_ok=True)
-        run('ffmpeg', '-y', '-v', 'error', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src, '-vf', f'setpts=(PTS-STARTPTS)/{rate:.5f},fps=30,tpad=stop_mode=clone:stop_duration=60,format=yuv420p', '-t', f'{seconds:.3f}',
+        of = [x for a, b in parts for x in ('-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', src)]
+        joined = ''.join(f'[{i}:v]setpts=PTS-STARTPTS[p{i}];' for i in range(len(parts))) + ''.join(f'[p{i}]' for i in range(len(parts))) + f'concat=n={len(parts)}:v=1:a=0'
+        run('ffmpeg', '-y', '-v', 'error', *of, '-filter_complex', f'{joined},setpts=PTS/{rate:.5f},fps=30,tpad=stop_mode=clone:stop_duration=60,format=yuv420p', '-t', f'{seconds:.3f}',
             '-c:v', 'h264_videotoolbox', '-b:v', '14M', '-g', 15, '-an', out + '.part.mp4')
         os.replace(out + '.part.mp4', out)
-    touches = [dict(t, at=(t['t'] - a) / rate) for t in info['touches'] if t.get('of', 'screen') == v.get('of', 'screen') and a - 1.2 <= t['t'] <= b]
+    touches, gone = [], 0
+    for i, (a, b) in enumerate(parts):
+        touches += [dict(t, at=(gone + t['t'] - a) / rate) for t in info['touches'] if t.get('of', 'screen') == v.get('of', 'screen') and a - (0 if i else 1.2) <= t['t'] <= b]
+        gone += b - a
     return dict(kind=kind, src=f'cut/{key}.mp4', touches=touches, size=info['size'][v.get('of', 'screen')], rate=rate)
 
 
@@ -146,7 +156,7 @@ def plan(s, number, last):
         speech = length(p['wav']); seconds = max(speech + p.get('pause', film['voice']['pause']), p.get('least', 0))
         for v in views(p):
             if 'take' in v: # it can't go faster than film.toml lets it: then the picture goes on in silence
-                need = (moment(v['take'], v['to']) - moment(v['take'], v['from'])) / v.get('fastest', film['look']['fastest'])
+                need = sum(b - a for a, b in parts_of(v)) / v.get('fastest', film['look']['fastest'])
                 seconds = max(seconds, need)
         frames = round(seconds * 30)
         shots = [dict(v, **(cut(v, frames / 30) if 'take' in v else {})) for v in views(p)]

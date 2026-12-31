@@ -25,7 +25,7 @@ big = "Вопрос прилетел. *Одно касание*"
 at = "right"
 zoom = [0.52, 1.35]
 tone = "pink"
-view = [{ take = "city", from = "question+0.5", to = "asked+1.2" }, { take = "city", from = "reply-3", to = "reply+0.9" }]
+view = [{ take = "city", parts = [["question+0.5", "asked+1.2"], ["reply-3", "reply+0.9"]] }]
 pause = 0.2
 
 [[piece]]
