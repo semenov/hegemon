@@ -35,7 +35,7 @@ enum JSONValue: Codable, Equatable, Sendable {
     var string: String? {
         switch self {
         case .string(let s): s
-        case .number(let n): n == n.rounded() ? String(Int(n)) : String(n)
+        case .number(let n): Int(exactly: n).map(String.init) ?? String(n) // not a whole one, or too large
         case .bool(let b): String(b)
         default: nil
         }
