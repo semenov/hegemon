@@ -2,7 +2,7 @@
 
 The page is given by the server on the person's own computer, at `http://127.0.0.1:47434/`, and works in a browser on that computer. The user: "let's do a web version in parallel", and "if we
 don't need it later, we'll drop it": so it's **kept apart** (Taking it out, below). First step: projects, a chat, questions, tasks; then files and what a task changed (hgm-wtnusy).
-Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/web-usage.png`).
+Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/web-usage.png`), search, quotes, the queue and keys (hgm-zrqf7f; `docs/web-search.png`).
 
 ## What it's made of
 
@@ -52,6 +52,20 @@ hgm-m5jpq6, Dec 31. Attached in a chat, a task and a new project; shown in messa
 - A picture is fetched 900 points before it's seen; the observer's `root` has to be what scrolls, or its margin does nothing. One that comes, or doesn't, above what one reads leaves that in its place (`still`).
 - A task's report has its question's shared pictures in it already: the card there shows only those of the answers.
 
+## Search, quotes, the queue, keys
+
+hgm-zrqf7f, Dec 31. As the iPhone's (`docs/chat-ui.md`), by the same calls: `search`, `around`, `takeback`, `GET /api/topics?q=`; in the server only their lines in `webCalls`. Styles in `search.css`.
+
+- **In a chat** (`views/search.tsx`, `model/search.ts`): `#/chat/<id>/search/<words>`, and `/<item>` after it for a place found, so "back" and a reload work. From 1240 it stands where the tasks do, narrower in the chat's place.
+- **A place found is a piece of its own** (`Piece`): another `Chat` with `piece` set, loaded by `around`, never subscribed, more of it on both sides. It lies over the chat, which keeps its place and is `inert` meanwhile. Nothing is answered or taken back in it.
+  Its rows' ids begin with `p-`, the chat's with `r-`: both are on the page. The words are marked by the CSS Highlight API, so nothing drawn is changed; without it only the message lights up.
+- **Over the list**: projects by name, description, last message (`findIn`), topics by title and, asked from the computer, by what was said in them. No new project from there.
+- **Quotes** (`model/quote.ts`, `views/quotes.tsx`): select, "Reply". What can be answered in which box is said by `data-reply` on what holds it: a chat, or `<chat> <task>`. Code goes as code with its language. A quote alone isn't sent.
+- **Drafts** (`model/drafts.ts`) are the store's, not the box's: quotes and messages taken back are put in from elsewhere. `wanted` is the box to get the keyboard. Kept in the tab as the very text to be sent.
+- **The queue** (`queued.ts`): "Edit" brings a message back into the box with what's attached, fetched before it's taken; "Don't send" only drops it. One with a secret can only be dropped.
+- **Keys** (`views/keys.tsx`, one listener; the list by ⌘/ and in the settings): ⌘K the list's search, ⌘F the chat's (once more: the browser's own), ⌥↑ ⌥↓ the chat above and below, ⌘. stop, ↑ in an empty box the queued message, Esc. Ctrl for ⌘ elsewhere.
+- What comes in above must be held at that very moment (`earlier(hold)`): held after the answer it's too late, and the feed jumped by a screen or two.
+
 ## Trying it
 
 - With made-up chats and no server: `tools/web-demo.py`, http://localhost:47435. The built page with `web/demo/demo.js` before it, which stands in for the connection. What the page asks anew, it has to answer.
@@ -61,6 +75,7 @@ hgm-m5jpq6, Dec 31. Attached in a chat, a task and a new project; shown in messa
   itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read. Not in Safari or Firefox.
   Settings, devices and usage the same way, with `tools/stage-usage.py` and `TOWER_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
 - Files, Dec 31, on a scratch server: Chromium all of it, 1440, 1000 and 390 wide; WebKit (Safari's engine, not Safari) sending and the viewer. Drops and pastes were events made by a script, not a hand.
+- Search and the rest, Dec 31: Chromium, the same three widths, a scratch server with `tools/stage-search.py` and `claude-mock.py`. Not in Safari or Firefox, nor a selection made by a finger.
 - Playwright copies the body of a PUT to itself and falls over at about 100 MB: that's not the page.
 
 ## Who may come in
