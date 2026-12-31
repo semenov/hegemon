@@ -1,0 +1,22 @@
+# The look: colors, fonts, the icon, streaming (keep it consistent)
+
+- Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
+  `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
+  numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
+  task numbers violet with ◆ (`TaskKey`), link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
+  context levels and errors, and for git's changes in a project's files (`docs/files.md`). Mint→violet gradient (`Theme.aurora`) only
+  on primary buttons. All in `Views/Theme.swift`.
+- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Hegemon/Fonts`, registered via
+  `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
+  `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
+- Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
+  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: a bold flat
+  monogram, black on mint, an H whose bar is a diamond touching the posts, a mint facet in its
+  heart. The user picked it from five directions (`tools/icon-drafts`: `swift Drafts.swift` writes
+  them and a sheet to /tmp/icons), after rejecting as cheap or "way off": glossy glass columns, a
+  1970s sci-fi poster (noise on the home screen), a white bubble with a crown. Show options side
+  by side with a home-screen-size row, and let the user pick, rather than iterating on one guess.
+- Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 60 times a second, the scroll at 120 Hz,
+  `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
+  `Prose.applyFade`); the chat follows growth with a spring of its own (`ChatEnd`; `docs/chat-ui.md`, Going along with a long answer) and stops following while the user
+  reads above.

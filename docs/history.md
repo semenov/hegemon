@@ -23,3 +23,8 @@ On Dec 25 the relay gave up the root of `hegemon.semenov.ai` and all paths outsi
 `[deploy].paths` in `relay/homebase.toml` for the site, a project of its own. Keep that list in sync with
 `relay/main.go` when adding routes. The old landing page is still served by Go directly.
 Homebase returns 404 at the root until the site is deployed.
+
+How the notes began (from CLAUDE.md, until Dec 31): "Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar`
+(the same E2E crypto; its own relay `wss://hegemon.semenov.ai` in `relay/`, which began as hangar's). If it turns out well it may be
+merged into hangar." It was called Tower until Dec 7: "Tower" and "tower" in the notes, `TOWER_*` variables, the Go module and the
+relay's volume mean this project.

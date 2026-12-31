@@ -1,0 +1,56 @@
+# What's in each note, in full
+
+`CLAUDE.md` has a line per file; here is what each holds, for when that line doesn't tell which to open. A new file gets a line in both.
+
+- `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
+- `docs/vm.md`: the virtual Mac, a clean macOS for trying the installation, updates, the Mac app's first launch and connecting devices: `tools/vm.sh test`, held by `hegemon use mac-vm`.
+- `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, the tasks as a third column, header, Return key, screenshots, UI tests there).
+- `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling, search in a chat.
+- `docs/inbox.md`: the inbox: questions, permissions and notices from all projects, what a question has to say, comments under questions and tasks, who wrote what (authors), a yes that's carried out.
+- `docs/projects-list.md`: projects, the chat as the project's manager, messages from scripts (`hegemon send`), New and the old sketches, tasks in copies of the project (which projects, how many at once, the rules, merging over uncommitted changes, old copies),
+  room on the computer for heavy commands (`hegemon heavy`), HQ (the chat over all the projects, once Planning), the list and its search, archive, delete, unread, a chat's task list, cancelling a task, undoing what a finished one changed, tasks by the clock,
+  moving a task to another chat or a fresh session, the settings.
+- `docs/files.md`: a project's files to look at: the tree, git's branch and colors, what's left out of git, a file's page and its highlighting, what the server may read and how it asks git; what a task changed.
+- `docs/share.md`: Hegemon in other apps' "Share": the extension that sends by itself, the shared folder, what goes later and how, never twice.
+- `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `hegemon site`, starting and ending it, the way of the bytes, what it can't do.
+- `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
+- `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
+- `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
+- `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `hegemon.json`, `hegemon repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
+  by one yes.
+- `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
+- `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
+- `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), Apple's signature.
+- `docs/protocol.md`: the protocol between an app, the relay and the computer, told so that another app (Android) can be written from it: connection, keys, requests, events, types, markup. `TestProtocolDoc` stops a path or a field that isn't in it: change it with the code.
+  What goes to the apps has types of its own, `backend/wire.go`; recorded examples for all apps' tests: `protocol/`.
+- `docs/protocol-review.md`: what's wrong with the protocol and what to change before a second app, what of it is done, what not to touch.
+- `docs/versions.md`: versions of several apps, the server and the relay: the rules in force (what may change, names for what each can, how long the old is kept), "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
+- `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
+- `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`); "Report a problem" in the app and where it goes; why `Log.add` takes no plain String.
+- `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, the warning that a sign-in ends soon, why Claude and Antigravity don't sign in from a phone.
+- `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
+- `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.
+- `docs/engines.md`: OpenCode chats (models paid through OpenRouter), the gate (our check of steps, its judges and tokens), Codex chats and tasks, trying them without a login, Antigravity (Google:
+  what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
+- `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
+- `docs/dictation.md`: GigaAM on the device itself, iPhone, iPad and Mac (how it's loaded, kept, what happens in the background), on the person's computer for a device that doesn't manage (`voice/`, `hearing*.go`, what's measured), the models to choose from and how one is added,
+  the old way through the computer (steno, Whisper), which recordings are kept, the voice gate, how the text is typed in, answers read aloud, voice ideas.
+- `docs/secrets-push.md`: secrets from the phone; push notifications.
+- `docs/lock-screen.md`: answers right from a notification, the work on the lock screen and in the Dynamic Island, the widget: what goes where sealed, how often, how an answer isn't lost or sent twice.
+- `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
+- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
+- `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
+- `docs/mine.md`: the user's own, not in git: the ids of their phone and iPad, the install commands filled in, the servers, where each key lies. Read it before installing, deploying or touching a key. How it's kept: `docs/instructions.md`.
+- `docs/credentials.md`: signing, app ids, which keys there are.
+- `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
+- `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server; the words the app uses and the ones it no longer does (HQ is "General chat" there, the manager the "Project chat").
+- `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
+- `docs/android.md`: the app for Android, begun (`android/`): how to build and check it (`tools/android.sh`), what there is, the connection, the main screen and the settings (with the pages and their navigation), reading a chat (and the demo with recorded messages), why Kotlin and Compose,
+  the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
+- `docs/similar-apps.md`: other apps in the same niche (Dec 31): what they have, what their users complain of, what was taken from them and what wasn't, with why.
+- `docs/history.md`: the rename from Tower.
+- `docs/architecture.html`: slides for the user, in Russian: how it all works from above (what lies where, how chats and tasks are tied, the markup, the paths of a message and of a task). Told from the code of Dec 29; when one of those changes, so does its slide.
+  One file with nothing from outside, the fonts at its end hold only the letters it uses. After a change: `uv run --with playwright python tools/check-slides.py docs/architecture.html <folder>`: what's cut off or overlaps in six sizes, and screenshots to look at.
+- `docs/how-we-work.md`: how we work with the reasons: one way of working, checking in the simulator, delivering, the server from launchd and
+  its restarts, work in a copy, building and installing by hand, deploying the relay, what's easy to break, ideas not done yet.
+- `docs/look.md`: colors, fonts and their sizes, the beacon, the icon and how the user picked it, smooth streaming.
