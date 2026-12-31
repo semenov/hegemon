@@ -189,8 +189,15 @@
     used of its session in it (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which). A longer window takes the session's
     place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two rings,
     Gemini's outside, Claude's inside, and the larger number. Pink from 80%; yellow from 50% only for the 5
-    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One or two agents: when it resets, beside the ring.
+    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". Fewer than four agents: `UsageCell`, the next point.
     None: an invitation on the same card. It isn't there until the Mac has said what it has (`agentsKnown`).
+  - **With one, two or three agents the card is as full as with four** (hgm-ws45xy, Dec 31). The user: it should look good "even with one model", something put in "if there's free room". `UsageCell` in `Views/Agents.swift`, about as high as with four:
+    - one: a ring for each of its windows (5 hours, week, Go's month; a model's own week only when it won't last), with the reset and how long till then, or when it runs out in the forecast's color. Its name is in the head ("Claude: limits will last"), whose words the cells don't repeat.
+      Antigravity: a ring for Gemini and one for Claude / GPT, each with its week. OpenRouter: the balance, how long it lasts, spent today, in the week and the month. A single window (Codex's free plan): the forecast in full words. An API key, or nothing known yet: that in words.
+    - two: half the card each, the reset and the window that isn't in the ring ("Week 43%"); Antigravity's two groups by name, which says what its two rings are.
+    - three: spread evenly, the ring over the name and the reset. Four: as before.
+    - One that's signed out beside ready ones still isn't on the card. With the system's large text (from xxLarge: `Font.custom` grows with it) the cells go one under another, the head's words under the head, and the rings and tiles grow too (`grown`).
+    - Every set without a server: `-demoUsageCard 1...4` (`UsageCardDemo`), `-demoWidth 375` for a narrow iPhone; `AgentsPanel/testCards` goes through them.
   - The user picked it (Dec 24) from four drafts, `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 this, 2 one card, 3 two tiles, 4 big task
     numbers without a background over a card of rings. (Then nobody saw it could be tapped: a card again, now with rings, not columns, and a head of its own.) Before, it was a card of columns with bars under Today, and the two looked the same (`tools/agents-panel-drafts`).
     The folder is only on this Mac (`.git/info/exclude`): the pictures show the user's chats and the repository is public. `home.py` and `stage.py` there, copied into a scratch server's folder, stage their home screen (one task needs a `claude` that sleeps, `docs/testing.md`) and the sets of agents.

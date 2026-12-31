@@ -49,6 +49,7 @@ struct HegemonApp: App {
                 #if DEBUG
                 if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() }
                 else if UnknownDemo.on { UnknownDemo() } // -demoUnknown YES
+                else if UsageCardDemo.page > 0 { UsageCardDemo() } // -demoUsageCard 1...4
                 else if AnswerDemo.kind != nil { AnswerDemo() } // -demoAnswer mixed
                 else if UserDefaults.standard.bool(forKey: "demoQuestion") { QuestionGallery() } // -demoQuestion YES
                 else if let p = UserDefaults.standard.string(forKey: "demoScreen") { // -demoScreen devices|add|account|stats: in place of the list (a sheet isn't in -shot's picture)

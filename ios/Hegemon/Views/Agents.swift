@@ -37,18 +37,22 @@ struct AgentGauge: Identifiable {
         var tag: String?, window: String?, resets: Date?
         /// The bars' (UsageForecast).
         var color = Theme.accent
+        /// The window itself; nil when nothing is known of it.
+        var of: UsageReport.Window?
 
         init() {}
+        /// A ring of one window's own (UsageCell).
+        init(only w: UsageReport.Window) { (used, resets, color, of) = (w.known, w.resetsAt, UsageForecast.ring(w), w) }
         init(_ windows: [UsageReport.Window]) {
             let all = windows.filter { $0.group?.isEmpty != false }
             let session = all.first(where: \.isShort)
             let long = all.filter { !$0.isShort && $0.known != nil }.max { $0.used < $1.used }
             let used = session?.known
             if let long, session == nil || long.used >= 0.8 && long.used > (used ?? 0) {
-                self.used = long.used
+                (self.used, of) = (long.used, long)
                 (tag, window, resets, color) = (UsageForecast.tag(long), UsageForecast.title(long), long.resetsAt, UsageForecast.ring(long))
             } else if let session, let used {
-                self.used = used
+                (self.used, of) = (used, session)
                 (resets, color) = (session.resetsAt, UsageForecast.ring(session))
             }
         }
@@ -76,6 +80,8 @@ struct AgentGauge: Identifiable {
         if metered { return engine.name + ": " + tr("paid by use", "оплата по расходу") }
         return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)") + (worst?.window.map { ", " + $0 } ?? ""))
     }
+
+    init(_ engine: Engine, _ part: Part) { (self.engine, parts) = (engine, [part]) }
 
     @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
         engine = a.engine
@@ -156,21 +162,23 @@ struct HomeHead: View {
     var note = ""
     var noteColor = Theme.muted
     private let k = ChatRow.k
+    /// The system's text size: the text grows by itself, what's around it by this.
+    @ScaledMetric(relativeTo: .body) private var grown = 1.0
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.ui(13.5 * k, .semibold)).foregroundStyle(tint)
-                .frame(width: 30 * k, height: 30 * k)
+                .frame(width: 30 * k * grown, height: 30 * k * grown)
                 .background(tint.opacity(0.15), in: .rect(cornerRadius: 9, style: .continuous))
             Text(title).font(.ui(17 * k, .semibold)).foregroundStyle(Theme.text).fixedSize()
             Spacer(minLength: 6)
-            Text(note).font(.ui(13.5 * k, .medium)).foregroundStyle(noteColor).lineLimit(1).minimumScaleFactor(0.75)
+            Text(note).font(.ui(13.5 * k, .medium)).foregroundStyle(noteColor).lineLimit(1).minimumScaleFactor(0.6)
             Image(systemName: "chevron.right").font(.ui(11.5 * k, .bold)).foregroundStyle(Theme.text)
-                .frame(width: 28 * k, height: 28 * k)
+                .frame(width: 28 * k * grown, height: 28 * k * grown)
                 .background(Theme.text.opacity(0.1), in: .circle)
         }
         .padding(.leading, 12).padding(.trailing, 12)
-        .frame(height: 44 * k)
+        .frame(height: 44 * k * grown)
         .contentShape(Rectangle())
     }
 }
@@ -190,39 +198,49 @@ struct AgentsPanel: View {
     @Environment(AppStore.self) private var store
     let open: () -> Void
     private let k = ChatRow.k
+    @ScaledMetric(relativeTo: .body) private var grown = 1.0
+    @Environment(\.dynamicTypeSize) private var type
+    /// With the system's large text the cells go one under another, each with the card's width.
+    private var tall: Bool { type >= .xxLarge }
 
     var body: some View {
         TimelineView(.everyMinute) { t in
             let all = store.agentList
             let gauges = all.filter { $0.state == .ready }.map { AgentGauge($0, store, at: t.date) }
-            let verdict = store.limitsInShort(at: t.date)
+            let cells = UsageCell.all(all.filter { $0.state == .ready }, gauges, store, at: t.date)
+            let verdict = head(gauges, store.limitsInShort(at: t.date))
             Button(action: open) {
                 VStack(spacing: 0) {
                     if gauges.isEmpty { invitation(all).padding(.leading, 12).padding(.trailing, 12).padding(.vertical, 13) }
                     else {
-                        HomeHead(icon: "chart.bar.fill", title: tr("Usage", "Расход"), tint: Theme.accent, note: verdict.0, noteColor: verdict.1)
-                        Group { if gauges.count < 3 { wide(gauges) } else { rings(gauges) } }
-                            .padding(.horizontal, gauges.count < 3 ? 12 : 4).padding(.top, 1).padding(.bottom, 10)
+                        HomeHead(icon: "chart.bar.fill", title: tr("Usage", "Расход"), tint: Theme.accent, note: tall ? "" : verdict.0, noteColor: verdict.1)
+                        if tall, !verdict.0.isEmpty {
+                            Text(verdict.0).font(.ui(13.5 * k, .medium)).foregroundStyle(verdict.1).multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.bottom, 8)
+                        }
+                        Group { if cells.isEmpty { rings(gauges) } else { self.cells(cells) } }
+                            .padding(.horizontal, 1...2 ~= cells.count || tall && !cells.isEmpty ? 12 : 4).padding(.top, 1).padding(.bottom, 10)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(CardPress())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .background(Theme.raised)
             .clipShape(.rect(cornerRadius: 18, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Limits. ", "Лимиты. ") + gauges.map(\.spoken).joined(separator: ", ") + (verdict.0.isEmpty ? "" : ". " + verdict.0)))
+            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Limits. ", "Лимиты. ") + (cells.isEmpty ? gauges.map(\.spoken) : cells.map(\.spoken)).joined(separator: ". ") + (verdict.0.isEmpty ? "" : ". " + verdict.0)))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("list.agents")
         }
     }
 
-    /// A ring for each, over the tasks' numbers.
+    /// Four: a ring for each, over the tasks' numbers.
     private func rings(_ gs: [AgentGauge]) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(gs) { g in
                 VStack(spacing: 4) {
-                    AgentRing(gauge: g, size: 42 * k)
+                    AgentRing(gauge: g, size: 42 * k * min(grown, 1.6))
                     HStack(spacing: 3) {
                         Text(g.engine.name).font(.ui(12.5 * k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
                         if let tag = g.worst?.tag {
@@ -235,29 +253,48 @@ struct AgentsPanel: View {
         }
     }
 
-    /// One or two: there's room beside the ring to say when it's back.
-    private func wide(_ gs: [AgentGauge]) -> some View {
-        HStack(spacing: 12) {
-            ForEach(gs) { g in
-                HStack(spacing: 11) {
-                    AgentRing(gauge: g, size: 42 * k)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(g.engine.name).font(.ui(15 * k, .medium)).foregroundStyle(Theme.text)
-                        if let w = words(g) { Text(w).font(.ui(12.5 * k)).foregroundStyle(Theme.muted) }
+    /// Fewer: what's in the rings is said beside them, or under them where there are three.
+    private func cells(_ cs: [UsageCell]) -> some View {
+        let under = cs.count > 2 && !tall
+        let row = tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: under ? .top : .center, spacing: under ? 0 : 12))
+        return row {
+            ForEach(cs) { c in
+                if under {
+                    VStack(spacing: 4) {
+                        if let g = c.gauge { AgentRing(gauge: g, size: 42 * k * grown) }
+                        VStack(spacing: 1) { words(c, 13, 1) }
                     }
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.horizontal, 3)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    HStack(spacing: 11) {
+                        if let g = c.gauge { AgentRing(gauge: g, size: 48 * k * grown) }
+                        VStack(alignment: .leading, spacing: 1) { words(c, 14.5, 2) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func words(_ g: AgentGauge) -> String? {
-        if g.balance != nil { return tr("balance", "баланс") }
-        if g.metered { return tr("paid by use", "по расходу") }
-        guard let w = g.worst, w.used != nil else { return tr("not known yet", "пока неизвестно") }
-        guard let name = w.window else { return w.resets.map { tr("resets at ", "обновится в ") + TimeStamp.clock($0) } }
-        return name + (w.resets.map { tr(", till ", ", до ") + Language.shared.dates("dMMM").string(from: $0) } ?? "")
+    @ViewBuilder private func words(_ c: UsageCell, _ size: CGFloat, _ lines: Int) -> some View {
+        Group {
+            if let title = c.title { Text(title).font(.ui(size * k, .medium)).foregroundStyle(Theme.text) }
+            ForEach(Array(c.lines.prefix(c.gauge == nil ? 3 : lines).enumerated()), id: \.offset) { _, l in
+                HStack(spacing: 6) {
+                    Text(l.text).foregroundStyle(l.color)
+                    if let value = l.value { Spacer(minLength: 4); Text(value).monospacedDigit().foregroundStyle(Theme.text) }
+                }
+                .font(.ui(12.5 * k))
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.65)
+    }
+
+    /// An only agent's name has no place at the rings, they are its windows: it's said here, unless the words have it.
+    private func head(_ gs: [AgentGauge], _ v: (String, Color)) -> (String, Color) {
+        guard gs.count == 1, let name = gs.first?.engine.name, !v.0.contains(name) else { return v }
+        return (v.0.isEmpty ? name : name + ": " + v.0.prefix(1).lowercased() + v.0.dropFirst(), v.1)
     }
 
     private func invitation(_ all: [Agent]) -> some View {
@@ -274,6 +311,133 @@ struct AgentsPanel: View {
             Image(systemName: "chevron.right").font(.ui(11.5 * k, .bold)).foregroundStyle(Theme.ground)
                 .frame(width: 28 * k, height: 28 * k).background(Theme.accent, in: .circle)
         }
+    }
+}
+
+/// A part of the usage card when there are fewer than four agents. The user, Dec 31: "it should look good with one model too", the free room taken
+/// by something of use. Three: an agent each, with its reset. Two: also its other window. One: a ring for each of its windows, with when it resets and
+/// how long till then, or when it runs out.
+struct UsageCell: Identifiable {
+    struct Line {
+        var text: String
+        var color = Theme.muted
+        /// At the right end: a table's.
+        var value: String?
+    }
+    let id: String
+    var gauge: AgentGauge?
+    var title: String?
+    var lines: [Line] = []
+
+    var spoken: String {
+        let ring = gauge.flatMap { $0.balance == nil && !$0.metered && $0.worst?.used != nil ? tr("\($0.text) used", "занято \($0.text)") : nil }
+        let rest = ([ring].compactMap { $0 } + lines.map { $0.text + ($0.value.map { " " + $0 } ?? "") }).joined(separator: ", ")
+        return [title, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")
+    }
+
+    /// Empty with four: they have the rings and their names alone.
+    @MainActor static func all(_ agents: [Agent], _ gauges: [AgentGauge], _ store: AppStore, at now: Date) -> [UsageCell] {
+        guard agents.count < 4 else { return [] }
+        guard agents.count == 1, let a = agents.first, let g = gauges.first else { return gauges.map { of($0, store, at: now, few: agents.count < 3) } }
+        if let b = g.balance { return money(g, b) }
+        if g.metered {
+            return [UsageCell(id: "api", gauge: g, title: tr("Paid by use", "Оплата по расходу"), lines: [Line(text: tr("An API key, without a plan's limits", "Ключ API, без лимитов подписки"))])]
+        }
+        let pools = AgentNow(a, store, at: now).pools.filter { !$0.windows.isEmpty }
+        if pools.count > 1 { // Antigravity's Gemini and the others
+            return pools.map { p in
+                let part = AgentGauge.Part(p.windows)
+                return UsageCell(id: p.id, gauge: AgentGauge(a.engine, part), title: UsageView.group(p.id), lines: about(part, p.windows, now))
+            }
+        }
+        // A model's own week only when it's what won't last: the head speaks of it then.
+        let windows = (pools.first?.windows ?? []).filter { $0.group?.isEmpty != false || UsageForecast.trouble($0) > 0 }
+            .sorted { ($0.minutes ?? 0) < ($1.minutes ?? 0) }.prefix(3)
+        if windows.isEmpty {
+            let soon = a.engine == .openCode ? [] : [Line(text: tr("They come with its first answers", "Появятся с первыми ответами"))]
+            return [UsageCell(id: "none", gauge: g, title: tr("Limits not known yet", "Лимиты пока неизвестны"), lines: soon)]
+        }
+        return windows.enumerated().map { i, w in
+            var cell = UsageCell(id: "\(i)", gauge: AgentGauge(a.engine, .init(only: w)), title: UsageForecast.name(w))
+            if windows.count == 1 { // the whole width: in full words
+                cell.lines = [UsageForecast.words(w), UsageForecast.reset(w, now: now) ?? left(w, now)?.text ?? ""].filter { !$0.isEmpty }.map { Line(text: $0) }
+            } else {
+                let next = ends(w) ?? left(w, now)
+                cell.lines = [reset(w), next].compactMap { $0 }
+                if windows.count > 2, let e = ends(w) { cell.lines = [e] } // room for one
+            }
+            return cell
+        }
+    }
+
+    /// One of two or three agents.
+    @MainActor private static func of(_ g: AgentGauge, _ store: AppStore, at now: Date, few: Bool) -> UsageCell {
+        var cell = UsageCell(id: g.engine.name, gauge: g, title: g.engine.name)
+        if let b = g.balance {
+            cell.lines = [Line(text: tr("balance ", "баланс ") + BalanceCoin.dollars(b.left))]
+            if b.runwayDays != nil { cell.lines.append(lasts(b)) }
+        } else if g.metered {
+            cell.lines = [Line(text: tr("paid by use", "по расходу"))]
+        } else if g.parts.count > 1, few {
+            cell.lines = zip(["Gemini", "Claude"], g.parts).map { name, p in
+                Line(text: name + " " + (p.used.map(UsageFormat.percent) ?? "—"), color: p.color == Theme.accent ? Theme.muted : p.color)
+            }
+        } else {
+            let part = g.worst ?? .init(), pool = part.of?.pool ?? g.engine.name
+            cell.lines = about(part, store.windows(pool, at: now), now)
+        }
+        return cell
+    }
+
+    private static func money(_ g: AgentGauge, _ b: Balance) -> [UsageCell] {
+        let spent = [(tr("Today", "Сегодня"), b.today), (tr("Week", "Неделя"), b.week), (tr("Month", "Месяц"), b.month)]
+        return [UsageCell(id: "balance", gauge: g, title: "OpenRouter", lines: [Line(text: tr("balance ", "баланс ") + BalanceCoin.dollars(b.left))] + (b.runwayDays == nil ? [] : [lasts(b)])),
+                UsageCell(id: "spent", lines: spent.map { Line(text: $0.0, value: BalanceCoin.dollars($0.1)) })]
+    }
+
+    private static func lasts(_ b: Balance) -> Line { Line(text: b.runwayText, color: b.runwayColor == Theme.accent ? Theme.muted : b.runwayColor) }
+
+    /// When the ring's window resets, and how much of the one that isn't in the ring is used.
+    private static func about(_ p: AgentGauge.Part, _ windows: [UsageReport.Window], _ now: Date) -> [Line] {
+        let other = windows.filter { $0 != p.of && $0.known != nil && ($0.group?.isEmpty != false || UsageForecast.trouble($0) > 0) }
+            .max { (UsageForecast.trouble($0), $0.used) < (UsageForecast.trouble($1), $1.used) }
+        guard let w = p.of else { return [other.map(brief) ?? Line(text: tr("not known yet", "пока неизвестно"))] }
+        // A longer one in the ring is named.
+        let first = w.isShort ? reset(w) : Line(text: UsageForecast.name(w) + (w.resetsAt.map { tr(", till ", ", до ") + day($0) } ?? ""))
+        return [first, other.map(brief)].compactMap { $0 }
+    }
+
+    private static func brief(_ w: UsageReport.Window) -> Line {
+        Line(text: UsageForecast.name(w) + " " + UsageFormat.percent(w.used), color: tint(w))
+    }
+
+    private static func tint(_ w: UsageReport.Window) -> Color { UsageForecast.trouble(w) > 0 ? UsageForecast.color(w) : Theme.muted }
+    private static func day(_ d: Date) -> String { Language.shared.dates("dMMM").string(from: d) }
+    private static func when(_ d: Date, _ w: UsageReport.Window) -> String { w.isShort || Calendar.current.isDateInToday(d) ? TimeStamp.clock(d) : day(d) }
+
+    private static func reset(_ w: UsageReport.Window) -> Line? {
+        if w.state == "over" { return Line(text: tr("has reset", "сбросился")) }
+        if UsageForecast.isUnused(w) && w.isShort { return Line(text: tr("not being used", "не тратится")) }
+        return w.resetsAt.map { Line(text: tr("resets ", "сброс ") + when($0, w)) }
+    }
+
+    /// When it runs out, if that's before the reset.
+    private static func ends(_ w: UsageReport.Window) -> Line? {
+        if w.state == "full" { return nil }
+        if let at = w.state == "short" ? w.ends : w.lately {
+            let d = Date(timeIntervalSince1970: at)
+            return Line(text: tr("runs out ", "кончится ") + (d.timeIntervalSinceNow < 60 ? tr("any minute", "вот-вот") : "~" + when(d, w)), color: tint(w))
+        }
+        return w.state == "tight" ? Line(text: tr("barely lasts", "впритык"), color: tint(w)) : nil
+    }
+
+    private static func left(_ w: UsageReport.Window, _ now: Date) -> Line? {
+        guard let d = w.resetsAt, w.state != "over", !(UsageForecast.isUnused(w) && w.isShort) else { return nil }
+        let m = Int(d.timeIntervalSince(now) / 60), days = Int((Double(m) / 1440).rounded())
+        guard m > 0 else { return nil }
+        if m < 60 { return Line(text: tr("in \(m) min", "через \(m) мин")) }
+        if m < 48 * 60 { return Line(text: m < 24 * 60 ? tr("in \(m / 60) h \(m % 60) min", "через \(m / 60) ч \(m % 60) мин") : tr("in \(m / 60) h", "через \(m / 60) ч")) }
+        return Line(text: tr("in \(days) days", "через " + many(days, "день", "дня", "дней")))
     }
 }
 
@@ -299,6 +463,7 @@ struct AgentRing: View {
             }
             Text(inside).font(.ui(size * (two ? 0.25 : 0.29), .semibold).monospacedDigit()).foregroundStyle(gauge.color)
                 .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                .dynamicTypeSize(.large) // by the ring's size, which grows itself
                 .padding(.horizontal, line * (two ? 2 : 1) + 1)
         }
         .frame(width: size, height: size)

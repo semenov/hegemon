@@ -1,7 +1,7 @@
 import XCTest
 
 /// The agents' panel over the list and the one screen of the agents and the usage, from its card over the list and from the settings. TOWER_SHOTS=<dir>
-/// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 14% used">.
+/// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 14% used"; with an only agent "5 hours: 14% used">.
 /// TOWER_AGENTS="Claude=Connected|Codex=Not installed": the words on their lines (Connected, a state, a plan). TOWER_NONE=1: no agent is there. TOWER_PAGE=OpenCode: its page too. A scratch server with TOWER_AGENTS=staged
 /// takes them from state/agents.json (docs/testing.md).
 final class AgentsPanel: XCTestCase {
@@ -61,6 +61,22 @@ final class AgentsPanel: XCTestCase {
         row.tap()
         XCTAssertTrue(check.waitForExistence(timeout: 60), "not from the settings")
         shot("6-from-settings")
+    }
+
+    /// The card with every set of agents, without a server (UsageCardDemo): what VoiceOver hears has all that's on it.
+    func testCards() throws {
+        let want = [1: ["Claude: limits will last", "5 hours: 62% used", "Month: 71% used", "OpenRouter: balance $12.40", "Gemini: 22% used"],
+                    2: ["in 2 h", "Used up: Claude", "not being used", "Month: 35% used, Lasts until", "Limits not known yet", "Paid by use"],
+                    3: ["Claude: 7% used", "Gemini 22%, Claude 58%", "Week, till", "Month 71%", "Codex: not known yet"],
+                    4: ["OpenCode: 31% used, resets", "Antigravity: 58% used, resets", "OpenCode: balance $12.40", "Antigravity: 58% used. "]]
+        for (page, words) in want.sorted(by: { $0.key < $1.key }) {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demoUsageCard", "\(page)", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            XCTAssertTrue(app.buttons["list.agents"].firstMatch.waitForExistence(timeout: 10))
+            let heard = app.buttons.matching(identifier: "list.agents").allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+            for w in words { XCTAssertTrue(heard.contains(w), "\(page): no \"\(w)\" in\n\(heard)") }
+        }
     }
 
     /// The other ways to the screen: a chat whose agent can't work (TOWER_CHAT, its agent signed out in state/agents.json), and the

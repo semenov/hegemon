@@ -5,7 +5,7 @@ Theirs (four agents, many projects) has to stay as it is unless they pick otherw
 
 ## What the app did already
 
-- The limits: a ring for each agent that's ready; one or two have when it resets beside them. The model panel has no tabs with one agent, and none of an absent one (`offered`): seen with Claude alone and with Claude and Codex.
+- The limits: a ring for each agent that's ready; fewer than four have more said beside them (since Dec 31, `docs/projects-list.md`, With one, two or three agents). The model panel has no tabs with one agent, and none of an absent one (`offered`): seen with Claude alone and with Claude and Codex.
 
 ## What was wrong (looked at with `tools/person.sh`)
 
@@ -22,7 +22,7 @@ Three questions with pictures (`tools/few-drafts`: `start.png` what opens at lau
   (`fewProjects.<computer>`), so nothing waits for the list. Not with several computers: the list is the way to the others. The list's title came out small after
   the first Back: the large one stays only if the chat was opened with the animation over a list already full (tried: a cover, a delay, a new list). So `TitleOpens` scrolls it open once, in 0.25 s after that Back.
 - **No general chat (HQ until Dec 29, Planning until Dec 25) and no search till the second project**; New says "New project". The order on the screen is as with many, so nothing moves when the second comes. One already begun stays.
-- **The limit as it was.** Turned down: a project's own screen in place of the list, the project over the tasks, the limit in the computer's row, two bars with the week.
+- **The limit as it was.** Turned down: a project's own screen in place of the list, the project over the tasks, the limit in the computer's row, two bars with the week. (On Dec 31 the user asked for the free room to be used after all: an only agent has its week beside the 5 hours, as a second ring.)
 - Along with it: a project nobody has talked in is never folded away when there's nothing recent above it; no Tasks card till there's a chat or a task; with no projects the screen begins with
   "Your first project"; no project's name on tasks and their pages (`store.among`); beside an empty right side the iPad and the Mac open the only chat.
 
