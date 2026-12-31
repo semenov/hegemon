@@ -25,7 +25,7 @@ func farRig(t *testing.T, address, answer string) (r *autoRig, main, far, bin st
 	if err := os.WriteFile(filepath.Join(far, "hooks", "post-receive"), []byte(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH")) // focusSetup's, with the made-up claude and none of this computer's own commands
 	back := repoAt(main, "backend")
 	os.MkdirAll(filepath.Dir(back), 0o755)
 	gitRun(t, main, "clone", "-q", far, back)
