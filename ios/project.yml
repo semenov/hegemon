@@ -47,7 +47,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The app is Lunokod, its file on the Mac stays Hegemon.app (docs/history.md). The Finder and the Dock show another name than the file's only
         # so: this key, CFBundleDisplayName the same as the file's on the Mac, and the name itself in each InfoPlist.strings.
-        CFBundleName: Lunokod
         LSHasLocalizedDisplayName: true
         CFBundleURLTypes:
           - CFBundleURLName: ai.semenov.hegemon
