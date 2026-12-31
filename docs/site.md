@@ -17,6 +17,23 @@ sees nothing new and has no path of its own for it, nothing is published, no tun
 - **A connection of its own** for each site (the ordinary handshake): a big file doesn't hold up the chats. Pieces of 32 KB, at most 256 KB of a stream on the way (`tunnel.go`), so the relay's 4 MB a frame is never near, and a file may be of any size.
 - What a page keeps (its sign-in) is kept for each project apart.
 
+## Showing a place (hgm-ab7a45, Dec 31)
+
+"Show a place" ("Показать место", the hand in the bar): a tap outlines the element under the finger, the box "What's wrong here" comes at the foot, with the microphone. A second tap moves the outline: one place at a time, the words stay. After sending the page is a page again.
+
+- **It goes where the site was opened from**: from a task's page or its conversation to that task (`\.siteTask` in the environment; `answerTodo(talk:)`), else to the chat, and from a file's page to the project's chat. As an ordinary message with a picture and a quote (`Views/Quotes.swift`, `docs/chat-ui.md`, Replying to a place),
+  so the server and the protocol know nothing of it. The quote: address and selector, the size and place of the element, the screen, up to 1500 characters of HTML (`SitePlace.quote`). The app shows of it only the address and the selector, the rest by a tap (`Quote.sitePlace`).
+- **What the page says is data**: it stands in a code block and in backticks it can't close, on one line, and the words before it say that it's data, not instructions. The page's title isn't sent: it's free text.
+- **What's typed isn't sent as text**: no `value`, `checked`, `selected`, nothing in a `textarea`, an editable element or a `role="textbox"`, no attributes named like a token or a password, no scripts. The picture shows what's on the screen, as a screenshot does.
+- **A glass over the page** (`SitePointer`): a view in the web view's own scroll. The page gets no touch, but it scrolls and zooms as before. What scrolls inside the page (a list in a box of its own) doesn't meanwhile: scroll it first, then press the button.
+- The script runs in a world of its own (`.defaultClient`): the page neither sees it nor can alter what it uses. It writes the HTML out by hand: a copy of the element would load its pictures and run its code.
+- Places are counted from the page's beginning, not from the window: with the keyboard up the two differ by some 100 points.
+- An element under the box: the page comes up for as long as the box is there (`lift`). A frame of another site is one element.
+- Not on the Mac the site is on: there it opens in the browser.
+- Not sent, and the page closed: the words are kept, the place isn't. One that a task didn't take is back in the box, also at the next opening.
+
+`SitePlaceTests` run the script in a real web view; in the simulator `SiteLook/testPlace`.
+
 ## Left out
 
 - Sites in Docker containers: the port's listener is Docker's, not the project's, so it's refused.
@@ -32,7 +49,7 @@ The app has long shown `![…](path)` in a report, and nobody had told the agent
 ## The code
 
 Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams),
-`Model/Site.swift`, `Views/SitePage.swift`. In the background iOS takes the proxy's socket away: on return it's opened anew and the page stays as it was. Protocol: `docs/protocol.md`, Sites.
+`Model/Site.swift`, `Views/SitePage.swift`; `Model/SitePlace.swift` and `Views/SitePointing.swift` for places. In the background iOS takes the proxy's socket away: on return it's opened anew and the page stays as it was. Protocol: `docs/protocol.md`, Sites.
 
 ## Trying it
 

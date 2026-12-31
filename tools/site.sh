@@ -31,7 +31,8 @@ async def main():
     async with await asyncio.start_server(one, "127.0.0.1", port + 1, limit=16384 if kbps else 65536) as s: await s.serve_forever()
 asyncio.run(main())
 PY
-sleep 1; "$S/hegemon" serve >> "$S/serve.log" 2>&1 & server=$!
+mkdir -p "$S/bin"; cp "$HERE/tools/claude-mock.py" "$S/bin/claude"; chmod +x "$S/bin/claude" # what's written from the page is answered by nobody
+sleep 1; PATH=$S/bin:$PATH "$S/hegemon" serve >> "$S/serve.log" 2>&1 & server=$!
 sleep 4
 link=$("$S/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*' | head -1)
 xcrun simctl launch --terminate-running-process "$SIM" "$APP" -pairLink "${link/$PORT/$((PORT + 1))}"

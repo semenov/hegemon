@@ -257,6 +257,7 @@ struct TaskSessionView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
         .taskLinks(chat)
+        .environment(\.siteTask, SiteTask(chat: chat.id, task: id))
         .edgeBack(alone)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

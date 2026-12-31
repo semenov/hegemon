@@ -545,6 +545,7 @@ private struct TaskDetails: View {
         .toolbar { bar }
         .edgeBack(alone)
         .taskLinks(chat, current: id)
+        .environment(\.siteTask, SiteTask(chat: chat.id, task: id))
         .taskOver($projectTasks)
     }
 

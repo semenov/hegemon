@@ -30,6 +30,8 @@ final class Site: NSObject {
     }
 
     let place: Place, chat: String?, project: String?
+    /// The task whose page it was opened from: a word about the site goes to it.
+    private let task: SiteTask?
     private(set) var phase = Phase.looking
     private(set) var title = ""
     private(set) var progress = 0.0
@@ -50,8 +52,8 @@ final class Site: NSObject {
     @ObservationIgnored private var away = false
     @ObservationIgnored private var wordTask: Task<Void, Never>?
 
-    init(_ place: Place, chat: String?, project: String? = nil, store: AppStore) {
-        (self.place, self.chat, self.project, self.store) = (place, chat, project, store)
+    init(_ place: Place, chat: String?, project: String? = nil, task: SiteTask? = nil, store: AppStore) {
+        (self.place, self.chat, self.project, self.task, self.store) = (place, chat, project, task, store)
         #if targetEnvironment(macCatalyst)
         here = ThisMac.id != nil && ThisMac.id == store.mac?.id
         #else
@@ -123,6 +125,24 @@ final class Site: NSObject {
             phase = was
             say(error.localizedDescription)
         }
+    }
+
+    // MARK: A word about it
+
+    /// Where it goes: to the task, to the chat with the link, or to the project's.
+    var about: (chat: String, task: String?)? {
+        if let task { return (task.chat, task.task) }
+        return (chat ?? store.projects.first { $0.name == project }?.chat).map { ($0, nil) }
+    }
+
+    /// In a chat it waits there, with "Send again", if it doesn't go through (`Outbox`); a task's comes back into the box.
+    func say(_ text: String, _ with: Enclosed) async -> String? {
+        guard let about else { return tr("Not connected", "Нет соединения") }
+        let (model, new) = store.borrow(about.chat)
+        defer { if new { store.close(about.chat) } }
+        if let task = about.task { return await model.answerTodo(task, text, with, talk: store.talksOnTasks) }
+        model.send(text, images: with.images, files: with.files, secrets: with.secrets)
+        return nil
     }
 
     // MARK: The page

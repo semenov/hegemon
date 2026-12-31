@@ -6,13 +6,13 @@ import WebKit
 enum Sites {
     static func opens(_ store: AppStore?) -> Bool { store?.server?.can("sites") == true }
 
-    static func open(_ place: Site.Place, chat: String?, project: String? = nil, store: AppStore) {
-        guard let top = MacFiles.topController(), !(top is UIHostingController<SitePage>) else { return }
+    static func open(_ place: Site.Place, chat: String?, project: String? = nil, task: SiteTask? = nil, store: AppStore) {
+        guard let top = MacFiles.topController(), !(top is SiteHost) else { return }
         Haptics.tap()
         hideKeyboard()
         if case .port = place, !opens(store) { return alert(Update.cannot(store.server)) }
-        let site = Site(place, chat: chat, project: project, store: store)
-        guard site.here else { return present(site) }
+        let site = Site(place, chat: chat, project: project, task: task, store: store)
+        guard site.here else { return present(site, store) }
         // On this very computer: the browser. A page of ours only if there's something to say first.
         Task {
             do {
@@ -20,14 +20,14 @@ enum Sites {
                 if ["running", "page"].contains(s.state) {
                     try await site.go(by: s, tapped: true)
                     if case .trouble(let why) = site.phase { alert(why) }
-                } else { present(site) }
+                } else { present(site, store) }
             } catch { alert(error.localizedDescription) }
         }
     }
 
-    private static func present(_ site: Site) {
+    private static func present(_ site: Site, _ store: AppStore) {
         guard let top = MacFiles.topController() else { return }
-        let page = UIHostingController(rootView: SitePage(site: site))
+        let page = SiteHost(rootView: AnyView(SitePage(site: site).environment(store)))
         page.overrideUserInterfaceStyle = .dark
         page.view.backgroundColor = UIColor(Theme.ground)
         page.modalPresentationStyle = .fullScreen
@@ -42,18 +42,22 @@ enum Sites {
     }
 }
 
+private final class SiteHost: UIHostingController<AnyView> {}
+
 struct SitePage: View {
     let site: Site
+    @State private var pointer = SitePointer()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
+            bar.background(Theme.ground).zIndex(1) // the page may come up under it (SiteWords)
             ZStack {
                 if site.phase == .web, let view = site.view { WebPage(view: view).ignoresSafeArea(edges: .bottom) } else { note.frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
             .overlay(alignment: .bottom) { word }
+            .modifier(SiteWords(site: site, pointer: pointer))
         }
         .background(Theme.ground)
         .task { await site.look() }
@@ -61,7 +65,8 @@ struct SitePage: View {
         .onChange(of: scene) { _, now in
             if now == .background { site.background() } else if now == .active { Task { await site.foreground() } }
         }
-        .onDisappear { site.close() }
+        .onChange(of: site.phase) { if site.phase != .web { pointer.stop() } }
+        .onDisappear { pointer.stop(); site.close() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("site.page")
     }
@@ -77,6 +82,7 @@ struct SitePage: View {
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("site.title")
+            if site.phase == .web, site.about != nil { point }
             circle("arrow.clockwise", tr("Reload", "Обновить"), "site.reload") { site.reload() }
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
@@ -87,6 +93,20 @@ struct SitePage: View {
                     .animation(.easeOut(duration: 0.2), value: site.progress)
             }
         }
+    }
+
+    private var point: some View {
+        Button {
+            Haptics.tap()
+            if pointer.on { pointer.stop() } else if let v = site.view {
+                if case .page = site.place { pointer.isPage = true }
+                pointer.start(v)
+            }
+        } label: {
+            Image(systemName: "hand.tap").font(.ui(14, .bold)).foregroundStyle(pointer.on ? Theme.ground : Theme.text).frame(width: 36, height: 36)
+                .background(pointer.on ? Theme.attention : Theme.raised, in: Circle()).contentShape(Circle().inset(by: -4))
+        }
+        .buttonStyle(.plain).accessibilityLabel(tr("Show a place", "Показать место")).accessibilityAddTraits(pointer.on ? .isSelected : []).accessibilityIdentifier("site.point")
     }
 
     private func circle(_ icon: String, _ name: String, _ id: String, _ act: @escaping () -> Void) -> some View {

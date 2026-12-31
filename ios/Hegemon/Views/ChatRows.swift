@@ -26,6 +26,7 @@ import SwiftUI
 }
 
 struct ItemRow: View {
+    @Environment(\.siteTask) private var siteTask
     let box: ItemBox
     let chat: ChatModel
     /// In the sheet of a talk between agents (AgentTalk.swift).
@@ -73,7 +74,7 @@ struct ItemRow: View {
         case "thinking":
             ThinkingRow(run: chat.thinkingRun(box))
         case "tool": ToolCard(box: box, chat: chat)
-            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+            .environment(\.openMacFile) { [id = box.item.id, chat, siteTask] src in MacFiles.open(chat: chat, item: id, src: src, of: siteTask) }
         case "ask": AskCard(item: box.item, chat: chat, discusses: true).disabled(chat.isPiece && box.item.asksNow) // answered in the chat itself
         case "notice" where box.item.state == "important": ImportantCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
@@ -121,7 +122,7 @@ struct ItemRow: View {
             .environment(\.discuss, streaming ? nil : discuss)
             .transformEnvironment(\.replyBox) { if streaming { $0 = nil } }
             .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
-            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+            .environment(\.openMacFile) { [id = box.item.id, chat, siteTask] src in MacFiles.open(chat: chat, item: id, src: src, of: siteTask) }
     }
 }
 

@@ -219,6 +219,7 @@ private struct TaskLinkOpener: ViewModifier {
     /// Not from the environment: a sheet on the Mac doesn't have it, and reading it there crashes.
     private var store: AppStore? { chat.store }
     @State private var links = TaskLinks()
+    @Environment(\.siteTask) private var siteTask
     @State private var opened: TaskOver?
     @State private var problem: ActionError?
     @State private var busy = false
@@ -226,7 +227,7 @@ private struct TaskLinkOpener: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.taskLinks, links)
-            .environment(\.openURL, OpenURLAction { [links] url in
+            .environment(\.openURL, OpenURLAction { [links, siteTask] url in
                 if let key = TaskKey.of(url) {
                     links.tapped = key
                     return .handled
@@ -236,7 +237,7 @@ private struct TaskLinkOpener: ViewModifier {
                     return .handled
                 }
                 if let site = SiteLink.of(url.absoluteString), let store = chat.store {
-                    Sites.open(.port(site), chat: chat.id, store: store)
+                    Sites.open(.port(site), chat: chat.id, task: siteTask, store: store)
                     return .handled
                 }
                 return .systemAction

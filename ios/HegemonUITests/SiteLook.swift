@@ -91,6 +91,41 @@ final class SiteLook: XCTestCase {
         says("no such module", 40); shot("failed"); close()
     }
 
+    /// A place shown on a page: the tap presses nothing there, a second one moves the outline, and it goes to the chat; from a report to its task.
+    func testPlace() {
+        for report in [false, true] {
+            app.terminate()
+            app.launchArguments = (report ? ["-demoTask", chat + "/T-hgm-site22"] : ["-openChat", chat]) + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+            app.launch()
+            open("страница"); says("script: works")
+            let web = app.webViews.firstMatch, box = app.descendants(matching: .any)["composer.quote"].firstMatch
+            let link = web.links["Second page"].firstMatch.frame, head = web.staticTexts["Built page"].firstMatch.frame
+            func tap(_ f: CGRect) {
+                web.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 20 - web.frame.minX, dy: f.midY - web.frame.minY)).tap()
+            }
+            app.buttons["site.point"].tap()
+            if !report { shot("place-hint") }
+            tap(head)
+            XCTAssertTrue(box.waitForExistence(timeout: 10)); XCTAssertTrue(box.label.contains("h1"), box.label)
+            tap(link)
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'composer.quote' AND label CONTAINS '> a'")).firstMatch.waitForExistence(timeout: 10), box.label)
+            says("Built page") // the link wasn't followed
+            shot(report ? "place-task" : "place")
+            let field = app.textFields["composer.field.site"]
+            field.tap(); field.typeText("This link is crooked")
+            if !report { shot("place-typing") }
+            app.buttons["composer.send.site"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["about.sent"].firstMatch.waitForExistence(timeout: 20))
+            shot(report ? "place-task-sent" : "place-sent")
+            app.links["Second page"].firstMatch.tap() // a page again
+            says("Second page")
+            close()
+            let words = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "This link is crooked", "This link is crooked")
+            XCTAssertTrue(app.descendants(matching: .any).matching(words).firstMatch.waitForExistence(timeout: 20))
+            sleep(2); shot(report ? "place-in-task" : "place-in-chat")
+        }
+    }
+
     func testReport() {
         app.terminate()
         app.launchArguments = ["-demoTask", chat + "/T-hgm-site22"] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])

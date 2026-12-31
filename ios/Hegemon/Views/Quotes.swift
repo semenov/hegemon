@@ -122,7 +122,11 @@ struct QuoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let c = quote.code {
+            if let p = quote.sitePlace {
+                Text(p.address).font(.code(12, .medium)).foregroundStyle(Theme.violet).lineLimit(1).truncationMode(.middle)
+                Text(p.selector).font(.code(12)).foregroundStyle(Theme.muted).lineLimit(lines > 5 ? 8 : 1).truncationMode(.head)
+                if lines > 5 { Text(quote.body.components(separatedBy: "\n")[3]).font(.code(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading) }
+            } else if let c = quote.code {
                 if let p = c.place { Text(p).font(.code(12, .medium)).foregroundStyle(Theme.violet).lineLimit(1).truncationMode(.head) }
                 Text(c.text).font(.code(12)).foregroundStyle(Theme.muted).lineLimit(lines).multilineTextAlignment(.leading)
             } else {
