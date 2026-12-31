@@ -311,6 +311,79 @@ func TestMadeNow(t *testing.T) {
 	}
 }
 
+// A machine of multipass is known by its ssh key. Its age only `multipass exec` tells, which may be shut out: then what hegemon make
+// has seen appear is noted all the same, and what an agent only names isn't.
+func TestMadeMultipass(t *testing.T) {
+	r := newMadeRig(t)
+	const off = `{"list":[{"name":"lab","state":"Stopped","ipv4":[]}]}`
+	const on = `{"list":[{"name":"old","state":"Deleted","ipv4":[]},{"name":"lab","state":"Running","ipv4":["10.0.0.5","172.17.0.1"]}]}`
+	list, key, born := on, "AAAAkey1", ""
+	var did []string
+	madeRun = func(_ time.Duration, _ []string, name string, args ...string) (string, error) {
+		switch {
+		case name == "/usr/bin/ssh-keyscan" && args[len(args)-1] == "10.0.0.5":
+			return "10.0.0.5 ssh-ed25519 " + key, nil
+		case name == "multipass" && args[0] == "list":
+			return list, nil
+		case name == "multipass" && args[0] == "exec" && born != "":
+			return born, nil
+		case name == "multipass" && args[0] == "start":
+			list = on
+			return "", nil
+		case name == "multipass" && args[0] == "delete":
+			did = append(did, args[len(args)-1])
+			list = `{"list":[]}`
+			return "", nil
+		}
+		return "", errors.New("No route to host")
+	}
+	lab := MadeThing{Kind: mkVM, Tool: "multipass", ID: "lab"}
+	if err := r.notes(false, lab); err == nil || !strings.Contains(err.Error(), "remove it yourself") {
+		t.Fatal(err)
+	}
+	born = strconv.FormatInt(time.Now().Add(-48*time.Hour).Unix(), 10)
+	if err := r.notes(false, lab); err == nil || !strings.Contains(err.Error(), "before this task's work") {
+		t.Fatal(err)
+	}
+	born = strconv.FormatInt(time.Now().Unix(), 10)
+	if err := r.notes(false, lab); err != nil {
+		t.Fatal(err)
+	}
+	born = ""
+	if err := r.notes(true, lab); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.notes(true, MadeThing{Kind: mkVM, Tool: "multipass", ID: "old"}); err == nil {
+		t.Fatal("a deleted one is noted")
+	}
+	r.c.mu.Lock()
+	r.c.finishTask(r.c.anyTask("a").ID, "Done.")
+	m := r.c.anyTask("a").Made[0]
+	r.c.mu.Unlock()
+	r.room.mu.Lock()
+	r.room.proc, r.room.state.Status = nil, "idle"
+	r.room.mu.Unlock()
+	again := func() {
+		r.c.mu.Lock()
+		r.c.setMade(r.c.anyTask("a").ID, m)
+		r.c.mu.Unlock()
+	}
+	later := time.Now().Add(scratchLong + time.Hour)
+	list, key = off, "AAAAkey2" // another machine under its name
+	if tidyMade(later); r.states() != "lab:other" || did != nil {
+		t.Fatal(r.states(), did)
+	}
+	again()
+	list, key = off, ""
+	if tidyMade(later); r.states() != "lab:" || did != nil { // it doesn't say who it is
+		t.Fatal(r.states(), did)
+	}
+	list, key = off, "AAAAkey1"
+	if tidyMade(later); r.states() != "lab:removed" || !slices.Equal(did, []string{"lab"}) {
+		t.Fatal(r.states(), did)
+	}
+}
+
 // With the real programs, where they're there: made by one task and forgotten, another's of the same kind beside it.
 // HEGEMON_MADE=docker,simulator,vm; the machine takes minutes, and an image of 600 MB the first time.
 func TestMadeDocker(t *testing.T)    { madeReal(t, "docker") }
@@ -377,6 +450,15 @@ func madeReal(t *testing.T, what string) {
 		theirs = append(theirs, "xcrun simctl list devices | grep -q "+other)
 	}
 	if what == "vm" {
+		// macOS doesn't always let it into the machine from under the server: all has to go without.
+		real, err := exec.LookPath("multipass")
+		if err != nil {
+			t.Skip("no multipass here")
+		}
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "multipass"), "#!/bin/sh\n[ \"$1\" = exec ] && { echo \"exec failed: ssh connection failed: 'Failed to connect: No route to host'\" >&2; exit 2; }\nexec '"+real+"' \"$@\"\n")
+		os.Chmod(filepath.Join(dir, "multipass"), 0o755)
+		t.Setenv("PATH", dir+":"+path)
 		run(bin, "make", "--", "multipass", "launch", "--name", tag, "--disk", "5G", "--memory", "1G", "--cpus", "1")
 		t.Cleanup(func() { exec.Command("multipass", "delete", "--purge", tag).Run() })
 		run("multipass", "stop", tag) // it has to be started again to say who it is

@@ -134,6 +134,13 @@ func (a madeAsk) check(m MadeThing, r *Chat, began int64) (MadeThing, error) {
 	if m.Kind == mkImage && now.ID == now.Mark && !a.Fresh { // by its content alone it may be anybody's
 		return m, errors.New("name an image by its tag")
 	}
+	if m.Tool == "multipass" {
+		if a.Fresh {
+			now.Born = time.Now().UnixMilli()
+		} else if now.Born, err = multipassBorn(m.ID); err != nil {
+			return m, err
+		}
+	}
 	if m.Kind != mkImage || !a.Fresh { // one from the cache is as old as it was first built
 		if now.Born == 0 {
 			return m, errors.New("it can't be told when it was made")
@@ -182,7 +189,7 @@ func (c *Chat) madeBy(m MadeThing, but string) string {
 	for _, list := range [][]Todo{c.todos, c.doneTodos} {
 		for _, t := range list {
 			if t.ID != but && slices.ContainsFunc(t.Made, func(o MadeThing) bool {
-				return o.Kind == m.Kind && o.ID == m.ID && o.Mark == m.Mark && o.Born == m.Born && (o.State == "" || o.State == madeKept) && m.Kind != mkElsewhere
+				return o.Kind == m.Kind && o.ID == m.ID && o.Mark == m.Mark && (o.Born == m.Born || m.Tool == "multipass") && (o.State == "" || o.State == madeKept) && m.Kind != mkElsewhere
 			}) {
 				return t.Key
 			}
@@ -296,7 +303,7 @@ func tidyMade(now time.Time) {
 
 func (c *Chat) tidyOne(t Todo, m MadeThing, use scratchUse, now time.Time) {
 	found, used, err := m.look()
-	if err != nil && !errors.Is(err, errGone) && m.Tool == "multipass" && c.madeDue(t, m, use, now) { // off, and it tells its ID only while it's on
+	if err != nil && !errors.Is(err, errGone) && m.Tool == "multipass" && c.madeDue(t, m, use, now) { // off, and it shows its key only while it's on
 		madeRun(3*time.Minute, nil, "multipass", "start", m.ID)
 		found, used, err = m.look()
 	}

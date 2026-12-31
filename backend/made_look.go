@@ -21,7 +21,7 @@ import (
 // What tasks make outside the project's folder (made.go), as the programs that keep it tell: which there are, whether one is
 // still the very same, how it's removed. Each is known by what no other can have after it: a container, a network and a simulator by
 // their ID, a volume by its name and when it was made, an image by its name and content, a process by its number and start, a
-// virtual machine by its folder and when that was made (multipass: the machine's own ID, inside).
+// virtual machine by its folder and when that was made (multipass: the key its ssh shows).
 
 const (
 	mkContainer = "container"
@@ -49,7 +49,7 @@ type MadeThing struct {
 	Tool string `json:"tool,omitempty"` // of a virtual machine: tart, multipass, limactl
 	Host string `json:"host,omitempty"` // Docker's address
 	Born int64  `json:"born,omitempty"` // made, unix ms
-	Mark string `json:"mark,omitempty"` // an image's content, a machine's own ID
+	Mark string `json:"mark,omitempty"` // an image's content, the key a machine's ssh shows
 	Copy int    `json:"copy,omitempty"` // the copy of the project it was made in
 }
 
@@ -191,9 +191,9 @@ func thingsNow(tools []string, host string) map[string]map[string]MadeThing {
 			})
 		case "multipass":
 			list(mkVM, tool, func() (out []MadeThing, err error) {
-				names, _, err := multipassNames()
-				for _, n := range names {
-					out = append(out, MadeThing{ID: n})
+				in, err := multipassList()
+				for _, m := range in {
+					out = append(out, MadeThing{ID: m.Name})
 				}
 				return out, err
 			})
@@ -240,27 +240,22 @@ func simulators() ([]simulator, error) {
 	return slices.Concat(slices.Collect(maps.Values(in.Devices))...), nil
 }
 
-// multipassNames is the machines there are, and those that are on.
-func multipassNames() (names, on []string, err error) {
+type multipassVM struct {
+	Name, State string
+	IPv4        []string
+}
+
+// multipassList is the machines there are, without those only waiting to be purged.
+func multipassList() ([]multipassVM, error) {
 	s, err := madeRun(30*time.Second, nil, "multipass", "list", "--format", "json")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var in struct {
-		List []struct{ Name, State string }
-	}
+	var in struct{ List []multipassVM }
 	if err := json.Unmarshal([]byte(s), &in); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	for _, m := range in.List {
-		if !strings.EqualFold(m.State, "deleted") {
-			names = append(names, m.Name)
-		}
-		if strings.EqualFold(m.State, "running") {
-			on = append(on, m.Name)
-		}
-	}
-	return names, on, nil
+	return slices.DeleteFunc(in.List, func(m multipassVM) bool { return strings.EqualFold(m.State, "deleted") }), nil
 }
 
 // errGone: it isn't there. Any other error of look: it can't be told now.
@@ -368,30 +363,45 @@ func (m MadeThing) look() (now MadeThing, use madeUse, err error) {
 	return now, use, nil
 }
 
+// lookMultipass knows a machine by the key its ssh shows to everybody: made at its first start, no other has it. Not by `multipass
+// exec`: that goes into the machine by itself, and macOS doesn't always let it from under the server ("No route to host"), while
+// Apple's own ssh-keyscan may. So its age isn't known here (multipassBorn).
 func (m MadeThing) lookMultipass() (now MadeThing, use madeUse, err error) {
 	now = m
-	now.State, now.Mark = "", ""
-	names, on, err := multipassNames()
+	now.State, now.Mark, now.Born = "", "", 0
+	in, err := multipassList()
 	if err != nil {
 		return now, use, err
 	}
-	if !slices.Contains(names, m.ID) {
+	i := slices.IndexFunc(in, func(v multipassVM) bool { return v.Name == m.ID })
+	if i < 0 {
 		return now, use, errGone
 	}
-	if !slices.Contains(on, m.ID) { // exec would start it
+	if !strings.EqualFold(in[i].State, "running") || len(in[i].IPv4) == 0 {
 		return now, use, errors.New("it's off, so it can't say who it is")
 	}
-	s, err := madeRun(time.Minute, nil, "multipass", "exec", m.ID, "--", "sh", "-c", "cat /etc/machine-id; stat -c %Y /etc/machine-id")
+	ip := in[i].IPv4[0] // the others are networks inside it
+	s, err := madeRun(madeLook, nil, "/usr/bin/ssh-keyscan", "-T", "10", "-t", "ed25519", ip)
+	for _, l := range strings.Split(s, "\n") {
+		if f := strings.Fields(l); len(f) == 3 && f[0] == ip && f[1] == "ssh-ed25519" {
+			now.Mark = f[2]
+			return now, use, nil
+		}
+	}
+	if err == nil {
+		err = errors.New("no answer")
+	}
+	return now, use, fmt.Errorf("the machine's ssh doesn't show its key: %w", err)
+}
+
+// multipassBorn is when the machine was made, unix ms. Only the machine itself tells.
+func multipassBorn(name string) (int64, error) {
+	s, err := madeRun(time.Minute, nil, "multipass", "exec", name, "--", "stat", "-c", "%Y", "/etc/machine-id")
 	if err != nil {
-		return now, use, err
+		return 0, fmt.Errorf("it can't be told when it was made, so not whether it's this task's: remove it yourself, and make the next one with hegemon make (%w)", err)
 	}
-	f := strings.Fields(s)
-	if len(f) != 2 || len(f[0]) != 32 {
-		return now, use, fmt.Errorf("the machine doesn't tell its ID: %s", clip(oneLine(s), 100))
-	}
-	sec, _ := strconv.ParseInt(f[1], 10, 64)
-	now.Mark, now.Born = f[0], sec*1000
-	return now, use, nil
+	sec, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	return sec * 1000, err
 }
 
 // processStart: when it began, to the second, and its command. In UTC, so that it's the same after a journey or the change to summer time.
