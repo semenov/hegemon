@@ -13,7 +13,7 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
 /** A project's queue of tasks, done with nobody asked (docs/protocol.md, Queue). */
 @Immutable @Serializable data class Queue(
     val on: Boolean = false, /** It stopped by itself. */ val why: String? = null, val jobs: List<Job>? = null, @SerialName("at_once") val atOnce: Int? = null, /** Why only one goes at a time. */ val serial: String? = null,
-    val few: Few? = null, val until: Double? = null, /** So much of the limit is left, in percent, and kept for the chats. */ val spare: Int? = null, /** The next one waits for this, left running in the chat. */ val behind: String? = null, val hold: Hold? = null,
+    val few: Few? = null, val until: Double? = null, /** So much of the limit is left, in percent, and kept for the chats. */ val spare: Int? = null, /** The ceiling for tasks it has reached. */ val cap: Int? = null, val pace: PaceWait? = null, /** The next one waits for this, left running in the chat. */ val behind: String? = null, val hold: Hold? = null,
 ) {
     @Immutable @Serializable data class Job(val task: String = "")
     @Immutable @Serializable data class Few(val why: String = "", val task: String = "")
@@ -36,14 +36,16 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
 
     /** What happens now, under the switch. */
     fun note(todos: List<Todo>, now: Long = System.currentTimeMillis()): String {
+        if (on && pace != null && (pace.until == null || pace.until > now)) return pace.words
         if (on && until != null && until > now) {
             val till = Times.moment(until.toLong())
-            return if (spare != null) tr("$spare% of the agent's limit is left, kept for your chats. They go on by themselves at $till.", "Осталось $spare% лимита агента, они для ваших чатов. Пойдут дальше сами: $till.")
+            return if (cap != null) atCeiling(cap, null, till)
+                else if (spare != null) tr("$spare% of the agent's limit is left, kept for your chats. They go on by themselves at $till.", "Осталось $spare% лимита агента, они для ваших чатов. Пойдут дальше сами: $till.")
                 else if (jobs != null) tr("The agent's limit is used up. They go on by themselves at $till.", "Лимит агента исчерпан. Пойдут дальше сами: $till.")
                 else tr("Waiting until $till, then they go on.", "Ждут до $till, потом пойдут дальше.")
         }
         if (on) todos.firstOrNull { it.pausedTill != null }?.let { t -> val a = t.doer.title; val till = t.pausedTill // it keeps its place, so no other is next
-            return tr("${t.spare}% of the $a limit is left, kept for your chats. Its tasks go on by themselves at $till.", "Осталось ${t.spare}% лимита $a, они для ваших чатов. Его задачи пойдут дальше сами: $till.") }
+            return if (t.cap != null) atCeiling(t.cap, a, till!!) else tr("${t.spare}% of the $a limit is left, kept for your chats. Its tasks go on by themselves at $till.", "Осталось ${t.spare}% лимита $a, они для ваших чатов. Его задачи пойдут дальше сами: $till.") }
         if (behind != null) return tr("The next one waits for what runs in the chat: $behind", "Следующая ждёт того, что работает в чате: ${ServerText.show(behind)}")
         if (held(now)) return holding
         if (on) return if (together > 1) tr("They start by themselves.", "Запускаются сами.")
@@ -53,6 +55,9 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
     }
 
     companion object {
+        /** The ceiling for tasks is reached: why they stand, and till when. */
+        private fun atCeiling(cap: Int, agent: String?, till: String): String { val a = agent?.let { "$it " }.orEmpty(); val b = agent?.let { " $it" }.orEmpty()
+            return tr("Tasks have used the $cap% of the ${a}limit you left them. They go on by themselves at $till.", "Задачи дошли до вашего потолка: $cap% лимита$b. Пойдут дальше сами: $till.") }
         val holding get() = tr("Hegemon is restarting onto a new version. The next ones start right after, in a minute at most.", "Hegemon переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
     }
 }

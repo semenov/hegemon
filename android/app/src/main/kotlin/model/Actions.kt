@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 
 // What the main screen and the settings ask of the computer. Nothing is changed here before it's done there: the change comes with the list, half a
@@ -38,6 +39,11 @@ fun Store.removeDevice(id: String) = act { call("DELETE", "/api/devices/$id") }
 
 /** What new chats start on. */
 fun Store.setStart(p: ModelPick) = act { call("PATCH", "/api/settings", buildJsonObject { put("model", p.model); put("effort", p.effort) }) }
+
+/** Asks all the agents anew: what came of it is in the list. */
+suspend fun Store.lookForAgents() { try { call("POST", "/api/agents", timeout = 60_000) } catch (_: RelayError) {} catch (_: ServerError) {} }
+/** How much of its limits an agent's tasks may use. The other agents' stay as another device may have set them. */
+fun Store.setPace(e: Engine, p: TaskPace) = act { call("PATCH", "/api/settings", buildJsonObject { putJsonObject("pace") { putJsonObject(e.tag) { put("even", p.even); put("cap", p.ceiling ?: 0) } } }) }
 
 /** A code of this computer for one more device, and whether somebody has come by it. It lives as long as its page, also while the phone is turned. */
 class AddingDevice(private val store: Store) {

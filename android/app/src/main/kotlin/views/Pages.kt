@@ -33,6 +33,8 @@ import kotlinx.serialization.Serializable
     @Serializable data class Questions(val chat: String) : Route
     @Serializable data class Waiting(val entry: String) : Route
     @Serializable data object Usage : Route
+    /** Of one subscription, project, task or model, `name` of `axis`; of all there is, in more detail, with "". */
+    @Serializable data class UsageOf(val axis: String, val name: String, val days: Int) : Route
     @Serializable data object Settings : Route
     @Serializable data class Files(val project: String) : Route
     /** What's changed there since the last commit. */

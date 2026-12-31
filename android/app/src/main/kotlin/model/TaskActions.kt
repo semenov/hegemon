@@ -129,6 +129,10 @@ class Fetched(private val store: Store, private val field: (box: String) -> Fiel
     val done = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, false) }
     /** What's found among all the tasks. */
     val found = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, true) }
+    /** What's spent, and how the tasks go. */
+    val usage = Answers(store, UsageReport.serializer())
+    val days = Answers(store, TaskDays.serializer())
+    val stats = Answers(store, TaskStats.serializer())
     val feed = Pager<FeedRow>(store, { it.id }) { _, from -> val b = call("GET", "/api/tasks/feed?after=" + encoded(from)); Page(b.of("rows").readRows(FeedRow.serializer()), b.str("next").ifEmpty { null }) }
     private val closed = HashMap<String, Pager<InboxEntry>>()
     /** What was waited for once; `chat`: of that project alone. */

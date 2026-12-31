@@ -40,7 +40,7 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
     val auto: Boolean = false, val go: Boolean = false, val running: Boolean = false, val sent: Boolean = false, val readonly: Boolean = false,
     val model: String = "", /** The model was named for it. */ val chosen: Boolean = false, val engine: String? = null, val cost: Double? = null, val by: String? = null, val events: List<Event>? = null,
     val pictures: Int = 0, val files: List<FileRef> = emptyList(), val secrets: Int = 0,
-    val until: Double? = null, val spare: Int? = null, val merge: String? = null, val background: List<BgTask> = emptyList(), val long: List<BgTask> = emptyList(), val keeps: String? = null,
+    val until: Double? = null, val spare: Int? = null, val cap: Int? = null, val pace: PaceWait? = null, val merge: String? = null, val background: List<BgTask> = emptyList(), val long: List<BgTask> = emptyList(), val keeps: String? = null,
     val skipped: String? = null, val failed: Boolean = false, val signin: String? = null, val question: String? = null, val answer: String? = null, val enclosed: Attached? = null,
     val steps: List<Step> = emptyList(), val result: String? = null, val done: Double? = null, val undone: Double? = null,
     val began: Double? = null, val usual: List<Int>? = null, val place: Place? = null,
@@ -140,6 +140,8 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
             "hold" -> return tr("the tasks are on hold", "задачи на паузе")
             "busy" -> return tr("the computer is overloaded", "компьютер перегружен")
         }
+        if (!go && pace != null) return pace.short
+        if (!go && cap != null) return tr("the ceiling is reached", "потолок достигнут")
         if (answered) return tr("answered, goes next", "с ответом, следующая")
         if (waits != null) return if (continues == null) tr("after the one it continues", "после той, что продолжает") else null
         return if (go) tr("starts next", "следующая") else if (!auto) tr("you start it", "вручную") else null

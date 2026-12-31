@@ -15,7 +15,7 @@ object AppVersion {
     /** What this app can show, a number for "too old", said in the hello: a ladder of its own. The server says which it wants. */
     const val api = 1
     /** What this app shows and does, by name, told to the server on each connection. Only what's really here: each step of docs/android.md adds its own. */
-    val can = listOf("unknown_items", "inbox", "task_talk", "cancel", "files", "task_changes", "undo", "sites")
+    val can = listOf("unknown_items", "inbox", "task_talk", "cancel", "files", "task_changes", "undo", "sites", "usage")
     /** What the server has to have for this app to work: the ready fields of Dec 31 (docs/protocol.md, Versions). */
     const val needs = "worked_out"
 

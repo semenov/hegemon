@@ -70,7 +70,7 @@ object General {
 /** What a new chat starts on. */
 @Serializable data class StartsOn(val model: String = "", val engine: String? = null, val effort: String? = null, /** What's wrong with the settings' choice. */ val why: String? = null)
 /** Kept on the computer, the same for every device. `model` "": nothing was chosen. */
-@Serializable data class ServerSettings(val model: String = "", val effort: String? = null)
+@Serializable data class ServerSettings(val model: String = "", val effort: String? = null, /** How much of a subscription tasks may use, by agent. */ val pace: Map<String, TaskPace>? = null)
 
 @Serializable data class Project(
     val name: String, val description: String? = null, val modified: String? = null, @SerialName("last_chat") val lastChat: String? = null,

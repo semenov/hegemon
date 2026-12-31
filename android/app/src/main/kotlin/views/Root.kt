@@ -65,7 +65,8 @@ import javax.crypto.Mac
             is Route.Questions -> InboxPage(now, r.chat, back, go)
             is Route.Waiting -> EntryPage(now, r.entry, back, go)
             is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back) { made -> pages.instead(id, r, Route.Chat(made)) }
-            Route.Usage -> LaterPage(back)
+            Route.Usage -> UsagePage(now, back, go)
+            is Route.UsageOf -> UsageOfPage(now, r, back)
             is Route.Files -> FilesPage(now, r.project, back, go)
             is Route.FileChanges -> FileChangesPage(now, r.project, back, go)
             is Route.Site -> SitePage(now, r, back)
@@ -90,7 +91,3 @@ import javax.crypto.Mac
     if (error != null) Said(tr("Couldn't connect", "Не удалось подключиться"), error) { tying.error = null }
 }
 
-/** In place of a page that a later step of docs/android.md makes. */
-@Composable private fun LaterPage(back: () -> Unit) = Page(tr("Usage", "Расход"), back) {
-    Text(tr("This page isn't in the app for Android yet. On an iPhone, an iPad or a Mac it's there.", "Этой страницы в приложении для Android пока нет. На айфоне, айпаде и Маке она есть."), style = quiet(16))
-}

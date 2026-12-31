@@ -1,6 +1,7 @@
 package ai.semenov.hegemon
 
 import androidx.compose.ui.graphics.Color
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,8 +16,12 @@ import kotlin.math.roundToInt
 enum class Engine(val tag: String, val title: String) {
     Claude("claude", "Claude"), Codex("codex", "Codex"), OpenCode("opencode", "OpenCode"), Antigravity("antigravity", "Antigravity");
     val program get() = if (this == Claude) "Claude Code" else title
+    /** The subscriptions its work is counted under. */
+    val pools get() = when (this) { Claude -> listOf("Claude"); Codex -> listOf("Codex"); OpenCode -> listOf("OpenCode Go"); Antigravity -> listOf("Antigravity · gemini", "Antigravity · others") }
     companion object {
         fun of(tag: String?) = entries.firstOrNull { it.tag == tag }
+        /** Whose a subscription is. */
+        fun paying(pool: String) = if (pool == "OpenRouter") OpenCode /* until Dec 31 */ else entries.firstOrNull { pool in it.pools }
         /** Whose a model is, by its value. */
         fun running(model: String) = when (model.substringBefore(':', "")) { "or", "go" -> OpenCode; "cx" -> Codex; "ag" -> Antigravity; else -> Claude }
         /** Said wherever Antigravity can be picked (docs/engines.md). */
@@ -26,10 +31,14 @@ enum class Engine(val tag: String, val title: String) {
 }
 
 /** An agent as the computer found it, with what's used of its limits: a pool for each limit of its own (Antigravity has two). */
-class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>) {
+class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>, /** The subscription, by its own name. */ val plan: String? = null, /** When it has to be signed in to anew, unix ms. */ private val signInEnds: Double? = null,
+    /** What to type for it in a terminal there. */ val program: String? = null) {
     val ready get() = state == "ready"
+    fun at(now: Long) = Agent(engine, state, metered, pools.map { p -> p.map { it.at(now) } }, plan, signInEnds, program)
+    /** Its sign-in ends in days: by which day. It may end up to three days before the one named. */
+    fun endsSoon(now: Long) = signInEnds?.toLong()?.takeIf { ready && it - now < 6 * 86400_000L }
 
-    @Serializable private data class Sent(val id: String, val state: String = "unknown", val metered: Boolean = false)
+    @Serializable private data class Sent(val id: String, val state: String = "unknown", val metered: Boolean = false, val plan: String? = null, @SerialName("signin_ends") val signInEnds: Double? = null, val program: String? = null)
 
     companion object {
         /** All four, in one order; one the computer hasn't told of is "unknown". */
@@ -38,8 +47,7 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
             val windows = (rest["forecast"] as? JsonArray).readRows(LimitWindow.serializer()).groupBy { it.pool }
             return Engine.entries.map { e ->
                 val a = said[e.tag]; val metered = a?.metered == true
-                val pools = when (e) { Engine.Claude -> listOf("Claude"); Engine.Codex -> listOf("Codex"); Engine.OpenCode -> listOf("OpenCode Go"); Engine.Antigravity -> listOf("Antigravity · gemini", "Antigravity · others") }
-                Agent(e, a?.state ?: "unknown", metered, if (metered) emptyList() else pools.mapNotNull { windows[it] ?: untold(it, rest).ifEmpty { null } })
+                Agent(e, a?.state ?: "unknown", metered, if (metered) emptyList() else e.pools.mapNotNull { windows[it] ?: untold(it, rest).ifEmpty { null } }, a?.plan?.ifEmpty { null }, a?.signInEnds, a?.program)
             }
         }
 
@@ -62,11 +70,11 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
 
 /** A window of a subscription's limit with the computer's forecast (docs/protocol.md, Limits; UsageForecast in UsageView.swift). Times in unix seconds. */
 @Serializable data class LimitWindow(val pool: String = "", val group: String? = null, val used: Double = 0.0, val resets: Double? = null, val minutes: Int? = null, val state: String? = null, val ends: Double? = null, val lately: Double? = null,
-    val slower: Boolean = false, val old: Double? = null) {
+    val slower: Boolean = false, val old: Double? = null, /** The ceiling for tasks, in percent. */ val cap: Int? = null, /** When it was measured. */ @SerialName("at") val measured: Double = 0.0) {
     /** As it is now, if nothing was heard since: the computer sends it only when it changes. */
     fun at(now: Long): LimitWindow {
         val t = now / 1000.0
-        val s = if (resets != null && resets > 0 && resets <= t) "over" else if (used >= 1) "full" else if (state != null && old != null && t > old) "stale" else state
+        val s = if (resets != null && resets > 0 && resets <= t) "over" else if (used >= 1) "full" else if (state != null && old != null && t > old) "stale" else if (state == "held" && ends != null && ends <= t) "paced" else state
         return if (s == state) this else copy(state = s, ends = null, lately = null, slower = false)
     }
     /** Null once it has reset: the number was the old window's. */
@@ -79,9 +87,11 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
 
     /** How much it asks to be looked at: 4 used up, 3 ends too early, 2 may end, 1 is close. */
     val trouble get() = when (state) { "full" -> 4; "short" -> if (slower) 2 else 3; "tight" -> if (lately == null) 1 else 2; else -> if (lately == null) 0 else 2 }
-    val color get() = if (trouble >= 3) Theme.attention else if (trouble > 0) Theme.yellow else Theme.accent
+    /** There's enough till the reset, also where only because the tasks are held back. */
+    val lasts get() = state == "lasts" || state == "held" || state == "paced" || state == "stops" || state == "capped"
+    val color get() = if (trouble >= 3) Theme.attention else if (trouble > 0 || state == "capped") Theme.yellow else Theme.accent
     /** Without a forecast a ring alone has to warn. */
-    val ring get() = if (trouble > 0 || state == "lasts") color else if (used >= 0.8) Theme.attention else if (short && used >= 0.5) Theme.yellow else Theme.accent
+    val ring get() = if (trouble > 0 || lasts) color else if (used >= 0.8) Theme.attention else if (short && used >= 0.5) Theme.yellow else Theme.accent
 
     val name: String get() {
         val long = when (minutes) { 300 -> tr("5 hours", "5 часов"); 1440 -> tr("Day", "День"); 10080 -> tr("Week", "Неделя"); 43200 -> tr("Month", "Месяц"); else -> null }
@@ -119,7 +129,7 @@ class UsageCard(agents: List<Agent>, private val now: Long) {
     class Line(val text: String, val color: Color = Theme.muted, /** At the right end. */ val value: String? = null)
     class Cell(val gauge: Gauge?, val title: String?, val lines: List<Line>)
 
-    private val ready = agents.filter { it.ready }.map { a -> Agent(a.engine, a.state, a.metered, a.pools.map { p -> p.map { it.at(now) } }) }
+    private val ready = agents.filter { it.ready }.map { it.at(now) }
     /** Connected to the computer, but can't work yet. */
     val out = agents.filter { it.state in listOf("signed_out", "no_plan", "closed") }.map { it.engine.program }
     val gauges = ready.map(Gauge::of)
@@ -134,7 +144,7 @@ class UsageCard(agents: List<Agent>, private val now: Long) {
         val v = if (full.isNotEmpty()) tr("Used up: ", "Закончился: ") + who(full) to Theme.attention
             else if (short.isNotEmpty()) tr("Won't last: ", "Не хватит: ") + who(short) to Theme.attention
             else if (may.isNotEmpty()) tr("Barely lasts: ", "Впритык: ") + who(may) to Theme.yellow
-            else (if (ready.any { a -> a.pools.flatten().any { it.state == "lasts" } }) tr("Limits will last", "Лимитов хватит") else "") to Theme.muted
+            else (if (ready.any { a -> a.pools.flatten().any { it.lasts } }) tr("Limits will last", "Лимитов хватит") else "") to Theme.muted
         // An only agent's name has no place at the rings, they are its windows
         val name = ready.singleOrNull()?.engine?.title
         if (name == null || name in v.first) v else (if (v.first.isEmpty()) name else name + ": " + v.first.replaceFirstChar { it.lowercase() }) to v.second

@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
             if (t.continues != null || t.follows) part("continues") { ContinuesRow(t) { store.openTask(it, go) } }
             if (t.text.isNotEmpty() || t.attached.words != null) part("text") { Assignment(t, all, here) }
             part("place") { Place(t, own.changes.takeIf { store.server?.can("task_changes") == true }, { undoing = true }, now, r.chat, store, chat, apart, back, go) }
-            if (t.limit && !apart) part("limit") { Limited(t, store, r.chat) }
+            if ((t.limit || t.pace != null) && !apart) part("limit") { Limited(t, store, r.chat) }
             if (t.with.isNotEmpty()) part("with") { Together(t.with, m, link) }
             if (!t.isParked && !(t.status == Stage.New && t.asker != null) && (t.awaits.isNotEmpty() || t.next.isNotEmpty())) part("linked") { LinkedTasks(t) }
             if (t.work?.parts?.isNotEmpty() == true) part("commits") { Commits(t, t.work.parts) }
@@ -282,13 +282,16 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
 /** Its agent's limit has run out, or little of it is left. Another agent is given it on an iPhone or a Mac so far. */
 @Composable private fun Limited(t: Todo, store: Store, chat: String) = Column(Modifier.pageCard(), Arrangement.spacedBy(12.dp)) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(t.spare?.let { tr("$it% of the ${t.agent} limit is left", "Осталось $it% лимита ${t.agent}") } ?: tr("The ${t.agent} limit is used up", "Лимит ${t.agent} исчерпан"), style = ui(15.5, FontWeight.SemiBold))
+        Text(if (t.pace != null) tr("The ${t.agent} limit is spread evenly", "Лимит ${t.agent} тратится равномерно") else t.cap?.let { tr("Tasks have reached $it% of the ${t.agent} limit", "Задачи дошли до $it% лимита ${t.agent}") }
+            ?: t.spare?.let { tr("$it% of the ${t.agent} limit is left", "Осталось $it% лимита ${t.agent}") } ?: tr("The ${t.agent} limit is used up", "Лимит ${t.agent} исчерпан"), style = ui(15.5, FontWeight.SemiBold))
         val till = t.pausedTill?.let { " ($it)" }.orEmpty()
-        Text(if (t.spare == null) (if (t.running) tr("It goes on by itself once the limit is back.", "Продолжится сама, когда лимит обновится.") else tr("It starts by itself once the limit is back.", "Начнётся сама, когда лимит обновится."))
+        Text(if (t.pace != null) t.pace.words else if (t.spare == null) (if (t.running) tr("It goes on by itself once the limit is back.", "Продолжится сама, когда лимит обновится.") else tr("It starts by itself once the limit is back.", "Начнётся сама, когда лимит обновится."))
+            else if (t.cap != null) (if (t.running) tr("That's the ceiling you set, the rest is for your chats. The task is paused where it was, and goes on by itself once the limit is back$till or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача на паузе и продолжится сама с того же места, когда лимит обновится$till или вы поднимете потолок.")
+                else tr("That's the ceiling you set, the rest is for your chats. The task starts by itself once the limit is back or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача начнётся сама, когда лимит обновится или вы поднимете потолок."))
             else if (t.running) tr("It's kept for your chats, so the task is paused where it was. It goes on by itself once the limit is back$till.", "Они для ваших чатов, поэтому задача стоит на паузе. Продолжится сама с того же места, когда лимит обновится$till.")
             else tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится."), style = quiet(13))
     }
-    if (t.spare != null && !t.go) QuietButton(if (t.running) tr("Go on now", "Продолжить сейчас") else tr("Start now", "Начать сейчас"), Modifier.border(1.dp, Theme.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))) { store.startTask(chat, t.id) }
+    if ((t.spare != null || t.pace != null) && !t.go) QuietButton(if (t.running) tr("Go on now", "Продолжить сейчас") else tr("Start now", "Начать сейчас"), Modifier.border(1.dp, Theme.accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))) { store.startTask(chat, t.id) }
 }
 
 /** The other tasks its session did, or does. */
