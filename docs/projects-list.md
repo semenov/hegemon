@@ -654,7 +654,7 @@
   - It can be brought back, and undone again, any number of times (`Todo.Undos`). A task gone on with after its undoing has its new work in the project: then that is what can be undone (`toReverse`).
   - The project's chat is told (`newsUndone`, `newsReturned`), with the tasks that go on from it and the project that had asked for it; its list of tasks says so too, and so does the note of a session that goes on from there (`undoneBefore`). The panel warns of tasks that go on from it (`builtOn`), it doesn't touch them.
   - No button: no commits of its own in the project itself (no git, nothing changed, work left on a branch in `repos/`). The commits are there but not in main any more: the panel says there's nothing to undo.
-  - `TestUndo*`; `UndoTask` (UI tests), staged by `tools/stage-undo.py`.
+  - `TestUndo*`; `UndoTask` (UI tests), staged by `tools/stage-undo.py`; probe `undo` (`docs/parity.md`).
 
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
   even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts

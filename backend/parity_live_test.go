@@ -2837,6 +2837,33 @@ var parityProbes = []parityProbe{
 		open, done := x.tasks(c)
 		x.check(t != nil && t.Done > 0 && !t.Cancelled && len(open)+len(done) == 1 && strings.Count(x.sh(dir, "cat app.py"), "def tax") == 1 && x.sh(dir, "git status --short") == "", "done and merged after all", about(t)+" "+x.sh(dir, "git log --oneline"))
 	}},
+	{"undo", false, func(x *probe) { // a finished task's changes, with the user's own work since in the same line: only its agent can take them out (undo.go)
+		name, dir := x.project("")
+		x.sh(dir, "echo __pycache__ > .gitignore; git add -A; git commit -qm ignore")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Скидка в процентах", Text: "В app.py функция discount вычитает процент как число. Пусть считает так: return price * (100 - percent) / 100. И добавь в конец файла функцию tax(price, percent): цена с налогом. Проверь python3 test_app.py и закоммить."})
+		go c.autoStep()
+		x.tasksOver(c, 8*time.Minute)
+		t := x.todo(c, id)
+		x.check(t != nil && t.Done > 0 && has(x.sh(dir, "cat app.py"), "def tax"), "done and merged", about(t)+" "+x.sh(dir, "git log --oneline"))
+		x.sh(dir, "sed -i '' 's/^    return price \\* (100 - percent) .*/    return round(price * (100 - percent) \\/ 100, 2)/' app.py; echo 'Prices are rounded to cents.' >> README.md; git commit -qam 'Round the discounted price to cents'")
+		was := x.sh(dir, "git rev-parse HEAD")
+		do := func(back, agent bool) (int, any) {
+			return undoTodo(c.meta.ID, mustJSON(map[string]any{"id": id, "back": back, "agent": agent, "client_id": newUUID()}))
+		}
+		status, _ := do(false, false)
+		x.check(status == 409 && x.sh(dir, "git rev-parse HEAD; git status --short") == was, "the button alone refuses and touches nothing", fmt.Sprint(status))
+		status, resp := do(false, true)
+		x.check(status == 200, "given to its agent", fmt.Sprint(status, resp))
+		x.tasksOver(c, 8*time.Minute)
+		t = x.todo(c, id)
+		now := x.sh(dir, "cat app.py")
+		x.check(t != nil && t.undone() && t.Undos[len(t.Undos)-1].By == byAgent, "the app knows they're out, by the commit's last line", about(t)+" "+x.sh(dir, "git log -3 --format=%B"))
+		x.check(!has(now, "def tax") && !has(now, "100 - percent") && has(now, "round(") && has(x.sh(dir, "cat README.md"), "rounded to cents") && x.sh(dir, "git status --short; git merge-base --is-ancestor "+was+" HEAD") == "",
+			"only its changes are out, the later ones stay, history isn't rewritten", now)
+		status, resp = do(true, false)
+		x.check(status == 200 && has(x.sh(dir, "cat app.py"), "def tax"), "the button brings them back", fmt.Sprint(status, resp)+" "+x.sh(dir, "git log --oneline"))
+	}},
 	{"place", false, func(x *probe) { // a project from another folder, its name with a space and in Russian (places.go)
 		_, dir := x.project("")
 		at := filepath.Join(x.home, ".elsewhere", "Мои сайты", "Мой магазин")

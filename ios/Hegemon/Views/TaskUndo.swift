@@ -261,12 +261,12 @@ struct UndoPanel: View {
         switch why {
         case "nothing": return back ? tr("There's nothing to bring back: the project has it already.", "Возвращать нечего: в проекте всё это уже есть.")
             : tr("There's nothing to undo: none of what this task changed is in the project now.", "Убирать нечего: того, что изменила эта задача, в проекте сейчас нет.")
-        case "changed": return tr("The same places have been changed since, so it can't be done cleanly by itself.", "Те же места с тех пор изменили ещё раз, поэтому само это чисто не получится.") + safe
-        case "open": return tr("In the project's folder there are changes in the same places that aren't committed yet, so it can't be done cleanly by itself.", "В папке проекта в тех же местах есть ещё не закоммиченные изменения, поэтому само это чисто не получится.") + safe
-        case "shared": return tr("Its changes are in one commit with those of other tasks, so they can't be told apart by themselves.", "Её изменения лежат в одном коммите с изменениями других задач, и само одно от другого не отделить.") + safe
+        case "changed": return tr("The same places have been changed since, so it can't be done cleanly automatically.", "Те же места с тех пор изменили ещё раз, поэтому автоматически это чисто не сделать.") + safe
+        case "open": return tr("In the project's folder there are changes in the same places that aren't committed yet, so it can't be done cleanly automatically.", "В папке проекта в тех же местах есть ещё не закоммиченные изменения, поэтому автоматически это чисто не сделать.") + safe
+        case "shared": return tr("Its changes are in one commit with those of other tasks, so they can't be told apart automatically.", "Её изменения лежат в одном коммите с изменениями других задач, и автоматически их не разделить.") + safe
         case "mixed": return tr("It worked in the project's folder itself, and some of the commits made meanwhile may not be its own.", "Она работала в самой папке проекта, и часть сделанных за это время коммитов может быть не её.") + safe
         case "busy": return tr("Somebody is in the middle of a merge or a rebase in the project's folder. Once that's over, it can be done here.", "В папке проекта сейчас не закончено слияние или rebase. Когда оно закончится, это можно будет сделать здесь.")
-        default: return tr("Not all of its commits can be found in the project, so it can't be done cleanly by itself.", "В проекте нашлись не все её коммиты, поэтому само это чисто не получится.") + safe
+        default: return tr("Not all of its commits can be found in the project, so it can't be done cleanly automatically.", "В проекте нашлись не все её коммиты, поэтому автоматически это чисто не сделать.") + safe
         }
     }
 

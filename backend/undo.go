@@ -831,7 +831,11 @@ func undoTodo(id string, body json.RawMessage) (int, any) {
 	}
 	t.Undoing = &Undoing{At: time.Now().UnixMilli(), Back: in.Back, Agent: in.Agent}
 	free := c.undoFree()
-	c.todosChanged()
+	if free && !in.Agent { // done in a moment: kept in case the server ends right then, but no word of waiting flashes in the app
+		c.saveTasks()
+	} else {
+		c.todosChanged()
+	}
 	c.mu.Unlock()
 
 	forget := func() {
@@ -861,6 +865,7 @@ func undoTodo(id string, body json.RawMessage) (int, any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if t := c.anyTask(in.ID); t != nil && t.Undoing != nil { // a task got the turn to merge this very moment
+		c.todosChanged()
 		return state("waits")
 	}
 	return state("done")
