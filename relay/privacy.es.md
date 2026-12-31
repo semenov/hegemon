@@ -45,7 +45,7 @@ Lunokod también se abre en un navegador, en cualquier dispositivo, en [web.luno
 
 ## Tu correo, si lo das
 
-El correo es opcional, todo funciona sin él. Si lo escribes (Ajustes, Correo, o `hegemon login`), nuestro servidor guarda: el correo, los nombres y los tipos de tus ordenadores y de sus dispositivos («iPhone de Ana», iPhone), y cuándo se añadió y se vio por última vez cada uno. Sirve para iniciar sesión en tus ordenadores y para nada más: no enviamos boletines.
+El correo es opcional, todo funciona sin él. Si lo escribes (Ajustes, Correo, o `~/.local/bin/hegemon login`), nuestro servidor guarda: el correo, los nombres y los tipos de tus ordenadores y de sus dispositivos («iPhone de Ana», iPhone), y cuándo se añadió y se vio por última vez cada uno. Sirve para iniciar sesión en tus ordenadores y para nada más: no enviamos boletines.
 
 «Cerrar sesión» quita de estos datos ese ordenador y sus dispositivos; el correo se elimina junto con su último ordenador. «Eliminar el correo del servidor», en el mismo lugar, elimina de una vez todos los datos: el correo, todos sus ordenadores y sus dispositivos. También puedes escribirnos y lo eliminaremos.
 

@@ -48,7 +48,7 @@ time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by th
 <p>Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk
 about: that's encrypted between the phone and the computer.
 Files are encrypted too, and deleted once the computer has them, or after an hour.
-<code>hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
+<code>~/.local/bin/hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
 <p>If you report a problem from the app, what you wrote and the versions and logs it showed you come here readable, go on to us as a letter
 and are deleted here once it's out, after a month at the latest. Names, paths and messages are left out of those logs.</p>
 <p><a href="/privacy?lang=en">Privacy policy</a></p>
@@ -67,7 +67,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p>Вашу почту, имена компьютеров и привязанных к ним устройств и когда они были на связи. О чём вы говорите, он не знает:
 это зашифровано между телефоном и компьютером.
 Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
-<code>hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
+<code>~/.local/bin/hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
 <p>Если вы сообщите из приложения о проблеме, ваши слова, версии и журнал, которые оно вам показало, придут сюда в открытом виде и уйдут нам письмом.
 Здесь они удаляются, как только письмо ушло, самое позднее через месяц. Имён, путей и сообщений в этом журнале нет.</p>
 <p><a href="/privacy?lang=ru">Политика конфиденциальности</a></p>

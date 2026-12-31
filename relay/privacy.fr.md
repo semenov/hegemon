@@ -45,7 +45,7 @@ Lunokod s’ouvre aussi dans un navigateur, sur n’importe quel appareil, à l�
 
 ## Votre e-mail, si vous le donnez
 
-L’e-mail est facultatif, tout fonctionne sans lui. Si vous en indiquez un (Réglages, E-mail, ou `hegemon login`), notre serveur conserve : l’e-mail, les noms et les types de vos ordinateurs et de leurs appareils (« iPhone d’Anna », iPhone), la date d’ajout et de dernière connexion de chacun. Il sert à connecter vos ordinateurs, et à rien d’autre : pas de newsletter.
+L’e-mail est facultatif, tout fonctionne sans lui. Si vous en indiquez un (Réglages, E-mail, ou `~/.local/bin/hegemon login`), notre serveur conserve : l’e-mail, les noms et les types de vos ordinateurs et de leurs appareils (« iPhone d’Anna », iPhone), la date d’ajout et de dernière connexion de chacun. Il sert à connecter vos ordinateurs, et à rien d’autre : pas de newsletter.
 
 « Se déconnecter » retire cet ordinateur et ses appareils de cet enregistrement ; l’e-mail est supprimé avec son dernier ordinateur. « Supprimer l’e-mail du serveur », au même endroit, supprime tout l’enregistrement d’un coup : l’e-mail, tous ses ordinateurs et leurs appareils. Vous pouvez aussi nous écrire, et nous le supprimerons.
 

@@ -39,6 +39,6 @@
 "What this server knows": "이 서버가 아는 정보",
 "When a new version is out, the app says so in its settings and installs it by a tap. Your chats stay where they are, on the computer.": "새 버전이 나오면 앱 설정에 표시되고 한 번 탭하면 설치돼요. 채팅은 컴퓨터에 그대로 남아요.",
 "Work on your tasks has begun": "작업이 시작됐어요",
-"Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk about: that's encrypted between the phone and the computer. Files are encrypted too, and deleted once the computer has them, or after an hour. <code>hegemon logout</code> on the computer removes it from here, and your email with the last one.": "이메일, 컴퓨터와 연결된 기기의 이름, 마지막으로 접속한 시각이에요. 대화 내용은 휴대폰과 컴퓨터 사이에서 암호화되어 알 수 없어요. 파일도 암호화되며, 컴퓨터에서 받으면 바로, 늦어도 한 시간 뒤에 삭제돼요. 컴퓨터에서 <code>hegemon logout</code>을 실행하면 그 컴퓨터가 여기서 제거되고, 마지막 컴퓨터라면 이메일도 함께 삭제돼요.",
+"Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk about: that's encrypted between the phone and the computer. Files are encrypted too, and deleted once the computer has them, or after an hour. <code>~/.local/bin/hegemon logout</code> on the computer removes it from here, and your email with the last one.": "이메일, 컴퓨터와 연결된 기기의 이름, 마지막으로 접속한 시각이에요. 대화 내용은 휴대폰과 컴퓨터 사이에서 암호화되어 알 수 없어요. 파일도 암호화되며, 컴퓨터에서 받으면 바로, 늦어도 한 시간 뒤에 삭제돼요. 컴퓨터에서 <code>~/.local/bin/hegemon logout</code>을 실행하면 그 컴퓨터가 여기서 제거되고, 마지막 컴퓨터라면 이메일도 함께 삭제돼요.",
 "is signed in. This page can be closed.": "컴퓨터가 로그인했어요. 이 페이지는 닫아도 돼요."
 }

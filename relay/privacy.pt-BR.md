@@ -45,7 +45,7 @@ O Lunokod também abre em um navegador, em qualquer dispositivo, em [web.lunokod
 
 ## Seu e-mail, se você o informar
 
-O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-mail, ou `hegemon login`), nosso servidor guarda: o e-mail, os nomes e tipos dos seus computadores e dos dispositivos deles (“iPhone da Ana”, iPhone), quando cada um foi adicionado e visto pela última vez. Ele serve para fazer o login dos seus computadores, e para mais nada: não enviamos newsletters.
+O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-mail, ou `~/.local/bin/hegemon login`), nosso servidor guarda: o e-mail, os nomes e tipos dos seus computadores e dos dispositivos deles (“iPhone da Ana”, iPhone), quando cada um foi adicionado e visto pela última vez. Ele serve para fazer o login dos seus computadores, e para mais nada: não enviamos newsletters.
 
 “Sair” tira esse computador e os dispositivos dele desse registro; o e-mail é excluído junto com o último computador. “Excluir o e-mail do servidor”, no mesmo lugar, exclui o registro inteiro de uma vez: o e-mail, todos os computadores e os dispositivos deles. Você também pode nos escrever, e nós o excluímos.
 

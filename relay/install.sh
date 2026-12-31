@@ -2,7 +2,7 @@
 # Installs Lunokod on this computer, a Mac or Linux, or updates it:
 #   curl -fsSL https://lunokod.semenov.ai/install | sh
 # Without questions, a line of JSON for each step (what the app runs): ... | sh -s -- --json
-# No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: hegemon uninstall
+# No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: ~/.local/bin/hegemon uninstall
 # On Linux with a desktop the window comes along; the window alone, without the server: ... | sh -s -- --window
 # It only downloads and checks; the rest is in the program itself, `hegemon setup`. docs/release.md in github.com/semenov/hegemon
 
@@ -15,7 +15,7 @@ main() {
       --json) json=1 ;;
       --replace) replace=--replace ;;
       --window) window=only ;;
-      *) echo "hegemon: unknown option $a (there are --json, --replace and --window)" >&2; exit 2 ;;
+      *) echo "Lunokod: unknown option $a (there are --json, --replace and --window)" >&2; exit 2 ;;
     esac
   done
 
@@ -121,7 +121,7 @@ fail() { # <a word for a program> <text>
   if [ -n "$json" ]; then
     printf '{"error":"%s","text":"%s"}\n' "$1" "$(printf %s "$2" | tr '\n\t\r' '   ' | tr -d '\000-\037' | sed 's/[\\"]/\\&/g')"
   else
-    echo "hegemon: $2" >&2
+    echo "Lunokod: $2" >&2
   fi
   exit 1
 }
