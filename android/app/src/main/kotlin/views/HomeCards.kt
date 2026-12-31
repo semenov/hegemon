@@ -59,8 +59,7 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 @Composable private fun Head(glyph: Glyph, title: String, tint: Color, note: String, color: Color = Theme.muted, modifier: Modifier = Modifier) =
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.15f)).padding(7.dp)) { Sign(glyph, 13.5, tint) }
-        Text(title, style = ui(17, FontWeight.SemiBold))
-        Text(note, Modifier.weight(1f), style = ui(13.5, FontWeight.Medium, color), textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Ends(Modifier.weight(1f), { Text(note, style = ui(13.5, FontWeight.Medium, color), maxLines = 2, overflow = TextOverflow.Ellipsis) }, keeps = true) { Text(title, style = ui(17, FontWeight.SemiBold)) }
         Box(Modifier.clip(CircleShape).background(Theme.text.copy(alpha = 0.1f)).padding(7.dp)) { Sign(Glyph.Right, 11.5, Theme.text) }
     }
 
@@ -81,10 +80,10 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
         // With the system's large text the cells go one under another, each with the card's width
         val tall = LocalDensity.current.fontScale >= 1.3f; val inside = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 12.dp)
         when {
-            c.cells.isEmpty() -> Row(inside) { for (g in c.gauges) Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            c.cells.isEmpty() -> Column(inside, Arrangement.spacedBy(8.dp)) { for (some in c.gauges.chunked(if (tall) 2 else c.gauges.size)) Row { for (g in some) Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                 Ring(g, 44.dp)
                 Text(g.engine.title + (g.worst?.tag?.let { " $it" } ?: ""), style = ui(12, color = Theme.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } }
+            } } }
             tall -> Column(inside.padding(horizontal = 6.dp), Arrangement.spacedBy(10.dp)) { for (x in c.cells) Beside(x, Modifier.fillMaxWidth()) }
             c.cells.size > 2 -> Row(inside) { for (x in c.cells) Column(Modifier.weight(1f).padding(horizontal = 3.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) { x.gauge?.let { Ring(it, 44.dp) }; CellWords(x, 13, 1) } }
             else -> Row(inside.padding(horizontal = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { for (x in c.cells) Beside(x, Modifier.weight(1f)) }
@@ -157,32 +156,37 @@ private const val most = 3
 
 @Composable fun TasksCard(tasks: List<Todo>, latest: FeedRow?, days: TaskDays?, now: Long, go: (Route) -> Unit) = HomeCard {
     Head(Glyph.Checklist, tr("Tasks", "Задачи"), Theme.violet, tr("All", "Все"), modifier = Modifier.press { go(Route.Tasks()) })
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+    val tall = LocalDensity.current.fontScale >= 1.3f // the words under the numbers were broken by letters: then one under another
+    Counts(tall) { cell ->
         fun n(stage: String) = tasks.count { it.stage == stage }
         val waiting = n("waiting")
-        Count(n("needs_you"), tr("Needs you", "Ждёт вас"), Theme.attention) { go(Route.Tasks("needs_you")) }
-        Count(Home.works(tasks.filter { it.stage == "running" }).size, tr("In progress", "В работе"), Theme.accent) { go(Route.Tasks("running")) }
-        if (waiting > 0) Count(waiting, tr("Waiting", "В ожидании"), Theme.violet) { go(Route.Tasks("waiting")) }
-        Count(n("new"), tr("Not started", "Не начаты"), Theme.link) { go(Route.Tasks("new")) }
+        Count(cell, n("needs_you"), tr("Needs you", "Ждёт вас"), Theme.attention) { go(Route.Tasks("needs_you")) }
+        Count(cell, Home.works(tasks.filter { it.stage == "running" }).size, tr("In progress", "В работе"), Theme.accent) { go(Route.Tasks("running")) }
+        if (waiting > 0) Count(cell, waiting, tr("Waiting", "В ожидании"), Theme.violet) { go(Route.Tasks("waiting")) }
+        Count(cell, n("new"), tr("Not started", "Не начаты"), Theme.link) { go(Route.Tasks("new")) }
     }
     val done = Home.doneToday(tasks, now)
     Between(); Row(Modifier.fillMaxWidth().press { go(Route.Done) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         Text("$done", style = ui(18, FontWeight.SemiBold, if (done == 0) Theme.faint else Theme.accent).tabular)
         Text(tr("done today", "готово сегодня"), Modifier.weight(1f), style = ui(13.5, color = Theme.muted))
-        if (days != null) LatelyBars(remember(days, now, done) { DoneDays(days, null, now).lately(done) }, Modifier.width(118.dp).height(24.dp))
+        if (days != null && !tall) LatelyBars(remember(days, now, done) { DoneDays(days, null, now).lately(done) }, Modifier.width(118.dp).height(24.dp))
         Sign(Glyph.Right, 11, Theme.muted)
     }
     if (latest != null) { Between(); Row(Modifier.fillMaxWidth().press { go(Route.Feed) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
         Text(tr("Activity", "Лента"), style = ui(13.5, color = Theme.muted))
         FeedMark(latest.kind)
         Text(plainLine(latest.name), Modifier.weight(1f), style = ui(14), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(Times.clock(latest.at.toLong()), style = ui(12.5, color = Theme.faint).tabular)
+        if (!tall) Text(Times.clock(latest.at.toLong()), style = ui(12.5, color = Theme.faint).tabular)
         Sign(Glyph.Right, 11, Theme.muted)
     } }
 }
 
-@Composable private fun androidx.compose.foundation.layout.RowScope.Count(n: Int, name: String, color: Color, open: () -> Unit) =
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).press(open).padding(horizontal = 2.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = "$name: $n" }, horizontalAlignment = Alignment.CenterHorizontally) {
+@Composable private fun Counts(tall: Boolean, content: @Composable (Modifier?) -> Unit) = if (tall) Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { content(null) } else Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) { content(Modifier.weight(1f)) }
+/** `cell`: its place in a row; without one it's a line by itself. */
+@Composable private fun Count(cell: Modifier?, n: Int, name: String, color: Color, open: () -> Unit) =
+    if (cell == null) Row(Modifier.fillMaxWidth().press(open).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "$name: $n" }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Text("$n", Modifier.widthIn(min = 30.dp), style = ui(20, FontWeight.SemiBold, if (n == 0) Theme.faint else color).tabular); Text(name, style = ui(14, color = Theme.muted))
+    } else Column(cell.clip(RoundedCornerShape(10.dp)).press(open).padding(horizontal = 2.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = "$name: $n" }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$n", style = ui(22, FontWeight.SemiBold, if (n == 0) Theme.faint else color).tabular)
         Text(name, style = ui(12.5, color = Theme.muted), textAlign = TextAlign.Center, maxLines = 2)
     }

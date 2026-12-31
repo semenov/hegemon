@@ -157,14 +157,13 @@ private enum class DoneTab { Tasks, Stats, Usage;
     val bars = remember(days, scale) { days.bars(scale) }; val bar = bars.firstOrNull { it.start == picked } ?: bars.last()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         ChoiceBar(DoneScale.entries, scale, { it.title }, Modifier.padding(horizontal = 12.dp), Theme.ground.copy(alpha = 0.6f), turn)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
-            Column(Modifier.weight(1f)) { Text("${bar.n}", style = ui(38, FontWeight.SemiBold)); Text(days.name(bar.start, scale), style = ui(14.5, color = Theme.muted)) }
+        Ends(Modifier.padding(horizontal = 16.dp), low = true, end = {
             // The latest bar may have slid far away
             if (picked != null) Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable(role = Role.Button) { pick(null) }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Alignment.Center) { Text(tr("To today", "К сегодня"), style = ui(13.5, FontWeight.Medium)) }
             else Column(horizontalAlignment = Alignment.End) {
                 Text(tr("${days.week} in 7 days", "${days.week} за 7 дней"), style = quiet(13).figures); Text(tr("${days.total} in all", "${days.total} всего"), style = quiet(13).figures)
             }
-        }
+        }) { Column { Text("${bar.n}", style = ui(38, FontWeight.SemiBold)); Text(days.name(bar.start, scale), style = ui(14.5, color = Theme.muted)) } }
         Bounded { key(scale) { Bars(bars, bar.start, days, scale) { pick(if (it == bars.last().start) null else it) } } } // each scale begins at its latest
     }
 }

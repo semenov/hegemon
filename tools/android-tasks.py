@@ -15,6 +15,10 @@ def fill():
         json.dump(dict(id='T-' + key, key='hgm-' + key, auto=False, project='garden', order=5 + i, updated=now, model='haiku', status='new', title=title, text=text, created=now - 50 * M, by='chat', events=[dict(at=now - 50 * M, kind='added', text='chat')]), open(f'{S}/a/state/tasks/hgm-{key}.json', 'w'))
 def back(): shell('input keyevent BACK'); time.sleep(0.7)
 def down(): shell('input swipe 500 1500 500 700 400'); time.sleep(0.6)
+def clear(text):
+    """Seen above the box one writes in: what lies under it is on the screen for a script too, and the tap went into the box (hgm-j3byf6)."""
+    s = screen(); foot = min([b[1] for t, b in s if t in ('Attach', 'Прикрепить')] or [9999]) - 150
+    return any(t == text and b[3] < foot for t, b in s)
 def lies(key): return json.load(open(f'{S}/a/state/tasks/hgm-{key}.json'))
 def write(text):
     out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml', quiet=True)
@@ -54,7 +58,7 @@ def main():
     write('And after the first year'); tap('Send'); fits('asked back, and the agent answers under it', lambda: seen('it costs 14 dollars a year'), 40); shot('discussed')
     shell('input swipe 500 700 500 1900 200'); shell('input swipe 500 700 500 1900 200'); time.sleep(1)
     for _ in range(3):
-        if seen('Yes, buy and move'): break
+        if clear('Yes, buy and move'): break
         down()
     tap('Yes, buy and move'); fits('decided: the page is closed', lambda: seen('Waiting for you · 2')); time.sleep(1); down(); down()
     fits('both lie under Closed with how they ended', lambda: seen('You: Yes, buy and move', "You didn't allow it")); shot('closed'); back()
@@ -84,7 +88,7 @@ def main():
     tap('Water the garden without us'); shell('settings put system font_scale 2.0; wm density 540'); time.sleep(2.5); shot('large'); down(); shot('large-2'); shell('settings put system font_scale 1.0; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4); shot('turned')
     shell('settings put system user_rotation 0'); time.sleep(1.5)
     for _ in range(9):
-        if seen('The drip hose, 80 euros'): break
+        if clear('The drip hose, 80 euros'): break
         down()
     tap('The drip hose, 80 euros'); fits('answered: the task goes on', lambda: lies('b3wait')['status'] != 'needs_you')
 

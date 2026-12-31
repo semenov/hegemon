@@ -105,8 +105,7 @@ import kotlinx.coroutines.withContext
         if (markdown && part?.kind == "text") IconPress(if (source) Glyph.Doc else Glyph.Code, if (source) tr("As a document", "Как документ") else tr("Source text", "Исходный текст"), Theme.text, 18) { source = !source }
         IconPress(Glyph.Dots, tr("More", "Ещё"), Theme.text) { menu = true }
     }) {
-        Row(Modifier.wide().padding(start = 16.dp, end = 16.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Text(splitPath(r.path).first.ifEmpty { r.project }, Modifier.weight(1f), style = code(11.5, color = Theme.muted), maxLines = 1, overflow = TextOverflow.StartEllipsis)
+        PathLine(splitPath(r.path).first.ifEmpty { r.project }) {
             if (part != null) Text((sheet?.takeIf { part.kind == "text" && f.next == null && !reads }?.count?.let { n -> tr(if (n == 1) "1 line" else "$n lines", many(n, "строка", "строки", "строк")) + " · " } ?: "") + FileIcon.size(context, part.size), style = ui(12.5, color = Theme.muted).figures, maxLines = 1)
             (if (r.was) FileState.Deleted else state)?.let { StateWord(it) }
         }

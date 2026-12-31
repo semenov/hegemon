@@ -95,14 +95,13 @@ internal fun LazyListScope.said(text: String, key: String = text) = item(" $key"
 @Composable private fun GitHead(files: ProjectFiles, changes: () -> Unit) {
     val own = files.git.repos.firstOrNull { it.path.isEmpty() }; val n = files.git.changed
     if (own == null && n == 0) return
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { if (own != null) Branch(own, 14.5f) }
+    Ends(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp), {
         if (n > 0) Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = changes).heightIn(min = 48.dp), Alignment.Center) {
             Row(Modifier.clip(CircleShape).background(Theme.raised).heightIn(min = 34.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                 Text(tr("Changed", "Изменения"), style = ui(14, FontWeight.Medium)); Text("$n", style = ui(14, FontWeight.Bold, FileState.Changed.color).figures)
             }
         } else Text(tr("No changes", "Изменений нет"), style = ui(13.5, color = Theme.muted), maxLines = 1)
-    }
+    }) { if (own != null) Branch(own, 14.5f) }
 }
 
 @Composable fun Branch(r: RepoState, size: Float = 13f) = Row(Modifier.semantics(true) { contentDescription = tr("Branch ", "Ветка ") }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {

@@ -94,5 +94,6 @@ def main():
         except SystemExit as e: print(f'{part.__name__}: {e}', flush=True); bad.append(part.__name__); start(); home()
     if bad: sys.exit('failed: ' + ', '.join(bad))
 
-try: run(hold if 'hold' in sys.argv else main)
-finally: sites()
+if __name__ == "__main__":
+  try: run(hold if "hold" in sys.argv else main)
+  finally: sites()

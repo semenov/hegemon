@@ -45,9 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -98,18 +100,20 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     if (!general && store.list?.chats?.rows.orEmpty().none { it.id == chat.id }) return
     val asks = store.waiting.count { general || it.chat == chat.id }
     val tasks = if (general) store.list?.tasks?.rows.orEmpty().filter { it.done == null } else chat.model.todos.rows
-    @Composable fun Pill(glyph: Glyph, color: Color, words: String, n: Int?, open: () -> Unit) = Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(vertical = 5.dp), Alignment.Center) {
+    val large = LocalDensity.current.fontScale > 1.3f // three with their words don't fit then: the sign and the number stay
+    @Composable fun Pill(glyph: Glyph, color: Color, words: String, n: Int?, said: String? = null, open: () -> Unit) = Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(vertical = 5.dp).semantics(true) { if (said != null) contentDescription = said }, Alignment.Center) {
         Row(Modifier.clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape).heightIn(min = 36.dp).padding(start = 14.dp, end = 15.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-            Sign(glyph, 13.5, color); Text(words, style = ui(14, FontWeight.Medium).figures, maxLines = 1); if (n != null) Text("$n", style = ui(14, FontWeight.Bold, Theme.attention).figures)
+            Sign(glyph, 13.5, color); if (words.isNotEmpty()) Text(words, style = ui(14, FontWeight.Medium).figures, maxLines = 1); if (n != null) Text("$n", style = ui(14, FontWeight.Bold, Theme.attention).figures)
         }
     }
     Bounded { Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { Row(readable.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
         val project = chat.model.meta.project
-        if (!general && store.showsFiles && project.isNotEmpty()) { Pill(Glyph.Folder, Theme.violet, if (asks == 0) tr("Files", "Файлы") else "", null) { go(Route.Files(project)) }; Spacer(Modifier.weight(1f)) }
-        if (asks > 0) Pill(Glyph.Ask, Theme.attention, tr("Questions", "Вопросы"), asks) { go(if (general) Route.Inbox else Route.Questions(chat.id)) }
+        if (!general && store.showsFiles && project.isNotEmpty()) { Pill(Glyph.Folder, Theme.violet, if (asks == 0) tr("Files", "Файлы") else "", null, tr("Files", "Файлы")) { go(Route.Files(project)) }; Spacer(Modifier.weight(1f)) }
+        if (asks > 0) Pill(Glyph.Ask, Theme.attention, if (large) "" else tr("Questions", "Вопросы"), asks, tr("Questions", "Вопросы") + " $asks") { go(if (general) Route.Inbox else Route.Questions(chat.id)) }
         val n = tasks.size
+        val words = if (n == 0) tr("Tasks", "Задачи") else tr(if (n == 1) "1 task" else "$n tasks", many(n, "задача", "задачи", "задач"))
         Pill(Glyph.Checklist, if (tasks.any { it.status == Stage.NeedsYou }) Theme.attention else if (tasks.any { it.status == Stage.Running }) Theme.accent else Theme.violet,
-            if (n == 0) tr("Tasks", "Задачи") else tr(if (n == 1) "1 task" else "$n tasks", many(n, "задача", "задачи", "задач")), null) { go(if (general) Route.Tasks() else Route.ProjectTasks(chat.id)) }
+            if (large && asks > 0 && n > 0) "$n" else words, null, words) { go(if (general) Route.Tasks() else Route.ProjectTasks(chat.id)) }
     } } }
 }
 

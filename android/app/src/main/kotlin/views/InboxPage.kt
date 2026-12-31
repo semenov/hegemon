@@ -134,7 +134,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
     @Composable fun Part(name: String, text: String?) { if (!text.isNullOrEmpty()) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(name, Modifier.semantics { heading() }, style = ui(13.5, FontWeight.Medium, Theme.muted)); Selectable { Blocks(text) } } }
     val command = e.command?.ifEmpty { null }; val notice = e.kind == "notice"; val waits = e.closed == null && !notice
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(e.place, Modifier.weight(1f), style = ui(15, FontWeight.SemiBold, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis); NeedBadge(e) }
+        Ends(end = { NeedBadge(e) }) { Text(e.place, style = ui(15, FontWeight.SemiBold, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         AuthorLine(e.by, e.project, e.at.toLong())
     }
     if (notice) Asked(e.asks)

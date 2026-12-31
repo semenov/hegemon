@@ -1,9 +1,12 @@
 package ai.semenov.hegemon
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.Serializable
 
 /** A page of the app. Kept with the screen's state, so that Android, having ended the app, opens it where one was. */
@@ -89,6 +92,9 @@ class Pages private constructor(was: Kept) {
 
     companion object {
         private val home = listOf<Route>(Route.Home)
+        /** A page a debug build was told to open, `{"type":"ai.semenov.hegemon.Route.Settings"}` */
+        var asked by mutableStateOf<Route?>(null)
+        fun ask(page: String) { asked = try { wire.decodeFromString(Route.serializer(), page) } catch (e: IllegalArgumentException) { Log.add("no such page: $e"); null } }
         private val Route.spot: Any get() = when (this) { is Route.Chat -> "chat $id"; is Route.Task -> "task $id"; is Route.Session -> "session $room"; is Route.Tasks -> "tasks"; else -> this }
         internal fun onto(now: List<Route>, r: Route): List<Route> { val at = now.indexOfFirst { it.spot == r.spot }; return if (at < 0) now + r else now.take(at) + r }
         private val saver = Saver<Pages, String>({ p -> wire.encodeToString(Kept.serializer(), Kept(p.open.toMap(), p.halves.filterValues { it }.keys.toSet())) },

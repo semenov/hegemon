@@ -47,7 +47,8 @@ CHAT = dict(a='a2000000-1111-4222-8333-444444444444', b='b2000000-1111-4222-8333
 # The app
 DEBUG = ('--ez checkList true', '--ez byRelay true', f'--es relay ws://127.0.0.1:{PORT}') # with every new start: the last is where digits are looked up
 def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
-def start(*extra): shell(f'am start -W -n {APP}/{NAMES}.MainActivity ' + ' '.join(extra))
+# On a phone over its lock, as an alarm clock is: nobody is there to unlock it, and the lock stays. No card about consent either, as on the emulator
+def start(*extra): shell('input keyevent WAKEUP; ' * bool(PHONE) + f'am start -W -n {APP}/{NAMES}.MainActivity ' + ' '.join(extra) + ' --ez overLock true --ez asksConsent false' * bool(PHONE))
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -p {APP} -d '{l}'")
 def screen():
     out = shell('timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)

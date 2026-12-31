@@ -1,5 +1,10 @@
 package ai.semenov.hegemon
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -180,7 +185,23 @@ fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em
 @Composable fun Plate(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).then(modifier), content = content)
 /** Small print. */
 @Composable fun Fine(text: String, color: Color = Theme.muted, modifier: Modifier = Modifier) = Text(text, modifier, style = quiet(13).copy(color = color))
-/** Two words at the ends of a line; where they don't fit, the first goes on below. */
-@Composable fun Ends(modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit, start: @Composable RowScope.() -> Unit) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(7.dp), content = start); Row(Modifier.alignByBaseline(), Arrangement.spacedBy(7.dp), content = end)
+/** A file's folder and what's told of the file: in one line, with large letters one under the other. */
+@Composable fun PathLine(path: String, told: @Composable RowScope.() -> Unit) {
+    @Composable fun Path(m: Modifier) = Text(path, m, style = code(11.5, color = Theme.muted), maxLines = 1, overflow = TextOverflow.StartEllipsis)
+    val m = Modifier.wide().padding(start = 16.dp, end = 16.dp, bottom = 9.dp)
+    if (LocalDensity.current.fontScale > 1.3f) Column(m, Arrangement.spacedBy(4.dp)) { Path(Modifier); Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = told) }
+    else Row(m, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Path(Modifier.weight(1f)); told() }
+}
+/** Two things at the ends of a line; where they don't fit, the first goes on below. With large letters on a narrow screen its longest word may have no room
+ *  beside the other, and was broken by letters: then the second stands under it. `keeps`: the first stays in one line, and it's the second that goes on below. */
+@Composable fun Ends(modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit, keeps: Boolean = false, low: Boolean = false, start: @Composable RowScope.() -> Unit) = Layout({
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically, content = start); Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically, content = end)
+}, modifier.fillMaxWidth()) { (first, second), c ->
+    val w = c.maxWidth; val gap = 8.dp.roundToPx(); val any = Int.MAX_VALUE; val own = first.maxIntrinsicWidth(any)
+    val beside = if (keeps) own + gap + second.minIntrinsicWidth(any) <= w else first.minIntrinsicWidth(any) + gap + second.maxIntrinsicWidth(any) <= w
+    val b = second.measure(Constraints(maxWidth = if (beside && keeps) w - gap - own else w)); val a = first.measure(Constraints(maxWidth = if (beside) w - gap - b.width else w))
+    if (!beside) return@Layout layout(w, a.height + b.height) { a.placeRelative(0, 0); b.placeRelative(0, a.height) }
+    val la = a[FirstBaseline]; val lb = b[FirstBaseline]; val even = !low && la != AlignmentLine.Unspecified && lb != AlignmentLine.Unspecified
+    val ya = if (even) maxOf(0, lb - la) else 0; val yb = if (even) maxOf(0, la - lb) else 0; val h = maxOf(ya + a.height, yb + b.height)
+    layout(w, h) { a.placeRelative(0, if (even) ya else h - a.height); b.placeRelative(w - b.width, if (even) yb else h - b.height) }
 }

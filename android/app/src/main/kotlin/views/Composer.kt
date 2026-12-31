@@ -65,6 +65,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -123,7 +124,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                     }, enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 10), cursorBrush = SolidColor(Theme.accent),
                     decorator = { inner -> Box(Modifier.padding(start = if (wide) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
-                        if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, if (fit.second.isEmpty()) Modifier.semantics { contentDescription = words[0] } else Modifier, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     } })
                 Box(Modifier.layoutId("plus").alpha(if (sending) 0.4f else 1f)) { val name = tr("Attach", "Прикрепить"); Box(Modifier.size(48.dp).clip(CircleShape).background(Theme.raised).clickable(!sending, role = Role.Button) { attaching = true }.semantics { contentDescription = name }, Alignment.Center) { Sign(Glyph.Plus, 18, Theme.muted) } }
@@ -166,7 +167,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
 }
 
 /** The field is never narrower: what's left of it opens the keyboard. */
-private val least = 72.dp
+private val least = 48.dp
 
 /** What of the model's name and of the field's words fits into the one row. The words give way first, then the name ("DeepSeek Flash" → "Flash"); the button always stays.
  *  Last: whether what's written fits there too. */
@@ -176,15 +177,20 @@ private val least = 72.dp
         val room = width - (buttons * 52 + 32).dp.toPx() // the buttons, the gaps, and what's around the name
         val one = '\n' !in typed
         if (model == null) return@with Triple("", words[0], one && m.measure(typed, ui(17), maxLines = 1).size.width + 12.dp.toPx() <= room)
+        val face = face.copy(fontSize = faceSize(d.fontScale))
         if (one) for (name in listOf(full, short)) for (w in if (typed.isEmpty()) words else listOf(typed))
             if (maxOf(least.toPx(), m.measure(w, ui(17), maxLines = 1).size.width + 12.dp.toPx()) + m.measure(name, face, maxLines = 1).size.width + 14.dp.toPx() <= room) return@with Triple(name, if (typed.isEmpty()) w else words[0], true)
-        Triple(short, words.last(), typed.isEmpty())
+        // The largest letters on a narrow phone: the name matters more than a stump of the field's words
+        Triple(short, "", typed.isEmpty())
     } }
 }
 private val face = ui(15, FontWeight.Medium)
+/** The name grows with the system's letters only so far: it has one line, and was cut to "H…u". */
+private fun faceSize(scale: Float) = (15 * minOf(1f, 1.3f / scale)).sp
 
 /** At rest a quiet name with a small arrow; written in, "Opus 5.6 · High" on a plate. */
 @Composable private fun Face(m: ModelFace, name: String, writing: Boolean, open: () -> Float, modifier: Modifier, on: Boolean) {
+    val face = if (writing) face else face.copy(fontSize = faceSize(LocalDensity.current.fontScale))
     val said = m.name + (m.level?.let { " · $it" } ?: "")
     Box(modifier.alpha(if (m.coming || !on) 0.45f else 1f).clip(CircleShape).clickable(on, role = Role.Button, onClick = m.press).heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = said }, Alignment.Center) {
         Row(Modifier.clip(CircleShape).background(Theme.raised.copy(alpha = open())).heightIn(min = 36.dp).padding(horizontal = if (writing) 14.dp else 10.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {

@@ -1,5 +1,8 @@
 package ai.semenov.hegemon
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,7 +80,7 @@ import kotlinx.coroutines.launch
     Row(modifier.fillMaxWidth().clip(CircleShape).background(fill).padding(3.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) { for (x in all) {
         val on = x == picked
         Box(Modifier.weight(1f).clip(CircleShape).background(if (on) Color.White.copy(alpha = 0.12f) else Color.Transparent).selectable(on, role = Role.Tab) { pick(x) }.heightIn(min = 42.dp).padding(horizontal = 6.dp), Alignment.Center) {
-            Text(name(x), style = ui(14, FontWeight.Medium, if (on) Theme.text else Theme.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(name(x), style = ui(14, FontWeight.Medium, if (on) Theme.text else Theme.muted), maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(10.sp, 14.sp, 0.5.sp))
         }
     } }
 }
@@ -180,9 +183,7 @@ private val Agent.planName get() = plan?.replaceFirstChar { it.uppercase() }
         else if (all.any { it.state == "over" }) tr("Has reset, not measured since", "Сбросился, нового замера нет") else tr("Not being used", "Не тратится")
     val one = a.pools.singleOrNull()?.decides()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(Theme.accent).semantics { contentDescription = tr("Connected", "Подключён") })
-        Text(rich { append(a.engine.program); a.planName?.let { withStyle(ui(14, color = Theme.muted).toSpanStyle()) { append("  $it") } } }, Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
-        one?.let { Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { Share(it) } }
+        Ends(Modifier.weight(1f), { one?.let { Share(it) } }) { Box(Modifier.size(7.dp).clip(CircleShape).background(Theme.accent).semantics { contentDescription = tr("Connected", "Подключён") }); Text(rich { append(a.engine.program); a.planName?.let { withStyle(ui(14, color = Theme.muted).toSpanStyle()) { append("  $it") } } }, style = ui(15.5, FontWeight.SemiBold)) }
         Sign(Glyph.Right, 11, Theme.faint)
     }
     a.endsSoon(now)?.let { val day = Language.date("dMMMM", Date(it)); Fine(tr("Sign in again soon: this one ends by $day", "Скоро нужен новый вход: этот закончится не позже $day"), Theme.attention) }

@@ -54,15 +54,16 @@ def home():
         back()
     for _ in range(3): shell('input swipe 500 700 500 1900 150')
     time.sleep(0.8)
-def place(part, foot=2290): return next((b for t, b in screen() if part in t and b[3] < foot), None)
+FOOT = 2050 if os.environ.get('ANDROID_PHONE') else 2290 # above the buttons at the bottom: a phone with larger letters has them higher
+def place(part, foot=FOOT): return next((b for t, b in screen() if part in t and b[3] < foot), None)
 def to(part, down=1000):
     for _ in range(9):
         if b := place(part): time.sleep(0.4); b = place(part) or b; return shell(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}')
         shell(f'input swipe 500 1800 500 {1800 - down} 300' if down > 0 else f'input swipe 500 900 500 {900 - down} 300'); time.sleep(0.6)
     sys.exit('nowhere: ' + part)
 def types(s): time.sleep(0.6); shell('input text ' + s.replace(' ', '%s')); time.sleep(0.5)
-def hold_on(part, x=60, y=30):
-    b = place(part) or sys.exit('nowhere: ' + part); shell(f'input swipe {b[0] + x} {b[1] + y} {b[0] + x} {b[1] + y} 900'); time.sleep(1)
+def hold_on(part, x=60, y=30, foot=FOOT):
+    b = fits(f'«{part}» is there', lambda: place(part, foot)); time.sleep(0.6); b = place(part, foot) or b; shell(f'input swipe {b[0] + x} {b[1] + y} {b[0] + x} {b[1] + y} 900'); time.sleep(1)
 def menu(word):
     """In the menu over what's selected: a window of its own, which the plain look at the screen doesn't have."""
     def there(): return re.search(rf'text="{word}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', shell('timeout 20 uiautomator dump --windows /sdcard/w.xml >/dev/null 2>&1; cat /sdcard/w.xml; rm -f /sdcard/w.xml', quiet=True))
@@ -77,7 +78,7 @@ def limit():
     to('orchard'); fits('when it goes on by itself', lambda: seen('Goes on by itself at', "Don't go on", 'Go on from here with', 'OpenCode')); time.sleep(1); shot('limit')
     tap("Don't go on"); fits("told not to", lambda: not seen("Don't go on") and not any(i.get('goes_on') for i in items(A, ORCHARD))); shot('limit-off'); home()
 def quote():
-    to('orchard'); fits('the chat', lambda: seen('The plums died')); hold_on('The plums died'); tap('Select text'); time.sleep(1); hold_on('The plums died', 200); shot('selected'); menu('Reply')
+    to('orchard'); fits('the chat', lambda: seen('The plums died')); hold_on('The plums died'); tap('Select text'); time.sleep(1); hold_on('The plums died', 200, foot=9999); shot('selected'); menu('Reply')
     fits('the quote is in the field', lambda: seen('Remove the quote')); time.sleep(0.8); shot('quote'); tap('Remove the quote'); fits('and out of it', lambda: not seen('Remove the quote')); home()
 def lines():
     to('orchard'); tap('Files'); tap('Trees.swift'); fits('the file', lambda: seen('let tree3')); time.sleep(1); hold_on('let tree3 ', 130); shot('lines-selected'); menu('Write about it')
@@ -89,7 +90,7 @@ def queue():
     fits('back in the field', lambda: not seen('Queued,') and [t for t, _ in screen()].count('Paint it blue') == 1); time.sleep(0.6); shot('taken'); home()
 def search():
     to('harbor'); tap('Search'); fits('the page', lambda: seen('Words from any message')); time.sleep(0.8); shot('search-empty'); types('yaml'); fits('nothing by it, or its message', lambda: seen('yaml')); time.sleep(1)
-    shell("input keycombination KEYCODE_CTRL_LEFT KEYCODE_A; input keyevent DEL"); types('lighthouse'); fits('found in the old part', lambda: seen('lighthouse', 'color')); shot('search'); to('color'); fits('the place it stands at', lambda: seen('Записал', 'lighthouse')); time.sleep(1.2); shot('found'); home()
+    shell('input keyevent DEL DEL DEL DEL'); types('lighthouse'); fits('found in the old part', lambda: seen('lighthouse', 'color')); shot('search'); to('color'); fits('the place it stands at', lambda: seen('Записал', 'lighthouse')); time.sleep(1.2); shot('found'); home()
 def another():
     to('orchard'); to('1 task'); to('Plant new plums'); fits('its limit and who could', lambda: seen('of the Claude limit is left', 'Go on from here with', 'Who does it', 'As in the chat')); time.sleep(0.8); shot('task-limit')
     tap('Who does it'); fits('the models, and as the chat', lambda: seen('As the chat')); time.sleep(0.8); shot('doer'); back(); to('OpenCode')

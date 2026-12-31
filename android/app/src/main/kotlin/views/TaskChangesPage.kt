@@ -130,8 +130,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
     LaunchedEffect(o) { o.load() }
     val later = tr("Later, after other work on this file", "Позже, после чужих изменений в этом файле")
     val sheet by produceState<CodeSheet?>(null, o.text, later) { if (o.text.isNotEmpty()) { val raw = o.text; value = withContext(Dispatchers.Default) { Diff.sheet(raw, Syntax.forPath(f.path), later) } } }
-    Row(Modifier.wide().padding(start = 16.dp, end = 16.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Text(listOfNotNull(o.part.repo, splitPath(f.path).first.ifEmpty { null }).joinToString("/").ifEmpty { f.path }, Modifier.weight(1f), style = code(11.5, color = Theme.muted), maxLines = 1, overflow = TextOverflow.StartEllipsis)
+    PathLine(listOfNotNull(o.part.repo, splitPath(f.path).first.ifEmpty { null }).joinToString("/").ifEmpty { f.path }) {
         Text(place, style = ui(12.5, color = Theme.faint).figures, maxLines = 1); LineCounts(f.add, f.del); StateWord(f.state)
     }
     Between(0)

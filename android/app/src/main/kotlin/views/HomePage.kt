@@ -213,7 +213,7 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, now: Long,
         // What the other half has: pink, it waits for an answer; mint, something new to read
         val calls = if (on) null else if (rows.any { it.waiting } || !half && list?.tasks?.rows.orEmpty().any { it.stage == "needs_you" }) Theme.attention else if (rows.any { it.unread && !it.busy }) Theme.accent else null
         val said = if (calls == Theme.attention) tr("Waiting for you", "Ждёт вас") else if (calls != null) tr("Something new", "Есть новое") else ""
-        Box(Modifier.clip(CircleShape).background(if (on) Theme.raised else Color.Transparent).selectable(on, role = Role.Tab) { turn(half) }.semantics { stateDescription = said }.heightIn(min = 38.dp).padding(horizontal = 15.dp), Alignment.Center) {
+        Box(Modifier.clip(CircleShape).background(if (on) Theme.raised else Color.Transparent).selectable(on, role = Role.Tab) { turn(half) }.semantics { stateDescription = said }.heightIn(min = 38.dp).padding(horizontal = if (LocalDensity.current.fontScale > 1.15f) 10.dp else 15.dp), Alignment.Center) {
             Text(if (half) tr("Topics", "Темы") else tr("Projects", "Проекты"), style = ui(15.5, FontWeight.SemiBold, if (on) Theme.text else Theme.muted), maxLines = 1)
             if (calls != null) Box(Modifier.align(Alignment.TopEnd).offset(9.dp, 8.dp).size(7.dp).clip(CircleShape).background(calls))
         }

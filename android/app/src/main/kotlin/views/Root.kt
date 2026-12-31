@@ -36,6 +36,7 @@ import javax.crypto.Mac
     val top = store?.let { pages.of(it.computer.id).last() }
     LaunchedEffect(store, top) { if (top != null) store.page = top.place }
     LaunchedEffect(store, computers.arrived) { if (store != null) computers.arrived?.let { to -> to.route?.let { pages.lead(store.computer.id, it) }; computers.arrived = null } }
+    LaunchedEffect(store, Pages.asked) { if (store != null) Pages.asked?.let { pages.lead(store.computer.id, it); Pages.asked = null } }
 
     if (store == null) PairPage(tying) else key(store.computer.id) {
         val id = store.computer.id

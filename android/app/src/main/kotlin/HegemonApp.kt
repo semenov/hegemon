@@ -99,7 +99,7 @@ class HegemonApp : Application() {
     fun weak(memory: Int, step: Int) { phone.givenMemory = memory; phone.givenStep = step }
 
     /** On the emulator the card would be in the way of every check; one started with `--ez asksConsent true` is as a phone (tools/android-consent.py). */
-    fun asksConsent() { world.consent.asks = true }
+    fun asksConsent(on: Boolean) { world.consent.asks = on }
     val consent get() = world.consent
     /** A debug build may put a newer debug one in its place, too (tools/android-update.py). */
     fun updates() { Update.byItself = true }
@@ -138,9 +138,12 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra("speechMemory")) (application as HegemonApp).weak(intent.getIntExtra("speechMemory", 0), intent.getIntExtra("speechStep", 0))
             if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)
             if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
-            if (intent.getBooleanExtra("asksConsent", false)) (application as HegemonApp).asksConsent()
+            if (intent.hasExtra("asksConsent")) (application as HegemonApp).asksConsent(intent.getBooleanExtra("asksConsent", true))
             if (intent.getBooleanExtra("updates", false)) (application as HegemonApp).updates()
             if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
+            intent.getStringExtra("page")?.let(Pages::ask) // tools/android-sizes.py
+            // A phone with a PIN that nobody is there to unlock: like an alarm clock's, this page is seen over the lock, which stays (docs/android.md, On a real phone)
+            if (intent.getBooleanExtra("overLock", false)) { setShowWhenLocked(true); setTurnScreenOn(true); window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
         Notes.tapped(intent)?.let { (computer, place) -> computers.arrive(computer, place) }
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(PairLink::of)?.let(computers.tying::opened)
