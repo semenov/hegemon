@@ -22,7 +22,7 @@ var ownFields = map[reflect.Type]string{
 	reflect.TypeOf(ChatMeta{}): `idea effort_said started titled turn_costs resumed_costs session next_compact after_compact handoff left joined
 		prompt_rev moved_from was moving_to told heard thread_rev thread_told thread_heard tasks_told rules_told rules_in news telling telling_id unsorted later later_n by_itself
 		question_n dropped permits authors cut becomes twin copy pages deleted`,
-	reflect.TypeOf(Auto{}): "paused fails two now",
+	reflect.TypeOf(Auto{}): "paused fails two now why_at",
 }
 
 // jsonFields: a struct's names on the wire, those of what's embedded in it too.
