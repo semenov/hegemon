@@ -4,10 +4,8 @@ Open your chats and tasks on any computer or phone without installing anything, 
 
 ## Connect a browser
 
-Lunokod has to be on the computer already: [install it](install.md) with one command. The digits it shows at the end work here too.
-
 1. Open [web.lunokod.app](https://web.lunokod.app).
-2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal. No Lunokod there yet? Run this instead: it installs Lunokod and shows the digits too.
+2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal. No Lunokod there yet? Run this instead: it [installs Lunokod](install.md) and shows the digits too.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh
@@ -47,7 +45,6 @@ The number in the tab's title is how many things wait for you.
 
 ## What stays in the app
 
-- starting a new project: make a folder in `~/Dev`, and it appears in the list;
 - adding, renaming and removing other devices;
 - removing speech models from the computer;
 - secrets, and files that may hold keys or passwords;
