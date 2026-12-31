@@ -226,7 +226,7 @@ func (c *Chat) todoList() []Todo {
 				out[i].Until = j.Until
 				out[i].Limit = isLimit(j.Err) || j.Spare
 				if j.Spare {
-					out[i].Spare, out[i].Cap = max(1, spareLeft(out[i].Model)), cappedAt(out[i].Model)
+					out[i].Spare, out[i].Cap = spareLeft(out[i].Model), cappedAt(out[i].Model) // 0: used up since
 				}
 			}
 			out[i].Merge = j.Merge

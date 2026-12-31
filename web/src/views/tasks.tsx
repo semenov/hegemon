@@ -9,7 +9,7 @@ import {
 import { running } from "../model/times.ts"
 import { hrefOf } from "../app.ts"
 import { Icon, type Sign } from "./icons.tsx"
-import { Empty, TaskNumber } from "./parts.tsx"
+import { connectionWords, Empty, TaskNumber } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { useApp, useChat, useNow, useWatched } from "./use.ts"
 
@@ -83,15 +83,20 @@ function Sections({ of, chat, on }: { of: Section[]; chat?: string; on?: string 
     {s.tasks.map(t => <TaskCard key={(t.chat ?? "") + "/" + t.id} t={t} project={chat || s.of !== undefined ? undefined : t.project || tr("General chat", "Общий чат")} href={hrefOf({ at: "task", chat: chat ?? t.chat ?? "", task: t.id })} on={on === t.id} />)}
   </section>)}</div>
 }
+/** Tasks that aren't here yet: on their way, or no connection; never "No tasks". */
+function Coming() {
+  const s = useWatched(useApp()).link.state
+  return s === "offline" ? <Empty title={connectionWords(s)} words={tr("The computer can't be reached", "Компьютер не отвечает")} /> : <div className="wait"><span className="spinner big" /></div>
+}
 export function AllTasks() {
   const app = useWatched(useApp()), all = app.list?.tasks.rows, now = useNow(60_000)
-  if (!all) return null
+  if (!all) return <Coming />
   const s = everywhere(all, now)
   return s.length ? <Sections of={s} /> : <Empty title={tr("No tasks", "Задач нет")} words={tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей.")} />
 }
 export function ProjectTasks({ on }: { on?: string }) {
   const chat = useWatched(useChat()!.model), open = useChat()!, s = ofProject(chat.todos.rows, chat.done.rows), auto = chat.meta.auto
-  if (!chat.loaded) return null
+  if (!chat.loaded) return <Coming />
   return <>
     {chat.meta.project && <label className="switch"><span><b>{tr("Auto-start", "Автозапуск")}</b></span><input type="checkbox" role="switch" checked={!!auto?.on} onChange={e => open.act("auto", { on: e.target.checked })} /></label>}
     {s.length ? <Sections of={s} chat={chat.id} on={on} /> : <Empty title={tr("No tasks", "Задач нет")} words={tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей.")} />}

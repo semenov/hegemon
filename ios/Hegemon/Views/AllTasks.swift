@@ -67,12 +67,12 @@ struct AllTasksView: View {
         .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList).pushed(aside) }
         .overlay {
             if store.allTasks.isEmpty, store.schedules.isEmpty, store.askedTasks.isEmpty {
-                VStack(spacing: 10) {
+                if !store.listLoaded { ChatComes(store: store).padding(.horizontal, 16) } else { VStack(spacing: 10) {
                     Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
                     Text(tr("Ask for something here or in a project's chat, and it becomes a task.", "Попросите о чём-нибудь здесь или в чате проекта, и это станет задачей."))
                         .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
-                .padding(32)
+                .padding(32) }
             }
         }
     }

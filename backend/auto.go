@@ -767,9 +767,7 @@ func (c *Chat) startable(aside bool) string {
 				}
 			} else if low := lowOf(model); low != nil && (!low.Stale || a.Until <= time.Now().UnixMilli()) {
 				if until := low.again().UnixMilli(); until != a.Until || low.Left != a.Spare || low.Cap != a.Cap || a.Pace != nil {
-					if !low.Stale {
-						c.tellSpare(model, low)
-					}
+					c.tellLow(model, low)
 					c.setAuto(func(a *Auto) { a.Until, a.Spare, a.Cap, a.Pace = until, low.Left, low.Cap, nil })
 				}
 			} else if p := c.pacedTask(t); p != nil {

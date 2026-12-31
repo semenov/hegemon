@@ -147,7 +147,8 @@ struct TaskList: View {
             }
             return tr("Waiting until \(at), then they go on.", "Ждут до \(at), потом пойдут дальше.")
         }
-        if auto?.on == true, let t = chat.todos.first(where: { $0.pausedTill != nil }), let left = t.spare, let till = t.pausedTill { // it keeps its place, so no other is next
+        if auto?.on == true, let t = chat.todos.first(where: { $0.isLater && $0.laterTill != nil }), let till = t.laterTill { // it keeps its place, so no other is next
+            guard let left = t.spare else { return tr("The agent's limit is used up. They go on by themselves at \(till).", "Лимит агента исчерпан. Пойдут дальше сами: \(till).") }
             if let cap = t.cap { return atCeiling(cap, t.agent, till) }
             return tr("\(left)% of the \(t.agent) limit is left, kept for your chats. Its tasks go on by themselves at \(till).",
                       "Осталось \(left)% лимита \(t.agent), они для ваших чатов. Его задачи пойдут дальше сами: \(till).")
@@ -282,7 +283,7 @@ struct TaskList: View {
         .pageGround()
         .overlay {
             if chat.todos.isEmpty && chat.doneTodos.isEmpty {
-                if chat.loaded { empty } else { ProgressView().tint(Theme.muted) }
+                if chat.loaded { empty } else if let store = chat.store { ChatComes(store: store).padding(.horizontal, 16) } else { ProgressView().tint(Theme.muted) }
             }
         }
     }

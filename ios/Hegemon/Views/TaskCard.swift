@@ -425,8 +425,10 @@ extension Todo {
     var edge: Color { status == .done || status == .cancelled ? standing.color.opacity(0.4) : standing.color }
 
     /// Being done, and paused by the app with a little of its agent's limit left: till when, "15:05" or "28 Dec, 15:05".
-    var pausedTill: String? {
-        guard running == true, spare != nil, let until else { return nil }
+    var pausedTill: String? { spare == nil ? nil : laterTill }
+    /// Being done, and waiting for its agent's limit, wholly used up or not: till when.
+    var laterTill: String? {
+        guard running == true, limit == true, let until else { return nil }
         let d = Date(timeIntervalSince1970: until / 1000)
         return (Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", ") + TimeStamp.clock(d)
     }

@@ -44,8 +44,9 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
                 else if (jobs != null) tr("The agent's limit is used up. They go on by themselves at $till.", "Лимит агента исчерпан. Пойдут дальше сами: $till.")
                 else tr("Waiting until $till, then they go on.", "Ждут до $till, потом пойдут дальше.")
         }
-        if (on) todos.firstOrNull { it.pausedTill != null }?.let { t -> val a = t.doer.title; val till = t.pausedTill // it keeps its place, so no other is next
-            return if (t.cap != null) atCeiling(t.cap, a, till!!) else tr("${t.spare}% of the $a limit is left, kept for your chats. Its tasks go on by themselves at $till.", "Осталось ${t.spare}% лимита $a, они для ваших чатов. Его задачи пойдут дальше сами: $till.") }
+        if (on) todos.firstOrNull { it.isLater && it.laterTill != null }?.let { t -> val a = t.doer.title; val till = t.laterTill!! // it keeps its place, so no other is next
+            return if (t.spare == null) tr("The agent's limit is used up. They go on by themselves at $till.", "Лимит агента исчерпан. Пойдут дальше сами: $till.")
+                else if (t.cap != null) atCeiling(t.cap, a, till) else tr("${t.spare}% of the $a limit is left, kept for your chats. Its tasks go on by themselves at $till.", "Осталось ${t.spare}% лимита $a, они для ваших чатов. Его задачи пойдут дальше сами: $till.") }
         if (behind != null) return tr("The next one waits for what runs in the chat: $behind", "Следующая ждёт того, что работает в чате: ${ServerText.show(behind)}")
         if (held(now)) return holding
         if (on) return if (together > 1) tr("They start by themselves.", "Запускаются сами.")

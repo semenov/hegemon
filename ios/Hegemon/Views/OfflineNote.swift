@@ -47,7 +47,7 @@ struct OfflineNote: View {
     }
 }
 
-/// In a chat that isn't here yet: it's coming, or why it can't.
+/// In a chat, or a list of tasks, that isn't here yet: it's coming, or why it can't.
 struct ChatComes: View {
     let store: AppStore
     @State private var again = false

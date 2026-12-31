@@ -93,8 +93,10 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
     val skippedWords get() = skipped?.let { if (failed || it == "It needs you") ServerText.show(it) else it }
     val questionWords get() = question?.let { if (it == skipped) skippedWords ?: it else it }
 
-    val pausedTill: String? get() {
-        if (!running || spare == null || until == null) return null
+    val pausedTill: String? get() = if (spare == null) null else laterTill
+    /** Being done, and waiting for its agent's limit, wholly used up or not: till when. */
+    val laterTill: String? get() {
+        if (!running || !limit || until == null) return null
         val at = until.toLong()
         return (if (Times.isToday(at)) "" else Language.date("dMMM", Date(at)) + ", ") + Times.clock(at)
     }

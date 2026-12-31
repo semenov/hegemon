@@ -37,7 +37,7 @@ const (
 // lowLimit is a limit almost used up, or wholly.
 type lowLimit struct {
 	Until   time.Time // its reset
-	Left    int       // percent, 1 at least
+	Left    int       // percent; 0 only once nothing is left
 	Minutes int       // the window's length
 	Last    bool      // subagents aren't waited for any more
 	Stale   bool      // it has reset by the clock, and the agent hasn't said so yet
@@ -126,6 +126,9 @@ func lowOf(model string) (low *lowLimit) {
 				l.Cap = int(math.Round(100 * p.Cap))
 				from, last = 0, min(last, p.Cap+.01)
 			}
+		}
+		if w.Used >= 1 { // used up, though the agent hasn't refused anything yet: no ceiling's doing
+			l.Left, l.Cap = 0, 0
 		}
 		if w.Resets == 0 || w.Used < from || now.After(l.Until.Add(spareTrust)) {
 			continue
@@ -321,9 +324,7 @@ func (c *Chat) spareJob(task string, low *lowLimit) {
 	if i < 0 {
 		return
 	}
-	if !low.Stale {
-		c.tellSpare(c.modelFor(c.todos[i]), low)
-	}
+	c.tellLow(c.modelFor(c.todos[i]), low)
 	c.setJob(task, func(j *Job) {
 		j.Until = low.again().UnixMilli()
 		if !isLimit(j.Err) { // else it's used up, and shown so
@@ -370,7 +371,11 @@ func (c *Chat) pausedWords(t Todo) string {
 		if n := cappedAt(c.modelFor(t)); n > 0 {
 			return fmt.Sprintf(" (paused: tasks have used the %d%% of its agent's limit that the user lets them; goes on by itself at %s, or when they raise that)", n, time.UnixMilli(j.Until).Format("Jan 2, 15:04"))
 		}
-		return fmt.Sprintf(" (paused: %d%% of its agent's limit is left; goes on by itself at %s)", max(1, spareLeft(c.modelFor(t))), time.UnixMilli(j.Until).Format("Jan 2, 15:04"))
+		left := "its agent's limit is used up"
+		if n := spareLeft(c.modelFor(t)); n > 0 {
+			left = fmt.Sprintf("%d%% of its agent's limit is left", n)
+		}
+		return fmt.Sprintf(" (paused: %s; goes on by itself at %s)", left, time.UnixMilli(j.Until).Format("Jan 2, 15:04"))
 	}
 	return ""
 }
@@ -398,6 +403,17 @@ var (
 )
 
 func sparePath() string { return filepath.Join(stateDir, "spare-told.json") }
+
+// tellLow tells the user that tasks wait: for a limit that's used up as for any such, else for the little that's kept. Caller holds c.mu.
+func (c *Chat) tellLow(model string, low *lowLimit) {
+	switch {
+	case low.Stale:
+	case low.Left == 0:
+		c.tellWait(engineOf(model), low.again())
+	default:
+		c.tellSpare(model, low)
+	}
+}
 
 // tellSpare: one notification for each time a limit runs low, however many tasks and projects wait for it. Caller holds c.mu.
 func (c *Chat) tellSpare(model string, low *lowLimit) {

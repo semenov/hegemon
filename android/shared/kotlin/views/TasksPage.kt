@@ -101,6 +101,9 @@ fun LazyListScope.older(pager: Pager<*>) { val next = pager.next ?: return; item
     }
 } }
 @Composable fun Waiting() = CircularProgressIndicator(Modifier.size(22.dp), color = Theme.muted, strokeWidth = 2.dp)
+/** What isn't here yet: it's on its way, or why it can't come. */
+fun LazyListScope.coming(store: Store) { val off = (store.connection as? Connection.Offline)?.trouble
+    if (off == null) nothing(null, null, true) else item(" offline") { Box(Modifier.padding(vertical = 40.dp)) { Note(off.title(store.computer.name), off.advice) } } }
 fun LazyListScope.nothing(title: String?, text: String?, waiting: Boolean = false) = item(" nothing") { Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 60.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
     if (waiting) Waiting()
     if (title != null) Text(title, style = ui(18, FontWeight.SemiBold), textAlign = TextAlign.Center)
@@ -140,7 +143,7 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
     var held by remember { mutableStateOf<Todo?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }
     ListPage(tr("Tasks", "Задачи"), back, if (q.isEmpty()) state else seen, { IconPress(Glyph.Plus, tr("New task", "Новая задача"), Theme.text) { adding = true } }, { if (all.isNotEmpty()) SearchField(query, tr("Search all tasks", "Искать по всем задачам")) }) {
         if (q.isEmpty()) {
-            if (all.isEmpty()) nothing(if (list != null) tr("No tasks", "Задач нет") else null, if (list != null) tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей.") else null, list == null)
+            if (list == null) coming(store) else if (all.isEmpty()) nothing(tr("No tasks", "Задач нет"), tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
             tasks(lines, store, go) { held = it }
         } else {
             tasks(hits, store, go) { held = it }
@@ -175,7 +178,7 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
     val lines = remember(todos, m.done, Language.tongue) { TaskLine.project(todos.map { it.copy(chat = id) }, m.done.rows.map { it.copy(chat = id) }) }
     var held by remember { mutableStateOf<Todo?>(null) }; val now by minute()
     ListPage(if (store.several && name.isNotEmpty()) tr("$name: tasks", "$name: задачи") else tr("Tasks", "Задачи"), back, right = { IconPress(Glyph.Plus, tr("New task", "Новая задача"), Theme.text) { go(Route.Chat(id, write = true)) } }) {
-        if (!m.loaded) return@ListPage nothing(null, chat.refused, chat.refused == null)
+        if (!m.loaded) return@ListPage if (chat.refused != null) nothing(null, chat.refused) else coming(store)
         item(" auto") { Column(Modifier.padding(horizontal = 4.dp)) {
             SwitchRow(tr("Auto-start", "Автозапуск"), auto?.on == true, (auto ?: Queue()).note(todos, now)) { store.setAuto(id, it) }
             if (auto?.atOnce != null) AtOnce(chat, store)

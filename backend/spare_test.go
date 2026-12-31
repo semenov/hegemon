@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -90,6 +91,49 @@ func TestLowLimit(t *testing.T) {
 	t.Cleanup(func() { agMu.Lock(); agLimitsNow = was; agMu.Unlock() })
 	if lowOf("ag:claude-opus") == nil || lowOf("ag:gemini-helium-low") != nil {
 		t.Error("Antigravity counts them apart")
+	}
+}
+
+// Little was left when the task was paused, and then the chats used up the rest: nothing says "1% is left".
+func TestPausedThenUsedUp(t *testing.T) {
+	for _, refused := range []bool{false, true} { // whether the agent has said so itself
+		r := newAutoRig(t)
+		r.add("a", "b")
+		r.c.autoStep()
+		r.want("a|a,b|true")
+		resets := time.Now().Add(time.Hour)
+		r.line(bashBegins)
+		r.line(bashEnds)
+		fiveHours(0.96, resets)
+		r.c.autoStep()
+		waitFor(t, "the interrupt", func() bool { return strings.Contains(r.allSent(), `"interrupt"`) })
+		r.line(turnBroken)
+		waitFor(t, "the pause", func() bool { return r.jobNow("a").Spare })
+		if x := r.inApp("a"); x.Spare != 4 {
+			t.Errorf("%+v", x)
+		}
+		fiveHours(1, resets)
+		if refused {
+			var l map[string]any
+			json.Unmarshal(currentLimits(), &l)
+			l["status"], l["resetsAt"] = "rejected", resets.Unix()
+			limitsMu.Lock()
+			limits = mustJSON(l)
+			limitsMu.Unlock()
+		}
+		if _, hit := limitOf(""); hit != refused {
+			t.Fatal(hit)
+		}
+		for _, id := range []string{"a", "b"} {
+			if x := r.inApp(id); !x.Limit || x.Spare != 0 || x.Cap != 0 {
+				t.Errorf("%s, refused %v: %+v", id, refused, x)
+			}
+		}
+		r.c.mu.Lock()
+		if s := r.c.pausedWords(r.c.todos[0]); !strings.Contains(s, "limit is used up;") {
+			t.Error(s)
+		}
+		r.c.mu.Unlock()
 	}
 }
 
