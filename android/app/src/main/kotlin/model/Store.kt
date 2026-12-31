@@ -167,12 +167,15 @@ class Store(val computer: Paired, private val world: World) {
     private var telling: Job? = null
     private var pageTold: Pair<Int, Place>? = null
 
+    /** What the disk had of its list is here, or it had nothing. */
+    @Volatile var looked = false; private set
+
     /** The page on top here. The computer sends no notification about it while the app is in front, and what stood in the shade about it goes. */
     var page = Place()
         set(p) { if (p == field) return; field = p; tellPage() }
 
     init {
-        scope.launch {
+        scope.launch { try {
             val kept = withContext(world.io) { world.disk.list(computer.id) } ?: return@launch
             val (l, p) = withContext(world.work) { kept.obj("list")?.let(ListState::of) to kept.list("projects")?.readRows(Project.serializer()) }
             if (list == null) list = l
@@ -180,7 +183,7 @@ class Store(val computer: Paired, private val world: World) {
             val m = withContext(world.work) { kept.list("models")?.readRows(ModelInfo.serializer()) }
             if (modelsJson == null && m != null) { models = Models(m); modelsJson = kept["models"] }
             if (server == null) server = kept["server"]?.read(ServerInfo.serializer())
-        }
+        } finally { looked = true } }
         scope.launch { for (e in conn.events) when (e) {
             is RelayConnection.Event.Push -> take(e.message)
             is RelayConnection.Event.Lost -> if (e.session >= subscribed) {

@@ -54,7 +54,6 @@ def home():
         back()
     for _ in range(3): shell('input swipe 500 700 500 1900 150')
     time.sleep(0.8)
-FOOT = 2050 if os.environ.get('ANDROID_PHONE') else 2290 # above the buttons at the bottom: a phone with larger letters has them higher
 def place(part, foot=FOOT): return next((b for t, b in screen() if part in t and b[3] < foot), None)
 def to(part, down=1000):
     for _ in range(9):

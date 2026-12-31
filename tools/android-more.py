@@ -44,8 +44,8 @@ def home():
     time.sleep(0.8)
 def to(part):
     """Down to it, and in."""
-    for _ in range(9):
-        there = next((t for t, b in screen() if part in t and b[3] < 2290), None)
+    for i in range(9): # the last thing on a page stays at the bottom
+        there = next((t for t, b in screen() if part in t and b[3] < (FOOT if i < 6 else 9999)), None)
         if there: time.sleep(0.4); return tap(there)
         down()
     sys.exit('nowhere: ' + part)
@@ -57,7 +57,7 @@ def garden(): return sh('git', '-C', S + '/a/projects/garden', 'log', '-1', '--f
 def first():
     fits('the main screen warns of a limit', lambda: seen("Won't last: Codex", 'done today')); time.sleep(1); shot('home')
 def usage():
-    tap('Usage'); fits('the limits and what they go on', lambda: seen("Won't last until the reset: Codex", 'Runs out around', '38.6M')); shot('usage')
+    tap('Usage'); fits('the limits', lambda: seen("Won't last until the reset: Codex", 'Runs out around')); shot('usage'); down(); fits('and what they go on', lambda: seen('38.6M'))
     to('More details'); fits('all of it by subscription and purpose', lambda: seen('38\u202f640\u202f444', 'OpenCode Go', 'Task work')); shot('details'); back()
     home(); tap('Usage'); to('Claude Code'); fits("an agent's page", lambda: seen('5-hour limit', 'When to start them')); to('Evenly')
     pace = lambda: json.load(open(S + '/a/state/settings.json')).get('pace', {}).get('claude')

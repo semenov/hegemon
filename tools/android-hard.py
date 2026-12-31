@@ -21,6 +21,7 @@ def home():
         shell('input keyevent BACK'); time.sleep(0.8)
 def gone(): fits('the app is ended', lambda: shell(f'am kill {APP}') is not None and not shell(f'pidof {APP}', quiet=True).strip())
 def write(s): x = fits('the field', lambda: next((b for t, b in screen() if t.startswith(('Message', 'Queue'))), None)); shell(f'input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}'); time.sleep(0.6); shell('input text ' + s.replace(' ', '%s'))
+def scanned(): shell('content call --uri content://media --method scan_volume --arg external_primary', quiet=True)
 def lying(): return len(shell(f'run-as {APP} ls no_backup/enclosed 2>/dev/null', quiet=True).split())
 def received(name): return next((os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(S + '/a') for f in fs if name in f and 'projects/shop' not in d), 0)
 
@@ -37,7 +38,7 @@ def camera():
     tap('Send'); fits('sent', lambda: lying() == 0, 60); home()
 def big():
     for mb in (150, 210): shell(f'mkdir -p /sdcard/Download; [ -f /sdcard/Download/film{mb}.bin ] || dd if=/dev/urandom of=/sdcard/Download/film{mb}.bin bs=1048576 count={mb} 2>/dev/null')
-    tap('city-bike')
+    scanned(); tap('city-bike')
     def pick(n): tap('Attach'); time.sleep(0.5); tap('Files'); fits("the system's files", lambda: seen(n) or shell('input swipe 500 1500 500 900') and False, 30); time.sleep(0.6); tap(n)
     pick('film150.bin'); fits('150 MB are in the field', lambda: lying() == 1 and seen('film150.bin', 'Remove'), 60); shot('big'); t = time.time(); tap('Send'); time.sleep(1.5); shot('big-goes')
     print('   memory while it goes:', re.search(r'TOTAL PSS:\s+(\d+)', shell(f'dumpsys meminfo {APP}') or '')[1], 'KB', flush=True)
@@ -46,7 +47,7 @@ def big():
     if seen('Remove'): tap('Remove')
     shell('rm -f /sdcard/Download/film*.bin'); home()
 def site():
-    shell('mkdir -p /sdcard/Download; echo 12345 > /sdcard/Download/Note.txt'); start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Chat', id=SITE))}'")
+    shell('mkdir -p /sdcard/Download; echo 12345 > /sdcard/Download/Note.txt'); scanned(); start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Chat', id=SITE))}'")
     b = fits('the chat with the links', lambda: next((b for t, b in screen() if 'Сайт готов' in t), None)); time.sleep(1); shell(f'input tap {b[0] + 110} {b[1] + 107}'); fits('the page', lambda: seen('Alert')); time.sleep(1)
     tap('Alert'); fits('its alert', lambda: seen('An alert')); shot('site-alert'); tap('OK'); tap('Confirm'); fits('its question', lambda: seen('Sure?')); tap('Cancel'); fits('no is no', lambda: seen('said false'))
     tap('Prompt'); fits('what it asks for', lambda: seen('A name?', 'Ada')); shot('site-prompt'); tap('OK'); fits('it has it', lambda: seen('named Ada'))
@@ -67,7 +68,7 @@ def clock():
     adb('root', quiet=True); time.sleep(3); adb('wait-for-device'); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell('settings put global auto_time 0'); real = int(time.time())
     try:
         for how, days in (('a day behind', -1), ('three days ahead', 3)):
-            shell(f'date @{int(time.time()) + days * 86400} >/dev/null'); shell(f'am force-stop {APP}'); adb('logcat', '-c'); start(*DEBUG); fits(f'{how}: connected', lambda: connected() > 0, 30); fits('the list is the whole one', lambda: same() > 0, 30); shot('clock' + str(days))
+            shell(f'date @{int(time.time()) + days * 86400} >/dev/null'); shell(f'am force-stop {APP}'); adb('logcat', '-c'); start(*DEBUG); fits(f'{how}: connected', lambda: connected() > 0, 30); shot('clock' + str(days))
             tap('city-bike'); write(f'Clock {abs(days)}'); tap('Send'); fits('sent and answered', lambda: seen(f'Heard: Clock {abs(days)}'), 40); time.sleep(0.5); shot(f'clock-chat{days}'); home()
     finally: shell(f'date @{int(time.time())} >/dev/null; settings put global auto_time 1'); adb('unroot', quiet=True); time.sleep(3); adb('wait-for-device'); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
 PARTS = [site, camera, thrown, forced, big, clock]

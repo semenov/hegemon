@@ -124,6 +124,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(clear, clear)
         // Built anew, or opened from the list of recent apps, it gets the link it was once opened with again.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) take(intent)
+        // The first picture is the list as it was, not an empty page with "Connecting": Android's own with the icon stays till it's read, a moment (at most half a second)
+        val page = window.decorView
+        page.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            private val began by lazy { android.os.SystemClock.uptimeMillis() } // when all is laid out and could be drawn
+            override fun onPreDraw() = (computers.current?.looked != false || android.os.SystemClock.uptimeMillis() - began > 500).also { if (it) page.viewTreeObserver.removeOnPreDrawListener(this) else page.postInvalidateOnAnimation() }
+        })
         setContent { Look { Root(computers); ConsentCard((application as HegemonApp).consent) } }
     }
 

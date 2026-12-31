@@ -115,6 +115,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             Layout({
                 if (with || field.quotes.isNotEmpty()) Column(Modifier.layoutId("with")) { if (field.quotes.isNotEmpty()) QuotesOver(field, sending); if (with) Attached(field, sending) }
                 BasicTextField(field.state, Modifier.layoutId("field").heightIn(min = 48.dp, max = maxOf(high, 96.dp)).focusRequester(me).onFocusChanged { writing = it.isFocused }
+                    .semantics { if (!writing && fit.second.isEmpty() && field.state.text.isEmpty()) contentDescription = words[0] }
                     // A picture from the keyboard, the clipboard or dragged here
                     .contentReceiver { c ->
                         if (sending || !c.hasMediaType(MediaType.Image)) return@contentReceiver c
@@ -124,7 +125,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                     }, enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 10), cursorBrush = SolidColor(Theme.accent),
                     decorator = { inner -> Box(Modifier.padding(start = if (wide) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
-                        if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, if (fit.second.isEmpty()) Modifier.semantics { contentDescription = words[0] } else Modifier, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     } })
                 Box(Modifier.layoutId("plus").alpha(if (sending) 0.4f else 1f)) { val name = tr("Attach", "Прикрепить"); Box(Modifier.size(48.dp).clip(CircleShape).background(Theme.raised).clickable(!sending, role = Role.Button) { attaching = true }.semantics { contentDescription = name }, Alignment.Center) { Sign(Glyph.Plus, 18, Theme.muted) } }

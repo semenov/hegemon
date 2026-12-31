@@ -4,6 +4,7 @@ S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 
 here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'ai.semenov.hegemon'
 # On a real phone (docs/android.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
 PHONE = os.environ.get('ANDROID_PHONE'); APP = NAMES + ('.trial' if PHONE else '')
+FOOT = 2050 if PHONE else 2290 # above the buttons at the bottom: that phone has larger letters
 began = time.time(); running = {}; step = 0
 
 def sh(*a, env=None, quiet=False):
@@ -52,8 +53,8 @@ def start(*extra): shell('input keyevent WAKEUP; ' * bool(PHONE) + f'am start -W
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -p {APP} -d '{l}'")
 def screen():
     out = shell('timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
-    # What's written, and what a reader for the blind would say: buttons with an icon have only that
-    return [(html.unescape(t), tuple(map(int, m.groups()[1:]))) for m in re.finditer(r'<node ([^>]*)bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out) for t in re.findall(r'(?:text|content-desc)="([^"]+)"', m[1])]
+    # Android 12 puts what's just off the screen at 0,0. What's written, and what a reader for the blind would say: buttons with an icon have only that
+    return [(html.unescape(t), tuple(map(int, m.groups()[1:]))) for m in re.finditer(r'<node ([^>]*)bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out) if m[5] != '0' for t in re.findall(r'(?:text|content-desc)="([^"]+)"', m[1])]
 def seen(*texts): s = [t for t, _ in screen()]; return all(any(x in t for t in s) for x in texts)
 def tap(text):
     def there(): return next((b for t, b in reversed(screen()) if t == text), None)
