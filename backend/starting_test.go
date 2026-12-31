@@ -177,6 +177,7 @@ func TestTaskStartsBesideTheQueue(t *testing.T) {
 	agWait(t, room, "both", func() bool {
 		return room.item("u-more") != nil && room.item("u-more").State == "sent" && len(room.heldBack) == 0
 	})
+	waitFor(t, "the agent's note of it", func() bool { return strings.Contains(readAll(sent), "one more thing") })
 	data, _ := os.ReadFile(sent)
 	if a, b := strings.Index(string(data), "do A"), strings.Index(string(data), "one more thing"); a < 0 || b < a {
 		t.Errorf("another order: %d %d", a, b)

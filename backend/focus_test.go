@@ -49,6 +49,7 @@ func focusSetup(t *testing.T) (sent string) {
 			c.mu.Lock()
 			c.deleted = true // a room it has just made
 			c.down = true    // its Claude's end, which comes during the next test, does nothing either
+			c.gitWork = nil  // nor what's put off and hasn't begun
 			if c.proc != nil {
 				c.proc.stop()
 			}
