@@ -42,7 +42,7 @@ struct NewTaskSheet: View {
         .disabled(sending)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let project {
-                Composer(project: project, busy: false, onSend: { send($0, Enclosed(images: $1, files: $2, secrets: $3)) },
+                Composer(project: project, agent: store.engine(in: project), busy: false, onSend: { send($0, Enclosed(images: $1, files: $2, secrets: $3)) },
                          draftID: Self.draft, placeholderText: tr("Task for \(project)", "Задача для \(project)"))
                     .disabled(sending)
                     .overlay(alignment: .top) { if sending { ProgressView().tint(Theme.accent).offset(y: -14) } }

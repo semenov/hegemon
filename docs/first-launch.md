@@ -18,6 +18,20 @@ Taken out on Dec 25, each a step that could be put off, so not needed to begin: 
 **The words** (hgm-338b65, Dec 29): the computer does the work, the phone directs it. "Server" isn't said at the first launch (the user: somebody new shouldn't have to know it), it's "a small program that works in the background";
 that the computer has to be on and awake is said there, on the phone and on the Mac. In the settings' "This Mac" it's still the server.
 
+## Consent (hgm-qpqpk9, Dec 31)
+
+**On purpose against "no step one can begin without"**: Apple's rule 5.1.2(i) wants it said that personal data goes to somebody else's AI, whose, and a yes before that. So before the first words go from a device to an agent a card
+comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its company gets, that Hegemon's server can't read it; Agree, or Not now. Not at the launch: with the first message, when it's known which agent it is.
+
+- **Once for each agent on each device**, kept in the app group's defaults (on the Mac in the app's own), so that "Share" knows it too. Taken back in the settings, "Data for agents" (`ConsentSheet`). An agent already at work goes on then: only what this device sends is held.
+- **Everything that carries words asks** (`Consent.shared.ask`, `.stops`): the box (`Composer.agent` has no default, so a new box can't forget it; the text stays in it until the yes), ready answers, tasks (start, answer, another model), questions, sending again, another agent for a chat (it gets the
+  whole conversation), a site's "ask the chat", a project's description. Allow, Deny and Stop don't: there's nothing of the user's in them. **A new way to send words needs it as well.**
+- **Where no card can be**: from a notification words aren't sent, they go into the box of that question, and a notification says so (`NoteAnswers.take`; whose they'd be is `agent` in the note; from an older server without it any one consent is enough). In "Share" the card is a page of the extension's; what waits there from before a
+  consent was taken back stays with that reason, and "Send again" asks.
+- **What the server sends by itself** (`describe.go`, the gate's judges, names of chats) is named in the card: another agent signed in there may get a small part. Projects are described only once there's a chat or a task (`anyTalk`). The server doesn't know the consents. A new use of that kind: change `ConsentWords.others`.
+- The privacy policy's link shows once `ConsentWords.policy` is set.
+- The simulator and the unit tests never ask (`Consent.make`); `-demoConsent YES` is a new device, `-demoConsent` forgets at each start. UI test: `ConsentAsk`.
+
 ## What came of it in the settings
 
 - **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen; `docs/control.md`): the server, the log; to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the old voice input away too if the app had put it, and the app forgets this Mac.

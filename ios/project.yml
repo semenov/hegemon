@@ -112,6 +112,7 @@ targets:
       - path: ../backend/russian.json
         buildPhase: resources
       - path: Hegemon/Model/Attached.swift
+      - path: Hegemon/Model/Consent.swift
       - path: Hegemon/Model/Language.swift
       - path: Hegemon/Model/ShareQueue.swift
       - path: Hegemon/Model/ShareWake.swift
@@ -122,6 +123,7 @@ targets:
       - path: Hegemon/Net/Macs.swift
       - path: Hegemon/Net/Relay.swift
       - path: Hegemon/Views/Buttons.swift
+      - path: Hegemon/Views/ConsentCard.swift
       - path: Hegemon/Views/PasteImages.swift
       - path: Hegemon/Views/PlainTyping.swift
       - path: Hegemon/Views/Theme.swift

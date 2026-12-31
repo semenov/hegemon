@@ -111,6 +111,7 @@ final class Site: NSObject {
 
     func askChat() async {
         guard case .port(let url) = place, let chat else { return }
+        guard await Consent.shared.ask((store.chats + (store.topics ?? [])).first { $0.id == chat }?.engine ?? .claude) else { return }
         let was = phase
         phase = .looking
         do {

@@ -60,6 +60,13 @@ import SwiftUI
         for m in messages where m.error == nil && !silent.contains(m.computer) {
             guard let now = queue[m.id], (now.until ?? .distantPast) < .now else { continue } // gone meanwhile, or the extension is at it
             guard let mac = macs.first(where: { $0.id == m.computer }) else { forget(computer: m.computer); continue }
+            if let agent = m.place.agent, !Consent.shared.has(agent) { // taken back since; "Send again" asks
+                var no = now
+                no.error = ConsentWords.no(agent)
+                queue.keep(no)
+                look()
+                continue
+            }
             do {
                 try await Behind.finish("shared") { try await queue.send(m.id, over: connect(mac)) }
                 Log.add("share: sent")
@@ -107,12 +114,12 @@ import SwiftUI
 extension AppStore {
     var sharePlaces: [SharePlace] {
         let chats = chats.filter { !$0.isTopic }, talked = Set(chats.map(\.project))
-        var out = chats.filter { !$0.isPlanning && $0.archived != true }.map { SharePlace(kind: .project, chat: $0.id, project: $0.project, title: $0.name, at: $0.updated) }
-        out += projects.filter { !talked.contains($0.name) && $0.archived != true }.map { SharePlace(kind: .project, project: $0.name, title: $0.name, at: $0.active) }
-        out += (topics ?? []).map { SharePlace(kind: .topic, chat: $0.id, title: $0.name, at: $0.updated) }
-        if let hq = chats.first(where: \.isPlanning) { out.append(SharePlace(kind: .general, chat: hq.id, at: hq.updated)) }
+        var out = chats.filter { !$0.isPlanning && $0.archived != true }.map { SharePlace(kind: .project, chat: $0.id, project: $0.project, title: $0.name, at: $0.updated, agent: $0.engine.tag) }
+        out += projects.filter { !talked.contains($0.name) && $0.archived != true }.map { SharePlace(kind: .project, project: $0.name, title: $0.name, at: $0.active, agent: firstEngine.tag) }
+        out += (topics ?? []).map { SharePlace(kind: .topic, chat: $0.id, title: $0.name, at: $0.updated, agent: $0.engine.tag) }
+        if let hq = chats.first(where: \.isPlanning) { out.append(SharePlace(kind: .general, chat: hq.id, at: hq.updated, agent: hq.engine.tag)) }
         out.sort { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
-        return (hasTopics ? [.newTopic] : []) + out
+        return (hasTopics ? [SharePlace(kind: .newTopic, agent: firstEngine.tag)] : []) + out
     }
 }
 
@@ -148,9 +155,9 @@ struct SharedWaiting: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu {
-                Button(tr("Send again", "Отправить ещё раз"), systemImage: "arrow.up") { ShareInbox.shared.again(m) }
+                Button(tr("Send again", "Отправить ещё раз"), systemImage: "arrow.up") { send(m) }
                 if m.error != nil, m.place.kind != .newTopic, store.hasTopics {
-                    Button(tr("Send to a new topic", "Отправить в новую тему"), systemImage: "bubble.left") { ShareInbox.shared.again(m, to: .newTopic) }
+                    Button(tr("Send to a new topic", "Отправить в новую тему"), systemImage: "bubble.left") { send(m, to: SharePlace(kind: .newTopic, agent: store.firstEngine.tag)) }
                 }
                 Button(tr("Remove", "Убрать"), systemImage: "trash", role: .destructive) { ShareInbox.shared.remove(m) }
             } label: {
@@ -160,6 +167,13 @@ struct SharedWaiting: View {
             .accessibilityIdentifier("list.shared.menu")
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 13)
+    }
+
+    private func send(_ m: SharedMessage, to place: SharePlace? = nil) {
+        Task {
+            if let e = Engine(by: (place ?? m.place).agent) { guard await Consent.shared.ask(e) else { return } }
+            ShareInbox.shared.again(m, to: place)
+        }
     }
 
     private func what(_ m: SharedMessage) -> String {

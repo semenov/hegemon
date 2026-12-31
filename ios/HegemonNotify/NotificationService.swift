@@ -30,6 +30,7 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         content.userInfo["to"] = to
         content.userInfo["picks"] = note.picks
+        content.userInfo["agent"] = note.agent
         content.categoryIdentifier = c.identifier
         NoteButtons.register(c) { contentHandler(content) }
         #else

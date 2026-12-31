@@ -822,8 +822,8 @@ func (t *Todo) attach(with []sentWith) error {
 // Caller holds c.mu.
 // textRu is what a phone in Russian gets: Claude's own words are the same in both.
 func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
-	n := pushNote{Chat: c.meta.ID, Task: t.ID}
 	model, _ := c.doer(t)
+	n := pushNote{Chat: c.meta.ID, Task: t.ID, Agent: engineOf(model)}
 	who := agentName(engineOf(model)) // whose words they are
 	switch how {
 	case "done":

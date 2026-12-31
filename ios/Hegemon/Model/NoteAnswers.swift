@@ -9,7 +9,7 @@ import UserNotifications
     struct Answer: Codable, Equatable {
         var id = UUID().uuidString
         let computer, to: String
-        var chat, task, entry: String?
+        var chat, task, entry, agent: String?
         /// The notification's title, for what there's to say later.
         var title: String
         /// What was pressed or written, for the person.
@@ -34,6 +34,7 @@ import UserNotifications
             guard let mac = info["mac"] as? String, let to = info["to"] as? String else { return nil }
             (computer, self.to, self.title) = (mac, to, title)
             (chat, task, entry) = (info["chat"] as? String, info["task"] as? String, info["entry"] as? String)
+            agent = info["agent"] as? String
             switch action {
             case NoteButtons.say:
                 let t = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -57,11 +58,13 @@ import UserNotifications
     private let macs: () -> [PairedMac]
     private let connect: (PairedMac) -> RelayConnection
     private let tell: (Answer, Outcome) -> Void
+    private let agreed: @MainActor (String?) -> Bool
     private var sending: Task<Void, Never>?
 
     init(home: URL = URL.applicationSupportDirectory.appendingPathComponent("answers"), macs: @escaping () -> [PairedMac] = { Macs.all },
-         connect: @escaping (PairedMac) -> RelayConnection = { .shared(for: $0) }, tell: @escaping (Answer, Outcome) -> Void = NoteAnswers.say) {
-        (self.home, self.macs, self.connect, self.tell) = (home, macs, connect, tell)
+         connect: @escaping (PairedMac) -> RelayConnection = { .shared(for: $0) }, tell: @escaping (Answer, Outcome) -> Void = NoteAnswers.say,
+         agreed: @escaping @MainActor (String?) -> Bool = { $0.map { Consent.shared.has($0) } ?? Engine.allCases.contains { Consent.shared.has($0) } }) {
+        (self.home, self.macs, self.connect, self.tell, self.agreed) = (home, macs, connect, tell, agreed)
         for f in (try? FileManager.default.contentsOfDirectory(at: home, includingPropertiesForKeys: nil)) ?? [] {
             if let a = (try? Data(contentsOf: f)).flatMap({ try? JSONDecoder().decode(Answer.self, from: $0) }) { waiting.append(a) }
         }
@@ -83,6 +86,11 @@ import UserNotifications
 
     /// One was given just now: kept, and sent if it can be.
     func take(_ a: Answer) async {
+        // Words go to an agent only once the user has agreed to that, and there's no card here: they wait in the box of what they answer.
+        if let words = a.text, !agreed(a.agent) {
+            if a.pick == nil { Drafts.putBack(words, Enclosed(), in: Composer.draftKey(a.computer, a.entry.map { "entry:" + $0 } ?? a.chat ?? "")) }
+            return tell(a, .refused(tr("Open Hegemon and answer there: it asks first whether your words may go to the agent.", "Откройте Hegemon и ответьте там: сначала он спросит, можно ли передавать ваши слова агенту.")))
+        }
         if let e = a.entry, waiting.contains(where: { $0.entry == e }) { drop(entry: e) } // another answer to the same: the last one counts
         waiting.append(a)
         keep(a)

@@ -8,6 +8,7 @@ Hegemon in the iPhone's share sheet: text, a link, pictures, files; a few words 
   `<team>.ai.semenov.hegemon`. To the computer it's the same device on one more connection. Only through the relay: it isn't told where the computer is at home (that would be the system's question about the local network, in another app).
 - **What it knows** the app leaves in the shared folder (App Group `group.ai.semenov.hegemon`, `AppGroup.folder`): `share-book.json`, the computers, their projects and topics, the language (`ShareBook`, written by `ShareInbox.learn` when the
   projects have come and when the app leaves the screen). So a project made since on the Mac isn't there until the app has been opened. No keys in it.
+- **Consent** (`docs/first-launch.md`): each place says whose agent is there (`SharePlace.agent`), and before the first words to it the extension shows the same card.
 - **On the disk first**, `shared/<client_id>/` in that folder (`ShareQueue`): message.json, the pictures, the files. It goes away when the computer has said it has it.
 - **Not sent**: the extension says "Will be sent later" and why, and the app sends it (`ShareInbox`): as it opens, as the computer answers, every half a minute while it's open. In the background iOS starts the app for it (`ShareWake`): when there's a network again (a background
   download of the relay's `/healthz`, left by the extension) and now and then (`BGAppRefreshTask`, for a computer that was asleep). When is up to iOS, and never if the user has swiped the app away; then it goes when they open it.

@@ -113,3 +113,21 @@ func TestPushFits(t *testing.T) {
 		}
 	}
 }
+
+// Whose answer it would be: the phone sends words only to an agent its user has agreed to.
+func TestPushAgent(t *testing.T) {
+	for engine, want := range map[string]string{"": "claude", engineCodex: "codex"} {
+		n := pushNote{Title: "a", Chat: "c", Agent: engine}
+		n.asks(doSay, "c/c", nil)
+		key := make([]byte, 32)
+		box, err := pushBox(key, "mac", n, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		aead, _ := chacha20poly1305.New(key)
+		plain, err := aead.Open(nil, box[:12], box[12:], []byte("mac"))
+		if err != nil || !strings.Contains(string(plain), `"agent":"`+want+`"`) {
+			t.Errorf("%q: %s %v", engine, plain, err)
+		}
+	}
+}

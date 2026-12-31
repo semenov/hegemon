@@ -19,6 +19,7 @@ struct SettingsSheet: View {
     @State private var report = false
     @State private var deleted = false
     @State private var gone = 0
+    @State private var consent = false
 
     var body: some View {
         ScrollView {
@@ -80,6 +81,9 @@ struct SettingsSheet: View {
             }
             divider
             SpeechModelRow()
+            divider
+            opens(ConsentSheet.title, Engine.allCases.filter { Consent.shared.has($0) }.map(\.name).joined(separator: ", "), id: "consent") { consent = true }
+                .panel(isPresented: $consent) { ConsentSheet().environment(store) }
             divider
             says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
             if store.server?.wantsNewerApp == true {

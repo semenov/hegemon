@@ -14,6 +14,8 @@ struct SharePlace: Codable, Equatable, Identifiable, Sendable {
     var project: String?
     var title = ""
     var at: Date?
+    /// Whose words arrive there, by its tag; nil in a list from before Dec 31.
+    var agent: String?
 
     static let newTopic = SharePlace(kind: .newTopic)
     var id: String { kind.rawValue + "|" + (project ?? chat ?? "") }

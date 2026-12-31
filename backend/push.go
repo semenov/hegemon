@@ -57,7 +57,7 @@ func pushBox(key []byte, macID string, n pushNote, g *Glance) ([]byte, error) {
 		m["done"] = "1"
 	}
 	if n.Do != "" {
-		m["do"], m["to"] = n.Do, n.To
+		m["do"], m["to"], m["agent"] = n.Do, n.To, engineName(n.Agent)
 		if len(n.Picks) > 0 {
 			m["picks"] = n.Picks
 		}
@@ -121,6 +121,7 @@ type pushNote struct {
 	// How it's answered without the app (note_answer.go); "": only a tap.
 	Do, To string
 	Picks  []string
+	Agent  string // whose engine the answer goes to: the phone sends words only to one its user has agreed to
 }
 
 var pushClient = &http.Client{Timeout: 30 * time.Second}
@@ -302,7 +303,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}
-	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry}
+	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry, Agent: c.meta.Engine}
 	if entry != "" {
 		n.asks(doPick, entry, replies)
 	} else if turn.Error == "" {
@@ -339,7 +340,7 @@ func (c *Chat) notifyComment(root string) {
 	if a := c.chatAuthor(); a.Kind != auChat { // HQ and a topic have their own names
 		by, ru = ": "+agentName(a.Engine)+" answers", ": отвечает "+agentName(a.Engine)
 	}
-	n := pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + by, TitleRu: c.nameRu() + ru, Body: text, BodyRu: text}
+	n := pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + by, TitleRu: c.nameRu() + ru, Body: text, BodyRu: text, Agent: c.meta.Engine}
 	n.asks(doSay, answerTo("k", c.meta.ID, root), nil)
 	notify(n)
 }
@@ -366,7 +367,7 @@ func notifyWaiting(c *Chat, it *Item) {
 		}
 	}
 	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
-		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru, Entry: askEntry(c.meta.ID, it.ID)}
+		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru, Entry: askEntry(c.meta.ID, it.ID), Agent: c.meta.Engine}
 	if it.Tool != "AskUserQuestion" {
 		n.asks(doAllow, n.Entry, nil)
 	} else if q, picks := askPicks(it); q != "" {

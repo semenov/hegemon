@@ -659,6 +659,7 @@ final class AppStore {
 
     /// Asks the Mac to describe the project again; the new description, or what went wrong.
     func describeProject(_ name: String) async -> Result<String, Error> {
+        if let no = await Consent.shared.stops(.claude) { return .failure(NoConsent(errorDescription: no)) }
         do {
             let data = try await call("POST", projectPath(name) + "/describe", timeout: 150)
             let d = (try? JSONSerialization.jsonObject(with: data) as? [String: String])?["description"] ?? ""
@@ -1636,6 +1637,10 @@ final class ChatModel: Identifiable {
             Task { partError = await parent?.answerTodo(task, text, Enclosed(images: images, files: files, secrets: secrets)) }
             return
         }
+        guard Consent.shared.has(hears) else { // a button's; the box asks before it lets its words go
+            Task { if await Consent.shared.ask(hears) { send(text, images: images, files: files, secrets: secrets, answers: answers) } }
+            return
+        }
         // Words of yours right under a question may answer it: whether they do, the agent sees (backend/open_question.go).
         let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? openQuestions.first(where: isInSight)
         if let answers { answeredHere.insert(answers.id) }
@@ -1671,6 +1676,7 @@ final class ChatModel: Identifiable {
 
     /// Starts a task by hand, in a session of its own: it's next.
     func startTodo(_ todo: String) async -> String? {
+        if let no = await Consent.shared.stops(engine(ofTask: todo)) { return no }
         Haptics.send()
         return await todoCall("POST", "starttodo", ["id": todo])
     }
@@ -1697,6 +1703,7 @@ final class ChatModel: Identifiable {
 
     /// What does it: a model, "default" for Claude (`claudeNamed` on the Mac; "" for a server from before), or "chat", the chat's.
     func setTodoModel(_ todo: String, _ model: String, _ effort: String = "") async -> String? {
+        if let no = await Consent.shared.stops(model == "chat" ? meta.engine : Engine(model)) { return no }
         Haptics.tap()
         if !["chat", "default"].contains(model) { store?.switched.note(from: "", to: model, chat: false) }
         let i = todos.firstIndex { $0.id == todo }, was = i.map { todos[$0] }
@@ -1789,6 +1796,7 @@ final class ChatModel: Identifiable {
     func undoTodo(_ todo: String, back: Bool, agent: Bool) async -> String? {
         var body: [String: Any] = ["id": todo, "back": back]
         if agent {
+            if let no = await Consent.shared.stops(engine(ofTask: todo)) { return no }
             body["agent"] = true
             body["client_id"] = UUID().uuidString
             body["text"] = back ? tr("Bring back into the project what this task changed.", "Верни в проект то, что изменила эта задача.")
@@ -1817,6 +1825,7 @@ final class ChatModel: Identifiable {
     /// `talk`: the user's words from the task's page. One that isn't being done stays as it is: its agent answers, and tells itself
     /// whether they have decided (backend/task_talk.go).
     func answerTodo(_ todo: String, _ text: String, _ with: Enclosed = Enclosed(), talk: Bool = false) async -> String? {
+        if let no = await Consent.shared.stops(engine(ofTask: todo)) { return no }
         Haptics.send()
         var body: [String: Any] = ["id": todo, "text": text, "client_id": UUID().uuidString]
         if with.isEmpty { return await todoCall("POST", talk ? "saytodo" : "answertodo", body) }

@@ -365,7 +365,7 @@ struct ChatView: View {
                                 others: chat.continueOn(store),
                                 connecting: $connecting, picking: $picking, agents: $agents)
                 } else {
-                    Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.works, onSend: { text, images, files, secrets in
+                    Composer(project: chat.meta.project, agent: chat.hears, chatID: chat.id, busy: chat.state.works, onSend: { text, images, files, secrets in
                         follow = true
                         withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                         chat.send(text, images: images, files: files, secrets: secrets)

@@ -552,7 +552,7 @@ private struct TaskDetails: View {
             restoreButton
         } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
             // The chat's own box, whole: to its agent, whatever the task's state.
-            Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
+            Composer(project: chat.meta.project, agent: chat.engine(ofTask: id), chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
                      covered: inSession,
                      draftID: "task:" + id,
                      placeholderText: sending ? tr("Sending…", "Отправляется…") : talks ? tr("Write a comment", "Написать комментарий") : t.status == .done || t.failed == true ? tr("Something to add", "Что добавить")

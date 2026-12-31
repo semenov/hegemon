@@ -14,7 +14,7 @@ struct SharePage: View {
     @State private var state = Stage.writing
     @FocusState private var writing: Bool
 
-    private enum Stage: Equatable { case writing, sending, sent, later(String) }
+    private enum Stage: Equatable { case writing, consent(String), sending, sent, later(String) }
 
     private var at: ShareBook.Computer? { book.computers.first { $0.id == computer } }
     private var ready: Bool { state == .writing && !given.loading && place != nil && !(given.isEmpty && words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
@@ -26,6 +26,14 @@ struct SharePage: View {
             if book.computers.isEmpty { nowhere } else {
                 switch state {
                 case .writing, .sending: form.disabled(state == .sending).opacity(state == .sending ? 0.5 : 1)
+                case .consent(let agent):
+                    ScrollView {
+                        ConsentCard(agent: agent) { yes in
+                            if yes { Consent.shared.give(agent) }
+                            withAnimation(.snappy) { state = .writing }
+                            if yes { send() }
+                        }
+                    }
                 case .sent: end("checkmark", tr("Sent", "Отправлено"), place?.name)
                 case .later(let why): end("clock", tr("Will be sent later", "Отправится позже"), why)
                 }
@@ -221,6 +229,15 @@ struct SharePage: View {
 
     private func send() {
         guard let place, let mac = at?.mac, ready else { return }
+        guard let agent = place.agent else { // the list is from before the app knew
+            problem = tr("Open Hegemon once: it learns there which agent gets this.", "Откройте Hegemon один раз: так он узнает, какому агенту это уйдёт.")
+            return
+        }
+        guard Consent.shared.has(agent) else {
+            writing = false
+            withAnimation(.snappy) { state = .consent(agent) }
+            return
+        }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.7)
         writing = false
         problem = nil

@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct Composer: View {
     @Environment(AppStore.self) var store
     let project: String
+    /// Whom the words go to: nothing is sent before the user has agreed to that (Consent).
+    let agent: Engine
     /// The open chat (none in a draft): dictation takes its words as a hint.
     var chatID: String? = nil
     let busy: Bool
@@ -577,6 +579,10 @@ struct Composer: View {
         }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
+        guard Consent.shared.has(agent) else { // what's typed and attached stays in the box meanwhile
+            Task { if await Consent.shared.ask(agent) { send() } }
+            return
+        }
         onSend(t, images, files, secrets)
         clear()
     }

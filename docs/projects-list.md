@@ -76,7 +76,7 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
   an hour after start and every 6 hours, only those opened in the app (`noteOpened`: `opened` in `folders.json`, set when the app
   asks for a project's commands, files, repositories or folder) or with a chat or a task (Dec 31: a new person's whole
-  folder was described on their limits, unasked). `hegemon describe [project...]` does it now, without names for all that have none. Folders with only dotfiles show "Empty project".
+  folder was described on their limits, unasked), and none before there's any chat or task at all (`anyTalk`; `docs/first-launch.md`, Consent). `hegemon describe [project...]` does it now, without names for all that have none. Folders with only dotfiles show "Empty project".
 
 ## The list and its search
 

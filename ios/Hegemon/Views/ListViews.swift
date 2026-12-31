@@ -1497,7 +1497,7 @@ struct DraftChatView: View {
                                                                           title: tr("Or begin with", "Или начать на")) { picked = ModelPick($0.model) },
                                 connecting: $signing, picking: $picking, agents: $agents)
                 } else {
-                    Composer(project: box, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+                    Composer(project: box, agent: Engine(model), busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                         start(text, Enclosed(images: images, files: files, secrets: secrets), typed: true)
                     }, examples: examples, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
                 }
@@ -1637,6 +1637,10 @@ struct DraftChatView: View {
 
     /// `typed`: from the box, where it's back if it couldn't be sent.
     private func start(_ text: String, _ with: Enclosed = Enclosed(), repos: [String] = [], typed: Bool = false) {
+        guard Consent.shared.has(Engine(model)) else {
+            Task { if await Consent.shared.ask(Engine(model)) { start(text, with, repos: repos, typed: typed) } }
+            return
+        }
         sending = true
         error = nil
         let key = typed ? key : key + "|made" // the app's own words, for repositories

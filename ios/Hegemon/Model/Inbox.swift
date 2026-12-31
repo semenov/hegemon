@@ -195,7 +195,8 @@ extension AppStore {
 
     /// Your answer, by a button; what the inbox then says, the computer tells.
     func answer(_ e: InboxEntry, _ reply: String) async -> String? {
-        await closing(e) {
+        if let no = await Consent.shared.stops(engine(of: e)) { return no }
+        return await closing(e) {
             switch e.kind {
             case "task": try await call("POST", "/api/chats/\(e.chat)/answertodo", body: ["id": e.task ?? "", "text": reply, "client_id": UUID().uuidString], timeout: 40)
             default: try await call("POST", "/api/chats/\(e.chat)/messages", body: ["text": reply, "client_id": UUID().uuidString, "answers": e.item ?? ""], timeout: 40)
@@ -205,7 +206,8 @@ extension AppStore {
 
     /// A request for a permission, or an agent's question tool.
     func answer(_ e: InboxEntry, _ ask: Item, allow: Bool, answers: [String: String]? = nil) async -> String? {
-        await closing(e) {
+        if answers != nil, let no = await Consent.shared.stops(engine(of: e)) { return no }
+        return await closing(e) {
             var body: [String: Any] = ["request_id": ask.requestId ?? "", "allow": allow]
             if let answers { body["answers"] = answers }
             try await call("POST", "/api/chats/\(e.chat)/answer", body: body, timeout: 40)

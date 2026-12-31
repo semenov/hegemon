@@ -124,5 +124,5 @@ extension ChatModel {
     }
 
     /// Takes that up again. The computer sees by itself whether there's something to take up, so twice does no harm.
-    func goOn() { Task { [store, id] in _ = try? await store?.call("POST", "/api/chats/\(id)/goon") } }
+    func goOn() { Task { [store, id, hears] in guard await Consent.shared.ask(hears) else { return }; _ = try? await store?.call("POST", "/api/chats/\(id)/goon") } }
 }

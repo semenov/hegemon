@@ -19,6 +19,7 @@ extension ChatModel {
     @discardableResult
     func answer(_ ask: Item, allow: Bool, answers: [String: String]? = nil) async -> Bool {
         guard let rid = ask.requestId, answering[ask.id] != .sending, answering[ask.id] != .taken else { return false }
+        if answers != nil { guard await Consent.shared.ask(hears) else { return false } } // Allow and Deny say nothing of the user's own
         Haptics.tap()
         var body: [String: Any] = ["request_id": rid, "allow": allow]
         if let answers { body["answers"] = answers }
@@ -58,6 +59,10 @@ extension ChatModel {
     /// Another agent takes up at once what's under way, or what an error broke off; the project's tasks that go by the
     /// chat go along (backend/switching.go).
     func setModel(_ p: ModelPick) {
+        guard Consent.shared.has(Engine(p.model)) else { // it gets the whole conversation
+            Task { if await Consent.shared.ask(Engine(p.model)) { setModel(p) } }
+            return
+        }
         Haptics.tap()
         let list = store?.models ?? []
         // Only another level: what an error broke off isn't taken up for that.

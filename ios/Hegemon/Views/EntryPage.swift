@@ -73,7 +73,7 @@ struct EntryPage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let e = entry, talks(e) {
-                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { say(e, $0, Enclosed(images: $1, files: $2, secrets: $3)) },
+                Composer(project: chat.meta.project, agent: store.engine(of: e), chatID: chat.id, busy: false, onSend: { say(e, $0, Enclosed(images: $1, files: $2, secrets: $3)) },
                          draftID: "entry:" + id, placeholderText: tr("Write a comment", "Написать комментарий"))
                     .readable()
             }

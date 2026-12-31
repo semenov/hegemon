@@ -217,6 +217,10 @@ extension ChatModel {
     func unsent(_ it: Item) -> Outbox.Message? { it.id.hasPrefix("local-") ? Outbox.shared[String(it.id.dropFirst(6))] : nil }
 
     func sendAgain(_ it: Item) {
+        guard Consent.shared.has(hears) else {
+            Task { if await Consent.shared.ask(hears) { sendAgain(it) } }
+            return
+        }
         guard let i = index[it.id] else { return }
         Haptics.send()
         if let m = unsent(it) {

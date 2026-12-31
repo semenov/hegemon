@@ -18,6 +18,8 @@ struct PushBox: Decodable {
     var `do`: String?
     var to: String?
     var picks: [String]?
+    /// Which agent an answer goes to; none from a server before Dec 31.
+    var agent: String?
     /// How the work goes, for the widget.
     var glance: Glance?
 
