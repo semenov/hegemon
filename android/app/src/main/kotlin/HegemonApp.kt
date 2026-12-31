@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) { // tools/android-connection.py
             intent.getStringExtra("relay")?.let(Relay::address)?.let { Relay.forCodes = it }
             if (intent.getBooleanExtra("checkList", false)) Store.checks = true
-            intent.getStringExtra("pushAddress")?.let(notes::given) // tools/android-push.py
+            intent.getStringExtra("pushAddress")?.let(notes::pretend) // tools/android-push.py
             intent.getStringExtra("dictateFile")?.let((application as HegemonApp)::hears) // tools/android-dictation.py
             if (intent.hasExtra("speechMemory")) (application as HegemonApp).weak(intent.getIntExtra("speechMemory", 0), intent.getIntExtra("speechStep", 0))
             if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)

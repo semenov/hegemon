@@ -94,6 +94,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         channels() // in the language of now
         allowed = manager.areNotificationsEnabled()
         if (!allowed) return addressChanged()
+        if (BuildConfig.DEBUG && token == null) token = prefs.getString("pretend", null)
         if (google && token == null) FirebaseMessaging.getInstance().token.addOnCompleteListener { if (it.isSuccessful) given(it.result) else Log.add("push: no address: ${it.exception?.brief}") }
         else addressChanged()
     }
@@ -126,6 +127,8 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         if (card == Card.Late) { late = late.told(); keep() } else { answered = true; prefs.edit().putBoolean("asked", true).apply() }
         look()
     }
+    /** A debug build with a pretend Google (tools/android-push.py): the real one isn't asked for an address, also when Android has started the app anew. */
+    fun pretend(address: String) { prefs.edit().putString("pretend", address).apply(); given(address) }
     private fun keep() = prefs.edit().putString("late", late.toString()).apply()
 
     // Showing

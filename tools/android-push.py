@@ -2,6 +2,8 @@
 """Notifications on the Android emulator, without Google (docs/android.md, Notifications): a relay and two servers of its own, and tools/fake-google.py,
 which hands the relay's messages to the app as Google's services do. Real answers come, to the app on the screen, off it, ended, on a locked phone.
   tools/android.sh run && tools/android-push.py <dir with relayd, hegemon and client.test, as for android-connection.py> [port]
+With FIREBASE_KEY in the environment (hegemon secret run FIREBASE_KEY -- tools/android-push.py ...) the messages go through the real Google, to the
+address it gave the app: fewer checks, nothing pretended.
 Pictures go to <dir>/shots. Prints a line for each check, some two minutes; fails at the first that isn't so."""
 import base64, importlib.util, json, os, re, shutil, subprocess, sys, time, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__))
@@ -9,6 +11,7 @@ spec = importlib.util.spec_from_file_location('connection', here + '/android-con
 from_c = 'S PORT APP CHAT DEBUG sh adb shell fits on off cli link call log start opens seen tap shot screen'.split()
 globals().update({n: getattr(c, n) for n in from_c})
 GOOGLE = PORT + 100; ADDRESS = 'pretend:' + 'A' * 40
+REAL = os.environ.pop('FIREBASE_KEY', None)
 serial = f"emulator-{5600 + 2 * int(os.environ.get('HEGEMON_COPY', 0))}"
 
 def shade():
@@ -28,6 +31,10 @@ def state(b, change=None):
     if change: change([x for x in d if x.get('kind') == 'android'][-1]); json.dump(d, open(p, 'w')) # TestSend's phones come after it
     return d
 def device(b='a'): return [d for d in state(b) if d.get('kind') == 'android'][-1] # the ones before are of earlier runs
+def pretend():
+    c.running['google'] = subprocess.Popen(['python3', here + '/fake-google.py', S + '/google', str(GOOGLE), serial, os.environ.get('ADB', os.path.expanduser('~/Library/Android/sdk/platform-tools/adb'))])
+    fits('the pretend Google is there', lambda: os.path.exists(S + '/google/account.json') and os.path.getsize(S + '/google/account.json'))
+    os.environ.update(GOOGLE_PUSH_KEY=base64.b64encode(open(S + '/google/account.json', 'rb').read()).decode(), GOOGLE_PUSH_HOST=f'http://127.0.0.1:{GOOGLE}')
 def ended(): shell('input keyevent HOME'); fits('the app is ended', lambda: shell(f'am kill {APP}') is not None and not shell(f'pidof {APP}', quiet=True).strip())
 def main():
     adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); time.sleep(3); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0')
@@ -40,11 +47,10 @@ def main():
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
     sh('python3', here + '/stage-two.py', S)
     for b, name in (('a', 'MacBook Pro'), ('b', 'base')): json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=f'{S}/{b}/projects', mac_name=name), open(f'{S}/{b}/config.json', 'w'))
-    c.running['google'] = subprocess.Popen(['python3', here + '/fake-google.py', S + '/google', str(GOOGLE), serial, os.environ.get('ADB', os.path.expanduser('~/Library/Android/sdk/platform-tools/adb'))])
-    fits('the pretend Google is there', lambda: os.path.exists(S + '/google/account.json') and os.path.getsize(S + '/google/account.json'))
-    os.environ.update(GOOGLE_PUSH_KEY=base64.b64encode(open(S + '/google/account.json', 'rb').read()).decode(), GOOGLE_PUSH_HOST=f'http://127.0.0.1:{GOOGLE}')
-    on('relay'); time.sleep(0.5); on('a'); on('b')
-    run = lambda: start(*DEBUG[1:], '--es pushAddress ' + ADDRESS)
+    if REAL: os.environ['GOOGLE_PUSH_KEY'] = base64.b64encode(REAL.encode()).decode()
+    else: pretend()
+    on('relay'); os.environ.pop('GOOGLE_PUSH_KEY'); time.sleep(0.5); on('a'); on('b')
+    run = lambda: start(*DEBUG[1:], *(() if REAL else ('--es pushAddress ' + ADDRESS,)))
 
     run(); fits('the first page', lambda: seen('Scan the code'))
     opens(link('b')); tap('Connect'); fits('tied to the second computer', lambda: seen('base', 'backups'), 30)
@@ -53,7 +59,7 @@ def main():
     assert not device().get('push_token'), 'an address before they were allowed'
     tap('Allow'); time.sleep(1); shot('ask-system'); tap('Allow')
     fits('the question is gone', lambda: not seen('when an answer is ready'))
-    fits('the computer has the address', lambda: device().get('push_token') == ADDRESS and device()['push_kind'] == 'google')
+    fits('the computer has the address', lambda: (len(device().get('push_token') or '') > 100 if REAL else device().get('push_token') == ADDRESS) and device()['push_kind'] == 'google', 60)
 
     shell('input keyevent HOME'); time.sleep(1)
     answer('Для города подойдёт гибрид.')
@@ -67,6 +73,7 @@ def main():
     cli('b', 'push-test', 'The disk is nearly full'); fits('from the other computer, which names itself', lambda: has('Hegemon', 'disk is nearly', 'questions'))
     shell('cmd statusbar expand-notifications'); time.sleep(1.5); shot('shade')
     rest(run)
+    if not REAL: strange(run)
     assert not re.search(r'FATAL|AndroidRuntime.*' + APP, adb('logcat', '-d', '-s', 'AndroidRuntime:E')), 'it crashed'
     print('all is well')
 
@@ -82,6 +89,11 @@ def rest(run):
     shell('input keyevent HOME'); time.sleep(1.5); answer('Или в четверг.'); fits('off the screen it does again', lambda: has('city-bike', 'в четверг', 'done'))
     run(); shell('input keyevent BACK'); fits('back from the page leads to the list', lambda: seen('MacBook Pro', 'Projects'))
     shell('input keyevent HOME')
+    if REAL:
+        time.sleep(1); shell('dumpsys battery unplug'); shell('input keyevent KEYCODE_SLEEP'); shell('dumpsys deviceidle force-idle')
+        try: answer('Какой замок?\n\n- → Цепь\n- → Скоба'); fits('in deep sleep (Doze): a question comes', lambda: has('city-bike', 'Какой замок', 'questions'), 30)
+        finally: shell('dumpsys deviceidle unforce'); shell('dumpsys battery reset'); shell('input keyevent KEYCODE_WAKEUP')
+def strange(run):
     # Not for this phone's key
     was = open(f'{S}/a/state/devices.json').read()
     state('a', lambda d: d.update(key=base64.b64encode(b'\x09' + os.urandom(31)).decode()))

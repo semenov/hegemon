@@ -293,7 +293,7 @@ What `docs/protocol-review.md`, 4, assumed, against Google's documents:
 **New, not known then: a second version is coming.** Google's [`android_v2`](https://firebase.google.com/docs/cloud-messaging/send/v2-api) has `remote_notification` with `mutable_content`: Google's part wakes ours, which has 20 s to decrypt and give the text back; if it doesn't, a general text is shown. That is exactly Apple's way, and surer than a data message.
 It's a preview with a client library for trying only, and may change. The old way is called deprecated in places, but Google promises it [for years after the new one is final](https://firebase.google.com/docs/cloud-messaging/troubleshooting). So: the old way now, what's sent made in one function on the relay and what's shown in one on the phone, and go over when it's final.
 
-**How it is** (step 6, hgm-5g9cdg). All of it tried with a pretend Google only, until the user's Firebase project is there.
+**How it is** (step 6, hgm-5g9cdg). The Firebase project is `hegemon-82852`, the user's, free. Tried through the real Google too (Dec 31, the emulator with Android 16): each came within some 3 s, also with the app ended, the phone asleep and in Doze.
 
 - **The relay** (`relay/google.go`): `GOOGLE_PUSH_KEY`, the service account's JSON in base64; without it `google_push` isn't in its `can`, and the app says nothing of notifications. An RS256 word signed with the key is changed for a token that's good for an hour. What Google gets is made in `message`, what the phone shows in `Notes.show`: the two places to change for `android_v2`.
   `UNREGISTERED`, another project's address (`SENDER_ID_MISMATCH`) and one that's none (`message.token` among the wrong fields) are 410, so the computer forgets the address; any other error is tried again. A quiet note goes with normal priority and may wait while the phone sleeps.
@@ -306,7 +306,8 @@ It's a preview with a client library for trying only, and may change. The old wa
 - **"Came late"** (`Late`): how long each took against the quickest of the last ten, so a wrong clock changes nothing; more than five minutes, twice within a week and an hour apart. A phone that was off doesn't count; one without a network does, which nobody can tell apart afterwards, so the text says "if the phone was online". The advice goes by the maker.
 - **No Google services**: said once over the list, not beforehand. Android 8's image without Google is too old for the app now; the card wasn't seen on a screen.
 - **Trying it**: `tools/android-push.py <dir>`, some two minutes. `tools/fake-google.py` takes the relay's message and sends the app the very broadcast Google's services send (`com.google.android.c2dm.intent.RECEIVE`, which only root may, so on an emulator with `su`), so Firebase's own code receives it, also when the app was ended. A debug build takes an address by `--es pushAddress`.
-  What that can't show: Google's own delivery, sleep over hours, a maker's power saver. For the phone: `hegemon push-test`.
+  With the real Google, some of the same checks: `hegemon secret run FIREBASE_KEY -- tools/android-push.py <dir>`; the key goes to the script's own relay only.
+  What neither shows: sleep over hours, a maker's power saver. For the phone: `hegemon push-test`.
 
 ## Dictation
 
@@ -383,8 +384,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 
 Nothing now. In this order, each asked for when its step comes:
 
-1. **A project at Firebase** (for step 6, all the rest of which is done; free, no card): console.firebase.google.com, a new project, Google Analytics off, an Android app in it with the name `ai.semenov.hegemon`. Two files: `google-services.json`, given as the app is added, is no secret; Project settings → Service accounts → Generate new private key gives the one that goes to Hegemon as a secret, not into the chat.
-   Then: the first into `android/app/`, the second as `GOOGLE_PUSH_KEY` (base64) to the relay (`docs/credentials.md`).
+1. **A project at Firebase**: given on Dec 31, both files are in place (`android/app/google-services.json` in git, the key as `GOOGLE_PUSH_KEY` on the relay).
 2. **Their Android phone** on the cable (after step 2, needed by step 8): the four steps above.
 3. **Google's limited account** (before step 9; free): two-step sign-in and a payments profile with their legal name and address. The name may be seen by Google only or by friends too: not said in what was read.
 4. **A place for the second copy of the signing key** (made Dec 31, only on this Mac so far): a password manager or a disk of theirs.
