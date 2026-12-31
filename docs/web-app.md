@@ -84,7 +84,7 @@ hgm-zrqf7f, Dec 31. As the iPhone's (`docs/chat-ui.md`), by the same calls: `sea
 hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'s; what's here is after Android's `Dictation.kt`, `Splice` and `Speech.kt`: a rule changed there is changed here too.
 
 - **The computer recognizes**, by the same `/api/hearing` as for a phone; nothing for the page in the server but the list `webHere`. Never the browser's own `SpeechRecognition`: Chrome's sends the voice to Google.
-- **No model in the browser itself.** It would need WebAssembly allowed in the CSP, so a weaker page, and 290 MB in the browser, to do what the same computer does already. No model on the computer: the page offers to download it there.
+- **No model in the browser itself**: tried on Dec 31, it works, and isn't worth it: `docs/web-speech.md` (numbers, what the policy would lose, where 252 MB would lie). No model on the computer: the page offers to download it there.
 - The model's text is raw. Only at the seam with what the field had: a space, a small letter, a full stop dropped in the middle of a sentence (`model/splice.ts`).
 - `model/dictation.ts` is all of it but the sound: pieces, breaks, a server started anew (404: all again), a microphone taken away, what's stuck. Its clock comes from outside, so `web/test/dictation.test.ts` goes through minutes at once.
 - `net/mic.ts`: the microphone without the browser's cleaning for calls, an AudioWorklet out of a file of its own (`public/mic.js`: `script-src 'self'` lets it in, a `blob:` it wouldn't), 16 kHz by our own `Resampler`.
