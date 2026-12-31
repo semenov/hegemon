@@ -194,7 +194,7 @@ func (c *Chat) ocCharge(d *ocData, raw []byte, ended bool) bool {
 			if c.ocModels == nil {
 				c.ocModels = map[string]string{}
 			}
-			prefix := ocPrefix
+			prefix := orPrefix
 			if d.Model.Provider == "opencode-go" {
 				prefix = goPrefix
 			}
@@ -423,26 +423,4 @@ func (a allocation) agResult(model string, out []byte) string {
 	}
 	recordCharge("", a.gravity(model, v))
 	return d.Response
-}
-
-func (a allocation) routerResult(model string, raw []byte) {
-	var r struct {
-		Model string
-		Usage json.RawMessage
-	}
-	json.Unmarshal(raw, &r)
-	var u struct {
-		Input  json.RawMessage `json:"prompt_tokens_details"`
-		Output json.RawMessage `json:"completion_tokens_details"`
-	}
-	json.Unmarshal(r.Usage, &u)
-	v := counters(r.Usage, "prompt_tokens", "input", "completion_tokens", "output", "total_tokens", "total", "cost", "usd")
-	for k, n := range counters(u.Input, "cached_tokens", "read", "cache_write_tokens", "write") {
-		v[k] = n
-	}
-	for k, n := range counters(u.Output, "reasoning_tokens", "reason") {
-		v[k] = n
-	}
-	v.sum("input", "output")
-	recordCharge("", a.openCode(ocPrefix+cmp.Or(r.Model, model), v))
 }

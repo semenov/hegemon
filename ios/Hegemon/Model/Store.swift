@@ -45,7 +45,6 @@ final class AppStore {
     @ObservationIgnored private var checking: (chats: SentRows<ChatSummary>, tasks: SentRows<TaskRow>, topics: SentRows<ChatSummary>?)?
     #endif
     var limits: Limits?
-    var balance: Balance?
     var codexLimits: CodexLimits?
     /// The windows of all the subscriptions with the computer's forecast (backend/forecast.go); nil from a server before Dec 31. Read them by `windows(_:)`.
     var forecast: [UsageReport.Window]?
@@ -399,7 +398,7 @@ final class AppStore {
 
     /// Another Mac's plans aren't this one's.
     private func forgetLimits() {
-        limits = nil; forecast = nil; codexLimits = nil; goLimits = nil; antigravityLimits = nil; balance = nil; agents = nil
+        limits = nil; forecast = nil; codexLimits = nil; goLimits = nil; antigravityLimits = nil; agents = nil
     }
 
     func loadModels() async {
@@ -850,7 +849,7 @@ final class AppStore {
             show(chats: l.chats.rows, tasks: l.tasks?.rows ?? [])
             show(topics: l.topics?.rows, older: l.olderTopics)
             forecast = l.forecast
-            show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
+            show(limits: l.limits, codex: l.codex, antigravity: l.antigravity, models: l.models)
             if let s = l.system { Computer.shared.learn(s, of: mac) }
             if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
             show(go: l.go)
@@ -892,7 +891,7 @@ final class AppStore {
             show(topics: macList?.topics?.rows, older: l.rest.olderTopics ?? olderTopics)
             let r = l.rest
             if let f = r.forecast { forecast = f }
-            show(limits: r.limits, balance: r.balance, codex: r.codex, antigravity: r.antigravity, models: r.models)
+            show(limits: r.limits, codex: r.codex, antigravity: r.antigravity, models: r.models)
             if let a = r.agents, a != agents { withAnimation(.snappy) { agents = a } }
             if let go = r.go { show(go: go) }
             if let s = r.start, s != startsOn { startsOn = s }
@@ -951,9 +950,8 @@ final class AppStore {
         learnTopics()
     }
 
-    private func show(limits l: Limits?, balance b: Balance?, codex: CodexLimits?, antigravity: CodexLimits?, models m: String?) {
+    private func show(limits l: Limits?, codex: CodexLimits?, antigravity: CodexLimits?, models m: String?) {
         if let l { limits = l }
-        if let b { balance = b }
         if let codex { codexLimits = codex }
         if let antigravity { antigravityLimits = antigravity }
         // A plan bought or ended on the Mac: other models. The first word of it goes with the list just loaded.

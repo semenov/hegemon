@@ -393,7 +393,7 @@ struct ChatView: View {
         // Above the scroll view, not over it: over it, the scroll view takes the clicks.
         .macHeader {
             // As the phone's bar (the user asked): the list button where Back is, the name's
-            // capsule in the middle, the limit's ring or the balance on the right.
+            // capsule in the middle, the limit's ring on the right.
             ZStack {
                 titleButton
                 HStack {

@@ -235,7 +235,7 @@ func TestStage(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, x.want)
 		}
 	}
-	for model, want := range map[string]string{"": "claude", "opus": "claude", cxPrefix + "x": "codex", ocPrefix + "x": "opencode", agPrefix + "x": "antigravity"} {
+	for model, want := range map[string]string{"": "claude", "opus": "claude", cxPrefix + "x": "codex", orPrefix + "x": "opencode", agPrefix + "x": "antigravity"} {
 		if got := (Todo{Model: model}).wire().Engine; got != want || got == "" {
 			t.Errorf("%q: %q, want %q", model, got, want)
 		}

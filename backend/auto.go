@@ -250,7 +250,6 @@ func (c *Chat) releaseTask(id string) {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		if i := c.todoAt(id); i >= 0 {
 			t := &c.todos[i]
-			c.countCost(t)
 			t.Running = false
 			c.endRun(t, "stopped", c.sessionOf(t))
 		}
@@ -801,7 +800,6 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 	job, on := c.auto().job(id)
 	merges := !on && t.MergeAt > 0 && !t.answered() && !t.Changed
 	if !on {
-		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside, Own: byUser && lowOf(c.modelFor(*t)) != nil}
 		if c.inCopy(*t) && !aside {
 			job.Copy, job.Base = p.copy, p.base
@@ -819,7 +817,6 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 		}
 		c.endRun(t, "stopped", "") // cut off
 		t.runStart(p.repos)        // none for one aside: what's committed meanwhile is another's
-		c.costFrom(t)
 		t.event(evStarted, engineOf(c.modelFor(*t)))
 		switch {
 		case len(t.Runs) > 1: // what the user said was told as they said it (tellAnswer)
@@ -962,7 +959,6 @@ func (c *Chat) noPlace(id string, j Job, why error) {
 	for _, id := range c.together(id) {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		t := &c.todos[c.todoAt(id)]
-		c.countCost(t)
 		t.Running = false
 		c.endRun(t, "stopped", c.sessionOf(t))
 	}
@@ -1009,7 +1005,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		a.dropJob(j.Task)
 		if how != "failed" {
 			a.Fails = 0
-		} else if out == "" && !slices.Contains([]string{goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, text) { // these say nothing of the others
+		} else if out == "" && !slices.Contains([]string{goNoModel, goNoPlan}, text) { // these say nothing of the others
 			a.Fails++
 		}
 	})

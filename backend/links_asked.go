@@ -164,7 +164,6 @@ func (c *Chat) endAnswering(id, failed string, lost bool) {
 		}
 	}
 	t.Answering = nil
-	c.countTalk(t)
 	how, stops := "said nothing", false
 	switch {
 	case a.Ask != "" && !t.answered(): // else the user has just said something: that goes first, with the question

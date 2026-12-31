@@ -22,7 +22,7 @@ final class SwitchEngine: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         pill.tap()
         shot("switch1")
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash", close: false)
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash", close: false)
         shot("switch2")
         app.buttons["model.done"].tap()
         XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
@@ -31,16 +31,16 @@ final class SwitchEngine: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Switch"].waitForNonExistence(timeout: 5))
         shot("switch3-cancelled")
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash") // Cancel leads back to the models
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash") // Cancel leads back to the models
         XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
         app.buttons["Switch"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to DeepSeek Flash'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to DeepSeek V4.1 Flash'")).firstMatch.waitForExistence(timeout: 10))
         app.textFields["composer.field"].tap()
         sleep(1)
         shot("switch4")
     }
 
-    /// The same in Russian: OpenCode is the agent, OpenRouter only where the money is.
+    /// The same in Russian: OpenCode is the agent.
     func testRussian() throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
@@ -59,17 +59,12 @@ final class SwitchEngine: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         pill.tap()
         shot("ru-switch1")
-        XCTAssertFalse(app.buttons["OpenRouter"].exists)
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash")
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash")
         let ask = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'получит этот разговор'")).firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5))
         shot("ru-switch2")
         app.buttons["Переключить"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Теперь DeepSeek Flash на OpenCode'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Теперь DeepSeek V4.1 Flash на OpenCode'")).firstMatch.waitForExistence(timeout: 10))
         shot("ru-switch3")
-        let coin = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Баланс OpenRouter'")).firstMatch
-        XCTAssertTrue(coin.waitForExistence(timeout: 5))
-        coin.tap()
-        shot("ru-switch4")
     }
 }

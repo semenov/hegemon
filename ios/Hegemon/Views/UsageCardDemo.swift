@@ -30,12 +30,11 @@ struct UsageCardDemo: View {
         .init(pool: pool, group: group, used: used, at: now, resets: now + left, minutes: minutes, state: state, ends: ends.map { now + $0 }, lately: lately.map { now + $0 })
     }
 
-    private static func make(_ name: String, _ ready: [String], out: String? = nil, metered: Bool = false, balance: Balance? = nil, _ windows: [UsageReport.Window] = []) -> Case {
+    private static func make(_ name: String, _ ready: [String], out: String? = nil, metered: Bool = false, _ windows: [UsageReport.Window] = []) -> Case {
         let s = AppStore(mac: nil)
         s.agents = ["claude", "codex", "opencode", "antigravity"].map { AgentInfo(id: $0, state: ready.contains($0) ? "ready" : $0 == out ? "signed_out" : "absent", metered: metered && ready.first == $0) }
         s.forecast = windows
         if windows.contains(where: { $0.pool == "OpenCode Go" }) { s.goLimits = CodexLimits(windows: []) }
-        s.balance = balance
         return Case(name: name, store: s)
     }
 
@@ -45,13 +44,11 @@ struct UsageCardDemo: View {
         let go = [w("OpenCode Go", 300, 0.31, 4 * h), w("OpenCode Go", 10080, 0.55, 2 * d), w("OpenCode Go", 43200, 0.71, 11 * d, "tight")]
         let gemini = [w("Antigravity · gemini", 300, 0.22, 3 * h), w("Antigravity · gemini", 10080, 0.35, 5 * d)]
         let others = [w("Antigravity · others", 300, 0.58, 1 * h), w("Antigravity · others", 10080, 0.4, 5 * d)]
-        let money = Balance(total: 50, used: 37.6, today: 0.42, week: 3.85, month: 12.31, at: now)
         switch page {
         case 1: return [
             make("Claude; Codex signed out", ["claude"], out: "codex", claude),
             make("Codex, runs out", ["codex"], codex),
             make("OpenCode Go", ["opencode"], go),
-            make("OpenCode, OpenRouter", ["opencode"], balance: money),
             make("Antigravity", ["antigravity"], gemini + others),
             make("Antigravity free, a week alone", ["antigravity"], [w("Antigravity · gemini", 10080, 0.35, 5 * d), w("Antigravity · others", 10080, 0.9, 5 * d, "short", ends: 2 * d)]),
         ]
@@ -66,7 +63,7 @@ struct UsageCardDemo: View {
         case 3: return [
             make("Claude, Codex", ["claude", "codex"], claude + codex),
             make("Claude, Antigravity", ["claude", "antigravity"], claude + gemini + others),
-            make("Claude, its week in the ring, OpenRouter", ["claude", "opencode"], balance: money, [w("Claude", 300, 0.1, 2 * h), w("Claude", 10080, 0.92, 1.5 * d, "short", ends: 1 * d)]),
+            make("Claude, its week in the ring, OpenCode Go", ["claude", "opencode"], go + [w("Claude", 300, 0.1, 2 * h), w("Claude", 10080, 0.92, 1.5 * d, "short", ends: 1 * d)]),
             make("Codex, OpenCode Go", ["codex", "opencode"], codex + go),
             make("Claude by a key, Codex unknown", ["claude", "codex"], metered: true),
             make("Antigravity, OpenCode unknown", ["antigravity", "opencode"], gemini + others),
@@ -74,7 +71,7 @@ struct UsageCardDemo: View {
         default: return [
             make("Claude, Codex, OpenCode Go", ["claude", "codex", "opencode"], claude + codex + go),
             make("Claude, Codex, Antigravity", ["claude", "codex", "antigravity"], claude + [w("Codex", 10080, 0.3, 4 * d)] + gemini + others),
-            make("Claude by a key, OpenRouter, Codex unknown", ["claude", "codex", "opencode"], metered: true, balance: money),
+            make("Claude by a key, OpenCode Go, Codex unknown", ["claude", "codex", "opencode"], metered: true, go),
             make("All four", ["claude", "codex", "opencode", "antigravity"], claude + codex + go + gemini + others),
             make("None, Claude signed out", [], out: "claude"),
         ]

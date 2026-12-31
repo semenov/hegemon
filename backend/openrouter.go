@@ -1,71 +1,50 @@
 package main
 
-import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"time"
-)
+// Until Dec 31 OpenCode's models could also be paid for by use, from an OpenRouter balance: a model value "or:<its id there>".
+// The user gave it up (hgm-eewhgc), so OpenCode works on its Go subscription alone. What was saved with such a model goes on
+// with the nearest one of the subscription: chats and sessions as they're loaded (newChat), tasks, schedules, the settings.
+// A finished task keeps its own, which is who did it; what was spent stays in the statistics.
 
-// openrouterURL: TOWER_OPENROUTER is a stand-in's, for tries that spend nothing (tools/openrouter-mock.py).
-func openrouterURL() string { return envOr("TOWER_OPENROUTER", "https://openrouter.ai/api/v1/") }
+import "strings"
 
-// askOpenRouter sends one system and one user message to a model on OpenRouter and returns
-// its answer and what it cost. jsonOut asks for a JSON object.
-func askOpenRouter(a allocation, model, system, user string, maxTokens int, jsonOut bool, timeout time.Duration) (string, float64, error) {
-	key := openrouterKey()
-	if key == "" {
-		return "", 0, errors.New("no OpenRouter key")
+const orPrefix = "or:"
+
+// fromRouter are the models there were, by their ids there, and what takes their place.
+var fromRouter = map[string]struct{ name, now string }{
+	"~deepseek/deepseek-flash-latest": {"DeepSeek Flash", goUsual},
+	"~z-ai/glm-flash-latest":          {"GLM Flash", goPrefix + "glm-5.3-flash"},
+	"minimax/minimax-m3.1-flash":      {"MiniMax Flash", goPrefix + "minimax-m4"},
+	"~deepseek/deepseek-pro-latest":   {"DeepSeek Pro", goPrefix + "glm-5.3"},
+	"~moonshotai/kimi-pro-latest":     {"Kimi Pro", goPrefix + "kimi-k3.1-pro"},
+}
+
+func onRouter(model string) bool { return strings.HasPrefix(model, orPrefix) }
+
+// offRouter is the model to go on with; any other than OpenRouter's stays.
+func offRouter(model string) string {
+	if !onRouter(model) {
+		return model
 	}
-	req := map[string]any{
-		"model": model,
-		"messages": []map[string]string{
-			{"role": "system", "content": system},
-			{"role": "user", "content": user},
-		},
-		"temperature": 0,
-		"max_tokens":  maxTokens,
-		"reasoning":   map[string]any{"enabled": false},
-		"usage":       map[string]bool{"include": true},
+	if m, ok := fromRouter[strings.TrimPrefix(model, orPrefix)]; ok {
+		return m.now
 	}
-	if jsonOut {
-		req["response_format"] = map[string]string{"type": "json_object"}
+	return goUsual
+}
+
+// leaveRouter does it for what's saved. The levels of the two aren't the same, so the new one starts on its usual.
+func leaveRouter(model, effort *string) bool {
+	if !onRouter(*model) {
+		return false
 	}
-	body, _ := json.Marshal(req)
-	r, _ := http.NewRequest("POST", openrouterURL()+"chat/completions", bytes.NewReader(body))
-	r.Header.Set("Authorization", "Bearer "+key)
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Title", "Hegemon")
-	resp, err := (&http.Client{Timeout: timeout}).Do(r)
-	if err != nil {
-		return "", 0, err
+	*model, *effort = offRouter(*model), ""
+	return true
+}
+
+// cost is what a task's runs took from that balance, in dollars. Those done in one session with others counted what it took meanwhile.
+func (t Todo) cost() float64 {
+	sum := 0.0
+	for _, r := range t.Runs {
+		sum += r.Cost
 	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Usage struct {
-			Cost float64 `json:"cost"`
-		} `json:"usage"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	json.Unmarshal(data, &out)
-	a.routerResult(model, data)
-	if out.Error != nil || len(out.Choices) == 0 {
-		msg := fmt.Sprintf("status %d", resp.StatusCode)
-		if out.Error != nil {
-			msg = out.Error.Message
-		}
-		return "", out.Usage.Cost, errors.New(clip(msg, 200))
-	}
-	return out.Choices[0].Message.Content, out.Usage.Cost, nil
+	return sum
 }

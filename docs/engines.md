@@ -2,7 +2,7 @@
 
 What's the same for all of them is here. Each one's own, and what grew beside it, has been apart since Dec 31:
 
-- `docs/opencode.md`: OpenCode chats, the Go subscription, OpenRouter and tasks for money, tasks on OpenCode
+- `docs/opencode.md`: OpenCode chats, the Go subscription, tasks on OpenCode
 - `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login
 - `docs/antigravity.md`: Antigravity: what its terms allow, instructions, the sandbox, how it went
 - `docs/token-usage.md`: tokens counted, the forecast of limits, the screen of agents and usage
@@ -121,7 +121,7 @@ No answer leaves what was known.
   `auth status` may still say yes when the login has run out: an answer with "Please run /login" marks it signed out (`claudeNoLogin`) until an answer or `get_usage` succeeds.
 - Codex: `account/read` says `chatgpt` for a login that has run out too, so the word is `account/rateLimits/read`'s, which asks OpenAI. After a lost login a new
   app-server is asked, since one that runs keeps the login it began with.
-- OpenCode: connected with Go or with a key of OpenRouter's; signed in without either is `no_plan`.
+- OpenCode: connected with Go; signed in without it is `no_plan`.
 - Antigravity: `agy usage` signed out: "Please sign in…", 1 (`agy models` says it too, but exits with 0). Once Google has closed it (`agClosed`) it isn't asked again.
 - `TOWER_AGENTS=1 go test -v -run TestAgentsLive .` asks the real four (9 s). Signed out was seen with empty profiles (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*_HOME`, for agy `HOME`);
   a login that has run out was not seen with this code.
@@ -156,23 +156,23 @@ hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, bo
   the chat goes to. One that failed because the agent was signed out or had no money starts again. Another model of the same agent goes to them too, in the same session.
 - **One task alone**: "Who does it" on its page works while it's being done. The same panel as a chat's, with "As the chat" on top; Claude's models by name are there too since Dec 25 (before: only "Claude", with the chat's).
 - **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
-  goes over to another agent by itself, and OpenRouter's paid models are never offered. What it asks first: below.
+  goes over to another agent by itself. What it asks first: below.
 - **A chat goes on by itself after the limit** (Dec 31, hgm-wcv4bj; `backend/limit_wait.go`, `LimitWait` in `ContinueOn.swift`): the project's chat, HQ and topics, with all four agents, a minute after the reset. The broken answer's own item keeps when
   (`Item.GoesOn`), so there's no second state, and a restart loses nothing. Nothing done yet about the message: it's sent again and moves to the end; else "Go on." from "After the limit", with a note.
   A try that comes to nothing leaves nothing in the chat (`dropVain`), and no second notification within the hour.
   - The reset unknown: every 30 minutes, as the queue; the agent is asked for its limits first, and a time that turns up is taken over.
   - Ended by the user's next message, Stop, "Don't go on", another agent, Start fresh, the archive, deleting (`endWait`). Not by other agents' letters or the app's own words; news of the tasks, looks at old questions and scheduled messages wait till it has gone on.
   - One chat every 10 s (`limitLoop`), the longest waiting first. The computer stays awake for a wait under 12 hours, as for tasks.
-  - Not: models paid from OpenRouter (it would take money by itself), comments under a question, another task's question (who asked has been told there's no answer). Android shows only when the limit resets (docs/android.md).
+  - Not: comments under a question, another task's question (who asked has been told there's no answer). Android shows only when the limit resets (docs/android.md).
   - Tests: `TestLimit*` in `limit_wait_test.go`. A new field of `Item` goes into `savedItem.same`, else it's not saved: that's what they caught.
 - **What's asked before a switch, and how often** (hgm-enrfh7, Dec 31; the user of the panel that came each time: "I think this screen isn't needed, or should be shown only once, when the user doesn't know yet what happens there"). `ChatModel.question` decides, nil is "go over at once":
   - The explanation (what the new agent gets, the tasks, whose limit) once, before a chat's first switch; not under "Go on from here with", whose buttons say it themselves.
-  - Money: before the first time a chat or a task goes to a model paid from OpenRouter, from Go's to a paid one of the same agent too. Google: before the first time to Antigravity. Once each, wherever it was.
+  - Google: before the first time to Antigravity. Once, wherever it was.
   - Something in the background would be ended (the chat's, or that of a task under way that goes along): each time, it can't be brought back.
   - An agent in the middle of an answer is no reason: the work goes on from the same place.
   - But for the first one, a question has only the lines it's asked for.
   - "The first time" is over all devices: the server marks the user's own switches (`backend/switched.go`, `switched.json`, `switched` in the list), not those where an agent names a task's model. A cancelled one doesn't count. Chats that had switched before it was
-    kept count (`backfillSwitched`; for money only if the chat is on a paid model now). With an older server the app remembers until it's started anew.
+    kept count (`backfillSwitched`). With an older server the app remembers until it's started anew.
   - The chat says after a switch what went over and what stayed: "Switched to…" and `tasksFollow`'s line with the count and the tasks that stay. That's enough without the panel.
   - It's a panel from the bottom, `SwitchSheet`, or the second page of the models' panel (`docs/chat-ui.md`), the same for the composer's menu, the session panel's Model row, "Go on with Antigravity?" and a task's "Who does it". Test: `SwitchOnce`.
 - Tried live, both ways round all four (`TestSwitchLive`, `docs/testing.md`): a long chat with a compact, a picture and a file, the middle of work, a background command, tasks begun and waiting, models of one agent.
@@ -184,7 +184,7 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
 
 - **Stored** in `Todo.Model`: "" goes by the chat, whatever it's on when the task starts, so a chat switched meanwhile takes its waiting tasks along;
   `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. One being done goes over too ("Switching to another agent"). A finished task keeps what it was really on ("" = Claude).
-- **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is dollars. `PATCH {model}` takes `chat` too. An older
+- **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is the dollars an old task took through OpenRouter. `PATCH {model}` takes `chat` too. An older
   app sends "" for Claude, which in a chat on another agent is taken as Claude named.
 - **Named in words, in the chat** (`backend/pick_model.go`; hgm-ny2tvd, the user, Dec 25: "so that I tell you who does this task and you can start it"): `hegemon task add --model "Gemini Carbon" --effort high`; for one on the list,
   begun or not, `hegemon task model <task>` with the same, an agent's flag or `--as-chat` (the same code as the card, `editTodo`), then `hegemon task start`; `hegemon models [<agent>]` lists the names and levels.
@@ -193,7 +193,6 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
   - Older versions are marked in the list, and who does it stays out of the task's text: in the first probes Luna and Helium asked "which Haiku, 5.5 or 4.5?", and a session took "let Haiku do it, don't start yet" in its text for its own work.
   - "Opus" is Claude Code's, though Antigravity has it too: Google keeps what's said there, so that one only with `--antigravity`.
   - A level the model hasn't is refused with the list (the card just drops it). A level alone: the same model, at that level. Another model of the same agent keeps the level named for the task.
-  - **OpenRouter's paid ones are refused**, but for the one the chat or the task is on already: the user picks them on the page. An agent's flag "the user agreed" would be only its word.
   - A signed-out agent or a used-up limit is said in the command's answer; the task is added all the same.
 - Its agent signed out, or the limit is used up: the task waits or fails and says why; it never goes to another agent by itself (after a limit the app offers others).
 - `--after` goes on as the one it continues; `--codex`, `--opencode`, `--claude`, `--antigravity` name an agent. No separate model for tasks, no model per project: the user turned both down.

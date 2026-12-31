@@ -26,7 +26,7 @@ import (
 const (
 	agentAbsent  = "absent"
 	agentOut     = "signed_out"
-	agentNoPlan  = "no_plan" // OpenCode: signed in, but with nothing Hegemon's models are paid from
+	agentNoPlan  = "no_plan" // OpenCode: signed in, but without the Go subscription, which Hegemon's models are on
 	agentClosed  = "closed"  // Google has closed Antigravity to the account
 	agentReady   = "ready"
 	agentUnknown = "unknown" // not asked yet, or it didn't answer
@@ -37,7 +37,6 @@ type agentInfo struct {
 	State      string `json:"state"`
 	Plan       string `json:"plan,omitempty"`        // max, plus, as the program calls it
 	Metered    bool   `json:"metered,omitempty"`     // paid by use, with an API key: no limits to show
-	OpenRouter bool   `json:"openrouter,omitempty"`  // OpenCode has a key of OpenRouter's: there's a balance
 	SignInEnds int64  `json:"signin_ends,omitempty"` // unix ms: when it has to be signed in to anew, where the program says (agent_login.go)
 	Program    string `json:"program,omitempty"`     // what to type for it in a terminal, if its name alone may not be found: ~/.local/bin/claude
 }
@@ -299,19 +298,13 @@ func checkOpenCode() (agentInfo, error) {
 	if !onMac(opencodeBin()) {
 		return agentInfo{State: agentAbsent}, nil
 	}
-	a := agentInfo{State: agentReady, OpenRouter: openrouterKey() != ""}
-	if a.OpenRouter && currentBalance() == nil {
-		refreshBalance()
-	}
-	err := refreshGo(true)
-	if err != nil && !a.OpenRouter {
+	a := agentInfo{State: agentReady}
+	if err := refreshGo(true); err != nil {
 		return a, err
 	}
 	switch {
 	case currentGo() != nil:
 		a.Plan = "go"
-	case a.OpenRouter:
-		a.Metered = true
 	case ocSignedIn.Load():
 		a.State = agentNoPlan
 	default:

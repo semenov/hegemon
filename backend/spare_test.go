@@ -64,7 +64,6 @@ func TestLowLimit(t *testing.T) {
 		{"its own week", "claude-sonnet-5-6", map[string][2]any{"seven_day_sonnet": {0.99, later}}, 1},
 		{"reset, by the clock only", "opus", map[string][2]any{"five_hour": {0.96, time.Now().Add(-time.Minute)}}, 4},
 		{"reset long ago", "opus", map[string][2]any{"five_hour": {0.96, time.Now().Add(-time.Hour)}}, 0},
-		{"money", "or:x/y", map[string][2]any{"five_hour": {1.0, soon}}, 0},
 	} {
 		claudeUsed(x.w)
 		low := lowOf(x.model)

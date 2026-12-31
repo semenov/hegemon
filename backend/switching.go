@@ -240,7 +240,6 @@ func (c *Chat) setModel(model, effort string) error {
 			return err
 		}
 	}
-	payer := isGo(model) != isGo(c.meta.Model)
 	was, wasEffort := c.meta.Model, c.meta.Effort
 	c.meta.Model, c.meta.Effort = model, effort
 	if model != was {
@@ -267,12 +266,6 @@ func (c *Chat) setModel(model, effort string) error {
 		} else {
 			text = "Effort: the model's usual"
 		}
-	}
-	switch { // within OpenCode the bill may go elsewhere
-	case payer && isGo(model):
-		text = "Switched to " + label + ", on the OpenCode Go subscription"
-	case payer:
-		text = "Switched to " + label + ", paid from the OpenRouter balance"
 	}
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
 	c.emitMeta()
@@ -402,7 +395,7 @@ func (c *Chat) tasksFollow(was string) {
 // agentsFault: the task failed for what only its agent lacks.
 func agentsFault(why string) bool {
 	return strings.HasPrefix(why, agClosedText) ||
-		slices.Contains([]string{claudeTaskSignedOut, cxTaskSignedOut, agTaskSignedOut, goTaskSignedOut, goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, why)
+		slices.Contains([]string{claudeTaskSignedOut, cxTaskSignedOut, agTaskSignedOut, goTaskSignedOut, goNoModel, goNoPlan}, why)
 }
 
 // moveRunning has a task under way go on with the model, from where it is: its folder or copy, its steps and its
@@ -475,7 +468,7 @@ type move struct {
 }
 
 // moves are the agents that are signed in and have something left of their limits, each with the model it would
-// start on. Never one that takes money: that the user picks themselves.
+// start on.
 func moves() []move {
 	out := []move{}
 	for _, a := range currentAgents() {
@@ -496,7 +489,7 @@ func moves() []move {
 			if m == "" && engine != "" {
 				continue
 			}
-			if why, _ := unfit(m); why != "" || paid(m) {
+			if why, _ := unfit(m); why != "" {
 				continue
 			}
 			if _, hit := limitOf(m); hit {
@@ -527,10 +520,13 @@ func (c *Chat) noteLimit(turn *Item) {
 
 // modelLabel names a model as the menu does: "Sonnet 5.5", "DeepSeek Flash".
 func modelLabel(model, engine string) string {
-	for _, m := range slices.Concat(availableModels(), codexModels(), agNames(), goPicked, ocModels) {
+	for _, m := range slices.Concat(availableModels(), codexModels(), agNames(), goPicked) {
 		if m.Value == model && m.Value != "default" {
 			return m.Name
 		}
+	}
+	if m, ok := fromRouter[strings.TrimPrefix(model, orPrefix)]; ok {
+		return m.name
 	}
 	if model == "" {
 		if engine == "opencode" {

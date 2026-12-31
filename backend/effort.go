@@ -67,6 +67,7 @@ func modelOf(model string) (modelInfo, bool) {
 // leveled is what to keep for a model and the level chosen for it: a level it hasn't is dropped, Antigravity's
 // goes into the model.
 func leveled(model, effort string) (string, string) {
+	model = offRouter(model) // from an older app, or a task done long ago
 	if effort == "" {
 		return model, ""
 	}
@@ -182,12 +183,11 @@ func ocLevelsPath() string { return filepath.Join(stateDir, "opencode-levels.jso
 func setOCLevels(list []ocModel) {
 	now := map[string][]string{}
 	for _, m := range list {
-		prefix := map[string]string{"openrouter": ocPrefix, "opencode-go": goPrefix}[m.Provider]
-		if prefix == "" {
+		if m.Provider != "opencode-go" {
 			continue
 		}
 		for _, v := range m.Variants {
-			now[prefix+m.ID] = append(now[prefix+m.ID], v.ID)
+			now[goPrefix+m.ID] = append(now[goPrefix+m.ID], v.ID)
 		}
 	}
 	if len(now) == 0 {

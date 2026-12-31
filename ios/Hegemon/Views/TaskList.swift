@@ -760,21 +760,19 @@ private struct TaskDetails: View {
     }
 
     /// Who does it, until it starts: the chat's model, unless another is named, by a word in the chat or here. One that was begun
-    /// goes over with its conversation. OpenRouter's models are here too, marked: the user agreed to the money where they
-    /// pick such a model themselves (Dec 24).
+    /// goes over with its conversation.
     private func doer(_ t: Todo, _ model: String, _ store: AppStore) -> some View {
         let byChat = store.startsOn != nil // a server that knows "the chat's"
         let pick = ModelPick(model, t.effort ?? "")
         let name = store.models.named(pick)
-        // Which agent, where the model's name doesn't tell, and whose limit or money.
+        // Which agent, where the model's name doesn't tell, and whose limit.
         let who = switch t.doer {
         case .codex: tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT")
-        case .openCode where t.isPaid: tr("paid from OpenRouter", "за деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left", ", там \(BalanceCoin.dollars($0.left))") } ?? "")
         case .openCode: tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
         case .antigravity: tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google")
         case .claude: tr("on your Claude plan", "по вашему плану Claude")
         }
-        let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.doer == .claude || t.isPaid ? ", " : ": ")
+        let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.doer == .claude ? ", " : ": ")
         let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + "."
             + (t.running == true ? tr(" Another would go on from the same place.", " Другой продолжит с того же места.") : "")
         let title = Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)

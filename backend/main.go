@@ -237,7 +237,6 @@ func serve() {
 	go serveOutside()
 	go watchDirect()
 	go reapIdle()
-	go watchBalance()
 	go watchTraffic()
 	go backupLoop()
 	go restLoop()

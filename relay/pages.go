@@ -43,8 +43,8 @@ time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by th
 <p>Open the app and point it at the code, or type its digits.</p>
 <h2>What this server knows</h2>
 <p>Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk
-about: that's encrypted between the phone and the computer. Versions of Hegemon up to 0.1.1 still send
-here the start of a new project's first message (up to 600 characters) for its name: it's passed to a model through OpenRouter and isn't kept here. Newer ones name projects on the computer. Files are encrypted too, and deleted once the computer has them, or after an hour.
+about: that's encrypted between the phone and the computer.
+Files are encrypted too, and deleted once the computer has them, or after an hour.
 <code>hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
 <p>If you report a problem from the app, what you wrote and the versions and logs it showed you come here readable, go on to us as a letter
 and are deleted here once it's out, after a month at the latest. Names, paths and messages are left out of those logs.</p>
@@ -60,8 +60,8 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
 <h2>Что знает этот сервер</h2>
 <p>Вашу почту, имена компьютеров и привязанных к ним устройств и когда они были на связи. О чём вы говорите, он не знает:
-это зашифровано между телефоном и компьютером. Версии Hegemon до 0.1.1 включительно ещё присылают сюда
-начало первого сообщения нового проекта (до 600 знаков), чтобы дать ему имя: оно передаётся модели через OpenRouter и здесь не хранится. Более новые дают имя на самом компьютере. Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
+это зашифровано между телефоном и компьютером.
+Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
 <code>hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
 <p>Если вы сообщите из приложения о проблеме, ваши слова, версии и журнал, которые оно вам показало, придут сюда в открытом виде и уйдут нам письмом.
 Здесь они удаляются, как только письмо ушло, самое позднее через месяц. Имён, путей и сообщений в этом журнале нет.</p>

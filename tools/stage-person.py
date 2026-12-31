@@ -25,7 +25,7 @@ for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
 
 on = dict(two=('claude', 'codex'), many=('claude', 'codex', 'opencode', 'antigravity')).get(case, ('claude',))
 plans = dict(claude='pro', codex='plus', opencode='go', antigravity='')
-write('agents', {a: dict(id=a, state='ready' if a in on else 'absent', plan=plans[a] if a in on else '', openrouter=a == 'opencode' and a in on) for a in plans})
+write('agents', {a: dict(id=a, state='ready' if a in on else 'absent', plan=plans[a] if a in on else '') for a in plans})
 win = lambda used, minutes, left, group=None: dict(used=used, minutes=minutes, resets=now // 1000 + left, **(dict(group=group) if group else {}))
 write('limits', dict(status='allowed', unifiedWindows=dict(five_hour=dict(utilization=.38, resetsAt=now // 1000 + 2 * H + 1500), seven_day=dict(utilization=.21, resetsAt=now // 1000 + 3 * D))))
 if 'codex' in on: write('codex-limits', dict(windows=[win(.12, 300, 4 * H), win(.03, 10080, 6 * D)], plan='plus', at=now // 1000))

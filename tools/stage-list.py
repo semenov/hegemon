@@ -9,7 +9,9 @@ open(f'{S}/bin/claude', 'w').write('#!/bin/sh\nexec sleep 100000\n'); os.chmod(f
 real = os.path.expanduser('~/Library/Application Support/hegemon/')
 for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
     if os.path.exists(real + f + '.json'): shutil.copy(real + f + '.json', S + '/state/')
-json.dump({a: dict(id=a, state='ready', openrouter=a == 'opencode') for a in ('claude', 'codex', 'opencode', 'antigravity')}, open(S + '/state/agents.json', 'w'))
+json.dump({a: dict(id=a, state='ready') for a in ('claude', 'codex', 'opencode', 'antigravity')}, open(S + '/state/agents.json', 'w'))
+# Without a subscription there are no models of Go's, nor their names.
+json.dump(dict(windows=[dict(used=0.2, minutes=300, resets=now // 1000 + 9000)], models=[], at=now // 1000), open(S + '/state/go-plan.json', 'w'))
 json.dump(dict(projects_dir=S + '/projects'), open(S + '/config.json', 'w')) if not os.path.exists(S + '/config.json') else None
 json.dump(dict(model=sys.argv[2] if len(sys.argv) > 2 else 'haiku'), open(S + '/state/settings.json', 'w'))
 
@@ -36,7 +38,7 @@ chat(4, long, 'ag:gemini-4-neon-high', tasks=12, pinned=True)
 chat(5, long + '-2', 'cx:gpt-6.3-astra')
 chat(6, 'home-inventory-app', 'cx:gpt-6.3-astra', tasks=3)
 chat(7, 'on-claude', 'opus', 'claude-opus-5-6', tasks=2)
-chat(8, 'paid', 'or:~deepseek/deepseek-flash-latest')
+chat(8, 'old-router', 'or:~deepseek/deepseek-flash-latest') # from before Dec 31: goes on with DeepSeek V4.1 Flash of Go
 chat(9, 'gone-model', 'cx:gpt-0-gone')
 chat(10, 'weather-station', 'go:deepseek-v4.1-flash-fast', tasks=1)
 chat(11, '', 'ag:gemini-4-neon-high')

@@ -17,7 +17,7 @@ final class ListModels: XCTestCase {
         sleep(3)
         for (row, said) in [("meds", "Antigravity, Gemini Neon"), ("hangar", "Codex, GPT-6.3 Astra"), ("garden-planner", "Antigravity, Gemini Neon"),
                             (long, "Antigravity, Gemini Neon"), (long + "-2", "Codex, GPT-6.3 Astra"), ("home-inventory-app", "Codex, GPT-6.3 Astra"),
-                            ("paid", "OpenCode, DeepSeek Flash"), ("gone-model", "Codex"), ("on-claude", nil)] {
+                            ("old-router", "OpenCode, DeepSeek V4.1 Flash"), ("gone-model", "Codex"), ("on-claude", nil)] {
             let b = app.buttons["row." + row]
             for _ in 0..<4 where !b.exists { drag(app, 0.7, 0.4) }
             print("row: \(b.label)")

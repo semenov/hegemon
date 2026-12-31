@@ -184,7 +184,7 @@ func TestBodyInTime(t *testing.T) {
 	srv, _ := newTestRelay(t)
 	rl := relayOf(srv)
 	rl.memory.limit(func(l *memoryLimits) { l.body = 500 * time.Millisecond })
-	for _, path := range []string{"/v1/push", "/v1/computer/account", "/v1/computer/name", "/v1/signin/look", "/nowhere"} {
+	for _, path := range []string{"/v1/push", "/v1/computer/account", "/v1/signin/look", "/nowhere"} {
 		c, err := net.Dial("tcp", srv.Listener.Addr().String())
 		if err != nil {
 			t.Fatal(err)

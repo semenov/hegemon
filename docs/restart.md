@@ -76,7 +76,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
 - It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
   `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
-  `TOWER_OPENROUTER_TASKS=1 go test -race -run TestOpenCodeRestarts`.
+  `TOWER_OPENCODE=1 go test -race -run TestOpenCodeRestarts`.
 
 ## Agents end with the server, however it ends
 

@@ -98,9 +98,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
 | A chat goes on by itself after the limit (hgm-wcv4bj, Dec 31) | stand-in | the answer's end only, made up | the answer's end only, made up | stand-in |
 | Little left of the limit (staged): paused between two commands, on again in the same session (hgm-4gdwq9, Dec 27) | stand-in (its limit was at 69%) | yes | yes | yes |
-| Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
+| Done by the chat's own model when nobody is named (12) | yes | stand-in | yes | stand-in |
 | In the statistics by its model's name; how long it takes, what's usual on a running card (stand-in data) | yes | yes | yes | yes |
-| What a paid task cost; the money runs out | - | - | stand-in (12) | - |
+| Chats, tasks and settings with a model paid through OpenRouter go over to Go (hgm-eewhgc, Dec 31) | - | - | stand-in | - |
 | Model and level named in words in the chat, changed, started; nobody named: the chat's own (19) | yes | yes | yes | yes |
 | Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |
 | Asks another project's chat and goes on with the answer (18) | yes | yes | yes | yes |
@@ -132,7 +132,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
    no row in the background and no Stop for one alone. Codex itself isn't woken by one that ends after the turn (seen with Luna), our server tells it. Of a subagent's own subagents only a row is seen, not their steps (Claude's too).
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
-12. hgm-ez4vnk: `docs/settings.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.
+12. hgm-ez4vnk: `docs/settings.md` (settings) and `docs/engines.md` ("Who does a task"). The default in a staged app and in unit tests, no real answer from each agent.
 13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
 14. hgm-5t425q: Codex and OpenCode sent none, Antigravity's went under "Answers". Now "An agent needs you" for each; `TestStoppedNotified`, no real program killed for it.
 15. hgm-5ymbh7: `docs/engines.md`, "A chat compacts itself". `TestCompactLive`, one try each way, on small chats made to compact at 20k. With a background command running: Claude, Codex, OpenCode.

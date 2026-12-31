@@ -14,7 +14,7 @@ Observed Dec 30 on scratch projects with TestParity/answer, except Codex (the in
 - Codex. thread/tokenUsage/updated has last and total. Last includes cached tokens in input and reasoning in output. The thread total is a high-water mark across restarts. A child thread has its own counters, the model may be unknown. No per-call dollars.
   A read of rateLimitsByLimitId can give extra buckets. Keep each separately, ignoring the duplicate default.
 - OpenCode Go DeepSeek V4.1 Flash. Each session.step.ended once by session and assistant message, including child sessions. Model from the start of the step. The four parts are separate. One step had 253 input, 16384 cache read, 193 output and 205 reasoning.
-  Go's cost of 0 says nothing about money. On OpenRouter keep the reported cost separately. The Go gate returns text alone, recorded without token counts (OpenRouter's count for the same model tells).
+  Go's cost of 0 says nothing about money. The dollars and the pool "OpenRouter" are from before Dec 31, when models were paid for there too. The Go gate returns text alone, recorded without token counts.
 - Antigravity Gemini Helium. The usage_update's used is context. _meta.antigravity.turnUsage grows within a turn, then the last prompt's result repeats it as usage. Persist positive increments. One result gave 23142 input, 17887 read, 947 output (including 510 thought), 41976 total.
   Gemini models and the others share limits within their own groups. No dollar charge.
 - Provider windows are independent account readings, including activity elsewhere. Never add percentages together or allocate them by token share. A dash means no data. An incomplete token sum is a lower bound.
@@ -47,11 +47,11 @@ the "Usage" card with the rings over the list, the settings (one row), the Usage
 
 1. Do the agents work and will their limits last: a sentence over all, then a line for each **agent**, not for each subscription (Antigravity's two groups are in its one).
    It has the plan, a mint dot for "connected", the bar and the words of the one window that decides (`UsageForecast.Pool.main`: the most trouble, else the longest being spent), and the other windows in one small line,
-   "5 hours 7%, resets 03:50". OpenRouter's balance is in OpenCode's. Signed out or closed comes first, with its button; then by the limits' trouble; without a plan last, that may be on purpose. Pink: used up or ends too early; yellow: may.
+   "5 hours 7%, resets 03:50". Signed out or closed comes first, with its button; then by the limits' trouble; without a plan last, that may be on purpose. Pink: used up or ends too early; yellow: may.
    Under the lines "Add an agent" (`AddAgentSheet`) and "Check again". No agent there at all: `AgentsList`, all four with Install, and no usage if there was none.
 2. What it goes on: projects, tasks or models, the largest five, "Show all".
 
-All the rest is a tap deeper, in `UsageDetail`: an agent with its state, all its windows with their bars and resets (a switch where it has two subscriptions: Gemini and Claude / GPT, Go and OpenRouter) and the models that spent the most, a project, a task, a model;
+All the rest is a tap deeper, in `UsageDetail`: an agent with its state, all its windows with their bars and resets (a switch where it has two subscriptions: Gemini and Claude / GPT; Go and what was paid through OpenRouter until Dec 31) and the models that spent the most, a project, a task, a model;
 "More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Hegemon's tokens, never shown as shares of the limit.
 Opened, the screen has the agents asked for their limits anew (`refreshAgents`).
 

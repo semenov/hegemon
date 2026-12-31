@@ -47,8 +47,6 @@ func TestStartModel(t *testing.T) {
 	emptyState(t)
 	withModels(t)
 	withGo(t, 0, 0, 0)
-	t.Setenv("OPENROUTER_API_KEY", "k")
-	orHalt("")
 	ready, out := agentReady, agentOut
 	all := map[string]string{"claude": ready, "codex": ready, "opencode": ready, "antigravity": ready}
 	for _, x := range []struct {
@@ -61,7 +59,7 @@ func TestStartModel(t *testing.T) {
 		{"nothing asked yet", "cx:gpt-5.6-sol", map[string]string{"codex": agentUnknown}, "cx:gpt-5.6-sol", "", false},
 		{"Codex chosen", "cx:gpt-5.6-sol", all, "cx:gpt-5.6-sol", "", false},
 		{"Antigravity chosen", "ag:gemini-4-neon", all, "ag:gemini-4-neon", "", false},
-		{"for money, chosen", "or:x/y", all, "or:x/y", "", false},
+		{"OpenCode without its subscription", "go:glm-5.3", map[string]string{"claude": ready, "opencode": agentNoPlan}, "", "OpenCode has no Go subscription on the " + computer, false},
 		{"only Codex here", "", map[string]string{"codex": ready}, "cx:gpt-5.6-sol", "", false},
 		{"only OpenCode here", "", map[string]string{"opencode": ready}, "go:deepseek-v4.1-flash", "", false},
 		{"only Antigravity here", "", map[string]string{"antigravity": ready}, "ag:gemini-4-neon", "", false},
@@ -86,7 +84,7 @@ func TestStartModel(t *testing.T) {
 			t.Errorf("%s: %v", x.name, err)
 		}
 	}
-	// OpenRouter alone isn't taken by itself, and without its money it isn't started on.
+	// OpenCode signed in to something else is nothing to start on.
 	goMu.Lock()
 	goNow = nil
 	goMu.Unlock()
@@ -96,15 +94,9 @@ func TestStartModel(t *testing.T) {
 	settingsMu.Unlock()
 	withAgents(t, map[string]string{"opencode": ready})
 	if got := startNow(); !got.none || got.Model != "" {
-		t.Errorf("OpenRouter by itself: %+v", got)
+		t.Errorf("OpenCode without Go: %+v", got)
 	}
 	withAgents(t, all)
-	patch(t, `{"model":"or:x/y"}`)
-	orHalt(orNoMoney)
-	defer orHalt("")
-	if got := startNow(); got.Model != "" || got.Why != "There's no money left on OpenRouter" {
-		t.Errorf("no money: %+v", got)
-	}
 	patch(t, `{"model":"cx:gpt-5.6-sol"}`)
 	if claudeModel() != "" {
 		t.Error("Claude on Codex's model")

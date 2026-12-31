@@ -17,7 +17,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
-- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring, `Meter`, the OpenRouter balance; the limits' bars are `LimitBar` in `UsageView`. `Agents`: the agents' panel over the list and their half of the one screen with the usage (`UsageView`).
+- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring, `Meter`; the limits' bars are `LimitBar` in `UsageView`. `Agents`: the agents' panel over the list and their half of the one screen with the usage (`UsageView`).
 - `Chrome`: glass, `readable`, the Mac's header and close button. `Buttons`: button styles.
 
 ## Features
@@ -41,7 +41,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   `tools/capsule-color-drafts`): all grey read badly, and a mint model ran into the green tokens. So the model never gets a color the tokens can have. Mint
   in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. Until the size is known (a new chat, another agent just taken) the line ends with the model (hgm-cufjsm; the user: "new context" made the capsule much wider, and a dash was turned down, "it won't be clear what it is"); VoiceOver still says "new context". What doesn't fit gives way (`ViewThatFits`): the end of the
   model's name (the level isn't here since Dec 25, it's on the box's button and in the session panel); never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
-  the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
+  the agent named in the line, Antigravity's Claude too (Google's limit).
   The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
   name's room, a strip under the bar and a line over the box took the chat's.
   In the list the model is named ("Gemini Neon", not "Antigravity": the user, Dec 25), and only where its agent isn't the one new projects start on (`ChatRow.modelTag`): in every row it was noise,
@@ -60,7 +60,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   through compacts (a compact goes on in the same session, and its summary was paid for), not
   reset by a model switch or a restart; `meta.session_cost|turns|since`, recounted when a turn or
   a fresh item is put and at startup. The panel's "This session" (≈ and "at API prices" for
-  Claude, whose subscription pays; real money for OpenCode, from the OpenRouter balance); each `fresh` item keeps what the
+  Claude, whose subscription pays; real money for OpenCode where it went through OpenRouter, until Dec 31); each `fresh` item keeps what the
   session above it cost (`cost_usd`, `turns`), shown under "New session". `TestTallySession`. Where the numbers
   come from: the context from Claude's last message usage, the window from the result's
   `contextWindow` (remembered per model; at startup the context is read from Claude's

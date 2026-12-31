@@ -20,7 +20,7 @@ to be the 2018 one.
 On the Mac the chat has its own header (`macHeader`) instead of the navigation bar, which turned
 custom items into system buttons (a pill showed only "208k"). Since Dec 10 it looks as the phone's
 bar (the user asked): the list button in a glass circle where Back is, `titleButton` (the name's
-capsule) in the middle, `menu` (the ring or the balance coin) on the right; `SessionPill` is gone. What opens over the chat: Pages and panels, below. With the header
+capsule) in the middle, `menu` (the ring) on the right; `SessionPill` is gone. What opens over the chat: Pages and panels, below. With the header
 instead of the bar, the split view's "show the list" button is gone too: the header draws it
 (`macSidebar` in the environment, Ctrl-Cmd-S). XCUITest clicks on
 the Mac don't reach that header's pill (the user's real clicks do): for clicks there, launch the

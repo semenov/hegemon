@@ -1,6 +1,6 @@
 import XCTest
 
-/// A switch is explained once, before the first; money and Google are warned of once each, on a task's page or in the chat; what
+/// A switch is explained once, before the first; Google is warned of once; what
 /// runs in the background is asked about each time (SwitchSheet.swift). Both tests in this order on one fresh server:
 /// tools/stage-doer.py with --switch (docs/testing.md). TOWER_SWITCH=1, TOWER_SHOTS=<dir>, TOWER_RU=1.
 final class SwitchOnce: XCTestCase {
@@ -39,6 +39,7 @@ final class SwitchOnce: XCTestCase {
         shot(mark)
     }
 
+    /// A task alone goes over without a word: its page says that another goes on from the same place.
     func test1Task() throws {
         try open()
         let list = app.buttons["tasks.open"]
@@ -49,31 +50,13 @@ final class SwitchOnce: XCTestCase {
         Tasks.tapSeen(title)
         let who = app.buttons["task.model"]
         XCTAssertTrue(who.waitForExistence(timeout: 5))
-        let was = who.value as? String
         who.tap()
-        let paid = app.buttons.matching(NSPredicate(format: "identifier == 'model.row' AND label CONTAINS '$'")).firstMatch
-        XCTAssertTrue(app.buttons["model.agent.OpenCode"].waitForExistence(timeout: 5))
-        app.buttons["model.agent.OpenCode"].tap()
-        for _ in 0..<6 where !paid.isHittable { app.buttons.matching(identifier: "model.row").element(boundBy: 2).swipeUp(velocity: .slow) }
-        paid.tap()
-        XCTAssertEqual(done.label, ru ? "Далее" : "Next")
-        // Closed without an answer: nothing is taken.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
-        sleep(1)
-        XCTAssertEqual(who.value as? String, was)
-        who.tap()
-        app.buttons["model.agent.OpenCode"].tap()
-        for _ in 0..<6 where !paid.isHittable { app.buttons.matching(identifier: "model.row").element(boundBy: 2).swipeUp(velocity: .slow) }
-        paid.tap()
+        ModelPanel.pick(app, "Codex", "GPT-6 Luna", close: false)
         done.tap()
-        XCTAssertTrue(go.waitForExistence(timeout: 5))
-        XCTAssertTrue(says("OpenRouter balance", "с баланса OpenRouter"))
-        shot("1-task-paid")
-        go.tap()
-        XCTAssertTrue(go.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(go.exists)
         sleep(2)
-        XCTAssertNotEqual(who.value as? String, was)
+        XCTAssertTrue((who.value as? String ?? "").hasPrefix("GPT-6 Luna"))
         shot("1-task-after")
     }
 

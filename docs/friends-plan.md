@@ -111,9 +111,8 @@ removed on the computer or on the phone goes from both lists.
 
 ### What quietly needs an account of the user's
 
-- **OpenRouter's key** (`~/.openrouter_token`, `opencode.go:71`; put there by hand, the app's text says so, `Views/Agents.swift:440`):
-  - ~~the names of new projects~~: our server asks for them with its own key since Dec 24, a friend needs none;
-  - the gate of OpenCode chats on OpenRouter's models (`gate.go:40`). On the Go subscription it isn't needed.
+- ~~**OpenRouter's key**~~: nothing asks for it since Dec 31 (hgm-eewhgc). **With the next release**: the relay goes out without `names.go`, and then `OPENROUTER_KEY` is deleted from its environment.
+  Until that the relay in place still names projects for servers up to 0.1.1.
 - **Claude**: the projects' descriptions are made only by it (`describe.go`). ~~The server describes *all* the projects on the friend's limits, unasked~~: only those
   opened in the app or with a chat or a task, since Dec 31. Without Claude each try fails, and is made again every day.
 - ~~**steno**~~: every device recognizes by itself since Dec 28, the model comes by a button (`docs/dictation.md`). Was: a service of the user's (`dictation_steno.go:30`), then Whisper: `brew install whisper-cpp` and a model put in place by hand. Without them the microphone is there all the same,

@@ -11,13 +11,12 @@ struct AgentInfo: Codable, Equatable, Sendable {
     var state: String // ready | signed_out | no_plan | closed | absent | unknown
     var plan: String?
     var metered: Bool?
-    var openrouter: Bool?
     /// What to type for it in a terminal there, where its name alone may not be found.
     var program: String?
     /// When it has to be signed in to anew, unix ms, where its program says (backend/agent_login.go).
     var signinEnds: Double?
 
-    enum CodingKeys: String, CodingKey { case id, state, plan, metered, openrouter, program, signinEnds = "signin_ends" }
+    enum CodingKeys: String, CodingKey { case id, state, plan, metered, program, signinEnds = "signin_ends" }
 }
 
 /// One agent with what's known of it.
@@ -28,7 +27,6 @@ struct Agent: Identifiable {
     var plan: String?
     /// Paid by use, with a key: no limits.
     var metered = false
-    var openRouter = false
     var signInEnds: Double?
     var id: Engine { engine }
     /// Its sign-in ends in days: by which day. It may end up to three days before the one named.
@@ -71,24 +69,20 @@ struct AgentGauge: Identifiable {
     }
     let engine: Engine
     var parts: [Part] = []
-    var balance: Balance?
     var metered = false
     var id: Engine { engine }
 
     var worst: Part? { parts.max { ($0.used ?? -1) < ($1.used ?? -1) } }
     var text: String {
-        if let balance { return BalanceCoin.dollars(balance.left) }
         if metered { return "API" }
         return worst?.used.map(ChatView.percent) ?? "—"
     }
     var color: Color {
-        if let balance { return balance.runwayColor == Theme.accent ? Theme.text : balance.runwayColor }
         guard let w = worst, w.used != nil else { return Theme.muted }
         return w.color == Theme.accent ? Theme.text : w.color
     }
     /// "used" is said once, by the panel's title; VoiceOver hears each cell alone.
     var spoken: String {
-        if balance != nil { return engine.name + ": " + tr("balance ", "баланс ") + text }
         if metered { return engine.name + ": " + tr("paid by use", "оплата по расходу") }
         return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)") + (worst?.window.map { ", " + $0 } ?? ""))
     }
@@ -98,9 +92,7 @@ struct AgentGauge: Identifiable {
     @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
         engine = a.engine
         switch a.engine {
-        case .openCode:
-            if store.goLimits != nil { parts = [Part(store.windows("OpenCode Go", at: now))] }
-            else if let b = store.balance { balance = b }
+        case .openCode: parts = [Part(store.windows("OpenCode Go", at: now))]
         case _ where a.metered: metered = true
         case .claude: parts = [Part(store.windows("Claude", at: now))]
         case .codex: parts = [Part(store.windows("Codex", at: now))]
@@ -132,11 +124,11 @@ extension AppStore {
             let known: Bool = switch e {
             case .claude: limits != nil
             case .codex: codexLimits != nil
-            case .openCode: goLimits != nil || balance != nil
+            case .openCode: goLimits != nil
             case .antigravity: antigravityLimits != nil
             }
             guard let i = agents?.first(where: { $0.id == id }), i.state != "unknown" else {
-                return Agent(engine: e, state: known ? .ready : .unknown, openRouter: balance != nil)
+                return Agent(engine: e, state: known ? .ready : .unknown)
             }
             let state: Agent.State = switch i.state {
             case "ready": .ready
@@ -146,7 +138,7 @@ extension AppStore {
             case "absent": .absent
             default: .unknown
             }
-            return Agent(engine: e, state: state, plan: i.plan, metered: i.metered == true, openRouter: i.openrouter == true, signInEnds: i.signinEnds)
+            return Agent(engine: e, state: state, plan: i.plan, metered: i.metered == true, signInEnds: i.signinEnds)
         }
     }
 
@@ -342,7 +334,7 @@ struct UsageCell: Identifiable {
     var lines: [Line] = []
 
     var spoken: String {
-        let ring = gauge.flatMap { $0.balance == nil && !$0.metered && $0.worst?.used != nil ? tr("\($0.text) used", "занято \($0.text)") : nil }
+        let ring = gauge.flatMap { !$0.metered && $0.worst?.used != nil ? tr("\($0.text) used", "занято \($0.text)") : nil }
         let rest = ([ring].compactMap { $0 } + lines.map { $0.text + ($0.value.map { " " + $0 } ?? "") }).joined(separator: ", ")
         return [title, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")
     }
@@ -351,7 +343,6 @@ struct UsageCell: Identifiable {
     @MainActor static func all(_ agents: [Agent], _ gauges: [AgentGauge], _ store: AppStore, at now: Date) -> [UsageCell] {
         guard agents.count < 4 else { return [] }
         guard agents.count == 1, let a = agents.first, let g = gauges.first else { return gauges.map { of($0, store, at: now, few: agents.count < 3) } }
-        if let b = g.balance { return money(g, b) }
         if g.metered {
             return [UsageCell(id: "api", gauge: g, title: tr("Paid by use", "Оплата по расходу"), lines: [Line(text: tr("An API key, without a plan's limits", "Ключ API, без лимитов подписки"))])]
         }
@@ -385,10 +376,7 @@ struct UsageCell: Identifiable {
     /// One of two or three agents.
     @MainActor private static func of(_ g: AgentGauge, _ store: AppStore, at now: Date, few: Bool) -> UsageCell {
         var cell = UsageCell(id: g.engine.name, gauge: g, title: g.engine.name)
-        if let b = g.balance {
-            cell.lines = [Line(text: tr("balance ", "баланс ") + BalanceCoin.dollars(b.left))]
-            if b.runwayDays != nil { cell.lines.append(lasts(b)) }
-        } else if g.metered {
+        if g.metered {
             cell.lines = [Line(text: tr("paid by use", "по расходу"))]
         } else if g.parts.count > 1, few {
             cell.lines = zip(["Gemini", "Claude"], g.parts).map { name, p in
@@ -400,14 +388,6 @@ struct UsageCell: Identifiable {
         }
         return cell
     }
-
-    private static func money(_ g: AgentGauge, _ b: Balance) -> [UsageCell] {
-        let spent = [(tr("Today", "Сегодня"), b.today), (tr("Week", "Неделя"), b.week), (tr("Month", "Месяц"), b.month)]
-        return [UsageCell(id: "balance", gauge: g, title: "OpenRouter", lines: [Line(text: tr("balance ", "баланс ") + BalanceCoin.dollars(b.left))] + (b.runwayDays == nil ? [] : [lasts(b)])),
-                UsageCell(id: "spent", lines: spent.map { Line(text: $0.0, value: BalanceCoin.dollars($0.1)) })]
-    }
-
-    private static func lasts(_ b: Balance) -> Line { Line(text: b.runwayText, color: b.runwayColor == Theme.accent ? Theme.muted : b.runwayColor) }
 
     /// When the ring's window resets, and how much of the one that isn't in the ring is used.
     private static func about(_ p: AgentGauge.Part, _ windows: [UsageReport.Window], _ now: Date) -> [Line] {
@@ -462,8 +442,8 @@ struct AgentRing: View {
     var body: some View {
         let line = size * 0.085, two = gauge.parts.count > 1
         ZStack {
-            if gauge.balance != nil || gauge.metered {
-                Circle().inset(by: line / 2).stroke(gauge.balance?.runwayColor ?? Theme.muted.opacity(0.5), lineWidth: line * 0.6)
+            if gauge.metered {
+                Circle().inset(by: line / 2).stroke(Theme.muted.opacity(0.5), lineWidth: line * 0.6)
             } else {
                 ForEach(Array(gauge.parts.enumerated()), id: \.offset) { i, p in
                     let inset = line / 2 + CGFloat(i) * (line + 1.2)
@@ -483,7 +463,6 @@ struct AgentRing: View {
     }
 
     private var inside: String {
-        if let b = gauge.balance { return "$\(Int(b.left))" }
         if gauge.metered { return "API" }
         return gauge.worst?.used.map { "\(Int(($0 * 100).rounded()))" } ?? "—"
     }
@@ -577,12 +556,10 @@ struct AgentsOverview: View {
 private struct AgentNow: Identifiable {
     let agent: Agent
     let pools: [(id: String, windows: [UsageReport.Window])]
-    var balance: Balance?
-    var paysOpenRouter = false
     var id: Engine { agent.engine }
 
     /// Whose page a tap opens.
-    var first: String { pools.first?.id ?? agent.engine.pools(agent, goes: false)[0] }
+    var first: String { pools.first?.id ?? agent.engine.pools[0] }
 
     /// First who has to be signed in, then by the limits' trouble, then who only lacks a subscription: that may be on purpose.
     var order: Int {
@@ -595,10 +572,7 @@ private struct AgentNow: Identifiable {
 
     @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
         agent = a
-        let names = a.engine.pools(a, goes: store.goLimits != nil)
-        paysOpenRouter = names.contains("OpenRouter")
-        balance = store.balance
-        let known = a.metered ? [] : names.filter { $0 != "OpenRouter" }.map { (id: $0, windows: store.windows($0, at: now)) }
+        let known = a.metered ? [] : a.engine.pools.map { (id: $0, windows: store.windows($0, at: now)) }
         // Antigravity's second group only where there is one.
         pools = known.enumerated().filter { $0.offset == 0 || !$0.element.windows.isEmpty }.map(\.element)
     }
@@ -623,11 +597,11 @@ extension AppStore {
 
 extension Engine {
     /// The subscriptions its work is counted under (`UsageReport.Window.pool`).
-    fileprivate func pools(_ a: Agent, goes: Bool) -> [String] {
+    fileprivate var pools: [String] {
         switch self {
         case .claude: ["Claude"]
         case .codex: ["Codex"]
-        case .openCode: (goes ? ["OpenCode Go"] : []) + (a.openRouter || !goes ? ["OpenRouter"] : [])
+        case .openCode: ["OpenCode Go"]
         case .antigravity: ["Antigravity · gemini", "Antigravity · others"]
         }
     }
@@ -637,7 +611,7 @@ extension Engine {
         switch pool {
         case "Claude": self = .claude
         case "Codex": self = .codex
-        case "OpenCode Go", "OpenRouter": self = .openCode
+        case "OpenCode Go", "OpenRouter": self = .openCode // that one until Dec 31
         case _ where pool.hasPrefix("Antigravity"): self = .antigravity
         default: return nil
         }
@@ -648,7 +622,7 @@ extension AppStore {
     /// The subscriptions the page of this one has a switch between: its agent's.
     func pools(beside pool: String) -> [String] {
         guard let e = Engine(pool: pool) else { return [pool] }
-        let all = e.pools(agent(e), goes: goLimits != nil).filter { !$0.hasSuffix("others") || !windows($0).isEmpty }
+        let all = e.pools.filter { !$0.hasSuffix("others") || !windows($0).isEmpty }
         return all.contains(pool) ? all : [pool]
     }
 }
@@ -687,7 +661,6 @@ private struct AgentRow: View {
                 }
                 if line.pools.count == 1 || main(p) != nil { limits(p.windows, p.id) }
             }
-            if line.paysOpenRouter { balance }
         }
         .font(.ui(14))
         .padding(.horizontal, 16).padding(.vertical, 13)
@@ -731,17 +704,6 @@ private struct AgentRow: View {
     private func idle(_ all: [UsageReport.Window]) -> some View {
         words(all.isEmpty ? tr("Limits are known after its next answer", "Лимиты станут известны после следующего ответа")
               : all.contains { $0.state == "over" } ? tr("Has reset, not measured since", "Сбросился, нового замера нет") : tr("Not being used", "Не тратится"))
-    }
-
-    private var balance: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(tr("OpenRouter balance", "Баланс OpenRouter")).foregroundStyle(Theme.muted)
-                Spacer(minLength: 8)
-                Text(line.balance.map { BalanceCoin.dollars($0.left) } ?? "—").font(.ui(15.5, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
-            }
-            if let b = line.balance { words(b.lasts, b.runwayColor == Theme.accent ? Theme.muted : b.runwayColor) }
-        }
     }
 
     private func words(_ s: String, _ color: Color = Theme.muted) -> some View {
@@ -816,11 +778,9 @@ private struct AgentCard: View {
                 step(linux ? tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.")
                      : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), agent.engine.signInCommand(store))
                 if linux { note(signInHow) }
-                if agent.engine == .openCode { key }
             case .noPlan where store.setsUpAgents: go(tr("What to do", "Что сделать"))
             case .noPlan:
                 note(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
-                key
             case .closed:
                 note(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
             case .absent where store.setsUpAgents:
@@ -871,10 +831,6 @@ private struct AgentCard: View {
         Text(s).font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
     }
 
-    private var key: some View {
-        note(Engine.openRouterKey)
-    }
-
     private func step(_ s: String, _ command: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             note(s)
@@ -898,7 +854,7 @@ private struct AgentCard: View {
         switch agent.engine {
         case .claude: tr("Anthropic's agent, on a Claude subscription.", "Агент Anthropic, по подписке Claude.")
         case .codex: tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по тарифу ChatGPT.")
-        case .openCode: tr("An open agent with many models, on the OpenCode Go subscription or an OpenRouter balance.", "Открытый агент со многими моделями, по подписке OpenCode Go или с баланса OpenRouter.")
+        case .openCode: tr("An open agent with many models, on the OpenCode Go subscription.", "Открытый агент со многими моделями, по подписке OpenCode Go.")
         case .antigravity: tr("Google's agent, with a Google account.", "Агент Google, с аккаунтом Google.")
         }
     }
@@ -928,10 +884,5 @@ extension Engine {
         case .openCode: ("curl -fsSL https://opencode.ai/v2/install | bash", URL(string: "https://opencode.ai/docs/")!)
         case .antigravity: ("curl -fsSL https://antigravity.google/cli/install.sh | bash", URL(string: "https://antigravity.google/download")!)
         }
-    }
-
-    static var openRouterKey: String {
-        trc("Without the subscription it works from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
-            "Без подписки он работает с баланса OpenRouter: положите его ключ в файл .openrouter_token в домашней папке на Маке.")
     }
 }

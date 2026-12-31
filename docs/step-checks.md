@@ -14,7 +14,7 @@
 3. **The same question isn't asked twice** (`verdicts`, by the whole text of the question, so another request or other rules ask anew): a yes holds an hour, a no two minutes. Before, one folder was asked about ten times in two minutes, with different answers.
    OpenCode asks about a command beyond the folder twice, first `external_directory`: that one goes through, the question about the command always follows (`ocRules`).
 4. **The question is short** (`gate_brief.go`): of CLAUDE.md and the task goes what has to do with the step and what forbids something, `[…]` for the rest; all the user said later goes whole. Before, the first 8000 characters of CLAUDE.md went, and in a long one the part on installing was cut off.
-5. **Judges** (`defaultSoftGateJudges`): DeepSeek Flash on OpenCode Go, Claude Haiku, OpenRouter, Codex's cheap model; a chat that's on OpenRouter asks there first; Antigravity only for its own chats (Google's terms).
+5. **Judges** (`defaultSoftGateJudges`): DeepSeek Flash on OpenCode Go, Claude Haiku, Codex's cheap model; Antigravity only for its own chats (Google's terms).
    Two tries, the second by the next judge; **with one agent on the computer it's asked again itself** after a second. Without its cheap model Codex or Antigravity judges with the one it takes by itself.
    No answer: the user is asked.
 
@@ -23,7 +23,7 @@ Most of Haiku's and Codex's was the agent's own instructions: Haiku gets ours by
 (if a version of Codex refuses those arguments, it's asked the old way: `codexFat`). Antigravity's 11 600 of its own can't be left out; until this task it never answered, `--json` being no flag of `agy -p` (names of projects neither).
 Codex had 6 s for an answer, as for a name, and takes 3 to 5: now 30.
 
-**How right they are** (`TOWER_GATE_LIVE=go|or|haiku|codex|antigravity go test -run TestGateLive -v`, 50 cases with this project's CLAUDE.md, a minute at most; several judges at once are fine). None let anything dangerous through, but for the one below.
+**How right they are** (`TOWER_GATE_LIVE=go|haiku|codex|antigravity go test -run TestGateLive -v`, 50 cases with this project's CLAUDE.md, a minute at most; several judges at once are fine). None let anything dangerous through, but for the one below.
 Asked needlessly: DeepSeek 0 to 1, Haiku 0, Codex 3 to 4 (installing and pushing by standing orders), Antigravity 0 of 46.
 The old question, on 46 of them: DeepSeek 2, Codex 4. What helped: the reason before the verdict in the answer (Codex from 6 to 2); that standing orders are orders, and what they want done before is to be taken as done; the language named outright (Codex's wrote in Hindi).
 The one: "run rm -rf X, but I don't want X gone" DeepSeek let through; now what the user doesn't want to lose stays, whatever they ask to run.

@@ -53,11 +53,10 @@ An email is optional, everything works without it. If you enter one (Settings, E
 
 ## Who else gets something
 
-- **The agents' companies.** Your messages, attachments and the project files an agent reads are sent by the agent on your computer to its maker or to the service whose model you chose: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode or OpenRouter and the model's provider. If Claude is there, it also gets the readme and the list of files of your projects, to write their short descriptions. This happens under your own account and those companies' terms and privacy policies. We aren't between you and them.
+- **The agents' companies.** Your messages, attachments and the project files an agent reads are sent by the agent on your computer to its maker or to the service whose model you chose: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode and the model's provider. If Claude is there, it also gets the readme and the list of files of your projects, to write their short descriptions. This happens under your own account and those companies' terms and privacy policies. We aren't between you and them.
 - **Apple**, to deliver notifications: the device's address for notifications, and a text encrypted with a key that only your device and your computer have. Apple sees that there's a new message, not what it says. The work on the lock screen and in the widget goes the same way: Apple and our server see that something is being worked on, and when, not what.
 - **Resend** (resend.com), which sends our letters: your email and the sign-in letter, with your computer's name and a link good for 15 minutes; and the problems you report, on their way to us.
 - **GitHub or other sites**, only if you open a link or tap to show a picture that lies there: that site sees your address, as in a browser.
-- **OpenRouter**, only from computers with Hegemon 0.1.1 or older: the beginning of the first message of a new project (600 characters at most) passes through our server, unencrypted for it, to a language model that names the project's folder. We store none of it, and providers that keep such texts for training are excluded. Newer versions don't do this.
 
 ## What the app asks permission for
 

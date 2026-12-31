@@ -173,4 +173,4 @@ SQLite was turned down (measured: 191 MB with a text index against 135 MB as fil
 
 `usage/000000001.json` and following, in the daily copy. Pages of 128 observations. The last is replaced by writeAside under the journal lock. At start restore the first timestamp, hashed replay keys and Codex thread watermarks from those same pages. A missing or broken page sets gap. The journal holds only identifiers, project names, fixed categories, times and counters. Never put the source event, account ID, task title, message or command into it.
 
-Standalone `hegemon describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (OpenRouter credits, totals and key usage, Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.
+Standalone `hegemon describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.

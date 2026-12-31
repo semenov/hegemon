@@ -11,7 +11,7 @@
         "engine": "opencode",
         "id": "todo-done",
         "key": "hgm-bbbbbb",
-        "model": "or:deepseek",
+        "model": "go:deepseek-v4.1-flash",
         "readonly": false,
         "result": "All **five** are wet.",
         "stage": "done",

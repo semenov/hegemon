@@ -5,8 +5,7 @@ package main
 // at all, so without a choice it's the agent that's there; and one that was chosen but has gone, or signed out, doesn't
 // leave a new project with an error: it starts on another, which is said in the chat, on New and in the settings.
 //
-// Nothing here ever picks what the user has to agree to: OpenRouter's models, which take money, and Antigravity,
-// whose conversations Google keeps, unless it's the only agent on the Mac.
+// Nothing here ever picks what the user has to agree to: Antigravity, whose conversations Google keeps, unless it's the only agent on the Mac.
 
 import (
 	"cmp"
@@ -99,12 +98,8 @@ func unfit(model string) (why string, gone bool) {
 	}
 	var list []modelInfo
 	switch {
-	case paid(model) && openrouterKey() == "":
-		return "OpenRouter isn't connected on the " + computer, false
-	case paid(model) && orHalted() == orNoKey:
-		return "OpenRouter's key on the " + computer + " doesn't work", false
-	case paid(model) && orHalted() != "":
-		return "There's no money left on OpenRouter", false
+	case state == agentNoPlan:
+		return "OpenCode has no Go subscription on the " + computer, false
 	case isGo(model) && currentGo() == nil && state != agentUnknown:
 		return "OpenCode Go isn't connected on the " + computer, false
 	case isGo(model):

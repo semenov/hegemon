@@ -50,7 +50,7 @@ final class DefaultAgent: XCTestCase {
             shot(app, "default-" + name)
         }
         pick("Codex", "GPT-5.6", "codex")
-        pick("OpenCode", "DeepSeek Flash", "paid")
+        pick("OpenCode", "DeepSeek V4.1 Flash", "go")
         pick("Antigravity", "Gemini", "google")
         close(app)
         app.buttons["list.new"].firstMatch.tap()
@@ -74,31 +74,5 @@ final class DefaultAgent: XCTestCase {
         app.buttons["list.new"].firstMatch.tap()
         sleep(1)
         shot(app, "start-" + name + "-new")
-    }
-
-    /// Tasks for money: the list and the pages of those that wait, ran out of money and are done. TOWER_CHAT=<a chat on an
-    /// OpenRouter model>, TOWER_TASKS="<title>=<words on its page>|…".
-    func testPaid() throws {
-        guard let chat = env["TOWER_CHAT"], let tasks = env["TOWER_TASKS"] else { throw XCTSkip("TOWER_CHAT, TOWER_TASKS not set") }
-        let app = XCUIApplication()
-        app.launchArguments = ["-openChat", chat] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
-        app.launch()
-        let open = app.buttons["tasks.open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 20))
-        open.tap()
-        for (i, pair) in tasks.split(separator: "|").enumerated() {
-            let p = pair.split(separator: "=").map(String.init)
-            let title = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.title' AND label == %@", p[0]))
-            XCTAssertTrue(app.staticTexts.matching(identifier: "task.title").firstMatch.waitForExistence(timeout: 5))
-            for _ in 0..<4 where !title.firstMatch.exists { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(title.firstMatch.exists, p[0])
-            if i == 0 { shot(app, "paid-list") }
-            Tasks.tapSeen(title)
-            let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", p[1], p[1])).firstMatch
-            XCTAssertTrue(words.waitForExistence(timeout: 5), p[1])
-            shot(app, "paid-page\(i)")
-            app.navigationBars.buttons.firstMatch.tap()
-            sleep(1)
-        }
     }
 }

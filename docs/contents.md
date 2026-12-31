@@ -40,7 +40,7 @@
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.
 - `docs/engines.md`: what's the same for all agents: models, effort, compaction, queued messages, background tasks, going on after a limit, what's installed and signed in, a program that dies, switching to another agent (with the tasks, after a limit), who does a task, subagents.
-- `docs/opencode.md`: OpenCode chats and tasks, the Go subscription, models paid through OpenRouter, tasks for money, trying it without money.
+- `docs/opencode.md`: OpenCode chats and tasks, the Go subscription, tasks, trying it without the subscription.
 - `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login.
 - `docs/antigravity.md`: Antigravity (Google: what its terms allow, what it must not be shown), instructions, the sandbox, how it went.
 - `docs/token-usage.md`: tokens and limits counted, the forecast, the screen "Agents and usage", what a task's session carries along.

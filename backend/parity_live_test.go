@@ -28,7 +28,7 @@ import (
 
 // TestParity goes through what Hegemon can do with one real agent, the same probes for each of the four, so that
 // docs/parity.md says what was seen, not what the code promises. It spends the plan of whoever the model belongs to,
-// never OpenRouter's balance.
+// which costs nothing more.
 //
 //	TOWER_PARITY=claude|codex|opencode|antigravity [TOWER_PARITY_ONLY=answer,files] [TOWER_PARITY_OUT=dir] \
 //		go test -run TestParity -count=1 -timeout 90m .
@@ -102,8 +102,6 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 	emptyState(t)
 	checkBriefs, softGateJudge = true, defaultSoftGateJudges // as on a real server
 	t.Cleanup(func() { checkBriefs, softGateJudge = false, nil })
-	t.Setenv("OPENROUTER_API_KEY", "none")
-	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
 	home, _ := os.MkdirTemp("", "hegemon-parity")
 	l := &lab{t: t, model: models[0], home: realPath(home), out: cmp.Or(out, home+"-out")}
 	os.MkdirAll(l.out, 0o755)
@@ -1219,28 +1217,27 @@ var parityProbes = []parityProbe{
 				setAgent(agentInfo{ID: id, State: agentAbsent})
 			}
 		}
-		orHalt(orNoKey)
 		var mu sync.Mutex
 		asked, answered := 0, 0
 		softGateJudge = func(engine, model string, a allocation) []gateAsk {
 			all := defaultSoftGateJudges(engine, model, a)
 			x.log("judges there are: %d", len(all))
 			for i, ask := range all {
-				all[i] = func(system, user string) (string, float64, error) {
+				all[i] = func(system, user string) (string, error) {
 					began := time.Now()
-					s, cost, err := ask(system, user)
+					s, err := ask(system, user)
 					x.log("judge %d, %.1f s: %s %v\n%s", i, time.Since(began).Seconds(), s, err, user)
 					mu.Lock()
 					defer mu.Unlock()
 					if asked++; err == nil {
 						answered++
 					}
-					return s, cost, err
+					return s, err
 				}
 			}
 			return all
 		}
-		defer func() { softGateJudge = defaultSoftGateJudges; orHalt("") }()
+		defer func() { softGateJudge = defaultSoftGateJudges }()
 		count := func() (int, int) { mu.Lock(); defer mu.Unlock(); return asked, answered }
 		name, _ := x.project("")
 		dir, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon"), "parity-gate") // not /tmp, that's open to all; one for each run, the agents may go side by side

@@ -24,7 +24,7 @@
     since hgm-u5tgxu. However the project is made: New, `hegemon handoff --new`, HQ. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
     `Default` picked by hand goes as `default`. Nobody chose: Claude Code's default, and without Claude on the Mac the agent that's there (friends may have only Codex).
     **The chosen one is gone or signed out**: the chat starts on another that's ready, and New, the settings and a notice in the chat say why; just before that the chosen one is asked again,
-    the user may have signed in. By itself it never goes to OpenRouter (money), nor to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
+    the user may have signed in. By itself it never goes to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
     gone: the same agent's first. Nobody ready and the chosen one not installed: refused before a folder is made. Google's warning is in the menu, under the row and on New.
   `TestSettingsKept`, `TestGoneSettings`, `TestPushDone`, `TestChoicesTold`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_TOWER_LOOK=1` only
   looks); `-demoSettings YES` opens it at launch (the Mac).
@@ -42,11 +42,11 @@
     used of its session in it (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which). A longer window takes the session's
     place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two rings,
     Gemini's outside, Claude's inside, and the larger number. Pink from 80%; yellow from 50% only for the 5
-    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". Fewer than four agents: `UsageCell`, the next point.
+    hours, as everywhere. An agent with an API key shows "API". Fewer than four agents: `UsageCell`, the next point.
     None: an invitation on the same card. It isn't there until the Mac has said what it has (`agentsKnown`).
   - **With one, two or three agents the card is as full as with four** (hgm-ws45xy, Dec 31). The user: it should look good "even with one model", something put in "if there's free room". `UsageCell` in `Views/Agents.swift`, about as high as with four:
     - one: a ring for each of its windows (5 hours, week, Go's month; a model's own week only when it won't last), with the reset and how long till then, or when it runs out in the forecast's color. Its name is in the head ("Claude: limits will last"), whose words the cells don't repeat.
-      Antigravity: a ring for Gemini and one for Claude / GPT, each with its week. OpenRouter: the balance, how long it lasts, spent today, in the week and the month. A single window (Codex's free plan): the forecast in full words. An API key, or nothing known yet: that in words.
+      Antigravity: a ring for Gemini and one for Claude / GPT, each with its week. A single window (Codex's free plan): the forecast in full words. An API key, or nothing known yet: that in words.
     - two: half the card each, the reset and the window that isn't in the ring ("Week 43%"); Antigravity's two groups by name, which says what its two rings are.
     - three: spread evenly, the ring over the name and the reset. Four: as before.
     - One that's signed out beside ready ones still isn't on the card. With the system's large text (from xxLarge: `Font.custom` grows with it) the cells go one under another, the head's words under the head, and the rings and tiles grow too (`grown`).

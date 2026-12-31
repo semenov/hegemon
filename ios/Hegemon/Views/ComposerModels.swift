@@ -4,12 +4,10 @@ import SwiftUI
 
 extension AppStore {
     /// The models of an agent that can be picked: Claude's current ones only, without "More models" (the user asked, Dec 11);
-    /// none of an agent that isn't on the Mac, nor OpenRouter's without its key.
+    /// none of an agent that isn't on the Mac.
     func offered(_ e: Engine) -> [ModelInfo] {
-        let agent = agentList.first { $0.engine == e }
-        guard agent?.state != .absent else { return [] }
-        let paid = agent?.state != .ready || agent?.openRouter == true
-        return (models.isEmpty ? Models.fallback : models).filter { $0.on == e && $0.overflow != true && (paid || !ModelInfo.isPaid($0.value)) }
+        guard agentList.first(where: { $0.engine == e })?.state != .absent else { return [] }
+        return (models.isEmpty ? Models.fallback : models).filter { $0.on == e && $0.overflow != true }
     }
 }
 

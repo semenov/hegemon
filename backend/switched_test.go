@@ -36,8 +36,6 @@ func TestSwitchedOnce(t *testing.T) {
 	is("the same agent", Switched{Google: true})
 	patch("go:deepseek-v4.1-flash")
 	is("another agent", Switched{Before: true, Google: true})
-	patch("or:deepseek/deepseek-v4.1-flash")
-	is("a paid model of the same agent", Switched{true, true, true})
 }
 
 func TestSwitchedBefore(t *testing.T) {

@@ -98,12 +98,12 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 /** How much is used, as a ring with the percent in it; two limits counted apart are two rings, one in the other. */
 @Composable private fun Ring(g: Gauge, base: Dp) {
     val d = LocalDensity.current; val size = base * d.fontScale.coerceIn(1f, 1.6f); val two = g.parts.size > 1
-    val said = g.engine.title + ": " + if (g.balance != null) tr("balance ", "баланс ") + g.inside else if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else tr("${g.inside}% used", "занято ${g.inside}%")
+    val said = g.engine.title + ": " + if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else tr("${g.inside}% used", "занято ${g.inside}%")
     Box(Modifier.size(size).clearAndSetSemantics { contentDescription = said }, Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val line = this.size.width * 0.085f
             fun arc(inset: Float, part: Float, color: Color, wide: Float = line) = drawArc(color, -90f, 360f * part, false, Offset(inset, inset), Size(this.size.width - 2 * inset, this.size.height - 2 * inset), style = Stroke(wide, cap = StrokeCap.Round))
-            if (g.balance != null || g.metered) arc(line / 2, 1f, g.balance?.color ?: Theme.muted.copy(alpha = 0.5f), line * 0.6f)
+            if (g.metered) arc(line / 2, 1f, Theme.muted.copy(alpha = 0.5f), line * 0.6f)
             else g.parts.forEachIndexed { i, p ->
                 val inset = line / 2 + i * (line + 1.2.dp.toPx())
                 arc(inset, 1f, Theme.text.copy(alpha = 0.13f))

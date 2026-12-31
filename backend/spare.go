@@ -60,8 +60,8 @@ func limitWindows(model string) []codexWindow {
 		if l := currentCodexLimits(); l != nil {
 			return l.Windows
 		}
-	case engineOpenCode: // OpenRouter's have no limit that ends by itself (orHalted)
-		if p := currentGo(); p != nil && !paid(model) {
+	case engineOpenCode:
+		if p := currentGo(); p != nil {
 			return p.Windows
 		}
 	case engineAntigravity:
@@ -453,9 +453,6 @@ func limitsDue() map[string]time.Duration {
 				continue
 			}
 			model := c.modelFor(t)
-			if paid(model) {
-				continue
-			}
 			j, _ := a.lead(t.ID)
 			every := askEvery(model, t.Running && j.Until <= time.Now().UnixMilli())
 			engine := engineOf(model)

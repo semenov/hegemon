@@ -7,7 +7,7 @@ import (
 )
 
 // The same with the other three agents, each on the stand-in for its model: news is its own turn from the first state to the last, and the
-// user's message in the middle of one makes it theirs. Codex and OpenCode want TOWER_CODEX=1, TOWER_OPENROUTER_TASKS=1.
+// user's message in the middle of one makes it theirs. Codex and OpenCode want TOWER_CODEX=1, TOWER_OPENCODE=1.
 func TestOwnTurnAntigravity(t *testing.T) {
 	c, _, _ := agRig(t)
 	ownTurns(t, c)
@@ -20,7 +20,7 @@ func TestOwnTurnCodex(t *testing.T) {
 }
 
 func TestOwnTurnOpenCode(t *testing.T) {
-	c, _, _ := openrouterRig(t, "8788")
+	c, _ := opencodeRig(t, "8788")
 	ownTurns(t, c)
 }
 

@@ -121,12 +121,12 @@ func TestGateAsksOnce(t *testing.T) {
 	var asked []string
 	answer := `{"allow": true, "reason": "ok"}`
 	judges := func() []gateAsk {
-		return []gateAsk{func(system, user string) (string, float64, error) {
+		return []gateAsk{func(system, user string) (string, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			asked = append(asked, user)
 			time.Sleep(20 * time.Millisecond)
-			return answer, 0.01, nil
+			return answer, nil
 		}}
 	}
 	// The dir is this test's own, so are its questions.
@@ -139,7 +139,7 @@ func TestGateAsksOnce(t *testing.T) {
 			t.Fatalf("%s: asked %d times, not %d: %q", what, len(asked), want, asked)
 		}
 	}
-	if v := run("cat main.go"); !v.allow || v.cost != 0 {
+	if v := run("cat main.go"); !v.allow {
 		t.Fatalf("%+v", v)
 	}
 	count(0, "what only reads")
@@ -180,12 +180,12 @@ func TestGateOnlyJudge(t *testing.T) {
 	try := func(answers ...string) (verdict, int) {
 		n := 0
 		v := &verdict{}
-		v.ask("x", []gateAsk{func(string, string) (string, float64, error) {
+		v.ask("x", []gateAsk{func(string, string) (string, error) {
 			a := answers[min(n, len(answers)-1)]
 			if n++; a == "" {
-				return "", 0, errors.New("busy")
+				return "", errors.New("busy")
 			}
-			return a, 0, nil
+			return a, nil
 		}})
 		return *v, n
 	}

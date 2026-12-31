@@ -94,6 +94,9 @@ func loadSchedules() {
 			log.Print("schedules.json can't be read")
 		}
 	}
+	for i := range list {
+		leaveRouter(&list[i].Model, &list[i].Effort)
+	}
 	scheduleStore.list = list
 }
 

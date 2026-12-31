@@ -97,7 +97,7 @@ func TestUsageAgents(t *testing.T) {
 	putTasks(&storedTask{Todo: Todo{ID: "a", Key: "hgm-b", Runs: []TaskRun{{With: []string{"hgm-a"}}}}})
 	c.meta.Of, c.meta.Task = "parent", "a"
 	a := c.allocation()
-	a.routerResult("flash", []byte(`{"usage":{"cost":0.02,"total_tokens":100,"prompt_tokens":70,"completion_tokens":30,"completion_tokens_details":{"reasoning_tokens":9}}}`))
+	recordCharge("", a.openCode(orPrefix+"flash", amounts{"usd": .02, "total": 100})) // as it was until Dec 31: it stays in the statistics
 	if g := usageFor("by=task&purpose=task"); len(g.Rows) != 1 || g.Rows[0].Name != "hgm-a + hgm-b" || g.Total.Values["usd"] != .02 {
 		t.Fatalf("%+v", g)
 	}

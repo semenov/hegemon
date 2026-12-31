@@ -63,8 +63,6 @@ func TestPlay(t *testing.T) {
 	say := func(f string, a ...any) { fmt.Fprintf(out, f+"\n", a...) }
 
 	emptyState(t)
-	t.Setenv("OPENROUTER_API_KEY", "none")
-	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
 	home, _ := os.MkdirTemp("", "hegemon-play")
 	home = realPath(home)
 	bin := filepath.Join(home, "bin")

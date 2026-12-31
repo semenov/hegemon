@@ -129,9 +129,6 @@ struct SettingsSheet: View {
                     }
                     Text(tr("Every new project starts with it, also one made from another chat. Each chat's own is by its message box, and its tasks go on that one.",
                             "С ней начинается каждый новый проект, и созданный из другого чата тоже. У каждого чата своя, рядом с полем ввода, на ней идут и его задачи."))
-                    if ModelInfo.isPaid(model) {
-                        Text(tr("Paid from your OpenRouter balance, the chats and their tasks.", "Оплачивается с вашего баланса OpenRouter: и чаты, и их задачи."))
-                    }
                     if engine == .antigravity { Text(Engine.googleKeeps) }
                 }
                 .font(.ui(13)).foregroundStyle(Theme.muted)

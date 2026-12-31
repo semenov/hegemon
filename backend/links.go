@@ -831,7 +831,6 @@ func (s LinkSide) orphan(l Link, task string) {
 // can't tell (then stepTasks brings the question to them). Caller holds c.mu.
 func (c *Chat) relayTask(i int, question string, l Link) {
 	t := &c.todos[i]
-	c.countCost(t)
 	t.Running, t.Failed, t.Skipped, t.Replies = false, false, "", nil
 	t.Parked, t.Relay, t.Asked = true, l.ID, question
 	t.event(evAsked, question)
@@ -855,7 +854,6 @@ func relayTo(task string) (Link, bool) {
 // that waits for the user. Caller holds c.mu.
 func (c *Chat) parkTask(i int) {
 	t := &c.todos[i]
-	c.countCost(t)
 	t.Running, t.Parked, t.Failed = false, true, false
 	var what, who, runs []string
 	for _, l := range awaited(t.ID) {

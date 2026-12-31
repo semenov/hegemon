@@ -52,7 +52,7 @@ func TestFindModel(t *testing.T) {
 		{"opus", "antigravity", "ag:claude-opus-5-5-medium", ""},
 		{"Qwen4 Max", "", "go:qwen4-max", ""},
 		{"kimi", "", "go:kimi-k3.1-pro", ""},
-		{"DeepSeek Flash", "", "go:deepseek-v4.1-flash", ""}, // OpenRouter's has just that name
+		{"DeepSeek Flash", "", "go:deepseek-v4.1-flash", ""},
 	} {
 		m, effort, err := findModel(x[0], x[1])
 		if err != nil || m.Value != x[2] || effort != x[3] {
@@ -61,14 +61,11 @@ func TestFindModel(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"gemini": "Gemini Carbon (--antigravity): low, medium (its usual), high", "flash": "several", "orchestrator": "several",
-		"mistral": "no model", "": "no model", "DeepSeek Pro": "OpenRouter", "or:~deepseek/deepseek-pro-latest": "OpenRouter", "карбон": "Gemini Carbon", "high": "no model",
+		"mistral": "no model", "": "no model", "DeepSeek Pro": "no model", "карбон": "Gemini Carbon", "high": "no model",
 	} {
 		if m, _, err := findModel(name, ""); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %q, %v", name, m.Value, err)
 		}
-	}
-	if m, _, err := findModel("DeepSeek Pro", "", "or:~deepseek/deepseek-pro-latest"); err != nil || !paid(m.Value) {
-		t.Error("the chat's own paid model", m, err)
 	}
 	out, err := modelsText("")
 	if err != nil || !strings.Contains(out, "- Opus 5.6: low, medium (its usual), high, xhigh, max") || strings.Contains(out, "Default") || !strings.Contains(out, "GPT-5.6 Luna (older") || strings.Contains(out, "GPT-6 Luna (older") {
@@ -122,7 +119,7 @@ func TestPickDoer(t *testing.T) {
 		{"cx:gpt-6-luna", "", localRequest{Engine: "claude", Effort: "high"}, "", "high", "Claude"},
 		{"cx:gpt-6-luna", "", localRequest{Effort: "high"}, "cx:gpt-6-luna", "high", "GPT-6 Luna · High, Codex"},
 		{"ag:gemini-4-neon-low", "", localRequest{Effort: "high"}, "ag:gemini-4-neon-high", "", "Gemini Neon · High"},
-		{"or:~z-ai/glm-flash-latest", "", localRequest{Effort: "high"}, "or:~z-ai/glm-flash-latest", "high", "GLM Flash · High"}, // the user's own choice
+		{"go:glm-5.3-flash", "", localRequest{Effort: "high"}, "go:glm-5.3-flash", "high", "GLM-5.3 Flash · High"},
 	} {
 		c.meta.Model, c.meta.Effort, c.meta.Engine = x.on, x.level, engineOf(x.on)
 		got, out, err := add(x.req)
@@ -136,7 +133,7 @@ func TestPickDoer(t *testing.T) {
 		"It has: low, medium (its usual), high": {Model: "carbon", Effort: "max"},
 		"no levels":                             {Model: "haiku 4.5", Effort: "high"},
 		"no level \"hard\"":                     {Effort: "hard"},
-		"only the user can pick":                {Model: "DeepSeek Pro"},
+		"no model \"DeepSeek Pro\"":             {Model: "DeepSeek Pro"},
 		"no model":                              {Engine: "codex", Model: "opus"},
 	} {
 		if _, _, err := add(req); err == nil || !strings.Contains(err.Error(), want) {

@@ -225,7 +225,7 @@ before anything can run. For a card in progress for free: a `claude` that only s
 the new `hegemon`, start the server with `ZDOTDIR=<a folder>` whose `.zprofile` and `.zshrc` put it first in PATH. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".
 
-`SwitchOnce` (when a switch is asked about: the first, money, Google, the background): `python3 tools/stage-doer.py $S --switch`, the server as for `TaskEngine/testLooks`, afresh for each run, both tests in order; `TOWER_SWITCH=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+`SwitchOnce` (when a switch is asked about: the first, Google, the background): `python3 tools/stage-doer.py $S --switch`, the server as for `TaskEngine/testLooks`, afresh for each run, both tests in order; `TOWER_SWITCH=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `TaskEngine/testLooks` ("Who does it" with short and long names, in every state) wants only `python3 tools/stage-doer.py $S`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_DOER=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 
 `TaskSpare` (tasks paused with little left of the limit) wants only `python3 tools/stage-spare.py $S` in an empty folder before each run, the server started as for `testLooks`; `TOWER_SPARE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
@@ -334,8 +334,8 @@ simulators can run tests at once from one build: `build-for-testing`, then a `te
 or the stage's chat `aaaaaaaa-1111-4222-8333-444444444444` for `testChat`), `TOWER_RU=1`. `-demoLaunch agents` with `-pairLink`: the first launch's page of agents.
 
 `DefaultAgent` (UI; hgm-ez4vnk): `testPick` goes through the agents in the settings' "Agent and model" and puts Claude back, wants all four staged (`TOWER_AGENTS=staged`, the real `models.json`, `codex-models` and
-the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures; `testPaid` goes through a paid chat's tasks (`TOWER_TASKS`).
-Tasks for money without money: `docs/opencode.md`, "OpenRouter, trying it".
+the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures.
+OpenCode's tasks without the subscription: `docs/opencode.md`, "Trying it without the subscription".
 `ContinueElsewhere` (UI; a used-up limit, hgm-g4z6fd): `testLook` (the buttons under the error, Antigravity's question, the question before a switch; both come only on a state without `switched.json` where no chat has switched), `testTasks` (the list and the task's page), `testGo` (really goes on, with OpenCode Go; run it last).
 Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100% and the last turn of the chat with `"error": "You've hit your session limit · resets 3pm", "limit": true, "until": <ms>`; `TOWER_CHAT`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testLook` goes on the iPad too, and opens the question with the keyboard up (composer) and without (session panel).
@@ -433,7 +433,7 @@ GitHub's standard machines are free for a public repository, macOS too, without 
 nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
 "Not acquired by Runner" or a job cancelled after 15 minutes isn't a failure of ours: GitHub had no free Mac, `gh run rerun <id> --failed`.
 All tests PASS and still FAIL at the end, "can't write testlog.txt: file too large" (Dec 25): a test had set a limit on the whole process, under which `go test`'s own log fell now and then. What changes the process (limits, signals) goes
-into a child, as in `TestSaveHalfWritten`. Timers of the server's that outlive their test are put off in `TestMain` (`balanceAfter`, `agLimitsAfter`).
+into a child, as in `TestSaveHalfWritten`. Timers of the server's that outlive their test are put off in `TestMain` (`agLimitsAfter`).
 
 ## Linux
 

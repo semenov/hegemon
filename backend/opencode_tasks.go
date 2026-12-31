@@ -21,8 +21,6 @@ import (
 //   - A task that changes nothing has an OpenCode server of its own, which can't write to the project
 //     (lanes.go, guarded): one server's sessions can't be told apart by the sandbox.
 //   - OpenCode wakes the model itself when a background command or a subagent ends.
-//   - On OpenRouter's models, which take real money, only where the user picked one, in the chat or for the task
-//     (openrouter_tasks.go). Asked for "OpenCode" elsewhere, it's the Go subscription (goTaskModel).
 
 // ocOwn is what a chat on OpenCode has going. Under c.mu.
 type ocOwn struct {
@@ -60,7 +58,7 @@ func (c *Chat) letGo() {
 func goTaskModel() string {
 	ms := goModels()
 	for _, m := range ms {
-		if m.Value == goPrefix+"deepseek-v4.1-flash" {
+		if m.Value == goUsual {
 			return m.Value
 		}
 	}

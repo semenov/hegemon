@@ -25,9 +25,8 @@ func person(t *testing.T, projects []string, agents ...string) {
 	noFolderStates := func() { foldersMu.Lock(); folders = nil; foldersMu.Unlock() }
 	noFolderStates()
 	t.Cleanup(noFolderStates)
-	t.Setenv("OPENROUTER_API_KEY", "")
 	home := homeDir
-	homeDir = t.TempDir() // no key and no instructions of the one who runs the tests
+	homeDir = t.TempDir() // no instructions of the one who runs the tests
 	t.Cleanup(func() { cfg, homeDir = was, home })
 }
 
@@ -103,9 +102,6 @@ func TestOneProjectOneAgent(t *testing.T) {
 			if m := re.FindString(text); of != engine && m != "" {
 				t.Errorf("%q hears of %q", engine, m)
 			}
-		}
-		if strings.Contains(text, "OpenRouter") {
-			t.Errorf("%q hears of OpenRouter with no key", engine)
 		}
 		for _, s := range []string{"- → Yes, at night", "hegemon task add --title", "hegemon handoff --new", "You are the manager", "hegemon models", "hegemon parallel", "--agreed"} {
 			if !strings.Contains(text, s) {

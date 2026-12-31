@@ -5,8 +5,7 @@ package main
 // that's on the list already, begun or not, as "Who does it" on its page, and `hegemon models`, what there is to name.
 //
 // A model is named loosely: "carbon", "opus", "gpt astra". Of versions of the same model the newest is meant; when what
-// fits is really different, the command lists it and does nothing. OpenRouter's, which take money, aren't given this way: an
-// agent's word that the user agreed isn't the user's.
+// fits is really different, the command lists it and does nothing.
 
 import (
 	"errors"
@@ -21,9 +20,6 @@ import (
 const pickRev = 22
 
 const modelsPrompt = `The user can also say which model does a task, or how hard it thinks ("let Carbon do it", "on Opus, high"): hegemon task add --model "<name>" --effort <level>, both or one of them, with the other options as usual. hegemon models lists the models of every agent and their levels: look there instead of guessing, and write the name as it is there ("карбон" is Carbon). A name without a version means the newest one ("Luna" is GPT-6 Luna, not GPT-5.6 Luna): don't ask about that. If the command answers that several fit, ask the user which, unless what they said settles it. For a task that's on the list already, begun or not: hegemon task model <its ID> with --model, --effort or the agent's flag (hegemon models has them), or --as-chat for the chat's own model again; then, if they want it started and it waits for that, hegemon task start <its ID>. Name an agent, a model or a level only when the user named it, or asked for one by what it is ("the cleverest of Antigravity's"); never choose one yourself because a task looks hard or easy. Who does the task, its level and whether it starts now go only into the command, not into the task's text, even where the text is the user's message word for word: the session that does it would take them for its own work. Say in your answer which one does it.`
-
-// modelsPaid: where there's a key of OpenRouter's (modelsWords).
-const modelsPaid = " Models paid from the OpenRouter balance the command refuses: only the user picks them, on the task's page."
 
 func (c *Chat) tellModels() bool {
 	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < pickRev
@@ -71,15 +67,11 @@ func (m modelInfo) engineFlag() string {
 }
 
 // findModel is the model meant by a name, of one agent if that's named, and the level if the name has it
-// ("Gemini Carbon (High)"). own are paid models the user has picked already, for the chat or for the task.
-func findModel(name, agent string, own ...string) (m modelInfo, effort string, err error) {
-	var there, costly []modelInfo
+// ("Gemini Carbon (High)").
+func findModel(name, agent string) (m modelInfo, effort string, err error) {
+	var there []modelInfo
 	for _, m := range allModels() {
-		switch {
-		case m.Value == "default" || agent != "" && m.engineFlag() != agent:
-		case paid(m.Value) && !slices.Contains(own, m.Value):
-			costly = append(costly, m)
-		default:
+		if m.Value != "default" && (agent == "" || m.engineFlag() == agent) {
 			there = append(there, m)
 		}
 	}
@@ -89,9 +81,6 @@ func findModel(name, agent string, own ...string) (m modelInfo, effort string, e
 		return fit[0], effort, nil
 	case len(fit) > 1:
 		return m, "", fmt.Errorf("several models fit %q, name one of them:\n%s", name, modelLines(fit, agent == ""))
-	}
-	if fit, _ = fitting(name, agent, costly); len(fit) > 0 {
-		return m, "", fmt.Errorf("%s is paid from the OpenRouter balance: only the user can pick it, in \"Who does it\" on the task's page. Add the task with --by-hand and tell them so, or name a model that costs nothing extra (hegemon models)", fit[0].Name)
 	}
 	if len(there) == 0 {
 		return m, "", fmt.Errorf("%s has no models on this %s now (hegemon models)", agentName(agent), computer)
@@ -243,13 +232,9 @@ func modelsText(agent string) (string, error) {
 	}
 	var parts []string
 	for _, a := range agents {
-		var list, costly []modelInfo
+		var list []modelInfo
 		for _, m := range allModels() {
-			switch {
-			case m.engineFlag() != a || m.Value == "default":
-			case paid(m.Value):
-				costly = append(costly, m)
-			default:
+			if m.engineFlag() == a && m.Value != "default" {
 				list = append(list, m)
 			}
 		}
@@ -264,13 +249,6 @@ func modelsText(agent string) (string, error) {
 			parts = append(parts, head+":\n"+modelLines(list, false))
 		} else {
 			parts = append(parts, head+": none on this "+computer+" now")
-		}
-		if len(costly) > 0 && openrouterKey() != "" {
-			var names []string
-			for _, m := range costly {
-				names = append(names, m.Name)
-			}
-			parts = append(parts, "OpenCode, paid from the OpenRouter balance; only the user can pick these, on the task's page: "+strings.Join(names, ", "))
 		}
 	}
 	return "A model and its levels, from the least; for hegemon task add or hegemon task model <task>: --model \"<name>\" --effort <level>\n\n" + strings.Join(parts, "\n\n"), nil
@@ -307,8 +285,8 @@ func (c *Chat) engineModel(engine string) (model, effort string, err error) {
 			err = errors.New("Codex isn't installed on this " + computer + ": leave --codex out")
 		}
 	case engine == engineOpenCode:
-		if model = goTaskModel(); model == "" { // never one that takes money by itself
-			err = errors.New("There's no OpenCode Go subscription on this " + computer + ": leave --opencode out. A model paid from the OpenRouter balance only the user can pick, on the task's page")
+		if model = goTaskModel(); model == "" {
+			err = errors.New("There's no OpenCode Go subscription on this " + computer + ": leave --opencode out")
 		}
 	case engine == engineAntigravity:
 		if model = antigravityModel(); model == "" {
@@ -335,7 +313,7 @@ func (c *Chat) pickDoer(t *Todo, req localRequest) error {
 		}
 	}
 	if req.Model != "" {
-		m, level, err := findModel(req.Model, req.Engine, c.meta.Model, now)
+		m, level, err := findModel(req.Model, req.Engine)
 		if err != nil {
 			return err
 		}

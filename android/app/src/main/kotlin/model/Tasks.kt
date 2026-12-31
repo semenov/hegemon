@@ -59,8 +59,7 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
     val status get() = if (standing == Stage.Waiting) (if (running) Stage.Running else Stage.New) else standing
 
     val doer get() = Engine.of(engine) ?: Engine.Claude
-    private val paid get() = model.startsWith("or:")
-    val agentAndMoney get() = if ((cost ?: 0.0) > 0) doer.title + " · " + dollars(cost!!) else if (paid) tr("${doer.title}, paid", "${doer.title}, платно") else doer.title
+    val agentAndMoney get() = if ((cost ?: 0.0) > 0) doer.title + " · " + dollars(cost!!) else doer.title
 
     val attached get() = Attached(pictures, files, secrets)
     private val answered get() = answer != null || enclosed != null

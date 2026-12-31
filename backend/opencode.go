@@ -1,6 +1,6 @@
 package main
 
-// Chats on other models, through opencode (the user asked, Dec 9: OpenRouter models, the
+// Chats on other models, through opencode (the user asked, Dec 9: the
 // cheapest first; putting them into Claude Code was a hack to them). opencode is an agent of its
 // own with an HTTP server: one `opencode serve` for all such chats, started on first use, each
 // chat an opencode session in its folder. Its event stream (SSE) becomes our items, as Claude's
@@ -20,7 +20,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -29,37 +28,17 @@ import (
 	"time"
 )
 
-const ocPrefix = "or:" // a model value for an opencode chat: or:<OpenRouter model id>; or go:… (opencode_plan.go)
-
-func isOC(model string) bool { return strings.HasPrefix(model, ocPrefix) || isGo(model) }
+// isOC: OpenRouter's are only in what was done long ago (openrouter.go).
+func isOC(model string) bool { return isGo(model) || onRouter(model) }
 
 // ocModelID is the model's id at whoever serves it.
 func ocModelID(model string) string {
-	return strings.TrimPrefix(strings.TrimPrefix(model, ocPrefix), goPrefix)
-}
-
-// ocModels are the OpenRouter models offered, cheapest first (prices per million tokens, in/out).
-// Descriptions are the prices per million tokens, short (the user asked, Dec 11).
-var ocModels = []modelInfo{
-	{Value: ocPrefix + "~deepseek/deepseek-flash-latest", Resolved: "~deepseek/deepseek-flash-latest", Name: "DeepSeek Flash",
-		Description: "$0.02 in · $0.20 out", Engine: "opencode"},
-	{Value: ocPrefix + "~z-ai/glm-flash-latest", Resolved: "~z-ai/glm-flash-latest", Name: "GLM Flash",
-		Description: "$0.04 in · $0.08 out", Engine: "opencode"},
-	{Value: ocPrefix + "minimax/minimax-m3.1-flash", Resolved: "minimax/minimax-m3.1-flash", Name: "MiniMax Flash",
-		Description: "$0.08 in · $0.30 out", Engine: "opencode"},
-	{Value: ocPrefix + "~deepseek/deepseek-pro-latest", Resolved: "~deepseek/deepseek-pro-latest", Name: "DeepSeek Pro",
-		Description: "$0.13 in · $4.40 out", Engine: "opencode"},
-	{Value: ocPrefix + "~moonshotai/kimi-pro-latest", Resolved: "~moonshotai/kimi-pro-latest", Name: "Kimi Pro",
-		Description: "$0.24 in · $8.15 out", Engine: "opencode"},
+	return strings.TrimPrefix(strings.TrimPrefix(model, orPrefix), goPrefix)
 }
 
 // ocModelRef names the model to OpenCode, with the level it thinks at if one is given ("" is its usual).
 func ocModelRef(model, effort string) map[string]any {
-	provider := "openrouter"
-	if isGo(model) {
-		provider = "opencode-go"
-	}
-	ref := map[string]any{"providerID": provider, "id": ocModelID(model)}
+	ref := map[string]any{"providerID": "opencode-go", "id": ocModelID(model)}
 	if effort != "" {
 		ref["variant"] = effort
 	}
@@ -72,14 +51,6 @@ func ocModelRef(model, effort string) map[string]any {
 var ocRules = []map[string]string{
 	{"action": "shell", "resource": "*", "effect": "ask"},
 	{"action": "external_directory", "resource": "*", "effect": "ask"},
-}
-
-func openrouterKey() string {
-	if k := os.Getenv("OPENROUTER_API_KEY"); k != "" {
-		return k
-	}
-	data, _ := os.ReadFile(filepath.Join(homeDir, ".openrouter_token"))
-	return strings.TrimSpace(string(data))
 }
 
 func opencodeBin() string {
@@ -175,9 +146,6 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = homeDir
 	cmd.Env = append(cleanEnv(), "OPENCODE_SERVER_PASSWORD="+s.pass)
-	if k := openrouterKey(); k != "" {
-		cmd.Env = append(cmd.Env, "OPENROUTER_API_KEY="+k)
-	}
 	// Not in our group: launchd ends that with us, and it would have no time to end its commands. The leash does (leash.go).
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout, cmd.Stderr = s.out, s.out
@@ -823,23 +791,14 @@ func (c *Chat) ocTool(t string, d *ocData, card string) {
 // ocTurnEnded: caller holds c.mu.
 func (c *Chat) ocTurnEnded(t string, d *ocData) {
 	turn := &Item{ID: c.newID("turn"), Kind: "turn", CostUSD: c.ocCost}
-	balanceSoon()
-	if isGo(c.meta.Model) {
-		goSoon(5 * time.Second)
-	}
+	goSoon(goAfter)
 	if c.state.TurnStart != nil {
 		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 	}
 	stopped := t == "session.execution.interrupted" && d.Reason == "user"
 	switch {
 	case t == "session.execution.failed":
-		turn.Error = ocError(d.Error)
-		if isGo(c.meta.Model) {
-			turn.Error = goError(d.Error, turn.Error)
-		} else {
-			turn.Error = orError(d.Error, turn.Error)
-			orHalt(turn.Error)
-		}
+		turn.Error = goError(d.Error, ocError(d.Error))
 		if text, until, hit := goLimitError(d.Error); hit {
 			turn.Error = text
 			if !until.IsZero() {
@@ -851,9 +810,6 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 		turn.Error = "OpenCode stopped the work: " + d.Reason
 	}
 	c.noteLimit(turn)
-	if turn.Error == "" && c.ocCost > 0 && paid(c.meta.Model) {
-		orHalt("")
-	}
 	c.finishOpenItems("interrupted")
 	if stopped {
 		c.noteInterrupted()
@@ -1152,7 +1108,6 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.ocCost += v.cost
 	if allow {
 		reply(true, "")
 		return

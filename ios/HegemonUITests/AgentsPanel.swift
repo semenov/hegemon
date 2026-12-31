@@ -65,10 +65,10 @@ final class AgentsPanel: XCTestCase {
 
     /// The card with every set of agents, without a server (UsageCardDemo): what VoiceOver hears has all that's on it.
     func testCards() throws {
-        let want = [1: ["Claude: limits will last", "5 hours: 62% used", "Month: 71% used", "OpenRouter: balance $12.40", "Gemini: 22% used"],
+        let want = [1: ["Claude: limits will last", "5 hours: 62% used", "Month: 71% used", "Gemini: 22% used"],
                     2: ["in 2 h", "Used up: Claude", "not being used", "Month: 35% used, Lasts until", "Limits not known yet", "Paid by use"],
                     3: ["Claude: 7% used", "Gemini 22%, Claude 58%", "Week, till", "Month 71%", "Codex: not known yet"],
-                    4: ["OpenCode: 31% used, resets", "Antigravity: 58% used, resets", "OpenCode: balance $12.40", "Antigravity: 58% used. "]]
+                    4: ["OpenCode: 31% used, resets", "Antigravity: 58% used, resets", "Antigravity: 58% used. "]]
         for (page, words) in want.sorted(by: { $0.key < $1.key }) {
             let app = XCUIApplication()
             app.launchArguments = ["-demoUsageCard", "\(page)", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

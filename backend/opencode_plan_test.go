@@ -41,7 +41,7 @@ func TestGoPlan(t *testing.T) {
 }
 
 func TestGoModelRef(t *testing.T) {
-	for m, want := range map[string]string{"go:glm-5.3": "opencode-go glm-5.3", "or:~z-ai/glm-flash-latest": "openrouter ~z-ai/glm-flash-latest"} {
+	for m, want := range map[string]string{"go:glm-5.3": "opencode-go glm-5.3"} {
 		r := ocModelRef(m, "")
 		if got := r["providerID"].(string) + " " + r["id"].(string); got != want || engineOf(m) != "opencode" {
 			t.Errorf("%s: %s, engine %s", m, got, engineOf(m))
@@ -55,7 +55,6 @@ func TestGoModelRef(t *testing.T) {
 // The events OpenCode 2.4.6 sends when a turn fails.
 func TestGoErrors(t *testing.T) {
 	emptyState(t)
-	t.Setenv("OPENROUTER_API_KEY", "x")
 	defer setGo(nil)
 	fail := func(model, err string) *Item {
 		c := testChat(t, "go-errors")
@@ -97,7 +96,8 @@ func TestGoErrors(t *testing.T) {
 	if it := fail("go:glm-5.3", gone); it.Error != goSignedOut || russian(it.Error) == it.Error {
 		t.Errorf("signed out: %q", it.Error)
 	}
-	if it := fail("or:x/y", `{"message":"Model unavailable: openrouter/x/y"}`); it.Error != "Model unavailable: openrouter/x/y" {
-		t.Errorf("OpenRouter's: %q", it.Error)
+	withAgents(t, map[string]string{engineOpenCode: agentNoPlan})
+	if it := fail("go:glm-5.3", gone); it.Error != goNoPlan || russian(it.Error) == it.Error {
+		t.Errorf("no subscription: %q", it.Error)
 	}
 }

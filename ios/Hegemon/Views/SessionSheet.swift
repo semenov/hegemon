@@ -8,10 +8,7 @@ struct SessionSheet: View {
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
     let chat: ChatModel
-    var balance: Balance? = nil
     var part = Part.all
-    /// Paid from the OpenRouter balance: the panel is about money, not limits.
-    private var paid: Bool { chat.meta.engine == .openCode && !chat.meta.onGo }
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -30,7 +27,7 @@ struct SessionSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model in the title (the user asked): it has a row below.
             VStack(alignment: .leading, spacing: 6) {
-                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Claude usage", "Лимиты Claude"))
+                Text(part != .limits ? chat.meta.name : chat.meta.engine == .openCode ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Claude usage", "Лимиты Claude"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .besideCross()
@@ -73,24 +70,9 @@ struct SessionSheet: View {
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
                 }
-                if part != .session, paid, let b = balance {
-                    BalanceSummary(balance: b)
-                }
-                if part != .session, !paid {
+                if part != .session {
                     LimitBars(pool: chat.meta.limitPool)
                 }
-            }
-
-            if part == .limits, paid {
-                if balance == nil {
-                    Text(trc("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
-                }
-                Link(destination: URL(string: "https://openrouter.ai/settings/credits")!) {
-                    Label(tr("Add credits on OpenRouter", "Пополнить OpenRouter"), systemImage: "plus.circle")
-                        .font(.ui(15, .medium))
-                        .foregroundStyle(Theme.link)
-                }
-                .accessibilityIdentifier("balance.topup")
             }
 
             if part != .limits {
@@ -342,8 +324,8 @@ struct SessionCost: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This conversation", "Этот разговор")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                if meta.engine != .codex, meta.engine != .antigravity, !meta.onGo { // they name no price
-                    Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
+                if meta.engine != .codex, meta.engine != .antigravity, !openCode { // they name no price
+                    Text("≈ " + Self.money(meta.sessionCost ?? 0))
                         .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 }
             }
@@ -354,7 +336,7 @@ struct SessionCost: View {
         .accessibilityIdentifier("session.cost")
     }
 
-    /// On the subscription; money goes only to the check of its commands, and to OpenRouter's models used before.
+    /// On the subscription; money went to OpenRouter's models, until Dec 31.
     private var go: String {
         let paid = meta.sessionCost ?? 0
         return tr("your OpenCode Go plan covers it", "входит в подписку OpenCode Go")
@@ -369,7 +351,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : meta.onGo ? go : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : openCode ? go : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }

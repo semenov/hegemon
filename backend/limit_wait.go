@@ -29,7 +29,7 @@ func goesOnAt(until int64) int64 {
 
 // beginWait: the answer that ends now, not among the items yet, is taken up once the limit is back. Caller holds c.mu.
 func (c *Chat) beginWait(turn *Item) {
-	if !turn.Limit || turn.Error == "" || turn.State == "quiet" || turn.Thread != "" || c.isRoom() || c.deleted || paid(c.meta.Model) ||
+	if !turn.Limit || turn.Error == "" || turn.State == "quiet" || turn.Thread != "" || c.isRoom() || c.deleted ||
 		c.turnBy(turn) == "ask" || c.brokenAt(len(c.items), turn.Error) == nil { // who asked has been told that no answer comes
 		return
 	}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The limits' ring in the bar, and the OpenRouter balance. The limits' bars are LimitBar in UsageView.swift.
+// The limits' ring in the bar. The limits' bars are LimitBar in UsageView.swift.
 
 /// A labelled bar: what, how much, and a line under it.
 struct Meter: View {
@@ -82,82 +82,5 @@ struct LimitRing: View {
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(whose + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
-    }
-}
-
-/// The OpenRouter balance: a coin and the dollars left, in a capsule (the user picked it from four
-/// drafts, after a tank filled against the credits ever bought, which meant nothing). The coin's
-/// color says how long the money lasts at this week's pace: mint two weeks or more, yellow less,
-/// pink under three days. The button of OpenCode chats, where Claude's show the 5-hour ring.
-struct BalanceCoin: View {
-    let balance: Balance?
-
-    static func dollars(_ v: Double) -> String {
-        v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
-    }
-
-    var body: some View {
-        let color = balance?.runwayColor ?? Theme.muted
-        HStack(spacing: 5) {
-            ZStack {
-                Circle().fill(color.opacity(0.18))
-                Circle().strokeBorder(color, lineWidth: 1.5)
-                Text("$").font(.code(9, .bold)).foregroundStyle(color)
-            }
-            .frame(width: 16, height: 16)
-            Text(balance.map { String(format: "%.2f", $0.left) } ?? "—")
-                .lineLimit(1).fixedSize()
-                .font(.code(12, .semibold))
-                .foregroundStyle(balance == nil ? Theme.muted : Theme.text)
-                .contentTransition(.numericText())
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
-        .animation(.smooth(duration: 0.5), value: balance?.left)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("OpenRouter balance ", "Баланс OpenRouter ") + (balance.map { Self.dollars($0.left) } ?? tr("unknown", "неизвестен")))
-    }
-}
-
-extension Balance {
-    var lasts: String {
-        runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(runwayText) at this week's pace", "Хватит при темпе этой недели: \(runwayText)")
-    }
-}
-
-/// The OpenRouter balance in the panel: what's left, large, how long it lasts, and the spending of
-/// the day, week and month side by side (the user asked: a bar suited it no better than the tank).
-struct BalanceSummary: View {
-    let balance: Balance
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(tr("OpenRouter balance", "Баланс OpenRouter")).font(.ui(13, .medium)).foregroundStyle(Theme.muted)
-                Text(BalanceCoin.dollars(balance.left))
-                    .font(.ui(34, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
-                    .contentTransition(.numericText())
-                Text(balance.lasts)
-                    .font(.ui(13)).foregroundStyle(balance.runwayColor)
-            }
-            HStack(spacing: 0) {
-                spent(tr("Today", "Сегодня"), balance.today)
-                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
-                spent(tr("This week", "Эта неделя"), balance.week)
-                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
-                spent(tr("This month", "Этот месяц"), balance.month)
-            }
-            .padding(.vertical, 12)
-            .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
-        }
-        .accessibilityIdentifier("balance.summary")
-    }
-
-    private func spent(_ title: String, _ v: Double) -> some View {
-        VStack(spacing: 3) {
-            Text(BalanceCoin.dollars(v)).font(.ui(17, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
-            Text(title).font(.ui(12)).foregroundStyle(Theme.muted)
-        }
-        .frame(maxWidth: .infinity)
     }
 }

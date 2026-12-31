@@ -134,6 +134,7 @@ func conf() Config {
 			writeWhole(configPath(), data, 0o644)
 		}
 		cfg.ProjectsDir = expandHome(cfg.ProjectsDir)
+		cfg.Model = offRouter(cfg.Model)
 		if cfg.SketchesDir == "" {
 			cfg.SketchesDir, cfg.OldIdeasDir = cfg.OldIdeasDir, ""
 		}

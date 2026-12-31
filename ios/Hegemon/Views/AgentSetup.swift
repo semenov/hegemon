@@ -195,8 +195,7 @@ struct ConnectAgent: View {
             head(tr("\(engine.program) is connected", "\(engine.program) подключён"), tr("It's ready to work on \(mac).", "Готов работать на \(mac)."))
             Image(systemName: "checkmark.circle.fill").font(.ui(44)).foregroundStyle(Theme.accent)
         case .noPlan:
-            head(tr("A subscription is needed", "Нужна подписка"), tr("You're signed in, but without OpenCode Go, which Hegemon works through. It's $10 a month, bought on OpenCode's site.", "Вход есть, но нет OpenCode Go, через которую работает Hegemon. Она стоит $10 в месяц и оформляется на сайте OpenCode."))
-            box(tr("Or an OpenRouter balance", "Или баланс OpenRouter"), Engine.openRouterKey)
+            head(tr("A subscription is needed", "Нужна подписка"), tr("You're signed in, but without OpenCode Go, which Hegemon works through.", "Вход есть, но нет OpenCode Go, через которую работает Hegemon."))
         case .closed: head(tr("Access is closed", "Доступ закрыт"), tr("Google has closed Antigravity to this account.", "Google закрыл этому аккаунту доступ к Antigravity."))
         case .failed:
             // The server's "The sign-in didn't work" is the title itself.
@@ -441,7 +440,7 @@ struct PickSubscription: View {
         switch e {
         case .claude: tr("Pro, Max or Ultra", "Pro, Max или Ultra")
         case .codex: tr("A ChatGPT plan that has Codex", "Тариф ChatGPT, в котором есть Codex")
-        case .openCode: tr("$10 a month, or an OpenRouter balance", "$10 в месяц, или баланс OpenRouter")
+        case .openCode: tr("The OpenCode Go subscription", "Подписка OpenCode Go")
         case .antigravity: tr("Google keeps the conversations and may read them", "Google хранит разговоры и может их читать")
         }
     }

@@ -374,14 +374,14 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var readonly: Bool?
     /// Where two go at once: no other that changes files beside this one.
     var alone: Bool?
-    /// The model that does it, one of Claude's or "cx:…" Codex's, "go:…" OpenCode Go's, "or:…" OpenRouter's, "ag:…" Antigravity's
+    /// The model that does it, one of Claude's or "cx:…" Codex's, "go:…" OpenCode Go's, "or:…" OpenRouter's in a task done before Dec 31, "ag:…" Antigravity's
     /// (backend/codex_tasks.go). Nil from a server before Dec 24, which has only Claude for tasks.
     var model: String?
     /// The level it thinks at, if that was chosen, for the task or in the chat.
     var effort: String?
     /// It was named for this task; else it's the chat's.
     var chosen: Bool?
-    /// What it has taken from the OpenRouter balance, in dollars.
+    /// What it took from the OpenRouter balance, in dollars, while there was one (until Dec 31).
     var cost: Double?
     /// While it's being done: "waits" for its turn to be merged into the project, or "now".
     var merge: String?
@@ -492,16 +492,15 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var doer: Engine { Engine(by: engine) ?? .claude }
     /// Who does it, for "Stop …" and the like.
     var agent: String { doer.agent }
-    var isPaid: Bool { ModelInfo.isPaid(model ?? "") }
-    /// "OpenCode, paid", then "OpenCode · $0.12".
+    /// "OpenCode · $0.12", where it was paid for.
     var agentAndMoney: String {
-        if let c = cost, c > 0 { return agent + " · " + BalanceCoin.dollars(c) }
-        return isPaid ? tr("\(agent), paid", "\(agent), платно") : agent
+        if let c = cost, c > 0 { return agent + " · " + SessionCost.money(c) }
+        return agent
     }
     /// The money alone, where a card has no room for both: "OpenCode,…" hid the word that matters.
     var money: String? {
-        if let c = cost, c > 0 { return BalanceCoin.dollars(c) }
-        return isPaid ? tr("paid", "платно") : nil
+        if let c = cost, c > 0 { return SessionCost.money(c) }
+        return nil
     }
 
     struct TaskStep: Codable, Equatable, Sendable {
@@ -776,7 +775,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let sleep: SleepState?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: SentRows<TaskRow>?
+struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limits?; let forecast: [UsageReport.Window]?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let sleep: SleepState?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: SentRows<TaskRow>?
     /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
@@ -794,7 +793,7 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, sleep, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, schedules, rev
+        case chats, limits, forecast, codex, go, antigravity, agents, system, models, settings, sleep, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, schedules, rev
         case olderTopics = "older_topics"
     }
 
@@ -803,7 +802,7 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
         let c = try d.container(keyedBy: CodingKeys.self)
         chats = try c.decode(SentRows<ChatSummary>.self, forKey: .chats)
         tasks = c.ifReadable(.tasks); topics = c.ifReadable(.topics); olderTopics = c.ifReadable(.olderTopics); rev = c.ifReadable(.rev)
-        limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance)
+        limits = c.ifReadable(.limits); forecast = c.rows(.forecast)
         codex = c.ifReadable(.codex); go = c.ifReadable(.go); antigravity = c.ifReadable(.antigravity)
         agents = c.rows(.agents); system = c.ifReadable(.system); models = c.ifReadable(.models); settings = c.ifReadable(.settings); sleep = c.ifReadable(.sleep)
         start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched); dictation = c.ifReadable(.dictation)
@@ -844,14 +843,14 @@ struct ListChange: Decodable {
     /// The limits, the settings and so on.
     let rest: Rest
     struct Rest: Decodable {
-        let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
+        let limits: Limits?; let forecast: [UsageReport.Window]?; let codex: CodexLimits?; let antigravity: CodexLimits?
         let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let sleep: SleepState?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?; let schedules: [Schedule]?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, sleep, start, moves, switched, dictation, feed, inbox, projects, schedules, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, forecast, codex, antigravity, agents, models, settings, sleep, start, moves, switched, dictation, feed, inbox, projects, schedules, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
-            limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance); codex = c.ifReadable(.codex); antigravity = c.ifReadable(.antigravity)
+            limits = c.ifReadable(.limits); forecast = c.rows(.forecast); codex = c.ifReadable(.codex); antigravity = c.ifReadable(.antigravity)
             agents = c.rows(.agents); models = c.ifReadable(.models); settings = c.ifReadable(.settings); sleep = c.ifReadable(.sleep); start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched)
             dictation = c.ifReadable(.dictation); feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); olderTopics = c.ifReadable(.olderTopics); schedules = c.rows(.schedules)
             go = (try? c.decodeNil(forKey: .go)) == true ? .some(nil) : (c.ifReadable(.go) as CodexLimits?).map { .some($0) } ?? .none
@@ -920,42 +919,6 @@ struct SleepState: Codable, Equatable, Sendable {
     var off: Bool      // it's off altogether, without us
 }
 
-/// What is left on the OpenRouter account (balance.go): OpenCode chats show it where Claude's
-/// show the 5-hour limit.
-struct Balance: Codable, Equatable, Sendable {
-    var total: Double   // credits bought
-    var used: Double
-    var today: Double
-    var week: Double
-    var month: Double
-    var at: Double
-
-    var left: Double { max(0, total - used) }
-
-    /// Days the money lasts at this week's pace (this month's if the week spent nothing).
-    var runwayDays: Double? {
-        let perDay = week > 0 ? week / 7 : month > 0 ? month / 30 : 0
-        return perDay > 0 ? left / perDay : nil
-    }
-
-    /// For gauges: a month or more is full.
-    var runwayFill: Double { min(1, (runwayDays ?? 30) / 30) }
-
-    var runwayText: String {
-        guard let d = runwayDays else { return tr("nothing spent lately", "трат в последнее время нет") }
-        if d < 1 { return tr("under a day", "меньше дня") }
-        if d < 14 { return tr("≈ \(Int(d.rounded())) days", "≈ " + many(Int(d.rounded()), "день", "дня", "дней")) }
-        if d < 60 { return tr("≈ \(Int((d / 7).rounded())) weeks", "≈ " + many(Int((d / 7).rounded()), "неделя", "недели", "недель")) }
-        if d >= 365 { return tr("over a year", "больше года") }
-        return tr("≈ \(Int((d / 30).rounded())) months", "≈ " + many(Int((d / 30).rounded()), "месяц", "месяца", "месяцев"))
-    }
-
-    /// Mint while it lasts two weeks or more, yellow from that, pink under three days.
-    var runwayColor: Color {
-        guard let d = runwayDays else { return Theme.accent }
-        return d < 3 ? Theme.attention : d < 14 ? Theme.yellow : Theme.accent
-    }
-}
 struct SnapPush: Decodable {
     let chat: String
     let seq: Int
@@ -1092,14 +1055,12 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     }
     var openCode: Bool { engine == "opencode" }
     var on: Engine { Engine(value) }
-    /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter, for money;
-    /// "go:glm-5.3": on the OpenCode Go subscription).
+    /// A model of OpenCode's, by its value ("go:glm-5.3": on the OpenCode Go subscription;
+    /// "or:…": from OpenRouter, in what was done before Dec 31).
     static func isOpenCode(_ value: String) -> Bool { value.hasPrefix("or:") || isGo(value) }
     /// Antigravity has others' models too, Claude's, with a limit of their own.
     static func isGemini(_ value: String) -> Bool { value.hasPrefix("ag:gemini") }
     static func isGo(_ value: String) -> Bool { value.hasPrefix("go:") }
-    /// It takes money, from the OpenRouter balance.
-    static func isPaid(_ value: String) -> Bool { value.hasPrefix("or:") }
 }
 
 /// A model and how hard it thinks, as chosen: "" is the default model, and the model's usual level.
@@ -1178,7 +1139,6 @@ enum Engine: CaseIterable, Identifiable {
 extension ChatMeta {
     var engine: Engine { Engine(by: engineName) ?? .claude }
     /// Its model is on the OpenCode Go subscription.
-    var onGo: Bool { ModelInfo.isGo(model ?? "") }
     var agent: String { engine.agent }
 }
 

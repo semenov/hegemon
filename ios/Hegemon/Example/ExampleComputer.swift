@@ -72,7 +72,7 @@ typealias Fields = [String: Any]
         var l: Fields = ["t": "list", "rev": rev, "chats": rows.filter { !isTopic($0) }, "topics": rows.filter(isTopic), "older_topics": 0, "tasks": openTasks(),
                          "inbox": ["open": inbox(), "history": past.first?["closed"] ?? 0] as Fields, "system": "mac", "dictation": false, "models": "m", "settings": settings,
                          "projects": "p\(projects.count)", "schedules": schedules.map(timed), "start": ["model": settings["model"] ?? "", "engine": "claude"] as Fields, "agents": agents(), "forecast": windows(),
-                         "switched": ["before": true, "paid": true, "google": true]]
+                         "switched": ["before": true, "google": true]]
         if let f = feed().first { l["feed"] = f }
         send(l)
     }

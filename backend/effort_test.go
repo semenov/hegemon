@@ -29,7 +29,8 @@ func effortModels(t *testing.T) {
 	cxModelsList = []modelInfo{{Value: "cx:astra", Name: "Astra", Levels: levelsOf([]string{"persistent", "ultra", "low", "medium"}), Level: "medium"},
 		{Value: "cx:luna", Name: "Luna", Levels: levelsOf([]string{"low", "medium"}), Level: "low"}}
 	agModelsList = parseAgyModels(agyList)
-	ocLevelsNow = map[string][]string{"or:~z-ai/glm-flash-latest": {"low", "high", "max"}}
+	withGo(t)
+	ocLevelsNow = map[string][]string{"go:glm-5.3-flash": {"low", "high", "max"}}
 	t.Cleanup(func() {
 		modelsList, cxModelsList, agModelsList, ocLevelsNow = claude, codex, ag, oc
 	})
@@ -66,8 +67,9 @@ func TestLeveled(t *testing.T) {
 		{"cx:astra", "ultra", "cx:astra", "ultra"},
 		{"cx:luna", "ultra", "cx:luna", ""},
 		{"cx:astra", "persistent", "cx:astra", ""},
-		{"or:~z-ai/glm-flash-latest", "max", "or:~z-ai/glm-flash-latest", "max"},
-		{"or:~z-ai/glm-flash-latest", "medium", "or:~z-ai/glm-flash-latest", ""},
+		{"go:glm-5.3-flash", "max", "go:glm-5.3-flash", "max"},
+		{"go:glm-5.3-flash", "medium", "go:glm-5.3-flash", ""},
+		{"or:~z-ai/glm-flash-latest", "", "go:glm-5.3-flash", ""}, // from an older app
 		{"ag:gemini-4-neon-high", "low", "ag:gemini-4-neon-low", ""},
 		{"ag:gemini-4-carbon-medium", "xhigh", "ag:gemini-4-carbon-medium", ""},
 		{"ag:gemini-4-neon-high", "", "ag:gemini-4-neon-high", ""},

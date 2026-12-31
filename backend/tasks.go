@@ -89,9 +89,8 @@ type TaskRun struct {
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
 	Look    bool       `json:"look,omitempty"` // it's over, and what it committed is still to be looked up (git_later.go)
-	// What it took from the OpenRouter balance, in dollars, and what its conversation had taken before (openrouter_tasks.go).
-	Cost     float64 `json:"cost,omitempty"`
-	CostFrom float64 `json:"cost_from,omitempty"`
+	// What it took from the OpenRouter balance, in dollars, while there was one (openrouter.go).
+	Cost float64 `json:"cost,omitempty"`
 }
 
 // RepoMark is a git repository in the project's folder: where it was when the run began, and the
@@ -180,6 +179,9 @@ func loadTasks() {
 				log.Printf("tasks: %s can't be read, and stays where it is", filepath.Base(f))
 				continue
 			}
+		}
+		if t.Done == 0 {
+			leaveRouter(&t.Model, &t.Effort)
 		}
 		taskStore.byID[t.ID] = &t
 	}

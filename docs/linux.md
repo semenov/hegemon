@@ -86,7 +86,7 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 | Antigravity 1.6.4 | `agy login --no-browser` | open the link, sign in with Google, paste the code | see below |
 
 - Claude, a second way: `claude setup-token` gives a token for a year, printed and kept nowhere, to be put into `CLAUDE_CODE_OAUTH_TOKEN`. Not offered: the server's environment would have to have it, and whether limits show with it isn't known.
-- With keys paid by use: `printenv OPENAI_API_KEY | codex login --with-api-key`; `~/.openrouter_token` for OpenCode, as on the Mac.
+- With a key paid by use: `printenv OPENAI_API_KEY | codex login --with-api-key`.
 - **Antigravity's keyring**: it keeps the login in the system's keyring, and in a file where there's none, over ssh, or without D-Bus. That's from the texts in its program, not its documentation. If it asks to sign in again and again, it's this: signed in over ssh (a file), then run by the service (D-Bus is there).
 - PATH: Claude Code, Codex and `agy` go to `~/.local/bin`, OpenCode to `~/.opencode/bin`; the server looks there itself.
 

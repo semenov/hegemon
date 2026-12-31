@@ -279,7 +279,6 @@ func (c *Chat) join(id string, lead Job) {
 		repos = restMark(l.Runs[len(l.Runs)-1].Repos)
 	}
 	t.runStart(repos)
-	c.costFrom(t)
 	t.event(evStarted, engineOf(c.modelFor(*t)))
 	t.event(evJoined, "Taken into the chat of "+l.Key)
 	c.tell(newsJoined, *t, l.Key)

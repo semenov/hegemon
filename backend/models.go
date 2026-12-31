@@ -200,7 +200,7 @@ func withClaude(talk func(ask func(request any) (json.RawMessage, error)) error)
 
 // allModels are those of every engine, for the app.
 func allModels() []modelInfo {
-	return append([]modelInfo{}, slices.Concat(availableModels(), codexModels(), agMerged(antigravityModels()), withOCLevels(goModels()), withOCLevels(ocModels))...)
+	return append([]modelInfo{}, slices.Concat(availableModels(), codexModels(), agMerged(antigravityModels()), withOCLevels(goModels()))...)
 }
 
 // modelsRev changes with them: the app has the list from its start, and asks for it anew when this does.

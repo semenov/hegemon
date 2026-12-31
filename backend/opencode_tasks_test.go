@@ -97,9 +97,7 @@ func TestOpenCodeChatTasks(t *testing.T) {
 	for _, x := range []struct{ on, asked, want string }{
 		{"go:glm-5.3", "", "go:glm-5.3"},
 		{"go:glm-5.3", "claude", ""},
-		{"or:x/y", "", "or:x/y"}, // for money: that's what the user picked for the chat
-		{"or:x/y", "opencode", "or:x/y"},
-		{"or:x/y", "claude", ""},
+		{"go:glm-5.3", "opencode", "go:glm-5.3"},
 		{"", "", ""},
 		{"", "opencode", "go:deepseek-v4.1-flash"},
 	} {
@@ -114,7 +112,7 @@ func TestOpenCodeChatTasks(t *testing.T) {
 	goNow = nil
 	goMu.Unlock()
 	has("Claude without it", c.ownPrompt(), "!--opencode")
-	c.meta.Engine, c.meta.Model = engineOpenCode, "or:x/y"
+	c.meta.Engine, c.meta.Model = engineOpenCode, goUsual
 	has("OpenCode without it", c.ocInstructions(), "done by OpenCode, as this chat is", "!A task is done by Claude")
 	c.meta.Engine, c.meta.Model = "", ""
 	if _, err := c.claudeAdds(localRequest{Engine: "opencode", Text: "x"}, "chat"); err == nil {

@@ -76,7 +76,6 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 	was, t, main := c.asWas(i), c.todos[i], c.mainDir()
 	r, ids := getChat(t.Room), c.together(id)
 	shared := len(ids) > 1
-	c.countCost(&t)
 
 	// Those that continue it, before it's gone from the list.
 	var lost *Todo

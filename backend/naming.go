@@ -131,16 +131,12 @@ func nameByAgent(a allocation, model, text string) (string, error) {
 		m := cheapOr(model, antigravityModels())
 		out, err := agAskOnce(m, whole)
 		return a.agResult(m, out), err
-	case paid(model): // the same money and the same place as the chat's own
-		s, _, err := askOpenRouter(a, gateModel, namePrompt, message, 30, false, nameWait)
-		return s, err
 	case engine == engineOpenCode:
 		s, err := ocUp()
 		if err != nil {
 			return "", err
 		}
-		out, _, err := s.goGenerate(a, namePrompt, message)
-		return out, err
+		return s.goGenerate(a, namePrompt, message)
 	}
 	return askHaiku(a, namePrompt, text, nameWait)
 }

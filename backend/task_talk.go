@@ -259,7 +259,6 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 		return
 	}
 	t.Talking = nil
-	c.countTalk(t)
 	asks := talk.Ask != "" && t.Skipped != ""
 	decided := talk.Go && t.talks()
 	switch {
@@ -288,16 +287,6 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 	}
 	log.Printf("chat %s: task %s: talked with the user (answered: %v, asks anew: %v, decided: %v)", c.meta.ID[:8], t.Key, text != "", asks, decided)
 	c.todosChanged()
-}
-
-// countTalk adds what a talk has taken to the last run. Caller holds c.mu.
-func (c *Chat) countTalk(t *Todo) {
-	if len(t.Runs) > 0 {
-		if cost, ok := roomCost(t.Room); ok {
-			r := t.lastRun()
-			r.Cost = max(r.Cost, cost-r.CostFrom)
-		}
-	}
 }
 
 // afterTalk: the user has decided, so the agent said: their words are the answer. No lock held.

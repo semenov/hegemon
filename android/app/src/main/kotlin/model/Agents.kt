@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.util.Date
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -20,7 +19,7 @@ enum class Engine(val tag: String, val title: String) {
 }
 
 /** An agent as the computer found it, with what's used of its limits: a pool for each limit of its own (Antigravity has two). */
-class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>, val balance: Balance?) {
+class Agent(val engine: Engine, val state: String, val metered: Boolean, val pools: List<List<LimitWindow>>) {
     val ready get() = state == "ready"
 
     @Serializable private data class Sent(val id: String, val state: String = "unknown", val metered: Boolean = false)
@@ -30,12 +29,10 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
         fun all(rest: Map<String, JsonElement>): List<Agent> {
             val said = (rest["agents"] as? JsonArray).readRows(Sent.serializer()).associateBy { it.id }
             val windows = (rest["forecast"] as? JsonArray).readRows(LimitWindow.serializer()).groupBy { it.pool }
-            val balance = rest["balance"]?.read(Balance.serializer())
             return Engine.entries.map { e ->
                 val a = said[e.tag]; val metered = a?.metered == true
-                val money = e == Engine.OpenCode && "go" !in rest && "OpenCode Go" !in windows
                 val pools = when (e) { Engine.Claude -> listOf("Claude"); Engine.Codex -> listOf("Codex"); Engine.OpenCode -> listOf("OpenCode Go"); Engine.Antigravity -> listOf("Antigravity · gemini", "Antigravity · others") }
-                Agent(e, a?.state ?: "unknown", metered, if (metered) emptyList() else pools.mapNotNull { windows[it] ?: untold(it, rest).ifEmpty { null } }, if (money && !metered) balance else null)
+                Agent(e, a?.state ?: "unknown", metered, if (metered) emptyList() else pools.mapNotNull { windows[it] ?: untold(it, rest).ifEmpty { null } })
             }
         }
 
@@ -54,26 +51,6 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
             }
         }
     }
-}
-
-/** What is left on the OpenRouter account, in dollars. */
-@Serializable data class Balance(val total: Double = 0.0, val used: Double = 0.0, val today: Double = 0.0, val week: Double = 0.0, val month: Double = 0.0) {
-    val left get() = max(0.0, total - used)
-    /** Days it lasts at this week's pace; this month's, if the week spent nothing. */
-    val days: Double? get() = (if (week > 0) week / 7 else if (month > 0) month / 30 else 0.0).let { if (it > 0) left / it else null }
-    val color get() = days.let { if (it == null || it >= 14) Theme.accent else if (it < 3) Theme.attention else Theme.yellow }
-    val lasts: String get() {
-        val d = days ?: return tr("nothing spent lately", "трат в последнее время нет")
-        fun about(n: Int, one: String, few: String, many: String) = many(n, one, few, many)
-        return when {
-            d < 1 -> tr("under a day", "меньше дня")
-            d < 14 -> d.roundToInt().let { tr("≈ $it days", "≈ " + about(it, "день", "дня", "дней")) }
-            d < 60 -> (d / 7).roundToInt().let { tr("≈ $it weeks", "≈ " + about(it, "неделя", "недели", "недель")) }
-            d >= 365 -> tr("over a year", "больше года")
-            else -> (d / 30).roundToInt().let { tr("≈ $it months", "≈ " + about(it, "месяц", "месяца", "месяцев")) }
-        }
-    }
-    companion object { fun dollars(v: Double): String = String.format(Locale.ROOT, if (v >= 0.01 || v == 0.0) "$%.2f" else "$%.4f", v) }
 }
 
 /** A window of a subscription's limit with the computer's forecast (docs/protocol.md, Limits; UsageForecast in UsageView.swift). Times in unix seconds. */
@@ -108,7 +85,7 @@ class Agent(val engine: Engine, val state: String, val metered: Boolean, val poo
 }
 
 /** A ring: how much is used of an agent's session, or of a longer window that would stop it sooner. */
-class Gauge(val engine: Engine, val parts: List<Part>, val balance: Balance? = null, val metered: Boolean = false) {
+class Gauge(val engine: Engine, val parts: List<Part>, val metered: Boolean = false) {
     class Part(val of: LimitWindow?, val color: Color = of?.ring ?: Theme.accent) {
         val used get() = of?.known
         /** Which window it is, when it isn't the session. */
@@ -121,12 +98,12 @@ class Gauge(val engine: Engine, val parts: List<Part>, val balance: Balance? = n
         }
     }
     val worst get() = parts.maxByOrNull { it.used ?: -1.0 }
-    val color get() = (if (balance != null) balance.color else worst?.takeIf { it.used != null }?.color ?: Theme.muted).let { if (it == Theme.accent) Theme.text else it }
-    val inside get() = if (balance != null) "$" + balance.left.toInt() else if (metered) "API" else worst?.used?.let { "${(it * 100).roundToInt()}" } ?: "—"
+    val color get() = (worst?.takeIf { it.used != null }?.color ?: Theme.muted).let { if (it == Theme.accent) Theme.text else it }
+    val inside get() = if (metered) "API" else worst?.used?.let { "${(it * 100).roundToInt()}" } ?: "—"
 
     companion object {
         /** `a`: its windows as they are now. */
-        fun of(a: Agent) = Gauge(a.engine, a.pools.map(Part::of).ifEmpty { listOf(Part(null)) }, a.balance, a.metered)
+        fun of(a: Agent) = Gauge(a.engine, a.pools.map(Part::of).ifEmpty { listOf(Part(null)) }, a.metered)
     }
 }
 
@@ -135,7 +112,7 @@ class UsageCard(agents: List<Agent>, private val now: Long) {
     class Line(val text: String, val color: Color = Theme.muted, /** At the right end. */ val value: String? = null)
     class Cell(val gauge: Gauge?, val title: String?, val lines: List<Line>)
 
-    private val ready = agents.filter { it.ready }.map { a -> Agent(a.engine, a.state, a.metered, a.pools.map { p -> p.map { it.at(now) } }, a.balance) }
+    private val ready = agents.filter { it.ready }.map { a -> Agent(a.engine, a.state, a.metered, a.pools.map { p -> p.map { it.at(now) } }) }
     /** Connected to the computer, but can't work yet. */
     val out = agents.filter { it.state in listOf("signed_out", "no_plan", "closed") }.map { it.engine.program }
     val gauges = ready.map(Gauge::of)
@@ -157,10 +134,6 @@ class UsageCard(agents: List<Agent>, private val now: Long) {
     }
 
     private fun only(a: Agent, g: Gauge): List<Cell> {
-        g.balance?.let { b ->
-            return listOf(Cell(g, "OpenRouter", listOfNotNull(Line(tr("balance ", "баланс ") + Balance.dollars(b.left)), if (b.days == null) null else lasts(b))),
-                Cell(null, null, listOf(tr("Today", "Сегодня") to b.today, tr("Week", "Неделя") to b.week, tr("Month", "Месяц") to b.month).map { Line(it.first, value = Balance.dollars(it.second)) }))
-        }
         if (g.metered) return listOf(Cell(g, tr("Paid by use", "Оплата по расходу"), listOf(Line(tr("An API key, without a plan's limits", "Ключ API, без лимитов подписки")))))
         if (a.pools.size > 1) return a.pools.map { p -> Gauge.Part.of(p).let { Cell(Gauge(a.engine, listOf(it)), if (p[0].pool.endsWith("others")) "Claude / GPT" else "Gemini", about(it, p)) } }
         // A model's own week only when it's what won't last: the head speaks of it then
@@ -173,13 +146,11 @@ class UsageCard(agents: List<Agent>, private val now: Long) {
     }
 
     private fun cell(g: Gauge, a: Agent, few: Boolean) = Cell(g, g.engine.title, when {
-        g.balance != null -> listOfNotNull(Line(tr("balance ", "баланс ") + Balance.dollars(g.balance.left)), if (g.balance.days == null) null else lasts(g.balance))
         g.metered -> listOf(Line(tr("paid by use", "по расходу")))
         g.parts.size > 1 && few -> listOf("Gemini", "Claude").zip(g.parts) { name, p -> Line(name + " " + (p.used?.let(::percent) ?: "—"), if (p.color == Theme.accent) Theme.muted else p.color) }
         else -> g.worst!!.let { p -> about(p, a.pools.find { it.any { w -> w == p.of } } ?: a.pools.firstOrNull().orEmpty()) }
     })
 
-    private fun lasts(b: Balance) = Line(b.lasts, if (b.color == Theme.accent) Theme.muted else b.color)
     private fun tint(w: LimitWindow) = if (w.trouble > 0) w.color else Theme.muted
     private fun brief(w: LimitWindow) = Line(w.name + " " + percent(w.used), tint(w))
     private fun day(at: Long) = Language.date("dMMM", Date(at))

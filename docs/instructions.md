@@ -8,7 +8,7 @@ useful to other users"; "I have some 150 projects there, and other people may ha
 A text for an agent goes to everybody who has Hegemon, with every chat or task. Before a sentence is written into one, ask whom it's for:
 
 1. **Everybody**: how Hegemon works (tasks, quick replies, secrets, the background). Into the constant. Say "often on a phone", not "on a phone": some have only the Mac.
-2. **Those who have a certain thing**: another project, another agent, a key of OpenRouter's, a git repository, macOS. Only to them. The conditions are in `backend/has.go`.
+2. **Those who have a certain thing**: another project, another agent, a git repository, macOS. Only to them. The conditions are in `backend/has.go`.
 3. **One person**: their servers, folders, projects, tools, habits, how they've arranged things. **Never in the program.** Its place is that person's `~/.claude/CLAUDE.md` (all four agents get it: Claude and OpenCode read it themselves,
    Codex and Antigravity have it put into their instructions; Codex only where there's no `~/.codex/AGENTS.md`), the project's CLAUDE.md, the project's rules for tasks (`hegemon parallel --rules`), or the agent's memory. The user's
    `~/.claude/CLAUDE.md` isn't changed without asking them.
@@ -41,7 +41,6 @@ The names of private servers and projects it takes from the line `personal:` in 
 | "The projects may have nothing to do with each other" | with another project |
 | `--codex`, `--opencode`, `--antigravity`, `--claude` | where that agent is installed and signed in |
 | Models by example ("Carbon", "Luna") | with two agents or more; else `modelsOfOne` |
-| Models paid from OpenRouter | with its key |
 | How to set up tasks in parallel | in the answer of `hegemon parallel`, where copies are possible; else why they aren't |
 | How to work in a copy (`copyRules`), what the chat has to know of it (`inCopies`) | where the project has git in its own folder |
 | How to add tasks that go beside others (`severalAtOnce`) | where more than one goes at once |

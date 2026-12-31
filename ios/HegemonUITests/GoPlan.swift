@@ -1,9 +1,9 @@
 import XCTest
 
-/// OpenCode Go: a new chat on one of its models (the menu's two parts, the answer, the limit's ring and what
-/// it opens), then a paid model in the same chat, with the coin. TOWER_PROJECT=<a project without a chat>.
+/// OpenCode Go: a new chat on one of its models (the menu, the answer, the limit's ring and what
+/// it opens). TOWER_PROJECT=<a project without a chat>.
 /// testLimit: TOWER_CHAT=<a chat whose last turn ran into the limit>. TOWER_RU=1: in Russian. TOWER_SHOTS=<dir>.
-/// Real models: a little of the subscription's limit and a fraction of a cent.
+/// Real models: a little of the subscription's limit.
 final class GoPlan: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var russian: Bool { env["TOWER_RU"] != nil }
@@ -63,18 +63,6 @@ final class GoPlan: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["session.cost"].waitForExistence(timeout: 5))
         sleep(1)
         shot(app, "go-session")
-        close(app)
-        // The same session on a paid model: the coin instead of the ring.
-        message(app).tap() // the pill is there while writing
-        sleep(1)
-        app.buttons["composer.model"].tap()
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash", close: false)
-        shot(app, "go-menu-own")
-        app.buttons["model.done"].tap()
-        let coin = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", russian ? "Баланс OpenRouter" : "OpenRouter balance")).firstMatch
-        XCTAssertTrue(coin.waitForExistence(timeout: 10), "no coin")
-        sleep(1)
-        shot(app, "go-paid")
     }
 
     func testLimit() throws {

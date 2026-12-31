@@ -61,6 +61,7 @@ func loadSettings() Settings {
 				s = defaultSettings()
 			}
 		}
+		leaveRouter(&s.Model, &s.Effort)
 		settingsNow = &s
 	}
 	return *settingsNow

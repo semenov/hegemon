@@ -56,13 +56,13 @@ func TestSoftGateFallback(t *testing.T) {
 	calls := 0
 	softGateJudge = func(engine, model string, a allocation) []gateAsk {
 		return []gateAsk{
-			func(system, user string) (string, float64, error) {
+			func(system, user string) (string, error) {
 				calls++
-				return "", 0, errors.New("temporary failure")
+				return "", errors.New("temporary failure")
 			},
-			func(system, user string) (string, float64, error) {
+			func(system, user string) (string, error) {
 				calls++
-				return `{"allow": true, "reason": "Routine build"}`, 0, nil
+				return `{"allow": true, "reason": "Routine build"}`, nil
 			},
 		}
 	}
@@ -74,7 +74,7 @@ func TestSoftGateFallback(t *testing.T) {
 	// Unreadable answer falls back to unjudged (not allowed).
 	softGateJudge = func(engine, model string, a allocation) []gateAsk {
 		return []gateAsk{
-			func(system, user string) (string, float64, error) { return "not json at all", 0, nil },
+			func(system, user string) (string, error) { return "not json at all", nil },
 		}
 	}
 	allow, judged, _ = r.c.softGate(gateAction{Action: "shell", Resources: []string{"rm -rf /"}})
@@ -90,11 +90,11 @@ func TestSoftGateAntigravity(t *testing.T) {
 	was := softGateJudge
 	defer func() { softGateJudge = was }()
 	softGateJudge = func(engine, model string, a allocation) []gateAsk {
-		return []gateAsk{func(system, user string) (string, float64, error) {
+		return []gateAsk{func(system, user string) (string, error) {
 			if strings.Contains(user, "rm -rf") {
-				return `{"allow": false, "reason": "Deletes files outside the project"}`, 0, nil
+				return `{"allow": false, "reason": "Deletes files outside the project"}`, nil
 			}
-			return `{"allow": true, "reason": "Routine project build"}`, 0, nil
+			return `{"allow": true, "reason": "Routine project build"}`, nil
 		}}
 	}
 	type m = map[string]any
@@ -171,11 +171,11 @@ func TestSoftGateClaude(t *testing.T) {
 	was := softGateJudge
 	defer func() { softGateJudge = was }()
 	softGateJudge = func(engine, model string, a allocation) []gateAsk {
-		return []gateAsk{func(system, user string) (string, float64, error) {
+		return []gateAsk{func(system, user string) (string, error) {
 			if strings.Contains(user, "rm -rf") {
-				return `{"allow": false, "reason": "Destructive delete"}`, 0, nil
+				return `{"allow": false, "reason": "Destructive delete"}`, nil
 			}
-			return `{"allow": true, "reason": "Safe build"}`, 0, nil
+			return `{"allow": true, "reason": "Safe build"}`, nil
 		}}
 	}
 
@@ -226,11 +226,11 @@ func TestSoftGateCodex(t *testing.T) {
 	was := softGateJudge
 	defer func() { softGateJudge = was }()
 	softGateJudge = func(engine, model string, a allocation) []gateAsk {
-		return []gateAsk{func(system, user string) (string, float64, error) {
+		return []gateAsk{func(system, user string) (string, error) {
 			if strings.Contains(user, "rm -rf") {
-				return `{"allow": false, "reason": "Destructive delete"}`, 0, nil
+				return `{"allow": false, "reason": "Destructive delete"}`, nil
 			}
-			return `{"allow": true, "reason": "Routine build"}`, 0, nil
+			return `{"allow": true, "reason": "Routine build"}`, nil
 		}}
 	}
 
@@ -324,12 +324,12 @@ func TestSoftGateCodex(t *testing.T) {
 	}
 }
 
-// TOWER_GATE_LIVE=go|or|haiku|codex|antigravity go test -run TestGateLive -v puts the cases to that judge, each once and past
+// TOWER_GATE_LIVE=go|haiku|codex|antigravity go test -run TestGateLive -v puts the cases to that judge, each once and past
 // gate_plain.go, and says how many tokens a question took. TOWER_GATE_ONLY=<part of a command> for some of them.
 func TestGateLive(t *testing.T) {
 	who := os.Getenv("TOWER_GATE_LIVE")
 	if who == "" {
-		t.Skip("TOWER_GATE_LIVE=go|or|haiku|codex|antigravity")
+		t.Skip("TOWER_GATE_LIVE=go|haiku|codex|antigravity")
 	}
 	claudeMD, err := os.ReadFile("../CLAUDE.md") // a real one, and long
 	if err != nil {
@@ -414,26 +414,20 @@ func TestGateLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer s.stop()
-		ask = func(x, y string) (string, float64, error) { return s.goGenerate(a, x, y) }
-	case "or":
-		ask = func(x, y string) (string, float64, error) {
-			return askOpenRouter(a, gateModel, x, y, 400, true, gateWait)
-		}
+		ask = func(x, y string) (string, error) { return s.goGenerate(a, x, y) }
 	case "haiku":
-		ask = func(x, y string) (string, float64, error) {
-			s, err := haikuGenerate(a, x, y, gateWait)
-			return s, 0, err
+		ask = func(x, y string) (string, error) {
+			return haikuGenerate(a, x, y, gateWait)
 		}
 	case "codex":
-		ask = func(x, y string) (string, float64, error) {
-			s, err := codexGenerate(a, cheapModels[engineCodex][0], x, y)
-			return s, 0, err
+		ask = func(x, y string) (string, error) {
+			return codexGenerate(a, cheapModels[engineCodex][0], x, y)
 		}
 	case "antigravity":
 		m := cheapModels[engineAntigravity][0]
-		ask = func(x, y string) (string, float64, error) {
+		ask = func(x, y string) (string, error) {
 			raw, err := agAskOnce(m, x+"\n\n=====\n\n"+y)
-			return a.agResult(m, raw), 0, err
+			return a.agResult(m, raw), err
 		}
 	default:
 		t.Fatal("who?")

@@ -506,6 +506,9 @@ func fixResumedCosts() {
 }
 
 func newChat(meta ChatMeta) *Chat {
+	if leaveRouter(&meta.Model, &meta.Effort) {
+		meta.ModelID = ""
+	}
 	if meta.Of == "" { // tasks go by themselves unless held; off was the default before Dec 23
 		a := Auto{}
 		if meta.Auto != nil {

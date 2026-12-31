@@ -130,7 +130,7 @@ func (a allocation) on(pool, model string, v amounts) charge {
 }
 
 func (a allocation) openCode(model string, v amounts) charge {
-	pool := "OpenRouter"
+	pool := "OpenRouter" // or whatever else the user's own OpenCode settings send a subagent to
 	if isGo(model) {
 		pool = "OpenCode Go"
 		delete(v, "usd")

@@ -2,7 +2,7 @@ package main
 
 // What the instructions say only to those it's about (the user, Dec 25: "I have some 150 projects there, and others may have
 // 1, 2, 3, in no way connected"): of other projects where there's another one, of an agent where it's installed and signed
-// in, of OpenRouter where there's a key. OpenCode and Antigravity get their instructions anew with each change; what a session
+// in. OpenCode and Antigravity get their instructions anew with each change; what a session
 // of Claude's or Codex's began with stays (promptRev), so a chat remembers what it has heard of (ChatMeta.Heard), and
 // is told once of what has come since. Of what has gone it's told nothing: the commands say so themselves, and an agent signed
 // out for an hour would be announced twice. What may be written into the instructions at all: docs/instructions.md.
@@ -159,9 +159,6 @@ func modelsWords(h having) string {
 	s := modelsPrompt
 	if !h.several() {
 		s = swapped(s, modelsOfOne)
-	}
-	if openrouterKey() != "" {
-		s += modelsPaid
 	}
 	return s
 }

@@ -40,7 +40,7 @@
 - Titles (`backend/todo_titles.go`; the user asked, Dec 24): whoever adds a task writes its title with it, `hegemon task add --title "..."`:
   the chats on Claude and Codex, the tasks' own sessions. The rules ask for it always, 2 to 6 words (`titleArg`); chats already going
   are told once (`titlesNote`, `promptRev` 13), the tasks' sessions get their rules with each task. For a day it was DeepSeek's work, from
-  the text alone: the chat knows what the talk was about, the title is there at once, and the text doesn't go to OpenRouter.
+  the text alone: the chat knows what the talk was about and the title is there at once.
   - Without `--title` a task is added all the same, and the command's answer asks for one next time. Nothing makes up a title then: the
     text is shown in its place, as for a task added over the app's API. A text changed without `--title` keeps the old one.
   - It's shown wherever a task is named (`Todo.name`, `title ?? text` in the app), and the task's session gets it too (`keyNote`).

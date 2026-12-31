@@ -533,8 +533,8 @@ extension AppStore {
 extension ChatMeta {
     /// The subscription whose limits the chat goes by.
     var limitPool: String {
-        if onGo { return "OpenCode Go" }
         switch engine {
+        case .openCode: return "OpenCode Go"
         case .codex: return "Codex"
         case .antigravity: return "Antigravity · " + (ModelInfo.isGemini(model ?? "") ? "gemini" : "others")
         default: return "Claude"
@@ -781,7 +781,8 @@ struct UsageDetail: View {
 
     @ViewBuilder private var windows: some View {
         if of.name == "OpenRouter" {
-            if let b = store.balance { BalanceSummary(balance: b) }
+            Text(tr("What was paid there until Dec 31. Hegemon doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Hegemon через OpenRouter не работает."))
+                .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
         } else if let e = Engine(pool: of.name), store.agent(e).metered {
             Text(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
                 .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)

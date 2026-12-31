@@ -15,7 +15,7 @@ final class TaskEngine: XCTestCase {
         let open = app.buttons["tasks.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()
-        for (name, shown) in [("Asks", false), ("Running", true), ("As the chat", true), ("Codex", true), ("Go", true), ("Paid", true), ("Google", true), ("Very long", true), ("Finished", false)] {
+        for (name, shown) in [("Asks", false), ("Running", true), ("As the chat", true), ("Codex", true), ("Go", true), ("Google", true), ("Very long", true), ("Finished", false)] {
             let titles = app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == %@", name))
             XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5), name)
             for _ in 0..<4 where !titles.allElementsBoundByIndex.contains(where: { $0.isHittable && $0.frame.maxY < app.frame.height * 0.85 }) { app.swipeUp(velocity: .slow); sleep(1) }
@@ -63,7 +63,7 @@ final class TaskEngine: XCTestCase {
         XCTAssertTrue(app.staticTexts["task.engine"].firstMatch.waitForExistence(timeout: 5), "the card doesn't say it")
         sleep(1)
         Tasks.shot(app, pre + "engine-list")
-        // OpenCode's: on the subscription, and for money, with OpenRouter's key; the task doesn't start, so nothing is spent.
+        // OpenCode's; the task doesn't start, so nothing of the subscription is spent.
         Tasks.tapSeen(title)
         XCTAssertTrue(who.waitForExistence(timeout: 5))
         who.tap()
@@ -72,14 +72,6 @@ final class TaskEngine: XCTestCase {
         XCTAssertEqual(who.value as? String, "DeepSeek V4.1 Flash")
         Tasks.shot(app, pre + "engine-opencode")
         who.tap()
-        if ModelPanel.row(app, "Kimi Pro").exists {
-            ModelPanel.pick(app, "OpenCode", "Kimi Pro")
-            sleep(2)
-            XCTAssertEqual(who.value as? String, "Kimi Pro")
-            XCTAssertTrue(who.label.contains("OpenRouter"), "it doesn't say it takes money")
-            Tasks.shot(app, pre + "engine-paid")
-            who.tap()
-        }
         // One of Claude's by name, whatever the chat goes on to.
         ModelPanel.pick(app, "Claude", "Haiku")
         sleep(2)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The chat's bar: the name's capsule, the limit's ring or the balance, and the session panel they open.
+// The chat's bar: the name's capsule, the limit's ring, and the session panel they open.
 
 extension ChatView {
     private var openCode: Bool { ModelInfo.isOpenCode(chat.meta.model ?? "") }
@@ -39,25 +39,19 @@ extension ChatView {
         .accessibilityIdentifier("chat.title")
     }
 
-    /// The 5-hour limit's ring (Claude's, Codex's, OpenCode Go's; the free Antigravity's is a week), or the OpenRouter balance; it opens the usage panel.
+    /// The 5-hour limit's ring (Claude's, Codex's, OpenCode Go's; the free Antigravity's is a week); it opens the usage panel.
     var menu: some View {
         Button {
             Haptics.tap()
             panel = .limits
         } label: {
-            // The context is under the name now; the button is the 5-hour limit (the user asked),
-            // or what is left on OpenRouter in OpenCode's chats.
-            if openCode, !chat.meta.onGo {
-                // The line under the name says OpenCode, the money is OpenRouter's.
-                BalanceCoin(balance: store.balance).titleGlass().owner("OpenRouter")
-            } else {
-                TimelineView(.everyMinute) { t in // a window that resets meanwhile
-                    let pool = chat.meta.limitPool, name = pool.hasPrefix("Antigravity") ? "Antigravity" : pool
-                    LimitRing(windows: store.windows(pool, at: t.date), whose: tr("\(name) limit ", "Лимит \(name) "))
-                }
-                    .frame(width: 44, height: 44)
-                    .circleGlass()
+            // The context is under the name now; the button is the 5-hour limit (the user asked).
+            TimelineView(.everyMinute) { t in // a window that resets meanwhile
+                let pool = chat.meta.limitPool, name = pool.hasPrefix("Antigravity") ? "Antigravity" : pool
+                LimitRing(windows: store.windows(pool, at: t.date), whose: tr("\(name) limit ", "Лимит \(name) "))
             }
+            .frame(width: 44, height: 44)
+            .circleGlass()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat.menu")
@@ -72,7 +66,7 @@ extension ChatView {
             Text(actionError?.message ?? "")
         }
         .panel(item: $panel) { part in
-            SessionSheet(chat: chat, balance: store.balance, part: part) { action in
+            SessionSheet(chat: chat, part: part) { action in
                 panel = nil
                 switch action {
                 case .compact: chat.compact()
@@ -164,21 +158,5 @@ struct AgentLine: View {
         else if state.busy { all.append(state.status == "thinking" ? tr("Thinking…", "Думает…") : tr("Working…", "Работает…")) }
         if let n = state.background?.count, n > 0 { all.append(tr("\(n) in background", "\(n) в фоне")) }
         return all.joined(separator: ", ")
-    }
-}
-
-private extension View {
-    /// Whose money it is, on a plate over the button's lower edge, where the line under the chat's name doesn't say it. The
-    /// limits' ring has none: it's always the agent's named there, and said twice it was odd (the user).
-    func owner(_ name: String) -> some View {
-        overlay(alignment: .bottom) {
-            Text(name).font(.ui(9.5, .medium)).foregroundStyle(Theme.text.opacity(0.85))
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 1.5)
-                .background(Theme.raised, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.line))
-                .offset(y: 9)
-                .accessibilityHidden(true) // the balance says it
-        }
     }
 }

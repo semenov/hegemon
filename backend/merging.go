@@ -892,7 +892,6 @@ func (c *Chat) putAside(j Job) {
 			continue
 		}
 		t := &c.todos[i]
-		c.countCost(t)
 		t.Running, t.MergeAt, room = false, j.MergeAt, t.Room
 		t.event(evReady, after)
 		c.endRun(t, putAsideToMerge, c.sessionOf(t))

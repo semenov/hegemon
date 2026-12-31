@@ -45,7 +45,7 @@ type Todo struct {
 	// The level it thinks at, chosen with the model ("" is the usual one): the chat's when Model is "" (effort.go).
 	Effort string `json:"effort,omitempty"`
 	Chosen bool   `json:"chosen,omitempty"`
-	// For the app, never saved: what it has taken from the OpenRouter balance, in dollars.
+	// For the app, never saved: what it took from the OpenRouter balance, in dollars, while there was one.
 	Cost float64 `json:"cost,omitempty"`
 	Room string  `json:"room,omitempty"` // its conversation (rooms.go)
 	Sent bool    `json:"sent,omitempty"` // Claude in it has the text

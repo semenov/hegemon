@@ -47,8 +47,7 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   - Signed out, a used-up limit, an error, talk instead of a name: the first name stays. Never another agent's: the user didn't choose to show it the message. Stop gives the message to the agent at once and stops it.
   - A project begun by another agent (`hegemon handoff --new` without a name) waits for its name before it's made (`settled`): that agent is told it.
   - `NAME_LIVE=claude|codex|opencode|antigravity go test -run TestNameLive -v` asks the real ones for three names.
-  - The relay's `POST /v1/computer/name` (`relay/names.go`) stays for servers up to 0.1.1; its page, the README and, with such a server, the app's email screen say so. When they're gone: remove it, `OPENROUTER_KEY` there
-    and those words. Without it the old servers only make a name up.
+  - The relay named projects for servers up to 0.1.1 (`POST /v1/computer/name`); out of its code since Dec 31, those servers make a name up themselves.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):

@@ -24,8 +24,6 @@ import (
 	"time"
 )
 
-const gateModel = "~deepseek/deepseek-flash-latest"
-
 type gateAction struct {
 	Dir, Request, Action string
 	Cwd                  string   // where a command runs, "" if the agent doesn't say
@@ -39,10 +37,10 @@ type gateAction struct {
 }
 
 // goGateModel is the one of the subscription that judges, whatever model the chat is on.
-const goGateModel = goPrefix + "deepseek-v4.1-flash"
+const goGateModel = goUsual
 
-// gateAsk puts the question to a model: its answer, and what it cost.
-type gateAsk func(system, user string) (string, float64, error)
+// gateAsk puts the question to a model.
+type gateAsk func(system, user string) (string, error)
 
 // softGateJudge chooses the judges for a chat's soft check; nil disables it (set in TestMain, overridden in tests).
 var softGateJudge func(engine, model string, a allocation) []gateAsk
@@ -52,8 +50,7 @@ func init() { softGateJudge = defaultSoftGateJudges }
 const gateWait = 30 * time.Second
 
 // defaultSoftGateJudges returns the judges there are, the first to be asked first: the OpenCode Go plan, which is quick and takes nothing
-// of Claude's and Codex's limits; Claude Haiku; OpenRouter, for money; Codex's cheap model. A chat that is on OpenRouter itself
-// pays for its own. Antigravity judges only its own chats and tasks.
+// of Claude's and Codex's limits; Claude Haiku; Codex's cheap model. Antigravity judges only its own chats and tasks.
 func defaultSoftGateJudges(engine, model string, a allocation) []gateAsk {
 	var out []gateAsk
 	can := func(model string) bool {
@@ -63,48 +60,33 @@ func defaultSoftGateJudges(engine, model string, a allocation) []gateAsk {
 		_, hit := limitOf(model)
 		return !hit
 	}
-	router := func() {
-		if openrouterKey() != "" && orHalted() == "" {
-			out = append(out, func(system, user string) (string, float64, error) {
-				return askOpenRouter(a, gateModel, system, user, 400, true, gateWait)
-			})
-		}
-	}
-	if paid(model) {
-		router()
-	}
 	if onMac(opencodeBin()) && len(goModels()) > 0 && can(goGateModel) {
-		out = append(out, func(system, user string) (string, float64, error) {
+		out = append(out, func(system, user string) (string, error) {
 			s, err := ocUp()
 			if err != nil {
-				return "", 0, err
+				return "", err
 			}
 			return s.goGenerate(a, system, user)
 		})
 	}
 	if onMac(claudeBin()) && can("haiku") {
-		out = append(out, func(system, user string) (string, float64, error) {
-			s, err := haikuGenerate(a, system, user, gateWait)
-			return s, 0, err
+		out = append(out, func(system, user string) (string, error) {
+			return haikuGenerate(a, system, user, gateWait)
 		})
-	}
-	if !paid(model) {
-		router()
 	}
 	// Without its cheap model (another plan, or the list hasn't come yet) an agent judges with the one it takes by itself: it may be the only one here.
 	if codexBin() != "" {
 		if m := cmp.Or(cheapOf(engineCodex, codexModels()), cxPrefix); can(m) {
-			out = append(out, func(system, user string) (string, float64, error) {
-				s, err := codexGenerate(a, m, system, user)
-				return s, 0, err
+			out = append(out, func(system, user string) (string, error) {
+				return codexGenerate(a, m, system, user)
 			})
 		}
 	}
 	if engine == engineAntigravity && agyBin() != "" && !agHalted.Load() {
 		if m := cmp.Or(cheapOf(engineAntigravity, antigravityModels()), antigravityModel()); m != "" && can(m) {
-			out = append(out, func(system, user string) (string, float64, error) {
+			out = append(out, func(system, user string) (string, error) {
 				raw, err := agAskOnce(m, system+"\n\n=====\n\n"+user)
-				return a.agResult(m, raw), 0, err
+				return a.agResult(m, raw), err
 			})
 		}
 	}
@@ -160,7 +142,7 @@ func codexGenerate(a allocation, model, system, user string) (string, error) {
 	return askCodexOnce(a, model, system+"\n\n=====\n\n"+user, gateWait)
 }
 
-func (s *ocServer) goGenerate(a allocation, system, user string) (string, float64, error) {
+func (s *ocServer) goGenerate(a allocation, system, user string) (string, error) {
 	var out struct {
 		Usage json.RawMessage
 		Text  string `json:"text"`
@@ -175,7 +157,7 @@ func (s *ocServer) goGenerate(a allocation, system, user string) (string, float6
 	v := counters(out.Usage, "inputTokens", "input", "outputTokens", "output", "totalTokens", "total", "cachedInputTokens", "read", "reasoningTokens", "reason")
 	v.sum("input", "output")
 	recordCharge("", a.openCode(goGateModel, v))
-	return out.Text, 0, err
+	return out.Text, err
 }
 
 const gatePrompt = `You review one step an AI coding agent wants to take on the user's ` + computer + `. The user is away and reads on a phone. Your job is narrow: stop leaks of credentials, and destructive, paid, public or irreversible steps the user didn't ask for. All the rest is routine development and goes ahead, even if the request doesn't strictly need it.
@@ -258,7 +240,6 @@ func gateUserPrompt(a gateAction) string {
 type verdict struct {
 	allow, judged bool
 	why           string
-	cost          float64
 	// for verdicts
 	done chan struct{}
 	at   time.Time
@@ -328,8 +309,7 @@ func (v *verdict) ask(prompt string, judges []gateAsk) {
 		if i > 0 && len(judges) == 1 {
 			time.Sleep(gateAgain)
 		}
-		answer, paid, err := judges[min(i, len(judges)-1)](gatePrompt, prompt)
-		v.cost += paid
+		answer, err := judges[min(i, len(judges)-1)](gatePrompt, prompt)
 		if err != nil {
 			log.Printf("gate: a judge didn't answer: %v", err)
 			continue
@@ -357,7 +337,6 @@ func gate(g gateAction, judges func() []gateAsk) verdict {
 		f := g
 		f.Action, f.Resources, f.Cwd = "folder", []string{d}, ""
 		v := judge(f, all)
-		v.cost += sum.cost
 		if sum = v; !v.allow {
 			break
 		}

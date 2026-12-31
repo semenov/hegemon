@@ -1,7 +1,7 @@
 package main
 
 // OpenCode Go, OpenCode's own subscription (the user bought it on Dec 24): its models in OpenCode
-// chats beside OpenRouter's, and its limits as Claude's and Codex's are shown. Everything comes from
+// chats, and its limits as Claude's and Codex's are shown. Everything comes from
 // OpenCode's own server, which has the login (`opencode auth login` on the Mac): it's never read
 // here. Without the subscription none of this is offered.
 
@@ -17,7 +17,12 @@ import (
 	"time"
 )
 
-const goPrefix = "go:" // a model value for an OpenCode chat paid by the subscription: go:<OpenCode Go model id>
+const goPrefix = "go:" // a model value for an OpenCode chat: go:<OpenCode Go model id>
+
+// goUsual is what tasks and chats are on when none is named: the one they were tried on.
+const goUsual = goPrefix + "deepseek-v4.1-flash"
+
+var goAfter = 5 * time.Second // never in the tests (TestMain)
 
 func isGo(model string) bool { return strings.HasPrefix(model, goPrefix) }
 
@@ -327,6 +332,7 @@ func goLimitError(raw json.RawMessage) (string, time.Time, bool) {
 
 const (
 	goSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then send the message again"
+	goNoPlan    = "OpenCode works in Hegemon on the OpenCode Go subscription, and the account on the " + computer + " doesn't have it: pick another agent"
 	goNoModel   = "OpenCode Go doesn't have this model any more: pick another one"
 )
 
@@ -338,6 +344,8 @@ func goError(raw json.RawMessage, text string) string {
 	}
 	json.Unmarshal(raw, &e)
 	switch {
+	case stateOf(engineOpenCode) == agentNoPlan && (e.Type == "provider.auth" || strings.HasPrefix(text, "Model unavailable")):
+		return goNoPlan
 	case e.Type == "provider.auth", strings.HasPrefix(text, "Model unavailable") && currentGo() == nil:
 		return goSignedOut
 	case strings.HasPrefix(text, "Model unavailable"):

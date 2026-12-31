@@ -266,15 +266,6 @@ func TestLimitEveryAgent(t *testing.T) {
 		}
 		c.mu.Unlock()
 	}
-	c := r.c
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.meta.Model = "or:x/y"
-	c.put(&Item{ID: "u-9", Kind: "user", Text: "paint it", State: "sent"})
-	c.put(&Item{ID: "t-9", Kind: "turn", Error: hitLimit, Limit: true})
-	if c.waitsForLimit() {
-		t.Error("it would take money by itself")
-	}
 }
 
 // With a stand-in for the agent, all the way.

@@ -10,7 +10,7 @@ open(f'{S}/bin/claude', 'w').write('#!/bin/sh\nexec sleep 100000\n'); os.chmod(f
 real = os.path.expanduser('~/Library/Application Support/hegemon/')
 for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
     if os.path.exists(real + f + '.json'): shutil.copy(real + f + '.json', S + '/state/')
-json.dump({a: dict(id=a, state='ready', openrouter=a == 'opencode') for a in ('claude', 'codex', 'opencode', 'antigravity')}, open(S + '/state/agents.json', 'w'))
+json.dump({a: dict(id=a, state='ready') for a in ('claude', 'codex', 'opencode', 'antigravity')}, open(S + '/state/agents.json', 'w'))
 json.dump(dict(projects_dir=S + '/projects'), open(S + '/config.json', 'w')) if not os.path.exists(S + '/config.json') else None
 git = lambda *a: subprocess.run(['git', '-C', S + '/projects/doer', '-c', 'user.name=t', '-c', 'user.email=t@t', *a], check=True, stdout=subprocess.DEVNULL)
 git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'first')
@@ -24,9 +24,8 @@ task('aa11aa', 0, 'Running', go=True)
 task('aa22aa', 1, 'As the chat')
 task('aa33aa', 2, 'Codex', model='cx:gpt-6.3-astra', effort='medium')
 task('aa44aa', 3, 'Go', model='go:deepseek-v4.1-flash-fast', effort='high')
-task('aa55aa', 4, 'Paid', model='or:anthropic/claude-fable-5.1', effort='medium')
 task('aa66aa', 5, 'Google', model='ag:gemini-4-hydrogen-xhigh')
-task('aa77aa', 6, 'Very long', model='or:nvidia/nemotron-4-super-ultra-long-context-preview', effort='medium')
+task('aa77aa', 6, 'Very long', model='go:nvidia/nemotron-4-super-ultra-long-context-preview', effort='medium')
 task('bb11bb', 7, 'Asks', 'needs_you', skipped='The screen is ready.\n\nShould it repeat?', replies=['Yes', 'No'])
 task('bb22bb', 8, 'Finished', 'done', done=now - 5 * m, result='It works.')
 json.dump(dict(meta=dict(id='d0e00000-1111-4222-8333-444444444444', project='doer', title='doer', created=iso(now - 9e6), updated=iso(now), started=True, prompt_rev=99,

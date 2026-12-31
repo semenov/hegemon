@@ -51,7 +51,6 @@ func (t Todo) asked() bool { return t.Go || t.answered() }
 // goes on. Caller holds c.mu.
 func (c *Chat) blockTask(i int, question string, failed bool) {
 	t := &c.todos[i]
-	c.countCost(t)
 	t.Running, t.Failed, t.MergeAt = false, failed, 0
 	t.Skipped, t.Replies = splitReplies(question)
 	if t.Skipped = strings.TrimSpace(t.Skipped); t.Skipped == "" {
@@ -95,7 +94,6 @@ func (c *Chat) finishTask(id, result string) {
 		return
 	}
 	t := c.todos[i]
-	c.countCost(&t)
 	if t.Model, t.Effort = c.doer(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
 		t.Model, t.Ran = "", roomModel(t.Room)
 	}

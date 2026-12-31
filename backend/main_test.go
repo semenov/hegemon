@@ -52,9 +52,9 @@ func TestMain(m *testing.M) {
 	os.WriteFile(os.Getenv(machineEnv), mustJSON(idle), 0o600)
 	realStateDir, stateDir = stateDir, dir
 	agLimitsAfter = time.Hour
-	checkBriefs = false      // brief_test.go tries it; the others ask in a word
-	softGateJudge = nil      // gate_test.go tries it; the others don't call a live model
-	balanceAfter = time.Hour // its timer outlived its test, read what the next one was replacing (homeDir), and asked the real OpenRouter
+	checkBriefs = false // brief_test.go tries it; the others ask in a word
+	softGateJudge = nil // gate_test.go tries it; the others don't call a live model
+	goAfter = time.Hour // its timer outlives its test, and asks an OpenCode that has no login
 	syncWrites, ownsState = false, true
 	tailsReady.Store(true)
 	pagesReady.Store(true)

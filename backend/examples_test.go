@@ -200,7 +200,7 @@ func exampleTodos() (open, done []Todo) {
 		todo(Todo{ID: "todo-wait", Key: "hgm-gggggg", Title: "Hang the gate", Auto: true, Model: "haiku", Sent: true}),
 		todo(Todo{ID: "todo-new", Key: "hgm-cccccc", Title: "Oil the hinge", Model: "haiku", ReadOnly: true}),
 	}, []Todo{
-		todo(Todo{ID: "todo-done", Key: "hgm-bbbbbb", Title: "Water the beds", Auto: true, Model: ocPrefix + "deepseek", Done: at + 60000, Result: "All **five** are wet."}),
+		todo(Todo{ID: "todo-done", Key: "hgm-bbbbbb", Title: "Water the beds", Auto: true, Model: goUsual, Done: at + 60000, Result: "All **five** are wet."}),
 		todo(Todo{ID: "todo-off", Key: "hgm-hhhhhh", Title: "Dig a pond", Auto: true, Model: "haiku", Done: at + 120000, Cancelled: true, Result: "No room for it."}),
 	}
 }

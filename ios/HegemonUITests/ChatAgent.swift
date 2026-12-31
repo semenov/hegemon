@@ -2,7 +2,7 @@ import XCTest
 
 /// The chat's bar says which agent and model work there; the session panel's Model row changes them, another agent's
 /// after a confirmation. TEST_RUNNER_TOWER_CHAT=<a Claude chat; it ends up on OpenCode>, TEST_RUNNER_TOWER_SHOTS=<dir>.
-/// Wants the real model lists in the scratch server's state and an OpenRouter key on the Mac; no model is called.
+/// Wants the real model lists in the scratch server's state and the Go subscription; no model is called.
 /// Not on the Mac: a test's click doesn't reach the header there.
 final class ChatAgent: XCTestCase {
     func testChange() throws {
@@ -32,11 +32,11 @@ final class ChatAgent: XCTestCase {
         ModelPanel.pick(app, nil, "Sonnet")
         says("Claude, Sonnet") // the panel stays, the bar behind it changes
         row.tap()
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash")
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash")
         XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
         shot("agent-ask")
         app.buttons["Switch"].tap()
-        says("OpenCode, DeepSeek Flash")
+        says("OpenCode, DeepSeek V4.1 Flash")
         shot("agent-after")
     }
 }

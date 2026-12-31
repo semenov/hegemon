@@ -86,7 +86,7 @@ func (c *Chat) onceMore(done Todo) (model, effort string) {
 	case done.Model == c.meta.Model, done.Model == "":
 		return "", ""
 	}
-	return done.Model, done.Effort
+	return leveled(done.Model, done.Effort)
 }
 
 // by names what does the task, as withDoer gives it.
@@ -125,11 +125,8 @@ func limitOf(model string) (time.Time, bool) {
 }
 
 // payer is what the model's limit is counted in, its engine but for Antigravity, whose Gemini and others have
-// a limit each, and for OpenRouter's models, which take money.
+// a limit each.
 func payer(model string) string {
-	if paid(model) {
-		return ocPrefix
-	}
 	if engine := engineOf(model); engine != engineAntigravity {
 		return engine
 	}
@@ -161,12 +158,8 @@ func noUseTrying(failed string) string {
 		return goTaskSignedOut
 	case goNoModel:
 		return goNoModel
-	case orNoMoney:
-		return orTaskNoMoney
-	case orKeyLimit:
-		return orTaskKeyLimit
-	case orNoKey:
-		return orTaskNoKey
+	case goNoPlan:
+		return goNoPlan
 	}
 	return ""
 }
@@ -178,8 +171,6 @@ func (c *Chat) canRun(t Todo) bool {
 		return false
 	}
 	switch engine := engineOf(model); {
-	case paid(model):
-		return orHalted() == ""
 	case engine == engineOpenCode:
 		return currentGo() != nil
 	case engine == engineCodex:

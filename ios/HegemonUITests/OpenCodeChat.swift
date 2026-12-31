@@ -1,6 +1,6 @@
 import XCTest
 
-/// A new chat on OpenCode: opens a project's draft, picks DeepSeek Flash in the
+/// A new chat on OpenCode: opens a project's draft, picks DeepSeek V4.1 Flash in the
 /// composer's menu (the OpenCode section), sends a message and waits for the answer. Needs
 /// TOWER_PROJECT=<a project without a chat>; TOWER_SHOTS=<dir> saves screenshots there.
 final class OpenCodeChat: XCTestCase {
@@ -22,10 +22,10 @@ final class OpenCodeChat: XCTestCase {
         pill.tap()
         sleep(1)
         shot("or-menu")
-        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash", close: false)
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash", close: false)
         shot("or-submenu")
         app.buttons["model.done"].tap()
-        XCTAssertTrue(app.buttons["DeepSeek Flash"].waitForExistence(timeout: 5), "the pill didn't change")
+        XCTAssertTrue(app.buttons["DeepSeek V4.1 Flash"].waitForExistence(timeout: 5), "the pill didn't change")
         field.tap()
         field.typeText("Reply with one word: pong")
         app.buttons["composer.send"].firstMatch.tap()

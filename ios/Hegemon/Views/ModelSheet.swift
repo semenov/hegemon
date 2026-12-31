@@ -173,12 +173,11 @@ struct ModelSheet: View {
         }
     }
 
-    /// By whose limit or money they use.
+    /// By whose limit they use.
     private var parts: [(title: String, models: [ModelInfo])] {
         let all = models(tab)
         let some: [(title: String, models: [ModelInfo])] = switch tab {
-        case .openCode: [(tr("Go subscription", "Подписка Go"), all.filter { ModelInfo.isGo($0.value) }),
-                         (tr("OpenRouter, from the balance", "OpenRouter, с баланса"), all.filter { ModelInfo.isPaid($0.value) })]
+        case .openCode: [(tr("Go subscription", "Подписка Go"), all)]
         case .antigravity: [(tr("Google keeps the conversations", "Google хранит разговоры"), all.filter { ModelInfo.isGemini($0.value) }),
                             (tr("Others, with a limit of their own", "Другие, со своим лимитом"), all.filter { !ModelInfo.isGemini($0.value) })]
         default: [("", all)]
@@ -282,8 +281,7 @@ struct ModelSheet: View {
             return tr("Ultra also gives parts of the work to several subagents at once. The limit goes fastest.", "Ultra ещё и раздаёт части работы нескольким субагентам сразу. Лимит уходит быстрее всего.")
         }
         let usual = x.level.map { tr("Usual for it: \(ModelInfo.effortName($0)). ", "Обычный для неё: \(ModelInfo.effortName($0)). ") } ?? ""
-        return usual + (ModelInfo.isPaid(x.value) ? tr("Higher thinks longer and costs more.", "Чем выше, тем дольше думает и дороже стоит.")
-            : tr("Higher thinks longer and uses more of the limit.", "Чем выше, тем дольше думает и больше тратит лимит."))
+        return usual + tr("Higher thinks longer and uses more of the limit.", "Чем выше, тем дольше думает и больше тратит лимит.")
     }
 }
 
