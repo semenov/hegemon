@@ -70,7 +70,7 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     remember(projects) { Known.projects(projects.orEmpty().map { it.name }) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     val message = listOf(tr("Message", "Сообщение")); val queue = listOf(tr("Queue a message", "Сообщение в очередь"), tr("Queue", "В очередь"))
-    val link = links(store, go)
+    val link = links(store, go, id)
     val taps = remember(chat, go, link) { Taps(link,
         task = { go(Route.Task(id, it.id, it.key)) }, chat = { go(Route.Chat(it)) }, reply = chat::reply, drop = chat::putAway, answer = chat::answer, entry = { go(Route.Waiting(InboxEntry.id(id, it))) }, about = { i -> store.inbox.firstOrNull { it.chat == id && it.item == i.id && it.closed == null } }, earlier = chat::earlier) }
 
@@ -104,22 +104,10 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     } } }
 }
 
-/** What a link in an agent's words opens, the same on every page. */
-@Composable fun links(store: Store, go: (Route) -> Unit): (item: String, Link) -> Unit {
-    val context = LocalContext.current; var later by rememberSaveable { mutableStateOf(false) }
-    if (later) Said(tr("Not on Android yet", "На Android пока нет"), tr("This can't be opened in the app for Android yet. On an iPhone, an iPad or a Mac it can.", "В приложении для Android это пока не открыть. На айфоне, айпаде и Маке можно.")) { later = false }
-    return remember(store, go) { { _, l -> when (l) {
-        is Link.Web -> context.web(l.url)
-        is Link.Task -> store.openTask(l.key, go)
-        is Link.Project -> store.projects?.firstOrNull { it.name == l.name }.let { p -> if (p != null) go(p.chat?.let { Route.Chat(it) } ?: Route.Draft(p.name)) else later = true }
-        is Link.Site, is Link.File -> later = true
-    } } }
-}
-
 /** A task's talk with its agent, live while it's at it, only to read; to write to it, there's the task's page (TaskSession.swift). */
 @Composable fun SessionPage(store: Store, r: Route.Session, back: () -> Unit, go: (Route) -> Unit) {
     val chat = watched(store, r.room); val all = store.list?.tasks?.rows.orEmpty(); val task = store.opened(r.chat)?.model?.task(r.task) ?: all.firstOrNull { it.id == r.task } ?: store.fetched.task(r.chat, r.task).found
-    val link = links(store, go); val taps = remember(chat, go, link) { Taps(link, task = { go(Route.Task(r.chat, it.id, it.key)) }, chat = { go(Route.Chat(it)) }, earlier = chat::earlier) }
+    val link = links(store, go, r.chat, r.task, r.room); val taps = remember(chat, go, link) { Taps(link, task = { go(Route.Task(r.chat, it.id, it.key)) }, chat = { go(Route.Chat(it)) }, earlier = chat::earlier) }
     Written({ Bounded { TopBar(back) {
         Text(task?.let { plainLine(it.name) } ?: tr("Task's chat", "Чат задачи"), Modifier.semantics { heading() }, style = ui(15, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (task != null) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

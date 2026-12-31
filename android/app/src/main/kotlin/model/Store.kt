@@ -113,6 +113,12 @@ class Store(val computer: Paired, private val world: World) {
         val all = openFolders ?: world.disk.folders(computer.id).also { openFolders = it }
         ProjectFiles(this, project, all[project].orEmpty()) { open -> val next = openFolders.orEmpty() + (project to open); openFolders = next; world.scope.launch(world.writing) { world.disk.saveFolders(computer.id, next) } }
     }
+    private var site: Pair<Route.Site, Site>? = null
+    /** The one that's open. */
+    fun site(r: Route.Site) = site?.takeIf { it.first == r }?.second ?: Site(this, r).also { site?.second?.close(); site = r to it; it.look() }
+    fun leave(s: Site) { s.close(); if (site?.second === s) site = null }
+    /** One more connection, a site's own: a big file in it doesn't hold up the chats. */
+    fun another() = RelayConnection(computer, world.keys, world.net, world.timing, world.clock, world.line(), world.io, place)
     val showsFiles get() = server?.can("files") == true
 
     /** What was asked for by a tap and didn't work, for the person; any page shows it. */

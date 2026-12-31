@@ -86,6 +86,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.navigation3:navigation3-runtime:1.2.2") // the pages, with the system's own way back
     implementation("androidx.navigation3:navigation3-ui:1.2.2")
+    implementation("androidx.webkit:webkit:1.18.0") // a site of the computer's in a web view, through a proxy of ours
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

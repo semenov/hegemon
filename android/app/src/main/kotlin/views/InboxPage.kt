@@ -109,7 +109,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
     val comments = whole?.comments.orEmpty(); val rows = remember(comments) { Remark.rows(comments) }; val answering = own.answering(now(10_000))
     LaunchedEffect(answering) { while (answering) { delay(2_500); own.load() } } // the words come only whole
     LaunchedEffect(e?.id) { if (e != null && e.kind == "notice" && e.closed == null) store.seen(e) }
-    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var said by rememberSaveable { mutableStateOf(false) }; val link = links(store, go)
+    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var said by rememberSaveable { mutableStateOf(false) }; val link = links(store, go, e?.chat)
     fun decide(does: () -> Unit) { back(); does() }
     val chat = remember(e?.chat) { ChatModel(e?.chat.orEmpty()) }; val pictures = remember(store, e?.chat) { store.chat(e?.chat.orEmpty()) }
     val taps = remember(store, go, link, e) { Taps(link, chat = { go(Route.Chat(it)) }, answer = { item, allow, answers -> if (e != null) {

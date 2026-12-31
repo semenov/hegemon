@@ -39,6 +39,10 @@ import kotlinx.serialization.Serializable
     @Serializable data class FileChanges(val project: String) : Route
     /** `was`: gone from the disk, as in the last commit. */
     @Serializable data class File(val project: String, val path: String, val was: Boolean = false) : Route
+    /** What the project shows on the computer: `url` of a server there, asked for by the chat's `chat`, or a page of its files, `src`, linked in that chat (in `task`) or lying in `project`. */
+    @Serializable data class Site(val chat: String? = null, val project: String? = null, val url: String? = null, val src: String? = null, val task: String? = null) : Route
+    /** A file that a link brought, on this device's disk; whose words had the link. */
+    @Serializable data class Paper(val file: String, val chat: String, val task: String? = null) : Route
     /** Which agents may get the person's data. */
     @Serializable data object Consent : Route
     /** The speech models. */

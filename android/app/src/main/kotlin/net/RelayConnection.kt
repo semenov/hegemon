@@ -186,6 +186,9 @@ class RelayConnection(
      */
     suspend fun request(method: String, path: String, body: JsonObject? = null, timeout: Long = 20_000, on: Int? = null): Answer = withContext(line) { send(method, path, body, timeout, on) }
 
+    /** Something that has no answer; it connects first if it has to. */
+    suspend fun post(message: JsonObject) = withContext(line) { ensure(); say(open ?: throw RelayError.Lost(), message) }
+
     private suspend fun send(method: String, path: String, body: JsonObject?, timeout: Long, on: Int?): Answer {
         val key = if (method == "GET") null else UUID.randomUUID().toString()
         val harmless = harmless(method, path, body)

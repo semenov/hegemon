@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
     LaunchedEffect(parts, changing, store.connection) { if (changing && parts.isNotEmpty() && store.connection == Connection.Online) own.changes.load() }
     // Not in the chat's lists and not finished: it left them long ago, and is only to read
     val apart = t != null && t.done == null && m.todos.rows.none { it.id == t.id }
-    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var undoing by rememberSaveable { mutableStateOf(false) }; val link = links(store, go)
+    val list = rememberLazyListState(); var menu by rememberSaveable { mutableStateOf(false) }; var undoing by rememberSaveable { mutableStateOf(false) }; val link = links(store, go, r.chat, r.id)
     val taps = remember(store, go, link) { Taps(link, task = { store.openTask(it, go) }, chat = { go(Route.Chat(it)) }) }
     val name = store.list?.row(r.chat)?.takeIf { !it.general }?.name?.takeIf { (store.projects?.size ?: 2) > 1 }; val here = m.meta.name
 

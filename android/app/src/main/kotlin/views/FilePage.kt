@@ -127,6 +127,7 @@ import java.io.IOException
         }
     }
     if (menu) Panel({ menu = false }) { leave ->
+        if (SiteLink.isPage(r.path) && !r.was && store.server?.can("sites") == true) Choice(Glyph.Globe, tr("Open as a page", "Открыть как страницу")) { leave { go(Route.Site(project = r.project, src = r.path)) } }
         if (part?.kind == "text" && f.text.isNotEmpty()) Choice(Glyph.Copy, tr("Copy the text", "Скопировать текст")) { leave { if (f.next == null) context.copy(f.text) else fetch { context.copy(it.readText()) } } }
         Choice(Glyph.Copy, tr("Copy the path", "Скопировать путь")) { leave { context.copy(r.path) } }
         if (part?.kind != null && part.kind != "secret") {
@@ -178,13 +179,16 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.checks() {
 
 /** Markdown as an answer looks; the links in it lead to the project's other files. */
 @Composable private fun Document(f: OpenedFile, store: Store, go: (Route) -> Unit) {
-    val blocks by produceState<List<Block>?>(null, f.text) { value = withContext(Dispatchers.Default) { Markdown.parse(f.text).onEach { it.prepare() } } }
-    val others = links(store, go); val state = rememberLazyListState()
+    val others = links(store, go, store.projects?.firstOrNull { it.name == f.project }?.chat)
     val taps = remember(f, go, others) { Taps({ item, l -> if (l is Link.File) f.near(l.src).let { if (it.isNotEmpty() && it != f.path) go(Route.File(f.project, it)) } else others(item, l) }) }
     val pictures = remember(f) { object : Pictures { override suspend fun of(item: String, n: Int) = throw PictureTrouble(""); override suspend fun file(item: String, src: String) = OpenedFile.picture(store, f.project, f.near(src)) } }
-    val all = blocks ?: return Waiting()
-    LaunchedEffect(all.size, f.next) { if (f.next != null) snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > all.size - 30 }.collect { if (it) f.loadNext() } }
-    CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides pictures, LocalItem provides "${f.project}/${f.path}") { SelectionContainer {
+    Paper(f.text, "${f.project}/${f.path}", taps, pictures, if (f.next == null) null else ({ f.loadNext() }))
+}
+@Composable internal fun Paper(text: String, key: String, taps: Taps, pictures: Pictures, more: (suspend () -> Unit)? = null) {
+    val blocks by produceState<List<Block>?>(null, text) { value = withContext(Dispatchers.Default) { Markdown.parse(text).onEach { it.prepare() } } }
+    val state = rememberLazyListState(); val all = blocks ?: return Waiting()
+    LaunchedEffect(all.size, more == null) { if (more != null) snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > all.size - 30 }.collect { if (it) more() } }
+    CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides pictures, LocalItem provides key) { SelectionContainer {
         LazyColumn(readable.fillMaxSize(), state, PaddingValues(16.dp, 14.dp, 16.dp, 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
             itemsIndexed(all) { i, b -> BlockView(b, Modifier.padding(top = gap(all.getOrNull(i - 1), b).dp)) }
         }
@@ -192,7 +196,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.checks() {
 }
 
 /** The pages under each other, each drawn as it comes onto the screen. */
-@Composable private fun PdfPages(file: File) {
+@Composable internal fun PdfPages(file: File) {
     val doc = remember(file) { try { PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) } catch (_: IOException) { null } catch (_: SecurityException) { null } }
     val one = remember(file) { Mutex() }
     DisposableEffect(doc) { onDispose { pdfClosing.launch { one.withLock { doc?.close() } } } }

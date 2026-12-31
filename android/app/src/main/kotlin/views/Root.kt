@@ -68,6 +68,8 @@ import javax.crypto.Mac
             Route.Usage -> LaterPage(back)
             is Route.Files -> FilesPage(now, r.project, back, go)
             is Route.FileChanges -> FileChangesPage(now, r.project, back, go)
+            is Route.Site -> SitePage(now, r, back)
+            is Route.Paper -> PaperPage(now, r, back, go)
             is Route.File -> FilePage(now, r, back, go)
         } } }
     }
