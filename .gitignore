@@ -7,3 +7,6 @@ ios/Local.xcconfig
 .DS_Store
 /dist/
 __pycache__/
+
+# The web page is built here; what it needs comes by npm ci
+web/node_modules/

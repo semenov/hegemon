@@ -411,6 +411,9 @@ update: the time is up, cutting in; it goes on after the start: %s
 update: version %s doesn't stay up; the old one is back
 update: version %s is downloaded
 update: waiting for %s (%d at work)
+web: %s is let in (%s)
+web: %v
+web: listening on 127.0.0.1, port %d
 what a Claude that died left running can't be seen: %v
 what was told of the sign-ins isn't saved: %v
 widget of %s: %v

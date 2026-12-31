@@ -42,6 +42,8 @@ func main() {
 		serve()
 	case "pair":
 		err = cmdPair(len(os.Args) > 2 && os.Args[2] == "--no-wait")
+	case "web":
+		err = cmdWeb(os.Args[2:])
 	case "devices":
 		err = cmdDevices(os.Args[2:])
 	case "login":
@@ -154,6 +156,7 @@ func main() {
   hegemon log        where its log is; hegemon log --share <file>: one without names, paths and words of yours, to give to somebody
   hegemon login      sign this ` + computer + ` in by email; hegemon logout
   hegemon pair       show a code to connect a phone or another device
+  hegemon web        open Lunokod in the browser on this ` + computer + `; --link: show the link instead
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
   hegemon chats      list chats; hegemon chats whole: put their old parts back into their files, for an older server
   hegemon backup     the daily copies of the chats, tasks and keys; make one now, take something back
@@ -236,6 +239,7 @@ func serve() {
 	go serveMail(context.Background())
 	go serveOutside()
 	go watchDirect()
+	go watchWeb()
 	go reapIdle()
 	go watchTraffic()
 	go backupLoop()
@@ -341,6 +345,10 @@ func cmdDevices(args []string) error {
 	case len(args) == 2 && args[0] == "revoke":
 		d, err := revokeDevice(args[1])
 		if err != nil {
+			if b, _ := removeBrowser(args[1]); b != nil {
+				fmt.Println("✓ " + b.Name + " can no longer reach this " + computer)
+				return nil
+			}
 			return err
 		}
 		fmt.Println("✓ " + d.Name + " can no longer reach this " + computer)
@@ -365,6 +373,9 @@ func cmdDevices(args []string) error {
 		return errors.New("hegemon devices; hegemon devices revoke <name or ID>; hegemon devices rename <name or ID> <new name>")
 	}
 	ds := loadDevices()
+	for _, b := range webRows() {
+		ds = append(ds, pairedDevice{ID: b.ID, Name: b.Name, Kind: b.Kind, AddedAt: b.Added, LastSeen: b.LastSeen})
+	}
 	if len(ds) == 0 {
 		fmt.Println("No devices. To add one: " + calledHere() + " pair")
 	}

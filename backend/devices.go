@@ -67,6 +67,7 @@ func listDevices(from []byte) (int, any) {
 		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from),
 			d.App, d.oldApp()})
 	}
+	rows = append(rows, webRows()...)
 	accountSoon()
 	return 200, map[string]any{"computer": conf().MacName, "kind": computerKind, "account": accountForApp(), "devices": rows}
 }
@@ -135,6 +136,9 @@ func renameDevice(id string, body []byte) (int, any) {
 		d.Name = name
 		return true
 	})
+	if err == nil && !found {
+		found, err = renameBrowser(id, name)
+	}
 	if err != nil {
 		return 500, errBody(err.Error())
 	}
@@ -145,6 +149,12 @@ func renameDevice(id string, body []byte) (int, any) {
 }
 
 func removeDevice(id string) (int, any) {
+	if strings.HasPrefix(id, "web-") {
+		if b, err := removeBrowser(id); err == nil {
+			log.Printf("devices: %s (%s) removed from the app", b.Name, b.ID)
+			return 200, map[string]bool{"ok": true}
+		}
+	}
 	d, err := revokeDevice(id)
 	if err != nil {
 		return 404, errBody("This device isn't on the list any more")

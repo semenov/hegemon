@@ -20,7 +20,7 @@ import (
 // keyFiles are the computer's keys, the links that work now, the list of devices, the keys of the app on this
 // computer, which is a device too, and wherever copies of these are.
 func keyFiles() []string {
-	out := []string{identityPath(), pairingPath(), devicesPath(), filepath.Join(stateDir, "keys"), backupsDir(), damagedDir()}
+	out := []string{identityPath(), pairingPath(), devicesPath(), webPath(), filepath.Join(stateDir, "keys"), backupsDir(), damagedDir()}
 	aside, _ := filepath.Glob(filepath.Join(stateDir, "before-restore-*")) // backup.go; it's made with no agent at work
 	out = append(out, aside...)
 	out = append(out, appKeys())

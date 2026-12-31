@@ -457,52 +457,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	if os.Getenv("TOWER_DEBUG") != "" {
 		log.Printf("req %d %s %s", req.ID, req.Method, req.Path)
 	}
-	switch req.Method {
-	case "SUB":
-		var args struct {
-			After   int64 `json:"after"`
-			Changes bool  `json:"changes"` // the app takes what changed instead of the whole (changes.go)
-		}
-		json.Unmarshal(req.Body, &args)
-		pc.subbing.Lock()
-		defer pc.subbing.Unlock()
-		pc.subMu.Lock()
-		if old := pc.subs[req.Path]; old != nil {
-			old.stop() // before the new one: it sends nothing later than what the new one begins with
-			delete(pc.subs, req.Path)
-		}
-		pc.subMu.Unlock()
-		var s *subscriber
-		var err error
-		if req.Path == "/chats" {
-			s = subscribeList(args.Changes, func(msg []byte) error { return m.send(ch, pc, "list", msg) })
-		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
-			s, err = subscribeChat(id, args.After, args.Changes, pc.deflate, func(msg []byte) error { return m.send(ch, pc, pushKind(msg), msg) })
-		} else {
-			err = fmt.Errorf("can't subscribe to %s", req.Path)
-		}
-		if err != nil {
-			reply(404, withCode(404, errBody(err.Error())))
-			return
-		}
-		pc.subMu.Lock()
-		pc.subs[req.Path] = s
-		if pc.closed { // meanwhile: nobody would stop it, and it would send to nobody
-			s.stop()
-		}
-		pc.subMu.Unlock()
-		// The answer goes first, then the list or the snapshot.
-		reply(200, map[string]bool{"ok": true})
-		s.start()
-		return
-	case "UNSUB":
-		pc.subMu.Lock()
-		if s := pc.subs[req.Path]; s != nil {
-			s.stop()
-			delete(pc.subs, req.Path)
-		}
-		pc.subMu.Unlock()
-		reply(200, map[string]bool{"ok": true})
+	if pc.serveSub(req, pc.deflate, reply, func(kind string, msg []byte) error { return m.send(ch, pc, kind, msg) }) {
 		return
 	}
 	if req.Path == "/api/push" {
@@ -536,13 +491,70 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		m.closeChan(ch, "", "")
 		return
 	}
+	reply(answerLogged(req))
+}
+
+func answerLogged(req rpcRequest) (int, any) {
 	start := time.Now()
 	status, body := answerOnce(req, callAPI)
 	often := strings.HasPrefix(req.Path, "/api/dictation/") || strings.HasPrefix(req.Path, "/api/hearing") // pieces come several times a second
 	if !often || status != 200 {
 		log.Printf("api: %s %s → %d (%s)", req.Method, req.Path, status, time.Since(start).Round(time.Millisecond))
 	}
-	reply(status, body)
+	return status, body
+}
+
+// serveSub answers SUB and UNSUB, of a device or a browser (web.go); false: it's another request.
+func (pc *phoneChannel) serveSub(req rpcRequest, packs bool, reply func(int, any), send func(kind string, msg []byte) error) bool {
+	switch req.Method {
+	case "SUB":
+		var args struct {
+			After   int64 `json:"after"`
+			Changes bool  `json:"changes"` // the app takes what changed instead of the whole (changes.go)
+		}
+		json.Unmarshal(req.Body, &args)
+		pc.subbing.Lock()
+		defer pc.subbing.Unlock()
+		pc.subMu.Lock()
+		if old := pc.subs[req.Path]; old != nil {
+			old.stop() // before the new one: it sends nothing later than what the new one begins with
+			delete(pc.subs, req.Path)
+		}
+		pc.subMu.Unlock()
+		var s *subscriber
+		var err error
+		if req.Path == "/chats" {
+			s = subscribeList(args.Changes, func(msg []byte) error { return send("list", msg) })
+		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
+			s, err = subscribeChat(id, args.After, args.Changes, packs, func(msg []byte) error { return send(pushKind(msg), msg) })
+		} else {
+			err = fmt.Errorf("can't subscribe to %s", req.Path)
+		}
+		if err != nil {
+			reply(404, withCode(404, errBody(err.Error())))
+			return true
+		}
+		pc.subMu.Lock()
+		pc.subs[req.Path] = s
+		if pc.closed { // meanwhile: nobody would stop it, and it would send to nobody
+			s.stop()
+		}
+		pc.subMu.Unlock()
+		// The answer goes first, then the list or the snapshot.
+		reply(200, map[string]bool{"ok": true})
+		s.start()
+	case "UNSUB":
+		pc.subMu.Lock()
+		if s := pc.subs[req.Path]; s != nil {
+			s.stop()
+			delete(pc.subs, req.Path)
+		}
+		pc.subMu.Unlock()
+		reply(200, map[string]bool{"ok": true})
+	default:
+		return false
+	}
+	return true
 }
 
 // Messages on a channel that agreed to "deflate" start with a flag byte: 0 = as is, 1 = raw DEFLATE.
