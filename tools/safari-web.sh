@@ -1,7 +1,8 @@
 #!/bin/bash
 # The page for other devices in the simulator's Safari (docs/web-app.md, Trying it): a relay and a server of its own, the page, and the UI test
-# SafariWeb, built by itself without the app. tools/safari-web.sh <scratch dir with relayd and hegemon> <port> <simulator>; the page is on port + 1.
-S=$1 PORT=$2 SIM=$3 HERE=$(cd "$(dirname "$0")/.." && pwd) PAGE=http://127.0.0.1:$(($2 + 1))
+# SafariWeb, built by itself without the app. tools/safari-web.sh <scratch dir with relayd and hegemon> <port>; the page is on port + 1. The simulator is
+# tools/sim.sh's, taken once all is built: it may wait for room, minutes.
+S=$1 PORT=$2 HERE=$(cd "$(dirname "$0")/.." && pwd) PAGE=http://127.0.0.1:$(($2 + 1))
 export TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json HEGEMON_SOCKET=$S/state/local.sock
 mkdir -p "$S/state" "$S/data" "$S/projects/showcase" "$S/shots" "$S/ui"
 echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\"}" > "$TOWER_CONFIG"
@@ -19,13 +20,16 @@ targets:
     platform: iOS
     deploymentTarget: "18.0"
     sources: [{path: $HERE/ios/HegemonUITests/SafariWeb.swift}]
-    settings: {GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.safariweb, SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: NO}
+    settings: {"ARCHS[sdk=iphonesimulator*]": arm64, GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.safariweb, SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: NO}
 schemes:
   SafariWeb: {build: {targets: {SafariWeb: [test]}}, test: {targets: [SafariWeb]}}
 END
 cd "$S/ui" && xcodegen generate -q || exit 1
+xcode() { xcodebuild "$1" -project SafariWeb.xcodeproj -scheme SafariWeb -destination "$2" -derivedDataPath "$S/ui/build" -jobs 6 2>&1; }
+xcode build-for-testing "generic/platform=iOS Simulator" || exit 1
+SIM=$("$HERE/tools/sim.sh") || exit 1
 "$S/hegemon" pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 > "$S/shots/code.txt"
-TEST_RUNNER_TOWER_PAGE=$PAGE/ TEST_RUNNER_TOWER_SHOTS=$S/shots xcodebuild test -project SafariWeb.xcodeproj -scheme SafariWeb -destination "id=$SIM" -derivedDataPath "$S/ui/build" -jobs 6 2>&1
+TEST_RUNNER_TOWER_PAGE=$PAGE/ TEST_RUNNER_TOWER_SHOTS=$S/shots xcode test-without-building "id=$SIM"
 said=$?
 "$S/hegemon" devices
 exit $said

@@ -169,7 +169,7 @@ and talks through the relay by today's protocol, sealed end to end. The relay se
 - **The welcome proves nothing**: `proven` asks `/api/version` sealed, and only an answer that opens makes a connection. A word in the open after the handshake is a lost connection. `not_paired` before it may be the relay's lie, so the key isn't deleted for it.
 - **The key**: a pair for each computer, not extractable, in IndexedDB (`computers.ts`), read back after it's written: a private window may keep nothing. Tied again, the browser goes with the same key.
   **Safari 27 can't store X25519** (hgm-66z5ym): `structuredClone` throws, IndexedDB gives null for the whole row. There (`canStore`) the key is stored locked by an AES-GCM key that can't be taken out (`newLocked`), and unlocked into one that can't either.
-  Weaker: a script in the page could unlock it into one that can be taken out, and carry it away; elsewhere it could only use it while the page is open. Taking the browser off the computer's list ends that too.
+  Weaker: a script in the page could unlock it into one that can be taken out and carry it away, elsewhere only use it while the page is open. Taking the browser off the computer's list ends both.
   Safari [deletes what a site has stored](https://webkit.org/blog/11338/cname-cloaking-and-web-privacy/) after 7 days without a visit, unless it's on [the Home Screen](https://webkit.org/?p=10218), which has a store of its own: the page says so before tying.
 - **A link in the address** (`#relay=…`) is taken out at once and always asked about; one with another key for a known computer is warned of; one through another relay is refused.
 - **What a browser may**: `webCalls` and `webFields`, the same as on the computer, and `webDevices` without the email. **A call added there for the local page is open to a browser anywhere**: think of both.
@@ -186,7 +186,7 @@ What lessens it: nothing else on that host, no scripts from outside, the CSP wit
 **Trying it**: a scratch relay (`docs/testing.md`) with `WEB_ORIGIN=http://127.0.0.1:<port>`, a scratch server with that `relay`, `tools/web-remote.py serve <port> ws://127.0.0.1:<relay's>`; the headers are those of `nginx.conf`. `hegemon pair --no-wait` gives digits and a link.
 Seen so, Dec 31, in Chromium, Playwright's WebKit and Firefox: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
   the computer gone and back, taken off from either side. Not on a real iPhone.
-Safari in the iPhone's simulator, by touch: `tools/safari-web.sh <dir with relayd and hegemon> <port> <sim>`, a minute: digits, Safari closed and opened, disconnecting. **After a change of the key or its store**: Playwright's WebKit stores what Safari can't.
+Safari in the iPhone's simulator, by touch: `tools/safari-web.sh <dir with relayd and hegemon> <port>`: digits, Safari closed and opened, disconnecting. **After a change of the key or its store**: Playwright's WebKit stores what Safari can't.
 
 **A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user agreed (Dec 31, hgm-t4yc6f) to this page and its documentation being updated from now on without a question:
 so a task that changes `web/` does it itself. Nothing else goes to this address. The relay only if the page needs it, by its own rules.
