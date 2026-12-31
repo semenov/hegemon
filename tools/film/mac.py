@@ -47,6 +47,8 @@ mkdir -p ~/.local/bin ~/.config/hegemon; echo ready > ~/.film""")
         ssh('''setopt nonomatch; osascript -e 'quit app "Hegemon"' 2>/dev/null; pkill -x Hegemon; launchctl bootout gui/$(id -u)/ai.semenov.hegemon 2>/dev/null; pkill -x hegemon; killall usernoted NotificationCenter
 rm -rf ~/.local/bin ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Application\\ Support/*egemon* ~/Library/Logs/hegemon* ~/.config/hegemon ~/Dev ~/Library/Saved\\ Application\\ State/{ai.semenov.hegemon,com.apple.finder}*; defaults write com.apple.finder NSQuitAlwaysKeepsWindows -bool false; killall -9 Finder
 defaults delete ai.semenov.hegemon 2>/dev/null; mkdir -p ~/.local/bin ~/.config/hegemon; true''', check=False)
+        time.sleep(3)
+        for _ in range(2): screen('key', 'cmd+w'); time.sleep(.5) # Finder comes back with a window
 
     def sweep(self):
         """macOS's own notice, that something runs in the background, off the screen: it comes a moment after the app has begun, or not at all."""
@@ -101,10 +103,11 @@ def act(mac, steps, tmp, phone, stage, starts):
     return said
 
 
-def shoot(takes, F, port, key):
+def shoot(takes, F, port, key, phones):
     mac = Mac()
     try:
         for name, t in takes.items():
+            if t.get('with_phone'): phones()
             say(f'shooting {name}, on the virtual Mac')
             tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
             mac.anew(); stage = phone = None

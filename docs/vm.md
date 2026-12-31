@@ -13,6 +13,7 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 - **One for everybody**: `test` and `up` hold it by themselves (`hegemon use mac-vm`), a second one waits. Other commands go to the one that's on.
 - **What's installed there is this folder's code**, uncommitted changes too: releases 9.0.1, 9.0.2 and 9.0.3 (which dies at every start) with a trial key, through a trial relay on this Mac (`tools/vm/world.sh`). The relay's ports are at the same 127.0.0.1 in the
   machine (by ssh), so a link made there works in this Mac's simulator, which is the phone. Only the part `site` goes to hegemon.semenov.ai: with new keys of its own, no email, and it removes itself.
+- For the film (`docs/film.md`) the screen can also be recorded (`tools/vm.sh screen record <file>`) and a text's place asked (`where`); `HEGEMON_VM_UNSIGNED=1` makes its programs unsigned, without the developer's key.
 - The parts and what they check: the top of `tools/vm/checks.sh`. A failed check leaves a picture of the screen and the server's log in `~/.hegemon/vm/shots`, beside those of the main steps: look at them, a text found by its letters says nothing of how it looks.
 - **Nothing of the user's goes in**: no keys, no agents' logins, no Apple ID. The agent is `tools/vm/claude.pl`, `claude-mock.py` in Perl: a clean Mac has no Python and no git.
 - **When to run it**: after a change to `relay/install.sh`, `setup.go`, `release.go`, `update.go`, the first launch, "This Mac", pairing or devices; and before a release.

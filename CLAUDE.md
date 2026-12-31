@@ -26,6 +26,7 @@ What each holds in full: `docs/contents.md`.
 - `how-we-work.md`: checking, delivering, restarting, commands by hand, with reasons; ideas not done yet
 - `testing.md`: scratch server, simulator, UI tests, build caches, checks on GitHub
 - `vm.md`: a clean macOS for trying the installation
+- `film.md`: the teaching film, `tools/film.py`: its words, voice, shots
 - `look.md`: colors, fonts, icon; before anything visible
 - `chat-ui.md`: the chat's screen: composer, keyboard, replies, answers, scrolling, search in it
 - `mac-ipad.md`: the Mac app and the iPad

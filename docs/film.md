@@ -1,0 +1,62 @@
+# The film about Hegemon
+
+A teaching film in Russian, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are the real
+app's; the computer, the projects and the agent behind them are made up, no model is called and no limit is used.
+
+```sh
+tools/film.py                     # whatever is out of date: voice, shots, picture -> ~/.hegemon/film/film.mp4
+tools/film.py --scene garden      # that scene alone -> ~/.hegemon/film/scene-garden.mp4
+tools/film.py voice garden-play   # the voice alone (a piece, a scene or all); then the files are in ~/.hegemon/film/voice
+tools/film.py read garden         # how the voice read each piece, with the stresses it chose
+tools/film.py hear                # the speech recognizer listens: which words it heard otherwise
+tools/film.py shoot tour          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
+tools/film.py list                # pieces, their lengths, what's to be shot
+```
+
+A new text or stress takes half a minute (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
+minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon/film`, never in git.
+
+## What to change where
+
+- **A phrase**: `tools/film/scenes/<n>-<scene>.toml`, `text` of its `[[piece]]`: said, and shown under the picture.
+- **A stress, or a word said wrong**: a `say` beside the `text`, the whole piece as it's to be said, `+` before the stressed vowel
+  (`цвет+ы`). For a word that's wrong everywhere: `tools/film/words.toml`. Latin letters that aren't there stop the command: the voice skips them.
+- **The app's name**: `name` and `name_said` in `tools/film/film.toml`, `${app}` everywhere else. On the screens it's the app's own.
+- **The voice**: `[voice]` in film.toml. Another program, ElevenLabs say: one more function in `tools/film/voices.py`. To try one:
+  `FILM_VOICE=silero/eugene tools/film.py hear`.
+- **The big words** beside a phone: `big`; a title card: `card`; a close-up of the Mac: `look` = left, top, right, bottom in shares of the screen.
+- **What's pressed**: `tools/film/takes/<take>.toml`. A `mark` names a moment; a piece's `view` says from which mark to which (`"sent+1.5"`).
+- **What the agent says and does**: `tools/film/agent.toml`, played by `tools/claude-mock.py`; its commands are really run, so the task, the
+  question, the commits and the garden's page are the app's own. The projects that are there at the beginning: `tools/film/stage.py`.
+- **The garden**: `tools/film/garden/garden.html`; the lines between `night>` and `<night` come with the second task.
+
+## How the picture keeps up with the voice
+
+A piece is as long as its words and the `pause` after them. Its shot, from mark to mark, goes up to `fastest` times faster than life to fit, or its last
+picture is held; if it still doesn't fit, the piece gets longer. So nothing is moved by hand after a new text.
+
+- `tools/film/shoot.py`: phone takes. The simulator of this copy, recorded by `simctl`, pressed by `ios/HegemonUITests/FilmHand.swift`, which notes when and where.
+- Such a recording's clock may begin 4 s later than simctl says: each begins with a flash of light at a known moment, and is measured by it (`flash`).
+- `tools/film/mac.py`: takes on the virtual Mac (`docs/vm.md`), by VNC: this Mac's own screen is never recorded. Its pointer isn't in the recording: the montage draws one.
+- Two stages at once, ports 18471 and 18472 + 100 × the copy's number. `pair` needs the phone and the Mac together and goes last.
+- `tools/film/remotion`: the montage, installed by itself into `~/.hegemon/film/node`. A scene that hasn't changed isn't drawn again.
+- `tools/film/check.py`: at the end reads what's written in a picture of each second and looks for this computer's user, mail, name and `~/Dev` projects. Found: the command fails.
+- `tools/film/sheet.sh <video> <out.png> <sec>...`: pictures side by side, to look at.
+
+Not real in the film, beside the projects: the install command on the phone (`-installShown`) and its name (`-phoneName`), both in debug builds alone; the
+subscriptions' usage; the times of the agent's work; on the virtual Mac a `git` by name only, and an agent that is `tools/vm/claude.pl`.
+
+## The voice
+
+GigaEdge's male `voice_2`, which the user had liked for an assistant. Tried on all 32 pieces beside Silero v5 `eugene` (Dec 31): both take the stresses, a
+recognizer heard 14 and 15 of 444 words otherwise. GigaEdge's were names and numbers written another way, Silero's were real slips (мала for
+мало). GigaEdge is MIT; Silero's Russian voices aren't for commercial use. 1.5 s a piece on the processor, nothing leaves the computer.
+
+## Before the first time
+
+1. The app for the simulator: `cd ios && xcodegen generate`, then `xcodebuild build-for-testing -scheme Hegemon -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim -jobs 6 ARCHS=arm64`.
+2. For the Mac: `xcodebuild build -scheme Hegemon -destination "platform=macOS,variant=Mac Catalyst" -derivedDataPath build/mac -jobs 6 -allowProvisioningUpdates`.
+   Both again after a change of the app, then `tools/film.py shoot`: takes don't notice a new build by themselves.
+3. The voice, in `~/.hegemon/film/voices/giga`: `gigaedge-tts-f32.gguf` and `gigaedge-text-ru-f32.gguf` from huggingface.co/amx-community/GigaEdge-TTS-GGUF,
+   `yo.dict` and `morph.dict` (Sber's `text/ru`, ai-sage/GigaEdge-Models) in `text`, and in `bin` the release v0.9.9 of github.com/0xShug0/audio.cpp. Silero, if wanted: `voices/silero/v5_6_ru.pt` from models.silero.ai.
+4. `ffmpeg`, Node, and the virtual Mac's image (`docs/vm.md`); `hear` takes the recognizer that dictation has installed.

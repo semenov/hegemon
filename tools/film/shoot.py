@@ -2,6 +2,7 @@
 moments of its steps. takes/<name>.toml says what is pressed; ~/.hegemon/film/takes/<name>/ gets screen.mp4 (and phone.mp4), marks.json.
 Marks are seconds from the beginning of the recording. A touch is kept with its place in shares of the screen: the picture draws it."""
 import json, os, re, shutil, signal, subprocess, sys, time, tomllib
+from concurrent.futures import ThreadPoolExecutor
 
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
 APP = 'ai.semenov.hegemon'
@@ -145,7 +146,12 @@ def phone_take(name, t, F, port, key):
 def shoot(names, F, port, key):
     os.makedirs(F + '/takes', exist_ok=True)
     takes = {n: tomllib.load(open(f'{here}/takes/{n}.toml', 'rb')) for n in names}
-    for n, t in takes.items():
-        if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
-    if mac := {n: t for n, t in takes.items() if t['on'] == 'mac'}:
-        import mac as m; m.shoot(mac, F, port, key)
+    def phones():
+        for n, t in takes.items():
+            if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
+    # Both at once, each with a stage of its own; what needs the two together goes last.
+    with ThreadPoolExecutor(1) as one:
+        there = one.submit(phones)
+        if mac := dict(sorted(((n, t) for n, t in takes.items() if t['on'] == 'mac'), key=lambda x: x[1].get('with_phone', False))):
+            import mac as m; m.shoot(mac, F, port + 1, key, there.result)
+        there.result()

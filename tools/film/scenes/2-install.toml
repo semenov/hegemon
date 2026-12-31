@@ -8,16 +8,16 @@ view = [{ take = "install", from = "begin", to = "install+0.6" }]
 [[piece]]
 id = "service"
 text = "Оно ставит маленькую программу, которая тихо работает в фоне. Это несколько секунд."
-view = [{ take = "install", from = "install+0.6", to = "agents+0.5" }]
+view = [{ take = "install", from = "install+0.6", to = "agents+0.5", look = [0.27, 0.23, 0.79, 0.77] }]
 
 [[piece]]
 id = "agents"
 text = "Если на компьютере уже есть агент, например Claude, программа найдёт его сама. Если нет, поможет поставить и войти."
-view = [{ take = "install", from = "agents+0.5", to = "done" }]
+view = [{ take = "install", from = "agents+0.5", to = "done", look = [0.21, 0.15, 0.85, 0.78] }]
 
 [[piece]]
 id = "ready"
 text = "Всё, можно работать. На Linux то же самое делается одной командой в терминале."
 say = "Всё, м+ожно раб+отать. На Л+инуксе то же с+амое д+елается одн+ой ком+андой в термин+але."
-view = [{ take = "install", from = "done", to = "end" }]
+view = [{ take = "install", from = "done", to = "end", look = [0.12, 0.0, 0.80, 0.68] }]
 pause = 0.7
