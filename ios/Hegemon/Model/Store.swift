@@ -895,6 +895,9 @@ final class AppStore {
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             if l.sleep != sleep { sleep = l.sleep }
             listLoaded = true
+            #if DEBUG
+            Marks.shown("list")
+            #endif
         case "list+":
             let l = try? Coding.decoder.decode(ListChange.self, from: data)
             // One of a subscription since replaced: the list that came after has it.
@@ -937,6 +940,10 @@ final class AppStore {
             if let s = r.sleep, s != sleep { sleep = s }
         case "snap":
             do {
+                #if DEBUG
+                let began = CACurrentMediaTime()
+                defer { Marks.shown("chat", from: began); Marks.shown("chat since the start") }
+                #endif
                 let s = try Coding.decoder.decode(SnapPush.self, from: data)
                 open[s.chat]?.model?.apply(s)
             } catch {

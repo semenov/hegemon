@@ -32,7 +32,7 @@ struct ChatView: View {
     #endif
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
-    @State private var window = ChatView.page
+    @State private var window = ChatView.opening
     /// The first item laid out while you read above: a new one at the end mustn't take it away, or everything under it jumps up.
     @State private var top: String?
     /// The history from before the last compact or new session, folded until asked for.
@@ -52,7 +52,10 @@ struct ChatView: View {
     @State private var lit: String?
     /// The latest scroll geometry, read without redrawing on every scroll.
     private var geo: ScrollGeo { chat.place }
+    /// "Show earlier" lays out as many more.
     static let page = 120
+    /// What a chat opens with, some ten screens. Each row laid out holds up the opening by some 10 ms, and all of them each change after it (docs/speed.md).
+    static let opening = 60
     /// The coordinate space of the rows: 0 is where the scroll's offset is 0.
     static let column = "chat.column"
 
@@ -330,6 +333,22 @@ struct ChatView: View {
                 if let e = await chat.addTodo(String(t)) { print("demoTasks: \(e)") }
             }
         }
+        .task(id: chat.loaded) {
+            // -demoEarlier <n>: as many taps on "Show earlier", 2 s apart, how long each took in the log (tools/speed-app.py).
+            guard chat.loaded, case let n = UserDefaults.standard.integer(forKey: "demoEarlier"), n > 0 else { return }
+            for _ in 0..<n {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                let began = CACurrentMediaTime(), from = shownPart(chat.visible)
+                quiet = true
+                if firstShown(from) == 0 { await chat.loadEarlier(); showEarlier = true }
+                keep = (geo.offset, geo.height)
+                window += ChatView.page
+                Marks.shown("earlier", from: began)
+                try? await Task.sleep(for: .milliseconds(300))
+                quiet = false
+            }
+        }
         .onChange(of: chat.loaded) {
             // -demoCopy: print what copying the last answer would put on the clipboard.
             guard UserDefaults.standard.bool(forKey: "demoCopy"),
@@ -341,7 +360,7 @@ struct ChatView: View {
         .onChange(of: chat.boxes.last(where: { Self.cuts($0.item) })?.id) {
             // A new compact or session while the history was open folds it again.
             showEarlier = false
-            window = ChatView.page
+            window = ChatView.opening
         }
         .onChange(of: chat.loaded) {
             // After the snapshot is laid out, land on its end.

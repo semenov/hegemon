@@ -82,6 +82,43 @@ final class Frames: NSObject {
     }
 }
 
+/// How soon something is on the screen, for tools/speed-app.py: "mark: list, 640 ms" in the probe log, from the app's start or from `from`.
+@MainActor
+final class Marks: NSObject {
+    private static var told: Set<String> = [], waiting: [Marks] = []
+    private let what: String, from: CFTimeInterval
+    private var link: CADisplayLink?, ticks = 0
+
+    /// When the process began, on the clock of `CACurrentMediaTime`.
+    static let launch: CFTimeInterval = {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        sysctl(&name, 4, &info, &size, nil, 0)
+        let t = info.kp_proc.p_starttime
+        return CACurrentMediaTime() - (Date.now.timeIntervalSince1970 - Double(t.tv_sec) - Double(t.tv_usec) / 1e6)
+    }()
+
+    static func shown(_ what: String, from: CFTimeInterval? = nil) {
+        guard UserDefaults.standard.bool(forKey: "demoMarks"), from != nil || told.insert(what).inserted else { return }
+        waiting.append(Marks(what, from ?? launch))
+    }
+
+    private init(_ what: String, _ from: CFTimeInterval) {
+        (self.what, self.from) = (what, from)
+        super.init()
+        link = CADisplayLink(target: self, selector: #selector(tick))
+        link?.add(to: .main, forMode: .common)
+    }
+
+    /// The second frame after it: by then what changed has been laid out and drawn.
+    @objc private func tick() {
+        ticks += 1
+        guard ticks > 1 else { return }
+        link?.invalidate()
+        Log.probe(String(format: "mark: %@, %.0f ms", what, (CACurrentMediaTime() - from) * 1000))
+        Marks.waiting.removeAll { $0 === self }
+    }
+}
+
 /// -demoScroll YES: after 6 s scrolls the biggest scroll view up and down for 8 s (`-demoScrollFor <s>`), the frames in the log.
 /// With `-demoScrollSpan <pt>` once that far down and back in this time.
 @MainActor

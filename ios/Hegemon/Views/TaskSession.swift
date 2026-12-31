@@ -172,7 +172,7 @@ struct TaskSessionView: View {
     @State private var end = ChatEnd()
     private var led: Bool { end.moving || talk?.writing == true || talk?.state.works == true }
     @State private var follow = true
-    @State private var window = ChatView.page
+    @State private var window = ChatView.opening
     /// What's read above stays in place, as in the chat (`ChatView`): the first item laid out meanwhile, the offset and height
     /// before something changed above, and the latest geometry.
     @State private var top: String?

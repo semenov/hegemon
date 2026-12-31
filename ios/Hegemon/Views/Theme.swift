@@ -113,21 +113,11 @@ struct Beacon: View {
     let mode: Mode
     var size: CGFloat = 9
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    static let period = 1.3
 
     var body: some View {
         ZStack {
             if mode == .working && !reduceMotion {
-                // Driven by the clock, not a repeating animation: in the list the row is drawn
-                // again on every update, and that stopped a repeatForever pulse there.
-                TimelineView(.animation) { ctx in
-                    let t = UnitCurve.easeOut.value(at: ctx.date.timeIntervalSinceReferenceDate
-                        .truncatingRemainder(dividingBy: Self.period) / Self.period)
-                    Circle()
-                        .fill(Theme.violet.opacity(0.4))
-                        .scaleEffect(1 + 1.4 * t)
-                        .opacity(1 - t)
-                }
+                Pulse()
             }
             if mode == .waiting {
                 Circle().strokeBorder(Theme.attention.opacity(0.6), lineWidth: 1.5)
@@ -165,6 +155,56 @@ struct Beacon: View {
         if waiting || status == "waiting" { return .waiting }
         if status == "idle" { return unread ? .unread : .idle }
         return .working
+    }
+}
+
+/// The glow that goes out from a working beacon. The system's animation, not SwiftUI's: drawn by SwiftUI it took the app through each
+/// frame of the screen, 4% of a processor for as long as anything was at work (docs/speed.md).
+private struct Pulse: UIViewRepresentable {
+    func makeUIView(context: Context) -> PulseView { PulseView() }
+    func updateUIView(_ v: PulseView, context: Context) {}
+    func sizeThatFits(_ size: ProposedViewSize, uiView: PulseView, context: Context) -> CGSize? { size.replacingUnspecifiedDimensions() }
+}
+
+private final class PulseView: UIView {
+    private static let period = 1.3
+    private let ring = CALayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        ring.backgroundColor = UIColor(Theme.violet.opacity(0.4)).cgColor
+        ring.opacity = 0
+        layer.addSublayer(ring)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.bounds = CGRect(origin: .zero, size: bounds.size)
+        ring.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        ring.cornerRadius = min(bounds.width, bounds.height) / 2
+        CATransaction.commit()
+    }
+
+    /// A row that scrolls away and back begins anew, at the clock's place: all beacons pulse together.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        ring.removeAllAnimations()
+        guard window != nil else { return }
+        let grow = CABasicAnimation(keyPath: "transform.scale"), fade = CABasicAnimation(keyPath: "opacity"), both = CAAnimationGroup()
+        (grow.fromValue, grow.toValue) = (1, 2.4)
+        (fade.fromValue, fade.toValue) = (1, 0)
+        both.animations = [grow, fade]
+        both.duration = Self.period
+        both.repeatCount = .infinity
+        both.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        both.beginTime = ring.convertTime(CACurrentMediaTime(), from: nil) - Date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period)
+        both.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 60, preferred: 30)
+        both.isRemovedOnCompletion = false // the app in the background and back
+        ring.add(both, forKey: "pulse")
     }
 }
 

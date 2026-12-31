@@ -1043,8 +1043,7 @@ enum Coding {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .custom { dec in
             let s = try dec.singleValueContainer().decode(String.self)
-            if let d = iso.date(from: s) ?? isoPlain.date(from: s) { return d }
-            return .distantPast
+            return quick(s) ?? iso.date(from: s) ?? isoPlain.date(from: s) ?? .distantPast
         }
         return d
     }()
@@ -1054,6 +1053,47 @@ enum Coding {
         return f
     }()
     nonisolated(unsafe) static let isoPlain = ISO8601DateFormatter()
+
+    /// "2026-12-31T15:08:56.179+01:00", as the server writes a time, to the millisecond. The system's formatter took nine tenths of reading
+    /// a chat, a third of a second of the main thread for a long one (docs/speed.md); what isn't exactly this is left to it.
+    static func quick(_ s: String) -> Date? {
+        var s = s
+        return s.withUTF8 { b -> Date? in
+            func digits(_ at: Int, _ n: Int) -> Int? {
+                guard at + n <= b.count else { return nil }
+                var v = 0
+                for c in b[at..<at + n] { guard c >= 48, c <= 57 else { return nil }; v = v * 10 + Int(c) - 48 }
+                return v
+            }
+            func has(_ c: Character, _ at: Int) -> Bool { at < b.count && b[at] == c.asciiValue }
+            guard b.count >= 20, has("-", 4), has("-", 7), has("T", 10), has(":", 13), has(":", 16),
+                  let year = digits(0, 4), let month = digits(5, 2), let day = digits(8, 2), let hour = digits(11, 2), let minute = digits(14, 2), let second = digits(17, 2),
+                  year >= 1970, (1...12).contains(month), (1...28).contains(day) || (29...31).contains(day) && day <= length(month, year), hour < 24, minute < 60, second < 60 else { return nil }
+            var i = 19, ms = 0
+            if has(".", i) {
+                i += 1
+                var unit = 100
+                let from = i
+                while i < b.count, let d = digits(i, 1) { ms += d * unit; unit /= 10; i += 1 }
+                guard i > from else { return nil }
+            }
+            var away = 0
+            if has("Z", i) { i += 1 } else {
+                guard has("+", i) || has("-", i), has(":", i + 3), let h = digits(i + 1, 2), let m = digits(i + 4, 2), h < 24, m < 60 else { return nil }
+                away = (h * 60 + m) * (has("-", i) ? -60 : 60)
+                i += 6
+            }
+            guard i == b.count else { return nil }
+            // Days since 1970, the year begun in March: the leap day is its last.
+            let y = month > 2 ? year : year - 1, m = (month + 9) % 12
+            let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + day - 1 - 719_468
+            return Date(timeIntervalSince1970: Double(days * 86400 + hour * 3600 + minute * 60 + second - away) + Double(ms) / 1000)
+        }
+    }
+
+    private static func length(_ month: Int, _ year: Int) -> Int {
+        month == 2 ? (year % 4 == 0 && year % 100 != 0 || year % 400 == 0 ? 29 : 28) : [4, 6, 9, 11].contains(month) ? 30 : 31
+    }
 }
 
 /// A model Claude Code offers (GET /api/models; the Mac asks Claude Code for the list).

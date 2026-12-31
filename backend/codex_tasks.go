@@ -370,6 +370,19 @@ func askByMail(dir string, r localRequest) (a localReply, err error) {
 type mailbox struct {
 	dir  func() string
 	root *os.Root
+	at   time.Time // when the folder last changed, as it was listed
+}
+
+// same: nothing was put there or taken since it was listed. It's asked ten times a second, and listing the folder costs ten times this.
+// A change right after the listing may have the same time where the disk's clock is coarse, so a fresh one doesn't count yet.
+func (b *mailbox) same() bool {
+	st, err := b.root.Stat(".")
+	if err != nil {
+		return false
+	}
+	was := b.at
+	b.at = st.ModTime()
+	return was.Equal(b.at) && time.Since(b.at) > time.Second
 }
 
 // open has the folder itself open, made anew if it's gone: /tmp gets cleaned.
@@ -451,7 +464,7 @@ func serveMail(ctx context.Context) {
 			continue
 		}
 		for _, b := range boxes {
-			if open(b) {
+			if open(b) && !b.same() {
 				for _, n := range b.names(".ask") {
 					readMail(b.root, strings.TrimSuffix(n, ".ask"))
 				}

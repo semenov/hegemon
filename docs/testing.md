@@ -196,7 +196,7 @@ process's `ps -o cputime=` over 6 s: 5 ms a second is right, it was 760. To find
 On a stand, programs' messages have a limit an hour (`$S/state/sent.json`, server stopped), and a new simulator's question about notifications keeps the app from connecting: such a run measures an empty chat, look at its picture.
 `ChatSearching` (UI, search in a chat): `python3 tools/stage-search.py $S`, the server with `$S/bin` (`claude-mock.py` as `claude`) first in PATH and `TOWER_AGENTS=staged`; `TOWER_SHOTS`.
 `ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier"). `EarlierPages`: a chat with pages (docs/storage.md) read back to its first message.
-A chat lays out only its last `ChatView.page` items ("Show earlier"
+A chat lays out only its last `ChatView.opening` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
 
 The restart (`tools/restart-serve.sh`) waits for the old server to go and for launchd to start the new one; on Dec 23 launchd
@@ -336,7 +336,7 @@ A move of code that must change nothing (ChatView's split, Dec 24): build the ol
 `ios/*.xcconfig` copied, `xcodegen generate`), then the same chat in both apps: `simctl io screenshot` compared with PIL, `-demoKeyboard YES` on video and
 the box's edge measured per frame. A test that fails is run on the old build too before it's looked into.
 `SessionEarlier` ("Show earlier" in a task's conversation) wants `python3 tools/stage-session.py $S`, run with the server stopped; `TOWER_CHAT` is the id it prints; `testReading` wants `--going` and `claude-mock.py` as `claude`. `CompactFold` works on the same chat, without `--going`.
-`CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none;
+`CompactFold` wants the compact within the chat's last 60 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none;
 copy the real one), any version of Sonnet in it, and a chat on Claude (`AntigravityChat/testSwitch` moves its chat to Gemini).
 The message's box in a test is `app.textFields["composer.field"]`, never the first text field: on the iPad that's the list's search. "Paste" is on the iPad
 in the bar over the keyboard too, not only in the edit menu (`PasteImage`). Simulators share the clipboard through the Mac: run `PasteImage` on one at a time.

@@ -371,7 +371,7 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   chat's texts again on each change: frames of 0.2–1 s while an answer streams or a task writes its steps. Now 0 texts and 67 ms at the most.
   Without its task cards this chat never got the third width; one that's cut by a compact or Start fresh is short anyway, and since the automatic compact
   doesn't cut (Dec 24) this chat always has all 120. `RichText` also keeps the sizes it measured, by width. A new stack of rows: put them in `ColumnRow`.
-- The chat lays out its last 120 items, so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
+- The chat lays out its last 60 items (`ChatView.opening`; 120 until hgm-5r58pg), so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
   until you're back at the end (`ChatView.holdTop`), and then what's on screen is kept in place (`keep`). `ScrollStays`.
 
 ## Search in a chat

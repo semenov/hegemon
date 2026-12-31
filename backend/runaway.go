@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -22,6 +24,7 @@ const (
 	outputMost = 1 << 30
 	outputEnds = 1 << 20 // what stays of it at each end
 	outputLook = 2 * time.Second
+	outputFind = 10 * time.Second // a session's folder, when it has none yet
 )
 
 func watchOutputs() {
@@ -38,6 +41,54 @@ func claudeTmp() string {
 	return filepath.Join(realPath("/tmp"), "claude-"+strconv.Itoa(os.Getuid()))
 }
 
+// sessionOutputs are the files with the output of a session's commands. Claude Code has a folder there for each folder it ever worked in, 690 on
+// Dec 31, and to go through them all for each chat at work every two seconds took a tenth of a processor, nearly all the server did. So where a session's folder
+// is stays known, and one that has none yet (no command so far) is looked for again after a while.
+func sessionOutputs(session string) (files []string) {
+	outputs.Lock()
+	defer outputs.Unlock()
+	at, known := outputs.dirs[session]
+	if wait := outputFind; !known || time.Since(at.looked) > wait && (len(at.dirs) == 0 || time.Since(at.looked) > 6*wait) { // the chat's folder may have got another name
+		if outputs.dirs == nil {
+			outputs.dirs = map[string]outputDirs{}
+		}
+		for id, d := range outputs.dirs {
+			if time.Since(d.looked) > time.Hour {
+				delete(outputs.dirs, id)
+			}
+		}
+		at = outputDirs{looked: time.Now()}
+		tmp := claudeTmp()
+		names, _ := os.ReadDir(tmp)
+		for _, n := range names {
+			dir := filepath.Join(tmp, n.Name(), session, "tasks")
+			if _, err := os.Lstat(dir); err == nil {
+				at.dirs = append(at.dirs, dir)
+			}
+		}
+		outputs.dirs[session] = at
+	}
+	for _, dir := range at.dirs {
+		names, _ := os.ReadDir(dir)
+		for _, n := range names {
+			if strings.HasSuffix(n.Name(), ".output") {
+				files = append(files, filepath.Join(dir, n.Name()))
+			}
+		}
+	}
+	return files
+}
+
+type outputDirs struct {
+	dirs   []string
+	looked time.Time
+}
+
+var outputs struct {
+	sync.Mutex
+	dirs map[string]outputDirs // by the session
+}
+
 // stopRunaways ends the commands of the chat's Claude that have written more than most.
 func (c *Chat) stopRunaways(most int64) {
 	c.mu.Lock()
@@ -46,8 +97,7 @@ func (c *Chat) stopRunaways(most int64) {
 	if p == nil || p.cmd == nil || p.cmd.Process == nil || session == "" {
 		return
 	}
-	files, _ := filepath.Glob(filepath.Join(claudeTmp(), "*", session, "tasks", "*.output"))
-	for _, f := range files {
+	for _, f := range sessionOutputs(session) {
 		st, err := os.Lstat(f) // an agent's is a link to its conversation
 		if err != nil || !st.Mode().IsRegular() || st.Size() <= most || time.Since(st.ModTime()) > time.Minute {
 			continue

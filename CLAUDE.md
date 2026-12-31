@@ -57,7 +57,7 @@ What each holds in full: `docs/contents.md`.
 - `protocol.md`: the protocol, changed with the code (`TestProtocolDoc`); `protocol-review.md`: what's wrong with it
 - `versions.md`: versions of the apps, the server and the relay together
 - `devices.md`: tying devices, what the relay keeps, the direct way
-- `traffic.md`: how much goes through the relay
+- `traffic.md`: how much goes through the relay; `speed.md`: how fast, memory, processor, measuring it
 - `bad-network.md`: breaks, slow ways, what waits and goes by itself; `tools/bad-net.sh`
 - `storage.md`: how chats, tasks and keys are saved, deleted chats and back, backups, the log
 - `restart.md`: how the server goes over to a new version
