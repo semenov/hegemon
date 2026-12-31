@@ -22,7 +22,8 @@ adb=$ANDROID_HOME/platform-tools/adb
 # In an agent's session what is heavy waits for room (backend/load.go).
 in_line() { [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; }
 gradle() {
-  local wait=(); in_line && wait=(hegemon heavy --memory 3G --disk 3G --)
+  local need=2G; [[ "$*" = *(R|r)elease* || "$*" = *(M|m)easure* ]] && need=3.4G # measured: docs/testing.md, What heavy commands take
+  local wait=(); in_line && wait=(hegemon heavy --memory $need --disk 3G --)
   $wait $root/android/gradlew -p $root/android --console=plain "$@"
 }
 build() { # debug or release

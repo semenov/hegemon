@@ -6,7 +6,7 @@ cd "${me:h}/../ios" || exit 1
 ../tools/inset-check.py || exit 1 # what makes a chat's scroll lag, no time at all
 # What it compiles, all but the first time: only what has changed, so it's no heavy command then.
 if [[ ! -d build/tests/Build/Products && -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; then
-  exec hegemon heavy --memory 3G --disk 3G -- "$me" "$@"
+  exec hegemon heavy --memory 3.3G --disk 3G -- "$me" "$@"
 fi
 xcodegen generate --quiet --use-cache || exit 1 # the project isn't in git, and a new file has to get into it
 out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-app.XXXXXX") || exit 1

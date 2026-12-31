@@ -5,7 +5,7 @@ What `docs/android.md` measured with: `Crypto.kt` (our encryption against `vecto
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home GRADLE_USER_HOME=$HEGEMON_TMP/gradle
 cp -R tools/android-probe $HEGEMON_TMP/probe && cd $HEGEMON_TMP/probe && echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
-hegemon heavy --memory 3G -- gradle --no-daemon :app:assembleRelease
+hegemon heavy --memory 3.4G -- gradle --no-daemon :app:assembleRelease
 ./run.sh emulator-5580 40 --es what crypto      # or whole, blocks; asr --es file <name>.onnx --ei threads 4
 ```
 

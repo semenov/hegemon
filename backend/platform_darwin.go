@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 )
 
 // All that ties the server to macOS; what each is for: platform.go.
@@ -548,6 +549,16 @@ func memoryNow() (total, free int64, warned, pressed bool, err error) {
 		return 0, 0, false, false, err
 	}
 	return readMemory(sizes, pages)
+}
+
+// processMemory is what Activity Monitor calls a program's memory, packed or not; 0 for another user's or one that's gone.
+func processMemory(pid int) int64 {
+	var usage [12]uint64 // struct rusage_info_v0: ri_uuid, then ri_user_time...; ri_phys_footprint is the eighth after the uuid
+	const procInfo, pidRusage = 336, 9
+	if _, _, e := syscall.Syscall6(procInfo, pidRusage, uintptr(pid), 0, 0, uintptr(unsafe.Pointer(&usage)), unsafe.Sizeof(usage)); e != 0 {
+		return 0
+	}
+	return int64(usage[9])
 }
 
 var pageSizeRe = regexp.MustCompile(`page size of (\d+) bytes`)

@@ -203,9 +203,10 @@ func (t ticket) who() string { return fmt.Sprintf("%s (%s: %s)", t.ID, t.Dir, cl
 // ownTicket is this process's.
 type ownTicket struct {
 	ticket
-	file  *os.File
-	beat  time.Time
-	stays bool // grant.Stays
+	file   *os.File
+	beat   time.Time
+	stays  bool             // grant.Stays
+	waited map[string]int64 // seconds, by what was missing (heavyRun.For)
 }
 
 func enterLine(t ticket) (*ownTicket, error) {

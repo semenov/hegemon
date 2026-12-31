@@ -49,7 +49,7 @@ func cmdMake(args []string) error {
 	say := sayErr
 	wants := needOf(argv)
 	wants.Memory, wants.Disk = cmp.Or(said.Memory, wants.Memory), cmp.Or(said.Disk, wants.Disk)
-	leave, err := enterRoom(wants, true, argv, say)
+	leave, err := enterRoom(wants, true, argv, say, nil)
 	if err != nil {
 		return err
 	}

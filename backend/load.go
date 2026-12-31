@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -331,14 +332,26 @@ func (t *ownTicket) takeRoom() (*lacks, error) {
 func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 	said, saidAt, wrote := "", time.Time{}, time.Time{}
 	merging := make(chan bool, 1)
+	last, lastAt := "", time.Now()
+	count := func(what string) { // what it waited for since the look before
+		if d := int64(time.Since(lastAt).Seconds()); d > 0 && t.waited != nil {
+			if last != "" {
+				t.waited[last] += d
+			}
+			lastAt = lastAt.Add(time.Duration(d) * time.Second)
+		}
+		last = what
+	}
 	for ; ; time.Sleep(roomPoll) {
 		if !t.alive() {
 			continue
 		}
 		l, err := t.takeRoom()
 		if err != nil || l == nil {
+			count("")
 			return err
 		}
+		count(l.What)
 		if t.Lacks == nil || t.Lacks.What != l.What || *t.Lacks != *l && time.Since(wrote) > 15*time.Second { // the numbers never stand still
 			t.Lacks, wrote = l, time.Now()
 			t.write()
@@ -370,7 +383,8 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 
 // enterRoom is for a session's command: it waits, if it has to, and returns what to do when the command is over. Somebody's own terminal
 // never waits, nor what runs inside something heavy.
-func enterRoom(n need, stays bool, argv []string, say func(string, ...any)) (leave func(), err error) {
+// waited, if it isn't nil, gets the seconds it waited by what was missing.
+func enterRoom(n need, stays bool, argv []string, say func(string, ...any), waited map[string]int64) (leave func(), err error) {
 	leave = func() {}
 	if n == (need{}) || os.Getenv("HEGEMON_CHAT") == "" || os.Getenv(heavyEnv) != "" {
 		return leave, nil
@@ -386,7 +400,7 @@ func enterRoom(n need, stays bool, argv []string, say func(string, ...any)) (lea
 		say("can't wait in line here (%v), so it runs at once", err)
 		return leave, nil
 	}
-	me.stays = stays
+	me.stays, me.waited = stays, waited
 	if err := me.waitRoom(say); err != nil {
 		me.leave()
 		return leave, err
@@ -434,19 +448,43 @@ func cmdHeavy(args []string) error {
 	}
 	argv = wholeLine(argv)
 	x := needOf(argv) // a simulator's boot ends, and the simulator takes its memory after that
-	leave, err := enterRoom(n, x.Memory > 0 && !x.CPU, argv, sayErr)
+	came := time.Now()
+	here, _ := os.Getwd()
+	run := heavyRun{At: came.Format(time.RFC3339), Cmd: clip(oneLine(shellLine(argv)), 300), Dir: here, Asked: n.Memory >> 20, Code: -1, For: map[string]int64{}}
+	inside := os.Getenv(heavyEnv) != "" // the outer one writes it down
+	leave, err := enterRoom(n, x.Memory > 0 && !x.CPU, argv, sayErr, run.For)
+	run.Waited = int64(time.Since(came).Seconds())
 	if err != nil {
+		if !inside {
+			run.write()
+		}
 		return err
 	}
 	defer leave()
+	mark := cmp.Or(os.Getenv(heavyEnv), strconv.Itoa(os.Getpid())+"-"+strconv.FormatInt(came.UnixMilli(), 36))
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = append(os.Environ(), heavyEnv+"=1")
+	cmd.Env = append(os.Environ(), heavyEnv+"="+mark)
+	var before []process
+	if !inside {
+		before = processes()
+	}
+	began := time.Now()
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	passSignals(cmd)
+	var watch *memoryWatch
+	if !inside {
+		watch = watchMemory(cmd.Process.Pid, mark, before)
+	}
 	err = cmd.Wait()
+	if watch != nil {
+		run.Ran, run.Code = int64(time.Since(began).Seconds()), cmd.ProcessState.ExitCode()
+		watch.end()
+		run.Peak, run.Beside, run.Most = watch.peak>>20, watch.beside>>20, watch.most
+		run.write()
+	}
 	var ended *exec.ExitError
 	if errors.As(err, &ended) {
 		leave()
@@ -554,8 +592,12 @@ func tartMemory(name string) int64 {
 // ---- how things are ----
 
 func cmdLoad(args []string) error {
+	if len(args) == 1 && args[0] == "past" {
+		fmt.Println(heavyLogText())
+		return nil
+	}
 	if len(args) > 0 {
-		return errors.New("usage: hegemon load: free memory, disk and processors, and what heavy things run")
+		return errors.New("usage: hegemon load: free memory, disk and processors, and what heavy things run; hegemon load past: what those that are over really took")
 	}
 	list := readLine()
 	fmt.Println(loadText(machineIs(), grantsNow(time.Now(), list), list))

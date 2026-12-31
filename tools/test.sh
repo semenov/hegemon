@@ -32,7 +32,7 @@ if [[ -z $HEGEMON_HEAVY || -z $HEGEMON_WORDS ]]; then
   fi
 fi
 if [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; then
-  HEGEMON_WORDS=1 exec hegemon heavy --memory 3G --disk 2G -- "$me" "$@"
+  HEGEMON_WORDS=1 exec hegemon heavy --memory ${${race:+3G}:-1.5G} --disk 2G -- "$me" "$@"
 fi
 key=$(state) # what's tried is what's here now
 out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-parts.XXXXXX") || exit 1

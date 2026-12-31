@@ -202,6 +202,7 @@ it until the next install).
 
 The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
 `../tools/go.sh test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
+In an agent's session `../tools/go.sh test .` or `./...` in `backend/`, without `-run`, `-c` or the like, hands over to `tools/test.sh`; with `-race` it runs nothing and names `tools/test-there.sh` (hgm-t573fr: 50 such runs in five days, 171 s each).
 If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means macOS never let the new program begin (its `syspolicyd` had restarted in that very second, Dec 26), nothing of ours. Kill it and run again.
 
 What the backend's tests start and don't wait for (long commands' runners, stand-ins for agents) is ended once, after the last of them: `endLeft` in `main_test.go`; a runner also ends by itself when the tests broke off (`endWithTests`). So a test needn't wait for its end. Not with `TOWER_STATE`. To look: `pgrep -fl "test runner"`.
@@ -293,7 +294,7 @@ hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run
 `ThingLineLook` (the line for a shared thing, `docs/projects-list.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testRoom` there (what waits for memory, and a new task an overloaded computer holds): `stage-long.py $S room`, the server also with `TOWER_MACHINE=$S/machine.json`, then `stage-line.py $S room`; `TOWER_ROOM=1`.
 
-**In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 4G -- xcodebuild -jobs 6 …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
+**In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 3G -- xcodebuild -jobs 6 …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
@@ -372,6 +373,23 @@ hgm-mezupq, Dec 31: six tasks at once kept the 14 cores full, and builds stood i
   Of 65 runs of a day in the sessions' records 42 had failures (how many by the load isn't known; of two measured here, one had only that). Now up to five that fail are tried three times more by themselves, and only all three passes count; it names them, and such a run isn't remembered. Never after a data race, a crash or a hang.
 - **The Mac app** is built once an hour at most (`tools/deliver.py`), the last one goes there by itself; the server likewise, once in half an hour (`docs/restart.md`). A change of the app's tests alone builds nothing for the devices any more; one of `backend/russian.json` does, the app has it inside.
 - The gate itself (`backend/load.go`) goes by how busy the processors really are, not by the load average alone (`trueLoad`): 100% busy it was.
+
+## What heavy commands take
+
+hgm-t573fr, Dec 31. What a command asks of `hegemon heavy` keeps others waiting, so it's set by measure, with some 10 to 20% over the most seen, everything built from nothing:
+
+| What | Most memory at once | It asks for |
+|---|---|---|
+| The app, `-jobs 6`: simulator / iPhone / Mac | 2.5 / 2.4 / 2.6 GB | 3 GB (the simulator's was 4) |
+| `tools/test-app.sh`, the first time in a copy | 3.0 GB | 3.3 GB (was 3) |
+| `tools/test.sh` | 1.3 GB, compiling; the tests themselves 0.8 | 1.5 GB (was 3); with `-race`, not measured, 3 |
+| Android, debug build and tests | 1.6 GB | 2 GB (was 3) |
+| Android, `release` and `measure` | 3.0 GB | 3.4 GB (was 3) |
+
+- 2 GB or less never waits for memory while macOS itself doesn't complain of it (`memoryGives`), so these limits matter more than their size says.
+- **`hegemon load past`** sums up all that has run since: asked, most, usual, how long it ran and waited. When a peak there goes over what's asked, raise it in the script and here; when it stays far under for days, lower it.
+- Each run is a line of `~/.hegemon/locks/.line/heavy.jsonl` (`backend/heavy_log.go`; 1 MB, then `heavy.old.jsonl`): `waited_for_s` by what was missing, `peak_mb`, `xcode_mb` of it for Xcode's services that aren't children of the command, `most`, the largest programs. Looked at once a second, by the count of Activity Monitor (packed memory too); on Linux by `Pss`.
+  What left the command's tree is found by `HEGEMON_HEAVY` in its environment, a mark of its own for each run. Xcode's services are shared: with two builds at once both count what they grew by. A command stopped with SIGKILL together with `hegemon heavy` leaves no line, a simulator's or a machine's own memory isn't in it.
 
 ## What tests leave behind
 

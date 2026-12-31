@@ -944,6 +944,17 @@ func memoryNow() (total, free int64, warned, pressed bool, err error) {
 	return total, free, false, pressed, err
 }
 
+// processMemory: Pss, so that what several share counts once; with what's in the swap.
+func processMemory(pid int) (sum int64) {
+	for l := range strings.Lines(textOf(fmt.Sprintf("/proc/%d/smaps_rollup", pid))) {
+		if w := strings.Fields(l); len(w) >= 2 && (w[0] == "Pss:" || w[0] == "SwapPss:") {
+			n, _ := strconv.ParseInt(w[1], 10, 64)
+			sum += n << 10
+		}
+	}
+	return sum
+}
+
 // memoryAt: the computer's memory, or less if this process may only have so much: in a container, or by its service's limit.
 func memoryAt(root string) (total, free int64, pressed bool, err error) {
 	in := func(path string) string { return textOf(filepath.Join(root, path)) }

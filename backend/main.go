@@ -172,7 +172,7 @@ func main() {
                      echo "The backup failed" | hegemon send shop --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon heavy      [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once the computer has room for it
-  hegemon load       free memory, disk and processors, and what heavy things run
+  hegemon load       free memory, disk and processors, and what heavy things run; hegemon load past: what those that are over took
   hegemon make       -- <command>: in a task, runs it and notes what it makes outside the project, for the app to clean up
   hegemon site       --port <port> -- <command>: in a chat or a task, how the project's site is started, so that it opens on the phone
   hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
