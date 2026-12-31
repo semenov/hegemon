@@ -1,25 +1,48 @@
 import AVFoundation
 import MediaPlayer
+import NaturalLanguage
 import SwiftUI
 
 /// What of an answer is said, and in which voice (docs/dictation.md, Answers read aloud).
 enum AloudText {
     struct Piece: Equatable {
         var text: String
-        var english: Bool
+        var tongue: Tongue
         /// Seconds of silence after it.
         var pause: Double = 0
     }
 
-    static func pieces(_ markdown: String) -> [Piece] {
-        let blocks = MD.parse(markdown)
-        // Without a Russian letter anywhere it's all for the English voice.
-        let russian = lines(blocks).contains { hasRussian($0.text) }
-        return lines(blocks).flatMap { line -> [Piece] in
-            var out = russian ? split(line.text) : [Piece(text: line.text, english: true)]
+    static func pieces(_ markdown: String, interface: Tongue = Language.shared.tongue) -> [Piece] {
+        let all = lines(MD.parse(markdown))
+        let tongue = tongue(of: all.map(\.text).joined(separator: "\n"), interface: interface)
+        return all.flatMap { line -> [Piece] in
+            var out = switch tongue {
+            case .russian: split(line.text)
+            case .english: [Piece(text: line.text, tongue: .english)]
+            default: splitRussian(line.text, tongue)
+            }
             if !out.isEmpty { out[out.count - 1].pause = line.pause }
             return out
         }
+    }
+
+    /// The language of a whole answer. Japanese and Korean go by their letters: the recognizer calls "main에 push 했습니다" English. Between the others it
+    /// decides; when it's in doubt, it's the interface's language, and with the Russian one English, since there's hardly a Russian letter then.
+    static func tongue(of s: String, interface: Tongue) -> Tongue {
+        func count(_ ranges: ClosedRange<UInt32>...) -> Int { s.unicodeScalars.count { c in ranges.contains { $0.contains(c.value) } } }
+        let latin = s.matches(of: /[A-Za-zÀ-ɏ]+/).count, russian = s.matches(of: /[Ѐ-ӿ]+/).count
+        let kana = count(0x3041...0x30FA), hangul = count(0xAC00...0xD7A3), han = count(0x4E00...0x9FFF)
+        // One such letter is about as much as a word.
+        if kana + hangul + han > latin + russian { return hangul > kana + han ? .korean : .japanese }
+        // A Russian answer has English words in it, one in another language at most quotes a Russian word.
+        if russian > 0, latin <= russian * 2 { return .russian }
+        let known: [NLLanguage: Tongue] = [.english: .english, .german: .german, .french: .french, .spanish: .spanish, .portuguese: .portuguese]
+        let r = NLLanguageRecognizer()
+        r.languageConstraints = Array(known.keys)
+        r.processString(s.replacing(/[Ѐ-ӿ]+/, with: " "))
+        let best = r.languageHypotheses(withMaximum: 1).first.flatMap { $0.value >= 0.8 ? known[$0.key] : nil }
+        if russian > 0 { return best == nil || best == .english ? .russian : best! }
+        return best ?? (interface == .russian ? .english : interface)
     }
 
     private struct Line { var text: String, pause: Double }
@@ -81,17 +104,34 @@ enum AloudText {
         // \x22 is a straight quote: tools/words.py would take it for the beginning of a string.
         let run = /[A-Za-z](?:[A-Za-z0-9.+\/'’&\-]*[A-Za-z0-9+])?(?:,? (?:[A-Za-z](?:[A-Za-z0-9.+\/'’&\-]*[A-Za-z0-9+])?|\d+(?![\d.,]*\s*[А-Яа-яЁё])))*[.,:;!?»”\x22)]*/
         var out: [Piece] = [], at = s.startIndex
-        func add(_ part: Substring, _ english: Bool) {
+        func add(_ part: Substring, _ tongue: Tongue) {
             let t = String(part).trimmingCharacters(in: .whitespaces)
             guard t.contains(where: { $0.isLetter || $0.isNumber }) else { return }
-            out.append(Piece(text: t, english: english))
+            out.append(Piece(text: t, tongue: tongue))
         }
         for m in s.matches(of: run) where m.output.split(separator: " ").filter({ $0.contains(where: \.isLetter) }).count >= 3 {
-            add(s[at..<m.range.lowerBound], false)
-            add(m.output, true)
+            add(s[at..<m.range.lowerBound], .russian)
+            add(m.output, .english)
             at = m.range.upperBound
         }
-        add(s[at...], false)
+        add(s[at...], .russian)
+        return out
+    }
+
+    /// The other voices say English words themselves; only what's in Russian letters, which they can't read, is for the Russian one.
+    static func splitRussian(_ s: String, _ tongue: Tongue) -> [Piece] {
+        var out: [Piece] = [], at = s.startIndex
+        func add(_ part: Substring, _ tongue: Tongue) {
+            let t = String(part).trimmingCharacters(in: .whitespaces)
+            guard t.contains(where: { $0.isLetter || $0.isNumber }) else { return }
+            out.append(Piece(text: t, tongue: tongue))
+        }
+        for m in s.matches(of: /[Ѐ-ӿ]+(?:[ ,\-]+[Ѐ-ӿ]+)*[.,:;!?»”\x22)]*/) {
+            add(s[at..<m.range.lowerBound], tongue)
+            add(m.output, .russian)
+            at = m.range.upperBound
+        }
+        add(s[at...], tongue)
         return out
     }
 
@@ -100,6 +140,21 @@ enum AloudText {
         let ns = s as NSString, end = min(max(0, offset), ns.length)
         let ends = ns.substring(to: end).matches(of: /[.!?…][\x22»”)]*\s+/)
         return ends.last.map { NSRange(s.startIndex..<$0.range.upperBound, in: s).length } ?? 0
+    }
+}
+
+private extension Tongue {
+    var voice: String {
+        switch self {
+        case .english: "en-US"
+        case .russian: "ru-RU"
+        case .german: "de-DE"
+        case .french: "fr-FR"
+        case .spanish: "es-ES"
+        case .portuguese: "pt-BR"
+        case .japanese: "ja-JP"
+        case .korean: "ko-KR"
+        }
     }
 }
 
@@ -131,7 +186,7 @@ final class Aloud: NSObject, AVSpeechSynthesizerDelegate {
         guard !Microphone.listens else { return } // it would hear itself
         var p = AloudText.pieces(text())
         if p.isEmpty {
-            p = [.init(text: tr("There's only code or a table here.", "Здесь только код или таблица."), english: !Language.shared.russian)]
+            p = [.init(text: tr("There's only code or a table here.", "Здесь только код или таблица."), tongue: Language.shared.tongue)]
         }
         pieces = p
         self.title = title
@@ -197,11 +252,11 @@ final class Aloud: NSObject, AVSpeechSynthesizerDelegate {
         synth.delegate = self
         self.synth = synth
         (place, cut, paused, resumes) = ((piece, from), false, false, false)
-        let voices = (ru: Self.voice("ru-RU"), en: Self.voice("en-US"))
+        let voices = Dictionary(uniqueKeysWithValues: Set(pieces.map(\.tongue)).map { ($0, Self.voice($0.voice)) })
         for i in piece..<pieces.count {
             let start = i == piece ? from : 0
             let u = AVSpeechUtterance(string: (pieces[i].text as NSString).substring(from: start))
-            u.voice = pieces[i].english ? voices.en : voices.ru
+            u.voice = voices[pieces[i].tongue] ?? nil
             u.postUtteranceDelay = pieces[i].pause
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoAloudMute") { u.volume = 0 } // for the simulator: it plays on the Mac

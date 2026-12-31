@@ -284,9 +284,12 @@ the user is. All of it is `Voice/Aloud.swift`; the system's own voices (`AVSpeec
 
 - **What's read**: the words after the answer's last step (`ChatModel.lastWords`), not what was said between the steps; copying takes all. No code blocks, tables, pictures, ready answers. In a line: a path is its last part, an address its site,
   numbers of commits and tasks and emoji are left out (`AloudText.clean`).
-- **Two languages**: the Russian voice reads one or two English words in a Russian sentence itself, three in a row and more go to the English voice, an answer without a Russian letter wholly. Measured with Milena and Samantha on the Mac, written
+- **Russian and English**: the Russian voice reads one or two English words in a Russian sentence itself, three in a row and more go to the English voice, an answer without a Russian letter wholly. Measured with Milena and Samantha on the Mac, written
   down by Whisper: "background session", "pull request", "deploy", "settings" were understood from Milena; a change of voice at each word made each a sentence of its own ("Файл. Chat Rose Swift. Кнопка. Copy.") and took 35 to 45% longer.
   Rarer words Milena gets wrong ("worktree", "discuss"). SSML's `<lang>` isn't a way: the speech ended at the first one.
+- **The other six languages** of the interface (hgm-ss3yz7): one language for the whole answer, told on the device (`AloudText.tongue`): Japanese and Korean by their letters, the rest by `NLLanguageRecognizer`, held to our languages.
+  Below 0.8 it's the interface's language (with the Russian one English, as before). Measured: whole sentences 0.99 and more, "Pronto." 0.79. English words inside stay with that voice, Russian letters go to the Russian one.
+  Other languages (Italian, Chinese) aren't told apart: they get one of these voices.
 - **The voice** is the best the device has: the system's plain one until the person downloads an enhanced one (Settings, Accessibility). No setting for it. Siri's voices aren't given to apps.
 - **Locked screen**: `UIBackgroundModes: audio`, the session `.playback`, play and pause there and on headphones. The connection to the computer is closed in the background as ever, so notifications come.
 - **Interrupted** by a call: paused, on by itself if the system says so, from the start of the sentence (after a cut the synthesizer isn't trusted to go on). Headphones taken out: paused. Dictation stops the reading, and nothing is read while the microphone is open.

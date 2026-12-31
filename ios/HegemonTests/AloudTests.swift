@@ -3,7 +3,8 @@ import XCTest
 
 /// What of an answer is read aloud, and by which voice (`AloudText`).
 final class AloudTests: XCTestCase {
-    private func said(_ s: String) -> [String] { AloudText.pieces(s).map { ($0.english ? "en: " : "ru: ") + $0.text } }
+    private func said(_ s: String) -> [String] { said(s, .russian) }
+    private func said(_ s: String, _ interface: Tongue) -> [String] { AloudText.pieces(s, interface: interface).map { $0.tongue.rawValue + ": " + $0.text } }
 
     func testNoCodeNoTables() {
         XCTAssertEqual(said("## Готово\n\nПоправил:\n\n```swift\nlet a = 1\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![снимок](a.png)\n\n- **первое**\n- второе\n\n1. шаг\n\n> цитата\n\n```replies\nДа\n```"),
@@ -18,6 +19,24 @@ final class AloudTests: XCTestCase {
         XCTAssertEqual(said("Пишет \"no such file here\" и всё."), ["ru: Пишет \"", "en: no such file here\"", "ru: и всё."])
         XCTAssertEqual(said("All done. Two files."), ["en: All done. Two files."])
         XCTAssertEqual(said("Ушло в main, API и CLI, 3 файла."), ["ru: Ушло в main, API и CLI, 3 файла."])
+    }
+
+    func testOtherLanguages() {
+        for interface in [Tongue.russian, .english, .korean] {
+            for (tongue, s) in [("de", "Der Pull Request ist gemerged und deployed."), ("fr", "C'est fait, deux fichiers."), ("es", "Listo, he cambiado dos archivos."),
+                                ("pt-BR", "O deploy do servidor terminou, os testes passaram."), ("ja", "完了しました。Chat Rows.swift を修正"), ("ko", "main에 push 했습니다"),
+                                ("en", "The label 완료 is now shown under the button."), ("en", "Installed on the iPhone, the Mac and the server.")] {
+                XCTAssertEqual(said(s, interface), [tongue + ": " + s])
+            }
+        }
+        XCTAssertEqual(said("Die Schaltfläche heißt jetzt Готово, vorher stand dort nichts.", .german),
+                       ["de: Die Schaltfläche heißt jetzt", "ru: Готово,", "de: vorher stand dort nichts."])
+        // One language for the whole answer.
+        XCTAssertEqual(said("## Status\n\nAlles ist fertig, zwei Dateien geändert.", .english), ["de: Status", "de: Alles ist fertig, zwei Dateien geändert."])
+        // Nothing to tell it by.
+        XCTAssertEqual(said("34/34", .german), ["de: 34/34"])
+        XCTAssertEqual(said("34/34", .english), ["en: 34/34"])
+        XCTAssertEqual(said("34/34", .russian), ["en: 34/34"])
     }
 
     func testForTheEar() {
