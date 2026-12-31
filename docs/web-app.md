@@ -131,6 +131,7 @@ Seen so, Dec 31, in Chromium and Playwright's WebKit: digits right and wrong, a 
   the computer gone and back, taken off from either side. Not in Firefox, nor on a real iPhone.
 
 **A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user's yes was for this address and this page.
+Search, quotes, the queue and keys (hgm-zrqf7f) aren't there yet: that task was to publish nothing.
 
 1. `tools/web-host.sh`, then `hegemon use hegemon-web -- homebase deploy dist/web-host` (the app `lunokod-web` on base, where lunokod.app is).
 2. `tools/web-remote.py check https://web.lunokod.app`, from the same commit.

@@ -14,7 +14,9 @@ Safari forgets a page that isn't opened for a week. Add it to the Home Screen fi
 
 ## What you can do there
 
-Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. Some things stay in the app:
+Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, and change or drop a message that is still in the queue. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts.
+
+Some things stay in the app:
 
 - adding, renaming and removing other devices;
 - secrets, and files that may hold keys or passwords;
