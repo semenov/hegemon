@@ -1,12 +1,17 @@
-import { Fragment, memo, type ReactNode, useMemo } from "react"
+import { createContext, Fragment, memo, type ReactNode, useContext, useMemo } from "react"
 import { tr } from "../model/language.ts"
+import { lang } from "../model/syntax.ts"
 import { type Block, inline, type Link, marks, parse, type Run, safeHref } from "../model/markdown.ts"
+import { Colored } from "./code.tsx"
 import { Icon } from "./icons.tsx"
 import { copied } from "./parts.tsx"
 import { useApp } from "./use.ts"
 
+/** Where a text is that's a file of a project's itself: what the links and pictures in it lead to. */
+export const Around = createContext<{ href(src: string): string | undefined; picture(src: string, alt: string): ReactNode } | null>(null)
+
 function To({ link, children }: { link: Link; children: ReactNode }) {
-  const app = useApp()
+  const app = useApp(), around = useContext(Around)
   switch (link.to) {
     case "web": case "site": {
       const href = safeHref(link.url)
@@ -14,7 +19,7 @@ function To({ link, children }: { link: Link; children: ReactNode }) {
     }
     case "task": return <button className="number inline" onClick={e => { e.stopPropagation(); app.openTask(link.key) }}>◆ {children}</button>
     case "project": return <button className="link" onClick={e => { e.stopPropagation(); app.openProject(link.name) }}>{children}</button>
-    case "file": return <span className="file" title={link.src}>{children}</span>
+    case "file": { const href = around?.href(link.src); return href ? <a href={href}>{children}</a> : <span className="file" title={link.src}>{children}</span> }
   }
 }
 
@@ -37,11 +42,12 @@ function Code({ of }: { of: Block & { is: "code" } }) {
   const [done, copy] = copied()
   return <div className="code">
     <div className="code-head"><span>{of.lang}</span><button className="quiet" onClick={() => copy(of.code)}><Icon of={done ? "check" : "copy"} size={13} />{done ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать")}</button></div>
-    <pre>{of.code}</pre>
+    <pre><Colored text={of.code} lang={lang(of.lang ?? "")} /></pre>
   </div>
 }
 
 const One = memo(function One({ b }: { b: Block }) {
+  const around = useContext(Around)
   switch (b.is) {
     case "p": return <p><Words of={b.words} /></p>
     case "h": return <div className={"h h" + Math.min(b.level, 4)} role="heading" aria-level={Math.min(b.level + 1, 6)}><Words of={b.words} /></div>
@@ -54,7 +60,7 @@ const One = memo(function One({ b }: { b: Block }) {
       <tbody>{b.rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><Words of={c} /></td>)}</tr>)}</tbody>
     </table></div>
     // Nothing is fetched for a text: a picture from the web would tell its owner that it was read
-    case "picture": return <span className="file" title={b.src}><Icon of="clip" size={13} /> {b.alt || b.src.slice(b.src.lastIndexOf("/") + 1)}</span>
+    case "picture": return around ? around.picture(b.src, b.alt) : <span className="file" title={b.src}><Icon of="clip" size={13} /> {b.alt || b.src.slice(b.src.lastIndexOf("/") + 1)}</span>
   }
 })
 

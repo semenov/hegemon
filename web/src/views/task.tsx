@@ -9,6 +9,7 @@ import {
 } from "../model/tasks.ts"
 import { clock, dated, dayLabel, running } from "../model/times.ts"
 import { Replies } from "./asks.tsx"
+import { ChangesCard } from "./changes.tsx"
 import { Composer } from "./composer.tsx"
 import { Icon } from "./icons.tsx"
 import { AuthorName, Beacon, Press, Sure, TaskNumber } from "./parts.tsx"
@@ -64,6 +65,7 @@ export function TaskPage({ id }: { id: string }) {
         {s === "cancelled" && <Press off={busy} onClick={() => act("restoretodo")}>{tr("Return to work", "Вернуть в работу")}</Press>}
         {canCancel(t) && s !== "cancelled" && s !== "done" && <Press off={busy} onClick={() => ask(true)}>{tr("Cancel the task", "Отменить задачу")}</Press>}
       </div>
+      <ChangesCard t={t} chat={chat.id} />
       <Commits t={t} />
       <hr />
       <h2>{tr("Comments", "Комментарии")}</h2>

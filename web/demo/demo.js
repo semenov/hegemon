@@ -8,7 +8,7 @@
     task("t1", "hgm-k3w9pa", "c1", "meds", "needs_you", L("Reminders on the watch", "Напоминания на часах"), { sent: true, question: ask, replies: yes, skipped: ask, text: L("Show the reminders about medicine on the watch, with the button Taken.", "Показывать напоминания о лекарствах на часах, с кнопкой «Принято».") }),
     task("t2", "hgm-7hd2mx", "c1", "meds", "running", L("Export to a table", "Выгрузка в таблицу"), { running: true, started: now - 12 * min, steps: [{ at: now - 8 * min, text: L("The file is written, checking the dates", "Файл пишется, проверяю даты") }] }),
     task("t3", "hgm-q8v5ne", "c2", "garden", "new", L("A calendar of watering", "Календарь полива"), { auto: false }),
-    task("t4", "hgm-b4t6zc", "c1", "meds", "done", L("Dark icon", "Тёмная иконка"), { sent: true, done: now - 40 * min, result: L("The icon has a dark version, the app is installed.", "У иконки есть тёмный вариант, приложение установлено.") }),
+    task("t4", "hgm-b4t6zc", "c1", "meds", "done", L("Dark icon", "Тёмная иконка"), { sent: true, done: now - 40 * min, work: { parts: [{ commits: [{ hash: "4c1f0ab", subject: "A dark icon" }] }] }, result: L("The icon has a dark version, the app is installed.", "У иконки есть тёмный вариант, приложение установлено.") }),
   ]
   const q = L("Shall the quiet hours begin at 22:00, though the last dose is at 22:30?", "Начинать тихие часы в 22:00, хотя последний приём в 22:30?"), rs = [L("Yes, from 22:00", "Да, с 22:00"), L("No, from 23:00", "Нет, с 23:00")]
   const said = (id, text, ago) => ({ id, kind: "user", role: "user", state: "sent", text, ts: iso(now - ago * min) }), text = (id, t, ago, more = {}) => ({ id, kind: "text", state: "done", text: t, ts: iso(now - ago * min), ...more })
@@ -23,6 +23,28 @@
   }
   let rev = 1, seq = 1, n = 0
   const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: "claude", model: "haiku", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
+  // The project's files, the same in each, and what the task with commits changed
+  const files = {
+    "README.md": L("# Medicine\n\nReminds you to take it. The code is in [Reminders.swift](Sources/Reminders.swift).\n\n- a repeat after **10 minutes**\n- quiet hours\n", "# Лекарства\n\nНапоминает их принять. Код в [Reminders.swift](Sources/Reminders.swift).\n\n- повтор через **10 минут**\n- тихие часы\n"),
+    "Sources/Reminders.swift": 'import Foundation\n\n/// When to remind, and how often.\nstruct Reminder {\n    let medicine: String\n    var time: DateComponents\n    var again: TimeInterval? = 10 * 60\n\n    func isQuiet(_ hour: Int) -> Bool {\n        // From 23 to 8\n        hour >= 23 || hour < 8\n    }\n}\n',
+    "Sources/Icon.swift": 'enum Icon: String {\n    case light = "Icon"\n    case dark = "IconDark"\n}\n',
+    "tools/build.sh": '#!/bin/sh\nset -e\nxcodebuild -scheme Meds build\n',
+  }
+  const states = [{ path: "Sources/Reminders.swift", state: "changed" }, { path: "Sources/Icon.swift", state: "added" }]
+  const folder = at => { const pre = at ? at + "/" : "", got = new Map(); for (const [p, t] of Object.entries(files)) if (p.startsWith(pre)) { const [name, more] = p.slice(pre.length).split("/"); got.set(name, more ? { name, dir: true } : { name, size: t.length }) } return { path: at, entries: [...got.values()].sort((a, b) => !!b.dir - !!a.dir || (a.name < b.name ? -1 : 1)) } }
+  const diffs = {
+    "Sources/Reminders.swift": '@@ -3,8 +3,9 @@ import Foundation\n /// When to remind, and how often.\n struct Reminder {\n     let medicine: String\n-    var time: Date\n+    var time: DateComponents\n+    var again: TimeInterval? = 10 * 60\n \n     func isQuiet(_ hour: Int) -> Bool {\n-        hour >= 22\n+        // From 23 to 8\n+        hour >= 23 || hour < 8\n     }\n }\n',
+    "Sources/Icon.swift": '@@ -0,0 +1,4 @@\n' + files["Sources/Icon.swift"].replace(/^(?=.)/gm, "+"),
+  }
+  const looked = path => {
+    const u = new URL(path, "http://x"), q = u.searchParams, what = u.pathname.split("/").pop(), at = q.get("path") ?? "", t = files[at]
+    if (what === "files") return { rev: "1", folders: ["", ...q.getAll("path")].filter((p, i, all) => all.indexOf(p) === i).map(folder) }
+    if (what === "changes") return { rev: "1", repos: [{ path: "", branch: "main", files: states }] }
+    if (what === "find") return { files: Object.keys(files).filter(p => p.toLowerCase().includes((q.get("q") ?? "").toLowerCase())).map(path => ({ path })) }
+    if (what === "file" && t !== undefined) return q.has("since") ? { same: true, rev: "1" } : { kind: "text", rev: "1", size: t.length, text: t, marks: at.endsWith("Reminders.swift") ? [{ from: 6, lines: 2, state: "changed" }] : [] }
+    if (what === "taskchanges") return { parts: [{ files: [{ ...states[1], add: 4, del: 0 }, { ...states[0], add: 4, del: 2 }] }] }
+    if (what === "taskfile" && diffs[at]) return { kind: "text", text: diffs[at], size: files[at].length, was: 300 }
+  }
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const inbox = () => tasks.filter(t => t.stage === "needs_you").map(t => ({ id: "q-" + t.id, kind: "task", need: "decide", question: t.question, replies: t.replies, at: now - 16 * min, chat: t.chat, project: t.project, task: t.id, key: t.key, title: t.title, by: { kind: "agent", engine: "claude" } }))
   const said2 = { t1: [{ id: "k1", at: now - 95 * min, by: { kind: "user" }, kind: "event", event: { at: now - 95 * min, kind: "added" } }, { id: "k2", at: now - 60 * min, by: { kind: "agent", engine: "claude" }, kind: "step", text: L("The watch shows the reminder", "Часы показывают напоминание") }] }
@@ -54,6 +76,7 @@
       if (m.method === "UNSUB") { has.chats.delete(id); return ok() }
       if (m.path === "/api/projects") return ok(Object.values(chats).map(c => ({ name: c.project, chats: 1, git: true })))
       if (m.path.startsWith("/api/tasks")) { const k = new URL(m.path, "http://x").searchParams.get("key"); return ok({ tasks: tasks.filter(t => !k || t.key === k || t.id === k) }) }
+      if (/^\/api\/projects\/[^/]+\/(files|changes|find|file)\?/.test(m.path) || /^task(changes|file)$/.test(what)) { const a = looked(m.path); return a ? ok(a) : this.say({ id: m.id, status: 404, body: { error: "No such file" } }) }
       if (what === "comments") return ok({ comments: said2[new URL(m.path, "http://x").searchParams.get("todo")] ?? [] })
       if (what === "earlier") return ok({ items: [], earlier: 0 })
       ok()

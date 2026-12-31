@@ -33,7 +33,7 @@ hr { border: 0; border-top: 1px solid var(--line) }
 .link { color: var(--link); font-weight: 500 } .link.violet { color: var(--violet) }
 
 /* Panes */
-.panes { display: flex; height: 100% }
+.panes { display: flex; height: 100% } .panes > .panes { flex: 1; min-width: 0 }
 .pane { display: flex; flex-direction: column; min-width: 0; height: 100%; flex: 1 }
 .panes > .home { flex: 0 0 clamp(290px, 27vw, 350px); border-inline-end: 1px solid var(--line) }
 .panes > .chat { position: relative }

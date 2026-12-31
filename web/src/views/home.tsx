@@ -8,6 +8,7 @@ import { plain } from "../model/markdown.ts"
 import { section, standing, type Todo, worksOf } from "../model/tasks.ts"
 import { ago, type Ms, moment } from "../model/times.ts"
 import { Composer } from "./composer.tsx"
+import { FilesPill } from "./files.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { Beacon, connectionWords, Empty, IconPress } from "./parts.tsx"
 import { stageColor, tasksWords } from "./tasks.tsx"
@@ -82,7 +83,7 @@ const ChatLine = memo(function ChatLine({ c, name, on, tasks, asked, now, sign }
 /** A project nothing has been said in yet. */
 export function NewChat({ project, back }: { project: string; back: boolean }) {
   const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project)
-  return <main className="pane chat"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}<div className="head-name"><h1 className="cut">{project}</h1></div></header>
+  return <main className="pane chat"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}<div className="head-name"><h1 className="cut">{project}</h1></div><FilesPill project={project} /></header>
     <div className="wait"><Empty title={project} words={projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.")} /></div>
     <Composer key={project} keep={"new " + project} focus hint={tr("Message", "Сообщение")} send={async text => {
       try { await app.begin(project, text, numberOf(project, text)); return true } catch (e) { app.tell(why(e)); return false }

@@ -12,12 +12,18 @@ import type { Dial } from "./net/wire.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
 export type Route = { at: "home" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+  /** `n`: which of the files the task changed. */
+  | { at: "changes"; chat: string; task: string; n?: number }
+  /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
+  | { at: "files"; project: string; path?: string; was?: boolean; only?: boolean }
 
 export function routeOf(hash: string): Route {
   let p: string[]
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
   if (p[0] === "tasks") return { at: "tasks" }
   if (p[0] === "new" && p[1]) return { at: "new", project: p[1] }
+  if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
+  if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
   if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
   return { at: "home" }
 }
@@ -30,6 +36,8 @@ export function hrefOf(r: Route): string {
     case "chat": return `#/chat/${e(r.chat)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
     case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
+    case "changes": return `#/chat/${e(r.chat)}/task/${e(r.task)}/changes${r.n === undefined ? "" : "/" + r.n}`
+    case "files": return `#/files/${e(r.project)}${r.path ? (r.was ? "/was/" : "/at/") + e(r.path) : r.only ? "/changed" : ""}`
   }
 }
 export const go = (r: Route) => { location.hash = hrefOf(r) }

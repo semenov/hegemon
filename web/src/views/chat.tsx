@@ -5,6 +5,7 @@ import { chatName, works } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
 import { Composer } from "./composer.tsx"
 import { Feed } from "./feed.tsx"
+import { FilesPill } from "./files.tsx"
 import { Icon } from "./icons.tsx"
 import { connectionWords, IconPress } from "./parts.tsx"
 import { useApp, useWatched } from "./use.ts"
@@ -33,6 +34,7 @@ export function ChatPane({ open, back, tasks }: { open: OpenChat; back: boolean;
   return <main className="pane chat">
     <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}
       <div className="head-name"><h1 className="cut">{name}</h1>{app.link.state !== "online" ? <span className="small muted">{connectionWords(app.link.state)}</span> : title && title !== name && <span className="small muted cut">{title}</span>}</div>
+      {!topic && chat.meta.project && <FilesPill project={chat.meta.project} />}
       {tasks && !topic && <a className="pill" href={hrefOf({ at: "todos", chat: chat.id })}><Icon of="list" size={15} color={row?.need_you ? "var(--attention)" : "var(--violet)"} />{tr("Tasks", "Задачи")}{n > 0 && <b>{n}</b>}</a>}
     </header>
     <Feed open={open} key={chat.id} />

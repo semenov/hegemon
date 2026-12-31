@@ -500,7 +500,8 @@ func (s *webSession) serve(msg []byte) {
 	reply(answerLogged(req))
 }
 
-// webCalls is all that the page asks for; ":id" is one part of the path. Nothing that hands out files by their path, ties a device or removes one.
+// webCalls is all that the page asks for; ":id" is one part of the path. Nothing that ties a device or removes one. Of files only what's inside a
+// project's own folder or what a task changed there, to look at, and never one that may hold keys (webMay).
 var webCalls = map[string]bool{
 	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
 	"GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id comments": true,
@@ -508,6 +509,8 @@ var webCalls = map[string]bool{
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,
 	"POST chats :id answertodo": true, "POST chats :id saytodo": true, "POST chats :id starttodo": true, "POST chats :id canceltodo": true,
 	"POST chats :id restoretodo": true, "POST chats :id auto": true,
+	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
+	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 }
 
 func webMay(method, path string) bool {
@@ -526,11 +529,15 @@ func webMay(method, path string) bool {
 		return false
 	}
 	parts := strings.Split(at[1:], "/") // as callAPI cuts it
-	if len(parts) > 1 && parts[0] == "chats" {
+	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects") {
 		if parts[1] == "" {
 			return false
 		}
 		parts[1] = ":id"
+	}
+	// A file with keys is shown when it's asked for apart, with "open": not in a browser
+	if u.Query().Has("open") {
+		return false
 	}
 	return webCalls[method+" "+strings.Join(parts, " ")]
 }

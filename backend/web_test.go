@@ -196,9 +196,17 @@ func TestWebLogin(t *testing.T) {
 	}
 	for _, c := range [][2]string{{"GET", "/api/devices"}, {"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/settings"},
 		{"DELETE", "/api/chats/x"}, {"PATCH", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"POST", "/api/unpair"}, {"SUB", "/other"},
-		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/file?item=1&src=a"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffile"}} {
+		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/file?item=1&src=a"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffile"},
+		// Files are only looked at, and those with keys aren't
+		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}} {
 		if m := b.call(t, c[0], c[1], nil); m["status"] != float64(403) {
 			t.Errorf("%s %s: %v", c[0], c[1], m)
+		}
+	}
+
+	for _, c := range []string{"/api/projects/x/files?path=", "/api/projects/x/changes", "/api/projects/x/file?path=a", "/api/projects/x/find?q=a", "/api/chats/x/taskchanges?todo=t", "/api/chats/x/taskfile?todo=t&path=a"} {
+		if m := b.call(t, "GET", c, nil); m["status"] == float64(403) {
+			t.Errorf("%s: %v", c, m)
 		}
 	}
 

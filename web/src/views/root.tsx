@@ -2,7 +2,9 @@ import { type ReactNode, useEffect } from "react"
 import { type App, go, type Route } from "../app.ts"
 import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
+import { ChangesPage } from "./changes.tsx"
 import { ChatPane } from "./chat.tsx"
+import { FilesPage } from "./files.tsx"
 import { Home, NewChat } from "./home.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
 import { TaskPage } from "./task.tsx"
@@ -20,8 +22,10 @@ export function Root({ app }: { app: App }) {
 }
 
 function Panes({ route }: { route: Route }) {
-  const two = useWide(800), app = useApp(), n = app.waiting.length
+  const wide = useWide(1240), room = useWide(800), app = useApp(), n = app.waiting.length
   useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod" }, [n])
+  // A task's changes are two columns of code: they get the whole window; a project's files, if it isn't wide enough for three
+  const two = room && route.at !== "changes" && (wide || route.at !== "files")
   if (!two && route.at === "home") return <Home route={route} />
   return <div className="panes">{two && <Home route={route} />}<Main route={route} back={!two} /></div>
 }
@@ -30,13 +34,15 @@ function Main({ route, back }: { route: Route; back: boolean }) {
   switch (route.at) {
     case "home": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
     case "tasks": return <Side title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined} main><div className="page"><div className="page-in"><AllTasks /></div></div></Side>
+    case "files": return <FilesPage key={route.project} route={route} />
+    case "changes": return <ChangesPage key={route.task} route={route} />
     case "new": return <NewChat project={route.project} back={back} />
     default: return <ChatPanes route={route} back={back} />
   }
 }
 
 /** A chat, and beside it, where it's wide, the project's tasks or one of them. */
-function ChatPanes({ route, back }: { route: Route & { chat: string }; back: boolean }) {
+function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "task" }; back: boolean }) {
   const app = useApp(), three = useWide(1240), open = useOpenChat(app, route.chat), topic = open.model.meta.project.startsWith("topic/")
   const here: Route = { at: "chat", chat: route.chat }, todos: Route = { at: "todos", chat: route.chat }, name = open.model.loaded ? chatName(open.model.meta) : ""
   const side = route.at === "task" ? <Side title={tr("Task", "Задача")} back={three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>

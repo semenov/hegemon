@@ -34,3 +34,16 @@ export function useOpenChat(app: App, id: string): OpenChat {
   useWatched(c.model)
   return c
 }
+
+/** At once, and then every `ms` while the page is looked at and there's a connection; anew for another `of`. */
+export function useEvery(ms: number, of: unknown, look: () => void) {
+  const app = useWatched(useApp()), online = app.link.state === "online"
+  useEffect(() => {
+    if (!online) return
+    const see = () => { if (!document.hidden) look() }
+    look()
+    const t = setInterval(see, ms)
+    document.addEventListener("visibilitychange", see)
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", see) }
+  }, [of, online, ms]) // eslint-disable-line
+}

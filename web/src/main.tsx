@@ -3,6 +3,7 @@ import { App } from "./app.ts"
 import { startLanguage, tongue } from "./model/language.ts"
 import { door, takeTicket } from "./net/door.ts"
 import "./style.css"
+import "./files.css"
 import { Root } from "./views/root.tsx"
 
 // The way to the computer is chosen here and nowhere else (net/wire.ts)

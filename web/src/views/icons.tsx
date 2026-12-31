@@ -63,6 +63,14 @@ const paths = {
   key: "M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M11.5 12.5L20 4M17 7l3 3M14.5 9.5l2 2",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7.5V12l3 2",
   archive: "M3 4h18v5H3zM5 9v11h14V9M10 13h4",
+  branch: "M7 3v12M7 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6M17 4a3 3 0 1 0 0 6 3 3 0 1 0 0-6M17 10c0 5-7 3-10 7",
+  plusMinus: "M12 3v10M7 8h10M7 19h10",
+  page: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  braces: "M9 4H8a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M15 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1",
+  photo: "M4 5h16v14H4zM8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3M4 17l5-4 3 2.5 4-4.5 4 4",
+  openFolder: "M3 19V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 8z",
+  open: "M14 4h6v6M20 4l-9 9M17 14v6H4V7h6",
 }
 const filled = new Set<string>(["spark", "play", "person", "dot"])
 export type Sign = keyof typeof paths
