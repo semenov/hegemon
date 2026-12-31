@@ -2,21 +2,36 @@
 # Prints the id of the simulator to use here, started: tools/sim.sh, or tools/sim.sh ipad. In the project's folder it's the "iPhone 17"
 # (and an "iPad Pro 13-inch (M4)"), in a copy of it (HEGEMON_COPY is its number, backend/copies.go) one of its own, made the first time.
 # These stay for the next task: make no others, each takes 3 to 5 GB. Those of copies that are gone are deleted here.
+# A copy's is shut down once nobody has used it for five minutes (tools/sim-idle.py). Its apps and data stay, and this script starts it
+# again in seconds: so run it anew before each piece of work rather than keep the id.
 kind=${1:-iphone}
 case $kind in
   iphone) name="iPhone 17" of="" type=iPhone-17 ;;
   ipad) name="iPad Pro 13-inch (M4)" of=" iPad" type=iPad-Pro-13-inch-M4-8GB ;;
-  *) sed -n 2,4p "$0" >&2; exit 2 ;;
+  *) sed -n 2,6p "$0" >&2; exit 2 ;;
 esac
+here=$(cd "$(dirname "$0")" && pwd)
 [ -n "$HEGEMON_COPY" ] && name="Hegemon copy $HEGEMON_COPY$of"
 copies=$HOME/.hegemon/copies
 [ -d "$copies" ] && xcrun simctl list devices | sed -nE 's/^ *Hegemon copy ([0-9]+)( iPad)? \(([0-9A-F-]{36})\).*/\1 \3/p' | while read -r n id; do
   [ -d "$copies/hegemon-$n" ] || [ "$n" = "$HEGEMON_COPY" ] || { echo "deleting the simulator of copy $n, which is gone" >&2; xcrun simctl delete "$id"; }
 done
-id=$(xcrun simctl list devices available | awk -v n="$name (" '{ sub(/^ +/, "") } index($0, n) == 1 { r = substr($0, length(n) + 1); if (r ~ /^[0-9A-F-]+\)/) { sub(/\).*/, "", r); print r; exit } }')
+find_id() { xcrun simctl list devices "$1" | awk -v n="$name (" '{ sub(/^ +/, "") } index($0, n) == 1 { r = substr($0, length(n) + 1); if (r ~ /^[0-9A-F-]+\)/) { sub(/\).*/, "", r); print r; exit } }'; }
+id=$(find_id available)
 if [ -z "$id" ]; then
   runtime=$(xcrun simctl list runtimes available | sed -n 's/^iOS.* - \(com\.apple[^ ]*\).*/\1/p' | tail -1)
   id=$(xcrun simctl create "$name" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime") || exit 1
 fi
-xcrun simctl bootstatus "$id" -b >/dev/null || exit 1
+if [ -n "$HEGEMON_COPY" ]; then
+  mkdir -p "$HOME/.hegemon/sims" && touch "$HOME/.hegemon/sims/$id" # it's wanted now
+  # Of its own, for all the copies' simulators, whoever started them, with nothing of this session's or this folder's about it: it outlives both.
+  (cd / && env -i HOME="$HOME" PATH="$PATH" nohup python3 -c "$(cat "$here/sim-idle.py")" </dev/null >/dev/null 2>&1 &)
+fi
+# It takes gigabytes: in an agent's session it waits for room like a build (backend/load.go), a minute or many, so with a long timeout.
+if [ -z "$(find_id booted)" ] && [ -n "$HEGEMON_CHAT" ] && [ -z "$HEGEMON_HEAVY" ] && hegemon load >/dev/null 2>&1; then
+  hegemon heavy --memory 4G --disk 3G -- xcrun simctl bootstatus "$id" -b >/dev/null || exit 1
+else
+  xcrun simctl bootstatus "$id" -b >/dev/null || exit 1
+fi
+[ -n "$HEGEMON_COPY" ] && touch "$HOME/.hegemon/sims/$id"
 echo "$id"

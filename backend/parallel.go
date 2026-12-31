@@ -22,13 +22,13 @@ import (
 const maxRules = 4000
 
 // parallelPrompt is for the chats that add tasks.
-const parallelPrompt = `How many tasks go at once. In a project with git in its own folder each task that changes files works in a copy of the project (a git worktree) and is merged into it; by default they go one after another, and the user can have up to 3 go at once. Without git there they go one after another in the folder itself. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task. Begin with the command hegemon parallel: it says how it's set now, whether more is possible here, the rules there are, and what to do next.`
+var parallelPrompt = strings.ReplaceAll(`How many tasks go at once. In a project with git in its own folder each task that changes files works in a copy of the project (a git worktree) and is merged into it; by default they go one after another, and the user can have up to {most} go at once. Without git there they go one after another in the folder itself. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task. Begin with the command hegemon parallel: it says how it's set now, whether more is possible here, the rules there are, and what to do next.`, "{most}", strconv.Itoa(maxTurns))
 
 // parallelSteps is said by the command itself, when it's asked how things are: until Dec 25 every chat had it in its
 // instructions, for what's done in a project once or never.
 const parallelSteps = `To change it:
 1. For going up from one, or for a task that couldn't manage in a copy, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build, nothing uncommitted)? Is the kind of work here such that most tasks would change the same files?
-2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 only where little is shared.
+2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 and more only where little is shared. Up to 6 are possible: they're merged one at a time and share this ` + computer + `'s memory and the limits of the subscription, so past 3 or 4 it goes faster only where the tasks are long and their builds and checks light.
 3. Set it: the number, and with --rules the project's rules, whole (they replace the former ones), on standard input:
 
 hegemon parallel 2 --rules <<'EOF'
@@ -52,7 +52,7 @@ func (c *Chat) tellParallel() bool {
 // setAtOnce changes how many go at once; why: lookOneByOne has just said it. Those being done end as they began. Caller holds c.mu.
 func (c *Chat) setAtOnce(n int, why string) error {
 	if n < 1 || n > maxTurns {
-		return errors.New("From 1 to 3 tasks can go at once")
+		return fmt.Errorf("From 1 to %d tasks can go at once", maxTurns)
 	}
 	if n > 1 && why != "" {
 		return errors.New(why)
@@ -169,7 +169,7 @@ func (c *Chat) parallelText() string {
 }
 
 const parallelUsage = `usage: hegemon parallel                                 how many tasks go at once in this project, and its rules
-       hegemon parallel <1|2|3> [--rules | --no-rules]  set the number; --rules: the project's rules for tasks, on standard input
+       hegemon parallel <1-6> [--rules | --no-rules]  set the number; --rules: the project's rules for tasks, on standard input
        hegemon parallel --rules | --no-rules            only the rules`
 
 func cmdParallel(args []string) error {

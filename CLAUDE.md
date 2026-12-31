@@ -14,7 +14,7 @@ Convention over configuration (the user, Dec 25: "we simply have projects… one
 should be predefined, we'll change them for everybody at once, so that one can't tune them"). Every task keeps to this:
 
 - One working folder, `~/Dev`; what's in it are the projects. A project has one chat, which is its manager; the work goes by tasks.
-- **A project lies right in the working folder and has git in its own folder: then its tasks go in parallel**, each that changes files in a copy of the project (a git worktree), always, also with one at a time; the user picks how many, 1 to 3. No git
+- **A project lies right in the working folder and has git in its own folder: then its tasks go in parallel**, each that changes files in a copy of the project (a git worktree), always, also with one at a time; the user picks how many, 1 to 6. No git
   there, for whatever reason (repositories deeper in it don't count): one after another, in the folder itself. A restriction on purpose (the user, Dec 25: "the project has to lie on the top level and have git, to be able to work in parallel. That's
   the restriction we have"): the app sees which it is by itself, and no ways around it are built for other layouts. New projects get git at once; old ones without it stay as they are (`docs/projects-list.md`, In copies).
 - Beside the projects there are only **topics** (the user, Dec 26): light chats to ask or talk something over, with a folder nobody has to know of, no git, no tasks, no settings. What needs more becomes a project; a topic never grows into a small one (`docs/topics.md`).
@@ -124,6 +124,8 @@ beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
 - The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`: the copy's own, never the project folder's, and make no others.
+  It's shut down after five minutes unused (what's installed stays), and may wait for memory before it starts: run the script anew before each piece of work, with a long timeout.
+- Before `hegemon task merge`: rebase onto main, run all the checks, and build for the phone and the Mac (their `build/device`, `build/mac`). While you have the turn nobody else merges; after landing those builds are the same code, and only the installing is left.
 - Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
 - The phone, the Mac app, `make install`, `git push origin main` and the relay's deploy only after `hegemon task land`, before
   the report: until then nobody else merges, so what you install is main. Never install from a branch.

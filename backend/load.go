@@ -254,7 +254,7 @@ func (t *ownTicket) takeRoom() (*lacks, error) {
 	mine := short(t.ticket)
 	if mine == nil {
 		for _, o := range t.ahead(list) { // one that fits goes in a moment; one that has waited long isn't passed any more
-			if s := short(o); s == nil || waited(o) >= passFor {
+			if s := short(o); s == nil || waited(o) >= passFor || o.Merging {
 				if mine = s; s == nil {
 					mine = &lacks{What: "turn"}
 				}
@@ -277,6 +277,7 @@ func (t *ownTicket) takeRoom() (*lacks, error) {
 // free in half an hour the command isn't run at all, and its agent hears why.
 func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 	said, saidAt, wrote := "", time.Time{}, time.Time{}
+	merging := make(chan bool, 1)
 	for ; ; time.Sleep(roomPoll) {
 		if !t.alive() {
 			continue
@@ -295,6 +296,17 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 		}
 		if time.Since(time.Unix(0, t.At)) >= roomWait {
 			return later("not run: no room on this %s for %s: %s. Something smaller, or say what it really needs with --memory and --disk; what's heavy now: hegemon load", computer, inWords(roomWait), s)
+		}
+		if said == "" { // the server knows whether its task has the turn to merge, and puts it first then (mergesFirst)
+			go func(id string) {
+				a, err := askLocal(localRequest{Cmd: "merging", Chat: t.Chat, Key: id})
+				merging <- err == nil && a.Error == "" && a.Out != ""
+			}(t.ID)
+		}
+		select {
+		case t.Merging = <-merging:
+			t.write()
+		default:
 		}
 		if l.What != said || time.Since(saidAt) > 30*time.Second {
 			say("waiting for room on this %s, %s (it waits by itself, %s at most; hegemon load shows what's heavy)", computer, s, inWords(roomWait))
@@ -368,7 +380,8 @@ func cmdHeavy(args []string) error {
 		return fmt.Errorf("%v\n%s", err, heavyUsage)
 	}
 	argv = wholeLine(argv)
-	leave, err := enterRoom(n, false, argv, sayErr)
+	x := needOf(argv) // a simulator's boot ends, and the simulator takes its memory after that
+	leave, err := enterRoom(n, x.Memory > 0 && !x.CPU, argv, sayErr)
 	if err != nil {
 		return err
 	}
@@ -455,8 +468,8 @@ func needOf(argv []string) (n need) {
 				x = need{Disk: 5 * gb}
 			}
 		case "xcrun":
-			if is("simctl") && len(w) > 2 && slices.Contains([]string{"create", "clone", "boot"}, w[2]) {
-				x = need{Memory: 2 * gb, Disk: 3 * gb}
+			if is("simctl") && len(w) > 2 && slices.Contains([]string{"create", "clone", "boot", "bootstatus"}, w[2]) {
+				x = need{Memory: 4 * gb, Disk: 3 * gb} // measured with iOS 27: 9 to 13 GB by its programs' own count, most of it compressed
 			}
 		case "docker":
 			switch {

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestNeedOf(t *testing.T) {
 		"multipass launch -m 512M":                              {gb / 2, 5 * gb, false},
 		"multipass delete a":                                    {},
 		"limactl start --memory=8 a":                            {8 * gb, 5 * gb, false},
-		"xcrun simctl create a b":                               {2 * gb, 3 * gb, false},
+		"xcrun simctl create a b":                               {4 * gb, 3 * gb, false},
 		"xcrun simctl list":                                     {},
 		"docker run -d -m 2g --name a nginx":                    {2 * gb, gb, false},
 		"docker run -d nginx":                                   {gb / 2, gb, false},
@@ -329,5 +330,49 @@ func TestRoomShown(t *testing.T) {
 	}
 	if v := of["c"][0]; !v.Room || v.Lacks == nil || v.Lacks.Free != 3*gb || len(v.Rows) != 3 || !v.Rows[1].Holds {
 		t.Errorf("%+v", v)
+	}
+}
+
+// The task that has the turn to merge gets its room before its project's others, not before another project's.
+func TestMergeGoesFirst(t *testing.T) {
+	r := newAutoRig(t)
+	t.Setenv("HEGEMON_LOCKS", filepath.Join(t.TempDir(), "locks"))
+	makeRepo(t, r.c.projectDir())
+	r.call("POST", "auto", map[string]any{"at_once": 2})
+	r.add("A", "B")
+	r.doing("A", "B")
+	setMachine(t, func(m *machine) { m.Free = m.keep() + 4*gb })
+	enter := func(chat string, n need, waited time.Duration) *ownTicket {
+		me := inRoomLine(t, n, waited)
+		me.Chat = chat
+		me.write()
+		return me
+	}
+	a, b := r.room("A"), r.room("B")
+	other := enter("", need{Memory: 8 * gb}, 3*time.Minute)
+	first := enter(a.meta.ID, need{Memory: 8 * gb}, 2*time.Minute)
+	mine := enter(b.meta.ID, need{Memory: 6 * gb}, time.Minute)
+	order := func() (ids []string) {
+		for _, x := range readLine() {
+			ids = append(ids, x.ID)
+		}
+		return ids
+	}
+	if s := mergesFirst(b, mine.ID); s != "" || !slices.Equal(order(), []string{other.ID, first.ID, mine.ID}) {
+		t.Fatal("it doesn't merge yet", s, order())
+	}
+	r.mustSay("B", "merge", "", "your turn")
+	if s := mergesFirst(b, mine.ID); s == "" || !slices.Equal(order(), []string{other.ID, mine.ID, first.ID}) {
+		t.Fatal(s, order())
+	}
+	// Nothing smaller goes past it, from the start.
+	small := need{Memory: gb}
+	if l, _ := inRoomLine(t, small, 0).takeRoom(); l != nil {
+		t.Fatal("not marked yet", l)
+	}
+	mine.Merging = true
+	mine.write()
+	if l, _ := inRoomLine(t, small, 0).takeRoom(); l == nil || l.What != "memory" {
+		t.Fatal("it went past the one that merges", l)
 	}
 }

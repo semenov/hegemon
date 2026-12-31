@@ -46,7 +46,7 @@ struct ThingLine: Codable, Equatable, Sendable, Identifiable {
         var key: String?
         var title: String?
         var cmd: String?
-        /// A manager has moved it: "chat" the project's, "hq" the chat over all, and why.
+        /// A manager has moved it: "chat" the project's, "hq" the chat over all, and why; "merge": the app, for its task merges.
         var by: String?
         var why: String?
 
@@ -56,6 +56,7 @@ struct ThingLine: Codable, Equatable, Sendable, Identifiable {
         }
         var moved: String? {
             guard let by else { return nil }
+            if by == "merge" { return tr("Goes first: the other tasks can't merge until it's done", "Идёт первой: пока она не закончит, другие задачи не могут слиться") }
             let who = by == "hq" ? tr("Moved from the general chat", "Место изменил общий чат") : tr("Moved by the project chat", "Место изменил чат проекта")
             return why.map { $0.isEmpty ? who : who + ": " + MD.plain($0) } ?? who
         }

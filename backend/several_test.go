@@ -8,7 +8,7 @@ import (
 )
 
 func TestAtOnceBefore(t *testing.T) {
-	for in, want := range map[string]int{`{"two":true,"jobs":[]}`: 2, `{"two":false}`: 1, `{}`: 1, `{"at_once":3,"two":true}`: 3, `{"at_once":9}`: 3, `{"at_once":1,"two":true}`: 1} {
+	for in, want := range map[string]int{`{"two":true,"jobs":[]}`: 2, `{"two":false}`: 1, `{}`: 1, `{"at_once":3,"two":true}`: 3, `{"at_once":9}`: maxTurns, `{"at_once":1,"two":true}`: 1} {
 		var a Auto
 		if err := json.Unmarshal([]byte(in), &a); err != nil || a.AtOnce != want {
 			t.Errorf("%s: %d, %v", in, a.AtOnce, err)
@@ -26,7 +26,7 @@ func TestThreeAtOnce(t *testing.T) {
 	r := newAutoRig(t)
 	main := r.c.projectDir()
 	makeRepo(t, main)
-	for _, n := range []int{0, 4} {
+	for _, n := range []int{0, maxTurns + 1} {
 		if r.call("POST", "auto", map[string]any{"at_once": n}) == 200 {
 			t.Fatal(n, "was taken")
 		}

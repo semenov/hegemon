@@ -142,8 +142,10 @@ func ensureWhisper() error {
 		}
 		whisperProc = cmd
 		log.Printf("dictation: whisper-server started (pid %d)", cmd.Process.Pid)
+		over := leash(cmd)
 		go func() {
 			cmd.Wait()
+			over()
 			whisperMu.Lock()
 			if whisperProc == cmd {
 				whisperProc = nil

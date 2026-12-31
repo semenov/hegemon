@@ -1604,12 +1604,12 @@ final class ChatModel: Identifiable {
         return e
     }
 
-    /// Why no more than one can go at a time here, nil if more can (or the Mac doesn't say).
-    func whyOneAtATime() async -> String? {
-        struct Reply: Codable { var why: String }
+    /// Why no more than one can go at a time here, nil if more can (or the Mac doesn't say), and how many at most.
+    func atOnceHere() async -> (why: String?, most: Int?) {
+        struct Reply: Codable { var why: String; var most: Int? }
         guard let store, let data = try? await store.call("GET", "/api/chats/\(id)/parallel"),
-              let r = try? JSONDecoder().decode(Reply.self, from: data), !r.why.isEmpty else { return nil }
-        return ServerText.show(r.why)
+              let r = try? JSONDecoder().decode(Reply.self, from: data) else { return (nil, nil) }
+        return (r.why.isEmpty ? nil : ServerText.show(r.why), r.most)
     }
 
     /// Stops Claude at a task; it waits for Start then.

@@ -24,7 +24,9 @@ import (
 const (
 	// Not more than these at once in a project: they all draw on one subscription's limit.
 	maxAside = 2
-	maxTurns = 3 // of those that change files, each in a copy of the project (copies.go); where there are none, one
+	// Of those that change files, each in a copy of the project (copies.go); where there are none, one. It was 3 until Dec 31 (the user:
+	// "why is 3 our maximum, if I want more and faster?"). Six, since they're merged one at a time: with more they'd mostly stand in that line.
+	maxTurns = 6
 )
 
 // full: no other task can start now, aside or in the queue. Caller holds c.mu.

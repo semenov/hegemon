@@ -270,6 +270,9 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
+	if r.Cmd == "merging" { // load.go
+		return mergesFirst(c, r.Key), nil
+	}
 	if r.Cmd == "site" { // chats, topics and tasks alike
 		return siteCommand(r)
 	}

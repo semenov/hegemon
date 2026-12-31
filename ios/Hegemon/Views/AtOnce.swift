@@ -10,6 +10,8 @@ struct AtOnce: View {
     @State private var choosing = false
     /// Why it can't be more than one, once the Mac has looked.
     @State private var why: String?
+    /// How many its server lets go at once.
+    @State private var most: Int?
 
     private var auto: AutoMode? { chat.meta.auto }
     /// The project's tasks go one at a time, and there's nothing to choose.
@@ -46,8 +48,8 @@ struct AtOnce: View {
         }
         .padding(.trailing, 2)
         .asksRepos(chat.meta.project)
-        .task(id: auto?.atOnce) { if auto?.atOnce != nil { why = await chat.whyOneAtATime() } }
-        .panel(isPresented: $choosing, width: 640) { AtOncePanel(chat: chat, serial: serial) }
+        .task(id: auto?.atOnce) { if auto?.atOnce != nil { (why, most) = await chat.atOnceHere() } }
+        .panel(isPresented: $choosing, width: 640) { AtOncePanel(chat: chat, serial: serial, most: most) }
     }
 }
 
@@ -55,14 +57,15 @@ struct AtOnce: View {
 private struct AtOncePanel: View {
     let chat: ChatModel
     let serial: String?
+    let most: Int?
     @Environment(\.dismiss) private var dismiss
     /// Its own: the list under it can't show an alert over a panel.
     @State private var error: String?
 
     private var auto: AutoMode? { chat.meta.auto }
     private var now: Int { auto?.together ?? 1 }
-    /// A server from before there was a number can do two.
-    private var most: Int { auto?.atOnce == nil ? 2 : 3 }
+    /// A server from before there was a number can do two, one that hasn't said how many three. Never fewer than are set.
+    private var choices: Int { auto?.atOnce == nil ? 2 : max(most ?? 3, now) }
 
     private var note: String {
         if let serial { return serial }
@@ -127,7 +130,7 @@ private struct AtOncePanel: View {
 
     private var picker: some View {
         HStack(spacing: 2) {
-            ForEach(1...most, id: \.self) { n in
+            ForEach(1...choices, id: \.self) { n in
                 let on = n == now
                 Button { if !on { Haptics.tap(); Task { error = await chat.setAtOnce(n) } } } label: {
                     Text("\(n)").font(.ui(15, .semibold).monospacedDigit())

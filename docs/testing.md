@@ -344,6 +344,9 @@ hgm-qtajz6, Dec 28: 142 programs of `tools/test.sh` (40 MB each, 5 GB), some 400
 - `tools/test.sh` removes its folder; when tests fail it stays without the program, for reading.
 - All that a test process makes lies in one `hegemon-tests-<pid>-…` (`TestMain` sets `TMPDIR` to it), removed at its end; what a killed one left the next run removes (`dropLeft`).
 - Simulators: only by `tools/sim.sh`, for an iPad `tools/sim.sh ipad`. A copy's two stay for its next tasks; those of a copy that's gone the script deletes. Never `simctl create` by hand.
+  - **A copy's is shut down after five minutes unused** (`tools/sim-idle.py`, started by `sim.sh`, one for all copies; hgm-6jwgga, Dec 31: eight simulators held 45 GB, some of tasks long done). Used: a running program has its id or name in its command line, or `sim.sh` was asked for it. Not those of the project's folder or of other projects. Its apps and data stay; on again in 3 s.
+    So `$(tools/sim.sh)` before each piece of work; "current state: Shutdown" from simctl means just this. What it has shut down: `~/.hegemon/sims/log`. With iOS 27.3 one is 9 GB by Activity Monitor's count right after the start and 13 after half an hour (most of it compressed; iOS 26.5: under 4).
+  - Starting one waits for room as a build does (4 GB), in an agent's session: give it a long timeout.
 - A stand (scratch server, a built test program, films, pictures) goes into `$HEGEMON_TMP`, not right into `/tmp`: Hegemon removes that folder after the task.
 
 ## A virtual Mac

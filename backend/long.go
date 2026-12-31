@@ -64,8 +64,8 @@ const (
 	longMost  = 5                  // of a task at once
 	longTell  = 10 * time.Second   // the last line goes to the apps no more often
 	// Copies of a project that waiting tasks keep, beside those of the tasks being done; and what has to stay free on
-	// the disk for one more: a copy with an app built in it takes gigabytes.
-	maxHeld  = 3
+	// the disk for one more: a copy with an app built in it takes gigabytes. Where more go at once, as many as go (Chat.maxHeld).
+	leastHeld = 3
 	diskLeft = 20 << 30
 )
 
@@ -449,6 +449,9 @@ var diskFree = func(dir string) int64 {
 	return int64(st.Bavail) * int64(st.Bsize)
 }
 
+// maxHeld: caller holds c.mu.
+func (c *Chat) maxHeld() int { return max(leastHeld, c.atOnce()) }
+
 // keepsPlaceFor is why a task that waits for commands using the project's files can't let the next one start: folder (they're in
 // the project's folder itself, and there's no other), copies (as many are kept already as may be), disk (it's nearly full); "" if it can:
 // the copy stays with it, and the next one gets another. Caller holds c.mu.
@@ -458,7 +461,7 @@ func (c *Chat) keepsPlaceFor(j Job) string {
 		return ""
 	case j.Copy == 0:
 		return "folder"
-	case len(c.heldCopies(j.Task)) >= maxHeld:
+	case len(c.heldCopies(j.Task)) >= c.maxHeld():
 		return "copies"
 	case diskFree(homeDir) < diskLeft:
 		return "disk"
@@ -535,7 +538,7 @@ func (c *Chat) mayLeave(j Job) bool {
 	case j.Aside || j.Away:
 		return true
 	}
-	return j.Copy > 0 && c.away()+len(c.heldCopies("")) < maxHeld && diskFree(homeDir) >= diskLeft
+	return j.Copy > 0 && c.away()+len(c.heldCopies("")) < c.maxHeld() && diskFree(homeDir) >= diskLeft
 }
 
 // setAway: caller holds c.mu.

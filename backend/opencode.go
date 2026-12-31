@@ -178,15 +178,17 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 		cmd.Env = append(cmd.Env, "OPENROUTER_API_KEY="+k)
 	}
 	// In our process group (not a session of its own, as Claude's are): when launchd stops us,
-	// it goes too, instead of serving on as an orphan.
+	// it goes too, instead of serving on as an orphan. However else we end: leash.
 	cmd.Stdout, cmd.Stderr = s.out, s.out
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("couldn't start OpenCode: %v", err)
 	}
 	s.cmd = cmd
 	log.Printf("opencode: started (pid %d) on port %d", cmd.Process.Pid, port)
+	over := leash(cmd)
 	go func() {
 		err := cmd.Wait()
+		over()
 		log.Printf("opencode: exited (%v): %s", err, clip(lastLines(s.out.String(), 4), 400))
 		close(s.gone)
 		if gone != nil {

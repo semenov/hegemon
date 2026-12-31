@@ -818,9 +818,9 @@ func mergeText(w workplace) string {
 	}
 	return fmt.Sprintf(`%[1]s
 1. Commit all your work, then `+"`git rebase %[2]s`"+` here. In a conflict keep what both changes were for: read the other one (git show; its message names its task). Look also for what git can't see: something you use that was renamed, two notes on the same thing.
-2. Build and run the checks again, on the result.
+2. Check the result: it has to build, and what your work and theirs have to do with each other has to pass its checks. What you had checked already and theirs doesn't touch needn't be run a second time.
 3. `+"`hegemon task land`"+`: moves %[2]s to exactly what you have here.
-Nobody else merges until you report, so don't put it off.`, news, w.Base)
+Nobody else merges until you report, so don't put it off, and do nothing meanwhile that could have been done before or can be done after.`, news, w.Base)
 }
 
 // landTask: `hegemon task land`. No lock held.

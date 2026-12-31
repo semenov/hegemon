@@ -300,7 +300,7 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 		return "", err
 	}
 	log.Printf("line: a command moved from %s", by)
-	if c := getChat(x.project); c != nil && x.task != "" {
+	if c := getChat(x.project); c != nil && x.task != "" && by != byMerge { // that is so with every merge, no news
 		c.mu.Lock()
 		if i := c.todoAt(x.task); i >= 0 {
 			c.todos[i].event(evLine, strings.Join(x.Names, ", ")+": "+why)
@@ -315,6 +315,29 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 		out += "\n" + lineText("", n)
 	}
 	return out, nil
+}
+
+// byMerge: the app itself has moved it, for its task merges.
+const byMerge = "merge"
+
+// mergesFirst: a command of the task that has the turn to merge waits for room (load.go). The others of its project can't merge until
+// it's done, so it goes before theirs, and as with a manager's move, never past another project's. "" if it doesn't merge. No lock held.
+func mergesFirst(r *Chat, ticket string) string {
+	r.mu.Lock()
+	room, of, task := r.isRoom(), r.meta.Of, r.meta.Task
+	r.mu.Unlock()
+	c := getChat(of)
+	if !room || c == nil {
+		return ""
+	}
+	c.mu.Lock()
+	j, _ := c.auto().lead(task)
+	c.mu.Unlock()
+	if j.Merge != mergeNow {
+		return ""
+	}
+	moveInLine(localRequest{Key: ticket, Place: "first", Text: "its task is being merged, and the others wait for that"}, of, byMerge) // an error: it's first already
+	return "merging"
 }
 
 // ---- what the managers are told ----

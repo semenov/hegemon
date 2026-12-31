@@ -234,8 +234,8 @@ They belong to a project's chat; `:id` is that chat's.
 | `POST /api/chats/:id/undotodo` | `{id, back?}`: do it. `{id, back?, agent: true, text, client_id}`: its agent does it, `text` is the person's word to it. `{id, drop: true}`: not after all, while it waits. → `{state: done | waits | agent | dropped}`; 409: it can't be done as it was shown, nothing was touched |
 | `POST /api/chats/:id/answertodo` | a message's fields and `{id}`: the answer it waits for. `POST /api/chats/:id/answerwith` is the same |
 | `POST /api/chats/:id/saytodo` | the same fields: a word about it that decides nothing by itself |
-| `POST /api/chats/:id/auto` | `{on, at_once?}`: the queue goes or stands, how many at once, 1 to 3 (`two`: before there was a number) |
-| `GET /api/chats/:id/parallel` | → `{why}`: why only one goes at a time |
+| `POST /api/chats/:id/auto` | `{on, at_once?}`: the queue goes or stands, how many at once, 1 to 6 (to 3 until Dec 31: `most` of `/parallel` says it; `two`: before there was a number) |
+| `GET /api/chats/:id/parallel` | → `{most, why}`: how many can go at once with this server, and why only one goes at a time |
 | `GET /api/chats/:id/session?todo=&before=` | → `{items, earlier, sessions, active, seq, state}`: the talk of a task that has no `room` |
 | `GET /api/chats/:id/taskchanges?todo=` | files it changed; `GET /api/chats/:id/taskfile?todo=&repo=&branch=&path=&from=&rev=&open=&side=` → one of them as a diff |
 | `GET /api/tasks?project=&status=&key=` | `key=hgm-k7f3xq` → a list of one, with `chat` and `project`: how a task's number becomes a page |
