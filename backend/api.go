@@ -1155,6 +1155,9 @@ func dropChat(id string, trash bool) (int, any) {
 	// Where everything goes is written down before and after it does, in the chat where it still is: one that can't be moved to the
 	// deleted ones then, or a server that ends in the middle, leaves a chat that can be deleted again and still knows it all.
 	gone := c.deleting()
+	if p, ok := placeOf(c.meta.Project); ok && trash && !c.isTopic() && isConnected(c.meta.Project) {
+		gone.Place = &p
+	}
 	c.meta.Deleted = gone
 	err := c.writeLocked()
 	var moved []movedAway
@@ -1164,9 +1167,6 @@ func dropChat(id string, trash bool) (int, any) {
 	case c.isTopic():
 		moved, err = trashTopic(c.projectDir())
 	case trash:
-		if p, ok := placeOf(c.meta.Project); ok && isConnected(c.meta.Project) {
-			gone.Place = &p
-		}
 		moved, err = removeProject(c.meta.Project, c.projectDir())
 	}
 	gone.Moved = append(gone.Moved, moved...)

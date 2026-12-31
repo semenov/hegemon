@@ -49,9 +49,10 @@ func (d *deletion) folder(dir string) movedAway {
 func (c *Chat) deleting() *deletion {
 	d := &deletion{Dir: c.projectDir(), Folder: fileNumber(c.projectDir())}
 	if was := c.meta.Deleted; was != nil {
-		before := was.folder(was.Dir).inTrash() || was.Place != nil && was.Tasks != "" // else its folder has never gone, or is back
-		if before {
+		if was.folder(was.Dir).inTrash() || was.Place != nil && !isConnected(c.meta.Project) { // else its folder has never gone, or is back
 			*d = *was
+		} else if d.Folder == 0 && was.Dir == d.Dir {
+			d.Folder = was.Folder // gone, and the server ended before it could note where: put back by hand, it's known
 		}
 		d.Moved, d.Tasks = slices.DeleteFunc(slices.Clone(was.Moved), func(m movedAway) bool { return !m.inTrash() }), was.Tasks
 	}

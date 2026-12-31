@@ -186,3 +186,33 @@ func TestSeamDeleteAgainTasks(t *testing.T) {
 		t.Log("in the store:", x.ID, "under", x.Project)
 	}
 }
+
+// A connected project is forgotten already, and the chat couldn't be written: deleted again and restored, it's connected as before.
+func TestSeamDeleteConnectedAgain(t *testing.T) {
+	topicRig(t)
+	dir := filepath.Join(realPath(t.TempDir()), "far")
+	makeRepo(t, dir)
+	name, err := connect(dir, "far")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := addChat("again-3", name)
+	c.mu.Lock()
+	c.put(&Item{ID: "u1", Kind: "user", Text: "hi"})
+	c.todos = []Todo{{ID: "t-again-3", Key: "far-task1", Text: "to do", Auto: true, Created: 1}}
+	c.saveTasks()
+	c.mu.Unlock()
+	os.MkdirAll(chatsDir(), 0o700)
+	write(t, deletedDir(), "in the way")
+	if status, _ := deleteChat("again-3", true); status == 200 {
+		t.Fatal("expected a failure")
+	}
+	os.Remove(deletedDir())
+	if status, resp := deleteChat("again-3", true); status != 200 {
+		t.Fatal(resp)
+	}
+	c = restored(t, "again-3")
+	if c.projectDir() != dir || len(c.todos) != 1 {
+		t.Errorf("it's in %s now, not %s; tasks %d", c.projectDir(), dir, len(c.todos))
+	}
+}
