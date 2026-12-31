@@ -395,6 +395,7 @@ func TestMadeMultipass(t *testing.T) {
 	if tidyMade(later); r.states() != "lab:unsure" || did != nil { // it doesn't say who it is
 		t.Fatal(r.states(), did)
 	}
+	again()
 	list, key = off, "AAAAkey1"
 	if tidyMade(later); r.states() != "lab:removed" || !slices.Equal(did, []string{"lab"}) {
 		t.Fatal(r.states(), did)
