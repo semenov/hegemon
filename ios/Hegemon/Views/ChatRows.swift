@@ -414,7 +414,7 @@ struct TurnFooter: View {
     @State private var copied = false
     @Environment(AppStore.self) private var store: AppStore?
     /// Broken off for want of a sign-in to this one: short, since the button is under the chat.
-    private var signedOut: Engine? { store?.setsUpAgents == true ? Engine(signedOut: item.error) : nil }
+    private var signedOut: Engine? { store?.setsUpAgents == true ? Engine(signedOut: item.signin, item.error) : nil }
 
     var body: some View {
         if let e = item.error, !e.isEmpty {

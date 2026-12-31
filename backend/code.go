@@ -163,17 +163,17 @@ func (m *macMux) codeStep(ch uint32, pc *phoneChannel, h handshakeMsg) {
 		}
 		unlock()
 		if p == nil {
-			m.closeChan(ch, errCodeWrong.Error())
+			m.closeChan(ch, whyDigits, errCodeWrong.Error())
 			return
 		}
 		own, err := ecdh.P256().GenerateKey(rand.Reader)
 		if err != nil {
-			m.closeChan(ch, err.Error())
+			m.closeChan(ch, whyFailed, err.Error())
 			return
 		}
 		share, run, err := beginCode(*p, m.id.macID(), h.Share, own)
 		if err != nil {
-			m.closeChan(ch, "bad handshake")
+			m.closeChan(ch, whyHandshake, "bad handshake")
 			return
 		}
 		pc.code = run
@@ -183,12 +183,12 @@ func (m *macMux) codeStep(ch uint32, pc *phoneChannel, h handshakeMsg) {
 		pc.code = nil // one proof for one exchange
 		p, err := run.takeCode(h.Proof)
 		if err != nil {
-			m.closeChan(ch, err.Error())
+			m.closeChan(ch, whyDigits, err.Error())
 			return
 		}
 		say(map[string]any{"t": "link", "box": run.seal(pairingLink(m.id, p))})
 	default:
-		m.closeChan(ch, "bad handshake")
+		m.closeChan(ch, whyHandshake, "bad handshake")
 	}
 }
 

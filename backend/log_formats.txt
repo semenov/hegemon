@@ -239,8 +239,11 @@ relay: %s unpaired itself
 relay: %v
 relay: %v; reconnecting in %s
 relay: a frame of %d bytes is too big, not sent
+relay: api %d, can %s
 relay: connected to %s as %s
+relay: it's from before /v1/about, and works as it did
 relay: paired %s (%s)
+relay: what it can isn't known: %v
 reply %s %s: %v
 req %d %s %s
 restart: cutting in between two commands, after %s

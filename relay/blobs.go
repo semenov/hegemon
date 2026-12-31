@@ -166,10 +166,11 @@ func (b *blobStore) letGo(mac string, size int64) {
 	}
 }
 
+// fail answers with a sentence, and a code to go by (about.go).
 func fail(w http.ResponseWriter, status int, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "code": codeOf(status)})
 }
 
 func (b *blobStore) put(w http.ResponseWriter, r *http.Request) {

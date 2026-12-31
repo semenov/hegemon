@@ -4,7 +4,7 @@ import WebKit
 /// Opens what a project shows in a browser: a server of its own on the computer, or a page among its files (docs/site.md).
 @MainActor
 enum Sites {
-    static func opens(_ store: AppStore?) -> Bool { (store?.server?.api ?? 0) >= SiteLink.server }
+    static func opens(_ store: AppStore?) -> Bool { store?.server?.can("sites") == true }
 
     static func open(_ place: Site.Place, chat: String?, project: String? = nil, store: AppStore) {
         guard let top = MacFiles.topController(), !(top is UIHostingController<SitePage>) else { return }

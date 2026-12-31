@@ -35,20 +35,6 @@ const (
 	frameClose = 3
 )
 
-// What this server can do, one number for the app to compare (ios: Versions.swift): 3, a repeated request is recognised (repeat.go);
-// 4, folders are connected (places.go); 5, agents are installed and signed in to (agent_setup.go); 6, talks on tasks; 7, tasks are cancelled (cancel.go);
-// 8, topics (topics.go); 9, the speech model (dictation_phone.go); 10, projects around repositories (around.go); 11, a project's files (project_files.go); 12, new projects named here (naming.go); 13, what a task changed (task_changes.go); 14, usage; 15, sites (site.go); 16, what a task changed is undone (undo.go).
-// Raise it when the app is to say "Update the computer" to those with an older one.
-const apiVersion = 16
-
-// The same number of the app's, said in its hello (0: from before Dec 25): below appWanted it doesn't show all there is here and says
-// "Update the app"; below oldestApp it can't work with this server and isn't let in.
-const appWanted = 1
-
-var oldestApp = 0 // a test raises it
-
-const errOldApp = "This app is too old for the computer it connects to. Update the app"
-
 // What the Mac signs, with the relay's challenge, to sign in (relay/main.go: authContext).
 const relayAuthContext = "tower-relay-v1"
 
@@ -142,6 +128,7 @@ func relaySession(relay string, id *identity) error {
 	relayStatus.connected, relayStatus.err = true, ""
 	relayStatus.Unlock()
 	log.Printf("relay: connected to %s as %s", relay, id.macID())
+	go askRelayAbout(ctx)
 
 	go func() {
 		t := time.NewTicker(25 * time.Second)
@@ -232,7 +219,7 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) er
 	if pc.deflate {
 		plain = packMessage(plain)
 	}
-	if len(plain)+sealAdds > frameMost { // before sealing, which counts the messages: the next one has to open
+	if len(plain)+sealAdds > frameLimit() { // before sealing, which counts the messages: the next one has to open
 		log.Printf("relay: %s of %d bytes is too big, not sent", kind, len(plain))
 		return errBigFrame
 	}
@@ -242,7 +229,7 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) er
 }
 
 func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
-	if len(payload) > frameMost { // the relay would end the connection, with all the devices on it
+	if len(payload) > frameLimit() { // the relay would end the connection, with all the devices on it
 		log.Printf("relay: a frame of %d bytes is too big, not sent", len(payload))
 		return errBigFrame
 	}
@@ -257,7 +244,8 @@ func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
 	return m.conn.Write(ctx, websocket.MessageBinary, frame)
 }
 
-func (m *macMux) closeChan(ch uint32, why string) {
+// closeChan ends a device's channel; why, if it's to be told: a code for the app and a sentence for the person.
+func (m *macMux) closeChan(ch uint32, code, why string) {
 	m.mu.Lock()
 	pc := m.chans[ch]
 	delete(m.chans, ch)
@@ -267,7 +255,7 @@ func (m *macMux) closeChan(ch uint32, why string) {
 	}
 	go func() { // as later: the reading loop closes channels too
 		if why != "" {
-			msg, _ := json.Marshal(map[string]string{"t": "error", "error": why})
+			msg, _ := json.Marshal(map[string]string{"t": "error", "code": code, "error": why})
 			if pc != nil {
 				m.send(ch, pc, "other", msg) // sealed, if they got so far: anybody on the way can write the other, and since Dec 25 the app doesn't take its word
 			}
@@ -311,7 +299,7 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 			plain, err = unpackMessage(plain)
 		}
 		if err != nil {
-			m.closeChan(ch, "bad frame")
+			m.closeChan(ch, whyHandshake, "bad frame")
 			return
 		}
 		if m.tunnelMessage(ch, pc, plain) {
@@ -329,10 +317,11 @@ type handshakeMsg struct {
 	Name     string   `json:"name,omitempty"`
 	Kind     string   `json:"kind,omitempty"`
 	Proof    []byte   `json:"proof,omitempty"`
-	Room     string   `json:"room,omitempty"`  // code.go
-	Share    []byte   `json:"share,omitempty"` // code.go
-	App      string   `json:"app,omitempty"`   // its version, "0.1.0"
-	API      int      `json:"api,omitempty"`   // appWanted
+	Room     string   `json:"room,omitempty"`   // code.go
+	Share    []byte   `json:"share,omitempty"`  // code.go
+	App      string   `json:"app,omitempty"`    // its version, "0.1.0"
+	API      int      `json:"api,omitempty"`    // what it can show (appRule)
+	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android"; none from before Dec 31
 }
 
 func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
@@ -343,22 +332,26 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		return
 	}
 	if err != nil || len(h.Key) != 32 || len(h.Eph) != 32 {
-		m.closeChan(ch, "bad handshake")
+		m.closeChan(ch, whyHandshake, "bad handshake")
 		return
 	}
-	if h.API < oldestApp {
-		m.closeChan(ch, errOldApp)
+	known, kind := findDevice(h.Key), h.Kind
+	if known != nil && h.T == "hello" {
+		kind = known.Kind
+	}
+	if h.API < appRules[clientOf(h.Client, kind)].oldest {
+		m.closeChan(ch, whyOldApp, errOldApp)
 		return
 	}
 	switch h.T {
 	case "hello":
-		if findDevice(h.Key) == nil {
-			m.closeChan(ch, "not paired")
+		if known == nil {
+			m.closeChan(ch, whyNotPaired, "not paired")
 			return
 		}
 	case "pair":
 		if !checkPairing(h.Key, h.Eph, h.Proof) {
-			m.closeChan(ch, "pairing code expired or already used; run `hegemon pair` for a new one")
+			m.closeChan(ch, whyPairing, "pairing code expired or already used; run `hegemon pair` for a new one")
 			return
 		}
 		name := strings.TrimSpace(h.Name)
@@ -367,22 +360,22 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		}
 		d, err := addDevice(name, h.Kind, h.Key)
 		if err != nil {
-			m.closeChan(ch, err.Error())
+			m.closeChan(ch, whyFailed, err.Error())
 			return
 		}
 		log.Printf("relay: paired %s (%s)", d.Name, d.ID)
 	default:
-		m.closeChan(ch, "bad handshake")
+		m.closeChan(ch, whyHandshake, "bad handshake")
 		return
 	}
 	eph, err := newEphemeral()
 	if err != nil {
-		m.closeChan(ch, err.Error())
+		m.closeChan(ch, whyFailed, err.Error())
 		return
 	}
 	sc, err := deriveChannel(m.id.dhPrivate(), eph, h.Key, h.Eph)
 	if err != nil {
-		m.closeChan(ch, "bad keys")
+		m.closeChan(ch, whyHandshake, "bad keys")
 		return
 	}
 	w := map[string]any{"t": "welcome", "eph": eph.PublicKey().Bytes(), "name": conf().MacName, "api": apiVersion, "run": serverRun}
@@ -397,7 +390,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	pc.sc, pc.phoneKey = sc, h.Key
 	pc.mu.Unlock()
 	m.later(ch, frameData, welcome) // nothing goes before it: the phone asks for something only once it has it
-	touchDevice(h.Key, h.App, h.API)
+	touchDevice(h.Key, h.Client, h.App, h.API)
 }
 
 func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
@@ -406,7 +399,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		return
 	}
 	if findDevice(pc.phoneKey) == nil {
-		m.closeChan(ch, "not paired")
+		m.closeChan(ch, whyNotPaired, "not paired")
 		return
 	}
 	reply := func(status int, body any) {
@@ -414,7 +407,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		resp, _ := json.Marshal(rpcResponse{ID: req.ID, Status: status, Body: b})
 		err := m.send(ch, pc, callKind(req.Method, req.Path), resp)
 		if errors.Is(err, errBigFrame) { // so that the app doesn't wait for it
-			resp, _ = json.Marshal(rpcResponse{ID: req.ID, Status: 413, Body: mustJSON(errBody("This is too big to send"))})
+			resp, _ = json.Marshal(rpcResponse{ID: req.ID, Status: 413, Body: mustJSON(withCode(413, errBody("This is too big to send")))})
 			m.send(ch, pc, "other", resp)
 		}
 		if err != nil {
@@ -453,7 +446,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			err = fmt.Errorf("can't subscribe to %s", req.Path)
 		}
 		if err != nil {
-			reply(404, map[string]string{"error": err.Error()})
+			reply(404, withCode(404, errBody(err.Error())))
 			return
 		}
 		pc.subMu.Lock()
@@ -497,7 +490,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			log.Printf("relay: %s unpaired itself", d.Name)
 		}
 		reply(200, map[string]bool{"ok": true})
-		m.closeChan(ch, "")
+		m.closeChan(ch, "", "")
 		return
 	}
 	start := time.Now()

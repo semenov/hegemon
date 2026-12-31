@@ -885,7 +885,7 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	compact := strings.TrimSpace(in.Text) == "/compact"
 	if compact && c.busy() {
-		return 409, errBody("It's working: stop it first, then compact")
+		return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 	}
 	session, was := c.meta.Session, c.meta.Told
 	s, err := c.ocOpen()

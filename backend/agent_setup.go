@@ -133,7 +133,7 @@ func setUpAgent(id, kind string, body []byte) (int, any) {
 		if s.Kind == kind {
 			return 200, map[string]bool{"ok": true}
 		}
-		return 409, errBody("It's being set up already")
+		return 409, coded(whyBusy, errBody("It's being set up already"))
 	}
 	most := installMax
 	if kind == setupSignIn {

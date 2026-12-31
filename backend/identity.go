@@ -48,9 +48,12 @@ type pairedDevice struct {
 	PushToken string `json:"push_token,omitempty"`
 	PushEnv   string `json:"push_env,omitempty"`
 	PushLang  string `json:"push_lang,omitempty"` // "ru", else English
-	// The app there, as it last said: its version, and appWanted's number. "": from before Dec 25, or not heard of since
+	// The app there, as it last said: its version, and its number (appRule). "": from before Dec 25, or not heard of since
 	App    string `json:"app,omitempty"`
 	AppAPI int    `json:"app_api,omitempty"`
+	// Which app, and what it can (versions.go); none from before Dec 31
+	Client string   `json:"client,omitempty"`
+	Can    []string `json:"can,omitempty"`
 }
 
 type pendingPairing struct {
@@ -271,16 +274,24 @@ func addDevice(name, kind string, pub []byte) (pairedDevice, error) {
 
 var appVersionRE = regexp.MustCompile(`^[0-9][0-9.]{0,19}$`)
 
-// touchDevice: it has just connected, with this version of the app.
-func touchDevice(pub []byte, app string, api int) {
+// touchDevice: it has just connected, with this version of this app.
+func touchDevice(pub []byte, client, app string, api int) {
 	if !appVersionRE.MatchString(app) {
 		app, api = "", 0
+	}
+	if !clientRE.MatchString(client) {
+		client = ""
 	}
 	defer lockIdentity()()
 	ds := loadDevices()
 	for i := range ds {
-		if hmac.Equal(ds[i].Key, pub) && (time.Since(ds[i].LastSeen) > time.Minute || ds[i].App != app || ds[i].AppAPI != api) {
-			ds[i].LastSeen, ds[i].App, ds[i].AppAPI = time.Now().Truncate(time.Second), app, api
+		d := &ds[i]
+		other := d.Client != client || d.App != app || d.AppAPI != api
+		if hmac.Equal(d.Key, pub) && (other || time.Since(d.LastSeen) > time.Minute) {
+			if other { // it says anew what it can; one put back to an older version may not
+				d.Can = nil
+			}
+			d.LastSeen, d.Client, d.App, d.AppAPI = time.Now().Truncate(time.Second), client, app, api
 			saveDevices(ds)
 		}
 	}

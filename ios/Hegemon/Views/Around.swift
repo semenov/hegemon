@@ -22,7 +22,7 @@ struct ProjectRepos: Codable, Equatable, Sendable {
 
 extension AppStore {
     /// API 10 (docs/versions.md).
-    var knowsRepos: Bool { (server?.api ?? 0) >= 10 }
+    var knowsRepos: Bool { server?.can("repos") == true }
 
     func loadRepos(_ name: String) async {
         guard knowsRepos, !name.isEmpty, let data = try? await call("GET", projectPath(name) + "/repos", timeout: 20) else { return }

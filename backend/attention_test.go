@@ -5,7 +5,7 @@ import "testing"
 // What an app asks a computer whose chats aren't on its screen (attention.go).
 func TestAttention(t *testing.T) {
 	emptyState(t)
-	was := versionNow()
+	was := versionNow(nil)
 	add := func(id string, set func(*Chat)) {
 		c := testChat(t, id)
 		c.state.Status = "idle"

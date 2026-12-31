@@ -119,7 +119,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 			return 409, errBody(cancelledFirst)
 		}
 		if i >= 0 && c.todos[i].Running && (getChat(c.todos[i].Room) == nil || c.openingOf(todo)) {
-			return 409, errBody(justStarting)
+			return 409, coded(whyBusy, errBody(justStarting))
 		}
 		return 0, nil
 	}

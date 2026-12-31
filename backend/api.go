@@ -29,6 +29,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 			log.Printf("api: %s %s panicked: %v", req.Method, req.Path, p)
 			status, body = 500, errBody(fmt.Sprint("internal error: ", p))
 		}
+		body = withCode(status, body)
 	}()
 	u, err := url.Parse(req.Path)
 	if err != nil {
@@ -54,7 +55,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	}
 	switch route {
 	case "GET version":
-		return 200, versionNow()
+		return 200, versionNow(req.from)
 	case "GET devices":
 		return listDevices(req.from)
 	case "PATCH devices :id":
@@ -257,7 +258,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
-	return 404, errBody("no such call: " + req.Method + " " + req.Path)
+	return 404, coded(whyUnknownCall, errBody("no such call: "+req.Method+" "+req.Path)) // these words: refusals.go
 }
 
 func errBody(s string) map[string]string { return map[string]string{"error": s} }
@@ -611,7 +612,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	if c.meta.Engine != "" && strings.TrimSpace(in.Text) == "/clear" { // Claude Code has it itself
 		if c.busy() {
-			return 409, errBody("It's working: stop it first")
+			return 409, coded(whyBusy, errBody("It's working: stop it first"))
 		}
 		c.put(&Item{ID: itemID, Kind: "user", Text: in.Text, State: "sent"})
 		c.startOver()
@@ -928,7 +929,7 @@ func resetChat(id string) (int, any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.busy() {
-		return 409, errBody("It's working: stop it first")
+		return 409, coded(whyBusy, errBody("It's working: stop it first"))
 	}
 	c.startOver()
 	return 200, map[string]bool{"ok": true}

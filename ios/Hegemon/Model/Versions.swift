@@ -4,10 +4,24 @@ import SwiftUI
 enum AppVersion {
     /// From MARKETING_VERSION in project.yml, the one place.
     static let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    /// What this app can show, said in the hello. The server says which it wants (`appWanted` in backend/relay.go).
+    /// Which app this is, said in the hello: each has numbers and releases of its own (`appRules` in backend/versions.go). The iPad's is the iPhone's.
+    #if targetEnvironment(macCatalyst)
+    static let client = "mac"
+    #else
+    static let client = "ios"
+    #endif
+    /// What this app can show, a number for "too old", said in the hello. The server says which it wants.
     static let api = 1
-    /// The server everything here works with (`apiVersion` there). One with less: "Update the computer".
+    /// What this app shows and does, by name, told to the server on each connection: things that it has to know of before it sends them.
+    static let can = ["unknown_items", "inbox", "agent_setup", "task_talk", "cancel", "topics", "repos", "files", "task_changes", "usage", "sites", "undo"]
+    /// The server everything here works with (`apiVersion` there). One with less: "Update the computer", in the settings.
     static let server = 3
+    /// The oldest one this app is made for: with one from before it chats, tasks and answers still go, and a line over the list says what's wrong
+    /// (docs/versions.md, How long the old is kept).
+    static let oldestServer = 3
+
+    /// Whether this version, "0.3.1", is later than that one.
+    static func later(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
 }
 
 /// What the server says of itself: GET /api/version.
@@ -22,11 +36,26 @@ struct ServerInfo: Decodable, Equatable {
     var ready: Bool?
     /// The app it wants, `AppVersion.api`. Nil from a server before Dec 25.
     var appApi: Int?
+    /// What it can, by name. Nil from a server before Dec 31: then its number says it (`since`).
+    var can: [String]?
+    /// The version of this app that people can get now; nil if it isn't known.
+    var appVersion: String?
 
-    enum CodingKeys: String, CodingKey { case api, version, newer, ready, newerWhy = "newer_why", appApi = "app_api" }
+    enum CodingKeys: String, CodingKey { case api, version, newer, ready, can, newerWhy = "newer_why", appApi = "app_api", appVersion = "app_version" }
+
+    /// The number each thing came with, for servers that name nothing. Closed: what's new has only a name (`serverCan` in backend/versions.go).
+    static let since: [String: Int] = [
+        "repeat": 3, "places": 4, "agent_setup": 5, "task_talk": 6, "cancel": 7, "topics": 8, "speech": 9, "repos": 10, "files": 11,
+        "naming": 12, "task_changes": 13, "usage": 14, "sites": 15, "undo": 16,
+    ]
+
+    func can(_ name: String) -> Bool { can?.contains(name) ?? (Self.since[name].map { (api ?? 1) >= $0 } ?? false) }
 
     var old: Bool { (api ?? 1) < AppVersion.server }
+    var tooOld: Bool { (api ?? 1) < AppVersion.oldestServer }
     var wantsNewerApp: Bool { (appApi ?? 0) > AppVersion.api }
+    /// A newer version of this app that's out.
+    var newerApp: String? { appVersion.flatMap { AppVersion.later($0, than: AppVersion.number) ? $0 : nil } }
 }
 
 /// "Update the computer" and "Update the app", and how that's done.
@@ -89,6 +118,36 @@ struct UpdateComputerNote: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("update.computer")
+    }
+}
+
+/// Over the list, when the computer's server is from before what this app is made for. One line; a tap shows how to update it.
+struct OldComputerNote: View {
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                Haptics.tap()
+                withAnimation(.snappy) { open.toggle() }
+            } label: {
+                HStack(spacing: 10) {
+                    Text(tr("The computer has an old Hegemon", "На компьютере старый Hegemon")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if !open { Text(tr("Update", "Обновить")).font(.ui(14, .medium)).foregroundStyle(Theme.link) }
+                    Image(systemName: "chevron.down").font(.ui(11, .semibold)).foregroundStyle(Theme.faint).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 13)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("list.oldComputer")
+            if open {
+                UpdateComputerNote(why: tr("Chats and tasks work, some other things don't.", "Чаты и задачи работают, кое-что другое нет."))
+                    .padding(.horizontal, 16).padding(.bottom, 13)
+            }
+        }
     }
 }
 

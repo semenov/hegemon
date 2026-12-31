@@ -40,8 +40,10 @@ extension Engine {
     /// Who is signed in to: "Sign in to …".
     var account: String { self == .antigravity ? "Google" : self == .openCode ? "OpenCode" : subscription }
 
-    /// The computer's word that an answer or a task broke off for want of a sign-in to this one.
-    init?(signedOut text: String?) {
+    /// The computer's word that an answer or a task broke off for want of a sign-in to this one: `signin`, and from a server before
+    /// Dec 31, and in what was said then, the beginning of the error's `text`.
+    init?(signedOut agent: String?, _ text: String?) {
+        if let agent, let e = Self.allCases.first(where: { $0.agentID == agent }) { self = e; return }
         guard let text else { return nil }
         guard let e = Self.allCases.first(where: { text.hasPrefix($0.name + " is signed out: ") || $0 == .openCode && text.hasPrefix("OpenCode Go isn't connected on ") }) else { return nil }
         self = e
@@ -52,14 +54,14 @@ extension Engine {
 
 extension AppStore {
     /// The computer can install agents and sign in to them.
-    var setsUpAgents: Bool { (server?.api ?? 0) >= 5 }
+    var setsUpAgents: Bool { server?.can("agent_setup") == true }
     /// It names new projects by itself, with the chat's agent (backend/naming.go). One from before sends the first message's start to Hegemon's server.
-    var namesProjects: Bool { (server?.api ?? 0) >= 12 }
+    var namesProjects: Bool { server?.can("naming") == true }
     /// Words to a task that waits or is done are a talk with its agent, not an answer at once (backend/task_talk.go).
-    var talksOnTasks: Bool { (server?.api ?? 0) >= 6 }
+    var talksOnTasks: Bool { server?.can("task_talk") == true }
 
     /// A task can be cancelled, and taken up again (backend/cancel.go).
-    var cancelsTasks: Bool { (server?.api ?? 0) >= 7 }
+    var cancelsTasks: Bool { server?.can("cancel") == true }
 
     func agent(_ e: Engine) -> Agent { agentList.first { $0.engine == e }! }
 

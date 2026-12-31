@@ -108,6 +108,15 @@ func TestProtocolDoc(t *testing.T) {
 	named("kinds of items", kinds, part("## Item"))
 	named("kinds of a task's events", found(read("tasks.go"), `\bev[A-Z][a-z]+ += "([a-z]+)"`), part("## Task"))
 
+	// The codes of errors, and the names of what each side can.
+	named("codes", found(read("refusals.go"), `why[A-Z][A-Za-z]+ += "([a-z_]+)"`), doc)
+	named("the relay's codes", found(read("../relay/about.go"), `return "([a-z_]+)"`), part("## The relay"))
+	versions := part("# Versions")
+	named("what the server can", serverCan, versions)
+	_, can, _ := strings.Cut(read("../ios/Hegemon/Model/Versions.swift"), "static let can = [")
+	can, _, _ = strings.Cut(can, "]")
+	named("what our app can", found(can, `"([a-z_]+)"`), versions)
+
 	// The fields of the main types.
 	for _, x := range []struct {
 		of any

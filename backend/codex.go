@@ -405,7 +405,7 @@ type cxChat struct {
 	agents map[string]*cxAgent // subagents, by thread (subagents.go)
 	signed bool                // the turn failed for want of a login
 	// How the thread was opened: a task's may next need another folder, or to write there (openPlace).
-	readOnly bool
+	readOnly     bool
 	copy         int
 	stopping     bool            // Stop was pressed: else a turn "interrupted" is the reviewer's doing
 	autoApproved map[string]bool // steps Hegemon's soft gate already approved in this turn, to avoid retrying twice
@@ -619,7 +619,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
 	if strings.TrimSpace(in.Text) == "/compact" {
 		if c.busy() {
-			return 409, errBody("It's working: stop it first, then compact")
+			return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 		}
 		it.State = "sent"
 		c.put(it)

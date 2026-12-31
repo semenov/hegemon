@@ -236,7 +236,7 @@ final class AppStore {
         projectsRev = nil // they're loaded below anyway
         try await call("SUB", "/chats", body: ["changes": true], timeout: 15)
         registerPush()
-        Task { _ = try? await call("POST", "/api/device", body: ["kind": Device.kind]) }
+        Task { _ = try? await call("POST", "/api/device", body: ["kind": Device.kind, "can": AppVersion.can]) }
         for (id, w) in open {
             guard let m = w.model else { open[id] = nil; continue }
             try await call("SUB", "/chats/\(id)", body: ["after": m.seq, "changes": true], timeout: 15)
@@ -295,8 +295,10 @@ final class AppStore {
         let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
         guard (200..<300).contains(status) else {
-            let msg = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
-            if let msg, msg.hasPrefix("no such call: ") { throw StoreError.oldComputer(Update.cannot(server)) }
+            let said = try? JSONSerialization.jsonObject(with: resp) as? [String: Any]
+            let msg = said?["error"] as? String, code = said?["code"] as? String
+            // A server from before Dec 31 gives no codes: by the words it always used.
+            if code == "unknown_call" || code == nil && msg?.hasPrefix("no such call: ") == true { throw StoreError.oldComputer(Update.cannot(server)) }
             throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp

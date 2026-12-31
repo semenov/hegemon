@@ -3,7 +3,7 @@ import XCTest
 /// The versions of the app and of the server in the settings, what's said where one of them is old, and a change whose answer is lost on the way.
 /// Beside tools/versions.sh <dir> <port> <sim>, with TOWER_SHOTS=<dir>/shots; TOWER_RU=1 in Russian; TOWER_OLD=1 for a server from before
 /// API 3 (0.1.0): it's to be updated, and a change isn't sent to it twice.
-/// TOWER_LOOK=1 only takes pictures: for a server built with a higher appWanted or oldestApp.
+/// TOWER_LOOK=1 only takes pictures: for a server built with other appRules (backend/versions.go), or a relay with appsOut.
 final class Versions: XCTestCase {
     func testVersions() throws {
         let env = ProcessInfo.processInfo.environment
@@ -20,6 +20,15 @@ final class Versions: XCTestCase {
         XCTAssertTrue(gear.waitForExistence(timeout: 20))
         sleep(6) // the list, and the version
         shot("0-list")
+        // One from before what the app is made for: a line over the list, a tap shows how, and the chats are there all the same.
+        let line = app.buttons["list.oldComputer"]
+        XCTAssertEqual(line.exists, old)
+        if old {
+            line.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["update.computer"].waitForExistence(timeout: 3))
+            shot("0-list-how")
+            line.tap()
+        }
         gear.tap()
         sleep(1)
         shot("1-app")

@@ -999,7 +999,7 @@ private struct TaskDetails: View {
     /// What the agent reported: the result, what broke, or what led to its question and the question itself with the ready
     /// answers. Not torn apart (the user, Dec 25: with the question on top "I read it and don't understand what it's about").
     @ViewBuilder private func report(_ t: Todo, _ l: TalkLine) -> some View {
-        let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.skipped) : nil
+        let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.signin, t.skipped) : nil
         let own = out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result
         let words = l.text.flatMap { $0.isEmpty ? nil : l.kind == "failed" ? ServerText.show($0) : $0 } ?? own ?? ""
         let asks = l.kind == "asked" ? QuickReplies.question(words) : nil

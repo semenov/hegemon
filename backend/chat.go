@@ -73,8 +73,9 @@ type Item struct {
 	Session    string  `json:"session,omitempty"` // fresh: Claude's, which begins or goes on here (task_session.go)
 	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
-	Until      int64   `json:"until,omitempty"` // with Error: when the limit it ran into resets, unix seconds
-	Limit      bool    `json:"limit,omitempty"` // with Error: a limit is used up, another agent could go on (moves)
+	SignIn     string  `json:"signin,omitempty"` // with Error: the agent that has to be signed in to (signedOutAgent)
+	Until      int64   `json:"until,omitempty"`  // with Error: when the limit it ran into resets, unix seconds
+	Limit      bool    `json:"limit,omitempty"`  // with Error: a limit is used up, another agent could go on (moves)
 }
 
 type Event struct {
@@ -615,6 +616,9 @@ func (c *Chat) put(it *Item) {
 	if c.item(it.ID) == nil && len(c.pagesWith(it.ID)) > 0 && c.find(it.ID) != nil {
 		log.Printf("chat %s: %s is in a page already, and stays as it is there", c.meta.ID, it.ID)
 		return
+	}
+	if it.Kind == "turn" {
+		it.SignIn = signedOutAgent(it.Error)
 	}
 	if it.Kind == "turn" && c.item(it.ID) == nil {
 		c.newsTurn(it)

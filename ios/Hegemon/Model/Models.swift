@@ -93,6 +93,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     /// fresh: the answers of the session before it (its cost in costUsd).
     var turns: Int?
     var error: String?
+    /// turn, with an error: the agent that has to be signed in to. Nil from a server before Dec 31 (`Engine(signedOut:)`).
+    var signin: String?
     /// turn, with an error: when the limit it ran into resets (OpenCode Go's), unix seconds.
     var until: Double?
     /// turn, with an error: a used-up limit, so another agent could go on (ContinueOn.swift).
@@ -119,7 +121,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled, news, by
+        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -388,6 +390,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// (backend/task_work.go).
     var skipped: String?
     var failed: Bool?
+    /// With `skipped`: the agent that has to be signed in to. Nil from a server before Dec 31.
+    var signin: String?
     /// Possible answers to it.
     var replies: [String]?
     /// The user's answer, not with Claude yet.

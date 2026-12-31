@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"maps"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -42,7 +43,7 @@ func dropGone() {
 	}
 	for ch, key := range on {
 		if !known[key] {
-			m.closeChan(ch, "")
+			m.closeChan(ch, "", "")
 		}
 	}
 }
@@ -68,30 +69,34 @@ func listDevices(from []byte) (int, any) {
 	rows := []deviceRow{}
 	for _, d := range loadDevices() {
 		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from),
-			d.App, d.App != "" && d.AppAPI < appWanted})
+			d.App, d.oldApp()})
 	}
 	return 200, map[string]any{"computer": conf().MacName, "kind": computerKind, "account": accountNow(), "devices": rows}
 }
 
-// noteDevice: POST /api/device {"kind"}, on every connection of an app that knows what it runs on.
+// noteDevice: POST /api/device {"kind", "can"}, on every connection of an app that knows what it runs on and, since Dec 31, what it can.
 func noteDevice(from, body []byte) (int, any) {
-	var args struct{ Kind string }
-	json.Unmarshal(body, &args)
-	setDeviceKind(from, args.Kind)
-	return 200, map[string]bool{"ok": true}
-}
-
-func setDeviceKind(key []byte, kind string) {
-	if !deviceKinds[kind] {
-		return
+	var args struct {
+		Kind string
+		Can  []string
 	}
+	json.Unmarshal(body, &args)
+	can := namesOf(args.Can)
 	changeDevice(func(d *pairedDevice) bool {
-		if string(d.Key) != string(key) || d.Kind == kind {
+		if string(d.Key) != string(from) {
 			return false
 		}
-		d.Kind = kind
+		kind := d.Kind
+		if deviceKinds[args.Kind] {
+			kind = args.Kind
+		}
+		if d.Kind == kind && slices.Equal(d.Can, can) {
+			return false
+		}
+		d.Kind, d.Can = kind, can
 		return true
 	})
+	return 200, map[string]bool{"ok": true}
 }
 
 var deviceKinds = map[string]bool{"iphone": true, "ipad": true, "mac": true, "android": true}

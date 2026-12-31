@@ -15,6 +15,7 @@
 //	POST /v1/computer/name      a name for a new project, from the start of its first message, for servers up to 0.1.1 (names.go)
 //	GET  /v1/code/<room>        which computer shows a code that begins so
 //	POST /v1/signin/<op>        the page behind the letter's link
+//	GET  /v1/about              what this relay can (about.go)
 //	GET  /healthz, /, /pair, /signin
 //
 // One goroutine per connection: Tower has a Mac and a phone or two per person, and plain
@@ -185,12 +186,12 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 	sig, _ := base64.StdEncoding.DecodeString(auth.Sig)
 	if auth.ID != id || len(key) != ed25519.PublicKeySize || macID(key) != id ||
 		!ed25519.Verify(key, append([]byte(authContext), nonce...), sig) {
-		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"error":"bad signature"}`))
+		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"code":"forbidden","error":"bad signature"}`))
 		c.Close(websocket.StatusPolicyViolation, "bad signature")
 		return
 	}
 	if !rl.accounts.mayConnect(id) {
-		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"error":"sign in"}`))
+		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"code":"sign_in","error":"sign in"}`))
 		c.Close(websocket.StatusPolicyViolation, "sign in")
 		return
 	}
@@ -436,6 +437,7 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("POST /v1/computer/name", rl.nameProject)
 	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
 	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
+	mux.HandleFunc("GET /v1/about", rl.serveAbout)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, map[string]bool{"ok": true}) // how many are here is in the log (report)
 	})

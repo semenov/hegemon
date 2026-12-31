@@ -160,5 +160,5 @@ final class OpenedChange {
 
 extension AppStore {
     /// API 13 (docs/versions.md).
-    var showsChanges: Bool { (server?.api ?? 0) >= 13 }
+    var showsChanges: Bool { server?.can("task_changes") == true }
 }

@@ -59,6 +59,8 @@ type Todo struct {
 	Running bool   `json:"running,omitempty"`
 	Skipped string `json:"skipped,omitempty"`
 	Failed  bool   `json:"failed,omitempty"`
+	// For the apps, with Skipped: the agent that has to be signed in to (forApp, signedOutAgent).
+	SignIn string `json:"signin,omitempty"`
 	// It continues the task before it: the same session; Ready once that one is done.
 	Follows bool `json:"follows,omitempty"`
 	Ready   bool `json:"ready,omitempty"`
@@ -362,7 +364,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	}
 	if c.todos[i].Running && (in.Model == nil || in.Text != nil || in.Follows != nil || in.Auto != nil || in.ReadOnly != nil || in.Alone != nil) {
-		return 409, errBody(c.withDoer(c.todos[i]).by() + " is working on this task")
+		return 409, coded(whyBusy, errBody(c.withDoer(c.todos[i]).by()+" is working on this task"))
 	}
 	if in.Model != nil && *in.Model != "" && *in.Model != claudeNamed && *in.Model != byChat && engineOf(*in.Model) == "" &&
 		!slices.ContainsFunc(availableModels(), func(m modelInfo) bool { return m.Value == *in.Model }) {
@@ -497,12 +499,12 @@ func deleteTodo(id, todo string) (int, any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.todoAt(todo); i >= 0 && c.todos[i].Running {
-		return 409, errBody("It's being worked on: stop it first")
+		return 409, coded(whyBusy, errBody("It's being worked on: stop it first"))
 	}
 	if t := c.anyTask(todo); t != nil && t.Talking != nil {
-		return 409, errBody("Its agent is answering you: try again in a moment")
+		return 409, coded(whyBusy, errBody("Its agent is answering you: try again in a moment"))
 	} else if t != nil && t.Answering != nil {
-		return 409, errBody("Its agent is answering another task: try again in a moment")
+		return 409, coded(whyBusy, errBody("Its agent is answering another task: try again in a moment"))
 	}
 	stopRuns(todo, "gone")
 	for i, t := range c.doneTodos {

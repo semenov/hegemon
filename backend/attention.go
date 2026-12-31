@@ -15,11 +15,23 @@ type versionInfo struct {
 	Newer    string `json:"newer,omitempty"`     // is out, but couldn't be installed by itself
 	NewerWhy string `json:"newer_why,omitempty"` // English, for a person
 	Ready    bool   `json:"ready,omitempty"`     // a new version is here and the server goes over to it within ten minutes (update.go)
-	AppAPI   int    `json:"app_api"`             // appWanted
+	AppAPI   int    `json:"app_api"`             // what it wants of the app that asks (appRule)
+
+	Can    []string   `json:"can"`                   // serverCan
+	AppOut string     `json:"app_version,omitempty"` // the version last released of the app that asks, if others can get it
+	Relay  *relayInfo `json:"relay,omitempty"`       // none until it has answered
 }
 
-func versionNow() versionInfo {
-	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appWanted}
+// versionNow, for the device with this key.
+func versionNow(from []byte) versionInfo {
+	app := clientOf("", "")
+	if d := findDevice(from); d != nil {
+		app = d.client()
+	}
+	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appRules[app].wanted, Can: serverCan, Relay: relayAbout.Load()}
+	if v.Relay != nil {
+		v.AppOut = v.Relay.apps[app]
+	}
 	v.Newer, v.NewerWhy = newerNow()
 	shown, _ := topicList()
 	for _, s := range append(summaries(), shown...) {

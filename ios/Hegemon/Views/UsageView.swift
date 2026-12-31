@@ -157,7 +157,7 @@ struct UsageView: View {
 
     static var title: String { tr("Agents and usage", "Агенты и расход") }
     /// The computer counts what's spent.
-    private var counts: Bool { (store.server?.api ?? 0) >= 14 }
+    private var counts: Bool { store.server?.can("usage") == true }
 
     /// A subscription where its agent is named already.
     static func group(_ pool: String) -> String {
@@ -752,7 +752,7 @@ struct UsageDetail: View {
                             if let p = parts[axis] { section(axis, p) }
                         }
                     }
-                } else if problem == nil, (store.server?.api ?? 0) >= 14 {
+                } else if problem == nil, store.server?.can("usage") == true {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
                 }
             }
@@ -765,7 +765,7 @@ struct UsageDetail: View {
     }
 
     private func load() async {
-        guard (store.server?.api ?? 0) >= 14 else { return }
+        guard store.server?.can("usage") == true else { return }
         (parts, problem) = ([:], nil)
         for axis in axes {
             do {

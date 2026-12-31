@@ -437,6 +437,7 @@ func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost, t.Undone, t.Undos = t.work(), t.withKeys(), t.cost(), t.undoneAt(), nil
 	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was, t.Permits = t.steps(), nil, nil, nil, nil, nil
 	t.Awaits, t.Next = t.linked()
+	t.SignIn = signedOutAgent(t.Skipped)
 	if t.Place != nil && t.Place.To == "" { // not the manager's doing
 		t.Place = nil
 	}

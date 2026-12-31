@@ -321,7 +321,7 @@ actor RelayConnection {
         if let obj, obj["id"] == nil, obj["t"] as? String == "error", let why = obj["error"] as? String { // sealed: the Mac's own word
             Log.add("the Mac closed the connection: \(why)")
             s.close()
-            reset(Self.refusal(why))
+            reset(Self.refusal(why, code: obj["code"] as? String))
             return
         }
         if let plain, let obj, obj["id"] == nil, obj["t"] != nil {
@@ -415,8 +415,13 @@ actor RelayConnection {
         let run: String?
     }
 
-    private static func refusal(_ why: String) -> RelayError {
-        why == "not paired" ? .notPaired : why.hasPrefix("This app is too old") ? .oldApp : .refused(why)
+    /// What the computer's refusal is: by its code, and from a server before Dec 31, which gives none, by the words it always used.
+    static func refusal(_ why: String, code: String?) -> RelayError {
+        switch code ?? (why == "not paired" ? "not_paired" : why.hasPrefix("This app is too old") ? "app_too_old" : "") {
+        case "not_paired": .notPaired
+        case "app_too_old": .oldApp
+        default: .refused(why)
+        }
     }
 
     /// Runs `op`, closing the socket if it takes longer than `seconds`. Closing is what ends the
@@ -460,7 +465,7 @@ actor RelayConnection {
         let eph = Curve25519.KeyAgreement.PrivateKey()
         let phoneKey = phone.publicKey.rawRepresentation, ephKey = eph.publicKey.rawRepresentation
         var hello: [String: Any] = ["t": "hello", "key": phoneKey.base64EncodedString(), "eph": ephKey.base64EncodedString(),
-                                    "compress": ["deflate"], "app": AppVersion.number, "api": AppVersion.api]
+                                    "compress": ["deflate"], "client": AppVersion.client, "app": AppVersion.number, "api": AppVersion.api]
         if let pairing {
             var mac = HMAC<SHA256>(key: SymmetricKey(data: pairing.secret))
             mac.update(data: Data("hangar-pair-v1".utf8))
@@ -485,7 +490,7 @@ actor RelayConnection {
                 throw RelayError.protocolError("unexpected reply")
             }
             if let why = obj["error"] as? String {
-                throw refusal(why)
+                throw refusal(why, code: obj["code"] as? String)
             }
             guard obj["t"] as? String == "welcome", let e = (obj["eph"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
                 throw RelayError.protocolError("unexpected reply")

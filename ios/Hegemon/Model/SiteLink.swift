@@ -2,9 +2,6 @@ import Foundation
 
 /// Links to what a project shows in a browser on the computer: `http://localhost:5173/`, or a page among its files (docs/site.md).
 enum SiteLink {
-    /// The server's API since when sites open (backend/relay.go).
-    static let server = 15
-
     private static let hosts: Set<String> = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1"]
 
     /// The address as the web view asks for it; nil for any other link.

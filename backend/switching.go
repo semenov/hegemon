@@ -201,7 +201,7 @@ func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
 	was := c.meta.Model
 	if engineOf(model) != c.meta.Engine {
 		if c.busy() && !goOn {
-			return 409, errBody("It's working: stop it first, then switch")
+			return 409, coded(whyBusy, errBody("It's working: stop it first, then switch"))
 		}
 		var cut *Cut
 		if goOn {

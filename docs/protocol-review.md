@@ -1,20 +1,20 @@
 # The protocol: what's wrong with it, and versions (hgm-3mjprm, Dec 29)
 
-Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Nothing of it is changed yet; each step waits for the user's word, but for the bugs that became tasks.
+Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Done of it so far: 1, 2, 3, 4, 6, 9, 10 below, and the versions.
 **Tried**: shown by a test written for it. **Read**: seen in the code of both sides. **Assumed**: neither.
 Size: small, a place or two; middle, several files on one side or both; large, a task of its own with a trial of old apps.
 
-**Put off** (the user, Dec 29, asked whether to do the versions, the codes for errors and the broken rows now: "for now probably do nothing, just write it down in the list of improvements"). So this file is that list; nothing in it is begun without their word. Of it these three were advised first, also without Android: 2, 4 and 6 below. The sixth is done (Dec 31, hgm-de9zhq), the user having heard that unknown messages vanish: "Yes, probably it's bad that it skips messages it doesn't understand".
+**Taken up on Dec 31**, the user: "I think we have to make a version for Android now after all. We have to look at what we lack and prepare all of it, so that it isn't makeshift". Before, it was put off (the user, Dec 29, asked whether to do the versions, the codes for errors and the broken rows now: "for now probably do nothing, just write it down in the list of improvements"). Of it three were advised first, also without Android: 2, 4 and 6 below. The sixth is done (Dec 31, hgm-de9zhq), the user having heard that unknown messages vanish: "Yes, probably it's bad that it skips messages it doesn't understand".
 
 ## The order proposed
 
 **Before Android**, since each app more makes them dearer:
 
 1. The bugs: all three done (hgm-pduhd2, hgm-fntjvx).
-2. Versions: who is who, and what each can do (Versions, below). Middle.
+2. Versions: who is who, and what each can do: done Dec 31 (hgm-8yyjwe; `docs/versions.md`).
 3. Notifications through Google. Middle.
-4. Codes for errors. Middle.
-5. What's ours alone out of the messages, and what the app has to work out into them. Middle, the most useful of all for a second app.
+4. Codes for errors: done Dec 31 (hgm-8yyjwe).
+5. What's ours alone out of the messages, and what the app has to work out into them (7 and 8 below). Middle, the most useful of all for a second app. The next task, with 7.
 6. An unknown or broken row must not take the whole list with it: done in our app (hgm-de9zhq).
 7. Examples of messages, which both apps' tests read. Small.
 
@@ -41,8 +41,10 @@ Middle: relay, a line in the server, no old app notices.
 
 **5. In the background Android isn't frozen. Read, the rest assumed.** Our app only stops asking and lets iOS end the socket (`AppStore.pause`). Written over as it is, on Android the computer would go on sending the list and open chats for as long as the process lives. No change of the protocol: the app closes the socket. It's in `docs/protocol.md`.
 
-**6. An error is only a sentence. Read.** The app knows three by their English words: "no such call: ", "not paired", "This app is too old" (`Store.call`, `Relay.swift`). Reword one, and it breaks quietly. "No such chat" and "no such call" are both 404. Add `code` beside `error`
+**6. An error is only a sentence. Read; mended Dec 31, hgm-8yyjwe.** The app knew three by their English words: "no such call: ", "not paired", "This app is too old" (`Store.call`, `Relay.swift`). Reword one, and it breaks quietly. "No such chat" and "no such call" are both 404. Add `code` beside `error`
 (`unknown_call`, `not_paired`, `app_too_old`, `not_found`, `busy`, `too_big`…) for those an app does something about; the sentence stays for the person. Middle, breaks nothing.
+Now every error has one (`backend/refusals.go`, `relay/about.go`; the list: `docs/protocol.md`, Errors), and the app goes by the words only with a server from before.
+A fourth was found on the way: that an agent is signed out was told by the beginning of the error too (`Engine(signedOut:)`); now `signin` in the answer's end and in the task names the agent.
 
 **7. What's kept on disk is what's sent. Read.** `ChatMeta`, `Todo`, `Item`, `OpenQuestion`, `Job` are the same Go types in the file, in the server's memory and on the wire. `metaForApp` takes a few fields out by hand; of a chat's fields some 25, of a task's 20 mean nothing to an app and go to it all the same
 (`prompt_rev`, `told`, `was`, `turn_costs`, `tries`, `answer_id`…). They cost traffic at each change of `meta`; whoever writes an app can't tell what to rely on; and nobody dares to rename one. Names differ too: `AnswerWith` is `enclosed`, `Lines` `things`, `MergeAt` `finished`, `MergeAfter` `behind`.
@@ -99,56 +101,5 @@ none for the handshake, a message, a notification's box. Make them, as files bot
 
 # Versions
 
-The user, Dec 29: "we should probably put versions into the protocol at once: if the server's and the client's differ, how such situations are sorted out". A proposal, to be decided on; nothing of it is made.
-
-## How it is, and where it ends
-
-Two numbers (`docs/versions.md`): the server's `api`, 13 now, and the app's, 1. Each side has the least it's content with. It serves one app whose server is updated by the same person. With a second one:
-
-- **The app's number is one for all.** Android's 1 would be the iPhone's 1. When the iPhone learns something and `appWanted` becomes 2, every Android is told to update, to a version there isn't. The hello doesn't say which app it is (`kind` comes later, in `POST /api/device`).
-- **One number is a ladder.** An app that can do 13 is taken to do 8 as well. Android will begin with chats and tasks and come to the files later: no number says that.
-- **The relay says no number at all.** What it can (sending through Google, the size of a frame) nobody can ask.
-- **An old app isn't told what it doesn't show**: "Update the app" is on the settings page only, and since Dec 31 where an unknown item is (10).
-- **How long the old is kept is nowhere said**, so nothing is ever taken out.
-
-## The rules proposed
-
-**1. What fits and what doesn't.** Fits, no word needed: a new field that may be absent; a new path, `t`, `op`; a new value where the document says that values may come; a limit made wider.
-Doesn't fit: taking out or renaming a field, another type, unit or meaning; a field that has to be there in a request; a new value that an app must understand to be right. **That is never done to what exists**: the new thing goes beside the old one, and the old one goes when rule 7 lets it.
-
-**2. Each says who it is and what it can.** In the hello `client:"ios"|"mac"|"android"`, and once the connection is sealed, both ways, a list of names: `can: ["topics","files","google_push",…]`. A name is for a thing that one side has to know of the other before it acts. Named things need no order and no agreement between the platforms.
-The numbers stay: they are for "too old", names for "has it". The names of 1 to 13 are given once, from the table in `docs/protocol.md`; an older server's names follow from its number, in one function.
-Sealed, so that nobody on the way can change them. Middle.
-
-**3. The least is by app.** `appWanted` and `oldestApp` become a table by `client`; so does the version last released, for "0.3.1 is out". Android starts at 1 with a ladder of its own. Small.
-
-**4. The relay says it too**: `GET /v1/about` → `{api, can, frame}`, asked by the computer as it connects, told to the devices in `GET /api/version`. No answer: the relay of today. Small.
-
-**5. Who is older, and what the person sees.** Never a dead end while something works:
-
-| Older | What works | What's seen |
-|---|---|---|
-| the server, a little | all it can; the rest is hidden or, where one looks for it, named | on that page "Update the computer", with how; a dot on the settings |
-| the server, below the app's least | chats, tasks, answers | a line over the list: "The computer has an old Hegemon", with the button or the command |
-| the app, a little | all it can; what it can't draw is a line (6) | "Update the app" where that line is, and a dot on the settings; the link to *its own* store |
-| the app, below the server's least | nothing: it isn't let in | the page that says so, with the link. Only for a hole in the encryption or a loss of data, never for convenience |
-| the relay | all but what needs it | nothing to the person: it's ours to update, before the others. The server's log says what's missing |
-| two devices, one newer | each by itself | nothing |
-
-**6. What's unknown.**
-- A field: passed over. It's not sent back as if understood either: a request says only what's to change.
-- An event (`op`) or a message (`t`): passed over, its number counted.
-- **An item of an unknown kind**: its `text`, if there is one, and a quiet line, "This message isn't supported by this version of the app", with "Update the app". So a new kind has to have a `text` that makes sense by itself. Done, and a rule in `docs/protocol.md`.
-- A value: the document names the ordinary one it falls to (a task's `stage`: to do; an entry's `need`: decide). What asks for a yes or a no is always shown, however unknown: better a plain question than a computer that waits in silence.
-- A broken row: left out alone, and counted in the log (9). Done.
-
-**7. How long.** The server updates itself within a day, an app when its owner and the store please. So:
-- the *server* keeps what an app needs for **six months** after that app's successor was released;
-- an *app* works with servers of the last **three months**; with older ones the chats still open (row 2 of the table);
-- the *relay* keeps everything while anybody uses it: it's one, and we can see who comes;
-- before something is taken out, the log says whether anyone still asked for it in the last month. The time is the least, the log decides.
-- Released in this order: relay, server, app. An app never needs a server that isn't out (`docs/versions.md` says so already).
-
-**8. How it stays true.** `TestProtocolDoc` stops a new path or field that isn't written down. To add: recorded messages of released versions, which today's app and server have to read (13): that shows a break before a friend does.
-
-What of this has to be there *before* the first Android app is out: 2, 3 and 6 on the server and in both apps. What an app doesn't say from its first version on, it can't be taught later.
+Proposed here on Dec 29, in force since Dec 31 (hgm-8yyjwe): the rules, with how it's done, are in `docs/versions.md`. The times in them (six months, three months) are the proposed ones, the user hasn't talked them over.
+What was wrong: one number for all apps, so that something new on the iPhone would have sent every Android to a store with nothing in it; a number is a ladder, and an app that begins with chats and tasks can't say that it has no files; the relay said nothing of itself; and nowhere stood how long the old is kept.

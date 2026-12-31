@@ -83,6 +83,11 @@ struct SettingsSheet: View {
                 UpdateText(title: Update.appTitle, text: tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow)
                     .padding(.horizontal, 16).padding(.vertical, 13)
                     .accessibilityIdentifier("update.app")
+            } else if let v = store.server?.newerApp {
+                divider
+                UpdateText(title: tr("Version \(v) is out", "Вышла версия \(v)"), text: Update.appHow)
+                    .padding(.horizontal, 16).padding(.vertical, 13)
+                    .accessibilityIdentifier("newer.app")
             }
         }
     }

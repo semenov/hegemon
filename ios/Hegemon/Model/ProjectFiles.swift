@@ -393,5 +393,5 @@ final class OpenedFile {
 
 extension AppStore {
     /// API 11 (docs/versions.md).
-    var showsFiles: Bool { (server?.api ?? 0) >= 11 }
+    var showsFiles: Bool { server?.can("files") == true }
 }

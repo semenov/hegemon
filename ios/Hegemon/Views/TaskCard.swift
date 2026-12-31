@@ -65,7 +65,7 @@ struct TaskCard: View {
     /// (the user, Dec 25). One not begun has its title and its state.
     private var detail: (name: String?, text: String)? {
         if let found { return (nil, MD.plain(found)) }
-        if let e = Engine(signedOut: task.skipped) { return (nil, e.signedOutWords) }
+        if let e = Engine(signedOut: task.signin, task.skipped) { return (nil, e.signedOutWords) }
         if let why = task.skippedWords {
             return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(QuickReplies.question(why)?.question ?? why))
         }

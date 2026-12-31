@@ -459,6 +459,13 @@ struct ChatListView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 10, trailing: 16))
             }
+            if store.connection == .online, store.server?.tooOld == true, query.isEmpty {
+                OldComputerNote()
+                    .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 10, trailing: 16))
+            }
             if store.onTopics {
                 TopicRows(query: query, found: found?.q == query ? found?.topics : nil, selected: selected, background: background) { go(.chat($0)) }
             } else if !query.isEmpty {

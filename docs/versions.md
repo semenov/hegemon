@@ -1,31 +1,72 @@
 # The app's and the server's versions (hgm-bhsbu9, Dec 25)
 
-How it is. Where it falls short once there are several apps, and the rules proposed: `docs/protocol-review.md`, Versions.
+How it is, and since Dec 31 (hgm-8yyjwe) the rules for several apps: proposed in `docs/protocol-review.md`, and taken when the user said to get ready for Android.
 
 Friends' apps and servers are updated at different times. Each side says its version, and what one lacks is said as "Update the computer" or
 "Update the app", with how. Before: "it shows up once it restarts", true only for the user's own Mac.
 
-## The numbers
+## The rules
+
+**1. What exists is never changed.** Fits without a word: a new field that may be absent; a new path, `t`, `op`; a new value where the document says that values may come; a limit made wider.
+Doesn't fit: taking out or renaming a field, another type, unit or meaning; a field that has to be there in a request; a new value that an app must understand to be right. Then the new thing goes beside the old one, and the old one goes when rule 5 lets it.
+
+**2. A number for "too old", names for "has it".** The hello says which app it is, `client`: `ios` (the iPad too), `mac`, `android`. What each can is a list of names, `can`, told inside the encrypted connection: the server's in `GET /api/version`, the app's in `POST /api/device`, the relay's in `GET /v1/about`.
+A name is for a thing that one side has to know of the other before it acts. So a phone app without a files page says so, whatever its number.
+
+**3. Each app has numbers of its own**: the least and the wished (`appRules`), the version last released (`appsOut` in the relay). Android begins at 1.
+
+**4. Never a dead end while something works:**
+
+| Older | What works | What's seen |
+|---|---|---|
+| the server, a little | all it can; the rest is hidden or, where one looks for it, named | there "Update the computer", with how; a dot on the settings |
+| the server, below the app's least | chats, tasks, answers | a line over the list: "The computer has an old Hegemon", a tap shows how |
+| the app, a little | all it can; an item it doesn't know is a quiet line | "Update the app" there and in the settings, with a dot. Only a newer version is out: "0.3.1 is out" in the settings, no dot |
+| the app, below the server's least | nothing: it isn't let in | the note that says so, with how. Only for a hole in the encryption or a loss of data, never for convenience |
+| the relay | all but what needs it | nothing: it's ours to update, before the others. The server's log says what it can |
+| two devices, one newer | each by itself | nothing |
+
+**5. How long the old is kept.** The times are the ones proposed on Dec 29; **the user hasn't talked them over**, only said to do this list.
+- The *server* keeps what an app needs for **six months** after that app's successor was released.
+- An *app* works with servers of the last **three months**; with older ones the chats still open (rule 4, the second row).
+- The *relay* keeps everything while anybody uses it: it's one, and we can see who comes.
+- Before something is taken out, the log says whether anyone still asked for it in the last month. The time is the least, the log decides. The server logs each call (`api: GET …`), but `docs/storage.md` cuts its log: count that one path for a month first.
+- Released in this order: relay, server, app. An app never needs a server that isn't out.
+
+**6. What's unknown breaks nothing**: how each kind of thing is taken, `docs/protocol.md`, Versions. A new kind of item has a `text` that makes sense by itself.
+
+`TestProtocolDoc` stops a new path, field, code or name that isn't written down; `TestNamesInApp` holds the app's table of names to the server's. Still to come: recorded messages of released versions that both sides' tests read (`docs/protocol-review.md`, 13).
+
+## The numbers and the names
 
 - **The app's version**: `MARKETING_VERSION` in `ios/project.yml`, the one place. The app, its extension (App Store Connect wants them equal), the settings and the
   hello take it from there. xcodegen writes 1.0 into `Info.plist` unless `project.yml` names `CFBundleShortVersionString` itself. For each upload to TestFlight raise `CURRENT_PROJECT_VERSION`.
 - **The server's version**: stamped in by `tools/release.sh`; built from the sources it has none ("From the sources" in the settings). The two needn't be equal.
-- **What decides is two whole numbers, not the versions**:
+- **What decides isn't these versions but**:
 
 | | Said by | Compared with |
 |---|---|---|
-| what the server can do | `apiVersion` (`relay.go`), in the welcome and `GET /api/version` | `AppVersion.server` (`Versions.swift`): less → "Update the computer" |
-| what the app can show | `AppVersion.api`, in the hello as `api` (with `app`, its version) | `appWanted` (`relay.go`), in `GET /api/version` as `app_api`: less → "Update the app" |
+| what the server can do | `serverCan` (`backend/versions.go`), as `can` in `GET /api/version` | `ServerInfo.can("files")` in the app. A server from before Dec 31 says no names: they follow from its number, `ServerInfo.since` |
+| how old the server is | `apiVersion` (`backend/versions.go`), in the welcome and `GET /api/version` | `AppVersion.server` (`Versions.swift`): less → "Update the computer" in the settings; `AppVersion.oldestServer`: less → the line over the list |
+| what the app can show | `AppVersion.can`, in `POST /api/device`; kept in `devices.json` until another version of the app comes | `pairedDevice.can`. Nothing asks it yet: the first will be what the server sends by itself |
+| how old the app is | `AppVersion.api`, in the hello as `api` (with `client` and `app`, its version) | `appRules[client].wanted`, in `GET /api/version` as `app_api`: less → "Update the app"; `.oldest`: less → not let in |
+| what the relay can | `relay/about.go` | `relayAbout`; passed on as `relay`. A shorter `frame` than ours is kept to, a longer one isn't used: devices have to take it too |
 
-**When something new needs both sides**: raise `apiVersion` and `AppVersion.server` if the app is worse without it; raise `AppVersion.api` and `appWanted` if an old app misses something.
-Not for every new field: a nudge that's always there isn't read. Raise `AppVersion.server` in an app for others only after a server with that number is *released*, or `hegemon update` has nothing to give them.
+**When something new is made**:
+- it needs the server to have it: a name in `serverCan` and in `docs/protocol.md`, and the app asks `server.can("…")`. `apiVersion` stays;
+- the app is worse without it: raise `apiVersion` and `AppVersion.server` too. Not for every new thing: a nudge that's always there isn't read. In an app for others only after a server with that number is *released*, or `hegemon update` has nothing to give them;
+- an old app misses something: raise `AppVersion.api` and `wanted` of *that* app in `appRules`, once its new version can be got;
+- an app is released (people can get it): its version into `appsOut` (`relay/about.go`), and the relay deployed. Empty now, no app is released.
 
-- `oldestApp` (`relay.go`, 0): apps below it aren't let in at all, and are told `errOldApp`; the app knows that by its first words ("This app is too old") and shows its own text (`Trouble.oldApp`). Those from before say nothing, which is 0.
+- Nobody is below `oldest`, it's 0 for all. Such an app is told `app_too_old` with `errOldApp`; apps from before Dec 31 know that by its first words ("This app is too old") and show their own text (`Trouble.oldApp`), so the sentence stays. Those from before Dec 25 say no number, which is 0.
+- An app without `client` is from before Dec 31: the iPhone's or the Mac's, by the device's kind (`clientOf`). One with a name the server doesn't know is let in and told nothing.
+- **Errors** have a `code` beside the sentence since Dec 31 (`backend/refusals.go`; the list: `docs/protocol.md`, Errors). A new one only where an app does something about it: `coded(why…, errBody("…"))`; all others get the general one of their status by themselves.
+  The three sentences that older apps go by don't change. That an agent is signed out: `signin` in the answer's end and in the task, not the words.
 
 ## Where it's seen
 
-Settings: the app's version under App; the computer's under the computer, and there the note with the command (`UpdateComputerNote`). A mint dot on the gear when either is to be updated.
-In place of what an old server doesn't have: the settings, an agent's card, devices, email, history. Any call it doesn't know ("no such call") becomes `StoreError.oldComputer`, in one place (`AppStore.call`).
+Over the list: the line of rule 4 (`OldComputerNote`), only with a server before API 3. Settings: the app's version under App; the computer's under the computer, and there the note with the command (`UpdateComputerNote`). A mint dot on the gear when either is to be updated.
+In place of what an old server doesn't have: the settings, an agent's card, devices, email, history. Any call it doesn't know (`unknown_call`) becomes `StoreError.oldComputer`, in one place (`AppStore.call`).
 The list of devices names those whose app is old. The command depends on the server (`Update.computerHow`): released, `~/.local/bin/hegemon update`; from the sources, `git pull && make install`; `ready` (a new version is there and
 the server goes over to it within ten minutes): nothing to do; `newer`, `newer_why`: it couldn't install itself, and why.
 
@@ -43,6 +84,10 @@ Since API 3 `backend/repeat.go` does it once and gives the first one's answer to
 `Versions` (UI test) beside `tools/versions.sh <dir> <port> <sim>`: `<dir>` has `relayd` and any version's `hegemon`; it loses the answer to one change on the way and breaks the connection. The released 0.1.0:
 `curl -fsSL https://hegemon.semenov.ai/dl/0.1.0/hegemon-darwin-arm64.gz | gunzip`, with `TOWER_OLD=1`. An app from before: `git archive <commit>` into a folder, build there. In `serve.log` the change is once, then "came again: the same answer".
 A release build has to compile: `xcodebuild -configuration Release` now and then; `Log.probe` does nothing in it.
+
+**What was tried, Dec 31** (hgm-8yyjwe): TRIED
+
+**The numbers until 16**; since then new things have names only.
 
 API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and signs in to them (`docs/agent-setup.md`). The app hides those buttons with an older one and doesn't ask to update, so `AppVersion.server` is still 3.
 

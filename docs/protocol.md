@@ -33,6 +33,7 @@ The address is in the link that ties a device; by default `wss://hegemon.semenov
 | `POST /v1/computer/{op}` | computer | `signin`, `account`, `signout`, `devices`, `code`: its email, the digits' room |
 | `POST /v1/computer/name` | computer | only servers up to 0.1.1: a name for a project |
 | `POST /v1/signin/{op}` | web page | `look`, `confirm`: the link in the sign-in letter |
+| `GET /v1/about` | computer | what this relay can (The relay's word of itself) |
 | `GET /healthz` | anybody | `{"ok":true}` |
 | `GET /{$}`, `GET /pair`, `GET /signin` | browser | pages: about, open the link in the app, confirm the email |
 | `GET /install`, `GET /dl/{version}/{file}` | terminal | the installer and the released servers |
@@ -51,6 +52,12 @@ The relay pings every 25 s and drops who doesn't answer in 15 s. Close codes:
 
 **What the relay sees**: the computer's ID; in the handshake, which is in the open, the device's permanent public key, the app's version and, when it's tied, the device's name and kind; when and how much is sent, the addresses on the network. It never sees a message,
 a file's contents or name, or a notification's text.
+
+**An error of its HTTP paths** is `{"error":"<English>","code":…}`: `bad_request` 400, `forbidden` 403 (the token), `not_found` 404, `refused` 409, `gone` 410, `too_big` 413, `too_many` 429, `not_ready` 503 (the computer isn't connected, or the relay hasn't what it takes),
+`full` 507, `failed` for the rest. A relay from before Dec 31 gives no code: the status says the same.
+
+**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","mail","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` notifications by Apple;
+`frame` the longest message in bytes; `apps` the version last released of each app. 404: a relay from before Dec 31.
 
 ## Tying a device
 
@@ -78,22 +85,24 @@ It's CPace on P-256 with x-coordinates only (32 bytes each), so that a relay in 
 - `ctx` = "hegemon-code-v1". The generator's x: for a counter byte 0, 1, 2…: SHA-256(ctx, the secret's six digits, the room, the ID, each as text with its length before it as a big-endian u16; then the counter), the first that is on the curve; its y is the even one.
   `TestCodeVector` (`backend/code_test.go`) has the precise bytes: go by it. A share that isn't on the curve is refused.
 - `Ya` = x(a·G), `Yb` = x(b·G), `Z` = x(a·b·G). Salt = SHA-256(ctx ‖ Ya ‖ Yb). k1, k2 = HKDF-SHA256(Z, salt, info "proof" and "link"), 32 bytes.
-- An error comes as `{"t":"error","error":…}`. Then the device ties itself with the link as if it had scanned it, over a new connection.
+- An error comes as `{"t":"error","code":…,"error":…}`. Then the device ties itself with the link as if it had scanned it, over a new connection.
 
 ## The handshake
 
 Two JSON messages in the open, the device first; `key`, `eph`, `proof` in base64:
 
 ```json
-{"t":"hello","key":"<device's permanent public key>","eph":"<a key for this connection>","compress":["deflate"],"app":"0.1.0","api":1}
-{"t":"pair","key":"…","eph":"…","compress":["deflate"],"app":"0.1.0","api":1,"name":"Anna's phone","kind":"android","proof":"…"}
-{"t":"welcome","eph":"<the computer's key for this connection>","name":"studio","api":13,"run":"k3j9…","compress":"deflate"}
-{"t":"error","error":"not paired"}
+{"t":"hello","key":"<device's permanent public key>","eph":"<a key for this connection>","compress":["deflate"],"client":"android","app":"0.1.0","api":1}
+{"t":"pair","key":"…","eph":"…","compress":["deflate"],"client":"android","app":"0.1.0","api":1,"name":"Anna's phone","kind":"android","proof":"…"}
+{"t":"welcome","eph":"<the computer's key for this connection>","name":"studio","api":15,"run":"k3j9…","compress":"deflate"}
+{"t":"error","code":"not_paired","error":"not paired"}
 ```
 
 - `kind`: `iphone`, `ipad`, `mac`, `android`. `name`: 40 characters at most, and a second "Anna's phone" becomes "Anna's phone 2". `proof` = HMAC-SHA256(secret, "hangar-pair-v1" ‖ key ‖ eph).
+- `client` is which app this is, `ios` (the iPad too), `mac`, `android`: a new app takes a name of its own, `a-z`, 16 at most. By it the computer knows which numbers and which releases are its (Versions). Without it (apps from before Dec 31) the computer goes by the device's kind.
 - `api` in the welcome is what the server can do, in the hello what the app can show (Versions). `run` is new with each start of the server. `compress` is there only if the computer takes it.
-- Errors, English and told apart by their text: "not paired" (the device was removed: say so, stop trying, offer to tie it again), "This app is too old…" (starts so), "pairing code expired or already used; …", "bad handshake", "bad keys".
+- **Errors** by their `code`: `not_paired`, the device was removed: say so, stop trying, offer to tie it again. `app_too_old`: the page that says to update the app (Versions). `pairing_over`: the link is used up or older than ten minutes. `wrong_digits`. `bad_handshake`: something in it can't be read. `failed`.
+  Any other: show `error`, a sentence in English. A server from before Dec 31 gives no `code`: there "not paired" is the first, and what begins with "This app is too old" the second; both sentences stay as they are.
 - Give up after 15 s.
 
 **Keys**: IKM = DH(device permanent, computer permanent) ‖ DH(eph, eph) ‖ DH(device eph, computer permanent), each X25519, 32 bytes, from the device's side.
@@ -103,7 +112,7 @@ Whoever holds only the relay can't make them; an old connection can't be read wi
 **A message**: nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 without additional data. The nonce is 4 zero bytes and a 64-bit big-endian counter, from 0, one for each direction. The receiver takes only a counter that isn't lower than the next expected one: decrypt each message once and in order.
 With `deflate` agreed, the plaintext begins with a byte: 0, the rest is as it is; 1, the rest is raw DEFLATE (no zlib header; `Inflater(true)` on Android). An app may always send 0. Without `deflate` that byte isn't there.
 
-**When the computer closes the channel** (the device was removed, a frame it couldn't read) it says so sealed, `{"t":"error","error":"not paired"}` with no `id`, then the same in the open for old apps, then closes. After the handshake only the sealed one counts; the open one may be anybody's, so it's a lost connection.
+**When the computer closes the channel** (the device was removed, a frame it couldn't read) it says so sealed, `{"t":"error","code":"not_paired","error":"not paired"}` with no `id`, then the same in the open for old apps, then closes. After the handshake only the sealed one counts; the open one may be anybody's, so it's a lost connection.
 
 ## Staying connected
 
@@ -119,10 +128,24 @@ With `deflate` agreed, the plaintext begins with a byte: 0, the rest is as it is
 `{"id":7,"method":"POST","path":"/api/chats/3f2a…/messages","body":{…},"key":"<UUID>"}` → `{"id":7,"status":200,"body":…}`. `id` is a number of the app's own, new for each request on a connection; answers come in any order. Queries are in the path, percent-encoded.
 What the computer sends by itself has `t` and no `id`.
 
-- **Status**: 200 done; 400 the request is wrong; 404 no such thing, *or* no such call; 409 not now, or not here, with why; 413 too big; 500, 502 something broke. An error's body is `{"error":"<a sentence in English>"}`, for the person, translated by the app (Languages). There are no codes.
-- **"no such call: "** at its beginning: the server is older than this call. Say "Update the computer".
+- **Status**: 200 done; 400 the request is wrong; 404 no such thing, *or* no such call; 409 not now, or not here, with why; 413 too big; 500, 502, 503 something broke. An error's body is `{"error":"<a sentence in English>","code":…}` (Errors).
 - Most changes answer `{"ok":true}`, and what they changed comes through the subscriptions. Those that say otherwise are marked in the tables.
 - Give up after 20 s; 40 s where the agent is waited for, 300 s with files.
+
+**Errors.** `error` is for the person, translated by the app (Languages); it may be put better any day, so never go by it. `code` is for the app, and keeps its meaning:
+
+| `code` | Status | |
+|---|---|---|
+| `unknown_call` | 404 | the server is older than this call: say "Update the computer" |
+| `not_found` | 404 | no such thing, or not any more |
+| `busy` | 409 | the agent is at work on it: stop it first, or try again |
+| `refused` | 409 | not now, or not here; `error` says why |
+| `bad_request` | 400 | |
+| `forbidden` | 403 | a file that may hold keys, or that may not be read |
+| `too_big` | 413 | |
+| `failed` | 5xx | something broke, or what it takes doesn't answer |
+
+More may come: go by the status then. A server from before Dec 31 gives none; there "no such call: " at the beginning of `error` is the first one, and it stays so.
 
 **Sending again.** When the connection breaks before the answer, the app can't know whether it was done. So every request but a GET carries a `key`, new for each action and the same when it's repeated. The server keeps an answer 10 minutes, by device and key, and gives it again instead of doing it twice.
 It keeps them in memory: repeat only if the new welcome's `run` is the same as before, else show that it isn't known. Always safe to repeat: GET, SUB, UNSUB, `/read`, `/api/push`, `/api/device`, and whatever has a `client_id`, which is kept with the chat on disk.
@@ -133,11 +156,11 @@ It keeps them in memory: repeat only if the new welcome's `run` is the same as b
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api}` (Versions). Also the check that all is well |
+| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?}` (Versions). Also the check that all is well |
 | `GET /api/devices` | → `{computer, kind, account: {mail?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |
 | `DELETE /api/devices/:id` | takes it off; its connection ends at once |
-| `POST /api/device` | `{kind}`, after each connection: devices tied before kinds were known |
+| `POST /api/device` | `{kind, can: [names]}`, after each connection: what it runs on, and what this app can (Versions) |
 | `POST /api/pairing` | → `{id, link, digits?, until}`: to add another device from this one; `DELETE /api/pairing/:id` takes the code back |
 | `POST /api/account` | `{mail, lang}`: sends the letter; `DELETE /api/account` signs the computer out. The state is `account` in `GET /api/devices`; `check` is the number that the letter's page shows too |
 | `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
@@ -334,7 +357,7 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 | `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |
 | `ask` | the agent waits for a yes or an answer: `request_id`, `tool`, `input`; `state`: `pending`, `held` (it no longer waits, the answer goes to it all the same), then `answered` with `answer`, `allowed`, `denied`, `cancelled` |
 | `notice` | the app's word, `text`; `state:"important"` stands out; `chat?`: it leads there, and with `summary?` that's what a topic is about |
-| `turn` | an answer ended: `duration_ms?`, `cost_usd?`; `error?` why it broke off, with `limit?` a used-up one and `until?`; `state:"quiet"`: show nothing; `about?`: it answered only that item, another task's question |
+| `turn` | an answer ended: `duration_ms?`, `cost_usd?`; `error?` why it broke off, with `limit?` a used-up one and `until?`, or `signin?`: which agent has to be signed in to first (`claude`, `codex`, `opencode`, `antigravity`; since Dec 31); `state:"quiet"`: show nothing; `about?`: it answered only that item, another task's question |
 | `compact` | the conversation was compacted: `summary?`; `auto?`: by the app itself, nothing folds |
 | `fresh` | a new session begins: `turns?`, `cost_usd?` of the last one, `session?` |
 | `task` | a task made here, as it is now: `todo`; `state`: `chat`, `deleted` when it's no longer on the list |
@@ -387,7 +410,7 @@ The server's own, not for an app: `idea`, `effort_said`, `started`, `titled`, `t
 `id`, `text` (Markdown), `created`, `auto`, `readonly`, `alone`, `model` always.
 
 - **What it is**: `key?` (`hgm-k7f3xq`), `title?`, `pictures?`, `thumb?`, `files?`, `secrets?`, `by?` (who added it: `claude`, `codex`, `opencode`, `antigravity`, `chat`, `script`; none, the user), `effort?`, `chosen?` (the model was named for it), `cost?` in dollars.
-- **How it stands** isn't a field: `done?` with `cancelled?` → cancelled; `done?` → done, with `result?`; `skipped?` → needs the person, its text is the question, or with `failed?` what broke, `replies?` possible answers; `running?` → being done; else to do.
+- **How it stands** isn't a field: `done?` with `cancelled?` → cancelled; `done?` → done, with `result?`; `skipped?` → needs the person, its text is the question, or with `failed?` what broke, `signin?` the agent that has to be signed in to first, `replies?` possible answers; `running?` → being done; else to do.
   Ours shows as "waiting" one to do with `sent?`, `parked?` (and no `go?` nor an answer) or `finished?` (only the merge is left), and a running one that waits for a long command (`long?` with `parked?` or `keeps?`) or for its `merge?:"waits"`, if it isn't done `with?` others.
 - **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for; with `room?` it's room on the computer for something heavy, and `lacks?` `{what: memory | disk | cpu, need?, free}` what there isn't enough of, in bytes, for `cpu` the load in percent), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
 - **Order and ties**: `go?` (Start was pressed), `follows?`, `ready?`, `continues?` `{id, key, name, gone?}`, `waits?`, `with?` (keys of those done in one session), `place?` `{by?, to?, why?}`, `stands?` (why it doesn't start: `place`, `alone`, `one`, `hold`, `folder`, `merging`, `busy`: the computer is overloaded, ten minutes at most), `behind?` `{key, name}`, `lost?`,
@@ -462,11 +485,26 @@ What agents write is Markdown: paragraphs (a line break stays a break), headings
 
 # Versions
 
-Today two whole numbers: `api` in the welcome (what the server can do) and `api` in the hello (what the app can show). How they're compared, and what each means: `docs/versions.md`. For another app:
+The rules, in force since Dec 31, and how long what's old is kept: `docs/versions.md`. For another app:
 
-- Hide what the server is too old for. The numbers that matter: 6 `saytodo`, 7 cancelling, 8 topics, 9 the speech model, 10 projects around repositories, 11 a project's files, 13 what a task changed, 15 sites, 16 what a task changed is undone.
-- `app_api` in `GET /api/version` greater than the app's own `api`: say "Update the app". It's one number for all apps today, so for a second one it means nothing yet (`docs/protocol-review.md`, Versions).
+**Two things**: a number for "too old", names for "has it".
+
+- **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16).
+  In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
+- An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
+  so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.
+- **Numbers**: `api` in the hello is this app's, from 1, a ladder of its own for each `client`. `app_api` is what the server wants of *this* app: greater than its own, say "Update the app", with a link to its own store. `app_version`, the version last released of this app, absent if it isn't known: "0.3.1 is out".
+  Under the least that a server takes (none so far) the app isn't let in: `app_too_old` in the handshake.
+- `api` in the welcome and in `GET /api/version` is the server's. Each app has the least one it's made for. Under it say so over the list, with how to update the computer, and go on with what works: chats, tasks, answers.
+  Believe the number in `GET /api/version`: the welcome isn't sealed.
+- `relay`: `{api, can, frame}`, what the relay said of itself (The relay); `api` 0, it's from before it said anything; absent, it hasn't answered yet. Nothing for the person to do about: it's ours.
 - `newer`, `newer_why`: a new server couldn't install itself; `ready`: it's there and starts within ten minutes.
+
+**What's unknown**, whatever it is, never breaks anything:
+
+- a field is passed over, and not sent back; a `t` or an `op` is passed over, its number counted; an item gets its `text` and a quiet line (Item); a row that can't be read is left out alone, and logged (Subscriptions);
+- a value falls to the ordinary one: an inbox entry's `need` to `decide`, its `kind` to a plain page with its question; a chat's `status` to busy; a task's event to its text. **What asks for a yes or a no is always shown**, however unknown: better a plain question than a computer that waits in silence.
 
 # What the app does by itself
 

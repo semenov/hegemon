@@ -195,7 +195,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	}
 	c.mu.Unlock()
 	if opening {
-		return 409, errBody(justStarting)
+		return 409, coded(whyBusy, errBody(justStarting))
 	}
 	if !running {
 		return answerTask(of, task, in)

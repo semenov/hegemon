@@ -84,11 +84,11 @@ func TestVersions(t *testing.T) {
 	if x := row(); x.App != "" || x.Old {
 		t.Fatalf("it said nothing: %+v", x)
 	}
-	hello(map[string]any{"app": "0.1.0", "api": appWanted})
+	hello(map[string]any{"app": "0.1.0", "api": 1})
 	if x := row(); x.App != "0.1.0" || x.Old || x.ID != d.ID {
 		t.Fatalf("%+v", x)
 	}
-	hello(map[string]any{"app": "0.0.9", "api": appWanted - 1})
+	hello(map[string]any{"app": "0.0.9", "api": 0})
 	if x := row(); x.App != "0.0.9" || !x.Old {
 		t.Fatalf("%+v", x)
 	}
@@ -97,21 +97,34 @@ func TestVersions(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 
-	oldestApp = 2
-	defer func() { oldestApp = 0 }()
-	if w := hello(map[string]any{"app": "0.1.0", "api": 1}); w["error"] != errOldApp {
+	// Each app has its own ladder: the iPhone's is told to update, the others aren't.
+	was := appRules
+	defer func() { appRules = was }()
+	appRules = map[string]appRule{"ios": {wanted: 3, oldest: 2}, "android": {wanted: 1}}
+	if w := hello(map[string]any{"app": "0.1.0", "api": 1}); w["error"] != errOldApp || w["code"] != whyOldApp {
 		t.Fatalf("too old: %v", w)
 	}
-	if w := hello(map[string]any{"app": "0.3.0", "api": 2}); w["t"] != "welcome" {
-		t.Fatalf("new enough: %v", w)
+	if w := hello(map[string]any{"client": "ios", "app": "0.1.0", "api": 1}); w["code"] != whyOldApp {
+		t.Fatalf("too old, and says who it is: %v", w)
 	}
-
-	if v := versionNow(); v.AppAPI != appWanted || v.Ready {
+	if w := hello(map[string]any{"client": "ios", "app": "0.3.0", "api": 2}); w["t"] != "welcome" || !row().Old {
+		t.Fatalf("new enough to be let in, and to be updated: %v %+v", w, row())
+	}
+	for _, c := range []string{"android", "watch"} { // one that this server has never heard of is let in too
+		if w := hello(map[string]any{"client": c, "app": "0.1.0", "api": 1}); w["t"] != "welcome" || row().Old {
+			t.Fatalf("%s: %v %+v", c, w, row())
+		}
+	}
+	if v := versionNow(phone.PublicKey().Bytes()); v.AppAPI != 0 {
+		t.Fatalf("an unknown app is told to update: %+v", v)
+	}
+	hello(map[string]any{"client": "ios", "app": "0.3.0", "api": 2})
+	if v := versionNow(phone.PublicKey().Bytes()); v.AppAPI != 3 || v.Ready {
 		t.Fatalf("%+v", v)
 	}
 	updateSince.Store(1)
 	defer updateSince.Store(0)
-	if !versionNow().Ready {
+	if !versionNow(nil).Ready {
 		t.Fatal("a new version waits, and it isn't said")
 	}
 }

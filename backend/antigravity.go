@@ -532,7 +532,7 @@ func agText(s string) map[string]any { return map[string]any{"type": "text", "te
 func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	command := strings.TrimSpace(in.Text) == "/compact"
 	if command && c.busy() {
-		return 409, errBody("It's working: stop it first, then compact")
+		return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 	}
 	session, was := c.meta.Session, c.meta.Told
 	if _, err := c.agOpen(); err != nil {

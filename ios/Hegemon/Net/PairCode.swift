@@ -107,7 +107,7 @@ struct PairCode: Equatable, Sendable {
                         socket.send(out) { e in if let e { c.resume(throwing: e) } else { c.resume() } }
                     }
                     let reply = try JSONSerialization.jsonObject(with: try await socket.receive()) as? [String: Any] ?? [:]
-                    if let why = reply["error"] as? String { throw RelayConnection.RelayError.refused(why) }
+                    if let why = reply["error"] as? String { throw RelayConnection.refusal(why, code: reply["code"] as? String) }
                     return reply
                 }
                 func bytes(_ v: Any?) throws -> Data {

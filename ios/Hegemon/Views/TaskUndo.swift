@@ -54,7 +54,7 @@ extension Todo {
 }
 
 extension AppStore {
-    var undoesTasks: Bool { (server?.api ?? 0) >= 16 }
+    var undoesTasks: Bool { server?.can("undo") == true }
 }
 
 /// On the page of a task whose changes are out of the project, or are to be, or couldn't be taken out.

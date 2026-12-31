@@ -80,7 +80,7 @@ extension ChatModel {
     /// The chat's last answer broke off since its agent was signed out.
     var brokeOffSignedOut: Bool {
         guard !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }), last.item.kind == "turn" else { return false }
-        return Engine(signedOut: last.item.error) != nil
+        return Engine(signedOut: last.item.signin, last.item.error) != nil
     }
 
     /// Takes that up again. The computer sees by itself whether there's something to take up, so twice does no harm.

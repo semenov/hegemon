@@ -21,7 +21,7 @@ struct DoneHistory: View {
             if tab == .usage { UsageView() }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            ChoiceBar(all: (store.server?.api ?? 0) >= 14 || tab == .usage ? Tab.allCases : [.tasks, .stats], name: \.name, id: "history.tab", picked: tab, fill: Theme.raised) { tab = $0 }
+            ChoiceBar(all: store.server?.can("usage") == true || tab == .usage ? Tab.allCases : [.tasks, .stats], name: \.name, id: "history.tab", picked: tab, fill: Theme.raised) { tab = $0 }
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
                 .readable()
                 .background(Theme.ground)
