@@ -24,7 +24,7 @@ What there is: the list, chats (reading, writing, answers, questions), tasks, th
 ## Building and starting
 
 ```sh
-tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (85 MB)
+tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (105 MB)
 tools/linux-app.sh put me@machine         # builds and installs it there, as a package would be, over the one that's there
 tools/android.sh gradle :desktop:window   # for this Mac: only to look at something quickly
 ```
@@ -46,7 +46,7 @@ tools/linux-release.py --trial <folder> [--version 0.1.1] [arm64]   # packages f
 
 **Nothing is out yet**: till `appsOut` has "linux", `/dl/latest/linux.txt` is 404, and the one command installs the server only and says nothing.
 
-- **One `tar.gz` for each processor**, 90 MB (123 unpacked), into the home folder without root, as the server. Not a `.deb` or AppImage: a `.deb` wants root for each update and serves one family of systems; an AppImage puts nothing in the menu and wants FUSE.
+- **One `tar.gz` for each processor**, 98 MB (149 unpacked), into the home folder without root, as the server. Not a `.deb` or AppImage: a `.deb` wants root for each update and serves one family of systems; an AppImage puts nothing in the menu and wants FUSE.
 - **A Java of its own** (`java/`, `jlink` from Eclipse Temurin's parts for that Linux, on the Mac): a desktop has none. Pinned with its sums in `tools/linux-release.py`; before a release take the latest of 21. A class that isn't there at run time: a module to add to `MODULES`.
 - The library that draws comes for six systems in one jar, 43 MB: only this one's goes in, into `native/`.
 - `package/install` does all with files, at the first time and at an update: `~/.local/share/lunokod/<version>`, the link `current` changed in one step, `~/.local/bin/lunokod`, the entry in the menu, the icon, `hegemon://` links (`xdg-mime`).
@@ -119,6 +119,21 @@ code as a phone's push** (`backend/notes_open.go`); what came during a break is 
   list, it stays off. It starts `…/lunokod/current/lunokod`, so an update changes nothing in it; `install --remove` takes it away. Not for a window with `HEGEMON_WINDOW`.
 - The package's own Java needs `jdk.security.auth` for the session bus: without it there's neither.
 
+## Dictation (hgm-b4bump, Dec 31)
+
+![Dictation](linux-dictation.png)
+
+Android's (`docs/android-dictation.md`), the same code: never a cloud, the model's own text, no hints. What differs is who recognizes:
+
+- **Tied to the server on this very computer** (`Speech.same`, `portHere`): that server does, one model for all devices, any of its models. Nothing leaves the computer, so nobody is asked for a yes, and this isn't one for another computer.
+- **Tied to another computer**: the window's own GigaAM v4 (`Giga`, `OwnSpeech`; 251 MB, into the state folder), also with no connection. Or the other computer, after a yes. It wants x86_64 or arm64 and 3 GB of memory (`system/ThisPhone.kt`).
+- **The microphone** (`system/Microphone.kt`): `parec` first, so PipeWire and PulseAudio give the one chosen in the desktop's settings; without it Java's sound over ALSA. One that breaks, or is silent for 1.5 s (no pieces at all), is opened anew.
+- **Keys**: Ctrl+D begins and stops. Meanwhile Enter sends, Escape stops and the words stay; the cross throws them away.
+- Minimized or closed to the icon, the window stops listening and what was said goes into the field, as on the Mac. Another program in front changes nothing.
+- Quitting in the middle isn't "too little memory": `OwnSpeech.leaves()` takes the mark `trying` back.
+- **The library**: ONNX Runtime 1.23.2 for Java, not newer, as on Android. Its jar has every system's: the build puts the classes into `lib/` and this one's two files into `speech/` (19 MB); `package/lunokod` says where they are. They want glibc 2.27.
+- Only on Linux: `HEARS` is false in a window on a Mac or Windows.
+
 ## A large screen (hgm-89paas, Dec 31)
 
 As the Mac app has it (`docs/mac-ipad.md`), in the shared code: Android has the same `DESK` as `false` and stays as it was. `views/Beside.kt`:
@@ -131,7 +146,7 @@ As the Mac app has it (`docs/mac-ipad.md`), in the shared code: Android has the 
 
 ### The keys
 
-Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (the general chat), Ctrl+K (the list), Ctrl+F (the chat), Page Up and Down, Escape, `Ctrl+,`, Ctrl+Q. Shown in Settings, Keyboard shortcuts (`ShortcutsRow`).
+Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (the general chat), Ctrl+K (the list), Ctrl+F (the chat), Ctrl+D (dictation), Page Up and Down, Escape, `Ctrl+,`, Ctrl+Q. Shown in Settings, Keyboard shortcuts (`ShortcutsRow`).
 
 - `OnKeys` where the thing is; `Hears` in the computer's `Hands.kt` gives a key to the last one that asked. With a Russian layout Java names the letter, not the key: `cyrillic` puts it back, a new shortcut's letter goes there too.
 - After Ctrl and a comma Java also says "a comma was typed": `Hears.first` swallows it, or it lands in the field that has just opened.
@@ -158,7 +173,6 @@ Java on X11 knows whole scales only, so at 125 or 150 % all would be small. `Sca
 | What | Now | Where it goes |
 |---|---|---|
 | Attachments, files dropped, pictures pasted | "plus" has Secret only | `AttachPanel`, `Taking` in `NotYet.kt`, `views/Composer.kt` |
-| Dictation | no microphone (`HEARS = false`) | `Ears`, `Mic` in `model/`, `system/` |
 | Sites and pages | `localhost` of this computer opens in the browser, others say "not yet" | `SitePage` in `NotYet.kt`; Android's proxy is `views/SitePage.kt` |
 | PDF | opens in another program | `PdfPages` |
 
@@ -200,6 +214,18 @@ Tried: a question answered by a button, a permission too, a press that opens the
 
 - GNOME shows notifications by a program of its own that wants `gjs`; and with `xfce4-notifyd` installed beside it that one may take its place.
 - `~/Dev/<project>/claude-mock-now.json` makes the mock begin a turn by itself; it needs its process alive, so write to the chat once first. `pkill -f` of a word in the same `ssh` line kills the line itself: write `[h]egemon`.
+
+**Dictation**, Dec 31, the same Ubuntu with PipeWire, a voice of macOS (`say -v Milena`) played into a pretend microphone:
+
+```sh
+pactl load-module module-null-sink sink_name=voice; pactl set-default-source voice.monitor
+paplay --device=voice one.wav          # an Audio/Source/Virtual can't be played into: paplay hangs
+```
+
+- Tried: both ways with their downloads, the server stopped, `parec` killed in the middle (it goes on; a word at the cut loses its end), no `parec`, no sound service at all (it says so), minimized, quit in the middle, the package with its own Java.
+- `TOWER_STATE=/nowhere` makes the server there "another computer" for the window. The models come from the relay in the machine.
+- Measured there: a step of 640 ms takes 26 to 43 ms, the window has 760 MB with its own model just loaded, the microphone opens in 60 ms, by ALSA in 280.
+- Not tried: a real microphone and a live voice, x86_64, KDE and GNOME, "On the other computer" chosen in the window.
 
 ## Windows
 

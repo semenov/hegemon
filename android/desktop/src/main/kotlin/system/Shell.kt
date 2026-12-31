@@ -41,8 +41,8 @@ import kotlin.math.max
 internal val CLIENT = OS.here.name.lowercase()
 /** What only this one can. */
 internal val CAN = emptyList<String>()
-/** Whether one can dictate here at all: not yet. */
-internal const val HEARS = false
+/** Whether one can dictate here at all: tried on Linux only. */
+internal val HEARS = OS.here == OS.Linux
 /** Whether a code is scanned with a camera here. */
 internal const val SCANS = false
 

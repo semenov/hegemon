@@ -171,7 +171,7 @@ class DictationTest {
 
     @Test fun endedInTheMiddleTwice() { put(); Disk(folder.root).saveSpeech(Speech.Kept(trying = true, strained = 1)); test(phone = Able()) { s, _ -> assertEquals(OwnSpeech.Trouble.Memory, s.speech.own.trouble); assertEquals(SpeechAsk.Weak, s.speech.before(s)) } }
 
-    @Test fun oneWhoHasTheComputerKeepsIt() { shelve(); Disk(folder.root).saveSpeech(Speech.Kept(agreed = true)); test(phone = Able()) { s, _ -> assertEquals(SpeechAsk.Go, s.speech.before(s)); assertEquals(Speech.Place.Computer, s.speech.ownPlace) } }
+    @Test fun oneWhoHasTheComputerKeepsIt() { shelve(); Disk(folder.root).saveSpeech(Speech.Kept(agreed = true)); test(phone = Able()) { s, _ -> assertEquals(SpeechAsk.Go, s.speech.before(s)); assertEquals(Speech.Place.Computer, s.speech.ownPlace(s)) } }
 
     @Test fun thePhoneStepsInForTheComputer() { put(); Disk(folder.root).saveSpeech(Speech.Kept(agreed = true)); test(phone = Able()) { s, c ->
         val d = c.field.dictation; d.start(); wait(1_500); assertTrue(byComputer); assertEquals("word1", d.heard)
@@ -315,7 +315,7 @@ class DictationTest {
 
     @Test fun whatIsAskedBefore() = test { s, _ ->
         val speech = s.speech
-        assertEquals(SpeechAsk.Consent, speech.before(s)); speech.agree(); val n = far.asked("/api/hearing").size
+        assertEquals(SpeechAsk.Consent, speech.before(s)); speech.agree(s); val n = far.asked("/api/hearing").size
         assertEquals(SpeechAsk.Go, speech.before(s)); assertEquals("the first words wait for nobody", n, far.asked("/api/hearing").size)
         Language.spoken = listOf("de", "en"); assertEquals("de", (speech.before(s) as SpeechAsk.Suited).language)
         speech.pick("multi"); assertEquals("multi", (speech.before(s) as SpeechAsk.Download).model.id)

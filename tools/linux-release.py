@@ -54,7 +54,7 @@ def package(arch, version, out, work, notices):
     os.remove(jar[0]); open(d + '/THIRD-PARTY.txt', 'w').write(notices)
     if open(d + '/version').read().strip() != version: stop('built with another version')
     machine = {'x64': 62, 'arm64': 183}[arch]
-    for f in (d + '/native/' + so, d + '/java/bin/java', d + '/java/lib/server/libjvm.so'):
+    for f in (d + '/native/' + so, d + '/speech/libonnxruntime.so', d + '/speech/libonnxruntime4j_jni.so', d + '/java/bin/java', d + '/java/lib/server/libjvm.so'):
         if int.from_bytes(open(f, 'rb').read(20)[18:20], 'little') != machine: stop(f"{f} isn't for {arch}")
     def plain(m): m.uid = m.gid = 0; m.uname = m.gname = ''; m.mode = 0o755 if m.isdir() or m.mode & 0o100 else 0o644; return m
     name = f'{out}/lunokod-linux-{arch}.tar.gz'
@@ -74,7 +74,7 @@ def licences():
         if not names: unknown.append(f'{g}:{a}:{v}')
         lines.append(f"{g}:{a}:{v}\t{', '.join(names) or '?'}")
     if unknown: step('no licence found for ' + ', '.join(unknown))
-    texts = ''.join(f'\n==== {n}\n\n{open(root + p).read()}\n' for n, p in (('Lunokod', '/NOTICE'), ('Skia', '/android/desktop/licenses/skia.txt'), ('Bouncy Castle', '/android/desktop/licenses/bouncycastle.txt'), ('dbus-java', '/android/desktop/licenses/dbus.txt'), ('Icons', '/android/app/src/main/assets/licenses/icons.txt'), ('Apache License 2.0', '/LICENSE')))
+    texts = ''.join(f'\n==== {n}\n\n{open(root + p).read()}\n' for n, p in (('Lunokod', '/NOTICE'), ('Skia', '/android/desktop/licenses/skia.txt'), ('Bouncy Castle', '/android/desktop/licenses/bouncycastle.txt'), ('dbus-java', '/android/desktop/licenses/dbus.txt'), ('ONNX Runtime', '/android/app/src/main/assets/licenses/onnxruntime.txt'), ('Icons', '/android/app/src/main/assets/licenses/icons.txt'), ('Apache License 2.0', '/LICENSE')))
     return '\n'.join(lines) + f'\n\nJava: Eclipse Temurin {JAVA}, GPL 2 with the Classpath Exception, the texts are in java/legal; its sources: https://github.com/adoptium/temurin21-binaries/releases\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n' + texts
 
 def gradle(*a, show=False): return sh('tools/android.sh', 'gradle', *a, show=show) if sys.platform == 'darwin' else sh('android/gradlew', '-p', 'android', '--console=plain', *a, show=show)

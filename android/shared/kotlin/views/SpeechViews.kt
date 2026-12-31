@@ -71,7 +71,7 @@ import kotlin.math.sin
 @Composable fun SpeechModels(store: Store) {
     val speech = store.speech; val own = speech.own; val online = store.connection == Connection.Online; val can = store.server?.can("hearing") != false
     // Without a computer's word there's still the one here
-    val all = speech.models(store).let { l -> if (l.any { it.id == Speech.OWN }) l else listOf(own.model) + l }.filter { it.id != Speech.OWN || speech.phones || speech.state(store, it.id) != null }
+    val all = speech.models(store).let { l -> if (l.any { it.id == Speech.OWN }) l else listOf(own.model) + l }.filter { it.id != Speech.OWN || speech.phones(store) || speech.state(store, it.id) != null }
     var loading by remember { mutableStateOf<SpeechModel?>(null) }; var removing by remember { mutableStateOf<SpeechModel?>(null) }
     LaunchedEffect(store, online) { if (online && can) speech.watch(store) }
     Text(tr("Choose what turns your voice into text. It runs on your own device or computer, the sound goes nowhere else and isn't kept.",
@@ -79,16 +79,16 @@ import kotlin.math.sin
     for (m in all) ModelCard(store, m, online, { loading = m }) { removing = m }
     if (!can) Text(Update.cannot(store.server), style = quiet(14))
     else if (!online) Text(tr("What the models are doing shows once there's a connection to the computer.", "Что с моделями, будет видно, когда появится связь с компьютером."), style = quiet(13))
-    fun here(m: SpeechModel) = m.id == Speech.OWN && speech.ownPlace == Speech.Place.Phone
+    fun here(m: SpeechModel) = m.id == Speech.OWN && speech.ownPlace(store) == Speech.Place.Phone
     val mb = own.model.mb
-    loading?.let { m -> val here = here(m); Ask(tr("Download the model?", "Скачать модель?"), if (here) tr("$mb MB to this device, once.", "$mb МБ на это устройство, один раз.") else tr("${m.name}: ${m.mb} MB to the computer, once. ", "${m.name}: ${m.mb} МБ на компьютер, один раз. ") + Speech.goes, tr("Download", "Скачать"), false) { yes ->
-        loading = null; if (yes) { speech.pick(m.id); if (here) own.load(store) else { speech.agree(); speech.load(store, m.id) } } } }
+    loading?.let { m -> val here = here(m); Ask(tr("Download the model?", "Скачать модель?"), if (here) tr("$mb MB to this device, once.", "$mb МБ на это устройство, один раз.") else tr("${m.name}: ${m.mb} MB to the computer, once. ", "${m.name}: ${m.mb} МБ на компьютер, один раз. ") + Speech.goes(store), tr("Download", "Скачать"), false) { yes ->
+        loading = null; if (yes) { speech.pick(m.id); if (here) own.load(store) else { speech.agree(store); speech.load(store, m.id) } } } }
     removing?.let { m -> val here = here(m); Ask(tr("Remove the model?", "Удалить модель?"), if (here) tr("$mb MB come free on this device.", "На этом устройстве освободится $mb МБ.") else tr("It's deleted from the computer, for all your devices.", "Она удалится с компьютера, для всех ваших устройств."), tr("Remove", "Удалить"), true) { yes ->
         removing = null; if (yes) if (here) own.remove() else speech.remove(store, m.id) } }
 }
 
 @Composable private fun ModelCard(store: Store, its: SpeechModel, online: Boolean, load: () -> Unit, remove: () -> Unit) {
-    val speech = store.speech; val both = its.id == Speech.OWN && speech.phones; val here = both && speech.ownPlace == Speech.Place.Phone; val m = if (here) speech.own.model else its; val on = speech.model == m.id; val shape = RoundedCornerShape(18.dp); var full by rememberSaveable(m.id) { mutableStateOf(false) }; var speaking by rememberSaveable { mutableStateOf(false) }; var moving by remember { mutableStateOf(false) }
+    val speech = store.speech; val both = its.id == Speech.OWN && speech.phones(store); val here = both && speech.ownPlace(store) == Speech.Place.Phone; val m = if (here) speech.own.model else its; val on = speech.model == m.id; val shape = RoundedCornerShape(18.dp); var full by rememberSaveable(m.id) { mutableStateOf(false) }; var speaking by rememberSaveable { mutableStateOf(false) }; var moving by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(shape).background(Theme.raised).then(if (on) Modifier.border(1.5.dp, Theme.accent.copy(alpha = 0.55f), shape) else Modifier)
         .clickable(m.state != "cannot", role = Role.RadioButton) { if (m.ready || m.going) speech.pick(m.id) else if (online) load() }.semantics { selected = on }.padding(16.dp), Arrangement.spacedBy(9.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,13 +103,13 @@ import kotlin.math.sin
             if (!whole) withStyle(SpanStyle(Theme.accent)) { append(tr(" and\u00A0$rest\u00A0more", " и\u00A0ещё\u00A0$rest")) }
         }, if (whole) Modifier else Modifier.clickable { full = true }, style = quiet(13))
         if (both) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.surface).padding(3.dp)) {
-            for ((words, p) in listOf(Speech.here to Speech.Place.Phone, Speech.there to Speech.Place.Computer)) (speech.ownPlace == p).let { now ->
+            for ((words, p) in listOf(Speech.here to Speech.Place.Phone, Speech.there(store) to Speech.Place.Computer)) (speech.ownPlace(store) == p).let { now ->
                 Text(words, Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).then(if (now) Modifier.background(Theme.raised) else Modifier).clickable(role = Role.Tab) { if (p == Speech.Place.Computer && !speech.agreed) moving = true else speech.choose(p) }.semantics { selected = now }.padding(horizontal = 6.dp, vertical = 11.dp),
                     style = ui(13.5, FontWeight.Medium, if (now) Theme.accent else Theme.muted), textAlign = TextAlign.Center)
             }
         }
         if (both && speech.own.trouble != null) Text(speech.own.troubleText, style = ui(13, color = Theme.attention).airy())
-        Text((if (both) "" else Speech.there + fullStop + " ") + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
+        Text((if (both) "" else Speech.there(store) + fullStop + " ") + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
         if (!m.why.isNullOrEmpty()) Text(ServerText.show(m.why), style = ui(13, color = Theme.attention).airy())
         if (m.going) Bar(m.progress, 5)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -119,7 +119,7 @@ import kotlin.math.sin
             if (on && m.id != Speech.OWN && m.languages.size > 1) speech.languages(m.id).let { l -> Small(if (l.isEmpty()) tr("Any language", "Любой язык") else l.joinToString { Speech.language(it) }, Theme.accent, Glyph.UpDown) { speaking = true } }
         }
     }
-    if (moving) Ask(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), Speech.goes, Speech.there, false) { yes -> moving = false; if (yes) speech.choose(Speech.Place.Computer) }
+    if (moving) Ask(Speech.move, Speech.goes(store), Speech.there(store), false) { yes -> moving = false; if (yes) speech.choose(Speech.Place.Computer) }
     if (speaking) Panel({ speaking = false }) { leave ->
         val now = speech.languages(m.id); val own = Language.spoken.filter { it in m.languages }
         @Composable fun One(words: String, yes: Boolean, does: () -> Unit) = Choice(if (yes) Glyph.Check else Glyph.Circle, words, if (yes) Theme.accent else Theme.text, press = does)
@@ -154,7 +154,7 @@ import kotlin.math.sin
             }, style = ui(25, FontWeight.Bold), textAlign = TextAlign.Center)
             Text(when {
                 state == "loading" && here -> tr("You can close this screen or go to another app, the download goes on.", "Можно закрыть этот экран или уйти в другое приложение, загрузка продолжится.")
-                ready && here -> if (own.trouble != null && speech.ownPlace != to) own.troubleText else tr("Your voice turns into text on this device, without the network.", "Голос превращается в текст прямо на устройстве, без сети.")
+                ready && here -> if (own.trouble != null && speech.ownPlace(store) != to) own.troubleText else tr("Your voice turns into text on this device, without the network.", "Голос превращается в текст прямо на устройстве, без сети.")
                 state == "loading" -> tr("The computer downloads it. You can close this screen, it goes on there.", "Скачивает компьютер. Этот экран можно закрыть, загрузка там продолжится.")
                 state == "preparing" -> tr("A few seconds more.", "Ещё несколько секунд.")
                 ready -> tr("Your voice turns into text on your computer. The sound isn't kept.", "Голос превращается в текст на вашем компьютере. Звук не сохраняется.")

@@ -108,7 +108,7 @@ private fun begin(args: Array<String>) {
     var desk: Desk? = null
     val dir = ThisComputer.folder; var networks = Networks.now()
     val disk = Disk(dir); val local = LocalNetwork(disk)
-    val world = World(OkNet(local) { networks.all.isNotEmpty() }, FileKeys(dir.resolve("keys")), disk, scope, ::elapsed, local = local, passed = dir.resolve("passed"),
+    val world = World(OkNet(local) { networks.all.isNotEmpty() }, FileKeys(dir.resolve("keys")), disk, scope, ::elapsed, local = local, passed = dir.resolve("passed"), mic = ::Microphone, phone = ThisPhone(),
         installer = installer, told = object : Told {
             override fun seen(computer: String, place: Place) { desk?.looks() }
             override fun waits(computer: String, entries: Set<String>) { desk?.waits(computer, entries) }
@@ -149,10 +149,13 @@ private fun begin(args: Array<String>) {
                 Only.called.collect { l -> if (l != HIDDEN) { here.open(); PairLink.of(l)?.let(computers.tying::opened) } }
             }
             DisposableEffect(state.isMinimized || !here.shown) { if (state.isMinimized || !here.shown) computers.pause() else computers.start(); onDispose {} }
+            // As on the Mac: another program in front changes nothing, but nobody is heard by a window they don't see
+            DisposableEffect(state.isMinimized || !here.shown) { val away = state.isMinimized || !here.shown; world.speech.own.away = away; if (away) world.dictating?.finish(); onDispose {} }
             CompositionLocalProvider(LocalShell provides Shell(world, here)) { Framed(window, state, here.shown) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } } }
         }
     }
     Only.end()
+    world.speech.own.leaves()
     runBlocking { desk?.end() }
     // What was written last goes to the disk
     runBlocking { withTimeoutOrNull(3_000) { withContext(world.writing) {} } }

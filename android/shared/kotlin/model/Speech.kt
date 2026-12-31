@@ -89,24 +89,28 @@ class Speech(private val world: World) {
     val agreed get() = kept.agreed
     val own = OwnSpeech(world, this)
 
+    /** The computer it's tied to is the very one the window is on: its server recognizes, for the other devices too, the sound stays here and nothing is asked about it. */
+    fun same(store: Store) = portHere(store.computer.id) != null
+    /** This device is to have a model of its own beside the computer's. */
+    fun phones(store: Store) = world.phone.able && !same(store)
     /** Where GigaAM v4 works, if it's the chosen one. Who has agreed to the computer already isn't asked anew. */
-    val ownPlace get() = if (!world.phone.able) Place.Computer else kept.place ?: if (kept.agreed || own.trouble != null) Place.Computer else Place.Phone
-    /** This phone could at all. */
-    val phones get() = world.phone.able
+    fun ownPlace(store: Store) = if (!phones(store)) Place.Computer else kept.place ?: if (kept.agreed || own.trouble != null) Place.Computer else Place.Phone
     /** Which it is now. One who speaks what this phone's model doesn't know is offered the computer's first. */
-    private val place get() = if (model != OWN || kept.model == null && !own.speaks) Place.Computer else ownPlace
+    private fun place(store: Store) = if (model != OWN || kept.model == null && !own.speaks) Place.Computer else ownPlace(store)
     fun choose(p: Place) { keep(kept.copy(place = p, agreed = kept.agreed || p == Place.Computer)); Log.add("speech: on ${if (p == Place.Phone) "this phone" else "the computer"}, as chosen") }
 
     /** This phone does it: it's to, or the computer can't just now and the model here knows what's spoken. */
-    fun here(store: Store) = own.model.ready && (place == Place.Phone || spare && (store.connection is Connection.Offline || store.server?.can("hearing") == false || state(store)?.ready == false))
+    fun here(store: Store) = own.model.ready && (place(store) == Place.Phone || spare && (store.connection is Connection.Offline || store.server?.can("hearing") == false || state(store)?.ready == false))
     val spare get() = own.model.ready && (if (model == OWN) emptyList() else languages(model).ifEmpty { listOf(Language.spoken.firstOrNull() ?: "ru") }).all { it in OwnSpeech.languages }
     /** What the microphone shows: the model it would go by. Null: not known yet. */
-    fun shown(store: Store) = if (place == Place.Phone || here(store)) own.model else state(store)
+    fun shown(store: Store) = if (place(store) == Place.Phone || here(store)) own.model else state(store)
     /** What's spoken to it; none: it finds out itself. */
     fun languages(model: String) = kept.languages[model].orEmpty()
     fun pick(model: String) { keep(kept.copy(model = model)); Log.add("speech: by $model, as chosen") }
     fun speak(l: List<String>, to: String) { keep(kept.copy(languages = if (l.isEmpty()) kept.languages - to else kept.languages + (to to l))) }
-    fun agree() { keep(kept.copy(agreed = true)) }
+    /** Where nothing leaves the computer there's nothing to agree to, and it isn't a yes for another one. */
+    fun agree(store: Store) { if (!same(store)) keep(kept.copy(agreed = true)) }
+    private fun allowed(store: Store) = agreed || same(store)
 
     fun models(store: Store) = kept.said[store.computer.id].orEmpty()
     /** The chosen one, or another. */
@@ -130,18 +134,18 @@ class Speech(private val world: World) {
     suspend fun before(store: Store): SpeechAsk {
         val can = store.server?.can("hearing")
         // This phone doesn't manage, and nobody has said what to do about it
-        val weak = world.phone.able && model == OWN && own.speaks && kept.place == null && !agreed && own.trouble != null
+        val weak = phones(store) && model == OWN && own.speaks && kept.place == null && !agreed && own.trouble != null
         if (weak && can == true && store.connection !is Connection.Offline) return SpeechAsk.Weak
         if (here(store)) return SpeechAsk.Go
-        if (place == Place.Phone || weak && can == false) return if (own.model.going) SpeechAsk.Loading else if (store.connection is Connection.Offline) SpeechAsk.Say(tr("Speech recognition has to be downloaded first, and there's no connection to the computer now.", "Сначала нужно скачать распознавание речи, а связи с компьютером сейчас нет.")) else SpeechAsk.Fetch
+        if (place(store) == Place.Phone || weak && can == false) return if (own.model.going) SpeechAsk.Loading else if (store.connection is Connection.Offline) SpeechAsk.Say(tr("Speech recognition has to be downloaded first, and there's no connection to the computer now.", "Сначала нужно скачать распознавание речи, а связи с компьютером сейчас нет.")) else SpeechAsk.Fetch
         if (store.connection is Connection.Offline) return SpeechAsk.Away
         if (store.server?.can("hearing") == false) return SpeechAsk.Say(Update.cannot(store.server))
-        if (agreed && state(store)?.ready == true && suited(store) == null) return SpeechAsk.Go
+        if (allowed(store) && state(store)?.ready == true && suited(store) == null) return SpeechAsk.Go
         try { refresh(store) } catch (e: IOException) { return SpeechAsk.Say(e.shown) }
         suited(store)?.let { (m, l) -> if (!m.ready) return SpeechAsk.Suited(m, l); pick(m.id) }
         val m = state(store) ?: return SpeechAsk.Say(Update.cannot(store.server))
         return when {
-            m.ready -> if (agreed) SpeechAsk.Go else SpeechAsk.Consent
+            m.ready -> if (allowed(store)) SpeechAsk.Go else SpeechAsk.Consent
             m.going -> SpeechAsk.Loading
             m.state == "cannot" -> SpeechAsk.Say(ServerText.show(m.why.orEmpty()))
             else -> SpeechAsk.Download(m)
@@ -199,9 +203,13 @@ class Speech(private val world: World) {
         const val OWN = "gigaam-v4"
         const val NAME = "GigaAM v4"
         /** Said before the first sound goes there. */
-        val goes get() = tr("What you dictate goes to your computer encrypted, is recognized there and isn't kept.", "Звук уйдёт на ваш компьютер в зашифрованном виде, распознается там и не сохранится.")
-        val here get() = tr("On this phone", "На этом телефоне")
-        val there get() = tr("On the computer", "На компьютере")
+        fun goes(store: Store) = if (store.speech.same(store)) tr("The sound stays on this computer and isn't kept.", "Звук останется на этом компьютере и не сохранится.")
+            else if (DESK) tr("What you dictate goes encrypted to the other computer, the one you're connected to, is recognized there and isn't kept.", "Звук уйдёт в зашифрованном виде на другой компьютер, к которому вы подключены, распознается там и не сохранится.")
+            else tr("What you dictate goes to your computer encrypted, is recognized there and isn't kept.", "Звук уйдёт на ваш компьютер в зашифрованном виде, распознается там и не сохранится.")
+        /** The question. */
+        val move get() = if (DESK) tr("Recognize speech on the other computer?", "Распознавать речь на другом компьютере?") else tr("Recognize speech on the computer?", "Распознавать речь на компьютере?")
+        val here get() = if (DESK) tr("On this computer", "На этом компьютере") else tr("On this phone", "На этом телефоне")
+        fun there(store: Store) = if (store.speech.same(store)) here else if (DESK) tr("On the other computer", "На другом компьютере") else tr("On the computer", "На компьютере")
         /** By the system's name for it. `alone`: with a capital, in a list of its own. */
         fun language(code: String, alone: Boolean = true): String {
             val l = Language.locale; val name = Locale.forLanguageTag(code).getDisplayLanguage(l).ifEmpty { code }

@@ -22,6 +22,8 @@ interface Phone {
     val able: Boolean get() = false
     /** All it has, in bytes, by Android's word: a phone of 8 GB says some 7.5. */
     val memory: Long get() = 0
+    /** Less than this is too little for the model and all else there is. A phone sold with 6 GB says some 5.5; the model takes half a gigabyte, and one of 4 GB ends other apps for that, and then us. */
+    val least: Long get() = 5_200_000_000L
     fun room(at: File): Long = Long.MAX_VALUE
     /** What the model is made of. */
     val parts: List<OwnSpeech.Part> get() = OwnSpeech.parts
@@ -51,9 +53,9 @@ class OwnSpeech(private val world: World, private val speech: Speech) {
     }
 
     /** Why it doesn't manage: found out here, not guessed by the phone's name. */
-    val trouble get() = if (world.phone.memory < LEAST || speech.kept.strained >= 2) Trouble.Memory else if ((speech.kept.pace ?: 0) > SLOW) Trouble.Slow else null
-    val troubleText get() = if (trouble == Trouble.Memory) tr("This phone has too little memory for speech recognition.", "Этому телефону не хватает памяти для распознавания речи.")
-        else tr("This phone recognizes speech too slowly.", "Этот телефон распознаёт речь слишком медленно.")
+    val trouble get() = if (world.phone.memory < world.phone.least || speech.kept.strained >= 2) Trouble.Memory else if ((speech.kept.pace ?: 0) > SLOW) Trouble.Slow else null
+    val troubleText get() = if (trouble == Trouble.Memory) if (DESK) tr("This computer has too little memory for speech recognition.", "Этому компьютеру не хватает памяти для распознавания речи.") else tr("This phone has too little memory for speech recognition.", "Этому телефону не хватает памяти для распознавания речи.")
+        else if (DESK) tr("This computer recognizes speech too slowly.", "Этот компьютер распознаёт речь слишком медленно.") else tr("This phone recognizes speech too slowly.", "Этот телефон распознаёт речь слишком медленно.")
 
     // The loading
 
@@ -182,6 +184,8 @@ class OwnSpeech(private val world: World, private val speech: Speech) {
             }
         }
     }
+    /** The person closes the app, in the middle of a dictation too: that's no sign of too little memory. */
+    fun leaves() = speech.keep(speech.kept.copy(trying = false))
     suspend fun feed(h: Hearing, pcm: ByteArray, last: Boolean): String = withContext(line) { if (pcm.isNotEmpty() || last) h.hear(pcm, last); h.text }
     private suspend fun release() = withContext(NonCancellable + line) { if (users == 0) { ears?.close(); ears = null } }
 
@@ -197,8 +201,6 @@ class OwnSpeech(private val world: World, private val speech: Speech) {
             Part("v4_rnnt_640ms_stream_step.int8.onnx", 241144602, "c0eb2185b884ceaef5f0ab79d01f6032591577f1aabbf04b85e7e157436ed69c"),
         )
         val languages = listOf("ru", "en")
-        /** A phone sold with 6 GB says some 5.5; the model takes half a gigabyte, and one of 4 GB ends other apps for that, and then us. */
-        private const val LEAST = 5_200_000_000L
         /** A step is 640 ms of sound. One that takes longer than this leaves too little for the rest of the phone, and warm it gets slower. */
         private const val SLOW = 400
         private const val SPARE = 100_000_000L

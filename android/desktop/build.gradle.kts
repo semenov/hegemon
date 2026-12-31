@@ -70,6 +70,7 @@ dependencies {
     implementation("com.google.zxing:core:3.6.0") // draws the code for another device
     implementation("com.github.hypfvieh:dbus-java-core:5.2.2") // notifications and the icon in the panel, on Linux; all Java
     implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime:1.23.2") // speech; the same as Android's, and not newer for the same reason
     runtimeOnly("org.slf4j:slf4j-nop:2.0.17") // else it says on every start that it has nowhere to log
     testImplementation("junit:junit:4.13.2")
 }
@@ -77,10 +78,14 @@ dependencies {
 compose.desktop.application { mainClass = "ai.semenov.hegemon.MainKt" }
 
 /** The window as a folder: lib/, a command that starts it with the Java there is, and what the package needs. tools/linux-release.py makes a package of it, with a Java of its own. */
+// Speech comes for five systems in one jar, 75 MB: only its classes go into lib/, and this system's library beside them, ready to be loaded
+val speech = configurations.runtimeClasspath.map { c -> c.files.single { it.name.startsWith("onnxruntime-") } }
+val speechClasses = tasks.register<Jar>("speechClasses") { archiveBaseName = "onnxruntime-classes"; from(speech.map(::zipTree)) { exclude("ai/onnxruntime/native/**", "META-INF/MANIFEST.MF") } }
 val window = tasks.register<Sync>("window") {
-    into("lib") { from(tasks.jar) }
+    into("lib") { from(tasks.jar, speechClasses) }
+    into("speech") { from(speech.map(::zipTree)) { val own = target.replace("macos", "osx").replace("windows", "win").replace("arm64", "aarch64"); include("ai/onnxruntime/native/$own/*.*"); exclude("**/*.dSYM"); eachFile { path = "speech/$name" }; includeEmptyDirs = false } }
     // Google's libraries and JetBrains' of the same name have files of the same name: the group goes before it
-    for (a in configurations.runtimeClasspath.get().incoming.artifacts.resolvedArtifacts.get()) (a.id.componentIdentifier as? ModuleComponentIdentifier)?.let { m ->
+    for (a in configurations.runtimeClasspath.get().incoming.artifacts.resolvedArtifacts.get()) (a.id.componentIdentifier as? ModuleComponentIdentifier)?.takeIf { it.group != "com.microsoft.onnxruntime" }?.let { m ->
         into("lib") { from(a.file) { rename { "${m.group}.$it" } } }
     }
     from("package") { filePermissions { unix("755") }; include("lunokod", "install", "renew") }

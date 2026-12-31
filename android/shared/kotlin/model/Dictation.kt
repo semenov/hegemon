@@ -141,7 +141,7 @@ class Dictation(private val world: World, private val store: Store, private val 
             if (!m.held && !m.broken && (since == null || came.isNotEmpty())) {
                 if (since != null) { sound.add(ByteArray(BYTES / 2)); since = null; cut = false; Log.add("microphone: goes on") } // half a second: a word broken off and the next one don't become one
                 sound.add(came); level = level * 0.5f + m.level * 0.5f
-                if (sound.size >= world.mostSound) return broke(tr("Recording stopped: the phone can't hold more sound until what you said has become text.", "Запись остановлена: пока сказанное не стало текстом, больше звука телефон не удержит."))
+                if (sound.size >= world.mostSound) return broke(if (DESK) tr("Recording stopped: no more sound can be held until what you said has become text.", "Запись остановлена: пока сказанное не стало текстом, больше звука не удержать.") else tr("Recording stopped: the phone can't hold more sound until what you said has become text.", "Запись остановлена: пока сказанное не стало текстом, больше звука телефон не удержит."))
                 continue
             }
             sound.add(came)

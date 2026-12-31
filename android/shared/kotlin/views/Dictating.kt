@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -87,7 +88,7 @@ import kotlin.math.sin
 
     val title = tr("Dictation", "Диктовка"); val no = tr("No", "Нет"); val close = { ask = null }
     val load = tr("Download speech recognition to the computer?", "Скачать распознавание речи на компьютер?")
-    fun download(m: SpeechModel) { ask = null; speech.agree(); speech.load(store, m.id); loading = Speech.Place.Computer }
+    fun download(m: SpeechModel) { ask = null; speech.agree(store); speech.load(store, m.id); loading = Speech.Place.Computer }
     /** The computer is to do it, and they've read where the sound goes. */
     fun there() { ask = null; speech.choose(Speech.Place.Computer); tap() }
     fun fetch() { ask = null; if (speech.own.trouble != null) speech.choose(Speech.Place.Phone); speech.own.load(store); loading = Speech.Place.Phone }
@@ -96,22 +97,22 @@ import kotlin.math.sin
         SpeechAsk.Fetch -> {
             val mb = speech.own.model.mb; val other = store.server?.can("hearing") == true
             val one = tr("To dictate, the app needs a speech model for Russian: $mb MB, once. Then it works on this device, without the network.", "Для диктовки нужна модель русской речи: $mb МБ, один раз. Дальше всё работает на самом устройстве, без сети.")
-            Asked(tr("Download speech recognition?", "Скачать распознавание речи?"), if (other) one + "\n\n" + tr("Or your computer can do it: nothing to download here. ", "Или это может делать компьютер: сюда ничего скачивать не нужно. ") + Speech.goes else one, close,
-                *listOfNotNull(tr("Download", "Скачать") to ::fetch, if (other) Speech.there to ::there else null, if (other) tr("Other models", "Другие модели") to { ask = null; models = true } else null, no to close).toTypedArray())
+            Asked(tr("Download speech recognition?", "Скачать распознавание речи?"), if (other) one + "\n\n" + (if (DESK) tr("Or the other computer can do it: nothing to download here. ", "Или это может делать другой компьютер: сюда ничего скачивать не нужно. ") else tr("Or your computer can do it: nothing to download here. ", "Или это может делать компьютер: сюда ничего скачивать не нужно. ")) + Speech.goes(store) else one, close,
+                *listOfNotNull(tr("Download", "Скачать") to ::fetch, if (other) Speech.there(store) to ::there else null, if (other) tr("Other models", "Другие модели") to { ask = null; models = true } else null, no to close).toTypedArray())
         }
-        SpeechAsk.Weak -> Asked(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), speech.own.troubleText + " " + Speech.goes, close,
-            Speech.there to ::there, Speech.here to { ask = null; speech.choose(Speech.Place.Phone); if (speech.own.model.ready) tap() else fetch() }, tr("Cancel", "Отмена") to close)
-        SpeechAsk.Consent -> Ask(tr("Recognize speech on the computer?", "Распознавать речь на компьютере?"), Speech.goes, tr("Dictate", "Диктовать"), false) { yes -> ask = null; if (yes) { speech.agree(); allowed() } }
-        is SpeechAsk.Download -> Asked(load, tr("${a.model.mb} MB, once. Then your devices can dictate through it.", "${a.model.mb} МБ, один раз. После этого ваши устройства смогут диктовать через него.") + " " + Speech.goes, close,
+        SpeechAsk.Weak -> Asked(Speech.move, speech.own.troubleText + " " + Speech.goes(store), close,
+            Speech.there(store) to ::there, Speech.here to { ask = null; speech.choose(Speech.Place.Phone); if (speech.own.model.ready) tap() else fetch() }, tr("Cancel", "Отмена") to close)
+        SpeechAsk.Consent -> Ask(Speech.move, Speech.goes(store), tr("Dictate", "Диктовать"), false) { yes -> ask = null; if (yes) { speech.agree(store); allowed() } }
+        is SpeechAsk.Download -> Asked(load, tr("${a.model.mb} MB, once. Then your devices can dictate through it.", "${a.model.mb} МБ, один раз. После этого ваши устройства смогут диктовать через него.") + " " + Speech.goes(store), close,
             tr("Download", "Скачать") to { download(a.model) }, tr("Other models", "Другие модели") to { ask = null; models = true }, no to close)
-        is SpeechAsk.Suited -> Speech.language(a.language, false).let { l -> Asked(load, tr("The model ${a.model.name} knows your language ($l). It runs on the computer: ${a.model.mb} MB, once. ", "Ваш язык ($l) знает модель ${a.model.name}. Она работает на компьютере: ${a.model.mb} МБ, один раз. ") + Speech.goes, close,
+        is SpeechAsk.Suited -> Speech.language(a.language, false).let { l -> Asked(load, tr("The model ${a.model.name} knows your language ($l). It runs on the computer: ${a.model.mb} MB, once. ", "Ваш язык ($l) знает модель ${a.model.name}. Она работает на компьютере: ${a.model.mb} МБ, один раз. ") + Speech.goes(store), close,
             tr("Download", "Скачать") to { speech.pick(a.model.id); download(a.model) }, tr("Other models", "Другие модели") to { ask = null; models = true }, no to close) }
         SpeechAsk.Away -> Said(title, tr("Speech is recognized on the computer, and there's no connection to it now.", "Речь распознаётся на компьютере, а связи с ним сейчас нет."), close)
         is SpeechAsk.Say -> Said(title, a.text, close)
     }
     if (refused) Asked(title, tr("Lunokod can't use the microphone. Allow it in the app's settings.", "У Lunokod нет доступа к микрофону. Разрешите его в настройках приложения."), { refused = false },
         tr("Open the settings", "Открыть настройки") to { refused = false; context.ownSettings() }, tr("Cancel", "Отмена") to { refused = false })
-    loading?.let { to -> SpeechLoading(store, to, { loading = null }) { loading = null; if (to == Speech.Place.Computer) speech.agree(); tap() } }
+    loading?.let { to -> SpeechLoading(store, to, { loading = null }) { loading = null; if (to == Speech.Place.Computer) speech.agree(store); tap() } }
     if (models) Panel({ models = false }) { Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) { SpeechModels(store) } }
     said.error?.let { Said(title, it) { said.error = null } }
     if (said.stuck) Asked(title, said.stuckWhy?.let { if (it.endsWith(".")) "$it " else "$it. " }.orEmpty() + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз."), {},
@@ -139,6 +140,8 @@ import kotlin.math.sin
 /** The composer's box while one dictates: the text as it's heard, and under it what can be done. */
 @Composable fun Dictating(said: Dictation, high: Dp, modifier: Modifier, send: () -> Unit) = Column(modifier.padding(8.dp), Arrangement.spacedBy(6.dp)) {
     val touch = LocalHapticFeedback.current; val finishing = said.phase == Dictation.Phase.Finishing
+    // With a keyboard: Enter sends, Escape stops and the words stay in the field
+    OnKeys(listOf(Key.Enter, Key.NumPadEnter, Key.Escape), bare = true) { if (said.phase == Dictation.Phase.Recording && !said.fresh) if (it == Key.Escape) said.finish() else send() }
     Words(said, Modifier.padding(horizontal = 10.dp).padding(top = 6.dp).heightIn(min = 40.dp, max = high.coerceIn(72.dp, 260.dp)).alpha(if (finishing) 0.6f else 1f))
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.clip(CircleShape).background(Theme.raised)) { IconPress(Glyph.Cross, tr("Discard dictation", "Отменить диктовку"), size = 17) { touch.performHapticFeedback(HapticFeedbackType.ContextClick); said.cancel() } }

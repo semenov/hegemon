@@ -1,6 +1,6 @@
 # Dictation and voice
 
-In a browser: `docs/web-app.md`, Dictation. On Android: `docs/android-dictation.md`.
+In a browser: `docs/web-app.md`, Dictation. On Android: `docs/android-dictation.md`. In the window for Linux: `docs/linux-app.md`, Dictation.
 
 ## On the device itself: iPhone, iPad (Dec 27, hgm-ckr3xx) and the Mac app (Dec 28, hgm-jzru56)
 

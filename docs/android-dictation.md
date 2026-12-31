@@ -1,5 +1,7 @@
 # Dictation in the app for Android
 
+The window for Linux has the same code; what differs there: `docs/linux-app.md`, Dictation.
+
 Two ways, as on the iPhone: **on the phone itself**, for one that manages (below), and **on the computer**, there since Dec 31 (`docs/protocol.md`, Dictation on the computer; how the iPhone does it: `docs/dictation.md`); the app sends 16 kHz sound over its ordinary connection. The models to
 choose from come from the computer as a ready list, with
 their texts and languages (`GET /api/hearing`): show it as it is. Android's own recognition isn't used: it may send the voice to Google.
@@ -24,7 +26,7 @@ before), `Splice.kt`; `views/Dictating.kt` (the composer's box), `SpeechViews.kt
 
 Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` and the relay's folder `gigaam-v4-rnnt-640-int8`, 252 MB. No cloud, nothing paid; the sound doesn't leave the phone.
 
-- **`model/Giga.kt`**: `voice/giga.go` step for step in Kotlin (spectrum, encoder, greedy decoder), and `VoiceGate` after `VoiceGate.swift`. A change to the search or the gate is made in all three places. What goes from a step into the next stays in the library's memory, not copied.
+- **`model/Giga.kt`** (in `android/shared`, for Linux too): `voice/giga.go` step for step in Kotlin (spectrum, encoder, greedy decoder), and `VoiceGate` after `VoiceGate.swift`. A change to the search or the gate is made in all three places. What goes from a step into the next stays in the library's memory, not copied.
 - **`model/OwnSpeech.kt`**: the loading, the model in memory, whether the phone manages. `Speech.kt`: who does it now (`here`, `ownPlace`, `before`). `Dictation.hear()` is the phone's half, `talk()` the computer's.
 - **The library is ONNX Runtime 1.23.2, on purpose not newer**: from 1.29 on its AAR has Microsoft's telemetry (a content provider that starts with the app, and an HTTP client). Checked in the archives of 1.23.2 to 1.32.0. A newer one: look for `Telemetry` in its manifest first.
 - It comes in the APK, for arm64 only, compressed: some 7 MB. Not loaded later: Play forbids an app to download programs. `keep.txt` keeps its Java names, or a release build crashes at the first dictation. Its licence: `assets/licenses/onnxruntime.txt`.

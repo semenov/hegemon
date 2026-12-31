@@ -231,8 +231,8 @@ private val KeyEvent.latin: Key get() {
     val typed = awtEventOrNull ?: return key
     val i = cyrillic.indexOf((typed.extendedKeyCode - 0x1000000).toChar().lowercaseChar()); return if (typed.extendedKeyCode < 0x1000000 || i < 0) key else places[i]
 }
-private const val cyrillic = "йтакбь"
-private val places = listOf(Key.Q, Key.N, Key.F, Key.K, Key.Comma, Key.M)
+private const val cyrillic = "йтакбьв"
+private val places = listOf(Key.Q, Key.N, Key.F, Key.K, Key.Comma, Key.M, Key.D)
 
 @Composable internal fun OnKeys(keys: List<Key>, bare: Boolean = false, does: (Key) -> Unit) {
     val now by rememberUpdatedState(does)
@@ -263,7 +263,7 @@ internal fun Modifier.returnSends(field: TextFieldState, send: () -> Unit) = onP
         for ((keys, what) in listOf(
             "Enter" to tr("Send", "Отправить"), "$shift + Enter" to tr("New line", "Новая строка"),
             "Ctrl + N" to tr("New project or topic", "Новый проект или тема"), "Ctrl + 1…9" to tr("Chats in the list, in order", "Чаты списка по порядку"), "Ctrl + 0" to General.name,
-            "Ctrl + K" to tr("Find in the list", "Найти в списке"), "Ctrl + F" to tr("Find in the chat", "Найти в чате"), "Page Up, Page Down" to tr("Scroll the chat", "Листать чат"),
+            "Ctrl + K" to tr("Find in the list", "Найти в списке"), "Ctrl + F" to tr("Find in the chat", "Найти в чате"), *(if (HEARS) arrayOf("Ctrl + D" to tr("Dictate, and stop", "Диктовать и закончить")) else emptyArray()), "Page Up, Page Down" to tr("Scroll the chat", "Листать чат"),
             "Escape" to tr("Close or go back", "Закрыть или вернуться"), "Ctrl + ," to tr("Settings", "Настройки"), "Ctrl + Q" to tr("Quit", "Выйти"))) Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Text(what, Modifier.weight(1f), style = ui(15)); Text(keys, Modifier.clip(RoundedCornerShape(8.dp)).background(Theme.raised).padding(horizontal = 9.dp, vertical = 4.dp), style = ui(13.5, FontWeight.Medium, Theme.muted))
             }

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
@@ -88,6 +89,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
     var attaching by rememberSaveable { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }
     val said = field.dictation; var refocus by rememberSaveable { mutableStateOf(false) }
     val speak = rememberSpeaker(field) { val at = field.state.selection.takeIf { writing }; refocus = writing; focus.clearFocus(); said.start(at?.min, at?.max) }
+    if (HEARS && typed) OnKeys(listOf(Key.D)) { if (!said.active) { if (!sending) speak() } else if (!said.fresh) said.finish() }
     if (typed) TypedInto(field.state, !sending && !said.active) { me.requestFocus() }
     LaunchedEffect(said.active) { if (!said.active && refocus) { refocus = false; me.requestFocus() } }
 

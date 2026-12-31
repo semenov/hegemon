@@ -14,7 +14,7 @@ Lunokod is under the Apache License 2.0 (`LICENSE`). What's listed here belongs 
 | noble-ciphers, © Paul Miller, © Thomas Pornin | built into `backend/web/app.js` | MIT, `backend/web/licenses.txt` |
 | Feather, © Cole Bemis, and Lucide, © Lucide Icons and Contributors: some icons are drawn after theirs | `web/src/views/icons.tsx`, `android/shared/kotlin/views/Icons.kt` | MIT and ISC, `web/public/licenses.txt` |
 | Gradle Wrapper, © the Gradle authors | `android/gradlew`, `android/gradle/wrapper` | Apache 2.0 |
-| ONNX Runtime's license and notices, for the library in the Android app | `android/app/src/main/assets/licenses/onnxruntime.txt` | the text itself |
+| ONNX Runtime's license and notices, for the library in the Android app and the window for Linux | `android/app/src/main/assets/licenses/onnxruntime.txt` | the text itself |
 
 Fonts may not be sold by themselves, and a changed font has to stay under the OFL.
 
@@ -28,7 +28,7 @@ Not in the repository: they are fetched when building. Released files come with 
 - **The iPhone, iPad and Mac app**: no libraries but Apple's. Its icons are Apple's SF Symbols, drawn by the system; they may be used only on Apple's platforms, so they aren't here.
 - **The Android app** (`android/app/build.gradle.kts`): AndroidX, Kotlin, OkHttp, ZXing, Firebase Messaging (Apache 2.0); Bouncy Castle (its own license, the same as MIT); ONNX Runtime (MIT). With Firebase come Google's Play services, which aren't open source: they're under the
   [Android Software Development Kit License](https://developer.android.com/studio/terms).
-- **The window for Linux** (`android/desktop/build.gradle.kts`): Compose Multiplatform, Skiko, Kotlin, OkHttp, ZXing (Apache 2.0), Skia inside Skiko (BSD 3-Clause), Bouncy Castle, dbus-java and SLF4J (MIT; the texts: `android/desktop/licenses`).
+- **The window for Linux** (`android/desktop/build.gradle.kts`): Compose Multiplatform, Skiko, Kotlin, OkHttp, ZXing (Apache 2.0), Skia inside Skiko (BSD 3-Clause), Bouncy Castle, dbus-java, SLF4J and ONNX Runtime (MIT; the texts: `android/desktop/licenses`).
   Its package has a Java of its own, Eclipse Temurin 21: GPL 2 with the Classpath Exception, its texts in `java/legal`.
 
 ## Fetched while it works
