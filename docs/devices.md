@@ -36,7 +36,7 @@ Apple's rule 5.1.1(v): what can be made in the app can be deleted there. Setting
 - The button is there only when the relay names `erase` in `/v1/about`: until such a relay is deployed nobody sees it.
 - A computer that's off can't sign: the page says to turn it on, or to sign another one in with the same email and delete it there.
 - Letters' limits keep the address in memory for up to a day; without that, deleting would be a way around them. A reported problem's address is a letter of its own (`relay/reports.go`).
-- `hegemon` in a terminal has only `logout`. On Android there's no button yet.
+- `hegemon` in a terminal has only `logout`. On Android it's as on the iPhone (`AccountPage`).
 - Tests: `TestErase` in the relay and in `backend/account_test.go`; `Connecting/testEmail`.
 
 ## Strangers (hgm-n8wtg8, Dec 29)

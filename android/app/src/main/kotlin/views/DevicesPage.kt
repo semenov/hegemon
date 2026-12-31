@@ -39,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -142,15 +144,35 @@ private fun here(d: Device): String {
     var list by remember { mutableStateOf<DeviceList?>(null) }; var trouble by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
     var another by rememberSaveable { mutableStateOf(false) } // signed in or waiting, and asks for another address
-    var leaving by rememberSaveable { mutableStateOf(false) }; val mail = rememberTextFieldState()
+    var leaving by rememberSaveable { mutableStateOf(false) }; val mail = rememberTextFieldState(); val touch = LocalHapticFeedback.current
+    var counting by remember { mutableStateOf(false) }; var takes by rememberSaveable { mutableIntStateOf(1) }
+    var erasing by rememberSaveable { mutableStateOf<String?>(null) } // asks whether to delete it
+    var erased by rememberSaveable { mutableStateOf<String?>(null) } // the email that's just been deleted
     suspend fun load() { try { store.devices()?.let { list = it } } catch (e: RelayError) { trouble = e.shown } catch (e: ServerError) { trouble = e.shown } }
     Every(2_500, Unit) { load() }
     // Not the page's own work: it goes through also when the page is left
     fun change(address: String?) { busy = true; error = null; store.act {
         try { account(address); load(); another = false } catch (e: RelayError) { error = e.shown } catch (e: ServerError) { error = e.shown } finally { busy = false }
     } }
+    // How many computers it would take is asked before the question
+    fun count() { counting = true; error = null; store.act {
+        try { val a = freshAccount(); if (a?.mail != null) { takes = a.computers; erasing = a.mail } else load() } // deleted meanwhile from another computer
+        catch (e: RelayError) { error = e.shown + "\n\n" + unreachable() } catch (e: ServerError) { error = e.shown } finally { counting = false }
+    } }
+    fun erase(address: String) { busy = true; error = null; store.act {
+        try { eraseAccount(address); load(); erased = address; touch.performHapticFeedback(HapticFeedbackType.Confirm) }
+        catch (e: RelayError) { error = e.shown + "\n\n" + unreachable(); load() } catch (e: ServerError) { error = e.shown; load() } finally { busy = false }
+    } }
 
-    val l = list ?: return@Page trouble?.let { Text(it, style = quiet(15)) } ?: Wait()
+    erased?.let {
+        Section(null) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(3.dp)) {
+            Text(it, style = ui(17, FontWeight.SemiBold)); Text(tr("Deleted from Hegemon's server", "Удалена с сервера Hegemon"), style = ui(14, color = Theme.green))
+        } }
+        Text(tr("The chats are where they were, and the devices are still connected. Other computers with this email will notice within an hour; one that's off, once it's on.",
+            "Чаты на месте, устройства по-прежнему подключены. Другие компьютеры с этой почтой узнают об этом в течение часа, выключенные после включения."), style = quiet(15))
+        return@Page QuietButton(tr("Sign in with an email", "Войти с почтой")) { erased = null }
+    }
+    val l = list ?: return@Page trouble?.let { Text(it, style = quiet(15)); Text(unreachable(), style = quiet(15)) } ?: Wait()
     val waiting = l.account.waiting.takeIf { !another }; val now = l.account.mail.takeIf { !another }
     if (waiting != null) {
         Text(tr("A letter is on its way to ${waiting.mail}. Open its link on any device, check that the page shows this number, and press “Let it in”.",
@@ -163,7 +185,8 @@ private fun here(d: Device): String {
             SelectionContainer { Text(now, style = ui(17, FontWeight.SemiBold)) }; Text(tr("${l.computer} is signed in", "Компьютер ${l.computer} вошёл"), style = ui(14, color = Theme.green))
         } }
         QuietButton(tr("Another address", "Другой адрес")) { mail.setTextAndPlaceCursorAtEnd(""); another = true }
-        QuietButton(tr("Sign out", "Выйти")) { leaving = true }
+        QuietButton(tr("Sign out", "Выйти"), color = Theme.red) { leaving = true }
+        if (l.account.erase) QuietButton(if (counting) tr("One moment…", "Секунду…") else tr("Delete the email from the server", "Удалить почту с сервера"), color = Theme.red, enabled = !counting && !busy) { count() }
     } else {
         val typed = mail.text.toString().trim(); val good = !busy && '@' in typed && '.' in typed.substringAfterLast('@')
         Text(tr("The email says whose computer ${l.computer} is. We'll send a letter with a link, which can be opened on any device. Your devices need no email, a code is enough for them.",
@@ -179,4 +202,14 @@ private fun here(d: Device): String {
     if (leaving) Ask(tr("Sign the computer out?", "Вывести компьютер?"), tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены."), tr("Sign out", "Выйти"), true) { yes ->
         leaving = false; if (yes) change(null)
     }
+    erasing?.let { m -> Ask(tr("Delete $m?", "Удалить $m?"), whatGoes(takes), tr("Delete", "Удалить"), true) { yes -> erasing = null; if (yes) erase(m) } }
 }
+
+private fun whatGoes(n: Int) = (if (n > 1) tr("$n computers are signed in with it, this one among them. All of them will be signed out, and Hegemon's server forgets their names and their devices' names.",
+    "С ней вошли компьютеры, вместе с этим их $n. Все они выйдут, а сервер Hegemon забудет их имена и имена их устройств.")
+    else tr("Only this computer is signed in with it. Hegemon's server forgets its name and its devices' names.", "С ней вошёл только этот компьютер. Сервер Hegemon забудет его имя и имена его устройств.")) +
+    " " + tr("The chats stay, and the devices stay connected.", "Чаты останутся, устройства останутся подключены.")
+
+/** What to do when it's the computer that can't be reached. */
+private fun unreachable() = tr("To delete the email from Hegemon's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
+    "Чтобы удалить почту с сервера Hegemon, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")

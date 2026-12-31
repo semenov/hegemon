@@ -79,8 +79,9 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, press: () -> Unit) =
     Pressed(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.aurora), enabled, press) { Text(text, style = ui(16, FontWeight.SemiBold, Theme.ground), textAlign = TextAlign.Center) }
 
-@Composable fun QuietButton(text: String, modifier: Modifier = Modifier, press: () -> Unit) =
-    Pressed(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.raised), true, press) { Text(text, style = ui(16, FontWeight.Medium), textAlign = TextAlign.Center) }
+@Composable fun QuietButton(text: String, modifier: Modifier = Modifier, press: () -> Unit) = QuietButton(text, Theme.text, modifier, press = press)
+@Composable fun QuietButton(text: String, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, press: () -> Unit) =
+    Pressed(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.raised), enabled, press) { Text(text, style = ui(16, FontWeight.Medium, color), textAlign = TextAlign.Center) }
 
 @Composable private fun Pressed(modifier: Modifier, enabled: Boolean, press: () -> Unit, content: @Composable BoxScope.() -> Unit) =
     Box(modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = press).heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center, content = content)

@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 /** What's tied to the computer, and whose the computer is: GET /api/devices (Devices.swift). */
 @Serializable data class DeviceList(val computer: String = "", val account: Account = Account(), val devices: List<Device> = emptyList()) {
-    @Serializable data class Account(val mail: String? = null, val waiting: Waiting? = null)
+    /** `computers`: how many are signed in with it, this one among them. `erase`: it can be deleted whole. */
+    @Serializable data class Account(val mail: String? = null, val computers: Int = 1, val erase: Boolean = false, val waiting: Waiting? = null)
     /** A letter on its way; `check` is the number its page shows too. */
     @Serializable data class Waiting(val mail: String = "", val check: String = "")
 }
