@@ -1232,7 +1232,7 @@ struct ChatRow: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .layoutPriority(1) // what doesn't fit is taken from the model's name
-                    if chat.isPlanning { Self.over }
+                    if chat.isPlanning { Self.over.layoutPriority(0.5) } // before the model: that one took its words' room
                     if chat.pinned == true { Self.pin }
                     modelTag
                     Spacer(minLength: 8)
