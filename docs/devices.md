@@ -34,7 +34,7 @@ A computer's key costs nothing to make, so limits by computer alone held nobody 
 - **Newcomers**, for their first day, have together no more than a part: 1 GB of files, 120 notifications and one a second, 20 GB of the model. One alone notices nothing.
 - All in memory: nothing is kept on the disk of a computer without an email. After a restart of the relay whoever comes in the first ten minutes counts as here before; one that slept through it is a newcomer for a day.
 - A code's room is still given to a computer that isn't connected (`hegemon pair` right after installing asks before it is), but few: 5 for a network, 100 for all.
-- `limits.use` keeps a bucket only when it lets through, 50,000 at most. 400 connections for a network. An upload or a load of the model that stands still is ended.
+- `limits.use` keeps a bucket only when it lets through, 50,000 at most. 400 connections and requests for a network. An upload or a load of the model that stands still is ended.
 - `accounts.json` isn't written at each connection: the times go with the next change, or every ten minutes.
 - Left as it is: somebody with many networks who waits a day is no newcomer, and anybody with several emails has a computer for each. Then it's time for `SIGNIN_REQUIRED`.
 
@@ -52,6 +52,18 @@ silent or not: somebody could take them all and keep the phone out (nothing coul
 - The relay goes by the words `"t":"welcome"` in the clear: a handshake that's changed has to keep them, or devices would be cut off after 25 s.
 - Left: somebody on the very same network as the device can use up its new connections (`doorRate`).
 - Tests: `door_test.go`. Tried with the released server 0.1.1 and the app, by link and by digits, while strangers kept coming, and with 2 s of delay each way.
+
+## The relay's memory (hgm-bht2k3, Dec 31)
+
+The container has 128 MB, and one computer could fill it: 30 messages of 4 MB that never end, a frame each for devices that read nothing, requests whose body doesn't come. It was killed, and everybody's connection with it. Now `relay/memory.go`:
+
+- **One count of all that others can make grow**: 32 KB for each connection and request, a message while it's read and passed on, what waits for a phone (under the network of the Mac that sends). 48 MB for all, 32 for one network (IPv6 by /48).
+- **Nobody waits or is turned away over the limit; who weighs the most is cut off**, of the network that weighs the most. Weight is the bytes times how long they've been held. By the bytes alone a chat with a message of 3 MB went as soon as a dozen networks held 4 MB each (tried).
+- A computer that hasn't signed yet has 4 KB. A message that has begun has a minute, the body of a small request 20 s; a file's upload and the model have times of their own, as before.
+- Requests count among a network's 400 connections, too; one that's refused is closed without waiting for its body.
+- **The system's buffers are the container's memory too.** What goes out is held back by `TCP_NOTSENT_LOWAT` (a small `SO_SNDBUF` made a message of 3 MB take 5 s), what comes in by a small `SO_RCVBUF` on the listening socket: 1500 requests at once with 50 KB each lie there before the relay sees them.
+- Go collects harder from 64 MB on (`limitGo`). Whoever gives the container more memory raises that and `usualLimits`.
+- Tests: `memory_test.go`. macOS says nothing about how much is really taken: the trial was in an Ubuntu machine, the relay under `systemd-run -p MemoryMax=128M -p MemorySwapMax=0`, `ip link set lo mtu 1500`, with 120 to 1500 attackers and an ordinary chat of 3 MB messages beside them: never killed, 115 MB at most, the chat answered within 0.2 s. With attackers in 12 networks that chat was cut off once and came back.
 
 ## The digits
 

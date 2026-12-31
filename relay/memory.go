@@ -39,9 +39,9 @@ const (
 	frameCosts = 64       // a frame that waits, beside its bytes
 	authSays   = 4 << 10  // bytes in a computer's answer to the challenge: some 250
 	mostBody   = 64 << 10 // of a small request (accounts.go)
-	goLimit    = 72 << 20 // where Go begins to collect harder
+	goLimit    = 64 << 20 // where Go begins to collect harder
 	unsent     = 32 << 10 // smallBuffers
-	unread     = 128 << 10
+	unread     = 32 << 10
 )
 
 type memory struct {
@@ -297,12 +297,20 @@ func (b *inTime) Read(p []byte) (int, error) {
 // between programs on one machine (tried).
 func smallBuffers(ctx context.Context, c net.Conn) context.Context {
 	if t, ok := c.(*net.TCPConn); ok {
-		t.SetReadBuffer(unread)
 		if raw, err := t.SyscallConn(); err == nil && runtime.GOOS == "linux" {
 			raw.Control(func(fd uintptr) { syscall.SetsockoptInt(int(fd), syscall.IPPROTO_TCP, 25, unsent) })
 		}
 	}
 	return ctx
+}
+
+// listen: what comes in is held back from the listening socket on, since it lies in the system's buffers before the connection is ours:
+// 1500 requests at once with 50 KB each were enough to have the container killed (tried).
+func listen(addr string) (net.Listener, error) {
+	lc := net.ListenConfig{Control: func(_, _ string, raw syscall.RawConn) error {
+		return raw.Control(func(fd uintptr) { syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF, unread) })
+	}}
+	return lc.Listen(context.Background(), "tcp", addr)
 }
 
 func limitGo() {

@@ -396,7 +396,11 @@ func main() {
 		IdleTimeout: 5 * time.Minute, ConnContext: smallBuffers}
 	go func() {
 		log.Printf("tower-relay on :%s, files in %s", port, rl.blobs.dir)
-		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+		l, err := listen(srv.Addr)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := srv.Serve(l); err != http.ErrServerClosed {
 			log.Fatal(err)
 		}
 	}()

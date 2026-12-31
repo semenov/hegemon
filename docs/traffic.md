@@ -46,7 +46,7 @@ Left as it is: what `GET /api/projects` (15 KB) and `models` weigh on each conne
 A phone in a train held up the iPad and the Mac app for up to 30 s a frame: the relay wrote to it inside the loop that reads the Mac.
 
 - **The relay** (`relay/phone.go`): a queue and a writing goroutine for each phone. Frames can't be left out (the encryption counts them), so one with 16 MB waiting is disconnected, comes back by itself and asks for what's new, as after
-  any break; so is one with over 1 MB waiting when all the queues together pass 48 MB (the container has 128). What the Mac says before it closes a channel ("not paired") still arrives.
+  any break; what all of them hold is counted with the rest of the relay's memory (`docs/devices.md`, The relay's memory), and over that limit the one with much waiting for long goes. What the Mac says before it closes a channel ("not paired") still arrives.
 - **The server** (`backend/relay.go`): the loop that reads the relay never writes by itself (`later`) and doesn't take `pc.mu`, which is held during a write. Keep it so.
 - What the Mac sends still goes through one connection: on a slow network *of the Mac's* the devices share it.
 - Tests: `TestSlowPhone` (fails on the relay before), `TestLastWords`, `TestAllBehind`; `TestSlowUplink`.
