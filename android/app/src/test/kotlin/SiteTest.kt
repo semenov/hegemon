@@ -86,7 +86,7 @@ class SiteTest {
             for (at in big.indices step 32_768) { val part = big.copyOfRange(at, minOf(big.size, at + 32_768)); val d = Deflater(6, true); d.setInput(part); d.finish(); val o = ByteArray(80_000); says("""{"t":"tun","tun":1,"z":"${o.copyOf(d.deflate(o)).base64()}"}""") }
             says("""{"t":"tun","tun":1,"end":true}""")
             assertArrayEquals(big, c.getInputStream().readBytes())
-            assertTrue("acknowledged on the way", far.asked.sumOf { it.int("got") ?: 0 } >= big.size / 2) // the last ones needn't be, once it has ended
+            until { far.asked.sumOf { it.int("got") ?: 0 } >= big.size / 2 } // acknowledged on the way: the last ones needn't be, once it has ended
         } }
         assertTrue(refused.isEmpty())
     }

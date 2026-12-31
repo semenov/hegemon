@@ -214,7 +214,7 @@ class DictationTest {
     /** A message taken back meanwhile stands before what's said. */
     @Test fun somethingCameBack() = test { _, c ->
         c.field.dictation.start(); wait(1_500)
-        c.field.putBack(Field.Taken("Taken back", emptyList(), emptyList()))
+        c.field.putBack(Field.Taken("Taken back", emptyList(), emptyList())); wait()
         assertTrue(drafts().contains("Taken back") && drafts().contains("word1"))
         c.field.dictation.finish(); wait(500)
         assertEquals("Taken back\n\nword1.", c.field.text)
