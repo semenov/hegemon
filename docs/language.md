@@ -44,7 +44,7 @@ As good apps speak, not word by word: short, plain, no exclamation marks. If the
 | es | tú, neutral for Spain and America | infinitive: «Eliminar» | «…», ¿…? |
 | pt-BR | você | infinitive: “Excluir” | “…” |
 | ja | です・ます, no pronoun | noun or dictionary form: 削除, 開く | 「…」, 、。, a space between Latin and Japanese isn't put |
-| ko | 해요체 | noun: 삭제, 열기 | ‘…’, particles in both forms after a name: 을(를) |
+| ko | 해요체 | noun: 삭제, 열기 | ‘…’, after a name 을(를), after the app's: {app} 앱을 |
 
 | English | de | fr | es | pt-BR | ja | ko |
 |---|---|---|---|---|---|---|
