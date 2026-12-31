@@ -41,6 +41,6 @@ put(f'{S}/state/chats/{chat}.json', json.dumps(dict(meta=dict(id=chat, project='
     dict(id='n1', kind='turn', ts=iso, duration_ms=9000)]), ensure_ascii=False))
 key = 'hgm-site22'
 report = 'Витрина переделана. Посмотреть: [магазин](http://localhost:5183/), [страница](dist/index.html).'
-put(f'{S}/state/tasks/{key}.json', json.dumps(dict(id='T-' + key, key=key, title='Витрина магазина', text='Сделать витрину.', created=now - 9e6, done=now - 6e5, result=report, project='shop', status='done', order=0, updated=now - 6e5, auto=True,
-    runs=[dict(started=now - 9e6, ended=now - 6e5, how='done')], events=[dict(at=now - 9e6, kind='added'), dict(at=now - 6e5, kind='done', text=report)]), ensure_ascii=False))
+put(f'{S}/state/tasks/{key}.json', json.dumps(dict(id='T-' + key, key=key, title='Витрина магазина', text='Сделать витрину.', created=now - 9_000_000, done=now - 600_000, result=report, project='shop', status='done', order=0, updated=now - 600_000, auto=True,
+    runs=[dict(started=now - 9_000_000, ended=now - 600_000, how='done')], events=[dict(at=now - 9_000_000, kind='added'), dict(at=now - 600_000, kind='done', text=report)]), ensure_ascii=False))
 print(chat)
