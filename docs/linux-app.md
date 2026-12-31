@@ -24,7 +24,7 @@ What there is: the list, chats (reading, writing, answers, questions), tasks, th
 ## Building and starting
 
 ```sh
-tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (112 MB)
+tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (115 MB)
 tools/linux-app.sh put me@machine         # builds and installs it there, as a package would be, over the one that's there
 tools/android.sh gradle :desktop:window   # for this Mac: only to look at something quickly
 ```
