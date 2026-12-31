@@ -15,7 +15,7 @@ Lunokod ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claud
 - Nachrichten und Antworten aus Mitteilungen, die noch nicht gesendet sind, darunter was du aus anderen Apps mit Lunokod geteilt hast, was du getippt und nicht gesendet hast, und kleine Merkzeichen, etwa welche Ordner aufgeklappt sind. Damit das Teilen funktioniert, auch die Namen deiner Computer, Projekte und Themen. Die Chats selbst werden von deinem Computer geladen.
 - Wenn du das Diktat nutzt, das Sprachmodell (etwa 480 MB oder weniger, einmalig von unserem Server geladen).
 
-Wenn du die App löschst, wird all das gelöscht, außer den Schlüsseln, die iOS im Schlüsselbund behalten kann. Um sie unbrauchbar zu machen, entferne zuerst das Gerät: Einstellungen, „Diesen Mac vergessen“, oder auf einem anderen Gerät Einstellungen, „Geräte“.
+Wenn du die App löschst, wird all das gelöscht, außer den Schlüsseln, die iOS im Schlüsselbund behalten kann. Um sie unbrauchbar zu machen, entferne zuerst das Gerät: Einstellungen, „Diesen Mac entfernen“, oder auf einem anderen Gerät Einstellungen, „Geräte“.
 
 ## Was auf deinem Computer liegt
 

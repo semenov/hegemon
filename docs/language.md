@@ -79,6 +79,14 @@ As good apps speak, not word by word: short, plain, no exclamation marks. If the
 
 Relay, Mac, iPhone, Claude, Codex, git, GitHub, HQ and a command's name stay as they are.
 
+Chosen on purpose (hgm-5dsxj8, Dec 31), after the translators of `manual/` had stumbled over them:
+
+- "Take back" (one's message from the queue) has a word of its own: Zurücknehmen, Retirar. Zurückholen, Recuperar are only for what comes back.
+- "Goes alone" in pt-BR is "Roda sem outras": "sozinha" there means "by itself", as in "continua sozinha".
+- "At once" is two keys: how many together (Gleichzeitig, 同時に, 동시에) and without waiting (Sans attendre, Sem esperar).
+- "Closed" of the Inbox agrees with questions (Fermée, Cerrada); pt-BR stays masculine for "pedidos". Korean 처리됨, "dealt with": not all of them were answered.
+- **"Done" stays neutral** (Terminé, Hecho, Concluído): the same text is on buttons and stands over the list, as in other apps with tasks. "Stopped" is only a state: Arrêtée, Parada, 停止中.
+
 ## English and Russian
 
 The user asked, Dec 24: a Russian interface, by default as the system.
