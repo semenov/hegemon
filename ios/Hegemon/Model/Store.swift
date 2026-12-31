@@ -347,7 +347,7 @@ final class AppStore {
     /// Uploads a file for a message; its reference for it, with the key.
     func upload(_ file: FileAttachment) async throws -> [String: Any] {
         if isExample { return ["name": file.name, "size": file.data.count] } // it stays here
-        try await Upload.put(file) { try await self.call("POST", $0, body: $1, timeout: 20) }
+        return try await Upload.put(file) { try await self.call("POST", $0, body: $1, timeout: 20) }
     }
 
     @discardableResult

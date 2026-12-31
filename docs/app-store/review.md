@@ -12,7 +12,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 >
 > Instead, the first screen has "Look at an example, without a computer". It opens the complete interface with three sample projects: chats, tasks in every state, questions and permission requests to answer, code and changes, files, notifications inbox, history and usage. It is interactive: messages get a clearly marked sample reply and turn into a task that runs to its report. It works offline, is labelled "Example" at all times, and is available to every user, not only to App Review.
 >
-> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, downloading the speech model for dictation, opening a project's local website, and adding devices.
+> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, downloading the speech model for dictation, opening a project's local website, sharing to Hegemon from other apps, and adding devices.
 >
 > Would this be acceptable? We are glad to provide anything else you need, including a live session with a paired computer.
 >
@@ -65,4 +65,5 @@ One take of a real iPhone (Control Center, Screen Recording) beside the computer
 5. (0:55) The page opened from the report, inside the app: it's served by the user's computer.
 6. (1:05) A permission request: Allow. Beside it the Mac, where the command runs.
 7. (1:15) Dictation: the model's size before the download, a sentence spoken.
-8. (1:25) Settings, Devices: a device is removed.
+8. (1:22) Safari, Share, Hegemon: a link goes to a project.
+9. (1:27) Settings, Devices: a device is removed.

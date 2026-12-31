@@ -24,6 +24,7 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 > • Questions and permission requests in one inbox, answered with a tap
 > • Notifications when something is done or waits for you
 > • Your project's files, and the sites you're building, opened in the app
+> • Links, text, pictures and files shared to a project from any app
 > • Dictation recognized on the device, answers read aloud
 >
 > Works with Claude Code, Codex, OpenCode and Antigravity, with your own subscriptions.
@@ -45,6 +46,7 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 > • Вопросы и просьбы о разрешении в одном списке, ответ одним нажатием
 > • Уведомления, когда готово или когда ждут вас
 > • Файлы проекта и сайты, которые вы делаете, прямо в приложении
+> • Ссылки, текст, картинки и файлы из любых приложений через «Поделиться»
 > • Диктовка с распознаванием на самом устройстве, ответы вслух
 >
 > Работает с Claude Code, Codex, OpenCode и Antigravity, по вашим собственным подпискам.
