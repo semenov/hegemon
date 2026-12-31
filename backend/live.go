@@ -53,6 +53,9 @@ type liveSent struct {
 	of string // activity
 	g  Glance
 	at time.Time
+	// The type that didn't get through; it goes again in a minute.
+	failed string
+	unsure bool // what's there isn't known: the server has just started
 }
 
 func workPath() string { return filepath.Join(stateDir, "work.json") }
@@ -181,7 +184,12 @@ func sameGlance(a, b Glance, steps bool) bool {
 
 // What is to be sent to a phone now, if anything: the relay's type, whether at once.
 func liveDue(l live, g Glance, last liveSent, now time.Time) (kind string, high bool) {
+	failed := ""
+	if last.of == l.ID {
+		failed = last.failed
+	}
 	switch {
+	case l.To != "" && failed == "end" && (g.Since == 0 || last.g.Since == g.Since) && now.Sub(last.at) < liveRest:
 	case l.To != "" && g.Since == 0:
 		return "end", true
 	case l.To != "" && now.Unix()-l.At > int64(liveOld/time.Second):
@@ -194,6 +202,8 @@ func liveDue(l live, g Glance, last liveSent, now time.Time) (kind string, high 
 		switch {
 		case !sameGlance(last.g, g, false):
 			return "live", g.Waiting > last.g.Waiting
+		case failed != "" && ago >= liveRest:
+			return "live", g.Waiting > 0
 		case !sameGlance(last.g, g, true) && ago >= liveSteps, ago >= liveBeat:
 			return "live", false
 		}
@@ -235,8 +245,8 @@ func liveStep(now time.Time) {
 		}
 		liveNow.Lock()
 		sent, told := liveNow.sent[d.ID], liveNow.told[d.ID]
-		if _, known := liveNow.told[d.ID]; !known { // a new start: what it shows may well be true
-			liveNow.told[d.ID] = liveSent{g: g, at: now}
+		if _, known := liveNow.told[d.ID]; !known { // a new start: what it shows may well be true, so there's no hurry
+			liveNow.told[d.ID] = liveSent{g: g, at: now, unsure: true}
 			told = liveNow.told[d.ID]
 		}
 		liveNow.Unlock()
@@ -245,7 +255,7 @@ func liveStep(now time.Time) {
 				sendLive(d, g, kind, high, now)
 			}
 		}
-		if d.PushToken != "" && slices.Contains(d.Can, canGlance) && now.Sub(told.at) >= widgetEvery && !sameGlance(told.g, g, false) {
+		if d.PushToken != "" && slices.Contains(d.Can, canGlance) && now.Sub(told.at) >= widgetEvery && (told.unsure || !sameGlance(told.g, g, false)) {
 			widgetTold(d.ID, g) // also if it fails: another try in a while
 			if gone, _, err := sendGlance(d, g, "quiet", d.PushToken, false); err != nil {
 				log.Printf("widget of %s: %v", d.Name, err)
@@ -263,9 +273,13 @@ func sendLive(d pairedDevice, g Glance, kind string, high bool, now time.Time) {
 		to = d.Live.Start
 		changeLive(d.ID, func(l *live) { l.For = g.Since }) // before: twice is worse than not at all
 	}
-	gone, _, err := sendGlance(d, g, kind, to, high)
+	gone, again, err := sendGlance(d, g, kind, to, high)
+	sent := liveSent{of: d.Live.ID, g: g, at: now}
+	if err != nil && again {
+		sent.failed = kind
+	}
 	liveNow.Lock()
-	liveNow.sent[d.ID] = liveSent{of: d.Live.ID, g: g, at: now} // failed: with the next change
+	liveNow.sent[d.ID] = sent
 	liveNow.Unlock()
 	if err != nil {
 		log.Printf("lock screen of %s: %s: %v", d.Name, kind, err)
@@ -278,12 +292,31 @@ func sendLive(d pairedDevice, g Glance, kind string, high bool, now time.Time) {
 				l.Start = ""
 			}
 		})
-	} else if gone || kind == "end" {
+	} else if gone || kind == "end" && sent.failed == "" { // without its address "at work" would stand there for hours
 		changeLive(d.ID, func(l *live) {
 			if l.To == to {
 				l.ID, l.To = "", ""
 			}
 		})
+	}
+}
+
+// clearGlance: a device was taken off the list, and doesn't know it while its app is closed. What it shows of the work goes from its screen.
+func clearGlance(d pairedDevice) {
+	about := relayAbout.Load()
+	if about == nil || !slices.Contains(about.Can, "apple_live") || d.PushEnv == "" {
+		return
+	}
+	send := func(kind, to string) {
+		if _, _, err := sendGlance(d, Glance{At: time.Now().Unix()}, kind, to, true); err != nil {
+			log.Printf("lock screen of %s: %s: %v", d.Name, kind, err)
+		}
+	}
+	if d.Live != nil && d.Live.To != "" {
+		send("end", d.Live.To)
+	}
+	if d.PushToken != "" && slices.Contains(d.Can, canGlance) {
+		send("quiet", d.PushToken)
 	}
 }
 
@@ -306,7 +339,8 @@ func sendGlance(d pairedDevice, g Glance, kind, to string, high bool) (gone, aga
 		m["high"] = true
 	}
 	if kind == "end" {
-		if m["keep"] = liveKeep; g.Since != 0 { // iOS would end it anyway, and the work goes on: it mustn't stand there as if it were true
+		// iOS would end it anyway, and the work goes on: it mustn't stand there as if it were true. Nor on a device taken off the list.
+		if m["keep"] = liveKeep; g.Since != 0 || findDevice(d.Key) == nil {
 			m["keep"] = 0
 		}
 	}

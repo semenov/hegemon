@@ -674,3 +674,13 @@ func shortly(name string, args ...string) (string, error) {
 	out, err := cmd.Output()
 	return string(out), err
 }
+
+// fileNumber knows a folder again wherever it's moved to: APFS never gives its number to another. 0: it isn't there.
+func fileNumber(dir string) uint64 {
+	if fi, err := os.Stat(dir); err == nil {
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			return st.Ino
+		}
+	}
+	return 0
+}

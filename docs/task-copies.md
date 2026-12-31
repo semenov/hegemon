@@ -108,6 +108,8 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
       The merge fails: the index goes back as well. A right to run (`chmod +x`), not committed, stays too.
     - **Cut off in the middle** (killed between putting the files aside and back): `landing_cut.go`. What's to be done is noted before in `was/<time>/.landing.json`; at the start of the server and before the next landing it's finished, or undone if main hadn't moved.
       A file somebody has changed since is left alone, and the next `hegemon task land` names it and where it's kept. `TestLandStaged*`, `TestLandCut*`.
+      Of a repository inside a project the kept things are in the project's, `.kept/<project>/repos/<name>`: by its own name another project's landing was taken up in it (`TestSeam2SrvCut*`).
+    - **Deleting or renaming a project waits for a merge or an undoing under way** (`noLanding`, a minute at most, then it's refused): the merge went on at the old path and made the folder there anew, with what wasn't committed. `TestSeam2SrvGoesWhileLanding`.
     The user in the middle of a merge or rebase of that branch: left alone, land again later.
     An ignored file or folder of the user's where the task has one of the other kind stops the merge (`--no-overwrite-ignore`; git would write over it, and say nothing).
     The branch checked out in another folder while the project's is on something else: that folder moves along (`checkedOut`), or nothing does. Moved alone, the next commit there took the task's work out again.

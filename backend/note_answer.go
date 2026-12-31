@@ -48,6 +48,22 @@ type noteAnswer struct {
 	Text     string `json:"text"`  // the user's own words, or the button's
 	Pick     *int   `json:"pick"`  // which of Picks
 	Allow    *bool  `json:"allow"` // allow, go
+	// The agents the phone's user has agreed to; nil from an app before Dec 31. The note named the one of then, and another may work there by now.
+	Agents []string `json:"agents"`
+}
+
+// hearer is the agent words sent to this place go to now. No lock held.
+func (c *Chat) hearer(kind, id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if kind == "w" || kind == "t" {
+		id, _, _ = strings.Cut(id, "/")
+		if t := c.anyTask(id); t != nil {
+			model, _ := c.doer(*t)
+			return engineName(engineOf(model))
+		}
+	}
+	return engineName(c.meta.Engine)
 }
 
 // maxTaken: how many answers' IDs are remembered.
@@ -80,6 +96,9 @@ func answerFromNote(body json.RawMessage) (int, any) {
 	button := in.Pick != nil || in.Allow != nil
 	if !button && in.Text == "" {
 		return 400, errBody("Empty answer")
+	}
+	if to := c.hearer(kind, id); in.Allow == nil && in.Agents != nil && !slices.Contains(in.Agents, to) {
+		return 409, coded(whyNoConsent, errBody("Another agent works there by now, and you haven't agreed that it gets your words"))
 	}
 	var status int
 	var resp any

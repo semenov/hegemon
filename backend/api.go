@@ -1146,6 +1146,14 @@ func dropChat(id string, trash bool) (int, any) {
 	if c == nil {
 		return 200, map[string]bool{"ok": true}
 	}
+	if trash || c.isTopic() {
+		defer c.standStill()()
+	}
+	landed, ok := c.noLanding()
+	if !ok {
+		return 409, coded(whyBusy, errBody("It's working: stop it first"))
+	}
+	defer landed()
 	c.mu.Lock()
 	if c.proc != nil {
 		c.proc.stop()

@@ -174,6 +174,7 @@ What the computer sends by itself has `t` and no `id`.
 | `bad_request` | 400 | |
 | `forbidden` | 403 | a file that may hold keys, or that may not be read |
 | `already_read` | 409 | the agent has the message, so it can't be taken back (`takeback`): say so |
+| `no_consent` | 409 | the words would go to an agent the user hasn't agreed to (`POST /api/inbox/answer` with `agents`): nothing was passed on, keep them and ask |
 | `over` | 409 | the question was answered or taken back before this answer from a notification came: say so, don't repeat |
 | `too_big` | 413 | |
 | `failed` | 5xx | something broke, or what it takes doesn't answer |
@@ -344,7 +345,7 @@ Ours has a SOCKS5 proxy on the phone's own loopback, with a password, for the we
 | `GET /api/inbox?before=<id>` | → `{rows, more}`: what's over, the latest first; no rows if that entry isn't kept any more (the last 500 are); what's open is in the list |
 | `GET /api/inbox/entry?id=` | → `{entry, item?, comments?}`: a notification leads there |
 | `POST /api/inbox/read` | `{id}`: a notice was read |
-| `POST /api/inbox/answer` | `{to, client_id, text?, pick?, allow?}`: an answer from a notification, by what the note said (Notifications). Name `note_answers`. The same `client_id` counts once, for good. 409 `over`: the question is over, the button wasn't pressed |
+| `POST /api/inbox/answer` | `{to, client_id, text?, pick?, allow?, agents?}`: an answer from a notification, by what the note said (Notifications). Name `note_answers`. The same `client_id` counts once, for good. 409 `over`: the question is over, the button wasn't pressed. `agents`: those the user has agreed to; 409 `no_consent`: another works there by now, and the words didn't go to it |
 | `GET /api/glance?lang=` | → the glance: how the work goes, for a widget and the lock screen (Notifications). Name `glance` |
 | `POST /api/live` | `{start}`: the address by which Apple puts an activity on this phone's lock screen; `{id, to}`: one is there, and its own address; `{id, over: true}`: it's gone |
 | `POST /api/uploads` | `{size}` → `{id, url, token}` (Files) |

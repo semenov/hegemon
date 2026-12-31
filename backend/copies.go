@@ -237,7 +237,13 @@ func copyDir(main string, n int) string {
 }
 
 // keptDir is for what's kept of the project outside of git: files as they were before something went over them.
-func keptDir(main string) string { return filepath.Join(copiesRoot(), ".kept", copiesName(main)) }
+// Of a repository inside a project (around.go) it's in the project's: by its own name it would be shared with others called the same.
+func keptDir(main string) string {
+	if in := filepath.Dir(main); filepath.Base(in) == reposFolder && isAround(filepath.Dir(in)) {
+		return filepath.Join(keptDir(filepath.Dir(in)), reposFolder, filepath.Base(main))
+	}
+	return filepath.Join(copiesRoot(), ".kept", copiesName(main))
+}
 
 func wasDir(main string) string {
 	return filepath.Join(keptDir(main), "was", time.Now().Format("20060102-150405.000"))
@@ -717,11 +723,13 @@ func keepChanged(main, dir, was string) error {
 
 // dropOldKept: files as they were before something went over them are kept for a month.
 func dropOldKept(main string, now time.Time) {
-	top := filepath.Join(keptDir(main), "was")
-	days, _ := os.ReadDir(top)
-	for _, d := range days {
-		if t, err := time.ParseInLocation("20060102-150405.000", d.Name(), time.Local); err == nil && now.Sub(t) > 30*24*time.Hour {
-			removeAll(filepath.Join(top, d.Name()))
+	inside, _ := filepath.Glob(filepath.Join(keptDir(main), reposFolder, "*", "was"))
+	for _, top := range append(inside, filepath.Join(keptDir(main), "was")) {
+		days, _ := os.ReadDir(top)
+		for _, d := range days {
+			if t, err := time.ParseInLocation("20060102-150405.000", d.Name(), time.Local); err == nil && now.Sub(t) > 30*24*time.Hour {
+				removeAll(filepath.Join(top, d.Name()))
+			}
 		}
 	}
 }

@@ -49,11 +49,11 @@ func (c *Chat) tellSchedules() bool {
 func (s Schedule) messageNote() string {
 	last := ""
 	for _, r := range s.Runs {
-		last = " The last time was " + time.UnixMilli(r.At).Format("Mon Jan 2, 15:04") + "."
+		last = " The last time was " + time.UnixMilli(r.At).In(here()).Format("Mon Jan 2, 15:04") + "."
 		break
 	}
 	return "<hegemon-note>\nThis message is from the schedule " + s.ID + " (" + fmt.Sprintf("%q", s.Title) + ", " + s.when() + "), which the user set up: the words are theirs or were agreed with them, and they aren't writing now. It's " +
-		time.Now().Format("Monday, Jan 2, 15:04") + "." + last + " Look anew, don't go by what you said before. Do it and answer with what they are to read: they get a notification and read it on a phone. Ask only what can't wait.\n</hegemon-note>"
+		time.Now().In(here()).Format("Monday, Jan 2, 15:04") + "." + last + " Look anew, don't go by what you said before. Do it and answer with what they are to read: they get a notification and read it on a phone. Ask only what can't wait.\n</hegemon-note>"
 }
 
 // scheduleNote goes with a task that is a run of one.
@@ -79,7 +79,7 @@ var weekdays = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 // when is its rule in words, for the agents.
 func (s *Schedule) when() string {
 	if s.Once > 0 {
-		return "once, " + time.UnixMilli(s.Once).Format("Mon Jan 2 2006, 15:04")
+		return "once, " + time.UnixMilli(s.Once).In(here()).Format("Mon Jan 2 2006, 15:04")
 	}
 	on := "every day"
 	if len(s.Days) > 0 {
@@ -102,7 +102,7 @@ func (s *Schedule) nextWords() string {
 	if s.Paused {
 		return "paused"
 	}
-	return "next: " + time.UnixMilli(s.Next).Format("Mon Jan 2 2006, 15:04")
+	return "next: " + time.UnixMilli(s.Next).In(here()).Format("Mon Jan 2 2006, 15:04")
 }
 
 // scheduleAsk is what the command line says.
@@ -122,7 +122,7 @@ func (a scheduleAsk) timeOf(was *Schedule) (at []string, days, dates []int, once
 	}
 	if a.HasAt {
 		x := strings.TrimSpace(strings.Replace(a.At, "T", " ", 1))
-		if t, e := time.ParseInLocation("2006-01-02 15:04", x, time.Local); e == nil {
+		if t, e := time.ParseInLocation("2006-01-02 15:04", x, here()); e == nil {
 			if a.HasOn {
 				return nil, nil, nil, 0, errors.New("a date with a time is for once: no --on with it")
 			}
@@ -192,7 +192,7 @@ func (c *Chat) scheduleCommand(req localRequest, room bool) (string, error) {
 	if by != "" {
 		return "", errors.New("the user has said nothing here since: only they set up and change what goes by the clock. Offer it to them")
 	}
-	now := time.Now()
+	now := time.Now().In(here())
 	if a.Do == "add" {
 		return c.scheduleAdd(req, planning, own, now)
 	}
@@ -315,9 +315,9 @@ func (s *Schedule) whole() string {
 		b.WriteString("\n\nIts runs, the latest first:")
 	}
 	for _, r := range s.Runs[:min(len(s.Runs), shownRuns)] {
-		b.WriteString("\n- " + time.UnixMilli(r.At).Format("Mon Jan 2, 15:04"))
+		b.WriteString("\n- " + time.UnixMilli(r.At).In(here()).Format("Mon Jan 2, 15:04"))
 		if time.UnixMilli(r.At).Sub(time.UnixMilli(r.Due)) > lateAfter {
-			b.WriteString(" (due " + time.UnixMilli(r.Due).Format("Mon Jan 2, 15:04") + ")")
+			b.WriteString(" (due " + time.UnixMilli(r.Due).In(here()).Format("Mon Jan 2, 15:04") + ")")
 		}
 		switch {
 		case r.Over != "":
@@ -330,7 +330,7 @@ func (s *Schedule) whole() string {
 }
 
 func schedulesText(project string) string {
-	out := []string{"It's " + time.Now().Format("Mon Jan 2 2006, 15:04") + " now."}
+	out := []string{"It's " + time.Now().In(here()).Format("Mon Jan 2 2006, 15:04") + " now."}
 	for _, s := range schedulesOf(project) {
 		if strings.HasPrefix(s.Project, "trash/") {
 			continue

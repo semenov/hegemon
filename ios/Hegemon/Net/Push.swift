@@ -204,6 +204,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         TypeSize.follow()
         UNUserNotificationCenter.current().delegate = Push.shared
+        #if DEBUG
+        if let picks = UserDefaults.standard.string(forKey: "demoButtons") { // simctl's notifications don't pass our extension (docs/testing.md)
+            let all = [("allow", []), ("go", []), ("pick", picks.components(separatedBy: "|"))].compactMap { NoteButtons.category($0.0, $0.1, in: .english) }
+            UNUserNotificationCenter.current().setNotificationCategories(Set(all))
+        }
+        #endif
         #if !targetEnvironment(macCatalyst)
         ShareWake.register()
         LiveWork.shared.watch()

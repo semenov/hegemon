@@ -83,7 +83,8 @@ enum GlanceBoard {
     @discardableResult
     static func keep(_ g: Glance, of mac: String) -> Bool {
         let was = glance(mac)
-        if let was, was.at > g.at { return false }
+        // A later one from the future: the computer's clock was set back, and the widget would stand still until that time comes.
+        if let was, was.at > g.at, was.at < Date().timeIntervalSince1970 + 120 { return false }
         guard let data = try? JSONEncoder().encode(g) else { return false }
         set(data, for: mac)
         return !g.says(was)

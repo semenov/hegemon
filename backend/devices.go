@@ -151,6 +151,7 @@ func removeDevice(id string) (int, any) {
 	}
 	log.Printf("devices: %s (%s) removed from the app", d.Name, d.ID)
 	go dropGone()
+	go clearGlance(d)
 	return 200, map[string]bool{"ok": true}
 }
 

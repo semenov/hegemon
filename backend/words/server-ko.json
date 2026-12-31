@@ -93,6 +93,7 @@
 "Agent: *": "에이전트: {1}",
 "Agent:…": "에이전트: …",
 "Also does here: *, *": "여기서 함께 진행: {1}, {2}",
+"Another agent works there by now, and you haven't agreed that it gets your words": "지금은 다른 에이전트가 작업 중이며, 그 에이전트에게 내용을 전달하는 데 아직 동의하지 않으셨습니다",
 "Another program has this port": "다른 프로그램이 이 포트를 사용 중이에요",
 "Answer from *": "‘{1}’에서 온 답변",
 "Antigravity didn't answer and was ended": "Antigravity가 응답하지 않아 종료했어요",

@@ -346,6 +346,7 @@ type Chat struct {
 	placeAgain  time.Time  // git didn't say where a task could work: not tried before then
 	placeTries  int
 	clearing    int         // cancelled tasks whose session and copy aren't free yet (cancel.go)
+	leaving     bool        // it's being deleted: its tasks don't go on (deleted.go)
 	stepDue     atomic.Bool // one waits for its turn (stepSoon)
 	looking     atomic.Bool // autoLoop is at it
 	lockHeld    atomic.Bool // its lock has been held for a while: whoever goes over all the chats passes it by (chat_lock.go)

@@ -320,6 +320,22 @@ import XCTest
         XCTAssertNotEqual(Drafts.clientID("Plant", with, for: box), last)
     }
 
+    /// The app was closed on the way: what was attached is gone, the words are in their box. Sent once more they're that same message, for a day.
+    func testSentAgainAfterClosing() {
+        let box = "m|new:shed", with = Enclosed(files: [FileAttachment(name: "a.txt", data: Data("a".utf8))])
+        let id = Drafts.clientID("Plant", with, for: box), said = SameAgain.id("q", "Yes")
+        Drafts.startAnew()
+        XCTAssertEqual(Drafts.clientID("Plant", Enclosed(), for: box), id)
+        XCTAssertEqual(Drafts.clientID("Plant", Enclosed(), for: box), id) // and once more
+        XCTAssertEqual(SameAgain.id("q", "Yes"), said)
+        Drafts.startAnew()
+        let anew = Enclosed(files: [FileAttachment(name: "a.txt", data: Data("a".utf8))])
+        XCTAssertNotEqual(Drafts.clientID("Plant", anew, for: box), id) // attached anew: it may be another
+        Drafts.startAnew()
+        XCTAssertNotEqual(Drafts.clientID("Plant trees", Enclosed(), for: box), id)
+        for b in [box, "again|q"] { Drafts.made(b) }
+    }
+
     func testHugeNumber() { XCTAssertNotNil(JSONValue.number(1e300).string); XCTAssertEqual(JSONValue.number(12).string, "12") }
 
     /// What was subscribed to over the last connection, in order.

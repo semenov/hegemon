@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"image"
 	"image/color"
 	_ "image/gif"
@@ -34,6 +35,7 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
+	"golang.org/x/sys/unix"
 )
 
 // All that ties the server to Linux; what each is for: platform.go, why it's so: docs/linux.md.
@@ -1044,4 +1046,19 @@ func loadNow() (float64, error) {
 		return 0, errors.New("the load can't be told")
 	}
 	return strconv.ParseFloat(w[0], 64)
+}
+
+// fileNumber knows a folder again wherever it's moved to. ext4 gives the number of one that's gone to the next one made, often at once: so the
+// time it was made counts too, where the file system knows it. 0: it isn't there.
+func fileNumber(dir string) uint64 {
+	var st unix.Statx_t
+	if unix.Statx(unix.AT_FDCWD, dir, 0, unix.STATX_INO|unix.STATX_BTIME, &st) != nil {
+		return 0
+	}
+	if st.Mask&unix.STATX_BTIME == 0 {
+		return st.Ino
+	}
+	h := fnv.New64a()
+	fmt.Fprint(h, st.Ino, st.Btime.Sec, st.Btime.Nsec)
+	return h.Sum64()
 }

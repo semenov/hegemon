@@ -30,6 +30,14 @@ import WidgetKit
 
     private func follow(_ a: Activity<WorkAttributes>) {
         guard watched.insert(a.id).inserted else { return }
+        // Of a computer this device has forgotten: one that was away then doesn't know it, and goes on putting them here. Before the first unlock the
+        // list reads as empty.
+        let mine = Macs.all.map(\.id)
+        if !mine.contains(a.attributes.mac), !mine.isEmpty || UIApplication.shared.isProtectedDataAvailable {
+            Log.add("lock screen: of a computer that's not here any more")
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
         // A second one of the same computer, put there at the same moment by a push: the first stays.
         if let other = Activity<WorkAttributes>.activities.first(where: { $0.id != a.id && $0.attributes.mac == a.attributes.mac && $0.activityState == .active && watched.contains($0.id) }) {
             Log.add("lock screen: two at once, \(other.id.prefix(4)) stays")
@@ -93,6 +101,7 @@ import WidgetKit
     }
 
     private func show(_ g: Glance, _ mac: String) async {
+        guard Macs.all.contains(where: { $0.id == mac }) else { return } // forgotten while the answer was on its way
         GlanceBoard.tongue = Language.shared.tongue
         if GlanceBoard.keep(g, of: mac) { WidgetCenter.shared.reloadAllTimelines() }
         guard let key = PushKeys.get(mac), let box = PushBox.seal(g, mac: mac, key: key) else { return }

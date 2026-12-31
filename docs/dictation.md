@@ -191,6 +191,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   it twice), the first 0.2 s doesn't open it (the tap clicks, as loud as a voice), and with no
   voice at all everything goes at Stop. A word missing? Look at its loudness in the kept recording
   first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
+  A dictation that broke off is forgotten after `hearTTL` whether a program of speech runs or not (`sweepWhileHeard`): eight left behind meant "too many at once" till a restart. `TestSeamHeardForgotten`.
   **Recordings are kept only with `"keep_dictations": true` in `config.json`** (Dec 31, hgm-k6ehrr): the user's own Mac has it, for comparing models, and nobody else ever will by
   themselves: no setting in the app, not said anywhere to people. Without it the sound is recognized and forgotten. What was kept before stays, `hegemon dictations` shows it.
   There every dictation of this old way is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio

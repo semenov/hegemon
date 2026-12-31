@@ -117,9 +117,11 @@ final class Site: NSObject {
         let was = phase
         phase = .looking
         do {
-            _ = try await store.call("POST", "/api/chats/\(chat)/messages", body: ["client_id": UUID().uuidString, "text":
-                tr("\(url.absoluteString) isn't running, so I can't open it. Make it open from my phone again (hegemon site), and send me the link.",
-                   "\(url.absoluteString) не запущен, и открыть его я не могу. Сделай так, чтобы он снова открывался с телефона (hegemon site), и пришли ссылку.")])
+            let text = tr("\(url.absoluteString) isn't running, so I can't open it. Make it open from my phone again (hegemon site), and send me the link.",
+                          "\(url.absoluteString) не запущен, и открыть его я не могу. Сделай так, чтобы он снова открывался с телефона (hegemon site), и пришли ссылку.")
+            let place = "site|" + chat
+            _ = try await store.call("POST", "/api/chats/\(chat)/messages", body: ["client_id": SameAgain.id(place, text), "text": text])
+            SameAgain.arrived(place)
             phase = .asked
         } catch {
             phase = was

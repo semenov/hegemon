@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // A landing cut off halfway (the server killed, the computer off) while what isn't committed in the project's folder was put
@@ -24,6 +25,20 @@ var folderMu sync.Mutex
 type cutLanding struct {
 	Main, Base, From, Head string
 	Files                  []overlap
+}
+
+// stayMost is how long who wants the project's folder moved or gone waits for a merge, or the undoing of a task.
+const stayMost = time.Minute
+
+// noLanding keeps merges and undoings off the project's folder till over is called: one in the middle would go on at the folder's old path,
+// and make it anew there with what isn't committed. False: one is under way, and git takes long. No lock held but oneChatMu.
+func (c *Chat) noLanding() (over func(), ok bool) {
+	for end := time.Now().Add(stayMost); !c.landMu.TryLock(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			return nil, false
+		}
+	}
+	return c.landMu.Unlock, true
 }
 
 // noteCut keeps the files as they are and what's to be done with them, before any is touched.
@@ -46,6 +61,8 @@ func noteCut(w workplace, l landing, over []overlap) error {
 // pickUpAll is for the start.
 func pickUpAll() {
 	notes, _ := filepath.Glob(filepath.Join(copiesRoot(), ".kept", "*", "was", "*", cutFile))
+	inside, _ := filepath.Glob(filepath.Join(copiesRoot(), ".kept", "*", reposFolder, "*", "was", "*", cutFile))
+	notes = append(notes, inside...)
 	for _, n := range notes {
 		var c cutLanding
 		if b, err := os.ReadFile(n); err != nil || json.Unmarshal(b, &c) != nil || !there(c.Main) {

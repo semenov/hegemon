@@ -93,6 +93,7 @@
 "Agent: *": "Agente: {1}",
 "Agent:…": "Agente:…",
 "Also does here: *, *": "También hace aquí: {1}, {2}",
+"Another agent works there by now, and you haven't agreed that it gets your words": "Ahora trabaja ahí otro agente, y no has aceptado que reciba tus palabras",
 "Another program has this port": "Otro programa ocupa este puerto",
 "Answer from *": "Respuesta de «{1}»",
 "Antigravity didn't answer and was ended": "Antigravity no respondía y se cerró",

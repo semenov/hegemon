@@ -396,7 +396,7 @@ func (c *Chat) laterCommand(r localRequest) (string, error) {
 		return "", fmt.Errorf("%s: over already, so there's nothing to wait for: do it now", strings.Join(l.When, ", "))
 	}
 	if r.At != "" {
-		at, err := laterAt(r.At, time.Now())
+		at, err := laterAt(r.At, time.Now().In(here()))
 		if err != nil {
 			return "", err
 		}

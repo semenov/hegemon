@@ -78,6 +78,7 @@
   - A task of another project that waits for it wakes: "Cancelled in …", with why. What it had asked others for itself: cancelled along with it if nobody has begun it and nobody else waits for it; what's begun goes on there.
   - The last one of a shared session: all that's left on `<lead>-together`, uncommitted too, goes to the branch of its own ID (`freeShared`, `ownBranch`), which is what the texts name and where "Return to work" looks. While others of that group are at work on the shared branch,
     only what's committed for it is copied (`keepOwn`); if its own branch has something else on it already, the shared one stays and is shown on the page. `TestCancelLastTogether`.
+    A server that ended before `keepOwn` does it at the next start (`lookAfterStart`): the others are told to take those commits out of theirs. `TestSeamCancelTogetherCrash`.
   - "Return to work" (the page, a swipe right, `hegemon task restore`): in its own session from where it stopped, told that it had been cancelled and why. One that waited for the user asks the same again. What was to continue it does so again,
     unless it was started meanwhile. Until then it's closed: no box to write to its agent.
   - `TestCancel*`; `CancelTask` (UI tests), staged by `tools/stage-cancel.py`; probe `cancel` (`docs/parity.md`).

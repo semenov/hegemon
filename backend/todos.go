@@ -412,8 +412,15 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		c.todos[i].Continues = nil
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits, c.todos[i].Lost = *in.Follows, false, "", nil
 		c.todos[i].After = ""
-		if *in.Follows && i > 0 && c.todos[i-1].Running {
-			c.todos[i].After = c.todos[i-1].ID
+		if *in.Follows && i > 0 {
+			for k := range c.todos { // what was to go on after that one goes on after this one: two at once would lose their way without it
+				if k != i && c.todos[k].After == c.todos[i-1].ID && !c.todos[k].Ready {
+					c.todos[k].After = c.todos[i].ID
+				}
+			}
+			if c.todos[i-1].Running {
+				c.todos[i].After = c.todos[i-1].ID
+			}
 		}
 	}
 	if in.Auto != nil {

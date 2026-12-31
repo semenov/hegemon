@@ -199,9 +199,7 @@ func (p *hearProc) drop(id string) {
 
 func (p *hearProc) stopWhenIdle() {
 	for range time.Tick(30 * time.Second) {
-		over := p.endUnused(hearIdle)
-		sweepHeard()
-		if over {
+		if p.endUnused(hearIdle) {
 			return
 		}
 	}
@@ -248,9 +246,26 @@ type heard struct {
 }
 
 var (
-	heardMu  sync.Mutex
-	heardNow = map[string]*heard{}
+	heardMu    sync.Mutex
+	heardNow   = map[string]*heard{}
+	heardSwept bool // sweepWhileHeard is at it
+	heardLook  = 30 * time.Second
 )
+
+// sweepWhileHeard looks after the dictations by itself: the program may have ended before them, or never started for want of memory.
+func sweepWhileHeard() {
+	for {
+		time.Sleep(heardLook)
+		sweepHeard()
+		heardMu.Lock()
+		if len(heardNow) == 0 {
+			heardSwept = false
+			heardMu.Unlock()
+			return
+		}
+		heardMu.Unlock()
+	}
+}
 
 // sweepHeard forgets those whose device went away, and the finished.
 func sweepHeard() {
@@ -375,6 +390,10 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 		}
 		h = &heard{id: id, model: m, lang: m.language(args.Language), gate: newVoiceGate()}
 		heardNow[id] = h
+		if !heardSwept {
+			heardSwept = true
+			go sweepWhileHeard()
+		}
 	}
 	h.used = time.Now()
 	heardMu.Unlock()

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gen2brain/h265/heic"
 	"golang.org/x/image/tiff"
@@ -237,5 +238,23 @@ func TestCloudy(t *testing.T) {
 		if got := cloudy(x.id, x.made); got != x.want {
 			t.Errorf("%q %q: %v", x.id, x.made, got)
 		}
+	}
+}
+
+// A folder made after another was deleted isn't taken for it, though it often gets its number on the disk.
+func TestFileNumberIsItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	had := map[uint64]bool{}
+	for i := range 50 {
+		at := filepath.Join(dir, "a")
+		os.Mkdir(at, 0o755)
+		n := fileNumber(at)
+		os.Rename(at, at+"b")
+		if n == 0 || had[n] || fileNumber(at+"b") != n {
+			t.Fatal(i, n, had[n], fileNumber(at+"b"))
+		}
+		had[n] = true
+		os.Remove(at + "b")
+		time.Sleep(5 * time.Millisecond)
 	}
 }

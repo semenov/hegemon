@@ -241,6 +241,19 @@ func (s *Schedule) after(t time.Time) int64 {
 	return 0
 }
 
+// anew is its next time by the clock as it is now: what was worked out while that was far ahead, or in another time zone, isn't waited for.
+// One that has come stays, to be done, and one that was done already doesn't come again.
+func (s *Schedule) anew(now time.Time) int64 {
+	if s.Paused || s.Once > 0 || s.Next <= now.UnixMilli() {
+		return s.Next
+	}
+	next := s.after(now)
+	for next > 0 && next < s.Next && slices.ContainsFunc(s.Runs, func(r ScheduleRun) bool { return r.Due == next }) {
+		next = s.after(time.UnixMilli(next).In(now.Location()))
+	}
+	return next
+}
+
 func (s *Schedule) on(day time.Time) bool {
 	switch {
 	case len(s.Days) > 0:
@@ -329,7 +342,14 @@ func stepSchedules(now time.Time) {
 		return
 	}
 	defer scheduleStep.Unlock()
+	followZone()
+	now = now.In(here())
 	for _, s := range schedulesOf("*") {
+		if next := s.anew(now); next != s.Next {
+			if x, ok, err := editSchedule(s.ID, func(s *Schedule) { s.Next = s.anew(now) }); ok && err == nil {
+				s.Next = x.Next
+			}
+		}
 		if s.Paused || s.Next == 0 || s.Next > now.UnixMilli() || strings.HasPrefix(s.Project, "trash/") {
 			continue
 		}
@@ -362,7 +382,7 @@ func stepSchedules(now time.Time) {
 
 // ran notes the run and when the next one is. One that was for once has done its work: its task is in the history.
 func (s Schedule) ran(run ScheduleRun, now time.Time) {
-	log.Printf("schedule %s: due %s, task %q, passed over for %q", s.ID, time.UnixMilli(run.Due).Format("Jan 2 15:04"), run.Key, run.Over)
+	log.Printf("schedule %s: due %s, task %q, passed over for %q", s.ID, time.UnixMilli(run.Due).In(here()).Format("Jan 2 15:04"), run.Key, run.Over)
 	if s.Once > 0 {
 		dropSchedule(s.ID)
 		return
@@ -598,7 +618,7 @@ func tryChange(id string, f func(*Schedule, time.Time) error) (Schedule, error) 
 	var bad error
 	s, ok, err := editSchedule(id, func(s *Schedule) {
 		x := *s
-		if bad = f(&x, time.Now()); bad == nil {
+		if bad = f(&x, time.Now().In(here())); bad == nil {
 			*s = x
 		}
 	})

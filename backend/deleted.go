@@ -45,6 +45,38 @@ func (d *deletion) folder(dir string) movedAway {
 	return at
 }
 
+// standStill ends all that works in the folders about to go, and waits till it's gone: an agent still at it, or a command, makes a folder anew
+// behind the deletion, and what comes back from the Trash finds its place taken. Nothing begins there till what it returns is called.
+// No lock held but oneChatMu.
+func (c *Chat) standStill() (over func()) {
+	c.autoMu.Lock() // whoever was about to start one has done so
+	c.mu.Lock()
+	c.leaving, c.clearing = true, c.clearing+1
+	gone := []func(){c.cutOff()}
+	for _, t := range append(slices.Clone(c.todos), c.doneTodos...) {
+		if r := getChat(t.Room); r != nil {
+			r.mu.Lock()
+			gone = append(gone, r.cutOff())
+			r.mu.Unlock()
+		}
+	}
+	runs := linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.Run.How == "" && l.From.Chat == c.meta.ID })
+	c.mu.Unlock()
+	c.autoMu.Unlock()
+	for _, l := range runs {
+		stopLong(l, "gone")
+	}
+	for _, f := range gone {
+		f()
+	}
+	runsEnded(runs)
+	return func() {
+		c.mu.Lock()
+		c.leaving, c.clearing = false, c.clearing-1
+		c.mu.Unlock()
+	}
+}
+
 // deleting is what's written down of the chat's deletion that begins now, or goes on from one that failed halfway. Caller holds c.mu.
 func (c *Chat) deleting() *deletion {
 	d := &deletion{Dir: c.projectDir(), Folder: fileNumber(c.projectDir())}
@@ -304,7 +336,7 @@ func (c *Chat) projectBack(d *deletion) error {
 	if d.Tasks != "" { // what was due meanwhile isn't made up for
 		for _, s := range schedulesOf(d.Tasks) {
 			if !s.Paused {
-				editSchedule(s.ID, func(s *Schedule) { s.Next = s.after(time.Now()) })
+				editSchedule(s.ID, func(s *Schedule) { s.Next = s.after(time.Now().In(here())) })
 			}
 		}
 	}

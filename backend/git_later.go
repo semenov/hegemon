@@ -129,6 +129,12 @@ func (c *Chat) lookAfterStart() {
 	}
 	for _, list := range [][]Todo{c.todos, c.doneTodos} {
 		for _, t := range list {
+			// Cancelled while others go on in its session, which is told to take its commits out: they need their own branch first.
+			if n := len(t.Runs); t.Cancelled && n > 0 && t.Runs[n-1].Look && t.Was != nil && slices.Contains(c.groups(), t.Was.Group) {
+				o := t
+				o.Group = t.Was.Group
+				c.keepLater(o, c.mainDir())
+			}
 			for _, r := range t.Runs {
 				if !r.Look {
 					continue

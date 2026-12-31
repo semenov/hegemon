@@ -105,14 +105,31 @@ extension Drafts {
     /// It's there: the same words again are something new.
     static func made(_ id: String) { tried(id, nil) }
 
+    /// The boxes tried since the app was opened.
+    private static var triedNow: Set<String> = []
+    /// Closed on the way, the app has only the words left in the box, not what was attached: the same words within a day are that same message.
+    private static let day: TimeInterval = 86_400
+
     /// The `client_id` for a try from this box: the same as the last time while it's the same that's sent, so that a chat whose making
     /// was heard of only by the computer isn't made twice. `send` forgets it once it's there (`made`).
     static func clientID(_ text: String, _ e: Enclosed, for id: String) -> String {
-        let what = ([text] + e.images.map(\.id.uuidString) + e.files.map(\.id.uuidString) + e.secrets.map(\.id.uuidString)).joined(separator: "\n")
-        let hash = SHA256.hash(data: Data(what.utf8)).map { String(format: "%02x", $0) }.joined()
-        if let was = (UserDefaults.standard.dictionary(forKey: triedKey) as? [String: [String]])?[id], was.count == 2, was[0] == hash { return was[1] }
+        func hash(_ what: [String]) -> String { SHA256.hash(data: Data(what.joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined() }
+        let whole = hash([text] + e.images.map(\.id.uuidString) + e.files.map(\.id.uuidString) + e.secrets.map(\.id.uuidString)), words = hash([text])
+        let first = triedNow.insert(id).inserted
+        if let was = (UserDefaults.standard.dictionary(forKey: triedKey) as? [String: [String]])?[id], was.count >= 2 {
+            if was[0] == whole { return was[1] }
+            if first, e.isEmpty, was.count == 4, was[2] == words, let at = TimeInterval(was[3]), Date.now.timeIntervalSince1970 - at < day {
+                tried(id, [whole, was[1], words, was[3]]) // and the try after this one
+                return was[1]
+            }
+        }
         let new = UUID().uuidString
-        tried(id, [hash, new])
+        tried(id, [whole, new, words, String(Date.now.timeIntervalSince1970)])
         return new
     }
+
+    #if DEBUG
+    /// As after a new start (HegemonTests).
+    static func startAnew() { (triedNow, enclosed) = ([], [:]) }
+    #endif
 }

@@ -15,12 +15,15 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
 - **Too late**: a button whose question is over, or was asked anew with other answers, isn't pressed (409, `over`), and a notification says so. One's own words are passed on all the same.
   Words written under an older question, or a notice without one, are never a word on a step the task asks to allow by now (`messageIn.late`): they go on as talk, and the step stays asked. "Go on" is for that very stop (`Auto.WhyAt` in the entry's ID).
 - Two answers to the same entry before the first went: the last counts. Answered in the app meanwhile: what waits is dropped.
+- **Another agent by now**: the note names the one of then, so the app says to whom its user has agreed (`agents`), and the server refuses words for another (409, `no_consent`): they wait in the box of what they answer, and a notification says so.
 
 ## The work on the lock screen and in the Dynamic Island
 
 - **One activity for all the tasks of a computer**, not one each: up to twelve go at once. How many work and how many wait for the user, the step of one or two, the first question.
 - **Once for a stretch of work**: from the first task until none has been done for a minute (`backend/live.go`, `work.json`). The app puts it there when it's open, else a push does. Wiped away, it comes back only with the next stretch.
 - What counts goes within 10 s, a mere step every 30 s at most (Apple slows down whoever sends too much), and every 15 minutes a word even without news: after 40 without one it says "No news since ...", so a computer that has fallen asleep doesn't look as if it worked.
+- What the relay didn't take goes again in a minute, the end too (its address is kept till then): else "at work" stands there for hours. A device taken off the list in the app gets an end and an empty glance (`clearGlance`).
+- A new server doesn't know what the widget shows: it sends one glance after 20 minutes, whatever it knows. It restarts just as work ends, so "1 at work" stayed there.
 - iOS ends an activity after 8 hours: the server takes it away then. After the end of the work it stands for 15 minutes more.
 - `POST /api/live` tells the computer the addresses: the one that puts an activity there, and that of the one there. In `devices.json`, `live`.
 - **Its address**: for an activity put there by a push iOS gives it to an app that runs then; one started later has to ask (`pushToken`; `pushTokenUpdates` stays silent), else the card stands as it was. So the app tells the address at each connection and after each answer from a notification, when it also draws the card anew itself.

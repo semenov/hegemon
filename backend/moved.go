@@ -167,6 +167,11 @@ func nameChat(id string, body json.RawMessage) (int, any) {
 			return 409, errBody("There's a chat for " + in.Name + " already")
 		}
 	}
+	landed, ok := c.noLanding()
+	if !ok {
+		return 409, coded(whyBusy, errBody("It's working: stop it first"))
+	}
+	defer landed()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.meta.Project != old {

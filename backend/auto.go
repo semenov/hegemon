@@ -409,7 +409,7 @@ func (c *Chat) stepJob(id string) {
 	}
 	defer unlock()
 	j, ok := c.auto().job(id)
-	if !ok || j.Lead != "" || c.deleted || restarting.Load() || c.opening[id] {
+	if !ok || j.Lead != "" || c.deleted || c.leaving || restarting.Load() || c.opening[id] {
 		return
 	}
 	i := c.todoAt(id)

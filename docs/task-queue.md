@@ -13,6 +13,7 @@ Copies and merging: `docs/task-copies.md`.
     running one, though it would have gone next): those being done, those answered or started in the order the user did that, with what
     continues them after, then the rest. One put before them on purpose, by a drag or by the manager, stays there (since Dec 26, "The manager keeps the order"; until then a drag snapped back). What they came in front of still continues its own
     task: `askedFirst` writes that one's ID in `After`. One started before the task it was to continue goes on its own (`Follows` off).
+    No two have the same `After`: one switched to "Begins after it" in between takes the place, and the other goes on after it (`editTodo`, `TestSeamCancelContinuedTwice`).
     `TestAskedNext`, `TestStartedBeforeItsTask`.
   - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.
   - The rules go with the task (`autoRules`): decide ordinary things, say what was assumed, ask nothing (permission requests and
@@ -141,6 +142,7 @@ Copies and merging: `docs/task-copies.md`.
     While the agent is busy, signed out or at its limit it waits. Nobody has one unasked. From there `--project` sets one up in a project.
   - `Next` is kept in `schedules.json` (in the daily copy too). Missed while the computer slept or was off: done once, whatever the number, as soon as the server looks (every 10 s). The computer isn't woken for it. In an archived project the time passes by; one for once is paused then.
   - If the last run is still on the list (waits, goes, asks the user), the next is passed over and noted (`Over`). One that failed holds nothing up, or a night without a network would end it all; two failures in a row stop the list anyway.
+  - `Next` is worked out anew at each look (`anew`): else one worked out while the clock was years ahead, or in the time zone before a flight, was waited for. Go looks at the zone once, at the start: `zone.go` follows `/etc/localtime`. `TestSeam2SrvClockBack`, `TestSeam2SrvZone`.
   - A run's task has the ID `<schedule>-<its time>`: a server that died between adding it and noting so doesn't add it twice. What was for once is gone after its time, its task stays in the history.
   - The time is by the computer's clock, days of the month past the month's end are its last day. More than times and days (every other week, "every 20 minutes") wasn't built.
 

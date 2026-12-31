@@ -84,12 +84,18 @@ import UserNotifications
         try? FileManager.default.removeItem(at: file(id))
     }
 
+    private static var asksFirst: String { tr("Open Hegemon and answer there: it asks first whether your words may go to the agent.", "Откройте Hegemon и ответьте там: сначала он спросит, можно ли передавать ваши слова агенту.") }
+    private func keepWords(_ a: Answer) {
+        guard let words = a.text, a.pick == nil else { return }
+        Drafts.putBack(words, Enclosed(), in: Composer.draftKey(a.computer, a.entry.map { "entry:" + $0 } ?? a.chat ?? ""))
+    }
+
     /// One was given just now: kept, and sent if it can be.
     func take(_ a: Answer) async {
         // Words go to an agent only once the user has agreed to that, and there's no card here: they wait in the box of what they answer.
-        if let words = a.text, !agreed(a.agent) {
-            if a.pick == nil { Drafts.putBack(words, Enclosed(), in: Composer.draftKey(a.computer, a.entry.map { "entry:" + $0 } ?? a.chat ?? "")) }
-            return tell(a, .refused(tr("Open Hegemon and answer there: it asks first whether your words may go to the agent.", "Откройте Hegemon и ответьте там: сначала он спросит, можно ли передавать ваши слова агенту.")))
+        if a.text != nil, !agreed(a.agent) {
+            keepWords(a)
+            return tell(a, .refused(Self.asksFirst))
         }
         if let e = a.entry, waiting.contains(where: { $0.entry == e }) { drop(entry: e) } // another answer to the same: the last one counts
         waiting.append(a)
@@ -140,14 +146,19 @@ import UserNotifications
     }
 
     private func send(_ a: Answer, _ conn: RelayConnection) async -> Outcome {
+        var body = a.body
+        body["agents"] = Engine.allCases.map(\.tag).filter { agreed($0) } // the one of the notification may have been changed for another since
         do {
             let (status, resp) = try await Behind.finish("answer") {
-                try await conn.request("POST", "/api/inbox/answer", body: JSONSerialization.data(withJSONObject: a.body), timeout: 15)
+                try await conn.request("POST", "/api/inbox/answer", body: JSONSerialization.data(withJSONObject: body), timeout: 15)
             }
             if (200..<300).contains(status) { return .taken }
             let said = try? JSONSerialization.jsonObject(with: resp) as? [String: Any]
             switch said?["code"] as? String {
             case "over": return .over
+            case "no_consent":
+                keepWords(a)
+                return .refused(Self.asksFirst)
             case "unknown_call": return .refused(Update.cannot(nil))
             default: return .refused((said?["error"] as? String).map(ServerText.show) ?? "\(status)")
             }

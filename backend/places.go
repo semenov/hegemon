@@ -19,7 +19,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -211,15 +210,6 @@ func placeName(dir string) string {
 		name = nameFrom(up) + "-" + name
 	}
 	return freeName(name)
-}
-
-func fileNumber(dir string) uint64 {
-	if fi, err := os.Stat(dir); err == nil {
-		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-			return uint64(st.Ino)
-		}
-	}
-	return 0
 }
 
 // connect puts the folder on the list, by a name of its own if that's free. The path is the real one, and has been looked at.

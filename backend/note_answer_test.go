@@ -232,7 +232,7 @@ func TestLiveThroughRelay(t *testing.T) {
 		t.Error(got[0].Keep)
 	}
 	step(10 * time.Second)
-	step(widgetEvery) // the widget shows no work, as it did before all this
+	step(widgetEvery, "quiet aa") // no work: what it showed before this server began isn't known
 	r.c.mu.Lock()
 	r.c.todos[len(r.c.todos)-1].Running = true
 	r.c.mu.Unlock()

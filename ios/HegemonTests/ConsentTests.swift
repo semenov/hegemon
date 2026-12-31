@@ -39,4 +39,21 @@ import XCTest
         await q.take(try pressed("say", "Red", "codex"))
         XCTAssertEqual(c.requests("POST", "/api/inbox/answer").count, 2)
     }
+
+    /// The chat went over to another agent after the notification came: the computer says so, and the words are in the box.
+    func testAnotherByNow() async throws {
+        let c = PretendComputer(), conn = await c.connection()
+        c.fate = { _ in .answer(409, ["error": "x", "code": "no_consent"]) }
+        let home = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        var told: [NoteAnswers.Outcome] = []
+        let q = NoteAnswers(home: home, macs: { [c.paired] }, connect: { _ in conn }, tell: { told.append($1) }, agreed: { $0 == "claude" })
+        await q.take(try XCTUnwrap(NoteAnswers.Answer(action: "say", text: "Green", info: ["mac": c.id, "chat": "chat", "to": "c/chat", "agent": "claude"], title: "Shed")))
+        XCTAssertEqual(c.requests("POST", "/api/inbox/answer").first?.body["agents"] as? [String], ["claude"])
+        guard case .refused = told.first else { return XCTFail("\(told)") }
+        XCTAssertTrue(q.waiting.isEmpty)
+        let box = Composer.draftKey(c.id, "chat")
+        XCTAssertEqual(Drafts.text(box), "Green")
+        Drafts.keep("", for: box)
+    }
 }
