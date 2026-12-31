@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -21,8 +22,12 @@ android {
             signingConfig = signingConfigs.getByName("debug") // our own key comes with the first release (docs/android.md, step 9)
         }
     }
-    buildFeatures { compose = true }
-    testOptions.unitTests.all { it.systemProperty("backend", rootDir.resolve("../backend").path) }
+    buildFeatures { compose = true; buildConfig = true }
+    testOptions.unitTests.all {
+        it.systemProperty("backend", rootDir.resolve("../backend").path)
+        it.systemProperty("protocol", rootDir.resolve("../protocol").path)
+        it.inputs.dir(rootDir.resolve("../protocol")).withPathSensitivity(PathSensitivity.RELATIVE) // else a changed example isn't tried
+    }
 }
 
 /** What both apps share isn't copied into git: the fonts lie with the iPhone's app, the server's texts in Russian with the server. */
@@ -54,5 +59,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87") // the light classes only, no provider: X25519 (Android's own from 13) and P-256's points
+    // The QR code: no Google services in either
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("com.google.zxing:core:3.6.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }

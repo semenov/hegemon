@@ -3,7 +3,7 @@
 The user, Dec 31: "I think we do have to make a version for Android now. We need to look at what we lack and prepare everything for it, so that it isn't a crutch, and then begin with the version for Android.
 Maybe some cases will come up there that I don't understand now, because I sit on a relatively fresh iPhone."
 
-Step 1, the ground, is there (hgm-y4v6ee, Dec 31): `android/`, below in "What there is". This file says what was decided, what was tried, and the steps, each to be a task. Three kinds of statements are kept apart: **Tried**: by the probe (`tools/android-probe`), on emulators.
+Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there (Dec 31): `android/`, below in "What there is" and "The connection". This file says what was decided, what was tried, and the steps, each to be a task. Three kinds of statements are kept apart: **Tried**: by the probe (`tools/android-probe`), on emulators.
 **Read**: in a source of Dec 2026, linked. **Assumed**: neither. No real Android phone was at hand.
 
 ## In short
@@ -17,7 +17,7 @@ Step 1, the ground, is there (hgm-y4v6ee, Dec 31): `android/`, below in "What th
 
 ## What there is
 
-An empty app in our look: the first page's words of the iPhone's and the choice of language, nothing to press but that.
+The first page (tying a computer), a plain list of projects that leads nowhere yet, the menu of computers.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -35,7 +35,26 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **Shared files** (the fonts, `backend/russian.json`) are copied by the build, task `Shared` in `app/build.gradle.kts`; a font is `R.font.exo2_semibold`.
 - **The icon** is `tools/Icon.swift` drawn anew as layers (`res/drawable/icon_*.xml`), with one in a single color for Android's themed icons.
 - **Signed with the Mac's debug key** (`~/.android/debug.keystore`) until step 9: an app installed so has to be removed once before ours with the real key.
-- **Left to later steps**: the backup rules for keys (`dataExtractionRules`, step 2; `allowBackup` is off already); the choice of language goes from the first page into the settings (step 5); a job for GitHub's check (step 9).
+- **Left to later steps**: the choice of language goes from the first page into the settings (step 5); a job for GitHub's check (step 9).
+
+## The connection
+
+`net/` knows how to talk to a computer and nothing of what about; `model/Store.kt` is one computer's state, `model/Computers.kt` all of them, with tying. The views only read these. All of it lives in `HegemonApp`, not in a screen, so turning the phone changes nothing.
+
+- **Showing a chat** (step 3): implement `ChatFeed` and give it to `Store.open(id, feed)`, `close` when it goes. `take` gets each `snap` and `evs` as JSON, in order, on the main thread: read it elsewhere. After a break the store subscribes again from `feed.after` by itself; if something doesn't fit, set `after` to 0 and call `again`.
+- **Asking for something** (steps 4, 5): `store.call("POST", path, body)` gives the body or throws `RelayError` or `ServerError`; `shown` is the text of either for the person. What's done twice is taken care of (`key`, `client_id`). A message that has to outlive the app's end needs its `client_id` on the disk before it's sent: that's step 4's.
+- **A new field of the list**: into `ChatRow`, `TaskRow` or `Project` (`model/Lists.kt`), with a default unless a row makes no sense without it. The rest of the list (`inbox`, `limits`…) is in `ListState.rest` as it came. A row that can't be read is left out, but keeps its place for the changes.
+- **What the app can** is told by `AppVersion.can`, empty now: each step adds its names (`docs/protocol.md`, Versions). A server without `worked_out` gets "Update the computer" over the list.
+- **A subscription belongs to one connection** (`on`, the number `connect()` gives) and is never sent again over another: else, broken in the middle of subscribing, the app has a chat but a list that stands still. The iPhone had that gap: hgm-eyszqm.
+- **OkHttp can't send a ping when asked to.** A connection quiet for 12 s is checked with `GET /api/version`, and any message at all within 4 s counts.
+- **The clock** for "quiet" and "away" is `elapsedRealtime`, which goes on in the phone's sleep; `nanoTime` and coroutines' `delay` don't. Android also freezes a process in the background, so the minute after which the socket is closed may never end there: coming back after longer than that, the old connection is thrown away unasked.
+- **Another network** (`registerDefaultNetworkCallback`): the old socket goes and a new one is made at once, some 50 ms; the callback also comes for the network there was at the start, which is passed over.
+- **Kept** in `noBackupFilesDir`: `computers.json`, `keys/<computer>` (encrypted by the Keystore's key), `lists/<computer>.json` (the list, the projects, the server's word of itself), 2 s after a change. A key that can't be opened ever again is as if the device had been taken off: "Connect again".
+- **Tying** keeps the key before the computer hears of it, and never deletes it if tying fails: tied later, it's the same device there. If only the answer was lost, a `hello` tells whether it worked.
+- **The direct way** isn't there (step 10): `at` in a link is passed over.
+- **The camera**: CameraX and ZXing, `views/Scanner.kt`. The reader is tried on drawn frames with noise (`QRTest`), not by a real camera yet.
+- **Tests**: `ConnectionTest.kt` has a pretend computer behind the socket and a clock of its own, so minutes pass in no time; a dispatcher that isn't given by the test (`Dispatchers.IO` written out somewhere) makes them fail at random. On the emulator: `tools/android-connection.py <dir>` (its first lines say what it wants), with a relay and two servers of its own, two or three minutes.
+  The emulator reaches the Mac's port by `adb reverse`, so `ws://127.0.0.1` is let through in a debug build only (`src/debug`). `--ez checkList true` at the start has the app compare the list made of changes with the whole one (only while no chat is at work: in the middle of an answer the whole has what's still to come as a change), and hold the connection off the screen for 10 s, not a minute; `adb logcat -s hegemon` has the connection's log.
 
 ## Which technology
 
@@ -222,7 +241,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 |---|---|---|---|
 | 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app and error codes (done Dec 31: the app says `client:"android"`, its `api` begins at 1, and `can` names only what it has: `docs/versions.md`); ready fields, vectors and recorded messages | done Dec 31: `role`, `stage`, `fold`, `engine`; `protocol/` |
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
-| 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | tied to a real server; the list of projects comes and stays right through breaks | 1, 0 |
+| 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | done Dec 31: tied to a scratch server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone | 1; the recorded messages of 0 |
 | 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions, model, attachments, secrets, sharing into the app | a whole day's work with one project | 2, 3 |
 | 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice | 2; the card's Markdown from 3 |

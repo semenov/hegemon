@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A scratch relay on this Mac, by `adb reverse`: only a debug build talks to it without TLS, and only on the phone's own address. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/scratch_relay" />
+</manifest>

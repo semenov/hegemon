@@ -1,0 +1,385 @@
+package ai.semenov.hegemon
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/** What the computers' stores need of the world around; the tests give another. */
+class World(
+    val net: Net, val keys: Keys, val disk: Disk,
+    /** The main thread's: all state that's shown changes there only. It outlives every screen. */
+    val scope: CoroutineScope,
+    /** Milliseconds that go on while the phone sleeps. */
+    val clock: () -> Long,
+    /** Unpacking and reading what came, never on the main thread. */
+    val work: CoroutineDispatcher = Dispatchers.Default, val io: CoroutineDispatcher = Dispatchers.IO,
+    val timing: RelayConnection.Timing = RelayConnection.Timing(),
+    val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
+)
+
+sealed interface Connection {
+    data object Online : Connection
+    data object Connecting : Connection
+    data class Offline(val trouble: Trouble) : Connection
+}
+
+/** Who shows an open chat. The store brings what comes about it, in order, and subscribes anew after each break; what it means is the chat's own matter. */
+interface ChatFeed {
+    /** The number of the last event it has, 0 for none: what was missed since comes. */
+    val after: Long
+    /** A `snap` or an `evs`, whole. The next one waits until it returns; called on the main thread, so read it elsewhere. */
+    suspend fun take(message: JsonObject)
+    /** The computer has no such chat, or doesn't give it. */
+    fun refused(e: ServerError)
+}
+
+/** One computer as the app knows it: the connection, held while it's on the screen, and what came over it (AppStore in Store.swift). */
+class Store(val computer: Paired, private val world: World) {
+    var connection by mutableStateOf<Connection>(Connection.Connecting); private set
+    /** Null until it came, or was read from the disk. */
+    var list by mutableStateOf<ListState?>(null); private set
+    var projects by mutableStateOf<List<Project>?>(null); private set
+    /** What the server said of itself; null until it has. */
+    var server by mutableStateOf<ServerInfo?>(null); private set
+    /** While another computer is on the screen: who waits here. Null if it doesn't answer. */
+    var attention by mutableStateOf<Attention?>(null); private set
+    /** Whether it has answered, or failed to, since the app started. */
+    var asked by mutableStateOf(false); private set
+
+    val linux get() = (list?.rest?.get("system") as? JsonPrimitive)?.contentOrNull == "linux"
+
+    private val scope = CoroutineScope(world.scope.coroutineContext + SupervisorJob(world.scope.coroutineContext[Job]))
+    private val conn = RelayConnection(computer, world.keys, world.net, world.timing, world.clock, world.line(), world.io)
+    private val feeds = LinkedHashMap<String, ChatFeed>()
+    private var active = false
+    private var connecting: Job? = null
+    private var health: Job? = null
+    private var lettingGo: Job? = null
+    private var asking: Job? = null
+    private var listAgain: Job? = null
+    private var saving: Job? = null
+    /** The connection on which everything is subscribed to. */
+    private var subscribed = 0
+    private var lostAt: Long? = null
+    private var leftAt: Long? = null
+    private var projectsAsked = 0
+    private var projectsShown = 0
+    private var projectsJson: JsonElement? = null
+    private var checking = false
+
+    init {
+        scope.launch {
+            val kept = withContext(world.io) { world.disk.list(computer.id) } ?: return@launch
+            val (l, p) = withContext(world.work) { kept.obj("list")?.let(ListState::of) to kept.list("projects")?.readRows(Project.serializer()) }
+            if (list == null) list = l
+            if (projects == null && p != null) { projects = p; projectsJson = kept["projects"] }
+            if (server == null) server = kept["server"]?.read(ServerInfo.serializer())
+        }
+        scope.launch { for (e in conn.events) when (e) {
+            is RelayConnection.Event.Push -> take(e.message)
+            is RelayConnection.Event.Lost -> if (e.session >= subscribed) {
+                if (connection == Connection.Online) connection = Connection.Connecting
+                if (active) reconnect()
+            }
+        } }
+    }
+
+    // Its life
+
+    /** On the screen, the app in front. */
+    fun start() {
+        lettingGo?.cancel()
+        if (!active) { // at once, not after the pause it was in, and what was wrong then may be over
+            stopConnecting()
+            if ((connection as? Connection.Offline)?.trouble.let { it != null && it != Trouble.Removed }) connection = Connection.Connecting
+        }
+        // Away for long: the socket is dead, or will turn out to be, and checking it would cost seconds. The clock says it also where the app was frozen meanwhile.
+        if (leftAt?.let { world.clock() - it > linger } == true) conn.drop("back after a while")
+        leftAt = null
+        active = true
+        reconnect()
+        health?.cancel()
+        health = scope.launch {
+            while (true) {
+                delay(15_000)
+                if (connection == Connection.Online) loadServer() // a dead connection turns out so
+            }
+        }
+    }
+
+    /**
+     * Off the screen. Android may leave the process running, and everything would go on being sent to a screen that nobody looks at: a minute later the
+     * socket is closed, or once what's on its way is through.
+     */
+    fun pause() {
+        active = false
+        leftAt = world.clock()
+        health?.cancel()
+        stopConnecting()
+        save(now = true)
+        letGo()
+    }
+
+    private fun letGo() {
+        lettingGo?.cancel()
+        lettingGo = scope.launch {
+            delay(linger)
+            while (conn.busy()) delay(1_000)
+            conn.drop("nobody looks")
+        }
+    }
+
+    /** Another computer comes on the screen: nothing more is sent here, and the list is kept for the way back. */
+    fun stepAside() {
+        val was = connection == Connection.Online
+        val chats = feeds.keys.toList()
+        feeds.clear()
+        val on = subscribed
+        pause()
+        if (was) scope.launch {
+            try { for (path in listOf("/chats") + chats.map { "/chats/$it" }) if (!active) call("UNSUB", path, on = on) } catch (_: RelayError) {} catch (_: ServerError) {}
+        }
+    }
+
+    /** Another computer is on the screen: how is it here? */
+    fun askAttention() {
+        if (active || asking?.isActive == true) return
+        asking = scope.launch {
+            attention = try { call("GET", "/api/version", timeout = 10_000).read(ServerInfo.serializer())?.attention } catch (_: RelayError) { null } catch (_: ServerError) { null }
+            asked = true
+            if (!active) letGo()
+        }
+    }
+
+    /** The phone is in another network, or in one again: the old socket leads nowhere, and there's no sense in waiting out the pause between two tries. */
+    fun networkChanged() {
+        conn.drop("another network")
+        if (!active) return
+        stopConnecting(forget = false)
+        reconnect()
+    }
+
+    /** Takes this device off the computer's list and ends (`Computers.forget`). */
+    fun leave() {
+        val key = try { world.keys.get(computer.id) } catch (_: Exception) { null }
+        pause()
+        saving?.cancel()
+        lettingGo?.cancel()
+        world.scope.launch {
+            conn.keep(key) // by then it's deleted here
+            try { conn.request("POST", "/api/unpair", timeout = 5_000) } catch (_: RelayError) {}
+            end()
+        }
+    }
+
+    /** Ends without a word: tied anew, there's another store for it. */
+    fun end() { active = false; conn.close(); scope.cancel() }
+
+    // Connecting
+
+    /** Connects and subscribes, trying again until it works while it's on the screen. */
+    private fun reconnect() {
+        if (connecting?.isActive == true) return
+        if (lostAt == null) lostAt = world.clock()
+        connecting = scope.launch {
+            var pause = 500L
+            while (true) {
+                try {
+                    subscribeAll()
+                    lostAt = null
+                    connection = Connection.Online
+                    connecting = null
+                    afterwards()
+                    return@launch
+                } catch (e: RelayError) {
+                    val trouble = Trouble.of(e)
+                    if (trouble == Trouble.Removed || trouble == Trouble.OldApp || world.clock() - (lostAt ?: 0) >= patience) connection = Connection.Offline(trouble) // it stays while it goes on trying
+                    if (trouble == Trouble.Removed) { connecting = null; return@launch }
+                } catch (e: ServerError) { connection = Connection.Offline(Trouble.Other(RelayError.Refused(e.text))) }
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(8_000)
+            }
+        }
+    }
+
+    private fun stopConnecting(forget: Boolean = true) {
+        connecting?.cancel()
+        connecting = null
+        if (forget) lostAt = null
+    }
+
+    /** All of it on one connection: broken in the middle, it begins anew, or the list would stand still on one that only has the chat. */
+    private suspend fun subscribeAll() {
+        val session = conn.connect()
+        call("SUB", "/chats", changes, 15_000, on = session)
+        val done = HashSet<String>()
+        while (true) { // one may be opened meanwhile
+            val (id, feed) = feeds.entries.firstOrNull { it.key !in done } ?: break
+            subscribe(id, feed, session)
+            done += id
+        }
+        subscribed = session
+    }
+
+    private fun afterwards() {
+        scope.launch {
+            try { call("POST", "/api/device", buildJsonObject { put("kind", "android"); putJsonArray("can") { AppVersion.can.forEach { add(it) } } }) } catch (_: RelayError) {} catch (_: ServerError) {}
+        }
+        scope.launch { loadServer() }
+        loadProjects()
+    }
+
+    // Requests
+
+    /** The answer's body; throws `RelayError` or `ServerError`. */
+    suspend fun call(method: String, path: String, body: JsonObject? = null, timeout: Long = 20_000, on: Int? = null): JsonElement {
+        val a = conn.request(method, path, body, timeout, on)
+        if (a.status in 200..299) return a.body
+        val said = a.body as? JsonObject
+        throw ServerError(a.status, said?.text("code"), said?.text("error"), server)
+    }
+
+    private suspend fun loadServer() {
+        try { call("GET", "/api/version", timeout = 8_000).read(ServerInfo.serializer())?.let { if (it != server) { server = it; save() } } } catch (_: RelayError) {} catch (_: ServerError) {}
+    }
+
+    fun loadProjects() {
+        val n = ++projectsAsked
+        scope.launch {
+            val came = try { call("GET", "/api/projects") } catch (_: RelayError) { return@launch } catch (_: ServerError) { return@launch }
+            val read = withContext(world.work) { came.readRows(Project.serializer()) }
+            if (n <= projectsShown) return@launch // a later one's answer was here first
+            projectsShown = n
+            projectsJson = came
+            projects = read
+            save()
+        }
+    }
+
+    // Open chats
+
+    fun open(id: String, feed: ChatFeed) {
+        feeds[id] = feed
+        if (connection != Connection.Online || connecting != null) return // it's subscribed to with the rest
+        val on = subscribed
+        scope.launch {
+            try { subscribe(id, feed, on) } catch (e: RelayError) {
+                Log.add("couldn't open a chat: ${e.brief}")
+                if (active && feeds[id] === feed) { connection = Connection.Connecting; reconnect() }
+            }
+        }
+    }
+
+    /** `feed`: only if it's still this one that shows the chat. */
+    fun close(id: String, feed: ChatFeed) {
+        if (feeds[id] !== feed) return
+        feeds.remove(id)
+        if (connection != Connection.Online) return
+        val on = subscribed
+        scope.launch { try { if (id !in feeds) call("UNSUB", "/chats/$id", on = on) } catch (_: RelayError) {} catch (_: ServerError) {} }
+    }
+
+    /** The chat whole again: what came doesn't fit what the feed has. Its `after` has to be 0 by then. */
+    fun again(id: String, feed: ChatFeed) { if (feeds[id] === feed) open(id, feed) }
+
+    private suspend fun subscribe(id: String, feed: ChatFeed, on: Int) {
+        try { call("SUB", "/chats/$id", buildJsonObject { put("after", feed.after); put("changes", true) }, 15_000, on) } catch (e: ServerError) { feed.refused(e) }
+    }
+
+    // What the computer sends
+
+    private suspend fun take(m: JsonObject) {
+        when (m.text("t")) {
+            "list" -> {
+                val l = withContext(world.work) { ListState.of(m) } ?: return Log.add("the list has no chats")
+                list?.takeIf { checking && !working(l) }?.let { was -> Log.add("list check: ${if (was.json == l.json) "same" else "APART in ${apart(was, l)}"}, ${l.chats.all.size} chats, ${l.tasks.all.size} tasks") }
+                checking = false
+                show(l)
+            }
+            "list+" -> {
+                val was = list ?: return askList()
+                if ((m.long("from") ?: 0) < was.rev) return // of a subscription since replaced: the list that came after has it
+                val next = withContext(world.work) { was.changed(m) }
+                if (next == null) { Log.add("a change of the list doesn't fit; asking for all of it"); return askList() }
+                show(next)
+                if (checks) check(next)
+            }
+            "snap", "evs" -> m.text("chat")?.let { feeds[it] }?.take(m)
+        }
+    }
+
+    private fun show(l: ListState) {
+        val was = list
+        list = l
+        // A folder came, went or was renamed there; or a chat did, or was pinned
+        if (was == null || was.rest["projects"] != l.rest["projects"] || shape(was) != shape(l)) loadProjects()
+        save()
+    }
+    private fun shape(l: ListState) = l.chats.rows.mapTo(HashSet()) { listOf(it.id, it.project, it.pinned, it.archived) }
+
+    private fun askList() {
+        if (listAgain?.isActive == true) return
+        val on = subscribed
+        listAgain = scope.launch { try { call("SUB", "/chats", changes, on = on) } catch (_: RelayError) { if (active && connection == Connection.Online && on == subscribed) reconnect() } catch (_: ServerError) {} }
+    }
+
+    /**
+     * For the tests on the emulator: what came as changes against the whole. Only when no chat is at work: what changes in that moment is in the whole
+     * already, its change was still to be sent (they go every half a second, and none for each piece of an answer that a `preview` has).
+     */
+    private fun check(l: ListState) { scope.launch { delay(1_500); if (list === l && !working(l)) { checking = true; askList() } } }
+    private fun working(l: ListState) = l.chats.rows.any { it.busy }
+
+    private fun apart(a: ListState, b: ListState) = (a.json.keys + b.json.keys).filter { a.json[it] != b.json[it] }.joinToString { key ->
+        val (x, y) = listOf(a, b).map { (it.json[key] as? JsonArray).orEmpty().mapNotNull { row -> row as? JsonObject } }
+        "$key " + x.zip(y).flatMap { (p, q) -> (p.keys + q.keys).filter { p[it] != q[it] } }.distinct()
+    }
+
+    // The disk
+
+    /** Soon after a change, not when the app is left: Android may end it at any moment without a word. */
+    private fun save(now: Boolean = false) {
+        if (!now && saving?.isActive == true) return
+        if (now) saving?.cancel()
+        if (list == null && projectsJson == null) return
+        saving = scope.launch {
+            if (!now) delay(2_000)
+            val (l, p, s) = Triple(list, projectsJson, server) // the latest, when it's written
+            withContext(world.io) {
+                world.disk.saveList(computer.id, buildJsonObject {
+                    if (l != null) put("list", l.json)
+                    if (p != null) put("projects", p)
+                    if (s != null) put("server", wire.encodeToJsonElement(ServerInfo.serializer(), s))
+                })
+            }
+        }
+    }
+
+    companion object {
+        private val changes = buildJsonObject { put("changes", true) }
+        /** Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting". */
+        private const val patience = 7_000L
+        /** So long the connection is held off the screen. */
+        val linger get() = if (checks) 10_000L else 60_000L
+        /** A debug build started with `--ez checkList true`. */
+        var checks = false
+    }
+}
