@@ -217,7 +217,7 @@ Your commands run in a sandbox: they read everywhere, write in the project's fol
 
 An open network is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for, as its rules say.
 
-The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run, and for the three kinds above write hegemon task run ... -- hegemon outside -- <command>.
+The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking; hegemon make -- <command> needs what the command in it needs. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run, and for the three kinds above write hegemon task run ... -- hegemon outside -- <command>.
 
 Don't end your turn while a command you need still runs: wait for it. If one goes on after your turn all the same, the app tells you when it ends.`
 

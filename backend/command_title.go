@@ -703,7 +703,7 @@ func (n *namer) hegemon(args []string) *step {
 			return one(21, "Look at the models")
 		}
 	}
-	if len(args) > 2 && args[0] == "outside" && args[1] == "--" { // what it runs
+	if len(args) > 2 && (args[0] == "outside" || args[0] == "make") && args[1] == "--" { // what it runs
 		return n.name(shellCommand{words: args[2:]})
 	}
 	if len(args) > 1 && args[0] == "secret" {

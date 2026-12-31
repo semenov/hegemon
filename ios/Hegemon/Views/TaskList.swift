@@ -839,6 +839,7 @@ private struct TaskDetails: View {
             Part { if t.runsLong { LongRuns(task: t, chat: chat) } }
             Part { if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) } }
             Part { if let now { report(t, now) } }
+            Part { if t.made?.isEmpty == false { MadeThings(task: t) } }
             Part { if t.status == .new { waiting(t) } }
             Part { if t.status == .cancelled { CancelledWords(task: t) } }
         }

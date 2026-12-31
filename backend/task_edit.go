@@ -169,6 +169,9 @@ func showTaskBy(t *Todo, by string) string {
 			b.WriteString("\n\n" + x[0] + ":\n\n" + x[1])
 		}
 	}
+	if len(t.Made) > 0 {
+		b.WriteString("\n\nMade by it outside the project:\n\n" + madeText(t.Made))
+	}
 	if t.Cancelled {
 		if s := strings.TrimSpace(t.cancelNote(false, nil, nil)); s != "" {
 			b.WriteString("\n\n" + s)

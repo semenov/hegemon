@@ -108,7 +108,8 @@ type localRequest struct {
 	From string `json:"from,omitempty"` // send: what the program calls itself
 	ID   string `json:"id,omitempty"`   // send: of the request, asked again when no answer came
 
-	Run *runAsk `json:"run,omitempty"` // task run (long.go)
+	Run  *runAsk  `json:"run,omitempty"`  // task run (long.go)
+	Made *madeAsk `json:"made,omitempty"` // task made (made.go)
 
 	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
 	sender       string        // task add by a program (send.go)
@@ -268,7 +269,7 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "permit" {
 		return c.permitHook(r)
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask", "made", "gone"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

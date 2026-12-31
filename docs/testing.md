@@ -272,6 +272,8 @@ For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; W
 `TaskMenus/testLook` (every state's ••• menu fits and has one line for each item, and the switches of "How to do it") wants only `python3 tools/stage-menus.py $S`, the server with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_MENUS=1`, `TOWER_SHOTS`, `TOWER_RU=1`; on an iPhone SE too (`simctl create`, and delete it after).
 `LongRuns` (tasks that wait for a long command) wants only `python3 tools/stage-long.py $S` with the new `hegemon` in `$S/bin`, `projects_dir` `$S/projects`, the server started with `$S/bin` first in PATH; `TOWER_LONG=1`, `TOWER_SHOTS`, `TOWER_RU=1`. For `testFolder` first say `hegemon task wait` from the room of
 hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run, some 25 minutes: end the stage's `hegemon runner` too.
+`MadeLook` (what a task made outside the project): `python3 tools/stage-made.py $S`, `projects_dir` `$S/projects`; `TOWER_MADE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `ThingLineLook` (the line for a shared thing, `docs/projects-list.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.

@@ -269,6 +269,8 @@ stopping (%s): saving chats
 stopping: some request doesn't end, not waiting for it
 switched.json can't be saved: %v
 switched.json can't be used, a switch is explained once more: %v
+task %s: %s %s removed: its task is over
+task %s: %s %s stays: %s
 task %s: process %d of its session ended from %s
 tasks: %d from chat %s (%s) into the store
 tasks: %s can't be read, and stays where it is

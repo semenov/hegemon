@@ -450,6 +450,8 @@
   - The project's chat works in the main folder meanwhile, small things too, committed at once (`inCopies`, `severalAtOnce`, notes rather than the
     system prompt). So a task doesn't wait for the chat's turn or its background work.
   - `hegemon task add --alone`, "Goes alone" behind the page's ••• menu, "How to do it": waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
+  - **One's own first, the lock last** (the user, Dec 31: "of course it's better to try so that it locks nothing, and tasks can work in parallel"): the tasks' rules (`copyRulesText`) and `parallelSteps` say to take another port, data folder, simulator; only what there's really one of is held, for the command that needs it and not the build before.
+  - What a task made outside the project (containers, simulators, machines, processes) is noted by `hegemon make`, shown on its page ("Made outside the project", `TaskMade.swift`: what stays each with why, what's removed in one line; nothing if there's nothing) and removed after it: `docs/instructions.md`, Cleaning up.
   - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
     simulators: `tools/sim.sh`.
   - **The line for such a thing is honest, and the manager may change it** (`backend/line.go`, `line_move.go`; hgm-mwyvn4, the user, Dec 26: "make it honest too, and let the project's manager change the priority… so that one can look and understand what's going on").

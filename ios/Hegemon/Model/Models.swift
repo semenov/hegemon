@@ -378,6 +378,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var keeps: String?
     /// The shared things its commands hold or wait for, while anybody waits (backend/line_move.go).
     var things: [ThingLine]?
+    /// What it made outside the project (backend/made.go).
+    var made: [MadeThing]?
     var waitsInLine: ThingLine? { things?.first { $0.place != nil } }
     var runsLong: Bool { long?.isEmpty == false }
     /// It does nothing now but wait for them.

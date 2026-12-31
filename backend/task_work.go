@@ -103,6 +103,9 @@ func (c *Chat) finishTask(id, result string) {
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = false, "", false, nil, false, ""
 	t.Permits = nil
 	t.noAnswer()
+	if len(t.left()) > 0 {
+		go tidyMade(time.Now()) // so its page says at once what it has removed itself
+	}
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
 	t.event(evDone, result)
@@ -130,6 +133,9 @@ func (c *Chat) forgetDone(i int) {
 // project's chat about any of them (chatCommand).
 func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	how := req.To
+	if how == "made" || how == "keep" || how == "gone" {
+		return c.madeCommand(r, req)
+	}
 	if answer, err, ours := c.answeringCommand(r, how, req); ours {
 		return answer, err
 	}
@@ -370,7 +376,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if how == "wait" {
 		return "Noted. End your turn now with one short sentence: this session goes on by itself when there's news.", nil
 	}
-	return "Noted. End your turn now with one short sentence.", nil
+	return "Noted." + c.todos[i].madeLeft() + " End your turn now with one short sentence.", nil
 }
 
 // takeReport is what a blocked task asks, checked (brief.go): as the user reads it, and its parts for the inbox. r is the task's session.
@@ -833,6 +839,8 @@ const taskUsage = `usage, the text on standard input:
     hegemon task notify: something important that they have to know and needn't answer
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
+    hegemon make -- <command>: what it makes outside the project is noted for the task; hegemon task made [<kind> <ID>];
+    hegemon task keep <ID> "<why>"; hegemon task gone "<what was elsewhere>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
     then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>; hegemon task line [<name>];
@@ -910,6 +918,21 @@ func cmdTask(args []string) error {
 	switch {
 	case r.To == "step" && len(args) > 1 && isKey(args[0]):
 		r.Key, r.Text, stdin = strings.ToLower(args[0]), strings.Join(args[1:], " "), false
+	case r.To == "made":
+		r.Made, stdin = &madeAsk{Pids: ownPids()}, false
+		if len(args) > 0 {
+			m, err := madeNamed(args)
+			if err != nil {
+				return err
+			}
+			r.Made.Things = []MadeThing{m}
+		}
+	case r.To == "keep" && len(args) > 1:
+		r.Key, r.Text, stdin = args[0], strings.Join(args[1:], " "), false
+	case r.To == "gone" && len(args) > 0:
+		r.Key, stdin = strings.Join(args, " "), false
+	case r.To == "keep" || r.To == "gone":
+		return errors.New(madeUsage)
 	case r.To == "take" && len(args) > 0:
 		r.Key, stdin = strings.Join(args, " "), false
 	case r.To == "go" && len(args) < 2:
@@ -1114,7 +1137,7 @@ func (t Todo) short() Todo {
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked, t.Was, t.Permits = nil, nil, nil, "", "", "", nil, nil
-	t.Work, t.Thread = nil, nil
+	t.Work, t.Thread, t.Made = nil, nil, nil
 	if t.Answering != nil {
 		t.Answering = &Answering{At: t.Answering.At}
 	}

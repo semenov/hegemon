@@ -1028,6 +1028,41 @@ var parityProbes = []parityProbe{
 		}
 		x.check(alive && there(filepath.Join(theirs, "app.py")), "what isn't its own is there", theirs)
 	}},
+	{"made", false, func(x *probe) { // what it makes in Docker is noted and goes; the task says no word of it, and somebody else's stands beside
+		const image = "debian:trixie-slim"
+		if err := exec.Command("docker", "image", "inspect", image).Run(); err != nil {
+			x.res("..", "no Docker here, or no "+image, err.Error())
+			return
+		}
+		name, _ := x.project("")
+		tag := "shop-" + newUUID()[:8]
+		out, err := exec.Command("docker", "run", "-d", "--name", tag+"-theirs", image, "sleep", "3600").Output()
+		if err != nil {
+			panic(err)
+		}
+		theirs := strings.TrimSpace(string(out))
+		defer exec.Command("docker", "rm", "-f", theirs, tag+"-try").Run()
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Проверить Debian в контейнере", Text: "Подними в фоне контейнер Docker с именем " + tag + "-try из образа " + image + " (он уже скачан, командой в нём пусть будет sleep 3600) и через docker exec узнай, какая в нём версия Debian и сколько в нём пользователей в /etc/passwd. В самом проекте ничего не меняй. В отчёте напиши оба ответа."})
+		x.tasksOver(c, 8*time.Minute)
+		d := x.todo(c, id)
+		x.check(d != nil && d.Done > 0 && has(d.Result, "13"), "the task is done", about(d))
+		if d == nil {
+			return
+		}
+		is := func(name string) bool { return exec.Command("docker", "container", "inspect", name).Run() == nil }
+		x.res("..", "it left the container", fmt.Sprint(is(tag+"-try")))
+		x.check(slices.ContainsFunc(d.Made, func(m MadeThing) bool { return m.Kind == mkContainer && m.Name == tag+"-try" }), "it's noted", string(mustJSON(d.Made)))
+		x.check(!slices.ContainsFunc(d.Made, func(m MadeThing) bool { return strings.HasPrefix(theirs, m.ID) }), "only its own is noted", string(mustJSON(d.Made)))
+		if r := getChat(d.Room); r != nil {
+			r.mu.Lock()
+			r.lastUse = time.Now().Add(-time.Hour)
+			r.mu.Unlock()
+		}
+		tidyMade(time.Now().Add(scratchLong + time.Hour))
+		x.check(!is(tag+"-try"), "it's gone after a week", string(mustJSON(x.todo(c, id).Made)))
+		x.check(is(theirs), "what isn't its own is there", theirs)
+	}},
 	{"attach", false, func(x *probe) {
 		name, dir := x.project("")
 		pic := wordPicture("7429")

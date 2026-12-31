@@ -148,6 +148,8 @@ type Todo struct {
 	Answering *Answering `json:"answering,omitempty"`
 	// For the app, never saved: why it doesn't start yet (Chat.stands).
 	Stands string `json:"stands,omitempty"`
+	// What it made outside the project: what was removed, what stays and why (made.go).
+	Made []MadeThing `json:"made,omitempty"`
 	// For the app, never saved: what it waits for, and what goes on after it.
 	Awaits []Linked `json:"awaits,omitempty"`
 	Next   []Linked `json:"next,omitempty"`

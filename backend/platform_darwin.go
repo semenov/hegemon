@@ -32,6 +32,8 @@ const (
 	outsideKinds   = `a browser, headless too (Playwright, Chromium, Chrome, WebKit: "bootstrap_check_in ... Permission denied", "Abort trap"); starting, stopping or restarting a service of the system (launchctl, and any program that calls it: "Bootstrap failed: 5: Input/output error"); a build tool with a sandbox of its own (xcodebuild, swift build: "sandbox_apply: Operation not permitted")`
 	startsAt       = "and at login"
 	madeThings     = "containers and their images, simulators, virtual machines"
+	madeOnes       = "a simulator, a virtual machine"
+	madeKinds      = "container | image | volume | network | simulator | vm | process"
 	whisperInstall = "brew install whisper-cpp"
 )
 
@@ -442,3 +444,14 @@ func xmlEscape(s string) string {
 func dupTo(from, to int) error { return syscall.Dup2(from, to) }
 
 func ownPids() string { return "" }
+
+const hasSimulators = true
+
+// folderBorn is when it was made, unix ms, 0 if that can't be told.
+func folderBorn(dir string) int64 {
+	var st syscall.Stat_t
+	if syscall.Stat(dir, &st) != nil {
+		return 0
+	}
+	return time.Unix(st.Birthtimespec.Unix()).UnixMilli()
+}

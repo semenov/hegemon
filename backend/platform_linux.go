@@ -47,6 +47,8 @@ const (
 	outsideKinds   = `a browser, headless too (Playwright, Chromium, Chrome, Firefox); starting, stopping or restarting a service of the system (systemctl, and any program that calls it); a build tool with a sandbox of its own (bubblewrap, user namespaces)`
 	startsAt       = "as a service of systemd's"
 	madeThings     = "containers and their images, virtual machines"
+	madeOnes       = "a virtual machine"
+	madeKinds      = "container | image | volume | network | vm | process"
 	whisperInstall = "build whisper.cpp"
 )
 
@@ -799,4 +801,13 @@ func dupTo(from, to int) error { return syscall.Dup3(from, to, 0) }
 func ownPids() string {
 	s, _ := os.Readlink("/proc/self/ns/pid")
 	return s
+}
+
+const hasSimulators = false
+
+// folderBorn is when it was made, unix ms, 0 if that can't be told: Go's Stat doesn't have it here.
+func folderBorn(dir string) int64 {
+	out, _ := exec.Command("stat", "-c", "%W", dir).Output()
+	sec, _ := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	return max(sec, 0) * 1000
 }
