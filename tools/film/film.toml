@@ -12,3 +12,4 @@ pause = 0.35                     # seconds of quiet after each piece, unless it 
 [look]
 fastest = 3.0                    # how many times faster than life a shot may go to keep up with the voice
 shown = true                     # the words under the picture
+music = 0.5                      # how loud the bed under the voice is, 0 for none; where it is calm, full or none: `music` in the scenes

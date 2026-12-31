@@ -2,9 +2,10 @@
 on = "mac"
 begins = "paired"
 world = "busy"
+whole = true
 step = [
   { mark = "begin", sleep = 2 },
-  { click = "city-rush", mark = "chat", sleep = 4 },
-  { click = "4 задачи", mark = "tasks", sleep = 14 },
+  { click = "city-rush", mark = "chat", sleep = 5 },
+  { mark = "tasks", sleep = 14 },
   { mark = "end" },
 ]

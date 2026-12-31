@@ -10,6 +10,7 @@ step = [
   { sleep = 0.6 },
   { tap = "composer.send", mark = "sent" },
   { wait = "каждая у своего агента", for = 60, mark = "answered", sleep = 2.5 },
+  { swipe = "down", by = 0.3, y = 0.4, sleep = 1.2 },
   { tap = "Карта и захват кварталов", mark = "opened" },
   { wait = "Открыть первую версию", for = 90, mark = "first", sleep = 2 },
   { tap = "Открыть первую версию", mark = "open1" },

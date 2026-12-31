@@ -122,14 +122,15 @@ def shoot(takes, F, port, key, phones):
                     app += f" -relay ws://127.0.0.1:{RELAY} -installFrom http://127.0.0.1:{RELAY}"
                 else:
                     stage = Stage(port, t.get('world', 'new')); mac.way(port); app += f" -relay ws://127.0.0.1:{port}"
-                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'knockout', 60); mac.sweep()
+                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'Входящие', 60); mac.sweep()
+                    if t.get('whole'): screen('double', '1700,100'); time.sleep(2); screen('drag', '637,600', '637,1150'); time.sleep(1) # the window over the whole screen, the list down to its projects
                 before = filled(t.get('before', []), dict(app=app, port=str(port)))
                 starts = {}; act(mac, before, tmp, phone, stage, starts)
                 rec, starts['screen'] = mac.record(tmp + '/screen.mp4')
                 try: said = act(mac, filled(t['step'], dict(app=app, port=str(port))), tmp, phone, stage, starts)
-                except SystemExit: screen('shot', tmp + '/broke.png', check=False); raise
                 finally: rec.send_signal(signal.SIGINT); rec.wait(60)
                 finish(tmp, F, name, starts, said, key(name))
+            except SystemExit: screen('shot', tmp + '/broke.png', check=False); raise
             finally:
                 for p in mac.ways: p.terminate()
                 mac.ways.clear()

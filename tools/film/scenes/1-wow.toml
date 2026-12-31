@@ -2,6 +2,7 @@
 # big (large words, *so* in the piece's color), at (left | right | full | card: where the picture stands), tone (mint | pink | violet | amber),
 # view (what's shown: takes and their moments), draw (a drawn picture instead), note (small print), zoom ([x, y, times] of the screen), pause. docs/film.md
 title = ""
+music = "full"
 
 [[piece]]
 id = "city"

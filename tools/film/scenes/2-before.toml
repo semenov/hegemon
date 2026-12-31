@@ -1,4 +1,5 @@
 title = "Как это бывает обычно"
+music = "none"
 
 [[piece]]
 id = "wait"
@@ -23,5 +24,6 @@ pause = 0.3
 id = "name"
 text = "С ${app} всё наоборот: накидал задач и пошёл жить."
 at = "card"
+music = "full"
 card = { title = "${app}", line = "Накидал задач и пошёл жить" }
 pause = 0.5

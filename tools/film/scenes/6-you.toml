@@ -1,4 +1,5 @@
 title = "Теперь ты"
+music = "calm"
 
 [[piece]]
 id = "install"
@@ -20,5 +21,6 @@ pause = 0.2
 id = "go"
 text = "Ну что, какая идея пылится у тебя дольше всех? Доставай. Погнали!"
 at = "card"
+music = "full"
 card = { title = "${app}", line = "Доставай свою идею. Погнали!" }
 pause = 2.2

@@ -193,9 +193,24 @@ def public(d):
     return d
 
 
-def join(files):
+def music(some):
+    """The bed under the voice, reckoned by tools/film/music.mjs: how full it is where, from the scenes (`music` of a scene or a piece)."""
+    parts, at = [], 0.0
+    for s in some:
+        for p, drawn in zip(s['piece'], json.load(open(f"{F}/node/{s['id']}.json"))['pieces']):
+            level = ('none', 'calm', 'full').index(p.get('music') or s.get('music', 'calm'))
+            if not parts or parts[-1]['level'] != level: parts.append(dict(at=round(at, 3), level=level))
+            at += drawn['frames'] / 30
+    run('node', here + '/music.mjs', F + '/music.wav', json.dumps(parts), f'{at:.3f}')
+    return F + '/music.wav'
+
+
+def join(files, some):
     lst = F + '/join.txt'; open(lst, 'w').write(''.join(f"file '{f}'\n" for f in files)); out = F + '/film.mp4'
-    run('ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', 0, '-i', lst, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
+    loud = film['look'].get('music', 0)
+    # Quieter while somebody speaks, up again in the pauses.
+    mix = ['-i', music(some), '-filter_complex', f'[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit[v][k];[1:a]volume={loud}[m];[m][k]sidechaincompress=threshold=0.02:ratio=4:attack=30:release=500[b];[v][b]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.9:level=false[a]', '-map', '0:v', '-map', '[a]'] if loud else []
+    run('ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', 0, '-i', lst, *mix, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
     used = {x['src'] for f in glob.glob(F + '/node/*.json') if os.path.basename(f) not in ('package.json', 'package-lock.json') for p in json.load(open(f)).get('pieces', []) for x in p['shots'] if 'src' in x}
     for f in glob.glob(F + '/cut/*'):
         if 'cut/' + os.path.basename(f) not in used: os.remove(f)
@@ -227,7 +242,7 @@ def main(a):
         voice(pieces)
         if old := [n for n in takes_of(some) if stale(n)]: shoot(old)
         files = picture(some, every)
-        out = files[0] if only else join(files)
+        out = files[0] if only else join(files, some)
         import check; bad = check.check(out)
         say(f'{out}: {int(length(out) // 60)}:{length(out) % 60:04.1f}, {os.path.getsize(out) / 1e6:.0f} MB')
         if bad: raise SystemExit('NOT to be shown: there are words of the user\'s in it, see above')

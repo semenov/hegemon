@@ -2,6 +2,7 @@
 on = "mac"
 begins = "paired"
 world = "done"
+whole = true
 before = [{ click = "city-rush", sleep = 3 }]
 step = [
   { mark = "begin", sleep = 2 },

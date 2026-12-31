@@ -45,7 +45,7 @@ steps = [
 Ночной город, вид сверху. Коснулся улицы, и бегун бежит туда. Замкнул круг, и всё внутри твоё.
 END""", what = "Завести задачу" },
   { cmd = """hegemon task add --title "Неоновые высотки и соперники" <<'END'
-Город объёмный: башни, окна, луна. Захваченный квартал светится цветом хозяина. Двое соперников отбирают чужое.
+Город объёмный: башни, окна, луна. Что взято, светится цветом хозяина. Двое соперников отбирают чужое.
 END""", what = "Завести задачу" },
   { cmd = """hegemon task add --title "Значок приложения" <<'END'
 Три варианта, заметных на домашнем экране. Показать картинками и спросить, какой берём.
@@ -59,7 +59,7 @@ END""", what = "Завести задачу" },
 # ---- the game: its tasks ----
 
 [[play]] # the answer to the question, in the same session
-when = 'Захваченный квартал'
+when = '^(?!.*(You name|This task is)).*Захваченный квартал'
 steps = [
   { say = "Берём захваченный квартал. Он и в игре такой: загорается и вырастает." },
   { cmd = "cp design/block.png icon.png && git add -A && git commit -qm 'The icon: a captured block' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
@@ -109,7 +109,7 @@ steps = [
   { cmd = "git rebase -q main; hegemon task merge", what = "Влить в main" },
   { cmd = "hegemon task land", what = "Влить в main" },
   { cmd = """hegemon task done <<'END'
-**Город встал в полный рост, а в нём бегут Кира и Макс.** Захваченный квартал вырастает и загорается цветом хозяина.
+**Город встал в полный рост, а в нём бегут Кира и Макс.** Что взято, вырастает и загорается цветом хозяина.
 END""", what = "Сдать работу" },
   { say = "Готово." },
 ]
@@ -119,6 +119,7 @@ when = 'This task is hgm-\w+ ."Значок приложения'
 steps = [
   { say = "Набросаю несколько и оставлю три лучших." },
   { cmd = "mkdir -p design && cp ${icons}/*.png design/", what = "Нарисовать варианты" },
+  { cmd = "git add -A && git commit -qm 'Three icons to choose from' && git log --oneline -1", what = "Закоммитить наброски" },
   { cmd = "hegemon task step 'Три варианта нарисованы, сравниваю на домашнем экране'", what = "Записать шаг" },
   { sleep = 40 },
   { cmd = """hegemon task blocked <<'END'

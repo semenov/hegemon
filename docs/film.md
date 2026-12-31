@@ -1,15 +1,26 @@
 # The film about Lunokod
 
-A teaching film in Russian, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are the real
-app's; the computer, the projects and the agent behind them are made up, no model is called and no limit is used.
+A film in Russian that makes one want it, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are
+the real app's; the computer, the projects and the agent behind them are made up, no model is called and no limit is used.
+
+## What it tells, and why so
+
+The first film taught: install, pair, a garden on the palm. The user: "it has to sell… you can quickly make the projects you never got round to…
+what bakery, that isn't testosterone… wow, I'll install this now and make a mega startup". And: "interesting too", "stylish". So:
+
+- **Upside down**: what came of it first (`wow`), then how it's without the app (`before`), then the story, and installing in ten seconds at the end (`you`).
+- **One project from a wish to a thing**: "Захвати город", a game for the iPhone and the watch where one captures a city by running round its blocks.
+  What the app can do is shown when the story needs it: tasks from one message, three at once, a step, a question with an answer in one touch, the feed, usage, another project.
+- **The contrast that carries it**: before, one sits by the chat and waits; now one throws tasks in and goes out, and has it all on the phone.
+- Promised is only what the app does. No numbers, no "thousands of users", no other product by name. That one's own apps need a Mac with Xcode stands on the screen (`note`).
 
 ```sh
 tools/film.py                     # whatever is out of date: voice, shots, picture -> ~/.hegemon/film/film.mp4
-tools/film.py --scene garden      # that scene alone -> ~/.hegemon/film/scene-garden.mp4
-tools/film.py voice garden-play   # the voice alone (a piece, a scene or all); then the files are in ~/.hegemon/film/voice
-tools/film.py read garden         # how the voice read each piece, with the stresses it chose
+tools/film.py --scene away        # that scene alone -> ~/.hegemon/film/scene-away.mp4
+tools/film.py voice away-icon     # the voice alone (a piece, a scene or all); then the files are in ~/.hegemon/film/voice
+tools/film.py read away           # how the voice read each piece, with the stresses it chose
 tools/film.py hear                # the speech recognizer listens: which words it heard otherwise
-tools/film.py shoot tour          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
+tools/film.py shoot city          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
 tools/film.py list                # pieces, their lengths, what's to be shot
 ```
 
@@ -24,11 +35,16 @@ minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon
 - **The app's name**: `name` and `name_said` in `tools/film/film.toml`, `${app}` everywhere else. On the screens it's the app's own.
 - **The voice**: `[voice]` in film.toml. Another program, ElevenLabs say: one more function in `tools/film/voices.py`. To try one:
   `FILM_VOICE=silero/eugene tools/film.py hear`.
-- **The big words** beside a phone: `big`; a title card: `card`; a close-up of the Mac: `look` = left, top, right, bottom in shares of the screen.
+- **The big words** beside a picture: `big`, `*so*` in the piece's color, `tone` = mint, pink, violet, amber; a title card: `card`; small print: `note`.
+- **Where the picture stands**: `at` = right, left, mac, watch, full, card. A close-up of the Mac: `look` = left, top, right, bottom in shares of the screen; of the phone: `zoom`.
+- **A drawn picture** instead of a shot: `draw` = wait, mess, life (`remotion/src/Drawn.tsx`). The look of it all, colors, ground, wipes: `Look.tsx`, from the app's icon (`docs/look.md`).
+- **Music**: reckoned by `tools/film/music.mjs`, nobody's and free. `music` = full, calm, none, for a scene or a piece; how loud: `[look]` in film.toml, 0 for none. After a quiet the beat begins at that moment.
 - **What's pressed**: `tools/film/takes/<take>.toml`. A `mark` names a moment; a piece's `view` says from which mark to which (`"sent+1.5"`).
 - **What the agent says and does**: `tools/film/agent.toml`, played by `tools/claude-mock.py`; its commands are really run, so the task, the
-  question, the commits and the garden's page are the app's own. The projects that are there at the beginning: `tools/film/stage.py`.
-- **The garden**: `tools/film/garden/garden.html`; the lines between `night>` and `<night` come with the second task.
+  question, the commits and the game's page are the app's own. A task that asks has to commit first, or the app sends it back.
+- **The projects there at the beginning**: `tools/film/stage.py`. A take's `world`: new (no game yet), busy (its tasks go on and on), done (all finished).
+- **The game**: `tools/film/city`: `index.html` (streets, capturing), `skyline.js` and `rivals.js` come with the second task. `build.sh` makes of it an app for
+  the simulator, one for the watch, and three icons. The last task really installs it there, so the film launches it from the home screen.
 
 ## How the picture keeps up with the voice
 
@@ -38,6 +54,8 @@ picture is held; if it still doesn't fit, the piece gets longer. So nothing is m
 - `tools/film/shoot.py`: phone takes. The simulator of this copy, recorded by `simctl`, pressed by `ios/HegemonUITests/FilmHand.swift`, which notes when and where.
 - Such a recording's clock may begin 4 s later than simctl says: each begins with a flash of light at a known moment, and is measured by it (`flash`).
 - `tools/film/mac.py`: takes on the virtual Mac (`docs/vm.md`), by VNC: this Mac's own screen is never recorded. Its pointer isn't in the recording: the montage draws one.
+- `on = "page"`: the game alone, wide, drawn picture by picture without a window (`page.mjs`), so it never jerks. `on = "watch"`: a watch simulator made for the take and deleted after it.
+- `whole = true` in a take on the Mac: the window over the whole screen, so the tasks stand beside the chat, and the list scrolled to its projects.
 - Two stages at once, ports 18471 and 18472 + 100 × the copy's number. `pair` needs the phone and the Mac together and goes last.
 - `tools/film/remotion`: the montage, installed by itself into `~/.hegemon/film/node`. A scene that hasn't changed isn't drawn again.
 - `tools/film/check.py`: at the end reads what's written in a picture of each second and looks for this computer's user, mail, name and `~/Dev` projects. Found: the command fails.
@@ -48,7 +66,7 @@ subscriptions' usage; the times of the agent's work; on the virtual Mac a `git` 
 
 ## The voice
 
-GigaEdge's male `voice_2`, which the user had liked for an assistant. Tried on all 32 pieces beside Silero v5 `eugene` (Dec 31): both take the stresses, a
+GigaEdge's male `voice_2`, which the user had liked for an assistant. Tried on all 32 pieces of the first film beside Silero v5 `eugene` (Dec 31): both take the stresses, a
 recognizer heard 14 and 15 of 444 words otherwise. GigaEdge's were names and numbers written another way, Silero's were real slips (мала for
 мало). GigaEdge is MIT; Silero's Russian voices aren't for commercial use. 1.5 s a piece on the processor, nothing leaves the computer.
 
