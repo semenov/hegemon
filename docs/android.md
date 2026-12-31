@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), a plain list of projects that leads nowhere yet, the menu of computers.
+The first page (tying a computer), a plain list of projects that leads nowhere yet, the menu of computers. A chat to read, so far only with recorded messages (Reading a chat, below): step 4 joins it to the connection.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -55,6 +55,50 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **The camera**: CameraX and ZXing, `views/Scanner.kt`. The reader is tried on drawn frames with noise (`QRTest`), not by a real camera yet.
 - **Tests**: `ConnectionTest.kt` has a pretend computer behind the socket and a clock of its own, so minutes pass in no time; a dispatcher that isn't given by the test (`Dispatchers.IO` written out somewhere) makes them fail at random. On the emulator: `tools/android-connection.py <dir>` (its first lines say what it wants), with a relay and two servers of its own, two or three minutes.
   The emulator reaches the Mac's port by `adb reverse`, so `ws://127.0.0.1` is let through in a debug build only (`src/debug`). `--ez checkList true` at the start has the app compare the list made of changes with the whole one (only while no chat is at work: in the middle of an answer the whole has what's still to come as a change), and hold the connection off the screen for 10 s, not a minute; `adb logcat -s hegemon` has the connection's log.
+
+## Reading a chat
+
+Step 3 (hgm-5523uj, Dec 31). It knows no connection: `model/Chat.kt` takes messages as JSON, the views ask for things through `LocalTaps` and `LocalPictures`.
+
+**To join it to the connection** (step 4):
+- A class with the store's interface `ChatFeed`: `take` does `ChatPush.read(message)` off the main thread, then `ChatModel.apply(push)` on it; false from `apply` means something doesn't fit: set `after` to 0 and call `Store.again`. `after` is `ChatModel.seq`. What `refused` shows isn't made yet. `ChatModel.seen` is true while the chat is on the screen: what comes otherwise is there at once, not letter by letter.
+- `ChatLines(chat, room = ...)` draws it; `room` is what lies over its edges: the bars above, the composer and the keyboard below.
+- `Taps`: a link, a task, a chat, a quick reply, a question put aside, an answer to a question or a permission, an important notice (its place in the inbox), the earlier part. `ChatModel.answered` shows an answer at once and takes it back if it didn't arrive; `before(items, left)` puts the earlier part in, the view stays where it was.
+- `Pictures`: `of(item, n)` and `file(item, src)` give bytes or throw `PictureTrouble` with words for the person. Unpacking, sizes and what's kept is done here.
+- A message being sent: `ChatModel.add(local)`, its ID `LOCAL` and the `client_id`: the computer's own takes its place, and it stays when the chat comes whole without it. `taken(local)` once the computer said it has it.
+
+**To look at it** without a computer: `DemoActivity`, only in the builds `debug` and `measure`:
+
+```sh
+tools/android.sh gradle :app:assembleMeasure     # the small, fast build with the demo in it: frames are measured in this one, a debug build is several times slower
+tools/android.sh adb install -r android/app/build/outputs/apk/measure/app-measure.apk
+tools/android.sh adb shell cmd package compile -m speed -f ai.semenov.hegemon   # else the first run is measured with the code not compiled yet
+tools/android.sh adb shell am start -n ai.semenov.hegemon/.DemoActivity --es show grow --es language ru
+```
+
+`show`: `chat` (`protocol/chat.json`; with `--ez events true` then `events.json`), `more` (kinds of messages that one lacks: `src/demo/assets/more.json`), `words` (all the markup), `grow` (400 old messages and an answer that grows, `--ei parts 4` its length; the main thread's work for each frame: `adb logcat -s DEMO`).
+
+**How it's made**
+- **Rows** (`model/Feed.kt`): each block of an answer is a row of the list by itself, so an answer of twenty screens costs no more than what's seen of it. Only the last block is read and drawn again.
+- **An answer coming in** (`ItemBox.reveal`, `Pace`): by time, some 60 times a second. If frames come late the fading edge goes first, then letters come at every second frame, then every fourth. With the system's animations off there's no fade and no gliding.
+- **Going along with the end** (`End` in `views/ChatLines.kt`): a critically damped spring of 0.7 s, as the iPhone's. It stops when the person scrolls and goes on when they come back within 100 dp of the end; the button does the same. What nobody waited for (`unasked`) doesn't pull the chat.
+- **A long press** on a message: Copy, Select text. A list with selection over all of it loses the selected when it scrolls away, so the text opens in a sheet of its own.
+
+**Measured** (Dec 31, `measure`, precompiled, Android 16's emulator), the main thread's work for a frame while an answer grows to 5,042 letters, two runs, some 2,100 frames: median 0.9 ms, ninety-nine of a hundred under 4.0, the worst 7.3, none over 16.7. It doesn't grow with the length.
+On a very busy Mac (load 110 to 200) the same gives single late frames, up to 335 ms, more so if a screenshot is taken meanwhile: measure without one, twice, and look at `uptime`.
+The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames over 16.7, most of them at the start: that's what the baseline profile (step 9) is for. Whether it's even to the eye can't be told here (the emulator's own frames took 20 to 39 ms): the user's phone, step 8.
+
+**What broke, and would again**
+- No `continue` or `return` out of a lambda of an inline composable (`Row { }`, `Column { }`): it compiles, and crashes with "Start/end imbalance". An `if` instead.
+- Keys of a list's own rows begin with a space (`" end"`): an item with the ID `end` was a second row with that key, which crashes.
+- `scrollBy` of ours while a finger scrolls is cancelled at once; asked again in a loop without a wait it hangs the app. `End` waits for `!isScrollInProgress`, and a frame after each cancellation.
+- `IDN.toASCII` throws on rare Cyrillic letters without `ALLOW_UNASSIGNED`.
+- At a font of 200% on 320 dp: buttons side by side break words in the middle, a row pushes its last icon out. Buttons go into `Grid`, which puts them under each other; a text beside an icon has a `weight(1f, false)`.
+- A manifest given to a source set by `srcFile` replaces its own: the debug one has the demo's line in itself.
+
+**Checked** on Android 16 and 10, both languages, turned in the middle of an answer, 200% on 320 dp. **Not yet**: TalkBack, a picture from the web, a real phone.
+
+**Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models; comments under questions and the last line of a task's card (step 5). A short chat is pushed up by a card nobody waited for.
 
 ## Which technology
 
@@ -242,7 +286,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app and error codes (done Dec 31: the app says `client:"android"`, its `api` begins at 1, and `can` names only what it has: `docs/versions.md`); ready fields, vectors and recorded messages | done Dec 31: `role`, `stage`, `fold`, `engine`; `protocol/` |
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | done Dec 31: tied to a scratch server; the list of projects comes and stays right through breaks | 1, 0 |
-| 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone | 1; the recorded messages of 0 |
+| 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone. Done Dec 31 (hgm-5523uj): Reading a chat, above; a weak phone itself wasn't at hand | 1; the recorded messages of 0 |
 | 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions, model, attachments, secrets, sharing into the app | a whole day's work with one project | 2, 3 |
 | 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |

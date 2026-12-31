@@ -21,8 +21,19 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("debug") // our own key comes with the first release (docs/android.md, step 9)
         }
+        // The small, fast build with the recorded chats in it (DemoActivity): frames are measured in this one, a debug build is several times slower
+        create("measure") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
+    // What only shows and measures the chat with recorded messages: never in what people get
+    for (name in listOf("debug", "measure")) sourceSets.getByName(name) {
+        kotlin.directories.add("src/demo/kotlin")
+        if (name == "measure") manifest.srcFile("src/demo/AndroidManifest.xml") // the debug one has the line in its own
+        assets.directories.addAll(listOf("src/demo/assets", "../../protocol"))
+    }
     testOptions.unitTests.all {
         it.systemProperty("backend", rootDir.resolve("../backend").path)
         it.systemProperty("protocol", rootDir.resolve("../protocol").path)

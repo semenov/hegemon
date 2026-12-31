@@ -23,7 +23,10 @@ def literal(s, i, swift):
     text = ''.join(out)
     return re.sub(r'\s*\n\s*', '\n', text).strip() if long else text, i + len(end)
 
-def comment(s, i):
+letter = re.compile(r"'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'")
+def comment(s, i, swift):
+    """Past what's no code there: a comment, a letter of Kotlin's ('"', '{')."""
+    if not swift and (m := letter.match(s, i)): return m.end()
     if s.startswith('//', i): return (s.find('\n', i) + 1 or len(s)) - 1
     if s.startswith('/*', i): return s.find('*/', i) + 2
 
@@ -32,7 +35,7 @@ def close(s, i, swift):
     deep = 1
     while deep:
         if s[i] == '"': i = literal(s, i, swift)[1]; continue
-        if (j := comment(s, i)): i = j; continue
+        if (j := comment(s, i, swift)): i = j; continue
         deep += (s[i] in '([{') - (s[i] in ')]}'); i += 1
     return i
 
@@ -47,7 +50,7 @@ def pairs(s, swift):
                 for m in re.finditer(r'\btrc?\(', s[i:j]):
                     if (p := call(s, i + m.end(), swift)): yield (i + m.start(), *p)
             i = j
-        elif (j := comment(s, i)): i = j
+        elif (j := comment(s, i, swift)): i = j
         elif (m := re.compile(r'\btrc?\(').match(s, i)) and (i == 0 or not re.match(r'[\w.]', s[i - 1])) and not re.search(r'fun[c]? $', s[:i][-6:]):
             if (p := call(s, m.end(), swift)): yield (i, *p)
             i = m.end()
@@ -61,7 +64,7 @@ def call(s, i, swift):
             text, j = literal(s, i, swift)
             if not re.search(r'[=!]= $', s[:i][-3:]) and not re.search(r'\bformat: $|\bof: $|\bwith: $', s[:i][-8:]): args[-1].append(text)
             i = j; continue
-        if (j := comment(s, i)): i = j; continue
+        if (j := comment(s, i, swift)): i = j; continue
         if s[i] in ')]}':
             if not deep: break
             deep -= 1

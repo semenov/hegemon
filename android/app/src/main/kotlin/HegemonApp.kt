@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -26,6 +27,7 @@ class HegemonApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Language.start(this)
+        Times.is24 = { DateFormat.is24HourFormat(this) }
         ServerText.source = { assets.open("russian.json").bufferedReader().use { it.readText() } }
         if (BuildConfig.DEBUG) Log.also = { android.util.Log.i("hegemon", it) }
         val network = getSystemService(ConnectivityManager::class.java)
