@@ -33,10 +33,11 @@ minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon
 - **A stress, or a word said wrong**: a `say` beside the `text`, the whole piece as it's to be said, `+` before the stressed vowel
   (`цвет+ы`). For a word that's wrong everywhere: `tools/film/words.toml`. Latin letters that aren't there stop the command: the voice skips them.
 - **The app's name**: `name` and `name_said` in `tools/film/film.toml`, `${app}` everywhere else. On the screens it's the app's own.
-- **The voice**: `[voice]` in film.toml. Another program, ElevenLabs say: one more function in `tools/film/voices.py`. To try one:
-  `FILM_VOICE=silero/eugene tools/film.py hear`.
+- **The voice**: `[voice]` in film.toml. Another program: one more function in `tools/film/voices.py`. To try a free one:
+  `FILM_VOICE=giga/voice_2 tools/film.py hear`.
+- **How a piece is said**: `how` = "casual, ironic", in English; ElevenLabs alone understands it. A new `how` is a new recording, for credits.
 - **The big words** beside a picture: `big`, `*so*` in the piece's color, `tone` = mint, pink, violet, amber; a title card: `card`; small print: `note`.
-- **Several shots in a piece**: two `view`s stand beside each other (the phone and the watch). One after another, of the same take: `parts = [[from, to], [from, to]]` in place of `from` and `to`.
+- **Several shots in a piece**: two `view`s stand beside each other (the phone and the watch). One after another, of the same take: `parts = [[from, to], [from, to]]` in place of `from` and `to`. A third in a part is its own `look`: the camera cuts to it.
 - **Where the picture stands**: `at` = right, left, mac, watch, full, card. A close-up of the Mac: `look` = left, top, right, bottom in shares of the screen; the camera nearer to the phone: `zoom` = [where, in shares of its height; times].
 - **A drawn picture** instead of a shot: `draw` = wait, mess, life (`remotion/src/Drawn.tsx`). The look of it all, colors, ground, wipes: `Look.tsx`, from the app's icon (`docs/look.md`).
 - **Music**: reckoned by `tools/film/music.mjs`, nobody's and free. `music` = full, calm, none, for a scene or a piece; how loud: `[look]` in film.toml, 0 for none. After a quiet the beat begins at that moment.
@@ -69,7 +70,15 @@ subscriptions' usage; the times of the agent's work; on the virtual Mac a `git` 
 
 ## The voice
 
-GigaEdge's male `voice_2`, which the user had liked for an assistant. Tried on all 32 pieces of the first film beside Silero v5 `eugene` (Dec 31): both take the stresses, a
+ElevenLabs, model `eleven_v4`, the voice Evgeniy: the user chose him from six samples of one phrase (Dec 31; the others: Mikhail, Egor, Kup, Marusya, Alina).
+
+- It takes the credits of the user's plan (Starter). They agreed to samples and to this film's voice, within the credits already paid for; anything beyond that, ask anew.
+- The whole film is 24 pieces, 2460 characters with `how`. The command counts at most a credit a character, and refuses if fewer are left. Only pieces that changed are recorded.
+- The key lies in `~/.elevenlabs`: never printed, never in git. The text of the film leaves the computer, so nothing of the user's own goes into it.
+- `+` before a vowel becomes a stress sign over it. Speed and style don't work in v4; `stability` does: lower is livelier. The cloned voices in the account are real people's: not to be used.
+- The recognizer heard every word right; what it marks is numbers and names written another way (5, iphone, mac).
+
+For drafts, free and on this computer: GigaEdge's male `voice_2`, which the user had liked for an assistant. Tried on all 32 pieces of the first film beside Silero v5 `eugene` (Dec 31): both take the stresses, a
 recognizer heard 14 and 15 of 444 words otherwise. GigaEdge's were names and numbers written another way, Silero's were real slips (мала for
 мало). GigaEdge is MIT; Silero's Russian voices aren't for commercial use. 1.5 s a piece on the processor, nothing leaves the computer.
 

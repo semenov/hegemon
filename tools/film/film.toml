@@ -4,8 +4,10 @@ name_said = "Лунок+од"           # as the voice says it; + before the str
 computer = "MacBook"             # the made-up computer's name on the screens
 
 [voice]
-engine = "giga"                  # giga | silero: one of the functions in tools/film/voices.py
-speaker = "voice_2"              # giga: voice_1 (a woman), voice_2; silero: aidar, eugene, baya, kseniya, xenia
+engine = "eleven"                # eleven (paid credits) | giga | silero: one of the functions in tools/film/voices.py
+speaker = "ws3YyKFd5whKb21yaXES" # eleven: a voice_id, this one is Evgeniy, chosen by the user; giga: voice_1 (a woman), voice_2; silero: aidar, eugene, baya, kseniya, xenia
+model = "eleven_v4"              # eleven only, as is stability: lower is livelier and less even
+stability = 0.4
 speed = 1.0
 pause = 0.35                     # seconds of quiet after each piece, unless it has its own
 

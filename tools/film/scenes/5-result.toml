@@ -4,6 +4,7 @@ music = "full"
 [[piece]]
 id = "done"
 text = "И вот оно, готово! Агент собрал приложение и сам поставил его мне на айфон. С тем самым значком."
+how = "excited, delighted"
 big = "Готово. *Уже на телефоне*"
 at = "right"
 zoom = [0.36, 1.3]
@@ -14,6 +15,7 @@ pause = 0.1
 [[piece]]
 id = "run"
 text = "Запускаю. Город встал в полный рост! Круг по улицам, и квартал мой."
+how = "thrilled, energetic"
 big = "Круг, и *квартал мой*"
 at = "right"
 view = [{ take = "city", from = "play-2.2", to = "play2", fastest = 1.5 }]
@@ -22,6 +24,7 @@ pause = 0.1
 [[piece]]
 id = "rivals"
 text = "А это соперники. Ну уж нет, ребята, это мой район!"
+how = "cocky, playful"
 big = "*Мой* район!"
 at = "right"
 tone = "pink"
@@ -31,6 +34,7 @@ pause = 0.1
 [[piece]]
 id = "wrist"
 text = "И на часах тоже: бежишь и видишь, сколько города уже твоё."
+how = "proud, lively"
 big = "И *на руке*"
 at = "watch"
 view = [{ take = "watch", from = 1.0, to = 12, fastest = 1.8 }]
@@ -39,6 +43,7 @@ pause = 0.1
 [[piece]]
 id = "kept"
 text = "И ничего не пропало: каждая задача, каждый отчёт, каждая правка в коде. Вернёшься через месяц и продолжишь."
+how = "confident, warm"
 big = "Всё *на месте*"
 at = "mac"
 view = [{ take = "kept", parts = [["begin", "changed+0.3", [0.2, 0.1, 0.78, 0.66]], ["changed+0.3", "end", [0.2, 0.03, 0.78, 0.59]]] }]
@@ -47,6 +52,7 @@ pause = 0.1
 [[piece]]
 id = "proud"
 text = "Ни строчки кода руками. И ни часа перед монитором в ожидании ответа."
+how = "proud, confident"
 big = "Ни строчки кода *руками*"
 at = "full"
 view = [{ take = "wide", from = 13, to = 23, fastest = 1.4 }]

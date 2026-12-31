@@ -7,6 +7,7 @@ music = "full"
 [[piece]]
 id = "city"
 text = "Вот город. Я бегу, и его кварталы становятся моими."
+how = "excited, proud"
 big = "Захвати *свой* город"
 at = "full"
 view = [{ take = "wide", from = 0.3, to = 6.5, fastest = 1.4 }]
@@ -15,6 +16,7 @@ pause = 0.15
 [[piece]]
 id = "mine"
 text = "Это моё приложение. Оно у меня на айфоне и на часах, а началось с одной фразы в чате."
+how = "proud, playful"
 big = "Моё! И на айфоне, *и на часах*"
 at = "right"
 view = [{ take = "city", from = "play-1.5", to = "play+8", fastest = 2.0 }, { take = "watch", from = 1.5, to = 7 }]
@@ -23,6 +25,7 @@ pause = 0.15
 [[piece]]
 id = "coffee"
 text = "Пока оно делалось, я пил кофе и гулял. Сейчас покажу, как так вышло."
+how = "relaxed, smug"
 big = "А я в это время *гулял*"
 at = "full"
 draw = "life"
