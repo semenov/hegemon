@@ -721,6 +721,15 @@ func commitsIn(dir, revs string) []Commit {
 	return cs
 }
 
+// lastRun is the last run, to be changed: in a new list with its repositories in a new one, since copies of the task are about and are read
+// without the lock (startTask's, tellCancelled's). What was got before by an earlier call is then the old list's. Caller holds c.mu.
+func (t *Todo) lastRun() *TaskRun {
+	t.Runs = slices.Clone(t.Runs)
+	r := &t.Runs[len(t.Runs)-1]
+	r.Repos = slices.Clone(r.Repos)
+	return r
+}
+
 // runStart begins a go at the task: where the repositories are now (dir "": they aren't its business). One still open was cut off.
 func (t *Todo) runStart(dir string) {
 	t.runEnd(dir, "stopped", "")
@@ -737,7 +746,8 @@ func (t *Todo) runEnd(dir, how, session string) {
 		return
 	}
 	t.pause("", time.Now())
-	r := &t.Runs[len(t.Runs)-1]
+	t.adopt(dir)
+	r := t.lastRun()
 	r.Ended, r.How = time.Now().UnixMilli(), how
 	if session != "" {
 		r.Session = session
@@ -750,7 +760,6 @@ func (t *Todo) runEnd(dir, how, session string) {
 		p := &r.Repos[i]
 		full := filepath.Join(dir, p.Path)
 		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
-			t.adopt(dir)
 			if p.Unfinished = nil; how != "done" || p.Path != "." { // in a repository inside, the work stays on the branch
 				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
 				if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {

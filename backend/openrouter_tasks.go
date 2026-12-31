@@ -105,7 +105,7 @@ func roomCost(id string) (float64, bool) {
 // costFrom notes where the run that has just begun starts from. Caller holds c.mu.
 func (c *Chat) costFrom(t *Todo) {
 	if cost, ok := roomCost(t.Room); ok {
-		t.Runs[len(t.Runs)-1].CostFrom = cost
+		t.lastRun().CostFrom = cost
 	}
 }
 
@@ -116,7 +116,8 @@ func (c *Chat) countCost(t *Todo) {
 		return
 	}
 	if cost, ok := roomCost(t.Room); ok {
-		t.Runs[n].Cost = max(0, cost-t.Runs[n].CostFrom)
+		r := t.lastRun()
+		r.Cost = max(0, cost-r.CostFrom)
 	}
 }
 

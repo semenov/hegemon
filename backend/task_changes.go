@@ -291,11 +291,7 @@ func taskIn(chat, id string) (t Todo, dir string, ok bool) {
 	} else if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == id }); i >= 0 {
 		t, ok = c.doneTodos[i], true
 	}
-	if ok { // read after the lock is gone
-		t.Runs = slices.Clone(t.Runs)
-		for i := range t.Runs {
-			t.Runs[i].Repos = slices.Clone(t.Runs[i].Repos)
-		}
+	if ok {
 		dir = c.mainDir()
 	}
 	return t, dir, ok

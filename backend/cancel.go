@@ -307,9 +307,8 @@ func (t *Todo) lookAgain(dir string) {
 	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].How != "cancelled" && (t.Was == nil || t.Was.Group == "") {
 		return
 	}
-	t.Runs = slices.Clone(t.Runs) // it may be being read
-	r := &t.Runs[len(t.Runs)-1]
-	r.Repos = slices.Clone(r.Repos)
+	t.adopt(dir)
+	r := t.lastRun()
 	for i := range r.Repos {
 		p := &r.Repos[i]
 		full := filepath.Join(dir, p.Path)
@@ -319,7 +318,6 @@ func (t *Todo) lookAgain(dir string) {
 			}
 			continue
 		}
-		t.adopt(dir)
 		p.Unfinished = nil
 		revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.Key
 		if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {

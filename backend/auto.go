@@ -740,7 +740,7 @@ func (c *Chat) startTask(id string) {
 			t.runStart("") // what's committed meanwhile is another's
 		case job.Copy > 0:
 			t.runStart("")
-			t.Runs[len(t.Runs)-1].Repos = job.place(main, t.branch()).marks()
+			t.lastRun().Repos = job.place(main, t.branch()).marks()
 		default:
 			t.runStart(main)
 		}

@@ -178,6 +178,7 @@ func (c *Chat) learnAuthors() {
 		for i := range list {
 			t := &list[i]
 			was := ""
+			t.Events = slices.Clone(t.Events) // copies of the task are about
 			for j := range t.Events {
 				e := &t.Events[j]
 				if e.Kind == evEdited {
@@ -238,6 +239,7 @@ func (c *Chat) signTalks() {
 			t := &list[i]
 			for j := range t.Events {
 				if fromTalk(t.Events, j) {
+					t.Events = slices.Clone(t.Events)
 					t.Events[j].By = &Author{Kind: auUser}
 					signed = append(signed, word{t.ID, t.Events[j].Text})
 				}

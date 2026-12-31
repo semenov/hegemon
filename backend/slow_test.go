@@ -395,3 +395,34 @@ func TestLogSize(t *testing.T) {
 		t.Fatalf("%q %v", read(path), fi.Mode())
 	}
 }
+
+// A copy of a task is read without the lock: what's done to the task afterwards doesn't change it.
+func TestCopiesStay(t *testing.T) {
+	dir := t.TempDir()
+	begun := func() Todo {
+		td := Todo{ID: "1", Key: "x-1", Text: "x"}
+		td.Runs = make([]TaskRun, 0, 8)
+		td.Runs = append(td.Runs, TaskRun{Started: 1, Repos: []RepoMark{{Path: ".", Copy: 1, Branch: "main", Head: "0"}}})
+		td.event(evAdded, "")
+		td.event(evSaid, "yes")
+		return td
+	}
+	for name, change := range map[string]func(*Todo){
+		"end":    func(t *Todo) { t.runEnd(dir, "done", "s") },
+		"landed": func(t *Todo) { t.landed(".", []Commit{{Hash: "1"}}) },
+		"adopt":  func(t *Todo) { t.adopt(dir) },
+		"pause":  func(t *Todo) { t.pause("limit", time.Now()) },
+		"again":  func(t *Todo) { t.runStart(""); t.lastRun().Repos = []RepoMark{{Path: "a"}} },
+		"answer": func(t *Todo) { t.answeredBy(messageIn{decided: true}, "yes", nil) },
+	} {
+		td := begun()
+		now, was := td, string(mustJSON(td))
+		change(&td)
+		if name != "adopt" && string(mustJSON(td)) == was {
+			t.Errorf("%s: nothing was done", name)
+		}
+		if got := string(mustJSON(now)); got != was {
+			t.Errorf("%s: the copy changed:\n%s\n%s", name, was, got)
+		}
+	}
+}

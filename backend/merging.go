@@ -926,7 +926,7 @@ func (t *Todo) landed(path string, commits []Commit) {
 	if len(t.Runs) == 0 {
 		return
 	}
-	repos := t.Runs[len(t.Runs)-1].Repos
+	repos := t.lastRun().Repos
 	for i := range repos {
 		if p := &repos[i]; p.Copy > 0 && p.Path == path {
 			p.Commits = append(slices.Clone(commits), p.Commits...)
@@ -940,7 +940,7 @@ func (t *Todo) adopt(main string) {
 	if len(t.Runs) == 0 || t.Key == "" {
 		return
 	}
-	repos := t.Runs[len(t.Runs)-1].Repos
+	repos := t.lastRun().Repos
 	for i := range repos {
 		p := &repos[i]
 		if p.Copy == 0 || len(p.Commits) > 0 || p.Head == "" {

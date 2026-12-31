@@ -202,8 +202,8 @@ func (c *Chat) openAdded(room *Chat, want []wantedRepo) error {
 		}
 		c.mu.Lock()
 		if at := c.todoAt(id); at >= 0 {
-			if runs := c.todos[at].Runs; len(runs) > 0 {
-				run := &runs[len(runs)-1]
+			if t := &c.todos[at]; len(t.Runs) > 0 {
+				run := t.lastRun()
 				if !slices.ContainsFunc(run.Repos, func(m RepoMark) bool { return m.Path == i.Repo }) {
 					run.Repos = append(run.Repos, i.mark())
 					c.todosChanged()

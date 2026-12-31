@@ -292,9 +292,10 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 
 // countTalk adds what a talk has taken to the last run. Caller holds c.mu.
 func (c *Chat) countTalk(t *Todo) {
-	if n := len(t.Runs) - 1; n >= 0 {
+	if len(t.Runs) > 0 {
 		if cost, ok := roomCost(t.Room); ok {
-			t.Runs[n].Cost = max(t.Runs[n].Cost, cost-t.Runs[n].CostFrom)
+			r := t.lastRun()
+			r.Cost = max(r.Cost, cost-r.CostFrom)
 		}
 	}
 }

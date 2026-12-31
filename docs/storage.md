@@ -90,7 +90,10 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
 
 ## Shared lists, and the log (hgm-3rzpf8, Dec 25)
 
-- The chat changes its tasks' runs and events in place, under `c.mu`; the store is read under its own lock, and `storedTasks` gives copies read under none. So the store keeps lists of its own (`Todo.own`), and gives a new chat its own
+- A copy of a task (`now := *t`, `t := c.todos[i]`) shares its lists with the chat's and is read after `c.mu` is gone. So what's in a list is never changed in place: a run through `Todo.lastRun()`, which makes the
+  lists anew, an old event after `slices.Clone(t.Events)`, `Permits`, `Made`, `For`, `Undos` as a new list, what's behind a pointer (`Talking`, `Place`) as a new one. Adding to the end is fine, and so is filling in the event just added,
+  before the lock is let go; a list cut shorter gets `slices.Clip`. Before (hgm-qc5e6q, Dec 31) a task finished or cancelled at once raced with its own beginning. `TestCopiesStay`.
+- The store is read under its own lock, and `storedTasks` gives copies read under none. So the store keeps lists of its own (`Todo.own`), and gives a new chat its own
   too. `TestStoreSharesNothing`, with `-race`.
 - `hegemon.log` past 10 MB is put aside as `hegemon.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
   to the new one. Only when they do go to that file: a scratch server's output isn't touched. Looking for something older than today, `grep` in both.

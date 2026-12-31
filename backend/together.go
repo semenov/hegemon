@@ -237,7 +237,7 @@ func (c *Chat) join(id string, lead Job) {
 	t.Room, t.Session, t.Group = l.Room, l.Session, l.Group
 	if lead.Copy > 0 {
 		t.runStart("")
-		t.Runs[len(t.Runs)-1].Repos = lead.place(c.mainDir(), "").marks()
+		t.lastRun().Repos = lead.place(c.mainDir(), "").marks()
 	} else {
 		t.runStart(c.mainDir())
 	}
@@ -282,7 +282,7 @@ func (c *Chat) noteTogether(lead string) {
 		if len(t.Runs) == 0 {
 			continue
 		}
-		run := &t.Runs[len(t.Runs)-1]
+		run := t.lastRun()
 		run.With = nil
 		for _, o := range ids {
 			if o != id {
@@ -307,7 +307,7 @@ func (c *Chat) leaveTask(id string) (string, error) {
 	key := t.Key
 	c.setAuto(func(a *Auto) { a.dropJob(id) })
 	t.Running, t.Sent, t.Room, t.Session, t.Group = false, false, "", nil, ""
-	t.Runs = t.Runs[:len(t.Runs)-1]
+	t.Runs = slices.Clip(t.Runs[:len(t.Runs)-1]) // the next run isn't written over this one: a copy may have it
 	t.event(evJoined, "Left for a chat of its own")
 	c.tell(newsLeft, *t, "")
 	c.noteTogether(j.Lead)
