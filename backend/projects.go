@@ -21,6 +21,7 @@ import (
 type folderState struct {
 	Pinned   bool `json:"pinned,omitempty"`
 	Archived bool `json:"archived,omitempty"`
+	Opened   bool `json:"opened,omitempty"` // looked into in the app, chat or not: it gets a description (describe.go)
 }
 
 var (
@@ -87,6 +88,23 @@ func setFolder(key string, change func(*folderState)) folderState {
 	}
 	listChanged()
 	return st
+}
+
+// noteOpened: the app asked for what it shows only of a project that's open.
+func noteOpened(name string) {
+	if getFolder(name).Opened {
+		return
+	}
+	if _, err := projectDir(name); err != nil {
+		return
+	}
+	foldersMu.Lock()
+	defer foldersMu.Unlock()
+	m := readFolders()
+	st := m[name]
+	st.Opened = true
+	m[name] = st
+	writeFolders()
 }
 
 // moveFolderState follows a rename (safe with a chat's lock held: it touches no chat).

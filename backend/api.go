@@ -106,8 +106,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST projects :id archive":
 		return archiveProject(id, req.Body)
 	case "GET projects :id repos":
+		noteOpened(id)
 		return projectRepos(id)
 	case "GET projects :id files":
+		noteOpened(id)
 		return listFiles(id, u.Query()["path"], u.Query().Get("rev"))
 	case "GET projects :id changes":
 		return projectChanges(id, u.Query().Get("rev"))
@@ -118,6 +120,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET projects :id raw":
 		return passProjectFile(id, askOf(u.Query()))
 	case "GET projects :id folder":
+		noteOpened(id)
 		return projectFolder(id)
 	case "POST projects :id rename":
 		return renameProject(id, req.Body)
@@ -269,7 +272,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST site":
 		return startSite(req.Body)
 	case "GET commands":
-		return 200, commandsFor(u.Query().Get("project"))
+		project := u.Query().Get("project")
+		noteOpened(project) // every chat and every project without one asks this when it's opened
+		return 200, commandsFor(project)
 	}
 	return 404, coded(whyUnknownCall, errBody("no such call: "+req.Method+" "+req.Path)) // these words: refusals.go
 }

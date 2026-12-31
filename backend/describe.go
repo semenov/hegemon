@@ -17,8 +17,9 @@ import (
 // One-line project descriptions for the project picker, Tower's own (the user asked to drop the
 // dependency on hangar, which made them before): descriptions.json in the state folder, written
 // by `claude -p --model haiku` from each project's README and file list. The server describes
-// projects that have none an hour after it starts and every 6 hours after, so a new project or an
-// one made by New gets one the same day; most runs call Claude for nothing. The first start
+// projects that have none an hour after it starts and every 6 hours after, but only those the user
+// has opened in the app or that have a chat or a task: the rest of the folder would be described on
+// their limits, unasked. The first start
 // takes hangar's file as it is, so the 135 there aren't made again. Ported from hangar's
 // describe.go.
 
@@ -101,18 +102,53 @@ func projectDescription(name string, empty bool, descs map[string]description) s
 func describeLoop() {
 	time.Sleep(time.Hour) // not while the Mac is busy starting up and chats resume
 	for {
-		describeMissing()
+		describeMissing(false)
 		time.Sleep(6 * time.Hour)
 	}
 }
 
-func describeMissing() {
-	descs := loadDescriptions()
-	for _, p := range allProjects() {
-		name, dir := p.Name, p.Dir
-		if descs[name].Text != "" {
-			continue
+// usedProjects are those the user has to do with: opened in the app, or with a chat or a task.
+func usedProjects() map[string]bool {
+	used := map[string]bool{}
+	foldersMu.Lock()
+	for name, st := range readFolders() {
+		if st.Opened {
+			used[name] = true
 		}
+	}
+	foldersMu.Unlock()
+	for _, c := range allChats() {
+		c.mu.Lock()
+		if !c.meta.Idea {
+			used[c.meta.Project] = true
+		}
+		c.mu.Unlock()
+	}
+	for _, t := range storedTasks() {
+		used[t.Project] = true
+	}
+	return used
+}
+
+// undescribed are the projects with no description; without all, only the used ones.
+func undescribed(all bool) []projectAt {
+	descs := loadDescriptions()
+	var used map[string]bool
+	if !all {
+		used = usedProjects()
+	}
+	var out []projectAt
+	for _, p := range allProjects() {
+		if descs[p.Name].Text == "" && (all || used[p.Name]) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func describeMissing(all bool) {
+	for _, p := range undescribed(all) {
+		name, dir := p.Name, p.Dir
 		if t, ok := descFailed[name]; ok && time.Since(t) < 24*time.Hour {
 			continue
 		}
@@ -260,7 +296,7 @@ func cmdDescribe(names []string) error {
 		return err
 	}
 	if len(names) == 0 {
-		describeMissing()
+		describeMissing(true) // asked for by hand
 		return nil
 	}
 	for _, n := range names {

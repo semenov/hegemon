@@ -51,8 +51,9 @@
 - Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
-  an hour after start and every 6 hours, `hegemon describe
-  [project...]` does it now. Folders with only dotfiles show "Empty project".
+  an hour after start and every 6 hours, only those opened in the app (`noteOpened`: `opened` in `folders.json`, set when the app
+  asks for a project's commands, files, repositories or folder) or with a chat or a task (Dec 31: a new person's whole
+  folder was described on their limits, unasked). `hegemon describe [project...]` does it now, without names for all that have none. Folders with only dotfiles show "Empty project".
 - The list (the user asked, Dec 8: chats piled up, projects without a chat had no place but a
   picker): every folder, with a chat or not (`ListEntry`: a chat, or a `ProjectRow` with its
   description). Recent: the pinned (on top) and those where the chat spoke or a task moved in the last 14 days;

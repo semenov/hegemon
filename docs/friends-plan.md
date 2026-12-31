@@ -114,8 +114,8 @@ removed on the computer or on the phone goes from both lists.
 - **OpenRouter's key** (`~/.openrouter_token`, `opencode.go:71`; put there by hand, the app's text says so, `Views/Agents.swift:440`):
   - ~~the names of new projects~~: our server asks for them with its own key since Dec 24, a friend needs none;
   - the gate of OpenCode chats on OpenRouter's models (`gate.go:40`). On the Go subscription it isn't needed.
-- **Claude**: the projects' descriptions are made only by it (`describe.go:218`). With Claude signed in, an hour after the first start the server describes *all* the projects, one
-  request each, on the friend's limits, unasked and unsaid. Without Claude each try fails, and is made again every day.
+- **Claude**: the projects' descriptions are made only by it (`describe.go`). ~~The server describes *all* the projects on the friend's limits, unasked~~: only those
+  opened in the app or with a chat or a task, since Dec 31. Without Claude each try fails, and is made again every day.
 - ~~**steno**~~: every device recognizes by itself since Dec 28, the model comes by a button (`docs/dictation.md`). Was: a service of the user's (`dictation_steno.go:30`), then Whisper: `brew install whisper-cpp` and a model put in place by hand. Without them the microphone is there all the same,
   records, and then shows "whisper-server isn't installed" (`dictation.go:131`). Whisper is forced to Russian (`dictation.go:135`), GigaAM is for Russian: a friend who speaks another language can't dictate.
 - Every dictation is kept for good, with its sound (`dictation_log.go`; the user asked for that for themselves). ~~For others: off, or said and with a term~~: off since Dec 31, only `keep_dictations` in the config turns it on (`docs/dictation.md`).
