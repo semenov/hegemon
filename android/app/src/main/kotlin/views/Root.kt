@@ -13,7 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,16 +31,18 @@ import androidx.navigation3.ui.NavDisplay
 
     if (store == null) PairPage(tying) else key(store.computer.id) {
         val id = store.computer.id
+        // NavDisplay keeps a page as it was first given while what's open doesn't change; tied again, the computer has another store
+        val now by rememberUpdatedState(store)
         val go = { r: Route -> if (r is Route.Pair) tying.error = null; pages.go(id, r) }
         val back = { if (pages.of(id).last() is Route.Pair) tying.error = null; pages.back(id) }
         NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { when (r) {
-            Route.Home -> HomePage(computers, store, pages.onTopics(id), { pages.turn(id, it) }, go)
-            Route.Settings -> SettingsPage(store, back, go) { pages.home(id); computers.forget(id) }
-            Route.Devices -> DevicesPage(store, back) { go(Route.AddDevice) }
-            Route.AddDevice -> AddDevicePage(store, back)
-            Route.Account -> AccountPage(store, back)
-            is Route.Pair -> PairPage(tying, again = store.computer.takeIf { r.again }, adding = true)
-            else -> LaterPage(r, store, back)
+            Route.Home -> HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, go)
+            Route.Settings -> SettingsPage(now, back, go) { pages.home(id); computers.forget(id) }
+            Route.Devices -> DevicesPage(now, back) { go(Route.AddDevice) }
+            Route.AddDevice -> AddDevicePage(now, back)
+            Route.Account -> AccountPage(now, back)
+            is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true)
+            else -> LaterPage(r, now, back)
         } } }
     }
 
