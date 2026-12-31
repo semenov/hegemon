@@ -5,12 +5,15 @@
     tools/deliver.py              all of it, as far as it has changed since the last time
     tools/deliver.py ipad         the iPad only, when the matter is about it; also: push, phone, mac, server
 
+The Mac app, unless it's asked for by name, is built once an hour at most: what lands sooner goes there with the next, which comes by
+itself at the end of the hour (a process of its own waits for that; if it fails, the project's chat is told).
+
 One runs at a time (hegemon use hegemon-deliver). It takes main as it is when its turn comes, so what else has landed meanwhile goes
 along, and those who waited see that theirs is in place and build nothing. Nobody waits for tasks that aren't finished.
 It builds in a folder of its own, a clean worktree of main: nothing uncommitted gets in, neither the user's nor a task's.
 At the end a line for each says what came of it, and only that may go into a report; the exit code is 1 if anything isn't in place.
 """
-import json, os, re, shutil, subprocess, sys, time
+import fcntl, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -18,9 +21,13 @@ HOME = Path(os.environ.get("HEGEMON_DELIVER", Path.home() / ".hegemon/deliver"))
 TREE, STATE = HOME / "hegemon", HOME / "hegemon.json"
 APPS = Path(os.environ.get("HEGEMON_APPS", "/Applications"))
 SERVER = ["backend", "Makefile", "tools/sign.sh", "tools/go.sh"]
-PATHS = {"push": None, "phone": ["ios"], "ipad": ["ios"], "mac": ["ios"], "server": SERVER}
+# What the app is made of: not its tests, but the server's texts, which it has too (project.yml).
+APP = ["ios", "backend/russian.json", ":!ios/HegemonTests", ":!ios/HegemonUITests"]
+PATHS = {"push": None, "phone": APP, "ipad": APP, "mac": APP, "server": SERVER}
 NAMES = {"push": "GitHub", "phone": "iPhone", "ipad": "iPad", "mac": "Mac app", "server": "server"}
 USUAL = ["push", "phone", "mac", "server"]  # the server last: going over to it may cut off what still builds
+
+MAC_EVERY = float(os.environ.get("HEGEMON_MAC_EVERY", 3600))  # with many tasks at once each landing built it, minutes of all the cores
 
 
 class Failed(Exception):
@@ -56,6 +63,8 @@ def run(what, *cmd, at=TREE, limit=1800):
 
 
 def heavy(*cmd):
+    if os.environ.get("DELIVER_LATER"):  # no session's, but it waits for room like one
+        return ["env", "HEGEMON_CHAT=deliver", "hegemon", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
     if os.environ.get("HEGEMON_CHAT") and not os.environ.get("HEGEMON_HEAVY"):
         return ["hegemon", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
     return list(cmd)
@@ -71,7 +80,7 @@ def app(kind, destination):
             if config.exists():
                 shutil.copy(config, TREE / "ios/Local.xcconfig")
             run("xcodegen", "xcodegen", "generate", at=TREE / "ios")
-            run(f"build for {kind}", *heavy("xcodebuild", "-scheme", "Hegemon", "-configuration", "Debug", "-destination", destination,
+            run(f"build for {kind}", *heavy("xcodebuild", "-jobs", "6", "-scheme", "Hegemon", "-configuration", "Debug", "-destination", destination,
                 "-derivedDataPath", f"build/{kind}", "-allowProvisioningUpdates", "build"), at=TREE / "ios", limit=5400)
             built[kind] = None
         except Failed as e:
@@ -151,7 +160,33 @@ def changed(x, old, new):
         return True
 
 
-def deliver(asked, mine, want):
+def mac_later():
+    """Leaves a process that builds the Mac app when its hour is over, unless one waits already. It outlives the session and its folder."""
+    subprocess.Popen([sys.executable, "-u", str(MAIN / "tools/deliver.py"), "--later"], cwd="/", start_new_session=True,
+                     env={k: v for k, v in os.environ.items() if not k.startswith("HEGEMON_") or k in ("HEGEMON_DELIVER", "HEGEMON_APPS", "HEGEMON_LOCKS", "HEGEMON_MAC_EVERY")},
+                     stdin=subprocess.DEVNULL, stdout=open(HOME / "later.log", "a"), stderr=subprocess.STDOUT)
+
+
+def later():
+    lock = open(HOME / "later.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0  # one waits already, and takes main as it is then
+    while (left := load().get("mac", {}).get("ended", 0) + MAC_EVERY - time.time()) > 0:
+        time.sleep(min(left, 60))  # in small steps: the Mac sleeps meanwhile
+    fcntl.flock(lock, fcntl.LOCK_UN)  # from here on a new one may wait: what lands while this one builds isn't in it
+    mine = git("rev-parse", "refs/heads/main")
+    r = subprocess.run(["hegemon", "use", "hegemon-deliver", "--", sys.executable, "-u", str(HERE / "tools/deliver.py"), "--now", str(time.time()), mine, "mac"],
+                       env=os.environ | {"DELIVER_LATER": "1"})
+    if r.returncode:
+        error = load().get("mac", {}).get("error") or "see " + str(HOME / "later.log")
+        subprocess.run(["hegemon", "send", MAIN.name, "--from", "deliver.py", "--key", "mac-app"], text=True,
+                       input=f"The Mac app of main {mine[:7]} isn't in place, the one before it is. It needs a task:\n{error}")
+    return r.returncode
+
+
+def deliver(asked, mine, want, named=False):
     HOME.mkdir(parents=True, exist_ok=True)
     head, state, said, ready, bad = git("rev-parse", "refs/heads/main"), load(), [], False, False
     for x in want:
@@ -164,6 +199,11 @@ def deliver(asked, mine, want):
             continue
         if not changed(x, at, head):
             said.append(f"{NAMES[x]}: nothing of it has changed since main {at[:7]}, which is in place")
+            continue
+        if x == "mac" and not named and not s.get("error") and (left := s.get("ended", 0) + MAC_EVERY - time.time()) > 0:
+            mac_later()
+            said.append(f"Mac app: not yet, it's built once an hour at most: main as it is then goes there by itself in {int(left / 60) + 1} minutes"
+                        + (f" (main {at[:7]} is there)" if at else ""))
             continue
         print(f"{NAMES[x]}: main {head[:7]}" + (f", before {at[:7]}" if at else ""), flush=True)
         try:
@@ -190,7 +230,9 @@ def deliver(asked, mine, want):
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--now"]:
-        return deliver(float(args[1]), args[2], args[3:])
+        return deliver(float(args[1]), args[2], args[3:] or USUAL, named=len(args) > 3)
+    if args == ["--later"]:
+        return later()
     if any(a not in PATHS for a in args):
         print(__doc__, file=sys.stderr)
         return 2
@@ -200,7 +242,7 @@ def main():
         return 2
     if git("status", "--porcelain"):
         print("What isn't committed here stays out of it.", flush=True)
-    want = [x for x in PATHS if x in args] or USUAL
+    want = [x for x in PATHS if x in args]  # none: the usual
     os.environ.pop("GIT_DIR", None)
     os.chdir(HERE)
     os.execvp("hegemon", ["hegemon", "use", "hegemon-deliver", "--", sys.executable, "-u", str(Path(__file__).resolve()), "--now", str(time.time()), mine, *want])

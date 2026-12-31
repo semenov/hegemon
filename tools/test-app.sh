@@ -15,7 +15,7 @@ mkdir -p $out/home/Library/Logs
 bad=1
 only=(); for t in "$@"; do only+=(-only-testing:HegemonTests/$t); done
 # A home folder of its own: the real Mac app's log and keys are in the user's.
-TEST_RUNNER_CFFIXED_USER_HOME=$out/home xcodebuild test -scheme HegemonTests -destination 'platform=macOS,variant=Mac Catalyst' \
+TEST_RUNNER_CFFIXED_USER_HOME=$out/home xcodebuild test -jobs 6 -scheme HegemonTests -destination 'platform=macOS,variant=Mac Catalyst' \
   -derivedDataPath build/tests -resultBundlePath $out/result.xcresult $only > $out/log 2>&1
 bad=$?
 grep -E '^/.*error: |^error: |^xcodebuild: error|Fatal error|unexpectedly exited|Restarting after' $out/log | sed "s|${PWD:h}/||" | cut -c1-500 | sort -u | head -40

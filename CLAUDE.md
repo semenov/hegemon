@@ -75,7 +75,8 @@ A few that are easy to break without knowing:
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
 - Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
-- Go is run as `tools/go.sh build|test|vet` (from `backend/`: `../tools/go.sh test ...`), never as plain `go`: its cache is our own and has a limit, the Mac's shared one grew by 14 GB a day. `xcodebuild` always gets `-derivedDataPath build/...`, with `-xctestrun` too (`docs/testing.md`, Build caches).
+- Go is run as `tools/go.sh build|test|vet` (from `backend/`: `../tools/go.sh test ...`), never as plain `go`: its cache is our own and has a limit, the Mac's shared one grew by 14 GB a day. `xcodebuild` always gets `-derivedDataPath build/...`, with `-xctestrun` too, and builds with `-jobs 6`: others build beside you (`docs/testing.md`, Build caches, What loads the Mac).
+- `-race` not on this Mac: `tools/test-there.sh`, on GitHub's free machines, 3 minutes in the background. `tools/test.sh` runs nothing that has passed already (`docs/testing.md`, GitHub).
 - Dictation is free and private: the model is on the device or, where the user chose so, on their own computer: the sound goes there sealed and is kept nowhere. Never to a cloud, to us or to a paid service, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
@@ -90,7 +91,7 @@ New notes go to the topic's file, not here; here only what every session needs.
 
 - The user tests on their iPhone. After every change that touches the app: build, check it in the
   simulator when it is visual, commit, then `tools/deliver.py`: it puts what's in main on GitHub, the phone, the Mac
-  and the server, as far as it changed, and says of each whether it's in place. Say in a line what is installed, only what it says is; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
+  (once an hour at most, the last one by itself) and the server, as far as it changed, and says of each whether it's in place. Say in a line what is installed, only what it says is; don't ask them to look or try, they write if something is wrong (`docs/instructions.md`, Who checks).
 - Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
@@ -141,15 +142,15 @@ beside others. Then what's above and below holds with these differences:
 ```sh
 cd ios && xcodegen generate            # after adding files or changing project.yml
 # simulator (iPhone, iOS 18+): <sim> is what tools/sim.sh prints
-xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
+xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
 # the user's iPhone: <phone> is in docs/mine.md, with these commands filled in
-xcodebuild -scheme Hegemon -configuration Debug -destination 'id=<phone>' -derivedDataPath build/device -allowProvisioningUpdates build
+xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'id=<phone>' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device <phone> build/device/Build/Products/Debug-iphoneos/Hegemon.app
 xcrun devicectl device process launch --device <phone> --terminate-existing ai.semenov.hegemon
 # the user's iPad: the same three commands with its id, from there too
 # (a new device needs -allowProvisioningDeviceRegistration on the first build)
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
-xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
+xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && touch /Applications/Hegemon.app && open /Applications/Hegemon.app
 # (touch: ditto keeps the build's dates, and the Dock kept the Dec 7 icon cached by them)
 # (that pkill -f also kills background jobs of the same shell command, their command line has the

@@ -291,7 +291,7 @@ hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run
 `ThingLineLook` (the line for a shared thing, `docs/projects-list.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testRoom` there (what waits for memory, and a new task an overloaded computer holds): `stage-long.py $S room`, the server also with `TOWER_MACHINE=$S/machine.json`, then `stage-line.py $S room`; `TOWER_ROOM=1`.
 
-**In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 4G -- xcodebuild …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
+**In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 4G -- xcodebuild -jobs 6 …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
@@ -350,6 +350,27 @@ GitHub's check and `tools/test-linux.sh` have caches of their own. Don't clean t
 
 **Xcode: `-derivedDataPath` with every `xcodebuild`**, `test-without-building -xctestrun <file>` too: without it each run's logs and results go to a new `~/Library/Developer/Xcode/DerivedData/Hegemon-*` (97 of them on Dec 23-25, 1.6 GB, all from such UI tests).
 
+## What loads the Mac
+
+hgm-mezupq, Dec 31: six tasks at once kept the 14 cores full, and builds stood in the line of `hegemon heavy` for minutes. Measured in seconds of processors (user + system), which don't depend on what else runs:
+
+| What | Before | Now |
+|---|---|---|
+| The app for the simulator from nothing, `generic/platform=iOS Simulator` | 405 | half: Intel's half isn't built any more |
+| The app for the Mac: from nothing / one view changed / nothing changed | 326 / 35 / 2 | the same |
+| `tools/test.sh` | 377 | 308; 0 when just this has passed |
+| `tools/test.sh -race` | 539 | 0 here, by `tools/test-there.sh` |
+
+- **What makes Xcode compile everything anew**: a file taken out of the project (154 files, 220 s; Swift's own rule). Not a new file (3 files), another `PATH` or other variables of a session, another `-jobs`, or the date of `Local.xcconfig`: each tried by itself, nothing was compiled. To see why something is: `OTHER_SWIFT_FLAGS=-driver-show-incremental`.
+  `-jobs 6` is for those who build beside: the work is the same, but one build no longer takes all 14 cores.
+- **The simulator's architecture** is set in `project.yml`: a build for no simulator in particular was for Intel too.
+- **Xcode's cache of compiled files** (`COMPILATION_CACHE_ENABLE_CACHING`, one folder for all copies, with the prefix mapping) was tried and left: 378 instead of 405 in another folder, for 1 GB. A copy keeps its `ios/build` from task to task, that's the cache that works. Gradle has one for all copies already.
+- **Gradle** gets four cores (`android/gradle.properties`): alone it took six and a half.
+- **`tools/test.sh`** remembers what has passed (`~/Library/Caches/hegemon-tests-passed`, a week), by the contents of all the project but the apps' own files, for all copies: after a rebase that brought only the app nothing runs. `--again` runs it all the same. A test that reads another file of `ios/`, `android/` or `docs/` has to have it in `state()` there (`TestPassedKey`).
+  Two of three runs of that day had failures, mostly by the load, and were run whole again. Now up to five that fail are tried three times more by themselves, and only all three passes count; it names them, and such a run isn't remembered. Never after a data race, a crash or a hang.
+- **The Mac app** is built once an hour at most (`tools/deliver.py`), the last one goes there by itself. A change of the app's tests alone builds nothing for the devices any more; one of `backend/russian.json` does, the app has it inside.
+- The gate itself (`backend/load.go`) goes by how busy the processors really are, not by the load average alone (`trueLoad`): 100% busy it was.
+
 ## What tests leave behind
 
 hgm-qtajz6, Dec 28: 142 programs of `tools/test.sh` (40 MB each, 5 GB), some 400 folders of tests that were killed, 1600 empty ones for Antigravity's mail lay in the temporary folder. Now:
@@ -371,9 +392,13 @@ for everybody (`hegemon use mac-vm`, the script does it by itself). By hand: `to
 
 `.github/workflows/check.yml`: `go vet` and `go test -race` of the server and the relay on Linux, and the app's Release build for the simulator. **Nothing starts it by itself**, only by hand: `gh workflow run check.yml --ref main`, then
 `gh run list`, `gh run watch <id>`, `gh run view <id> --log-failed`. **It's for a release only**: `tools/release.sh --publish` wants it passed on the very commit (`docs/release.md`). The user, Dec 25: "why on earth do we need tests on GitHub now, if they
-hold us up?" So a task doesn't start it or wait for it, unless it's about the check itself or a release: the tests here are enough. Till then it ran at each push, on macOS too; that went (a Mac there takes 5 to 15 minutes to be found, and the tests run on this one anyway).
+hold us up?" So a task doesn't start it or wait for it, unless it's about the check itself or a release. Till then it ran at each push, on macOS too; that went (a Mac there takes 5 to 15 minutes to be found, and the tests run on this one anyway).
 
-GitHub's standard machines are free for a public repository (their billing page, Dec 25): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and none are needed: `ios/Local.xcconfig` is made from the example,
+**`tools/test-there.sh`: the server's tests with `-race` for a task's branch** (`.github/workflows/server.yml`, hgm-mezupq, Dec 31), instead of `tools/test.sh -race` on this Mac: 2 min 44 s from the command to its "ok", on three Linux machines, which are there in seconds. In the background, before merging, when what goes at once was changed.
+It takes what's committed, pushes it as `check/<branch>-<commit>` (public from then on, as main is), waits, prints what failed and removes the branch. What only macOS has (`platform_darwin.go`) it doesn't see: that's for `tools/test.sh` here. The app isn't built there: a Mac at GitHub takes up to 15 minutes to be found, and has 3 cores.
+Twenty jobs at once are free, so six tasks can do it at the same time.
+
+GitHub's standard machines are free for a public repository, macOS too, without a limit of minutes (their billing page, Dec 25 and 31): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and none are needed: `ios/Local.xcconfig` is made from the example,
 nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
 "Not acquired by Runner" or a job cancelled after 15 minutes isn't a failure of ours: GitHub had no free Mac, `gh run rerun <id> --failed`.
 All tests PASS and still FAIL at the end, "can't write testlog.txt: file too large" (Dec 25): a test had set a limit on the whole process, under which `go test`'s own log fell now and then. What changes the process (limits, signals) goes

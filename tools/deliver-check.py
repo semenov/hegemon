@@ -10,7 +10,9 @@ project, copy, bins, log, apps = top / "p", top / "copy", top / "bin", top / "lo
 for d in (project / "ios", project / "backend", project / "docs", bins, apps):
     d.mkdir(parents=True)
 env = {k: v for k, v in os.environ.items() if not k.startswith("HEGEMON")} | {
-    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps)}
+    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps), "HEGEMON_MAC_EVERY": "0",
+    "TOWER_MACHINE": str(top / "machine.json")}  # an idle computer, whatever this one is doing
+(top / "machine.json").write_text('{"Memory": 34359738368, "Free": 30000000000, "Disk": 900000000000, "DiskFree": 800000000000, "Cores": 10}')
 
 
 def stub(name, body):
@@ -83,6 +85,11 @@ try:
     go()
     ok("a change of the server builds no app", count("xcodebuild") == 2 and count("make install") == 2)
 
+    (project / "ios/HegemonUITests").mkdir()
+    commit("ios/HegemonUITests/x.swift", "a test")
+    go()
+    ok("a change of the app's tests builds no app", count("xcodebuild") == 2)
+
     git("worktree", "add", "-q", "-b", "task", str(copy))
     commit("ios/app.txt", "task", at=copy)
     ok("nothing goes from a branch", "isn't in main" in go(copy, code=2))
@@ -113,6 +120,23 @@ try:
     commit("backend/s.txt", "three\n")
     out = go(code=1)
     ok("a broken build puts nothing in place, the server goes", "error: broken" in out and "server: in place" in out and (apps / "Hegemon.app/app.txt").read_text() == "phone off", out)
+    (top / "broken").unlink()
+
+    go()  # the Mac app has its hour from here
+    env["HEGEMON_MAC_EVERY"] = "12"
+    n = count("variant=Mac Catalyst")
+    commit("ios/app.txt", "soon")
+    out = go()
+    commit("ios/app.txt", "sooner")
+    out += go()
+    ok("the Mac app isn't built with each landing, the iPhone's is", count("variant=Mac Catalyst") == n and out.count("Mac app: not yet") == 2 and out.count("iPhone: installed") == 2, out)
+    for _ in range(60):
+        if (apps / "Hegemon.app/app.txt").exists() and (apps / "Hegemon.app/app.txt").read_text() == "sooner":
+            break
+        time.sleep(0.5)
+    ok("the last one goes there by itself, once", (apps / "Hegemon.app/app.txt").read_text() == "sooner" and count("variant=Mac Catalyst") == n + 1, (top / "deliver/later.log").read_text())
+    commit("ios/app.txt", "by name")
+    ok("asked for by name it goes at once", "Mac app: installed" in go(project, "mac") and (apps / "Hegemon.app/app.txt").read_text() == "by name")
     print("all ok")
 finally:
     subprocess.run(["git", "-C", str(project), "worktree", "prune"], capture_output=True)
