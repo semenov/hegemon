@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -31,9 +33,13 @@ type signInWait struct {
 
 // accountState is what the relay said last, kept in account.json, for the command and the server both.
 type accountState struct {
-	Mail    string      `json:"mail,omitempty"`
-	Waiting *signInWait `json:"waiting,omitempty"`
+	Mail      string      `json:"mail,omitempty"`
+	Computers int         `json:"computers,omitempty"` // signed in with it, this one among them; 0: a relay that doesn't say
+	Waiting   *signInWait `json:"waiting,omitempty"`
 }
+
+// accountAsk is held while the relay is asked about the email and its word kept: a slow answer from before a change doesn't undo it.
+var accountAsk sync.Mutex
 
 func accountPath() string { return filepath.Join(stateDir, "account.json") }
 
@@ -99,6 +105,8 @@ func askRelay(op string, body, out any) error {
 }
 
 func refreshAccount() (accountState, error) {
+	accountAsk.Lock()
+	defer accountAsk.Unlock()
 	var a accountState
 	if err := askRelay("account", nil, &a); err != nil {
 		return accountNow(), err
@@ -109,6 +117,8 @@ func refreshAccount() (accountState, error) {
 
 // requestSignIn has the letter sent. lang is the letter's.
 func requestSignIn(mail, lang string) (accountState, error) {
+	accountAsk.Lock()
+	defer accountAsk.Unlock()
 	var a accountState
 	err := askRelay("signin", map[string]string{"mail": mail, "lang": lang, "name": conf().MacName, "kind": computerKind}, &a)
 	var re relayError
@@ -132,12 +142,55 @@ func requestSignIn(mail, lang string) (accountState, error) {
 }
 
 func signOut() error {
+	accountAsk.Lock()
+	defer accountAsk.Unlock()
 	var a accountState
 	if err := askRelay("signout", nil, &a); err != nil {
 		return err
 	}
 	keepAccount(a)
 	return nil
+}
+
+// eraseMail has the relay delete the email whole, with all its computers. mail is the one that was confirmed.
+func eraseMail(mail string) error {
+	accountAsk.Lock()
+	defer accountAsk.Unlock()
+	var a accountState
+	err := askRelay("erase", map[string]string{"mail": mail}, &a)
+	var re relayError
+	if errors.As(err, &re) {
+		switch re.status {
+		case http.StatusConflict:
+			var now accountState
+			if askRelay("account", nil, &now) == nil {
+				keepAccount(now)
+			}
+			return errors.New("This computer isn't signed in with that email any more, so nothing was deleted")
+		case http.StatusNotFound:
+			return errors.New("Hegemon's server can't delete an email yet")
+		case http.StatusTooManyRequests:
+			return errors.New("Too many requests for now, nothing was deleted. Try again in a minute")
+		}
+		return errors.New("Hegemon's server couldn't delete the email, it's still there. Try again later")
+	}
+	if err != nil {
+		return err
+	}
+	keepAccount(a)
+	log.Print("account: the email is deleted from the relay")
+	return nil
+}
+
+var accountLook atomic.Int64 // when the app last had it asked anew, unix seconds
+
+// accountSoon asks the relay again while somebody looks at the email or the devices, once a minute at most: another computer may have deleted it.
+func accountSoon() {
+	at, now := accountLook.Load(), time.Now().Unix()
+	if now-at < 60 || accountNow().Mail == "" || !accountLook.CompareAndSwap(at, now) {
+		return
+	}
+	go refreshAccount()
 }
 
 // ---- what the relay is told of the devices ----
@@ -170,14 +223,16 @@ func watchDevices() {
 			dropGone()
 		}
 		a := accountNow()
-		if a.Waiting != nil || time.Since(asked) > 6*time.Hour { // signed out elsewhere, or the file is lost
+		if a.Waiting != nil || time.Since(asked) > time.Hour { // deleted from another computer, or the file is lost
 			if n, err := refreshAccount(); err == nil {
 				if a.Mail == "" && n.Mail != "" {
 					log.Print("account: signed in")
+				} else if a.Mail != "" && n.Mail == "" {
+					log.Print("account: the relay doesn't have the email any more")
 				}
 				a, asked = n, time.Now()
-			} else if time.Since(asked) > 6*time.Hour {
-				asked = time.Now().Add(-6*time.Hour + time.Minute) // again in a minute
+			} else if time.Since(asked) > time.Hour {
+				asked = time.Now().Add(-time.Hour + time.Minute) // again in a minute
 			}
 		}
 		if a.Mail == "" {

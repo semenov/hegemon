@@ -82,6 +82,12 @@ type room struct {
 	until time.Time
 }
 
+// An email that a computer has just erased, by its hash: the same request again, when the answer was lost, isn't refused.
+type erasure struct {
+	mail  [32]byte
+	until time.Time
+}
+
 type accounts struct {
 	path   string
 	base   string // what links begin with: https://hegemon.semenov.ai
@@ -95,12 +101,13 @@ type accounts struct {
 	list     []*account
 	waiting  map[[32]byte]*asking // by the hash of the link's token
 	rooms    map[string]*room
-	required bool // a computer that isn't signed in isn't connected
+	erased   map[string]erasure // by the computer that did it
+	required bool               // a computer that isn't signed in isn't connected
 }
 
 func openAccounts(dataDir string) (*accounts, error) {
 	a := &accounts{path: filepath.Join(dataDir, "accounts.json"), base: "https://hegemon.semenov.ai",
-		waiting: map[[32]byte]*asking{}, rooms: map[string]*room{}}
+		waiting: map[[32]byte]*asking{}, rooms: map[string]*room{}, erased: map[string]erasure{}}
 	data, err := os.ReadFile(a.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return a, nil
@@ -165,6 +172,57 @@ func (a *accounts) leave(mac string) bool {
 	return true
 }
 
+// signOut is leave, saved. If it can't be, the computer is still signed in, here as on the disk. With mu held.
+func (a *accounts) signOut(mac string) (bool, error) {
+	u, _ := a.of(mac)
+	if u == nil {
+		return false, nil
+	}
+	list, computers := slices.Clone(a.list), slices.Clone(u.Computers)
+	a.leave(mac)
+	if err := a.save(); err != nil {
+		a.list, u.Computers = list, computers
+		return false, err
+	}
+	return true, nil
+}
+
+var errOtherMail = errors.New("not signed in with this email")
+
+// erase deletes an email whole: with all its computers, their devices' names and the letters on their way to it. Only a computer signed in
+// with it may; the others find out when they ask next. The computer names the email it means: what was confirmed there may be about
+// one it no longer has. With mu held.
+func (a *accounts) erase(mac, mail string) error {
+	sum := sha256.Sum256([]byte(mail))
+	u, _ := a.of(mac)
+	if u == nil || u.Mail != mail {
+		if e, ok := a.erased[mac]; u == nil && ok && e.mail == sum && time.Now().Before(e.until) {
+			return nil
+		}
+		return errOtherMail
+	}
+	was := a.list
+	a.list = slices.DeleteFunc(slices.Clone(a.list), func(x *account) bool { return x == u })
+	if err := a.save(); err != nil {
+		a.list = was
+		return err
+	}
+	for k, w := range a.waiting {
+		if w.mail == mail {
+			delete(a.waiting, k)
+		}
+	}
+	a.forget(mac)
+	for k, e := range a.erased {
+		if time.Now().After(e.until) {
+			delete(a.erased, k)
+		}
+	}
+	a.erased[mac] = erasure{sum, time.Now().Add(10 * time.Minute)}
+	log.Printf("computer %s… erased its email, with %d computers", mac[:8], len(u.Computers))
+	return nil
+}
+
 func (a *accounts) mayConnect(mac string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -212,8 +270,9 @@ type computerRequest struct {
 }
 
 type accountState struct {
-	Mail    string        `json:"mail,omitempty"` // signed in with it
-	Waiting *waitingState `json:"waiting,omitempty"`
+	Mail      string        `json:"mail,omitempty"`      // signed in with it
+	Computers int           `json:"computers,omitempty"` // how many are, this one among them
+	Waiting   *waitingState `json:"waiting,omitempty"`
 }
 
 type waitingState struct {
@@ -226,7 +285,7 @@ type waitingState struct {
 func (a *accounts) state(mac string) accountState {
 	var s accountState
 	if u, _ := a.of(mac); u != nil {
-		s.Mail = u.Mail
+		s.Mail, s.Computers = u.Mail, len(u.Computers)
 	}
 	for _, w := range a.waiting {
 		if w.mac == mac && time.Now().Before(w.until) {
@@ -263,14 +322,23 @@ func (a *accounts) computer(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.forget(mac)
-		if a.leave(mac) {
-			if err := a.save(); err != nil {
-				a.broken(w, err)
-				return
-			}
+		if left, err := a.signOut(mac); err != nil {
+			a.broken(w, err)
+			return
+		} else if left {
 			log.Printf("computer %s… signed out", mac[:8])
 		}
 		answer(w, a.state(mac))
+	case "erase":
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if err := a.erase(mac, q.Mail); err == errOtherMail {
+			fail(w, http.StatusConflict, err)
+		} else if err != nil {
+			a.broken(w, err)
+		} else {
+			answer(w, a.state(mac))
+		}
 	case "devices":
 		a.devices(w, mac, q)
 	case "code":
@@ -447,6 +515,7 @@ func (a *accounts) page(w http.ResponseWriter, r *http.Request) {
 
 // letIn is called with mu held.
 func (a *accounts) letIn(s *asking) error {
+	delete(a.erased, s.mac)
 	c := &computerEntry{ID: s.mac, Added: now(), Devices: []deviceEntry{}}
 	if u, old := a.of(s.mac); old != nil {
 		c = old // signed in again, or with another email

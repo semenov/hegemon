@@ -160,6 +160,110 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
+// One computer deletes the email for all of them.
+func TestErase(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	rl, srv, letters := accountsRig(t)
+	mac, second, stranger, other := newKey(), newKey(), newKey(), newKey()
+	send := func(key ed25519.PrivateKey, mail string) string {
+		t.Helper()
+		rl.accounts.limits = limits{}
+		if s, _ := ask(t, srv.URL, key, "signin", computerRequest{Mail: mail, Name: "Studio"}); s != 200 {
+			t.Fatal(s)
+		}
+		return openLetter(t, (*letters)[len(*letters)-1])
+	}
+	in := func(key ed25519.PrivateKey, mail string) {
+		t.Helper()
+		if s, _ := press(t, srv.URL, "confirm", send(key, mail)); s != 200 {
+			t.Fatal(s)
+		}
+	}
+	erase := func(key ed25519.PrivateKey, mail string) (int, accountState) {
+		t.Helper()
+		return ask(t, srv.URL, key, "erase", computerRequest{Mail: mail})
+	}
+	disk := func() string {
+		data, _ := os.ReadFile(rl.accounts.path)
+		return string(data)
+	}
+	in(mac, "vera@example.com")
+	in(second, "vera@example.com")
+	in(other, "oleg@example.com")
+	ask(t, srv.URL, second, "devices", computerRequest{Devices: []deviceEntry{{ID: strings.Repeat("ab", 8), Name: "Vera's iPhone"}}})
+	if _, a := ask(t, srv.URL, mac, "account", nil); a.Computers != 2 {
+		t.Fatalf("how many: %+v", a)
+	}
+	pending := send(stranger, "vera@example.com") // a third one, not let in yet
+
+	// Who may not: another's key under this computer's name, one not let in, one with another email; and a request about another email.
+	body, _ := json.Marshal(computerRequest{Mail: "vera@example.com"})
+	for name, tok := range map[string]string{"another's key": signOp(mac, stranger, "erase", body), "another call": signOp(mac, mac, "signout", body)} {
+		if s, _ := call(t, "POST", srv.URL+"/v1/computer/erase", tok, body); s != 403 {
+			t.Errorf("%s: %d", name, s)
+		}
+	}
+	for name, key := range map[string]ed25519.PrivateKey{"not let in": stranger, "another email": other} {
+		if s, _ := erase(key, "vera@example.com"); s != 409 {
+			t.Errorf("%s: %d", name, s)
+		}
+	}
+	for _, m := range []string{"", "oleg@example.com"} {
+		if s, _ := erase(mac, m); s != 409 {
+			t.Errorf("about %q: %d", m, s)
+		}
+	}
+
+	// It can't be saved: nothing is gone, neither here nor on the disk, and signing out is no different.
+	path := rl.accounts.path
+	before := disk()
+	rl.accounts.path = filepath.Join(path, "no", "such")
+	if s, _ := erase(mac, "vera@example.com"); s != 500 {
+		t.Fatalf("not saved: %d", s)
+	}
+	if s, _ := ask(t, srv.URL, mac, "signout", nil); s != 500 {
+		t.Fatalf("signing out, not saved: %d", s)
+	}
+	rl.accounts.path = path
+	if _, a := ask(t, srv.URL, mac, "account", nil); a.Mail != "vera@example.com" || a.Computers != 2 || disk() != before {
+		t.Fatalf("after a failure: %+v", a)
+	}
+	if s, _ := press(t, srv.URL, "look", pending); s != 200 {
+		t.Fatalf("the letter went with a failure: %d", s)
+	}
+
+	for range 2 { // the second time as if the answer was lost
+		if s, a := erase(mac, "vera@example.com"); s != 200 || a != (accountState{}) {
+			t.Fatalf("erase: %d %+v", s, a)
+		}
+	}
+	if d := disk(); strings.Contains(strings.ToLower(d), "vera") || !strings.Contains(d, "oleg@example.com") {
+		t.Fatalf("on the disk: %s", d)
+	}
+	if s, _ := press(t, srv.URL, "confirm", pending); s != 404 {
+		t.Fatalf("a letter from before let a computer in: %d", s)
+	}
+	if s, a := ask(t, srv.URL, second, "devices", computerRequest{Devices: []deviceEntry{{ID: strings.Repeat("ab", 8), Name: "Vera's iPhone"}}}); s != 200 || a.Mail != "" || strings.Contains(disk(), "Vera") {
+		t.Fatalf("the second computer: %d %+v", s, a)
+	}
+	if s, _ := erase(second, "vera@example.com"); s != 409 {
+		t.Fatalf("by one that's off the list: %d", s)
+	}
+
+	// In again and out: the email is still the second's, and the old word doesn't count for it.
+	in(second, "vera@example.com")
+	in(mac, "vera@example.com")
+	ask(t, srv.URL, mac, "signout", nil)
+	if s, _ := erase(mac, "vera@example.com"); s != 409 || !strings.Contains(disk(), "vera") {
+		t.Fatalf("after signing out: %d", s)
+	}
+	if strings.Contains(logged.String(), "vera") {
+		t.Fatalf("in the log: %s", logged.String())
+	}
+}
+
 func TestSignInRefused(t *testing.T) {
 	rl, srv, letters := accountsRig(t)
 	mac := newKey()

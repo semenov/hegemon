@@ -30,6 +30,10 @@ struct DeviceRow: Decodable, Identifiable, Equatable {
 struct AccountState: Decodable, Equatable {
     struct Waiting: Decodable, Equatable { var mail: String, check: String, until: Date }
     var mail: String?
+    /// How many are signed in with it, this one among them.
+    var computers: Int?
+    /// It can be deleted whole.
+    var erase: Bool?
     var waiting: Waiting?
 }
 
@@ -48,6 +52,11 @@ struct NewCode: Decodable, Equatable {
 extension AppStore {
     func deviceList() async throws -> DeviceList {
         try Coding.decoder.decode(DeviceList.self, from: try await call("GET", "/api/devices"))
+    }
+
+    /// The email, asked of Hegemon's server now.
+    func freshAccount() async throws -> AccountState {
+        try Coding.decoder.decode(AccountState.self, from: try await call("GET", "/api/account", timeout: 40))
     }
 }
 
@@ -283,13 +292,18 @@ struct AccountForm: View {
     @State private var busy = false
     @State private var another = false // signed in or waiting, and asks for another address
     @State private var leaving = false
+    @State private var counting = false
+    @State private var erasing: AccountState? // asks whether to delete it, for how many computers
+    @State private var erased: String? // the email that's just been deleted
     @FocusState private var typing: Bool
 
     private var looksLikeMail: Bool { mail.contains("@") && mail.split(separator: "@").last?.contains(".") == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if let list {
+            if let erased {
+                gone(erased)
+            } else if let list {
                 if let w = list.account.waiting, !another { waiting(w) }
                 else if let m = list.account.mail, !another { signedIn(m, list.computer) }
                 else { ask(list.computer) }
@@ -298,6 +312,7 @@ struct AccountForm: View {
                 }
             } else if let trouble {
                 note(trouble)
+                note(Self.unreachable)
             } else {
                 ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
             }
@@ -361,8 +376,47 @@ struct AccountForm: View {
             Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
             Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
                 .asks(tr("Sign the computer out?", "Вывести компьютер?"), $leaving, yes: tr("Sign out", "Выйти"),
-                      note: tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены.")) { change("DELETE", nil) }
+                      note: tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены.")) { change("DELETE", nil) }
+            if list?.account.erase == true {
+                Button { Haptics.tap(); count() } label: {
+                    Text(counting ? tr("One moment…", "Секунду…") : tr("Delete the email from the server", "Удалить почту с сервера")).foregroundStyle(Theme.red).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(QuietButton()).disabled(counting || busy)
+                .accessibilityIdentifier("account.erase")
+                .asks($erasing, title: { tr("Delete \($0.mail ?? "")?", "Удалить \($0.mail ?? "")?") }, yes: tr("Delete", "Удалить"), note: Self.takes) { a in
+                    if let m = a.mail { erase(m) }
+                }
+            }
             keeps
+        }
+    }
+
+    private static func takes(_ a: AccountState) -> String {
+        let n = a.computers ?? 1
+        return (n > 1 ? tr("\(n) computers are signed in with it, this one among them. All of them will be signed out, and Hegemon's server forgets their names and their devices' names.",
+                           "С ней вошли компьютеры, вместе с этим их \(n). Все они выйдут, а сервер Hegemon забудет их имена и имена их устройств.")
+                : tr("Only this computer is signed in with it. Hegemon's server forgets its name and its devices' names.",
+                     "С ней вошёл только этот компьютер. Сервер Hegemon забудет его имя и имена его устройств."))
+            + " " + tr("The chats stay, and the devices stay connected.", "Чаты останутся, устройства останутся подключены.")
+    }
+
+    private static var unreachable: String {
+        tr("To delete the email from Hegemon's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
+           "Чтобы удалить почту с сервера Hegemon, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")
+    }
+
+    private func gone(_ m: String) -> some View {
+        Group {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("Deleted from Hegemon's server", "Удалена с сервера Hegemon")).font(.ui(14)).foregroundStyle(Theme.green)
+                    .accessibilityIdentifier("account.erased")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+            note(tr("The chats are where they were, and the devices are still connected. Other computers with this email will notice within an hour; one that's off, once it's on.",
+                    "Чаты на месте, устройства по-прежнему подключены. Другие компьютеры с этой почтой узнают об этом в течение часа, выключенные после включения."))
+            Button { erased = nil } label: { Text(tr("Sign in with an email", "Войти с почтой")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
         }
     }
 
@@ -380,6 +434,41 @@ struct AccountForm: View {
         guard looksLikeMail, !busy else { return }
         typing = false
         change("POST", ["mail": mail, "lang": Language.shared.code])
+    }
+
+    /// How many computers it would take is asked anew: what the computer remembers may be an hour old.
+    private func count() {
+        counting = true
+        error = nil
+        Task {
+            do {
+                let a = try await store.freshAccount()
+                if a.mail != nil { erasing = a } else { await load() } // deleted meanwhile from another computer
+            } catch { self.error = Self.why(error) }
+            counting = false
+        }
+    }
+
+    private func erase(_ m: String) {
+        busy = true
+        error = nil
+        Task {
+            do {
+                try await store.call("POST", "/api/account/erase", body: ["mail": m], timeout: 40)
+                await load()
+                Haptics.done()
+                withAnimation(.snappy) { erased = m }
+            } catch {
+                self.error = Self.why(error)
+                await load()
+            }
+            busy = false
+        }
+    }
+
+    /// With what to do, when it's the computer that can't be reached.
+    private static func why(_ e: Error) -> String {
+        e.localizedDescription + (e is RelayConnection.RelayError ? "\n\n" + unreachable : "")
     }
 
     private func change(_ method: String, _ body: [String: Any]?) {

@@ -67,7 +67,8 @@ func listDevices(from []byte) (int, any) {
 		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from),
 			d.App, d.oldApp()})
 	}
-	return 200, map[string]any{"computer": conf().MacName, "kind": computerKind, "account": accountNow(), "devices": rows}
+	accountSoon()
+	return 200, map[string]any{"computer": conf().MacName, "kind": computerKind, "account": accountForApp(), "devices": rows}
 }
 
 // noteDevice: POST /api/device {"kind", "can"}, on every connection of an app that knows what it runs on and, since Dec 31, what it can.
@@ -169,6 +170,37 @@ func signInFromApp(body []byte) (int, any) {
 		return 502, errBody(err.Error())
 	}
 	return 200, a
+}
+
+// appAccount is the account as an app sees it. Erase: the relay can delete the email, so there's a button for it.
+type appAccount struct {
+	accountState
+	Erase bool `json:"erase,omitempty"`
+}
+
+func accountForApp() appAccount {
+	r := relayAbout.Load()
+	return appAccount{accountNow(), r != nil && slices.Contains(r.Can, "erase")}
+}
+
+// freshAccount: GET /api/account, asked of the relay now: before the email is deleted, how many computers it has.
+func freshAccount() (int, any) {
+	if _, err := refreshAccount(); err != nil {
+		return 502, errBody(err.Error())
+	}
+	return 200, accountForApp()
+}
+
+func eraseFromApp(body []byte) (int, any) {
+	var args struct{ Mail string }
+	json.Unmarshal(body, &args)
+	if args.Mail == "" {
+		return 400, errBody("no email")
+	}
+	if err := eraseMail(args.Mail); err != nil {
+		return 502, errBody(err.Error())
+	}
+	return 200, accountForApp()
 }
 
 func signOutFromApp() (int, any) {

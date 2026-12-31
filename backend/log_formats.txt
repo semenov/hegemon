@@ -25,6 +25,8 @@ a new chat: %s; on %q
 account: %v
 account: signed in
 account: the devices' list: %v
+account: the email is deleted from the relay
+account: the relay doesn't have the email any more
 agents: %s: %s
 agents: %s: %s %s %s
 agents: %s: %s called off

@@ -17,13 +17,27 @@ the Mac app is tied by a QR code or digits, and is never asked for an email. The
 ## What the relay keeps
 
 `accounts.json` in its `/data` (0600): an email, its computers (ID, name, kind, when added and seen), each one's devices (the same). No keys of devices and no
-addresses for notifications: nothing there needs them, the computer sends an address with each notification (`docs/secrets-push.md`). The email goes with its last computer.
+addresses for notifications: nothing there needs them, the computer sends an address with each notification (`docs/secrets-push.md`). The email goes with its last computer, or whole at once (below).
 **The list is for the record only**: who may come in is said by `devices.json` on the computer. So breaking into the relay adds nobody. Emails aren't written to the log.
 The relay is given nothing of a chat to read. Servers up to 0.1.1 still send it the start of a new project's first message, for its name (`relay/names.go`, `docs/projects-list.md`); it keeps none of that.
 An email holds several computers already; the app has no screen for that yet.
 
 Limits (`relay/accounts.go`, `main.go`, `blobs.go`): letters to one address (one a minute, about four in six hours), for one computer (5), from one network (8), for all together
 under 100 a day (Resend's free plan); connections by address; 600 MB of files for one computer out of the 2 GB, held from the start of an upload.
+
+## Deleting the email (hgm-yzkt5r, Dec 31)
+
+Apple's rule 5.1.1(v): what can be made in the app can be deleted there. Settings, Email, "Delete the email from the server", beside "Sign out", which takes off this computer only.
+
+- `POST /v1/computer/erase` `{"mail"}`, signed by a computer that's signed in with it: the email, all its computers and their devices' names go, and the letters on their way to it, so a link from before lets nobody in. Chats, keys and tied devices aren't the relay's: they stay.
+- **The email is named in the request**, the one the person confirmed: another one, or none, is 409. The same request again within 10 minutes is 200 (a lost answer); the relay remembers a hash for that, in memory.
+- Not saved on the disk: 500, and nothing is gone in memory either (signing out too: it used to be forgotten in memory only, and came back with the relay's restart).
+- The app asks `GET /api/account` first, fresh from the relay, for how many computers it takes. The others find out by asking: once an hour, or within a minute when an app looks at their email or devices (`accountSoon`).
+- The button is there only when the relay names `erase` in `/v1/about`: until such a relay is deployed nobody sees it.
+- A computer that's off can't sign: the page says to turn it on, or to sign another one in with the same email and delete it there.
+- Letters' limits keep the address in memory for up to a day; without that, deleting would be a way around them. A reported problem's address is a letter of its own (`relay/reports.go`).
+- `hegemon` in a terminal has only `logout`. On Android there's no button yet.
+- Tests: `TestErase` in the relay and in `backend/account_test.go`; `Connecting/testEmail`.
 
 ## Strangers (hgm-n8wtg8, Dec 29)
 

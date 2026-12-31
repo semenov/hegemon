@@ -140,6 +140,13 @@ final class Connecting: XCTestCase {
         try check.label.write(toFile: dir + "/check.txt", atomically: true, encoding: .utf8)
         XCTAssertTrue(app.staticTexts["account.now"].waitForExistence(timeout: 60))
         shot(app, "signed-in")
+        app.buttons["account.erase"].tap()
+        let yes = app.alerts.buttons[ru ? "Удалить" : "Delete"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 10))
+        shot(app, "erase")
+        yes.tap()
+        XCTAssertTrue(app.staticTexts["account.erased"].waitForExistence(timeout: 10))
+        shot(app, "erased")
     }
 
     // MARK: Why there's no connection

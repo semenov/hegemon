@@ -79,8 +79,15 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return 200, map[string]bool{"ok": true}
 	case "POST account":
 		return signInFromApp(req.Body)
+	case "GET account":
+		return freshAccount()
 	case "DELETE account":
 		return signOutFromApp()
+	case "POST account :id": // only "erase"
+		if id != "erase" {
+			return 404, errBody("no such call: " + req.Method + " " + req.Path)
+		}
+		return eraseFromApp(req.Body)
 	case "GET models":
 		go agentsAnew(every(5 * time.Minute)) // the app has just been opened: a new login or plan is seen soon after
 		return 200, allModels()

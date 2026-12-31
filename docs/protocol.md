@@ -32,7 +32,7 @@ The address is in the link that ties a device; by default `wss://hegemon.semenov
 | `PUT`, `GET`, `DELETE /v1/blobs/{id}` | both | files, by a token the computer signed |
 | `GET /v1/model/{version}/{file...}` | device | the speech model's files, by such a token; `Range` works |
 | `POST /v1/push` | computer | a notification for a device |
-| `POST /v1/computer/{op}` | computer | `signin`, `account`, `signout`, `devices`, `code`: its email, the digits' room |
+| `POST /v1/computer/{op}` | computer | `signin`, `account`, `signout`, `erase`, `devices`, `code`: its email, the digits' room |
 | `POST /v1/computer/name` | computer | only servers up to 0.1.1: a name for a project |
 | `POST /v1/signin/{op}` | web page | `look`, `confirm`: the link in the sign-in letter |
 | `POST /v1/report` | device | "Report a problem": a letter to us (Reports) |
@@ -62,7 +62,7 @@ a file's contents or name, or a notification's text.
 **Reports.** `POST /v1/report`, no token, so that it works with no computer: `{"id","words","mail"?,"attached"?}` → `{"ok":true}`. `id`: 32 random hex digits, the same when the same report is sent again (it's taken once). `words`: what the person wrote, up to 8000 characters. `mail`: where to answer.
 `attached`: versions and logs, just as the person was shown them, with no names, paths or messages. All together up to 256 KB. 400 something's wrong with it, 413, 429, 507; 404: a relay from before it. The relay reads this: it's the one thing an app sends it in the open, so only on the person's own tap.
 
-**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","mail","apple_live","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `apple_push` and `google_push` notifications by Apple and by Google, `apple_live` the lock screen and the widget on an iPhone (Notifications);
+**The relay's word of itself**, `GET /v1/about` → `{"api":1,"can":["files","model","digits","report","erase","mail","apple_live","apple_push"],"frame":4194304,"apps":{"ios":"0.3.1"}}`. The computer asks as it connects and tells its devices in `GET /api/version`, so an app needn't. `can`: `mail` it can send letters, `erase` it can delete an email whole, `apple_push` and `google_push` notifications by Apple and by Google, `apple_live` the lock screen and the widget on an iPhone (Notifications);
 `frame` the longest message in bytes; `apps` the version last released of each app. 404: a relay from before Dec 31.
 
 ## Tying a device
@@ -184,12 +184,14 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 |---|---|
 | `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
 | `GET /api/log` | → `{log}`: the server's log for a report of a problem, without names, paths and words, up to 50 KB (`can`: `log`) |
-| `GET /api/devices` | → `{computer, kind, account: {mail?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
+| `GET /api/devices` | → `{computer, kind, account: {mail?, computers?, erase?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |
 | `DELETE /api/devices/:id` | takes it off; its connection ends at once |
 | `POST /api/device` | `{kind, can: [names]}`, after each connection: what it runs on, and what this app can (Versions) |
 | `POST /api/pairing` | → `{id, link, digits?, until}`: to add another device from this one; `DELETE /api/pairing/:id` takes the code back |
-| `POST /api/account` | `{mail, lang}`: sends the letter; `DELETE /api/account` signs the computer out. The state is `account` in `GET /api/devices`; `check` is the number that the letter's page shows too |
+| `POST /api/account` | `{mail, lang}`: sends the letter; `DELETE /api/account` signs this computer out; the email goes with its last one. The state is `account` in `GET /api/devices`; `check` is the number that the letter's page shows too |
+| `GET /api/account` | the state, asked of the relay now; 502 if it can't be: `{mail?, computers?, erase?, waiting?}`. `computers`: how many are signed in with the email; `erase`: it can be deleted whole |
+| `POST /api/account/erase` | `{mail}`, the one the person confirmed: deletes it from the relay for all its computers. Chats and tied devices stay. Offer it only with `erase`, and say `computers` first, from `GET /api/account` |
 | `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
 | `POST /api/screen` | `{chat}`, `{task}`, `{entry}` or `{}`: the page on top, about which no notification is sent (Notifications). With `screen` in the server's `can` |
 | `POST /api/unpair` | this device leaves; the connection ends after the answer |
@@ -622,4 +624,6 @@ For completeness; an app doesn't need it.
 - One socket for all devices: channel (u32 big-endian) ‖ kind (1 opened, with the device's first message right after it, 2 a message, 3 closed) ‖ the message, 4 MB and 5 bytes at most. A longer one ends the whole connection, with all devices on it.
 - The relay reads the handshake's answers: `"t":"welcome"` makes the device one of the computer's own. Without it the channel ends after 25 s.
 - Tokens for the HTTP paths: `Authorization: Bearer <base64url JSON>.<base64url signature>`, signed over a word of its own ‖ the JSON: "tower-blob-v1" `{mac, key, blob, op: put|get|del, size, exp}`, "hegemon-model-v1", "hegemon-push-v1" and "hegemon-computer-v1" (with `sum`, SHA-256 of the body).
+- `POST /v1/computer/erase` `{"mail"}` deletes the email with all its computers, their devices' names and the letters on their way. Signed like the rest, by a computer that's signed in with this very email, or 409. The same again within 10 minutes: 200.
+  500: couldn't be saved, nothing is deleted. All but `code` answer `{mail?, computers?, waiting?}`, `computers` how many are signed in with the email; the others see the email gone when they ask `account` next (once an hour, or when an app looks).
 - Room for files: 2 GB in all, 600 MB a computer. Only computers that are connected, or were lately, may use the store, the model and the notifications (`docs/devices.md`, Strangers).

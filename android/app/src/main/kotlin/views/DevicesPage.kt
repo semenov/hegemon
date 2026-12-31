@@ -176,7 +176,7 @@ private fun here(d: Device): String {
     error?.let { Text(it, style = ui(14, color = Theme.red)) }
     if (waiting == null) Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. ", "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. ") +
         tr("It can't see the chats.", "Чатов он не видит."), style = quiet(13))
-    if (leaving) Ask(tr("Sign the computer out?", "Вывести компьютер?"), tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены."), tr("Sign out", "Выйти"), true) { yes ->
+    if (leaving) Ask(tr("Sign the computer out?", "Вывести компьютер?"), tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены."), tr("Sign out", "Выйти"), true) { yes ->
         leaving = false; if (yes) change(null)
     }
 }
