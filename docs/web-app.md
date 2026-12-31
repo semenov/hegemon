@@ -88,6 +88,7 @@ The door (`backend/web.go`) is on 127.0.0.1 alone, always, with no setting for t
 - Then a browser is known by a **key it can't give out** (WebCrypto, ECDSA P-256, not extractable, in IndexedDB): it signs the server's random number with the origin. No cookie: one goes to every port of a host, so any project's site on localhost would get it.
   Nothing secret is sent, so a program that has taken the port while the server is off gets nothing to use later.
 - It may ask only for what's in `webCalls`: chats, tasks, the inbox, files to look at, what a message, a report or a question names, models, usage, the list of devices without the email. Not account, secrets, tying or removing devices, nor `raw`, a file as it is.
+- Notifications for the page: the server has them ready, `SUB /notes` (`docs/protocol.md`, Over the connection; `backend/notes_open.go`), as the window for Linux takes them; not in `webCalls` yet, and the answers go by `POST /api/inbox/answer`.
   Of a PATCH only the fields in `webFields`: a new setting isn't the page's by itself. A new feature of the page adds its call there, with thought.
 - **A file with keys never goes to a browser**: the apps show one after "Show anyway", which is `open` in the request, and `webMay` refuses any request with `open`. The page only says that it's for the app. The same for one that an answer links to (`fileToPass.keys`).
 - **`/v1/blobs/`** is plain HTTP, so it's guarded by itself: Host as everywhere, Origin ours (a GET of the page's own has none), and a word for that one file and that one deed, which only the WebSocket gives. What's there is sealed.
@@ -148,4 +149,3 @@ The address is an A record in Cloudflare, "DNS only". Tried on the real address 
 | Chrome's [permission for the local network](https://developer.chrome.com/blog/local-network-access) | no: Chrome on computers and Android | a question to the user; a plain `ws://` to the home address, which `backend/direct.go` has already |
 
 Advice: not to begin with it. If it's wanted, WebRTC, as the only one that works on iPhones of all versions; tried on a real iPhone first, a day's work, before anything is built.
-- Notifications for the page: the server has them ready, `SUB /notes` (`docs/protocol.md`, Over the connection; `backend/notes_open.go`), as the window for Linux takes them; not in `webCalls` yet, and the answers go by `POST /api/inbox/answer`.
