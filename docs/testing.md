@@ -254,6 +254,7 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `Inbox` (questions of all projects, their pages with comments, cards in the feed, a task's page) wants `python3 tools/stage-inbox.py $S [ru]` before each run, the server started with `$S/bin` first in PATH; `TOWER_SHOTS`. atlas: a chat's question; garden: a chat's and a task's; steno: a request that holds; mimic: an important notice. `testSignIn` wants more, as is written over it.
 `testPictures`, `testPicturesInChat` (a question's pictures): `stage-inbox.py $S ru pictures`, which needs Pillow.
+Each on a stage of its own (the first answers a question). An app just tied shows the first launch again if `xcodebuild` puts it in anew at once: iOS writes the settings to the disk some 12 s later. Wait until `macs` is in the app's `Library/Preferences/ai.semenov.hegemon.plist`.
 Its texts are checked in Russian only. The app has to be uninstalled before it's tied to a newly staged server: put over the old one, it goes on looking for the server of before. Live: `TOWER_PARITY_ONLY=inbox,inbox-task,inbox-permit,lists` (`docs/parity.md`).
 
 `WideChat/testTurns` (an iPad with iOS 26: a scrolled chat stays over the field when the screen is turned and the window made narrower) uses booster of the same stage: `TOWER_TURNS=1`, `TOWER_CHAT=ffffffff-4444-4222-8333-444444444444`, `TOWER_SHOTS`.
