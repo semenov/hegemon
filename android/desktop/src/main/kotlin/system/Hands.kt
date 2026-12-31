@@ -205,7 +205,8 @@ internal object Hears {
 
     /** Before whatever has the keyboard. */
     fun first(e: KeyEvent): Boolean {
-        if (e.awtEventOrNull?.id == java.awt.event.KeyEvent.KEY_TYPED) return taken
+        // With Ctrl held a Russian layout types its letter all the same: Ctrl+V pasted and left an "м"
+        e.awtEventOrNull?.takeIf { it.id == java.awt.event.KeyEvent.KEY_TYPED }?.let { return taken || it.isControlDown && !it.isAltDown && !it.isAltGraphDown }
         if (e.type == KeyEventType.KeyDown) { taken = false; taken = shortcut(e); return taken }
         return false
     }
@@ -219,8 +220,10 @@ internal object Hears {
     }
     /** What nobody wanted: a letter typed while the chat was clicked goes into the box. */
     fun last(e: KeyEvent): Boolean {
-        val b = box ?: return false; val typed = e.awtEventOrNull ?: return false
-        if (covers == 0 && e.pastes) { if (Drops.last?.paste() != true) Shell(null).pasted()?.let(b::put); b.focus(); return true }
+        val typed = e.awtEventOrNull ?: return false; val pastes = covers == 0 && e.pastes
+        if (pastes && Drops.last?.paste() == true) { box?.focus?.invoke(); return true } // a task's comment takes files too, with no box here
+        val b = box ?: return false
+        if (pastes) { Shell(null).pasted()?.let(b::put); b.focus(); return true }
         if (covers > 0 || typed.id != java.awt.event.KeyEvent.KEY_TYPED || typed.isControlDown || typed.isAltDown || typed.isMetaDown || typed.keyChar.isISOControl() || typed.keyChar == java.awt.event.KeyEvent.CHAR_UNDEFINED) return false
         b.put(typed.keyChar.toString())
         b.focus(); return true

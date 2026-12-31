@@ -3,7 +3,7 @@
 The user, Dec 31, asked whether the window for Linux is to be made of the Android app and not as a web version: "Yes, on the basis of Android". A web version was talked over and turned down.
 So it's **one interface in Kotlin for Android and the computer**, drawn by Compose: Google's on Android, JetBrains' Compose Multiplatform on a computer. ![The window](linux-app.png)
 
-What there is: the list, chats (reading, writing, answers, questions), tasks, the inbox, usage, files, settings, several computers: every screen of the Android app. What isn't yet: below.
+What there is: the list, chats (reading, writing, answers, questions), tasks, the inbox, usage, files, settings, several computers: every screen of the Android app.
 
 ## Where the code lies
 
@@ -24,7 +24,7 @@ What there is: the list, chats (reading, writing, answers, questions), tasks, th
 ## Building and starting
 
 ```sh
-tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (105 MB)
+tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (112 MB)
 tools/linux-app.sh put me@machine         # builds and installs it there, as a package would be, over the one that's there
 tools/android.sh gradle :desktop:window   # for this Mac: only to look at something quickly
 ```
@@ -134,6 +134,37 @@ Android's (`docs/android-dictation.md`), the same code: never a cloud, the model
 - **The library**: ONNX Runtime 1.23.2 for Java, not newer, as on Android. Its jar has every system's: the build puts the classes into `lib/` and this one's two files into `speech/` (19 MB); `package/lunokod` says where they are. They want glibc 2.27.
 - Only on Linux: `HEARS` is false in a window on a Mac or Windows.
 
+## Attachments (hgm-yn3jdv, Dec 31)
+
+![A PDF dropped onto the window](linux-attach.png)
+
+Into a chat's message, a task's comment, a new task: wherever Android has the "plus". `system/AttachPanel.kt`, `system/Taking.kt`; limits, sizes and sending are the shared code's (`docs/android-attach.md`).
+
+- **The plus**: Files, Paste (if the clipboard has files or a picture), Secret. Files are chosen in the desktop's own window, by `xdg-desktop-portal` on the session bus; without a portal it's Java's, which looks like nothing here.
+- **Dropped anywhere on the window**, they go to the field of the page on top (`Drops`: the last that came). Nothing is taken under a panel or a question.
+- **Ctrl+V** (Shift+Insert): files copied in the file manager, a picture out of a browser or a screenshot; without a click on the field too. A text that brings a picture of itself along (a table's cells) stays a text.
+- A folder can't be attached, and that's said. A picture is made small as on Android (1568 points, JPEG), turned as its EXIF says; a transparent one gets a white ground.
+- With Ctrl held a Russian layout "types" its letter all the same: `Hears.first` drops what's typed with Ctrl, or a paste leaves an "м".
+
+## PDF
+
+The pages are shown by the shared `views/PdfPages.kt`; `PdfDoc` in each `system/` draws one: Android's own renderer there, PDFBox here (all in Java; with it jbig2-imageio, for scans). 7 MB more in the package.
+
+## Sites and pages of a project
+
+![A project's page from another computer](linux-site.png)
+
+**In this computer's own browser**: Java has none worth having, and a browser's tools are there at once. A site that has to be started first, or can't be shown, says so in the window (`views/SiteNote.kt`), as on Android.
+
+- A site of this very computer opens at its port, with nothing between.
+- Of another one: `SitePipe.stand()` listens here, on 127.0.0.1 and ::1, **at the site's own port** (its links, cookies and sign-ins know that one); if it's taken or under 1024, at another. All goes through the tied, sealed connection, WebSocket too.
+  A page that is a file gets a port of its own. The computer still decides what's shown (`docs/site.md`): the project's secrets are 403.
+- Other ports the page names (`localhost:NNNN`) are opened too, if they are sites of this project that run.
+- A port here is open to all who are signed in on this machine and to any page in the browser.
+  So: **only this user's programs** (`Callers`, by `/proc/net/tcp`), others are cut off without a word; and the address asked for has to be `localhost` or `127.0.0.1`, else 403 (a foreign page with a name that leads here).
+- The connection goes after a minute without use, so the computer may stop the site; the port stays till the window quits, and the next request connects again. A site that isn't running any more: 502 and words what to do.
+- `xdg-open` opens the browser. Without it (a bare machine) nothing opens, and only the log says so.
+
 ## A large screen (hgm-89paas, Dec 31)
 
 As the Mac app has it (`docs/mac-ipad.md`), in the shared code: Android has the same `DESK` as `false` and stays as it was. `views/Beside.kt`:
@@ -146,7 +177,8 @@ As the Mac app has it (`docs/mac-ipad.md`), in the shared code: Android has the 
 
 ### The keys
 
-Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (the general chat), Ctrl+K (the list), Ctrl+F (the chat), Ctrl+D (dictation), Page Up and Down, Escape, `Ctrl+,`, Ctrl+Q. Shown in Settings, Keyboard shortcuts (`ShortcutsRow`).
+Enter sends, Shift+Enter (Alt+Enter) is a new line; Ctrl+N, Ctrl+1…9, Ctrl+0 (the general chat), Ctrl+K (the list), Ctrl+F (the chat), Ctrl+D (dictation), Page Up and Down, Escape, `Ctrl+,`, Ctrl+Q, Ctrl+V.
+Shown in Settings, Keyboard shortcuts (`ShortcutsRow`).
 
 - `OnKeys` where the thing is; `Hears` in the computer's `Hands.kt` gives a key to the last one that asked. With a Russian layout Java names the letter, not the key: `cyrillic` puts it back, a new shortcut's letter goes there too.
 - After Ctrl and a comma Java also says "a comma was typed": `Hears.first` swallows it, or it lands in the field that has just opened.
@@ -167,14 +199,6 @@ Java on X11 knows whole scales only, so at 125 or 150 % all would be small. `Sca
 
 - `GDK_SCALE=2` with 192 dpi isn't doubled twice.
 - The window's place and size are kept (`window` in `window.properties`). Java guesses the desktop's frame before the window is there, and each start made it 8 points smaller: `Framed` asks for the size again after half a second.
-
-## What isn't there yet
-
-| What | Now | Where it goes |
-|---|---|---|
-| Attachments, files dropped, pictures pasted | "plus" has Secret only | `AttachPanel`, `Taking` in `NotYet.kt`, `views/Composer.kt` |
-| Sites and pages | `localhost` of this computer opens in the browser, others say "not yet" | `SitePage` in `NotYet.kt`; Android's proxy is `views/SitePage.kt` |
-| PDF | opens in another program | `PdfPages` |
 
 ## Trying it
 
@@ -226,6 +250,13 @@ paplay --device=voice one.wav          # an Audio/Source/Virtual can't be played
 - `TOWER_STATE=/nowhere` makes the server there "another computer" for the window. The models come from the relay in the machine.
 - Measured there: a step of 640 ms takes 26 to 43 ms, the window has 760 MB with its own model just loaded, the microphone opens in 60 ms, by ALSA in 280.
 - Not tried: a real microphone and a live voice, x86_64, KDE and GNOME, "On the other computer" chosen in the window.
+
+**Attachments, PDF, sites**, Dec 31, the same Ubuntu in Xvfb, the server on the Mac (`tools/site.sh <folder> 18700 none`, its relay led there by `ssh -R`), so the site was another computer's:
+files chosen, dropped (`pcmanfm`, `xdotool mousedown` and small moves) and pasted, in a chat and in a task; a PDF of 30 pages; a Vite site in Epiphany with its live reload and a file of 9 MB, a page that is a file, the site stopped, another user of the machine refused.
+
+- Install `xdg-utils` and `xdg-desktop-portal-gtk`; start the window with a session bus and `XDG_CURRENT_DESKTOP=GNOME`.
+  While the portal was starting for the first time the window stayed black (Skiko asks it for the theme and waits): once, right after it was installed; started again, it was there at once.
+- Not tried: the choosing windows of GNOME and KDE, a drop on Wayland, a site of the same computer, a port that's taken.
 
 ## Windows
 

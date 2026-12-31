@@ -112,8 +112,8 @@ internal val KeyEvent.pastes get() = type == KeyEventType.KeyDown && !isAltPress
 }
 @Composable internal fun BoxScope.DropHere() {
     if (!Drops.over) return
-    Box(Modifier.matchParentSize().background(Theme.ground.copy(alpha = 0.72f)).padding(14.dp).border(2.dp, Theme.accent, RoundedCornerShape(22.dp)), Alignment.Center) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Into, 20, Theme.accent); Text(tr("Drop the files here", "Отпустите файлы здесь"), style = ui(19, FontWeight.SemiBold)) }
+    Box(Modifier.matchParentSize().background(Theme.ground.copy(alpha = 0.88f)).padding(14.dp).border(2.dp, Theme.accent, RoundedCornerShape(22.dp)), Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Into, 20, Theme.accent); Text(tr("Drop the files here", "Отпустите файлы здесь"), style = ui(19, FontWeight.SemiBold, Theme.text)) }
     }
 }
 

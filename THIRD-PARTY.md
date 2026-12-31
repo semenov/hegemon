@@ -28,7 +28,7 @@ Not in the repository: they are fetched when building. Released files come with 
 - **The iPhone, iPad and Mac app**: no libraries but Apple's. Its icons are Apple's SF Symbols, drawn by the system; they may be used only on Apple's platforms, so they aren't here.
 - **The Android app** (`android/app/build.gradle.kts`): AndroidX, Kotlin, OkHttp, ZXing, Firebase Messaging (Apache 2.0); Bouncy Castle (its own license, the same as MIT); ONNX Runtime (MIT). With Firebase come Google's Play services, which aren't open source: they're under the
   [Android Software Development Kit License](https://developer.android.com/studio/terms).
-- **The window for Linux** (`android/desktop/build.gradle.kts`): Compose Multiplatform, Skiko, Kotlin, OkHttp, ZXing (Apache 2.0), Skia inside Skiko (BSD 3-Clause), Bouncy Castle, dbus-java, SLF4J and ONNX Runtime (MIT; the texts: `android/desktop/licenses`).
+- **The window for Linux** (`android/desktop/build.gradle.kts`): Compose Multiplatform, Skiko, Kotlin, OkHttp, ZXing, PDFBox with FontBox and Commons Logging, JBIG2 ImageIO (Apache 2.0; the fonts inside PDFBox: SIL OFL, its `META-INF/LICENSE`), Skia inside Skiko (BSD 3-Clause), Bouncy Castle, dbus-java, SLF4J and ONNX Runtime (MIT; the texts: `android/desktop/licenses`).
   Its package has a Java of its own, Eclipse Temurin 21: GPL 2 with the Classpath Exception, its texts in `java/legal`.
 
 ## Fetched while it works
