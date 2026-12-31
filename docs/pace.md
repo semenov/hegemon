@@ -27,5 +27,5 @@ Two settings for each agent (`pace` in the settings, `{claude: {even, cap}}`), o
 
 - A task not begun: "waits till about 14:00" by its badge, on its page why (percent used, percent at an even pace) and "Start now"; the line under Auto-start says the same. "About": chats go on using it, and then it's later.
 - **The forecast doesn't argue with the pace** (`paced` in `forecast.go`): with "evenly" never "runs out before the reset" but `held` or `paced`; with a ceiling `stops` (when tasks reach it) and `capped`. An app that doesn't know them shows when it resets.
-- The ceiling is a mark on the bar, everywhere the bar is. Android shows none of it yet, its tasks only don't start.
+- The ceiling is a mark on the bar, everywhere the bar is. Android has all of it too (`docs/android-usage.md`).
 - Fields: `docs/protocol.md` (Settings, Task, Queue, Limits). To look at: `TaskPaced`, `docs/testing.md`.

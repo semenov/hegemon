@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -215,7 +216,8 @@ private fun day(s: String, template: String = "dMMMM") = TaskDays.date(s)?.let {
 }
 
 @Composable private fun Titled(title: String, right: String? = null, content: @Composable ColumnScope.() -> Unit) = Plate(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Ends(end = { if (right != null) Text(right, style = ui(13, color = Theme.muted)) }) { Text(title, Modifier.semantics { heading() }, style = ui(15.5, FontWeight.SemiBold)) }
+    // Under each other when the letters are large
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, Modifier.semantics { heading() }, style = ui(15.5, FontWeight.SemiBold)); if (right != null) Text(right, style = ui(13, color = Theme.muted)) }
     content()
 } }
 @Composable private fun Numbers(vararg all: Pair<String, String>) = Bounded { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((value, name) in all) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {

@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"), with pictures, files, secrets and the model, and "Share" in other apps (`docs/android-attach.md`). The tasks and the inbox ("Tasks and the inbox"). The usage opens a page that says it isn't there yet.
+The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"), with pictures, files, secrets and the model, and "Share" in other apps (`docs/android-attach.md`). The tasks and the inbox ("Tasks and the inbox"). A project's files, what a task changed, sites: `docs/android-files.md`. Usage, limits, the tasks' pace, the history's charts: `docs/android-usage.md`.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -137,7 +137,7 @@ Step 4, its first part (hgm-caftcf, Dec 31): the composer, sending, the queue, S
 
 **Checked** on Android 16: all of it, turned, 200% on a narrow phone, the app ended with a draft, with a message that wasn't sent and in the middle of sending; on Android 10 a project's first message with the keyboard. **Not yet**: a real phone, other makers' keyboards (the emulator has Google's), TalkBack.
 
-**Not there yet**: the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; links to files and sites, which say so; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
+**Not there yet**: the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
 
 ## Tasks and the inbox
 
@@ -162,14 +162,14 @@ The rest of step 5 (hgm-cdxwxf, Dec 31). The words, the order of a page's parts 
   All passed on Android 16 (Dec 31), looked at with the largest font and on its side too. Not tried: a real phone, TalkBack, Android 10.
   With the keyboard open the first back only puts it away, the second leaves the page: a script has to press twice.
 
-**Not there yet**, each says so or isn't shown: undoing what a task changed and its files (hgm-mbdpae; that it was undone is seen, and one that waits can be dropped); who does it, another agent after
-a limit; signing an agent in; charts in the history; the talk of a task from before rooms; links to files in a report.
+**Not there yet**, each says so or isn't shown: who does it, another agent after
+a limit; signing an agent in; the talk of a task from before rooms.
 
 ## The main screen and the settings
 
 hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, `Topics.swift`, `SettingsSheet.swift`, `Devices.swift`, `ProjectSheet.swift`), what a finger does is Android's.
 
-- **A new page**: its `Route` is in `views/Pages.kt`, all of them, also those not made yet; `Root` (`views/Root.kt`) says which screen a route is. What isn't made goes to `LaterPage`: put your screen in the `when` there and it opens from everywhere it should. Navigation 3 (`NavDisplay`) shows them, with the system's own gesture back.
+- **A new page**: its `Route` is in `views/Pages.kt`, all of them; `Root` (`views/Root.kt`) says which screen a route is: put yours in the `when` there and it opens from everywhere it should. Navigation 3 (`NavDisplay`) shows them, with the system's own gesture back.
   What's open is kept for each computer apart and outlives Android's ending the app (`Pages.remembered`), so a route holds IDs only, never what was read.
   A page is kept by `NavDisplay` as it was first given while what's open stays the same: what it's made of has to be read from a state (`now` in `Root`). Else, tied again, the main screen went on showing the old store with "no longer connected".
 - **Parts to build from** (`views/Parts.kt`): `Page` (a title, back, a column), `Section` with `Between`, `Panel` (from below; `leave { }` closes it and then does it), `Choice` (a line of its menu), `Ask`, `Said`, `Rename`, `IconPress` (48 dp), `Bounded` (a bar on top grows with the system's font only by 1.3), `minute()`, `Every(ms)`: both stand still off the screen.
@@ -236,7 +236,7 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 - Dictation through the computer.
 - The settings, with the language. The last list and drafts kept for a start without a connection.
 
-**Then**: a project's files and what a task changed; sites; usage and charts of what was done; search in the history; tablets and foldables with two and three columns; dictation on the phone; installing an agent and signing it in from the phone.
+**Then**: a project's files and what a task changed; sites; usage and charts of what was done (all of these: done Dec 31, hgm-mbdpae); search in the history; tablets and foldables with two and three columns; dictation on the phone; installing an agent and signing it in from the phone.
 
 **Never here**: what's the Mac app's (This Mac, the server's log and restart, the first launch on this computer). An Android begins at "connect to a computer".
 
@@ -373,7 +373,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |
 | 9 | **Giving out**: signing key, `/dl`, updating itself, `assetlinks.json`, a page on how to install | a friend installs it by a link; updates arrive; all prepared, nothing published (Dec 31, hgm-cy4p4n): `docs/android-release.md` | 8; **the limited account**; the user's yes for the release |
-| 10 | **Later**, each by itself: files and changes; sites; usage; tablets and foldables. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
+| 10 | **Later**, each by itself: files and changes, sites, usage: done Dec 31 (hgm-mbdpae: `docs/android-files.md`, `docs/android-usage.md`); tablets and foldables. Dictation on the phone: done Dec 31 (hgm-c9wg8p, `docs/android-dictation.md`). The direct way at home: done Dec 31 (Directly, above) | | 8 |
 
 **At the same time**: 1 can begin now, before the protocol is done. Then 2 beside 3 (one is network, the other drawing from recorded messages). Then 4, 5 and 6 beside each other: 6 lies mostly on the relay. 7 any time after 4. Of 10 everything beside everything.
 1 goes alone, since all stand on it. Two tasks that both build and run an emulator are the most this Mac bears.

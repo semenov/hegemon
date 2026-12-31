@@ -46,7 +46,7 @@ def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
 def start(*extra): shell(f'am start -W -n {APP}/.MainActivity ' + ' '.join(extra))
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -d '{l}'")
 def screen():
-    out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
+    out = shell('timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
     # What's written, and what a reader for the blind would say: buttons with an icon have only that
     return [(html.unescape(t), tuple(map(int, m.groups()[1:]))) for m in re.finditer(r'<node ([^>]*)bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out) for t in re.findall(r'(?:text|content-desc)="([^"]+)"', m[1])]
 def seen(*texts): s = [t for t, _ in screen()]; return all(any(x in t for t in s) for x in texts)
