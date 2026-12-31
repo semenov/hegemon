@@ -24,7 +24,8 @@ It's apart from the agents' language (`docs/settings.md`, Settings), which it do
   (key `▸ Edit *`), which the apps put together anew. `TestPieces` fails when one is missing.
 - Dates and numbers by the language: `Language.shared.dates("dMMM")`, `decimal()`. "Mac" becomes "computer" for a Linux machine by a table of forms
   (`Computer.words`): in a `trc` text write only forms that are in it.
-- The language is the system's, or the one picked for the app in iOS/Android's settings. Our menu has System, English, Русский and the one in use; no more were added.
+- The language is the system's, or the one picked for the app in iOS/Android's settings. Our menu has System and all eight, each by its own name
+  (`Tongue.ready`; the user, Dec 31: with only English and Русский there the others couldn't be found).
 - The relay's pages, letters and notices: English and Russian in the code, the others in `relay/words/<lang>.json` by the English text (`relay/languages.go`, `TestLanguages`),
   the policy in `relay/privacy.<lang>.md`, line by line as the English. The page is picked by `?lang=`, else by the browser. What iOS itself shows (permission questions, the shortcut):
   `ios/*/<lang>.lproj`; Android's list of languages: `res/xml/languages.xml`. The card: `docs/app-store/card-languages.md`.

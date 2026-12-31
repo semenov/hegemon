@@ -103,8 +103,7 @@ import java.io.IOException
     }
     if (choosing) Panel({ choosing = false }) { leave ->
         Text(tr("Language", "Язык"), Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
-        // The system's own is there as "System"; picked in the settings of Android, any other is shown too.
-        for (c in listOf(null, Tongue.English, Tongue.Russian, Language.choice).distinct()) Choice(if (c == Language.choice) Glyph.Check else Glyph.Circle, name(c), if (c == Language.choice) Theme.accent else Theme.text, asSystem.takeIf { c == null }) { leave { Language.pick(context, c) } }
+        for (c in listOf(null) + Tongue.ready) Choice(if (c == Language.choice) Glyph.Check else Glyph.Circle, name(c), if (c == Language.choice) Theme.accent else Theme.text, asSystem.takeIf { c == null }) { leave { Language.pick(context, c) } }
     }
 }
 
