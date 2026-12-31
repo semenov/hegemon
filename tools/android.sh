@@ -41,7 +41,8 @@ emulator() { # an API level
   local image=google_apis
   [[ $1 = 36 ]] && image=google_apis_ps16k
   image="system-images;android-$1;$image;arm64-v8a"
-  [ -d $ANDROID_HOME/${image//;//} ] || { echo "Android $1 isn't here: \$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager '$image'" >&2; return 1; }
+  # vendor.img is the last to be unpacked: sdkmanager once stopped before it and called it a success
+  [ -f $ANDROID_HOME/${image//;//}/vendor.img ] || { echo "Android $1 isn't here, or not whole: \$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager '$image'" >&2; return 1; }
   mkdir -p $ANDROID_AVD_HOME && touch $ours/$serial
   # Those of copies that are gone
   local old; for old in $ANDROID_AVD_HOME/hegemon-*.ini(N); do

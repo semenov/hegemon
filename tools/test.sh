@@ -6,6 +6,7 @@ if [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; 
   exec hegemon heavy --memory 3G --disk 2G -- "${0:A}" "$@"
 fi
 cd "${0:A:h}/../backend" || exit 1
+../tools/words.py || exit 1 # the words of the iPhone's app and of Android's, a second
 out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-parts.XXXXXX") || exit 1
 bad=1
 pids=()

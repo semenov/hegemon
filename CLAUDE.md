@@ -63,7 +63,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server; the words the app uses and the ones it no longer does (HQ is "General chat" there, the manager the "Project chat").
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
-- `docs/android.md`: the app for Android, not begun: why Kotlin and Compose, the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
+- `docs/android.md`: the app for Android, begun (`android/`: an empty app in our look): how to build and check it (`tools/android.sh`), what there is, why Kotlin and Compose, the least version, what the probes showed (encryption, a growing answer, the speech model), cases a fresh iPhone hides, Google's notifications, building and the slowed emulator, giving it to friends under Google's rules of 2027, the steps, what the user has to do. The probe: `tools/android-probe`.
 - `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
 - `docs/history.md`: the rename from Tower.
 - `docs/architecture.html`: slides for the user, in Russian: how it all works from above (what lies where, how chats and tasks are tied, the markup, the paths of a message and of a task). Told from the code of Dec 29; when one of those changes, so does its slide. One file with nothing from outside, the fonts at its end hold only the letters it uses. After a change: `uv run --with playwright python tools/check-slides.py docs/architecture.html <folder>`: what's cut off or overlaps in six sizes, and screenshots to look at.
@@ -71,6 +71,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 A few that are easy to break without knowing:
 
 - Every text the user sees is in two languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's (`docs/language.md`).
+- A text in Swift that Android has too is changed in both: `tools/words.py` says where they differ (`tools/test.sh` runs it).
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
 - Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
@@ -153,6 +154,7 @@ pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto bui
 # (that pkill -f also kills background jobs of the same shell command, their command line has the
 # path in it: install on the phone in a separate command)
 cd backend && ../tools/go.sh build -o hegemon . && ../tools/go.sh vet ./...   # then `make install` from the root for the real one
+tools/android.sh test && tools/android.sh run   # the app for Android, on this copy's own emulator (docs/android.md, What there is); `stop` when done
 cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai
 ```
 

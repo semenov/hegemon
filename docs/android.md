@@ -3,7 +3,7 @@
 The user, Dec 31: "I think we do have to make a version for Android now. We need to look at what we lack and prepare everything for it, so that it isn't a crutch, and then begin with the version for Android.
 Maybe some cases will come up there that I don't understand now, because I sit on a relatively fresh iPhone."
 
-Nothing of the app is written yet. This file says what was decided, what was tried, and the steps, each to be a task. Three kinds of statements are kept apart: **Tried**: by the probe (`tools/android-probe`), on emulators.
+Step 1, the ground, is there (hgm-y4v6ee, Dec 31): `android/`, below in "What there is". This file says what was decided, what was tried, and the steps, each to be a task. Three kinds of statements are kept apart: **Tried**: by the probe (`tools/android-probe`), on emulators.
 **Read**: in a source of Dec 2026, linked. **Assumed**: neither. No real Android phone was at hand.
 
 ## In short
@@ -14,6 +14,28 @@ Nothing of the app is written yet. This file says what was decided, what was tri
 - Dictation in the first version is on the computer (`hgm-xdr5m9`); on the phone itself later, on those that manage it. The model does run on Android.
 - Friends get a file (APK) from our own server at first. **From 2027 Google wants to know who made any app, also one installed from a file**: a free account covers 50 devices.
 - What can't be cured by us: phones with no Google services get no notifications, and some makers' power savers hold them back.
+
+## What there is
+
+An empty app in our look: the first page's words of the iPhone's and the choice of language, nothing to press but that.
+
+```sh
+tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
+tools/android.sh run             # builds, starts this copy's emulator (Android 16), installs, opens; `run 29`: on Android 10
+tools/android.sh shot x.png      # a picture of its screen; `adb ...` and `gradle ...` go through the script too
+tools/android.sh stop            # when done; `build release`: the small, fast build
+```
+
+- **Only through `tools/android.sh`**: it sets Java, the SDK and Gradle's cache (`~/Library/Caches/hegemon-gradle`, 1 GB, one for all the copies, not `~/.gradle`), and waits for room by itself, so no `hegemon heavy` around it.
+- **The emulator** is this copy's own: `hegemon-<copy>-<29|36>` in `~/.hegemon/android/avd` (not `~/.android/avd`, where other projects' are), port 5600 + 2 × copy, 2 GB inside, no window, one at a time: asked for the other version, it stops the first.
+  It goes by itself after five minutes in which nobody called the script for it, so call `emulator` or `run` anew before each piece of work; the installed app stays. Those of copies that are gone are deleted.
+- **The code**: `android/app/src/main/kotlin`, one package `ai.semenov.hegemon` without folders for it, `model/` and `views/` as in `ios/`. A text's look only by `ui(size)` and `code(size)`, colors by `Theme`, as in `Theme.swift`; a color changed there is changed here too.
+  Every screen stands in `Look { }`, which gives Material's own parts (sheets, menus) our colors.
+- **Words**: `tr`, `trc`, `many`, `ServerText` as in Swift (`docs/language.md`). `tools/words.py -v` also lists what only Android says and warns if the iPhone has the same Russian under another English: take the iPhone's.
+- **Shared files** (the fonts, `backend/russian.json`) are copied by the build, task `Shared` in `app/build.gradle.kts`; a font is `R.font.exo2_semibold`.
+- **The icon** is `tools/Icon.swift` drawn anew as layers (`res/drawable/icon_*.xml`), with one in a single color for Android's themed icons.
+- **Signed with the Mac's debug key** (`~/.android/debug.keystore`) until step 9: an app installed so has to be removed once before ours with the real key.
+- **Left to later steps**: the backup rules for keys (`dataExtractionRules`, step 2; `allowBackup` is off already); the choice of language goes from the first page into the settings (step 5); a job for GitHub's check (step 9).
 
 ## Which technology
 
@@ -152,11 +174,11 @@ On the phone itself, later. What the probe says, for a step that hears 640 ms, o
 ## Building and checking
 
 **On this Mac already** (`~/Library/Android/sdk`, 17 GB, another project uses it too: add to it, change and remove nothing): platforms 36, 37.0, 37.2; build tools 36; NDK 29; emulator 37.3.10; images of Android 8.0 without Google, 12 and 16 with it. JDK 21 and Gradle 9 from Homebrew. Another project's emulator is `allo31`: not ours.
-**Missing**: an image of Android 10, the least we take (`sdkmanager "system-images;android-29;google_apis;arm64-v8a"`, 3 to 4 GB of disk); `adb` and `emulator` in PATH, and `JAVA_HOME`: `tools/android.sh` sets them (step 1). Android Studio isn't needed.
+The image of Android 10, the least we take, was added on Dec 31 by hand: `sdkmanager` (a new program under the old name) stopped in the middle of unpacking and called it a success. `adb`, `emulator` and Java aren't in PATH: `tools/android.sh`. Android Studio isn't needed.
 
-- **Build**: `hegemon heavy --memory 3G -- ./gradlew :app:assembleRelease`. The probe: 44 s, of its own cache 1 GB of disk. Gradle's cache in the project's own folder, not `~/.gradle`; its daemon off, or it keeps 1.5 GB after each build.
-- **An emulator** by `hegemon make`, without a window, one for each copy, as `tools/sim.sh` does it. Memory it really took on this Mac: Android 8 with 2 GB inside, **3.4 GB**; Android 16 with 4 GB inside, **7.7 GB**. So 2 GB inside by default, `--memory 4G`; 16 with 4 only for the model. One at a time: this Mac was short of memory all through the probe, and a build waited up to 20 minutes.
-- **A weak phone**: `taskpolicy -b -p <pid of qemu-system-aarch64>` puts the emulator onto the Mac's slow cores: 6 to 10 times slower in the probe's encryption, more when the Mac is busy. It shows what freezes, times out or comes in the wrong order. **Frames can't be judged there**: the probe ran without a window with the picture drawn by the processor too (`-gpu swiftshader_indirect`), some 3 frames a second. `-gpu host` wasn't tried.
+- **Build**: `tools/android.sh build`. Gradle's daemon is off, or it keeps 1.5 GB after each build.
+- **An emulator**: `tools/android.sh emulator`. Memory it really took on this Mac: Android 8 with 2 GB inside, **3.4 GB**; Android 16 with 4 GB inside, **7.7 GB**. So 2 GB inside by default (Android 16 with our app then took 3.3 GB); 16 with 4 only for the model. One at a time: this Mac was short of memory all through the probe, and a build waited up to 20 minutes.
+- **A weak phone**: `taskpolicy -b -p <pid of qemu-system-aarch64>` puts the emulator onto the Mac's slow cores: 6 to 10 times slower in the probe's encryption, more when the Mac is busy. It shows what freezes, times out or comes in the wrong order. **Frames can't be judged there**: the probe ran without a window with the picture drawn by the processor too (`-gpu swiftshader_indirect`), some 3 frames a second. The script takes `-gpu host`, which works; frames weren't measured with it.
   For those count the main thread's work, as the probe does, and the real phone. Limits on the processor inside the emulator aren't possible (its kernel lacks them). Little memory: `-memory 1536`.
 - **Tests**: plain ones on the JVM, in seconds, for the protocol (the vectors and recorded messages of `hgm-3z9ay6`), Markdown, the lists' changes; Compose's own UI tests on the emulator against a scratch server with the `stage-*.py`, as in `docs/testing.md`. GitHub: a build and the plain tests only.
 - **Baseline profile**: the code's hot paths compiled ahead, [about 30% faster from the first start](https://developer.android.com/topic/performance/baselineprofiles/overview). With an APK that isn't from Play it may take effect only after a night: another reason for Play later.
