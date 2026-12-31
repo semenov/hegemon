@@ -23,7 +23,7 @@
     c3: { project: "recipes", items: [] },
   }
   // Two files, sealed beforehand as the computer seals them, and pictures drawn here
-  const files = {
+  const papers = {
     "quiet-hours.md": { key: "OZPYSos8A/xSIDTt/W4HrGN/jvIfomnBrGVOrlvi9Xk=", size: 225, sealed: "6m8nJ1B/6KS00Fccm2sDbxMtz/GL5ES3Mh2NlsYHfJznp39Gvjh/U17YIn9Cprv5IXCcnDcoIVkRnvHL496c8G0qy+qZnUMMRCWTcbKjIGa+uwJC5uY93os4JbRS6OHLAKWTgJA7Kk4wkziVj32hgRT/KX0lc41SEIxrJPea9k7Xtk6GCZhYv7bdqR2W5txkA3UprGR8aQst2fis8DDtNdk76eflSOdgrwSnQFqQ9WJIdB9kgDxnJs8z0Wwfi4evqjH63qfkjBYJdxVuS5/+1DB+8PzLsyJmGt/RKfwgGfns7rG+bHnkLGWPgnETODx5Hh3Nir5Ti4LQTuj9Ew==" },
     "march.pdf": { key: "jwhkWzofBDMMsTOvmWrGym4QepV6PlsOh+4OeNWopLw=", size: 644, sealed: "b/E/UkDDJezzNw/yK0pFJG12TcWbgejsKSIXxNUQUhFjSPumBGbA+1qtcchIQ1EoiDsEkSxIKs6dqju865Jn36AoRdciKDKV3p8qKG+l2X1jFq8ojUnUx2Wh66CQPFg+S2zpzqUaPjsrAx9IbKh6wInsbf/qIH1ckltx6XQ9hDphgvL5lxr42Afm+2/Vf50H0ry8J7G2ZtwKrmmOs7zv8WDPT11UyNcW/5+7w4KNcU/pEUg5o00a9cgp9fpbanQSCCNYbZU0LZ6+RxFxYMy01ho56W6E8BuOc82EvevjTdy8YCFkuarK3r/21TUEcHJ0Nn2r9KA2YB6l+BrLPRigmjVlWolhoUIgZMfEwpCkoREo+WwU6dpQez/xGUEM1qqBJPHWlcN7U5z/qpmQIpp8wq4uIEgTJP3113KFa1nx720zT4kG5mXFwL7Dq/W1wVF+eAR3ahJUW9jwitdkZpqY/izWQY+254ONxMNKW3aAoNowxO0lzfCihTcVffoIh4lDtp7oFN8CdttzgNOvYjBZTt/9sIpKalvGrrtId9zl70ydTbyjEN2vZqKRneiVcYEUcBEAzbCCotTYHP9KSdJBi6J9GIs7De6yZTJWVxNRh2wwlEvFtE8nhBN5uyAh/p7Fjf6BQBKYlBkdGGWrCnCQOD1UIrEddGFxK+GHnPCv3SuMcrOgcZpgBO08VPABmqNGI18PqV2e1tdoVQuPFBQbBgAl4UvXDCs+wv4VVW3Q3qWgTDw0SUclmmeNr19yrRhhhpQCg92dafHsKVfOJp0sOHAzuBO1rcn2CvpxVJytUcn1cy3K7y8Tg0Nzv7EDZlWdbAQtUroqj6azI5IwX1WYt9ReamCbfp3jqjw3gG994U5VZBc6KC5fS06gxeRgbkza" },
   }
@@ -36,7 +36,7 @@
     const id = /\/v1\/blobs\/(.+)$/.exec(String(url))?.[1]
     if (!id) return real(url, o)
     if (o.method === "PUT") blobs[id] = true
-    return new Response(files[id] && !o.method ? Uint8Array.from(atob(files[id].sealed), c => c.charCodeAt(0)) : null)
+    return new Response(papers[id] && !o.method ? Uint8Array.from(atob(papers[id].sealed), c => c.charCodeAt(0)) : null)
   }
   let rev = 1, seq = 1, n = 0
   const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: c.model?.startsWith("cx:") ? "codex" : "claude", model: c.model ?? "opus", effort: c.effort ?? "", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
@@ -126,7 +126,7 @@
       if (what === "image") { const p = sent[asked.get("item")]?.[asked.get("n")]; if (p) return ok({ data: p.data, media_type: p.media_type }) }
       if (what === "picture" || /^\/api\/tasks\/[^/]+\/picture/.test(m.path)) return ok({ data: chart, media_type: "image/svg+xml" })
       if (what === "file" || /^\/api\/tasks\/[^/]+\/file/.test(m.path)) {
-        const name = src.split("/").at(-1), f = files[name]
+        const name = src.split("/").at(-1), f = papers[name]
         return f ? ok({ url: `${location.origin}/v1/blobs/${name}`, key: f.key, token: "t", del_token: "d", name, size: f.size }) : this.say({ id: m.id, status: 404, body: { error: "no such file" } })
       }
       if (what === "earlier") return ok({ items: [], earlier: 0 })

@@ -11,6 +11,7 @@ Lunokod is under the Apache License 2.0 (`LICENSE`). What's listed here belongs 
 | Both fonts, only the characters needed | inside `docs/architecture.html` | SIL Open Font License 1.1 |
 | The standard review policy of OpenAI Codex, © OpenAI, unchanged | `backend/codex_policy.md` | Apache 2.0, named in `NOTICE` |
 | React, React DOM, Scheduler, © Meta Platforms, Inc. and affiliates | built into `backend/web/app.js` | MIT, `backend/web/licenses.txt` |
+| noble-ciphers, © Paul Miller, © Thomas Pornin | built into `backend/web/app.js` | MIT, `backend/web/licenses.txt` |
 | Feather, © Cole Bemis, and Lucide, © Lucide Icons and Contributors: some icons are drawn after theirs | `web/src/views/icons.tsx`, `android/shared/kotlin/views/Icons.kt` | MIT and ISC, `web/public/licenses.txt` |
 | Gradle Wrapper, © the Gradle authors | `android/gradlew`, `android/gradle/wrapper` | Apache 2.0 |
 | ONNX Runtime's license and notices, for the library in the Android app | `android/app/src/main/assets/licenses/onnxruntime.txt` | the text itself |
