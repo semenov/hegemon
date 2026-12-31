@@ -18,6 +18,8 @@ final class AppStore {
     var topics: [ChatSummary]?
     /// How many old ones only a search finds.
     var olderTopics = 0
+    /// What goes by the clock, in all the projects (Schedules.swift).
+    var schedules: [Schedule] = []
     /// Found by a search and maybe not in `topics`.
     @ObservationIgnored var foundTopics: [String: ChatSummary] = [:]
     /// The main screen shows the topics, not the projects: so until the app is closed, it opens on the projects.
@@ -776,6 +778,7 @@ final class AppStore {
         latest = nil
         (inbox, closedHere) = (nil, [])
         foundTasks = []
+        schedules = []
         settings = nil
         switched = Switched()
         forgetLimits()
@@ -842,6 +845,7 @@ final class AppStore {
             if let s = l.switched, s != switched { switched = s }
             learn(dictation: l.dictation ?? true)
             if l.feed != latest { latest = l.feed }
+            if (l.schedules ?? []) != schedules { schedules = l.schedules ?? [] }
             show(inbox: l.inbox)
             show(folders: l.projects)
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
@@ -881,6 +885,7 @@ final class AppStore {
             if let s = r.switched, s != switched { switched = s }
             if let d = r.dictation { learn(dictation: d) }
             if let f = r.feed { withAnimation(.snappy) { latest = f } }
+            if let s = r.schedules, s != schedules { withAnimation(.snappy) { schedules = s } }
             show(inbox: r.inbox)
             show(folders: r.projects)
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }

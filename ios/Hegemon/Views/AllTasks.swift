@@ -62,7 +62,7 @@ struct AllTasksView: View {
         .taskOver($over)
         .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList).pushed(aside) }
         .overlay {
-            if store.allTasks.isEmpty {
+            if store.allTasks.isEmpty, store.schedules.isEmpty {
                 VStack(spacing: 10) {
                     Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
                     Text(tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
@@ -93,6 +93,7 @@ struct AllTasksView: View {
         return ScrollViewReader { scroll in
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
+                SchedulesRow(store: store).padding(.horizontal, 4)
                 section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
                 let works = Todo.works(of(.running), \.todo)
                 if !works.isEmpty {

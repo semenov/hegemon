@@ -89,7 +89,7 @@ func (c *Chat) placePrompt() string {
 		return c.topicRules()
 	}
 	if c.isPlanning() {
-		return planningPrompt
+		return planningPrompt + "\n\n" + c.scheduleWords()
 	}
 	if !c.hasNow().Others {
 		return focusAlone

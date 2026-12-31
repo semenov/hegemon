@@ -97,6 +97,9 @@ func (c *Chat) tell(what string, t Todo, text string) {
 	if !c.ofProject() || c.isPlanning() || c.deleted {
 		return
 	}
+	if t.By == bySchedule && (what == newsStarted || what == newsGoesOn || what == newsJoined) { // it was set to: only what came of it is news
+		return
+	}
 	n := TaskNews{At: time.Now().UnixMilli(), What: what, ID: t.ID, Key: t.Key, Text: clipReport(strings.TrimSpace(text), newsReport)}
 	if t.ID != "" {
 		n.Title, n.By = t.name(), c.doerName(t)

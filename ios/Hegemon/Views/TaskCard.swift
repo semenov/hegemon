@@ -261,6 +261,8 @@ struct TaskMeta: View {
             parts.append(tr("by \(who)", "от \(who)"))
         } else if task.status == .new, task.by == "script" {
             parts.append(tr("script", "скрипт"))
+        } else if task.status == .new, task.by == "schedule" {
+            parts.append(tr("on schedule", "по расписанию"))
         }
         return parts.joined(separator: " · ")
     }
@@ -647,7 +649,7 @@ extension Todo {
             case "failed": ("failed", .app)
             case "step": ("step", doer)
             case "edited": ("edit", Author(kind: "unknown"))
-            case "added": ("event", e.text == "chat" ? Author(kind: "chat") : e.text == "hq" ? Author(kind: "hq") : e.text == "script" ? Author(kind: "program", name: e.who) : e.text?.isEmpty == false ? doer : .user)
+            case "added": ("event", e.text == "chat" ? Author(kind: "chat") : e.text == "hq" ? Author(kind: "hq") : e.text == "script" ? Author(kind: "program", name: e.who) : e.text == "schedule" ? .app : e.text?.isEmpty == false ? doer : .user)
             case "moved", "line", "freed", "stopped", "cancelled", "restored": ("event", e.who == nil ? .user : manager)
             case "undone", "returned": ("event", e.who == nil ? .user : doer)
             case "started", "needs", "inquired", "waits", "runs": ("event", doer)

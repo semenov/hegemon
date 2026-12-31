@@ -44,7 +44,7 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded     = "added"     // by the user; Text "chat" when asked for there, "hq" in the chat over all projects (byPlanning), "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
+	evAdded     = "added"     // by the user; Text "chat" when asked for there, "hq" in the chat over all projects (byPlanning), "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go), "schedule" by the clock (schedules.go)
 	evEdited    = "edited"    // the text changed
 	evStarted   = "started"   // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
 	evStep      = "step"      // Claude's
@@ -333,6 +333,7 @@ func moveTasks(from, to string) {
 	if to == "" {
 		to = "trash/" + from + "@" + time.Now().Format("20060102-150405")
 	}
+	moveSchedules(from, to)
 	now := time.Now().UnixMilli()
 	taskStore.usual = nil
 	for _, t := range taskStore.byID {
@@ -555,7 +556,7 @@ func (c *Chat) tasksPart() string {
 		return ""
 	}
 	h := c.hasNow()
-	rest := "\n\n" + parallelPrompt + "\n\n" + aroundPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt)
+	rest := "\n\n" + parallelPrompt + "\n\n" + aroundPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt+"\n\n"+c.scheduleWords())
 	return "\n\n" + strings.Replace(workPrompt, "{agreed}", agreedWords(h), 1) + rest
 }
 

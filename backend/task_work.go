@@ -134,6 +134,9 @@ func (c *Chat) forgetDone(i int) {
 // project's chat about any of them (chatCommand).
 func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	how := req.To
+	if how == "schedule" {
+		return c.scheduleCommand(req, true)
+	}
 	if how == "made" || how == "keep" || how == "gone" {
 		return c.madeCommand(r, req)
 	}
@@ -454,6 +457,9 @@ func clipReport(s string, n int) string {
 func (c *Chat) chatCommand(req localRequest) (string, error) {
 	if answer, err, ours := c.questionCommand(req); ours {
 		return answer, err
+	}
+	if req.To == "schedule" {
+		return c.scheduleCommand(req, false)
 	}
 	c.mu.Lock()
 	if c.isPlanning() {
@@ -852,6 +858,7 @@ const taskUsage = `usage, the text on standard input:
     hegemon task cancel <task>, why on standard input; hegemon task restore <task>;
     hegemon task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
     hegemon task context [<q3>]: what the user has to know to answer it, in the parts it names; hegemon task go [<q3>]: their words have decided it;
+    hegemon task schedule add, list, show, edit, pause, resume, run, remove: tasks at a set time, once or again and again (alone it says how);
     hegemon task notify: something important that they have to know and needn't answer
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
@@ -930,6 +937,9 @@ func cmdTask(args []string) error {
 	args = args[1:]
 	if r.To == "run" {
 		return cmdTaskRun(args)
+	}
+	if r.To == "schedule" {
+		return cmdTaskSchedule(args)
 	}
 	stdin := true
 	switch {

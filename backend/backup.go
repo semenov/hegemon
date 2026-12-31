@@ -38,7 +38,7 @@ const (
 )
 
 // backedUp is what goes in, of the state folder.
-var backedUp = []string{"usage/*.json", "identity.json", "devices.json", "account.json", "settings.json", "folders.json", "places.json", "tasks/*.json", "links/*.json", "todos/*.json",
+var backedUp = []string{"usage/*.json", "identity.json", "devices.json", "account.json", "settings.json", "folders.json", "places.json", "schedules.json", "tasks/*.json", "links/*.json", "todos/*.json",
 	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail", "topics/*.json", "topics/*.tail",
 	"chats/*/*.page", "chats/deleted/*/*.page", "rooms/*/*.page", "topics/*/*.page"} // last: what leaves a .json meanwhile is in one of these
 
@@ -460,7 +460,7 @@ func (b backup) pick(what string) ([]string, error) {
 	case "devices":
 		want = []string{"devices.json", "account.json"}
 	case "tasks": // with their conversations
-		want = []string{"tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail", "rooms/*/*.page"}
+		want = []string{"schedules.json", "tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail", "rooms/*/*.page"}
 	case "chats":
 		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "topics/*.json", "topics/*.tail", "topics/*/*.page", "folders.json", "places.json"}
 	default:

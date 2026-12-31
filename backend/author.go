@@ -144,6 +144,8 @@ func (e TaskEvent) author(t *Todo, engine string) Author {
 			return Author{Kind: auHQ}
 		case "script":
 			return Author{Kind: auProgram, Name: e.Who}
+		case bySchedule:
+			return Author{Kind: auApp}
 		}
 		if e.Who != "" {
 			return Author{Kind: auProject, Name: e.Who}

@@ -1267,6 +1267,7 @@ func autoLoop() {
 			c.recheck()
 		}
 		go stepLinks()
+		go stepSchedules(time.Now())
 		inboxNow() // what has ended is noted also with no app there
 		keepAwake()
 	}

@@ -229,6 +229,7 @@ struct TaskList: View {
             .plainRow()
             autoSwitch.plainRow()
             if auto?.atOnce != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
+            if let store = chat.store, store.schedules.contains(where: { $0.chat == chat.id }) { SchedulesRow(store: store, chat: chat.id).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
             if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.spare == nil && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {

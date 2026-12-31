@@ -477,5 +477,14 @@
  "It didn't start: *": "Не запустилось: *",
  "This page isn't in the project's folder": "Эта страница лежит не в папке проекта",
  "The general chat has no sites of its own: open it from its project": "У общего чата своих сайтов нет: откройте сайт из чата его проекта",
- "The log can't be read": "Журнал не читается"
+ "The log can't be read": "Журнал не читается",
+ "On schedule": "По расписанию",
+ "No such schedule": "Такого расписания нет",
+ "Its last run isn't over yet": "Прошлый запуск ещё не закончен",
+ "The chat's agent is busy or can't work now": "Агент чата занят или сейчас не может работать",
+ "that time has passed already: set a later one": "это время уже прошло: выберите более позднее",
+ "a time is written like 09:00": "время пишется так: 09:00",
+ "days of the week or of the month, not both": "либо дни недели, либо числа месяца",
+ "no such day": "такого дня нет",
+ "it takes from one to * times of the day": "можно от одного до * раз в день"
 }

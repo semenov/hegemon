@@ -269,6 +269,12 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return taskChanges(id, u.Query().Get("todo"))
 	case "GET chats :id taskfile":
 		return taskFileChange(id, u.Query())
+	case "PATCH schedules :id":
+		return patchSchedule(id, req.Body)
+	case "DELETE schedules :id":
+		return deleteSchedule(id)
+	case "POST schedules :id run":
+		return startSchedule(id)
 	case "GET site":
 		q := u.Query()
 		return siteNow(q.Get("chat"), q.Get("project"), q.Get("port"), q.Get("src"), q.Get("task"))

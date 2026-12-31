@@ -276,6 +276,19 @@ Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at
 
 **A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `answer`, `question`, `reset`, `folder`, `goon`, PATCH and DELETE.
 
+## Schedules
+
+Tasks by the clock (`backend/schedules.go`). All come with the list, whole, under `schedules`; made only by words in a chat.
+
+| Request | Body → answer |
+|---|---|
+| `PATCH /api/schedules/:id` | any of `title`, `text`, `paused`; the time as a whole: `at` with `days` or `dates`, or `once`. 409 with why: `once` is past, no such day |
+| `DELETE /api/schedules/:id` | its tasks stay |
+| `POST /api/schedules/:id/run` | now, out of turn → `{ok, task?}`; 409 while its last run isn't over |
+
+A schedule: `{id, chat, project, title, text, at?, days?, dates?, once?, next?, paused?, readonly?, runs}`. `at`: `["09:00"]`, by the computer's clock; `days`: 1 is Monday, 7 Sunday; `dates`: of the month, 31 is the last day of a shorter one; neither: every day. `once` (unix ms) instead of these three: it's gone after its time. `next`: unix ms, none while `paused`.
+`runs`, the latest first: `{due, at, task?, key?, stage?, over?}`: when it was to be and when it was (later, if the computer slept), its task and how that stands now; `over`: passed over, since the task with this key wasn't finished. In the chat over all projects a run is a message `from` "On schedule" and has no `task`.
+
 ## Sites
 
 API 15. What a project shows in a browser: a server on the computer's localhost, or a page that lies in its folder (`docs/site.md`).
@@ -359,6 +372,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
 | `forecast` | the same windows of all subscriptions in one shape, with what will come of them (Limits); absent before Dec 31 |
 | `older_topics` | how many topics only a search finds |
+| `schedules` | what goes by the clock, in all projects (Schedules); absent before Dec 31 |
 | `system` | "mac" or "linux" |
 | `dictation` | whether the computer can recognize speech: only for the old dictation |
 

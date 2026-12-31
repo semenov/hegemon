@@ -112,6 +112,8 @@ type localRequest struct {
 	Made *madeAsk `json:"made,omitempty"` // task made (made.go)
 	Site *siteAsk `json:"site,omitempty"` // site (site.go)
 
+	Schedule *scheduleAsk `json:"schedule,omitempty"` // task schedule (schedules_say.go)
+
 	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
 	sender       string        // task add by a program (send.go)
 	need, needBy string        // task add for another project's task: the link, and that project's name (links_say.go)
@@ -279,7 +281,7 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "permit" {
 		return c.permitHook(r)
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask", "made", "gone"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask", "made", "gone", "schedule"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

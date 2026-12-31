@@ -423,7 +423,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude", "codex", "opencode" or "antigravity": it found this on the way; "chat": the user asked for it there; "script": a program sent it.
+    /// "claude", "codex", "opencode" or "antigravity": it found this on the way; "chat": the user asked for it there; "script": a program sent it; "schedule": it came by the clock.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?
@@ -781,11 +781,13 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
     /// The topics (Topics.swift), the latest first, and how many older ones only a search finds; nil from a server before Dec 26.
     let topics: SentRows<ChatSummary>?
     let olderTopics: Int?
+    /// What goes by the clock (Schedules.swift); nil from a server before Dec 31.
+    let schedules: [Schedule]?
     /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, rev
+        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, schedules, rev
         case olderTopics = "older_topics"
     }
 
@@ -798,7 +800,7 @@ struct ListPush: Decodable { let chats: SentRows<ChatSummary>; let limits: Limit
         codex = c.ifReadable(.codex); go = c.ifReadable(.go); antigravity = c.ifReadable(.antigravity)
         agents = c.rows(.agents); system = c.ifReadable(.system); models = c.ifReadable(.models); settings = c.ifReadable(.settings)
         start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched); dictation = c.ifReadable(.dictation)
-        feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects)
+        feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); schedules = c.rows(.schedules)
     }
 }
 
@@ -836,15 +838,15 @@ struct ListChange: Decodable {
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?; let schedules: [Schedule]?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, switched, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, switched, dictation, feed, inbox, projects, schedules, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             limits = c.ifReadable(.limits); forecast = c.rows(.forecast); balance = c.ifReadable(.balance); codex = c.ifReadable(.codex); antigravity = c.ifReadable(.antigravity)
             agents = c.rows(.agents); models = c.ifReadable(.models); settings = c.ifReadable(.settings); start = c.ifReadable(.start); moves = c.rows(.moves); switched = c.ifReadable(.switched)
-            dictation = c.ifReadable(.dictation); feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); olderTopics = c.ifReadable(.olderTopics)
+            dictation = c.ifReadable(.dictation); feed = c.ifReadable(.feed); inbox = c.ifReadable(.inbox); projects = c.ifReadable(.projects); olderTopics = c.ifReadable(.olderTopics); schedules = c.rows(.schedules)
             go = (try? c.decodeNil(forKey: .go)) == true ? .some(nil) : (c.ifReadable(.go) as CodexLimits?).map { .some($0) } ?? .none
         }
     }

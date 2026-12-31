@@ -216,6 +216,10 @@ func emptyState(t *testing.T) {
 	sent.path = ""
 	sent.Unlock()
 	os.Remove(filepath.Join(stateDir, "sent.json"))
+	os.Remove(schedulesPath())
+	scheduleStore.Lock()
+	scheduleStore.dir = ""
+	scheduleStore.Unlock()
 	if realStateDir == "" {
 		t.Skip("empties the state folder: run it without TOWER_STATE")
 	}
