@@ -237,7 +237,7 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac, in a copy of the app: `-demoTalk YES` opens the card. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).
 
-`Inbox` (questions of all projects, their pages with comments, cards in the feed, a task's page) wants `python3 tools/stage-inbox.py $S [ru]` before each run, the server started with `$S/bin` first in PATH; `TOWER_SHOTS`. atlas: a chat's question; garden: a chat's and a task's; steno: a request that holds; mimic: an important notice.
+`Inbox` (questions of all projects, their pages with comments, cards in the feed, a task's page) wants `python3 tools/stage-inbox.py $S [ru]` before each run, the server started with `$S/bin` first in PATH; `TOWER_SHOTS`. atlas: a chat's question; garden: a chat's and a task's; steno: a request that holds; mimic: an important notice. `testSignIn` wants more, as is written over it.
 Its texts are checked in Russian only. The app has to be uninstalled before it's tied to a newly staged server: put over the old one, it goes on looking for the server of before. Live: `TOWER_PARITY_ONLY=inbox,inbox-task,inbox-permit,lists` (`docs/parity.md`).
 
 `WideChat/testTurns` (an iPad with iOS 26: a scrolled chat stays over the field when the screen is turned and the window made narrower) uses booster of the same stage: `TOWER_TURNS=1`, `TOWER_CHAT=ffffffff-4444-4222-8333-444444444444`, `TOWER_SHOTS`.

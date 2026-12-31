@@ -99,7 +99,7 @@ func loginGone(id string, tasks int) titled {
 }
 
 func ruComputer() string {
-	if computer == "Mac" {
+	if computerKind == "mac" {
 		return "Маке"
 	}
 	return "компьютере"

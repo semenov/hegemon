@@ -24,6 +24,8 @@ account: the devices' list: %v
 agents: %s: %s
 agents: %s: %s %s %s
 agents: %s: %s called off
+agents: %s: signed out, its tasks wait
+agents: %s: the sign-in ends by %s: told
 antigravity: %s panicked: %v
 antigravity: %v
 antigravity: exited (%v): %s
@@ -345,3 +347,4 @@ update: version %s doesn't stay up; the old one is back
 update: version %s is downloaded
 update: waiting for %s (%d at work)
 what a Claude that died left running can't be seen: %v
+what was told of the sign-ins isn't saved: %v

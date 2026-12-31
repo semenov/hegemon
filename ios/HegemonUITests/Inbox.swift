@@ -49,6 +49,22 @@ final class Inbox: XCTestCase {
         XCTAssertTrue(app.buttons["questions.open"].waitForExistence(timeout: 5))
     }
 
+    /// A sign-in that ends soon: `$S/state/agents.json` with claude's `signin_ends` in five days, the server with TOWER_AGENTS=staged. From a phone it's the command.
+    func testSignIn() throws {
+        try open()
+        XCTAssertTrue(app.buttons["list.inbox"].waitForExistence(timeout: 20))
+        app.buttons["list.inbox"].tap()
+        let row = app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS 'Вход в Claude'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.buttons["entry.signin"].waitForExistence(timeout: 10))
+        sleep(1); shot("signin-1")
+        app.buttons["entry.signin"].tap()
+        XCTAssertTrue(said("claude auth login").waitForExistence(timeout: 10))
+        sleep(4); shot("signin-2")
+        XCTAssertFalse(app.buttons["connect.done"].exists, "it takes the old sign-in for the new one")
+    }
+
     /// Asked under a question, the agent answers, and the question stays; words that decide close it.
     func testComment() throws {
         try open()
