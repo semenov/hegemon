@@ -430,6 +430,7 @@
 "The command was cut off": "명령이 중단됨",
 "The command was stopped": "명령이 중지됨",
 "The computer has too little free memory to recognize speech now: * MB, it takes *": "지금 컴퓨터에 음성 인식을 할 여유 메모리가 부족해요. 현재 {1}MB, 필요 {2}MB",
+"The computer takes a dictation of an hour at most. Stop, and begin another one": "컴퓨터는 최대 한 시간까지의 받아쓰기만 받아요. 멈추고 새로 시작하세요",
 "The daily copy of the chats on this computer hasn't worked for days: *": "이 컴퓨터의 일일 채팅 백업이 며칠째 되지 않고 있어요: {1}",
 "The download broke off. What's here already stays": "다운로드가 끊겼어요. 이미 받은 부분은 그대로 남아요",
 "The file with this computer's keys was damaged. It's back from the copy of *": "이 컴퓨터의 키 파일이 손상되어 {1} 사본에서 복구했어요",

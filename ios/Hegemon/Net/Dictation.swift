@@ -53,6 +53,7 @@ final class Dictation {
     @ObservationIgnored private var broken: String?     // why the microphone is gone, until the text is there
     @ObservationIgnored private var all = Data()        // everything said, until the final text: the model may have to hear it again
     @ObservationIgnored private var handed = 0          // of it, to the model
+    @ObservationIgnored private var parts = DictationParts() // of a long one, at the computer; `all` and `handed` are of the part now going
     @ObservationIgnored private var hearing = false     // the model has a piece now
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var run = 0             // which dictation it is, for answers that come after its end
@@ -209,6 +210,10 @@ final class Dictation {
     private func beginOnDevice() {
         all = Data(); handed = 0; hearing = false; failures = 0; stuck = false; stuckWhy = nil; waiting = false; lostAt = nil
         session = UUID().uuidString
+        parts = DictationParts()
+        #if DEBUG
+        if case let s = UserDefaults.standard.integer(forKey: "demoPart"), s > 0 { (parts.most, parts.slack) = (s * DictationParts.second, 5 * DictationParts.second) }
+        #endif
         run += 1
         #if DEBUG
         frames.begin()
@@ -290,14 +295,15 @@ final class Dictation {
             }
             handed = to
             preparing = false
+            let said = parts.with(text) // begun at the computer, it may have parts there
             if last {
                 if let ms = await Recognizer.shared.lastPace, !away { SpeechPlace.shared.measured(ms) }
                 guard self.run == run else { return }
-                end(text)
+                end(said)
                 return
             }
             // Heard again from the start, it's shorter than what's shown until it has caught up.
-            if text.count >= heard.count, text != heard { heard = text } // never reworded by this model: nothing to hold still
+            if said.count >= heard.count, said != heard { heard = said } // never reworded by this model: nothing to hold still
             if handed < all.count { hear() }
         }
     }
@@ -318,7 +324,9 @@ final class Dictation {
     /// and longer ones. What's there is what its answer says; a computer started anew has nothing and hears all from the start.
     private func hearThere() {
         guard let store else { return }
-        let from = handed, to = min(all.count, from + Self.bite), last = phase == .finishing && to == all.count, warm = phase == .starting
+        parts.look(all, handed: handed)
+        let from = handed, to = min(parts.cut ?? all.count, from + Self.bite), warm = phase == .starting
+        let last = to == parts.cut || phase == .finishing && to == all.count
         guard last || warm || to > from else { return }
         goOnBehind()
         hearing = true
@@ -329,15 +337,23 @@ final class Dictation {
                 guard self.run == run else { return }
                 hearing = false
                 lostAt = nil; waiting = false; preparing = false
+                if r.final, parts.cut == to { // the next part
+                    parts.next(r.text, &all)
+                    heard = parts.text
+                    handed = 0; failures = 0
+                    session = UUID().uuidString
+                    hear()
+                    return
+                }
                 if r.final {
                     session = "" // it's forgotten there by itself
-                    end(r.text)
+                    end(parts.with(r.text))
                     return
                 }
                 failures = r.have > from || piece.isEmpty ? 0 : failures + 1
                 if failures > 3 { return elsewhere(nil) }
                 handed = min(r.have, all.count)
-                if r.text.count >= heard.count, r.text != heard { heard = r.text }
+                if case let said = parts.with(r.text), said.count >= heard.count, said != heard { heard = said }
                 if phase == .finishing || all.count - handed >= 4800 { hear() } // else with the next tick
             } catch {
                 guard self.run == run else { return }

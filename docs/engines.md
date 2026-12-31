@@ -98,6 +98,7 @@ What's the same for all of them is here. Each one's own, and what grew beside it
     - Every 2 s the files of running Claudes; past the limit whatever has the file open for writing is halted (`writersOf`: `lsof`, on Linux `/proc`), the file cut to 1 MB at each end, then the programs ended. The reason stands first and last in it: Claude is shown the
       beginning of a foreground command's output, the end of a background one's. Of 2,200 honest outputs the longest was under 10 MB. The log: `grep "a command is stopped"`.
     - A file nobody writes to is never touched, and those of ended sessions aren't cleared: macOS does that itself after some three days, and without the runaways all of them were some 20 MB.
+    - Claude itself is spared. Under bubblewrap (a read-only task on Linux) our child is `bwrap`, Claude its child: `insideSandbox` finds that one. `TestRunawaySparesSandboxed`, on Linux only.
     - That is Claude's. `hegemon task run` has its own limit (`runnerMost`). Antigravity's logs (`brain/*/.system_generated/tasks`) had none over 1 MB.
     - **OpenCode** (2.4.6, Dec 31) has no limit either: `~/.local/share/opencode/shell/<folder>/sh_*.out`, written by one helper for all commands (`opencode-pty daemon`), which must not be killed. So the server has OpenCode cancel the command (`job/<id>/cancel`,
       works for one it waits for too) and cuts the file once it no longer grows (`ocStopRunaways`). The model hears only "Command cancelled", the reason stands in the file. Live: `TOWER_PARITY_ONLY=opencode,opencode-background` with the test below.

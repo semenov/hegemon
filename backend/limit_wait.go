@@ -169,6 +169,7 @@ func goOnAfterLimits() {
 		if !c.lockSoon() {
 			continue
 		}
+		c.clockRight(time.Now())
 		if t := c.waitOver(); t > 0 && (first == nil || t < at) {
 			first, at = c, t
 		}

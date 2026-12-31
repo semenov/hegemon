@@ -320,6 +320,21 @@ func clearGlance(d pairedDevice) {
 	}
 }
 
+// takenOff is the devices this very server took off the list: the app clears one's screen itself (removeDevice), one that left knows.
+var takenOff sync.Map
+
+// clearRevoked does it for those taken off by another process: `hegemon devices revoke` in a terminal.
+func clearRevoked(were, now []pairedDevice) {
+	for _, d := range were {
+		if slices.ContainsFunc(now, func(o pairedDevice) bool { return o.ID == d.ID }) {
+			continue
+		}
+		if _, own := takenOff.LoadAndDelete(d.ID); !own {
+			clearGlance(d)
+		}
+	}
+}
+
 func sendGlance(d pairedDevice, g Glance, kind, to string, high bool) (gone, again bool, err error) {
 	id, err := loadIdentity()
 	if err != nil {

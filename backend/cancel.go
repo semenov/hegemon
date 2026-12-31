@@ -371,12 +371,12 @@ func (t *Todo) lookAgain(dir string) {
 			continue
 		}
 		p.Unfinished = nil
-		revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.Key
+		revs := p.baseNow(full) + "..refs/heads/" + t.Key
 		if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
 			p.Unfinished = []BranchWork{{Name: t.Key, Commits: cs}}
 		}
 		if s := t.sharedLeft(full); s != "" { // its own had something else on it
-			revs := "refs/heads/" + p.Branch + "..refs/heads/" + s
+			revs := p.baseNow(full) + "..refs/heads/" + s
 			if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
 				p.Unfinished = append(p.Unfinished, BranchWork{Name: s, Commits: cs})
 			}

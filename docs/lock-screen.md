@@ -39,6 +39,7 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
 - `ios/HegemonWidget` (the widget and the activity's looks), `ios/HegemonNotify`, `ios/Shared`, `Hegemon/Model/NoteAnswers.swift`, `Hegemon/Net/LiveWork.swift`; `backend/note_answer.go`, `backend/live.go`; `relay/live.go`, with limits of its own beside those of notifications.
 - The server says `note_answers`, the relay `apple_live`, the app `glance`: with an older one of any of them there's just what was before. Put on in this order: relay, server, app.
 - A field more in `Glance` is optional in Swift: the widget of an app from before reads it too.
+- A device taken off, in the app or by `hegemon devices revoke`, has its activity ended and its widget emptied (`clearRevoked`, `backend/live.go`): the server sees within seconds that the terminal changed the list (`watchDevices`).
 
 ## Trying it
 

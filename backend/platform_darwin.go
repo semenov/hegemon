@@ -99,6 +99,11 @@ func trashPlace() string { return "" }
 // moveToTrash says where it lies there, "" if the program doesn't tell.
 func moveToTrash(path string) (string, error) {
 	out, err := exec.Command("/usr/bin/trash", "-v", path).CombinedOutput()
+	// "File is busy" (fBsyErr): what worked in the folder has ended a moment ago, and the system hasn't let go of it yet.
+	for i := 0; i < 10 && err != nil && strings.Contains(string(out), "Code=-47 "); i++ {
+		time.Sleep(500 * time.Millisecond)
+		out, err = exec.Command("/usr/bin/trash", "-v", path).CombinedOutput()
+	}
 	if err != nil {
 		return "", fmt.Errorf("%v %s", err, strings.TrimSpace(string(out)))
 	}
@@ -254,6 +259,9 @@ func writersOf(paths ...string) (pids []int, err error) {
 	}
 	return pids, nil
 }
+
+// insideSandbox: sandbox-exec becomes the program it runs.
+func insideSandbox(pid int) int { return pid }
 
 // listenersOn is the user's programs that take connections on this port of the computer.
 func listenersOn(port int) (all []listener, err error) {

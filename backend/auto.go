@@ -66,6 +66,7 @@ type Job struct {
 	Aside  bool   `json:"aside,omitempty"`  // it changes nothing: beside the queue (lanes.go)
 	Lead   string `json:"lead,omitempty"`   // done in this one's session, whose job has the state of both (together.go)
 	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
+	From   int64  `json:"from,omitempty"`   // when that was noted: by a clock far ahead it doesn't count (clock.go)
 	Spare  bool   `json:"spare,omitempty"`  // paused by the app, with little left of the limit (spare.go)
 	Ended  string `json:"ended,omitempty"`  // what of Codex's background commands ended in the pause: told when it goes on
 	Own    bool   `json:"own,omitempty"`    // the user wants it to go on with what's left
@@ -186,7 +187,13 @@ func (a *Auto) settle() {
 func (c *Chat) setJob(task string, f func(*Job)) {
 	c.setAuto(func(a *Auto) {
 		if i := a.at(task); i >= 0 {
-			f(&a.Jobs[i])
+			j := &a.Jobs[i]
+			was := j.Until
+			if f(j); j.Until == 0 {
+				j.From = 0
+			} else if j.Until != was {
+				j.From = time.Now().UnixMilli()
+			}
 		}
 	})
 }

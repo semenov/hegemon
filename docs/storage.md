@@ -179,3 +179,10 @@ SQLite was turned down (measured: 191 MB with a text index against 135 MB as fil
 `usage/000000001.json` and following, in the daily copy. Pages of 128 observations. The last is replaced by writeAside under the journal lock. At start restore the first timestamp, hashed replay keys and Codex thread watermarks from those same pages. A missing or broken page sets gap. The journal holds only identifiers, project names, fixed categories, times and counters. Never put the source event, account ID, task title, message or command into it.
 
 Standalone `hegemon describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.
+
+## A wrong clock (`backend/clock.go`, hgm-b4g82g)
+
+- What's cleared away for its age (daily copies, copies of the project, links, what was sent) isn't for 24 hours after the clock has leapt by over 48 h since the last look (`clock.json` in the state folder): a clock years ahead
+  would have cleared it all at once. A Mac switched off for three days looks the same, which costs a day's delay only. A daily copy dated in the future counts as the oldest.
+- A wait noted by a clock that was ahead (a limit's end: `Job.Until` with `Job.From`, `GoesOn` of a chat) is dropped once the clock is right (`clockRight`): the work is tried at once, and a limit that still holds is noted anew.
+- A code for tying a device is good for ten minutes, whatever the clock did meanwhile.

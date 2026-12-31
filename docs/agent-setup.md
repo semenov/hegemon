@@ -21,6 +21,7 @@ app isn't locked, but the chat says so in place of the message field. The user a
 - `POST /api/agents/<id>/install`, `POST /api/agents/<id>/signin` (`{"here": true}` when the app is on that very Mac: its browser may be opened), `DELETE /api/agents/<id>/setup` (stop, or take the message away),
   `GET /api/agents/setup`: `setups` (`state`: working, open = the person's turn, done, failed; `url`, `code`, `until`, `browser`, `error`, `detail`) and `signin`, for each agent `app` (from any device) or `here`. Ids: claude, codex, opencode, antigravity.
 - The app asks for it while the screen is open: the link and the code aren't in the list's push, the log or a file, and are forgotten once it's over. Only what's over is told for 10 minutes.
+- What was at work and is no longer told of (cancelled on another device, the server started anew) says so with "Try again", instead of looking for the link for ever (`AgentSetup.calledOff`). A copied code leaves the clipboard when it expires.
 - **Installing** is the agent's own script, downloaded whole first (`curl | bash` calls a broken download a success), without a terminal, so nothing is asked. All four tried for real into an empty `HOME`: 5-18 s each. Codex's, OpenCode's and
   Antigravity's scripts add their folder to `~/.zprofile` or `~/.zshrc` themselves.
 - **Signing in**: the agent's own program does it, no token is read. Codex: `codex login --device-auth`, a link and a code to type there. OpenCode: its server's `/api/integration/opencode/connect/oauth`, the same; for a second after its start it

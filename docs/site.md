@@ -16,6 +16,8 @@ sees nothing new and has no path of its own for it, nothing is published, no tun
 - **A page of the project** is answered by the server from the files (`site_files.go`), nothing has to run. No files beginning with a dot, none that hold keys (`holdsKeys`), nothing outside the folder. `/assets/a.js` is looked for in the page's own folder and those above it, since builds are made for the root of a site.
 - **A connection of its own** for each site (the ordinary handshake): a big file doesn't hold up the chats. Pieces of 32 KB, at most 256 KB of a stream on the way (`tunnel.go`), so the relay's 4 MB a frame is never near, and a file may be of any size.
 - What a page keeps (its sign-in) is kept for each project apart.
+- It goes when the computer is forgotten (`Model/SiteData.swift`, hgm-b4g82g): the stores are noted for each computer. A store in use can't be removed, that's done at the next start. Those from before the noting have no owner: they go
+  with the first computer forgotten, except what's known to be another's, so there one signs in again.
 
 ## Showing a place (hgm-ab7a45, Dec 31)
 

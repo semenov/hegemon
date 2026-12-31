@@ -130,6 +130,9 @@ func loadLinks() {
 	linkStore.dir, linkStore.byID = linksDir(), map[string]*Link{}
 	files, _ := filepath.Glob(filepath.Join(linksDir(), "*.json"))
 	old := time.Now().Add(-linkKeep).UnixMilli()
+	if !clockSure(time.Now()) {
+		old = 0
+	}
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		var l Link

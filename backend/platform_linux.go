@@ -571,6 +571,19 @@ func writersOf(paths ...string) (pids []int, err error) {
 	return pids, err
 }
 
+// insideSandbox is the program that bubblewrap runs, if that's what was started: it stays there itself, as its parent.
+func insideSandbox(pid int) int {
+	if strings.TrimSpace(textOf(fmt.Sprintf("/proc/%d/comm", pid))) != "bwrap" {
+		return pid
+	}
+	for _, s := range strings.Fields(textOf(fmt.Sprintf("/proc/%d/task/%d/children", pid, pid))) {
+		if in, err := strconv.Atoi(s); err == nil {
+			return in
+		}
+	}
+	return pid
+}
+
 // listenersOn is the user's programs that take connections on this port of the computer.
 func listenersOn(port int) (all []listener, err error) {
 	found := map[string]string{} // by socket

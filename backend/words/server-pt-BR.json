@@ -430,6 +430,7 @@
 "The command was cut off": "O comando foi interrompido",
 "The command was stopped": "O comando foi parado",
 "The computer has too little free memory to recognize speech now: * MB, it takes *": "O computador está com pouca memória livre para reconhecer a fala agora: {1} MB, e são necessários {2}",
+"The computer takes a dictation of an hour at most. Stop, and begin another one": "O computador aceita um ditado de no máximo uma hora. Pare e comece outro",
 "The daily copy of the chats on this computer hasn't worked for days: *": "A cópia diária dos chats neste computador não funciona há dias: {1}",
 "The download broke off. What's here already stays": "O download foi interrompido. O que já foi baixado fica",
 "The file with this computer's keys was damaged. It's back from the copy of *": "O arquivo com as chaves deste computador estava danificado. Ele foi recuperado da cópia de {1}",

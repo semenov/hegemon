@@ -25,6 +25,7 @@ An ordinary project and a topic are as they were; Hegemon itself isn't turned in
 - Nested git needs nothing special, no submodules (each commit inside would need one outside).
 - **Nothing is tied to GitHub** (the user, Dec 27: "it may be on some GitLab, or on something else"): any address, ssh or https, another port, a folder, or none. The main branch has any name: tasks begin from the one the repository is on in the project's
   folder (`innerBase`), unless that's a task's; then from what its server calls the main one.
+  A base renamed or deleted while a task went on: its changes are shown, landed and undone against `innerBase`, with none against the commit it began from (`RepoMark.baseNow`).
 
 ## Making one
 

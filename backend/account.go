@@ -217,10 +217,14 @@ func watchDevices() {
 	var told string // what the relay knows
 	var at, asked time.Time
 	var file time.Time
+	were := loadDevices()
 	for ; ; time.Sleep(2 * time.Second) {
 		if fi, err := os.Stat(devicesPath()); err == nil && !fi.ModTime().Equal(file) {
 			file = fi.ModTime()
 			dropGone()
+			now := loadDevices()
+			go clearRevoked(were, now)
+			were = now
 		}
 		a := accountNow()
 		if a.Waiting != nil || time.Since(asked) > time.Hour { // deleted from another computer, or the file is lost

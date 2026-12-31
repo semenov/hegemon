@@ -642,6 +642,7 @@
 "It uses your Google account's limits.": "Google 계정의 한도를 사용해요.",
 "It uses your OpenCode Go plan.": "OpenCode Go 요금제 한도를 사용해요.",
 "It was at {1}. If it was moved, say where to in a terminal on that computer, and the chat and the tasks go on there:": "원래 위치는 {1}이에요. 폴더를 옮겼다면 그 컴퓨터의 터미널에서 새 위치를 알려 주세요. 채팅과 작업이 거기서 이어져요:",
+"It was cancelled on another device, or {app} restarted on the computer.": "다른 기기에서 취소되었거나 컴퓨터에서 {app} 앱이 다시 시작되었어요.",
 "It was deleted, or it's from another Mac.": "삭제됐거나 다른 Mac의 작업이에요.",
 "It was deleted, or it's on another Mac.": "삭제됐거나 다른 Mac에 있어요.",
 "It was pushed to a remote repository. Nothing changes there until the project is pushed again.": "이미 원격 저장소에 푸시됐어요. 프로젝트를 다시 푸시할 때까지 원격 저장소는 바뀌지 않아요.",

@@ -209,7 +209,7 @@ func newPairing(digits bool) (newCode, error) {
 	}
 	raw := make([]byte, 24)
 	rand.Read(raw)
-	p := pendingPairing{ID: fmt.Sprintf("%x", raw[:8]), Secret: raw[8:], ExpiresAt: time.Now().Add(10 * time.Minute)}
+	p := pendingPairing{ID: fmt.Sprintf("%x", raw[:8]), Secret: raw[8:], ExpiresAt: time.Now().Add(pairingLasts)}
 	if digits {
 		var r struct {
 			Room  string    `json:"room"`

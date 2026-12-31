@@ -57,6 +57,8 @@ type pairedDevice struct {
 	Can    []string `json:"can,omitempty"`
 }
 
+const pairingLasts = 10 * time.Minute
+
 type pendingPairing struct {
 	ID        string    `json:"id,omitempty"`
 	Secret    []byte    `json:"secret"`
@@ -103,7 +105,7 @@ func loadPairings() []pendingPairing {
 	}
 	var out []pendingPairing
 	for _, p := range append([]pendingPairing{f.pendingPairing}, f.Others...) {
-		if len(p.Secret) > 0 && time.Now().Before(p.ExpiresAt) {
+		if left := time.Until(p.ExpiresAt); len(p.Secret) > 0 && left > 0 && left <= pairingLasts+clockSlack { // more: by a clock that was ahead
 			out = append(out, p)
 		}
 	}
@@ -315,6 +317,7 @@ func takeOff(nameOrID string, codes bool) (pairedDevice, error) {
 					return d, err
 				}
 			}
+			takenOff.Store(d.ID, true)
 			if err := saveDevices(append(ds[:i], ds[i+1:]...)); err != nil {
 				return d, err
 			}

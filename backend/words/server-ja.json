@@ -430,6 +430,7 @@
 "The command was cut off": "コマンドが中断されました",
 "The command was stopped": "コマンドを停止しました",
 "The computer has too little free memory to recognize speech now: * MB, it takes *": "現在、音声認識に必要な空きメモリがコンピュータにありません: 空き{1} MB、必要{2}",
+"The computer takes a dictation of an hour at most. Stop, and begin another one": "コンピュータが受け付ける音声入力は1時間までです。停止して、新しく始めてください",
 "The daily copy of the chats on this computer hasn't worked for days: *": "このコンピュータのチャットの毎日のバックアップが、数日前から作成できていません: {1}",
 "The download broke off. What's here already stays": "ダウンロードが中断しました。ダウンロード済みの分は残ります",
 "The file with this computer's keys was damaged. It's back from the copy of *": "このコンピュータの鍵のファイルが破損していたため、{1}のバックアップから復元しました",

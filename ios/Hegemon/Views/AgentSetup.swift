@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Installing an agent on the computer and signing in to it from here, without a terminal (docs/agent-setup.md; the user picked the
 // looks, Dec 25: tools/agent-setup-drafts). The computer does it (backend/agent_setup.go); here are the steps, the link and the code.
@@ -15,6 +16,10 @@ struct AgentSetup: Decodable, Equatable {
     var error: String?
     var detail: String?
     var over: Bool { state == "done" || state == "failed" }
+
+    /// The computer no longer tells of it. One that failed is forgotten there after a while, and is still what this screen is about; one that was
+    /// going on has been called off on another device, or its server started anew.
+    static func calledOff(_ was: AgentSetup?, _ now: AgentSetup?) -> Bool { now == nil && was.map { !$0.over } ?? false }
 }
 
 struct AgentSetups: Decodable {
@@ -308,7 +313,10 @@ struct ConnectAgent: View {
     // The work.
 
     private func copy() {
-        UIPasteboard.general.string = setup?.code
+        guard let code = setup?.code else { return }
+        // It lets somebody in: gone from the clipboard, and from the user's other devices', when it's no good any more.
+        let until = setup?.until.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .now + 15 * 60
+        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]], options: [.expirationDate: max(until, .now + 60)])
         Haptics.done()
         withAnimation { copied = true }
     }
@@ -327,11 +335,17 @@ struct ConnectAgent: View {
         while !Task.isCancelled {
             if let s = await store.agentSetups() {
                 way = s.signin[engine.agentID]
-                setup = s.setups.first { $0.agent == engine.agentID }
+                let now = s.setups.first { $0.agent == engine.agentID }
+                if AgentSetup.calledOff(setup, now) {
+                    trouble = tr("It was cancelled on another device, or Hegemon restarted on the computer.", "Отменено на другом устройстве, или Hegemon на компьютере перезапустился.")
+                } else if let now {
+                    setup = now
+                    if !now.over { trouble = nil } // begun again there
+                }
                 if anew, setup?.state == "done" || store.agent(engine).signInEnds != ends { renewed = true }
                 await next()
                 // Signed in elsewhere, or a subscription bought: only the agent itself can tell.
-                if now == .elsewhere || now == .noPlan, looked.timeIntervalSinceNow < -16 {
+                if self.now == .elsewhere || self.now == .noPlan, looked.timeIntervalSinceNow < -16 {
                     await store.refreshAgents()
                     looked = .now
                 }

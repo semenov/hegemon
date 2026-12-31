@@ -767,6 +767,9 @@ func copiesLoop() {
 		if n%int(time.Hour/buildsLook) != 0 {
 			continue
 		}
+		if !clockSure(time.Now()) {
+			continue
+		}
 		for _, c := range allChats() {
 			c.dropOldCopies(time.Now())
 		}

@@ -642,6 +642,7 @@
 "It uses your Google account's limits.": "Usa los límites de tu cuenta de Google.",
 "It uses your OpenCode Go plan.": "Usa tu plan OpenCode Go.",
 "It was at {1}. If it was moved, say where to in a terminal on that computer, and the chat and the tasks go on there:": "Estaba en {1}. Si se movió, indica la nueva ubicación en un terminal de ese ordenador, y el chat y las tareas seguirán allí:",
+"It was cancelled on another device, or {app} restarted on the computer.": "Se canceló en otro dispositivo o {app} se reinició en el ordenador.",
 "It was deleted, or it's from another Mac.": "Se eliminó o es de otro Mac.",
 "It was deleted, or it's on another Mac.": "Se eliminó o está en otro Mac.",
 "It was pushed to a remote repository. Nothing changes there until the project is pushed again.": "Se subió a un repositorio remoto. Allí no cambia nada hasta que se vuelva a subir el proyecto.",

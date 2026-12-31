@@ -642,6 +642,7 @@
 "It uses your Google account's limits.": "Googleアカウントの上限を使用します。",
 "It uses your OpenCode Go plan.": "OpenCode Goのプランを使用します。",
 "It was at {1}. If it was moved, say where to in a terminal on that computer, and the chat and the tasks go on there:": "以前の場所は{1}です。移動した場合は、コンピュータのターミナルで移動先を指定すると、チャットとタスクをそこで続けられます:",
+"It was cancelled on another device, or {app} restarted on the computer.": "別のデバイスでキャンセルされたか、コンピュータで{app}が再起動しました。",
 "It was deleted, or it's from another Mac.": "削除されたか、別のMacのタスクです。",
 "It was deleted, or it's on another Mac.": "削除されたか、別のMacにあります。",
 "It was pushed to a remote repository. Nothing changes there until the project is pushed again.": "リモートリポジトリにプッシュ済みです。プロジェクトを再びプッシュするまで、リモートは変わりません。",

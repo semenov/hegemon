@@ -83,7 +83,9 @@ func backups() []backup {
 		}
 		out = append(out, b)
 	}
-	slices.SortFunc(out, func(a, b backup) int { return b.At.Compare(a.At) })
+	// One made by a clock that was far ahead is the oldest, and goes with those: as "the newest" it would stay for good (clock.go).
+	ahead := func(b backup) int { return btoi(byLaterClock(b.At.UnixMilli(), time.Now().Add(clockDoubt))) }
+	slices.SortFunc(out, func(a, b backup) int { return cmp.Or(ahead(a)-ahead(b), b.At.Compare(a.At)) })
 	return out
 }
 
@@ -311,7 +313,7 @@ func backupNow(name string) (backup, error) {
 		}
 	}
 	b, err := makeBackup(name)
-	if err == nil {
+	if err == nil && clockSure(time.Now()) {
 		thinBackups(time.Now(), backupRoom)
 	}
 	return b, err

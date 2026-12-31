@@ -117,6 +117,7 @@ final class Computers {
         Outbox.shared.forget(computer: id)
         ShareInbox.shared.forget(computer: id)
         NoteAnswers.shared.forget(computer: id)
+        SiteData.forget(computer: id)
         #if !targetEnvironment(macCatalyst)
         LiveWork.shared.forget(id)
         #endif

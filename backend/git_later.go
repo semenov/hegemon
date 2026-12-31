@@ -244,7 +244,7 @@ func (t *Todo) lookAtRun(n int, dir string) bool {
 		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
 			if r.How != "done" || p.Path != "." { // in a repository inside, the work stays on the branch
 				p.Unfinished = nil
-				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
+				revs := p.baseNow(full) + "..refs/heads/" + t.branch()
 				var not []string
 				if p.Path != "." {
 					not = notTheirs(full, p.Branch)
@@ -269,6 +269,19 @@ func (t *Todo) lookAtRun(n int, dir string) bool {
 		p.Branches = nil
 	}
 	return true
+}
+
+// baseNow is what the task's work is compared with: the branch it began from or, where that was renamed or deleted since, the one new tasks
+// would begin from; with none, the commit it began at.
+func (p RepoMark) baseNow(repo string) string {
+	if has, err := isBranch(repo, p.Branch); !has && err == nil {
+		if b := innerBase(repo); b != "" {
+			return "refs/heads/" + b
+		} else if p.Head != "" {
+			return p.Head
+		}
+	}
+	return "refs/heads/" + p.Branch
 }
 
 // restMark is a run's place at its beginning, for a task taken into it.

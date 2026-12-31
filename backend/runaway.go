@@ -52,7 +52,7 @@ func (c *Chat) stopRunaways(most int64) {
 		if err != nil || !st.Mode().IsRegular() || st.Size() <= most || time.Since(st.ModTime()) > time.Minute {
 			continue
 		}
-		pids, err := freezeWriters(f, p.cmd.Process.Pid)
+		pids, err := freezeWriters(f, p.cmd.Process.Pid, insideSandbox(p.cmd.Process.Pid))
 		if err != nil {
 			log.Printf("chat %s: a command's output has grown to %d MB, and what writes it can't be seen: %v", c.meta.ID[:8], st.Size()>>20, err)
 		}
@@ -117,7 +117,7 @@ func runawayNote(size int64) string {
 }
 
 // freezeWriters halts all programs that have the file open for writing, but for Claude itself, so that they can be ended together.
-func freezeWriters(path string, claude int) (pids []int, err error) {
+func freezeWriters(path string, claude ...int) (pids []int, err error) {
 	for range 5 { // one may have started another meanwhile
 		all, err := writersOf(path)
 		if err != nil {
@@ -125,7 +125,7 @@ func freezeWriters(path string, claude int) (pids []int, err error) {
 		}
 		news := false
 		for _, pid := range all {
-			if pid == claude || pid == os.Getpid() || slices.Contains(pids, pid) {
+			if slices.Contains(claude, pid) || pid == os.Getpid() || slices.Contains(pids, pid) {
 				continue
 			}
 			if syscall.Kill(pid, syscall.SIGSTOP) == nil {

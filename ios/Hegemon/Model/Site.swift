@@ -187,7 +187,9 @@ final class Site: NSObject {
             p.onRefused = { [weak self] port, why in self?.refused = (port, why) }
             let proxy = try await p.open()
             guard pipe === p else { return }
-            let store = data ?? WKWebsiteDataStore(forIdentifier: Self.key(mac.id + "/" + (chat ?? project ?? "")))
+            let key = Self.key(mac.id + "/" + (chat ?? project ?? ""))
+            if mac.kind != .demo { SiteData.note(key, of: mac.id) }
+            let store = data ?? WKWebsiteDataStore(forIdentifier: key)
             store.proxyConfigurations = [proxy]
             data = store
             let v = view ?? web(store)

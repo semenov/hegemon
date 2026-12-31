@@ -12,6 +12,7 @@ struct HegemonApp: App {
         Recognizer.trial()
         #endif
         Away.watch()
+        Task { await SiteData.clean() }
         PasteImages.install() // pictures pasted into the composer
         PlainTyping.install() // "--" and quotes stay as typed
         // Fonts only: the bar's background stays the system's.

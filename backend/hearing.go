@@ -362,8 +362,11 @@ func hearPiece(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("bad request")
 	}
 	audio, err := base64.StdEncoding.DecodeString(args.Audio)
-	if err != nil || len(audio)%2 != 0 || args.Offset < 0 || args.Offset%2 != 0 || args.Offset+len(audio) > hearMost {
+	if err != nil || len(audio)%2 != 0 || args.Offset < 0 || args.Offset%2 != 0 {
 		return 400, errBody("bad audio")
+	}
+	if args.Offset+len(audio) > hearMost { // the iPhone begins the next part long before
+		return 413, coded(whyTooBig, errBody("The computer takes a dictation of an hour at most. Stop, and begin another one"))
 	}
 	m := hearModelOf(args.Model)
 	if m == nil {

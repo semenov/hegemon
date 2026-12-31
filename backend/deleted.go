@@ -370,7 +370,10 @@ func (c *Chat) projectBack(d *deletion) error {
 	if name != called {
 		words = append(words, "There's another project "+called+" by now: this one is called "+name)
 	}
-	// Nobody wants old work to begin by itself because a chat was restored.
+	// Nobody wants old work to begin by itself because a chat was restored. Nor what a task did to go: they can ask for that again.
+	for i := range c.doneTodos {
+		c.doneTodos[i].Undoing = nil
+	}
 	hold := slices.ContainsFunc(c.todos, func(t Todo) bool { return t.Auto })
 	c.setAuto(func(a *Auto) {
 		a.Jobs, a.Until, a.Behind = nil, 0, ""

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -256,5 +258,37 @@ func TestFileNumberIsItsOwn(t *testing.T) {
 		had[n] = true
 		os.Remove(at + "b")
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A task that changes nothing runs inside bubblewrap, which stays there as its parent: a command's endless output isn't Claude's own fault.
+func TestRunawaySparesSandboxed(t *testing.T) {
+	if err := trySandbox(); err != nil {
+		t.Skip(err)
+	}
+	path := filepath.Join(realPath(t.TempDir()), "b.output")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	bin, args, err := sandboxed(nil, "/bin/sleep", []string{"60"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, args...)
+	cmd.Stdout = f
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	in := cmd.Process.Pid
+	defer func() { syscall.Kill(in, syscall.SIGKILL); cmd.Process.Kill(); cmd.Wait() }()
+	waitFor(t, "sleep is there", func() bool {
+		in = insideSandbox(cmd.Process.Pid)
+		return strings.TrimSpace(textOf(fmt.Sprintf("/proc/%d/comm", in))) == "sleep"
+	})
+	pids, err := freezeWriters(path, in, cmd.Process.Pid)
+	if err != nil || len(pids) != 0 {
+		t.Fatal(pids, err)
 	}
 }

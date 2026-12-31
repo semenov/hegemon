@@ -156,6 +156,7 @@
  "Speech recognition didn't start on the computer": "Распознавание речи на компьютере не запустилось",
  "This computer is too slow to recognize speech as you speak: * s for a second of it": "Этот компьютер не успевает распознавать речь на ходу: * с на секунду речи",
  "The speech model isn't on the computer": "На компьютере нет модели распознавания речи",
+ "The computer takes a dictation of an hour at most. Stop, and begin another one": "Компьютер принимает диктовку не длиннее часа. Остановите её и начните новую",
  "Too many dictations at once on this computer": "На этом компьютере идёт слишком много диктовок сразу",
  "Speech recognition failed on the computer": "Распознавание речи на компьютере дало сбой",
  "The download broke off. What's here already stays": "Загрузка прервалась. То, что уже скачано, сохранится",

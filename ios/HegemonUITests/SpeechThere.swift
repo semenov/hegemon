@@ -93,6 +93,16 @@ final class SpeechThere: XCTestCase {
         done(40, "проверяю диктовку", "список задач")
     }
 
+    /// Longer than the computer takes: it goes in parts (docs/dictation.md), here of 6 s, and nothing is lost or said twice where they meet.
+    func test7Parts() {
+        launch("long", ["-speechLoad", "YES", "-speechPlace", "computer", "-demoPart", "6"])
+        dictate(20)
+        Tasks.shot(app, "there-12-parts")
+        mic.tap()
+        done(40, "проверяю диктовку", "список задач", "завтра утром", "про отчёт")
+        for w in ["проверяю", "список", "завтра", "отчёт"] { XCTAssertEqual(value.lowercased().components(separatedBy: w).count, 2, "\(w): \(value)") }
+    }
+
     /// The same with the model on this device too (the simulator has the Mac's): it goes on here by itself.
     func test3Here() {
         launch("short")

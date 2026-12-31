@@ -352,6 +352,9 @@ func (c *Chat) fromPrograms() (n int) {
 }
 
 func (c *Chat) dropOldSent() {
+	if !clockSure(time.Now()) {
+		return
+	}
 	dirs, _ := filepath.Glob(filepath.Join(filesDir(c.meta.ID), "sent-*"))
 	for _, d := range dirs {
 		if st, err := os.Stat(d); err == nil && time.Since(st.ModTime()) > sendKeep {
