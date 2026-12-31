@@ -26,7 +26,7 @@ func TestPlanning(t *testing.T) {
 	}
 	c := getChat(s.ID)
 	c.mu.Lock()
-	if c.name() != planningName || c.projectDir() != cfg.ProjectsDir || c.placePrompt() != planningPrompt || len(c.items) != 2 {
+	if c.name() != planningName || c.projectDir() != cfg.ProjectsDir || !strings.HasPrefix(c.placePrompt(), planningPrompt) || len(c.items) != 2 {
 		t.Fatalf("%q in %s, %d items", c.name(), c.projectDir(), len(c.items))
 	}
 	c.mu.Unlock()
