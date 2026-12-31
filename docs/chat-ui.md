@@ -234,9 +234,11 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it
   to its thumbnail. Not while zoomed in: there a drag pans. `ViewerGestures` drives both.
 
-- Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
-  (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
-  answers keep theirs, Claude puts them there on purpose).
+- Files linked in answers (`[name](path)`): a text opens in `PaperText` (MacFiles.swift), the rest in Quick Look, which for `.go` and most code has only a name and a size (hgm-g6r5b5, Dec 31).
+  Code is in the files' own `CodeView`; Markdown looks as answers do, with soft line breaks (`MD.parse(softBreaks:)`; answers keep theirs, Claude puts them there on purpose), `</>` shows it as it's written.
+  - A line in the link (`:12`, `:12-20`, `#L12`; `LinkTarget.lines`): it's a quarter down the screen and lit; Markdown and a page (`.html`) open as source then.
+  - Left to Quick Look: what it draws (`PaperText.drawn`: html, svg, csv...), over 4 MB, not UTF-8.
+  - Not `FilePage` itself: the link may lead out of the project, or into a task's copy; the server sends such a file whole, and only what's linked. So no git marks and no "Write about it" here.
   From a task's report or question too (Dec 24, hgm-mu5h7p): `GET /api/tasks/:id/file?src=` (`sendTaskFile`, sendfile.go) looks in the
   task store, so also for tasks long done; only what the report, the question or the text (if an agent wrote it) links. A relative path is from the
   project's folder. The task may have worked in a copy another has by now: `reportFile` takes a path in a copy as the same file

@@ -168,6 +168,24 @@ enum LinkTarget {
     /// "main.go:12", "main.go:12:3", "main.go:12-20": a line of a file, not an address with the scheme main.go.
     static func isLine(_ src: String) -> Bool { src.wholeMatch(of: /[^\/:]+\.[^\/:]+(?::\d+(?:-\d+)?){1,2}/) != nil }
 
+    /// The lines a link to a file means, from 1: main.go:12, :12:3 (the column is left out), :12-20, #L12, #L12-L20.
+    static func lines(_ src: String) -> ClosedRange<Int>? {
+        guard let m = (src.removingPercentEncoding ?? src).firstMatch(of: lineEnd) else { return nil }
+        let (a, b) = (m.1 ?? m.3, m.2 ?? m.4)
+        guard let from = a.flatMap({ Int($0) }), from > 0 else { return nil }
+        let to = b.flatMap { Int($0) } ?? from
+        return to < 1 ? from...from : min(from, to)...max(from, to)
+    }
+
+    /// The name of the file it means, for people.
+    static func name(_ src: String) -> String {
+        let path = (src.removingPercentEncoding ?? src).replacing(lineEnd, with: "")
+        return ((path.components(separatedBy: "#").first ?? path) as NSString).lastPathComponent
+    }
+
+    /// As the server has it (`lineSuffix`, sendfile.go).
+    private static var lineEnd: Regex<(Substring, Substring?, Substring?, Substring?, Substring?)> { /(?:#L(\d+)(?:-L?(\d+))?|:(\d+)(?:-(\d+))?(?::\d+)?)$/ }
+
     /// Inline Markdown as the system reads it: bold, italic, code, links.
     static func inline(_ s: String) -> AttributedString {
         (try? AttributedString(markdown: mended(s), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,

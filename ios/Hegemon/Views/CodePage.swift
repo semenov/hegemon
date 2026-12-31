@@ -152,6 +152,8 @@ struct CodeView: UIViewRepresentable {
     /// The file, and what's done with lines of it picked to write about; nil: they can only be copied.
     var path = ""
     var write: ((Quote) -> Void)?
+    /// The lines a link led to: gone to once, and lit. nil also while they aren't here yet.
+    var lines: ClosedRange<Int>?
     /// The end is near: the next part.
     let more: () -> Void
 
@@ -178,6 +180,7 @@ struct CodeView: UIViewRepresentable {
         context.coordinator.more = more
         (context.coordinator.path, context.coordinator.write) = (path, write)
         context.coordinator.show(sheet)
+        context.coordinator.lead(to: lines)
         let room = context.environment.boxRoom
         if v.contentInset.bottom != room { (v.contentInset.bottom, v.verticalScrollIndicatorInsets.bottom) = (room, room) }
     }
@@ -189,6 +192,18 @@ struct CodeView: UIViewRepresentable {
         private(set) var sheet: CodeSheet?
         /// What came while something was selected: shown once it isn't.
         private var waiting: CodeSheet?
+        private(set) var lines: ClosedRange<Int>?
+
+        /// The first of them comes a quarter down the screen, once the view has its size.
+        func lead(to new: ClosedRange<Int>?) {
+            guard let new, new != lines, let v = view else { return }
+            lines = new
+            v.sized = { [weak self, weak v] in
+                guard let self, let v, let sheet else { return }
+                go(v, to: sheet.lines[min(new.lowerBound, max(1, sheet.count)) - 1], -v.bounds.height / 4)
+            }
+            v.setNeedsLayout()
+        }
 
         func show(_ new: CodeSheet) {
             guard let v = view, new.shown !== sheet?.shown else { return }
@@ -254,12 +269,14 @@ struct CodeView: UIViewRepresentable {
 
         private func go(_ v: UITextView, to place: Int, _ off: CGFloat) {
             guard let m = v.textLayoutManager, let c = m.textContentManager, let at = c.location(c.documentRange.location, offsetBy: place) else { return }
-            // Twice: once the view is there, the lines around are laid out, and the place is known better than from a guess.
-            for _ in 0..<2 {
+            // Again until it stands still: once the view is there, the lines around are laid out, and the place is known better than from a guess.
+            var last: CGFloat?
+            for _ in 0..<8 {
                 var y: CGFloat?
                 m.enumerateTextLayoutFragments(from: at, options: [.ensuresLayout]) { f in y = f.layoutFragmentFrame.minY; return false }
-                guard let y else { return }
-                v.setContentOffset(CGPoint(x: 0, y: max(-v.adjustedContentInset.top, y + off + v.textContainerInset.top - v.adjustedContentInset.top)), animated: false)
+                guard let y, y != last else { return }
+                last = y
+                v.setContentOffset(CGPoint(x: 0, y: max(-v.adjustedContentInset.top, min(y + off + v.textContainerInset.top - v.adjustedContentInset.top, v.contentSize.height + v.adjustedContentInset.bottom - v.bounds.height))), animated: false)
                 v.layoutIfNeeded()
             }
         }
@@ -274,6 +291,16 @@ struct CodeView: UIViewRepresentable {
 
 /// Copied as plain text: its fonts and colors are only for looking at.
 final class CodeTextView: UITextView {
+    /// Done once, when it's laid out in its place.
+    var sized: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let done = sized, window != nil, bounds.width > 0, bounds.height > 0 else { return }
+        sized = nil
+        done()
+    }
+
     /// Without the colors: with them the system goes through every colored word of the file, and a file of 6000 lines held VoiceOver
     /// (and the UI tests) for minutes.
     override var accessibilityAttributedValue: NSAttributedString? {
@@ -297,8 +324,8 @@ final class CodeTextView: UITextView {
 private final class NumberedLine: NSTextLayoutFragment {
     weak var holder: CodeView.Holder?
 
-    /// In a change the ground goes from edge to edge.
-    private var across: CGFloat { holder?.sheet?.diff == nil ? holder?.sheet?.look.gutter ?? 0 : max(holder?.view?.bounds.width ?? 0, textLayoutManager?.textContainer?.size.width ?? 0) }
+    /// In a change, and under the lines a link led to, the ground goes from edge to edge.
+    private var across: CGFloat { holder?.sheet?.diff == nil && holder?.lines == nil ? holder?.sheet?.look.gutter ?? 0 : max(holder?.view?.bounds.width ?? 0, textLayoutManager?.textContainer?.size.width ?? 0) }
 
     override var renderingSurfaceBounds: CGRect {
         super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: across, height: layoutFragmentFrame.height))
@@ -334,6 +361,12 @@ private final class NumberedLine: NSTextLayoutFragment {
         if let diff = sheet.diff { // its ground goes under the text
             if n > 0, n <= diff.count { drawChange(diff[n - 1], begins: begins, look, at: point, left: left, first: first, in: ctx) }
             return super.draw(at: point, in: ctx)
+        }
+        if holder?.lines?.contains(n) == true {
+            ctx.setFillColor(UIColor(Theme.accent).withAlphaComponent(0.16).cgColor)
+            // The file's last line has the empty one after it in its fragment.
+            let empty = textLineFragments.count > 1 ? textLineFragments.last.flatMap { $0.characterRange.length == 0 ? $0.typographicBounds.minY : nil } : nil
+            ctx.fill(CGRect(x: left, y: point.y, width: across, height: empty ?? layoutFragmentFrame.height))
         }
         super.draw(at: point, in: ctx)
         let state = sheet.marks[n]

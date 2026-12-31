@@ -11,6 +11,7 @@ Tap the folder button above the message box.
 - **Find a file by name**, or walk through the folders.
 - **Changed** shows what's new since the last commit.
 - Code is colored, pictures and PDFs open right there.
+- A file linked in an answer or a report opens by a tap, at the line the link names.
 - Files that may hold keys or passwords are covered until you ask to see them.
 
 Files are for looking, not for editing. To change something, select the lines, tap **Write about it** and say what you want.

@@ -261,7 +261,7 @@ final class DocumentRows {
         #endif
         let (stream, tell) = AsyncStream.makeStream(of: [DocumentRow].self)
         let work = Task.detached(priority: .userInitiated) {
-            let all = maker.make(MarkdownDoc.body(text), old: old) { if fresh { tell.yield($0) } }
+            let all = maker.make(PaperText.body(text), old: old) { if fresh { tell.yield($0) } }
             if !Task.isCancelled { tell.yield(all) }
             tell.finish()
         }

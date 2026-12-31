@@ -16,7 +16,7 @@ Only looking: editing wasn't asked for, and there's none.
 - **Long lines wrap**, the rest under the line's beginning and two letters further, the number only at the first row. No setting and no sideways scroll: on a phone one reads down.
 - Beside the numbers a bar where lines aren't as in the last commit (green new, yellow changed, a red dash where some were taken out). The old lines themselves aren't shown.
 - **Files with keys** (by name, `holdsKeys`: `.env`, `*.pem`, `id_rsa`, `secrets.yaml`...) are in the tree with a key, and are shown only by a button of their own; the server doesn't send them otherwise. `.env.example` is an ordinary one.
-- Markdown looks as an answer does, `</>` shows it as it's written; links to other files of the project open here. A picture; a PDF; the rest says what it is, and opens by Quick Look.
+- Markdown looks as an answer does, `</>` shows it as it's written; links to other files of the project open here, at the line they name (`main.go#L12`; a big file's parts are fetched up to it). A picture; a PDF; the rest says what it is, and opens by Quick Look.
 - What's open in the tree is kept on the device, for each computer's project (`files.open.<computer>.<project>`).
 
 ## The server (`backend/project_files.go`, `project_changes.go`; API 11)

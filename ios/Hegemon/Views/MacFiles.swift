@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Opens a file on the Mac that an answer links: a small "Getting <name>" card while it comes,
-/// then Quick Look (share, save to Files, markup), or an alert saying why it couldn't.
+/// then its text, at the line the link names (`PaperText`), or Quick Look (share, save to Files, markup), or an alert saying why it couldn't.
 @MainActor
 enum MacFiles {
     private static var busy = false
@@ -23,7 +23,7 @@ enum MacFiles {
     private static func site(_ chat: ChatModel, task: String? = nil, _ src: String, of page: SiteTask?, else get: @escaping () async throws -> URL) -> Bool {
         guard let store = chat.store else { return false }
         if let url = SiteLink.of(src) { Sites.open(.port(url), chat: chat.id, task: page, store: store); return true }
-        guard SiteLink.isPage(src), Sites.opens(store) else { return false }
+        guard SiteLink.isPage(src), LinkTarget.lines(src) == nil, Sites.opens(store) else { return false }
         Task {
             let site = Site(.page(src: src, task: task), chat: chat.id, store: store)
             if (try? await site.ask()) != nil { Sites.open(site.place, chat: chat.id, task: page, store: store) } else { open(chat: chat, src: src, get: get) }
@@ -35,23 +35,22 @@ enum MacFiles {
         guard !busy, let top = topController() else { return }
         busy = true
         Haptics.tap()
-        let name = (src.components(separatedBy: "#").first.map { ($0 as NSString).lastPathComponent } ?? src)
-            .removingPercentEncoding ?? src
+        let name = LinkTarget.name(src), lines = LinkTarget.lines(src)
         let hud = Hud(text: tr("Getting \(name)", "Получаю \(name)"))
         hud.show(in: top.view.window ?? top.view)
         Task {
             defer { busy = false }
             do {
                 let url = try await get()
+                let text = await Task.detached { PaperText.read(url, asText: lines != nil) }.value
                 hud.dismiss()
                 guard let top = topController() else { return }
-                if ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()),
-                   let text = try? String(contentsOf: url, encoding: .utf8) {
+                if let text {
                     let doc = UIHostingController(rootView: Group {
                         #if targetEnvironment(macCatalyst)
-                        let view = MacPanel(width: 940, closes: false) { MarkdownDoc(name: url.lastPathComponent, text: text, url: url) }
+                        let view = MacPanel(width: 940, closes: false) { PaperText(url: url, text: text, lines: lines) }
                         #else
-                        let view = MarkdownDoc(name: url.lastPathComponent, text: text, url: url)
+                        let view = PaperText(url: url, text: text, lines: lines)
                         #endif
                         if let store = chat.store { view.taskLinks(chat).environment(store) } else { view }
                     })
@@ -175,55 +174,93 @@ extension View {
     }
 }
 
-/// A Markdown file from the Mac, shown as answers are (headings, lists, code in color) rather
-/// than as raw text in Quick Look. Share passes the file itself on.
-struct MarkdownDoc: View {
-    let name: String
-    let text: String
+/// A text from the Mac: code colored and numbered as a project's file is (`CodeView`), at the lines the link names; Markdown as answers are
+/// (headings, lists, code in color), or as it's written if the link names a line. Quick Look has only a name and a size for most code.
+/// Share passes the file itself on.
+struct PaperText: View {
     let url: URL
+    let text: String
+    let lines: ClosedRange<Int>?
+    @State private var source: Bool
+    @State private var sheet: CodeSheet?
     @Environment(\.dismiss) private var dismiss
+
+    init(url: URL, text: String, lines: ClosedRange<Int>?) {
+        (self.url, self.text, self.lines) = (url, text, lines)
+        _source = State(initialValue: lines != nil || !Self.isMarkdown(url))
+    }
+
+    nonisolated private static func isMarkdown(_ url: URL) -> Bool { ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()) }
+    /// These are text, but Quick Look draws what they mean.
+    nonisolated private static let drawn: Set = ["html", "htm", "svg", "rtf", "csv", "tsv", "ics", "vcf", "pdf", "usda"]
+
+    /// What's in it, if it's a text to be shown here; `asText`: a line of it is asked for, so also one that's otherwise drawn.
+    nonisolated static func read(_ url: URL, asText: Bool) -> String? {
+        guard asText || !drawn.contains(url.pathExtension.lowercased()),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4_000_000,
+              let data = try? Data(contentsOf: url), !data.prefix(8000).contains(0) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "doc.richtext").font(.ui(16)).foregroundStyle(Theme.violet)
-                Text(name)
+                Image(systemName: Self.isMarkdown(url) ? "doc.richtext" : FileIcon.name(url.lastPathComponent, secret: false)).font(.ui(16)).foregroundStyle(Theme.violet)
+                Text(url.lastPathComponent)
                     .font(.ui(17, .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
-                ShareLink(item: url) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.ui(15, .semibold))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.raised, in: Circle())
+                if Self.isMarkdown(url) {
+                    Button { Haptics.tap(); source.toggle() } label: { round(source ? "doc.richtext" : "chevron.left.forwardslash.chevron.right") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(source ? tr("As a document", "Как документ") : tr("Source text", "Исходный текст"))
+                        .accessibilityIdentifier("doc.source")
                 }
-                .buttonStyle(.plain)
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.ui(14, .bold))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.raised, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("doc.close")
+                ShareLink(item: url) { round("square.and.arrow.up") }
+                    .buttonStyle(.plain)
+                Button { dismiss() } label: { round("xmark") }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("doc.close")
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)
             .padding(.bottom, 12)
             Rectangle().fill(Theme.line).frame(height: 1)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Theme.ground)
+    }
+
+    private func round(_ icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.ui(14, .semibold))
+            .foregroundStyle(Theme.text)
+            .frame(width: 36, height: 36)
+            .background(Theme.raised, in: Circle())
+    }
+
+    @ViewBuilder private var content: some View {
+        if text.isEmpty {
+            Text(tr("The file is empty", "Файл пустой")).font(.ui(15)).foregroundStyle(Theme.muted)
+        } else if !source {
             ScrollView {
                 MarkdownView(text: Self.body(text), softBreaks: true)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 16)
             }
             .accessibilityIdentifier("doc.scroll")
+        } else if let sheet {
+            CodeView(sheet: sheet, path: url.lastPathComponent, lines: lines) {}
+                .ignoresSafeArea(edges: .bottom)
+        } else {
+            ProgressView().tint(Theme.muted).task {
+                let look = CodeSheet.Look(digits: String(text.utf8.reduce(1) { $1 == 10 ? $0 + 1 : $0 }).count)
+                sheet = await Task.detached(priority: .userInitiated) { [text, url] in CodeSheet.make(text, lang: Syntax.lang(forPath: url.path), marks: [], look: look) }.value
+            }
         }
-        .background(Theme.ground)
     }
 
     /// Without a YAML front matter block, which reads as noise.

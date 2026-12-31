@@ -145,4 +145,33 @@ import XCTest
         XCTAssertEqual(LinkTarget.mended(code), code)
         XCTAssertEqual(LinkTarget.mended("[a](b c/d.md), [e](f g.md)"), "[a](b%20c/d.md), [e](f%20g.md)")
     }
+
+    /// The line a link names, and the file's name without it.
+    func testLinesOfALink() {
+        for (src, lines) in ["src/main.go:12": 12...12, "main.go:12:3": 12...12, "/a b/main.go:12-20": 12...20, "main.go:20-12": 12...20, "main.go#L12": 12...12, "main.go#L12-L20": 12...20,
+                             "main.go#L12-20": 12...20, "a%20b/main.go#L7": 7...7] {
+            XCTAssertEqual(LinkTarget.lines(src), lines, src)
+            XCTAssertEqual(LinkTarget.name(src), "main.go", src)
+        }
+        for src in ["main.go", "main.go:0", "notes.md#part", "main.go:99999999999999999999", "v1.2/file"] { XCTAssertNil(LinkTarget.lines(src), src) }
+        XCTAssertEqual(LinkTarget.name("docs/notes.md#part"), "notes.md")
+    }
+
+    /// What's shown as text here, and what's left to Quick Look.
+    func testWhatIsText() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func read(_ name: String, _ data: Data, asText: Bool = false) throws -> String? {
+            let f = dir.appendingPathComponent(name)
+            try data.write(to: f)
+            return PaperText.read(f, asText: asText)
+        }
+        XCTAssertEqual(try read("main.go", Data("package main".utf8)), "package main")
+        XCTAssertEqual(try read("Makefile", Data()), "")
+        XCTAssertNil(try read("program", Data([1, 0, 2])))
+        XCTAssertNil(try read("old.txt", Data([0xEF, 0xF0, 0xE8])))
+        XCTAssertNil(try read("page.html", Data("<p>".utf8)))
+        XCTAssertEqual(try read("page.html", Data("<p>".utf8), asText: true), "<p>")
+    }
 }

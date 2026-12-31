@@ -14,6 +14,21 @@ final class MacFileLink: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
+        if let all = env["TOWER_LINKS"] {
+            for words in all.split(separator: "|").map(String.init) {
+                let l = app.links[words].firstMatch
+                XCTAssertTrue(l.waitForExistence(timeout: 20), app.debugDescription)
+                sleep(1)
+                l.tap()
+                let close = Self.close(app)
+                XCTAssertTrue(close.waitForExistence(timeout: 30), words)
+                sleep(2)
+                shot("link-" + words)
+                close.tap()
+                sleep(1)
+            }
+            return
+        }
         let link = env["TOWER_LINK"].map { app.links[$0].firstMatch } ?? app.links.firstMatch // TOWER_LINK: by its words
         XCTAssertTrue(link.waitForExistence(timeout: 20), app.debugDescription)
         sleep(3)
@@ -29,15 +44,34 @@ final class MacFileLink: XCTestCase {
         link.tap()
         sleep(1)
         shot("link2-getting")
-        // Quick Look has a navigation bar; a Markdown file opens in Tower's own view.
+        // Quick Look has a navigation bar; a text opens in a view of our own.
         let opened = NSPredicate { _, _ in app.navigationBars.count > 0 || app.buttons["doc.close"].exists }
         wait(for: [XCTNSPredicateExpectation(predicate: opened, object: nil)], timeout: 30)
         sleep(2)
         shot("link3-preview")
     }
 
+    /// A link in a project's own document, on its page: TOWER_FILES=<project>, TOWER_DOC=<path>, TOWER_LINK=<its words>. A big file isn't asked about
+    /// (XCTest reads all of it, for minutes): it stands for ten seconds, take the picture from outside, `simctl io <sim> screenshot`.
+    func testInside() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let project = env["TOWER_FILES"], let doc = env["TOWER_DOC"], let words = env["TOWER_LINK"] else { throw XCTSkip("TOWER_FILES, TOWER_DOC, TOWER_LINK not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoFiles", project, "-demoOpenFile", doc]
+        app.launch()
+        let link = app.links[words].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 20), app.debugDescription)
+        link.tap()
+        sleep(10)
+    }
+
+    /// Of a text's page, or of Quick Look.
+    private static func close(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["doc.close", "QLOverlayDoneButtonAccessibilityIdentifier"])).firstMatch
+    }
+
     /// The same from a task's page, its report or question. TOWER_CHAT=<its project's chat>, or TOWER_HISTORY=1: by way of
-    /// the history; TOWER_TASK=<its title>, TOWER_LINKS="<a link's words>|...": those ending in .md open in Tower's view.
+    /// the history; TOWER_TASK=<its title>, TOWER_LINKS="<a link's words>|...".
     func testTask() throws {
         let env = ProcessInfo.processInfo.environment
         guard let title = env["TOWER_TASK"], let links = env["TOWER_LINKS"] else { throw XCTSkip("TOWER_TASK, TOWER_LINKS not set") }
@@ -67,12 +101,12 @@ final class MacFileLink: XCTestCase {
             card.tap()
         }
         for words in links.split(separator: "|").map(String.init) {
-            let link = app.links.matching(NSPredicate(format: "label == %@", words)), md = words.hasSuffix(".md")
+            let link = app.links.matching(NSPredicate(format: "label == %@", words))
             XCTAssertTrue(link.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
             sleep(2)
             Tasks.shot(app, name + "-page")
             Tasks.tapSeen(link) // the chat under the page may have the same one
-            let close = md ? app.buttons["doc.close"] : app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"]
+            let close = Self.close(app)
             let opened = close.waitForExistence(timeout: 30)
             sleep(2)
             Tasks.shot(app, name + "-" + words)

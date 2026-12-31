@@ -13,7 +13,7 @@ struct FilesPage: View {
     private var aside = Beside()
 
     enum Step: Hashable {
-        case file(String, was: Bool)
+        case file(String, was: Bool, lines: ClosedRange<Int>? = nil)
         case changes
     }
     struct Found: Decodable, Identifiable { let path: String; let secret: Bool?; var id: String { path } }
@@ -34,7 +34,7 @@ struct FilesPage: View {
             .navigationDestination(for: Step.self) { step in
                 Group {
                     switch step {
-                    case .file(let p, let was): FilePage(path: p, was: was, files: files, store: store) { path.append($0) }
+                    case .file(let p, let was, let lines): FilePage(path: p, was: was, lines: lines, files: files, store: store) { path.append($0) }
                     case .changes: ChangesPage(files: files) { path.append($0) }
                     }
                 }

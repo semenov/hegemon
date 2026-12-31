@@ -20,9 +20,12 @@ struct FilePage: View {
     @State private var writing = false
 
     private let path: String
+    /// Those a link in another file led to.
+    private let lines: ClosedRange<Int>?
 
-    init(path: String, was: Bool, files: ProjectFiles, store: AppStore, open: @escaping (FilesPage.Step) -> Void) {
-        (self.path, self.files, self.open) = (path, files, open)
+    init(path: String, was: Bool, lines: ClosedRange<Int>? = nil, files: ProjectFiles, store: AppStore, open: @escaping (FilesPage.Step) -> Void) {
+        (self.path, self.lines, self.files, self.open) = (path, lines, files, open)
+        _source = State(initialValue: lines != nil)
         _file = State(initialValue: OpenedFile(path: path, was: was, project: files.project, store: store))
     }
 
@@ -67,6 +70,7 @@ struct FilePage: View {
             }
         }
         .task { await file.watch() }
+        .task(id: sheet?.count) { if let lines, let sheet, sheet.count <= lines.upperBound, file.next != nil { await file.loadNext() } }
         // A commit under the same text: its marks are others.
         .onChange(of: files.state(path)) { if file.part?.kind == "text" { Task { await file.load(whole: true) } } }
         .task(id: Drawn(text: file.text, marks: file.marks, on: file.part?.kind == "text" && !reads, grow: Fonts.grow)) { await draw() }
@@ -121,6 +125,12 @@ struct FilePage: View {
         if !Task.isCancelled { sheet = s }
     }
 
+    /// The lines to go to, once they're here: a big file comes in parts.
+    private func here(_ sheet: CodeSheet) -> ClosedRange<Int>? {
+        guard let lines else { return nil }
+        return sheet.count > lines.upperBound || file.next == nil && sheet.text.utf8.count == file.text.utf8.count ? lines : nil
+    }
+
     /// Where it is, how big, and what git says.
     private var about: some View {
         HStack(spacing: 10) {
@@ -173,7 +183,7 @@ struct FilePage: View {
                 .environment(\.loadPicture) { src in try await picture(src) }
         case "text":
             if let sheet {
-                CodeView(sheet: sheet, path: path, write: chat == nil || file.unlocked ? nil : { write($0) }) { if file.next != nil { Task { await file.loadNext() } } }
+                CodeView(sheet: sheet, path: path, write: chat == nil || file.unlocked ? nil : { write($0) }, lines: here(sheet)) { if file.next != nil { Task { await file.loadNext() } } }
                     .ignoresSafeArea(edges: .bottom)
                     .frame(maxWidth: 1100)
             } else { wait }
@@ -271,7 +281,7 @@ struct FilePage: View {
             return
         }
         let to = near(src)
-        if !to.isEmpty, to != path { Haptics.tap(); open(.file(to, was: false)) }
+        if !to.isEmpty, to != path { Haptics.tap(); open(.file(to, was: false, lines: LinkTarget.lines(src))) }
     }
 
     private func picture(_ src: String) async throws -> ShownPicture {
