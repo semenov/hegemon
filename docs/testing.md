@@ -241,7 +241,7 @@ project of that name (Dec 26). The on-screen keyboard comes in a simulator with 
 
 `SettledLook` (a question answered in the task and in the chat) wants `python3 tools/stage-settled.py $S` before each run, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
 
-`UndoTask` (a finished task's changes undone and brought back): `tools/stage-undo.py`, its head says how; `testWaits` staged with `busy`.
+`UndoTask` (a finished task's changes undone and brought back): `tools/stage-undo.py`, its head says how; `testWaits` staged with `busy`. `-demoUndo YES` beside `-demoTask` opens the panel, for the Mac.
 `CancelTask` (cancelled tasks everywhere; cancelling and taking up again) wants only `python3 tools/stage-cancel.py $S [en]`, `git init` with a commit in `$S/projects/garden`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`;
 `TOWER_CANCEL=1`, `TOWER_SHOTS`, `TOWER_RU=1` (staged without `en`). `testCancel` once a staging.
 

@@ -502,6 +502,7 @@ private struct TaskDetails: View {
             await c.load()
             #if DEBUG
             if UserDefaults.standard.string(forKey: "demoChanges") != nil, c.count > 0 { inChanges = true } // -demoChanges *|<path>, for the Mac, where tests can't click
+            if UserDefaults.standard.bool(forKey: "demoUndo") { undoing = true } // -demoUndo YES, there too
             #endif
         }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
