@@ -60,7 +60,6 @@ There are no ads, analytics or tracking. The agents work as they always do: what
 - **Linux with every agent.** On a live Linux server only Claude Code has been tried; Codex, OpenCode and Antigravity haven't.
 - **The same from every agent.** Some things only Claude Code can do; [docs/parity.md](docs/parity.md) says what works with which, and what was only tried with a stand-in.
 - **Work while the computer sleeps.** Close the laptop's lid, and the tasks wait until you open it.
-- **A license.** You can read the code here, but there's no license for using it in other projects yet.
 
 Found a problem? [Open an issue](https://github.com/semenov/hegemon/issues).
 
@@ -70,5 +69,9 @@ Found a problem? [Open an issue](https://github.com/semenov/hegemon/issues).
 - [The server on Linux](docs/linux.md) · [Dictation](docs/dictation.md) · [The protocol](docs/protocol.md) · [Releases and updates](docs/release.md)
 - [All the notes](docs/contents.md): written for the agents that build Lunokod, through Lunokod itself
 
+## License
+
+[Apache License 2.0](LICENSE): use the code, change it and pass it on, in paid products too. The name Lunokod and its sign aren't covered by it: give your own version another name and icon.
+What isn't ours, fonts and libraries among it, stays under its own licenses: [THIRD-PARTY.md](THIRD-PARTY.md).
+
 Lunokod is an independent project, not affiliated with the makers of these agents.
-Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (`ios/Hegemon/Fonts/OFL-*.txt`).

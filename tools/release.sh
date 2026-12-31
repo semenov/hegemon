@@ -82,7 +82,7 @@ for f in "$out"/hegemon-*; do gzip -9n "$f"; done
   done > "$out/THIRD-PARTY.txt"
 golicense=$(go env GOROOT)/LICENSE
 [ -f "$golicense" ] || golicense=$(go env GOROOT)/../LICENSE # Homebrew's
-{ printf '==== Go\n\n'; cat "$golicense"; } >> "$out/THIRD-PARTY.txt"
+{ printf '==== Go\n\n'; cat "$golicense"; printf '\n==== Lunokod\n\n'; cat NOTICE; printf '\n==== The page in the browser\n\n'; cat backend/web/licenses.txt backend/web/fonts/OFL-*.txt; printf '\n==== Apache License 2.0\n\n'; cat LICENSE; } >> "$out/THIRD-PARTY.txt"
 ls -lh "$out"
 [ -z "$missing" ] || echo "NOT READY for others' Macs: $missing (docs/release.md)"
 [ -n "$publish" ] || { echo "built, not published"; exit; }

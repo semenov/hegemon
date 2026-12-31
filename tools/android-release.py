@@ -52,7 +52,7 @@ for g, a, v in parts:
     names = re.findall(r'<license>.*?<name>(.*?)</name>', open(pom[0], errors='replace').read(), re.S) if pom else []
     if not names: unknown.append(f'{g}:{a}:{v}')
     lines.append(f"{g}:{a}:{v}\t{', '.join(names) or '?'}")
-texts = [('Apache License 2.0', sorted(glob.glob(f'{cache}/wrapper/dists/gradle-*/*/gradle-*/LICENSE'))[-1]), ('ONNX Runtime', root + '/android/app/src/main/assets/licenses/onnxruntime.txt')]
+texts = [('Apache License 2.0', sorted(glob.glob(f'{cache}/wrapper/dists/gradle-*/*/gradle-*/LICENSE'))[-1]), ('ONNX Runtime', root + '/android/app/src/main/assets/licenses/onnxruntime.txt'), ('Icons', root + '/android/app/src/main/assets/licenses/icons.txt')]
 with open(out + '/THIRD-PARTY.txt', 'w') as f:
     f.write('\n'.join(lines) + '\n\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n')
     for name, path in texts: f.write(f'\n==== {name}\n\n{open(path).read()}\n')

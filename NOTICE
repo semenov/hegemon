@@ -1,0 +1,11 @@
+Lunokod
+Copyright 2026 The Lunokod Authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). The license doesn't cover the name Lunokod or its sign (the moon with two tracks): they aren't given away with the code.
+
+This product includes the standard review policy of OpenAI Codex, unchanged (backend/codex_policy.md):
+OpenAI Codex
+Copyright 2025 OpenAI
+Licensed under the Apache License, Version 2.0.
+
+Other parts that aren't ours, each under its own license, are listed in THIRD-PARTY.md.

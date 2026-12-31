@@ -151,7 +151,7 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
   another ID there'd be no notifications. So friends need our builds.
 - Migrations only the user needs, harmless to others: Tower's folders, `~/Sketches`, claude-manager's descriptions, old relays, `hangar://`.
 - "Mac" stands in some 35 texts of the app, 17 of the server's (`backend/russian.json`), iOS's permission questions and the words to the agents. A change of the last doesn't reach chats already going without `promptRev`.
-- `docs/` and commit messages are public with the repository, and there's no license.
+- `docs/` and commit messages are public with the repository, under Apache 2.0 since Dec 31 (`docs/release.md`, The license).
 - The interface is English and Russian; everything else gets English.
 
 ### For TestFlight, when it comes
@@ -199,7 +199,7 @@ The order inside step 1 is a proposal.
    Proposed: the last, then TestFlight.
 3. **Descriptions of projects** at a friend's: leave them out, make them for the projects opened, or ask at the first launch. Proposed: only for those opened.
 4. **Recordings of dictation** at a friend's: not kept, or kept for a few days. Proposed: not kept. Done so Dec 31 (`docs/dictation.md`).
-5. **The repository**: it's public without a license, notes and the user's words included. **Decided, Dec 25: it stays open** ("Да, оставляй и выпускай"). The license is still open: don't add one without the user.
+5. ~~**The repository**~~: it's public, notes and the user's words included. **Decided, Dec 25: it stays open** ("Да, оставляй и выпускай"); **Dec 31: Apache 2.0** ("Да, Apache 2.0").
 6. **Who pays, if it grows**: the relay's traffic and letters (Resend's free plan is 100 letters a day). Nothing to buy now.
 
 ~~Whether the agents can sign in on Linux without a screen~~: all four offer it, by a link opened on another device (`docs/linux.md`; not tried to the end).

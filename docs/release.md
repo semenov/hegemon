@@ -64,7 +64,15 @@ The app for Android lies beside them, `android-v…`, never as GitHub's "latest"
 7. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
 
 - **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
-- `THIRD-PARTY.txt` in the release: licenses of what's linked in. The project itself has no license yet. HEIC on Linux: patents, `docs/linux.md`.
+- `THIRD-PARTY.txt` in the release: licenses of what's linked in, and `NOTICE`. HEIC on Linux: patents, `docs/linux.md`.
+
+## The license (hgm-zmssu9, Dec 31)
+
+- **Apache 2.0**, the whole repository: the user's "Да, Apache 2.0" to opening the code to anybody, for paid products too. `LICENSE` is Apache's text untouched, or GitHub doesn't recognize it. The holder is "The Lunokod Authors", in `NOTICE`: no personal name or email anywhere.
+- The name and the sign aren't given with it (section 6 of the license; a line in `NOTICE` and `README.md`).
+- `THIRD-PARTY.md` lists what's others' in the repository and in the builds. **A new library, font, picture, sound or copied text: look at its license first.** MIT, BSD, ISC, Apache, OFL (fonts) fit; GPL, AGPL and "non-commercial" don't. Then a line there.
+- What has to go along with a build: the browser's page has `web/public/licenses.txt` (the build drops React's notice), the APK `assets/licenses/`, a release `THIRD-PARTY.txt`. A package of the Linux window needs one too.
+- The repository is public with all its history: no keys, ids of devices, emails or other projects' matters in files or commit messages (`docs/mine.md` is for those). Looked through on Dec 31, no keys found.
 
 ## For TestFlight (hgm-mc88zf, Dec 31)
 

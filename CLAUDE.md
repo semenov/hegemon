@@ -102,6 +102,7 @@ What each holds in full: `docs/contents.md`.
 - An iPhone's main thread has 1 MB of stack, the simulator 8: a large screen is cut into `Part { ... }`, or it crashes on the phone only.
 - What's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev`.
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
+- A new library, font, picture or copied text: its license must fit Apache 2.0, and it gets a line in `THIRD-PARTY.md` (`docs/release.md`).
 - A new `log.Printf` goes into `log_formats.txt` (`docs/control.md`).
 
 ## How we work
