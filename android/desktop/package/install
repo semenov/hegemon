@@ -12,6 +12,7 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/ai.semenov.hegemon
 mimes=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
 root=$data/lunokod
 command=$HOME/.local/bin/lunokod
+atlogin=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lunokod.desktop # the window writes it (AtLogin.kt), and that it has done so into "login"
 entry=$data/applications/lunokod.desktop
 icon=$data/icons/hicolor/512x512/apps/lunokod.png
 stop() { echo "lunokod: $*" >&2; exit 1; }
@@ -22,7 +23,8 @@ if [ "${1:-}" = --remove ]; then
   for p in /proc/[0-9]*; do case $(readlink "$p/exe" 2>/dev/null) in "$(readlink -f "$root")"/*) kill "${p#/proc/}" 2>/dev/null; gone=1 ;; esac; done
   [ -n "${gone:-}" ] && sleep 3
   case $(readlink "$command") in "$root"/*) rm -f "$command" ;; esac
-  rm -f "$entry" "$icon"; rm -rf "$root" || exit 1
+  rm -f "$entry" "$icon" "$atlogin"; [ -f "$state/window.properties" ] && sed -i /^login=/d "$state/window.properties"
+  rm -rf "$root" || exit 1
   [ -f "$mimes" ] && grep -q '=lunokod\.desktop;*$' "$mimes" && sed -i '/^x-scheme-handler\/hegemon=lunokod\.desktop;*$/d' "$mimes"
   menu
   if [ "${2:-}" = --delete-chats ]; then rm -rf "$state"; echo "✓ The window is removed, with what it kept"

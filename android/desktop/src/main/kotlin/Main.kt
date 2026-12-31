@@ -6,8 +6,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -77,6 +83,9 @@ private object Only {
     }
 }
 
+/** Without the window; to one that runs already it's nothing. */
+private const val HIDDEN = "--hidden"
+
 fun main(args: Array<String>) {
     if ("--check" in args) return check()
     // Without a window nothing would end the rest: no screen, or no libEGL
@@ -93,8 +102,9 @@ private fun check() {
 }
 
 private fun begin(args: Array<String>) {
+    val hidden = HIDDEN in args // at login
     val link = args.firstOrNull { it.startsWith("hegemon://") }.orEmpty()
-    try { if (!Only.begin(link)) return } catch (e: IOException) { System.err.println("Lunokod can't write to ${ThisComputer.folder}: ${e.message}"); exitProcess(1) }
+    try { if (!Only.begin(if (hidden) HIDDEN else link)) return } catch (e: IOException) { System.err.println("Lunokod can't write to ${ThisComputer.folder}: ${e.message}"); exitProcess(1) }
     if (System.getenv("HEGEMON_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
     Language.start()
     if (BuildConfig.DEBUG) System.getenv("HEGEMON_RELAY")?.let(Relay::address)?.let { Relay.forCodes = it } // digits typed go to a scratch relay
@@ -103,10 +113,15 @@ private fun begin(args: Array<String>) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val leave = CompletableDeferred<Unit>(); val installer = ThisInstaller { leave.complete(Unit) }
     scope.launch(Dispatchers.IO) { installer.tidy() }
+    var desk: Desk? = null
     val dir = ThisComputer.folder; var networks = Networks.now()
     val disk = Disk(dir); val local = LocalNetwork(disk)
     val world = World(OkNet(local) { networks.all.isNotEmpty() }, FileKeys(dir.resolve("keys")), disk, scope, ::elapsed, local = local, passed = dir.resolve("passed"),
-        installer = installer, told = object : Told { override fun forget(computer: String) { if (computer == ThisComputer.id) ThisComputer.forgotten = true } })
+        installer = installer, told = object : Told {
+            override fun seen(computer: String, place: Place) { desk?.looks() }
+            override fun waits(computer: String, entries: Set<String>) { desk?.waits(computer, entries) }
+            override fun forget(computer: String) { if (computer == ThisComputer.id) ThisComputer.forgotten = true; desk?.forget(computer) }
+        })
     val computers = Computers(world) { (try { InetAddress.getLocalHost().hostName } catch (_: IOException) { null } ?: "Linux").substringBefore('.').take(40) }
     local.changed = { computers.nearChanged() }
 
@@ -120,7 +135,7 @@ private fun begin(args: Array<String>) {
             val now = withContext(Dispatchers.IO) { Networks.now() }; val other = now.all != networks.all; networks = now
             if (lost > 10_000) { slept += lost; Log.add("awake again") }
             local.now(now.near.ifEmpty { null })
-            if (other || lost > 10_000) computers.networkChanged()
+            if (other || lost > 10_000) { computers.networkChanged(); desk?.networkChanged() }
         }
     }
     // The server is on this very computer: no code to type
@@ -129,15 +144,25 @@ private fun begin(args: Array<String>) {
 
     val icon = resource("icon.png")?.let { BitmapPainter(decodePicture(it, 256, 10_000_000)) }
     application(exitProcessOnExit = false) {
-        val state = rememberWindowState(size = DpSize(880.dp, 860.dp))
-        Window(::exitApplication, state, title = "Lunokod", icon = icon) {
-            LaunchedEffect(Unit) { leave.await(); exitApplication() } // a newer one is in place
-            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(380, 480); Only.called.collect { l -> state.isMinimized = false; window.toFront(); window.requestFocus(); PairLink.of(l)?.let(computers.tying::opened) } }
-            DisposableEffect(state.isMinimized) { if (state.isMinimized) computers.pause() else computers.start(); onDispose {} }
-            CompositionLocalProvider(LocalShell provides Shell(world)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }
+        val state = rememberWindowState(size = DpSize(880.dp, 860.dp)); val here = remember { Desk(world, computers, hidden).also { desk = it } }
+        LaunchedEffect(Unit) { leave.await(); here.quit() } // a newer one is in place
+        LaunchedEffect(here.ends) { if (here.ends) exitApplication() }
+        Window(here::close, state, visible = here.shown, title = "Lunokod", icon = icon, onPreviewKeyEvent = { e -> (e.isCtrlPressed && e.key == Key.Q && e.type == KeyEventType.KeyDown).also { if (it) here.quit() } }) {
+            LaunchedEffect(Unit) {
+                window.minimumSize = java.awt.Dimension(380, 480)
+                window.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent) = here.focus(true)
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent) = here.focus(false)
+                })
+                here.raise = { state.isMinimized = false; scope.launch { delay(50); window.toFront(); window.requestFocus() } } // it may have to be shown first
+                Only.called.collect { l -> if (l != HIDDEN) { here.open(); PairLink.of(l)?.let(computers.tying::opened) } }
+            }
+            DisposableEffect(state.isMinimized || !here.shown) { if (state.isMinimized || !here.shown) computers.pause() else computers.start(); onDispose {} }
+            CompositionLocalProvider(LocalShell provides Shell(world, here)) { Look { Box(Modifier.fillMaxSize().background(Theme.ground)) { Root(computers) }; ConsentCard(world.consent) } }
         }
     }
     Only.end()
+    runBlocking { desk?.end() }
     // What was written last goes to the disk
     runBlocking { withTimeoutOrNull(3_000) { withContext(world.writing) {} } }
     exitProcess(0)

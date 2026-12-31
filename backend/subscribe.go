@@ -37,6 +37,7 @@ type subscriber struct {
 	list         *listState
 	todos, ended []row
 	hasTodos     bool
+	notes        *noteFeed // it's told of notifications, not of the list (notes_open.go)
 }
 
 func newSubscriber(chatID string, send func([]byte) error) *subscriber {
@@ -112,7 +113,9 @@ func (s *subscriber) run() {
 			continue
 		}
 		var msg []byte
-		if s.chatID == "" {
+		if s.notes != nil {
+			msg = s.notes.news()
+		} else if s.chatID == "" {
 			msg = s.listNews()
 		} else {
 			msg = s.chatNews(evs)
@@ -279,11 +282,15 @@ func listChanged() {
 	listMu.Lock()
 	defer listMu.Unlock()
 	for s := range listSubs {
-		s.mu.Lock()
-		if len(s.pending) == 0 {
-			s.pending = append(s.pending, Event{Op: "list"})
-		}
-		s.mu.Unlock()
-		s.poke()
+		s.lookAgain()
 	}
+}
+
+func (s *subscriber) lookAgain() {
+	s.mu.Lock()
+	if len(s.pending) == 0 {
+		s.pending = append(s.pending, Event{Op: "list"})
+	}
+	s.mu.Unlock()
+	s.poke()
 }

@@ -116,6 +116,8 @@ fun elapsed() = SystemClock.elapsedRealtime()
 /** Whether the page goes only to be built anew, for a phone that's turned. */
 @Composable fun isTurning(): () -> Boolean { val activity = LocalActivity.current; return { activity?.isChangingConfigurations == true } }
 @Composable fun screenHigh(): Dp = LocalConfiguration.current.screenHeightDp.dp
+/** The window for a computer has a section of its own in the settings. */
+@Composable fun OnThisComputer() {}
 /** "As on this phone". */
 @Composable fun thisDevice() = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) tr("tablet", "планшете") else tr("phone", "телефоне")
 @Composable fun StayAwake(on: Boolean) { val view = LocalView.current; DisposableEffect(on) { view.keepScreenOn = on; onDispose { view.keepScreenOn = false } } }

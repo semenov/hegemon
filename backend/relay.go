@@ -522,8 +522,9 @@ func (pc *phoneChannel) serveSub(req rpcRequest, packs bool, reply func(int, any
 	switch req.Method {
 	case "SUB":
 		var args struct {
-			After   int64 `json:"after"`
-			Changes bool  `json:"changes"` // the app takes what changed instead of the whole (changes.go)
+			After   int64  `json:"after"`
+			Lang    string `json:"lang"`    // of the notifications
+			Changes bool   `json:"changes"` // the app takes what changed instead of the whole (changes.go)
 		}
 		json.Unmarshal(req.Body, &args)
 		pc.subbing.Lock()
@@ -538,6 +539,8 @@ func (pc *phoneChannel) serveSub(req rpcRequest, packs bool, reply func(int, any
 		var err error
 		if req.Path == "/chats" {
 			s = subscribeList(args.Changes, func(msg []byte) error { return send("list", msg) })
+		} else if req.Path == "/notes" {
+			s = subscribeNotes(args.After, args.Lang, func(msg []byte) error { return send("notes", msg) })
 		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
 			s, err = subscribeChat(id, args.After, args.Changes, packs, func(msg []byte) error { return send(pushKind(msg), msg) })
 		} else {

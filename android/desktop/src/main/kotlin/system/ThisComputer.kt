@@ -21,6 +21,7 @@ internal object ThisComputer {
     private val states = when (OS.here) { OS.Linux -> env("XDG_STATE_HOME") ?: home.resolve(".local/state"); OS.Mac -> home.resolve("Library/Application Support"); OS.Windows -> env("LOCALAPPDATA") ?: home.resolve("AppData/Local") }
     /** The window's own; `keys` in it is closed to the agents' sandboxes (backend/keys_closed.go). On a Mac "ai.semenov.hegemon" is the Mac app's. HEGEMON_WINDOW: another, for a trial. */
     val folder: File = env("HEGEMON_WINDOW") ?: states.resolve(if (OS.here == OS.Mac) "ai.semenov.hegemon.window" else "ai.semenov.hegemon")
+    val trial = env("HEGEMON_WINDOW") != null
     /** The server's; TOWER_STATE is a scratch one's, and `hegemon pair` goes by it too. */
     private val server: File = env("TOWER_STATE") ?: states.resolve("hegemon")
 

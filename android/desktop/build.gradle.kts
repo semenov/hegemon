@@ -68,6 +68,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("com.google.zxing:core:3.6.0") // draws the code for another device
+    implementation("com.github.hypfvieh:dbus-java-core:5.2.2") // notifications and the icon in the panel, on Linux; all Java
+    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+    runtimeOnly("org.slf4j:slf4j-nop:2.0.17") // else it says on every start that it has nowhere to log
     testImplementation("junit:junit:4.13.2")
 }
 

@@ -49,19 +49,7 @@ func pushKey(id *identity, phoneKey []byte) ([]byte, error) {
 
 // pushBox is the note as only that phone reads it: nonce ‖ ciphertext ‖ tag, bound to this computer's ID.
 func pushBox(key []byte, macID string, n pushNote, g *Glance) ([]byte, error) {
-	m := map[string]any{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task}
-	if n.Entry != "" {
-		m["entry"] = n.Entry
-	}
-	if n.Done {
-		m["done"] = "1"
-	}
-	if n.Do != "" {
-		m["do"], m["to"], m["agent"] = n.Do, n.To, engineName(n.Agent)
-		if len(n.Picks) > 0 {
-			m["picks"] = n.Picks
-		}
-	}
+	m := n.fields()
 	plain := mustJSON(m)
 	if len(n.pic) > 0 && len(plain)+len(n.pic)+100 <= maxBoxPlain { // the words and the buttons go first
 		m["pic"] = n.pic
@@ -87,6 +75,24 @@ func pushBox(key []byte, macID string, n pushNote, g *Glance) ([]byte, error) {
 	return sealBox(key, macID, plain)
 }
 
+// fields are what an app is told of a note.
+func (n pushNote) fields() map[string]any {
+	m := map[string]any{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task}
+	if n.Entry != "" {
+		m["entry"] = n.Entry
+	}
+	if n.Done {
+		m["done"] = "1"
+	}
+	if n.Do != "" {
+		m["do"], m["to"], m["agent"] = n.Do, n.To, engineName(n.Agent)
+		if len(n.Picks) > 0 {
+			m["picks"] = n.Picks
+		}
+	}
+	return m
+}
+
 // maxBoxPlain: the relay takes 2625 bytes (maxPushBox there), the seal is 28.
 const maxBoxPlain = 2560
 
@@ -103,7 +109,7 @@ func sealBox(key []byte, macID string, plain []byte) ([]byte, error) {
 // pushCollapse: a later note of the same chat, or task, replaces the one before on the screen. Said so
 // that the relay and Apple don't learn which chat.
 func pushCollapse(key []byte, n pushNote) string {
-	of := cmp.Or(n.Task, n.Chat) // each task's own: one mustn't replace another's
+	of := n.about() // each task's own: one mustn't replace another's
 	if of == "" {
 		return ""
 	}
@@ -217,11 +223,12 @@ func (n pushNote) in(lang string) pushNote {
 
 var onNotify atomic.Pointer[func(pushNote)] // the live comparison of agents looks at what would be sent (parity_live_test.go)
 
-// notify sends to every phone with a token, in the background.
+// notify sends to every phone with a token, in the background, and to the apps that listen for them (notes_open.go).
 func notify(n pushNote) {
 	if f := onNotify.Load(); f != nil {
 		(*f)(n)
 	}
+	keepNoted(n)
 	for _, d := range loadDevices() {
 		if d.PushToken != "" && !holds(d, n) {
 			go pushTo(d, n)

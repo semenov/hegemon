@@ -50,7 +50,7 @@ internal const val SCANS = false
 internal const val REOPENS = true
 
 /** The window's place in the system. */
-class Shell(val world: World?)
+class Shell internal constructor(val world: World?, internal val desk: Desk? = null)
 val LocalShell = staticCompositionLocalOf { Shell(null) }
 
 fun Shell.copy(text: String) = clipboard { setContents(StringSelection(text), null) }

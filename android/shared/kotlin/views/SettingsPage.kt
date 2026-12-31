@@ -43,6 +43,7 @@ import java.io.IOException
         if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
         else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) { UpdateHere(store) } }
     }
+    OnThisComputer()
     Section(trc("Mac", "Мак")) {
         val online = store.connection == Connection.Online
         Says(name, if (online) tr("Connected", "На связи") else if (store.connection == Connection.Connecting) tr("Connecting", "Подключение") else tr("Offline", "Не в сети"), if (online) Theme.green else Theme.muted)
