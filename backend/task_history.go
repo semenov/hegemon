@@ -26,7 +26,7 @@ type doneTask struct {
 
 // doneTasks is the finished tasks that match a search, all if it's empty, in no order. Not those of a project
 // in the Trash: the main screen has none of them. The tasks are only to read: the store puts
-// a new one in place of one that changed (writeTask).
+// a new one in place of one that changed (storeTask).
 func doneTasks(q string) []doneTask {
 	projects := shownProjects()
 	var out []doneTask

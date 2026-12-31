@@ -325,3 +325,10 @@ func testChat(t *testing.T, id string) *Chat {
 	t.Cleanup(func() { endChat(c) })
 	return c
 }
+
+// writeTask puts a task into the store as it is. Caller holds taskStore.
+func writeTask(s *storedTask, now int64) {
+	if w, changed := storeTask(&s.Todo, s.Project, s.Status, s.Order, now); changed {
+		w.do()
+	}
+}

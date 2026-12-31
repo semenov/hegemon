@@ -1,8 +1,8 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -145,9 +145,10 @@ var keyRe = regexp.MustCompile(`(?i)(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`)
 var taskStore struct {
 	sync.Mutex
 	dir     string                 // the folder it was read from: tests change stateDir
-	byID    map[string]*storedTask // by Todo.ID
-	written map[string][32]byte    // the sum of what each file has, or gets as soon as the disk takes it (late.go)
+	byID    map[string]*storedTask // by Todo.ID: what each file has, or gets as soon as the disk takes it (late.go)
 	usual   map[string][]int       // usualOf each project, until another of its tasks is done
+	turns   map[string]*fileTurn   // by path: whose write of a file is the latest
+	written int                    // how many writes were asked for, for the tests
 }
 
 func tasksDir() string { return filepath.Join(stateDir, "tasks") }
@@ -160,7 +161,7 @@ func loadTasks() {
 		return
 	}
 	taskStore.dir = tasksDir()
-	taskStore.byID, taskStore.written, taskStore.usual = map[string]*storedTask{}, map[string][32]byte{}, nil
+	taskStore.byID, taskStore.usual = map[string]*storedTask{}, nil
 	files, _ := filepath.Glob(filepath.Join(tasksDir(), keyPrefix+"*.json"))
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -180,9 +181,6 @@ func loadTasks() {
 			}
 		}
 		taskStore.byID[t.ID] = &t
-		cmp := t
-		cmp.Updated = 0
-		taskStore.written[t.ID] = sha256.Sum256(mustJSON(cmp))
 	}
 }
 
@@ -241,22 +239,74 @@ func projectTasks(project string) (open, done []Todo) {
 }
 
 // own is the task with lists of its own. The chat changes its tasks' runs and events in place, under its lock; what the store
-// has is read under the store's, or none (storedTasks): they share nothing (Dec 25).
+// has is read under the store's, or none (storedTasks): they share nothing (Dec 25) but the texts, which nobody can change.
 func (t Todo) own() Todo {
-	var out Todo
-	json.Unmarshal(mustJSON(t), &out)
-	return out
+	ownLists(reflect.ValueOf(&t).Elem())
+	return t
 }
 
-// saveTasks writes a project's tasks as the chat has them, and gives each a key it lacks. Caller
-// holds c.mu.
+// ownLists gives the value lists, maps and pointers of its own, all the way down. An empty list stays empty, not nil: the copy
+// is equal to what it's of (reflect.DeepEqual).
+func ownLists(v reflect.Value) {
+	if !v.CanSet() { // a field of another package's type, as time.Time's
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			n := reflect.New(v.Type().Elem())
+			n.Elem().Set(v.Elem())
+			ownLists(n.Elem())
+			v.Set(n)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			ownLists(v.Field(i))
+		}
+	case reflect.Slice:
+		if !v.IsNil() {
+			n := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+			reflect.Copy(n, v)
+			v.Set(n)
+			if holdsLists(v.Type().Elem()) {
+				for i := range v.Len() {
+					ownLists(v.Index(i))
+				}
+			}
+		}
+	case reflect.Map:
+		if !v.IsNil() {
+			n := reflect.MakeMapWithSize(v.Type(), v.Len())
+			for it := v.MapRange(); it.Next(); {
+				x := reflect.New(v.Type().Elem()).Elem()
+				x.Set(it.Value())
+				ownLists(x)
+				n.SetMapIndex(it.Key(), x)
+			}
+			v.Set(n)
+		}
+	}
+}
+
+// holdsLists: a value of this type may have something to copy in it.
+func holdsLists(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Struct, reflect.Slice, reflect.Map:
+		return true
+	}
+	return false
+}
+
+// saveTasks writes those of a project's tasks that changed, as the chat has them, and gives each a key it lacks. When it's back,
+// they're on the disk (or late.go has them): `hegemon task step` and `done` answer after it. The store is locked only to find
+// them, not while the disk writes. Caller holds c.mu.
 func (c *Chat) saveTasks() {
 	if c.deleted { // the project's next chat has them, or they went to the Trash with it
 		return
 	}
 	project := c.folderKey()
+	var writes []taskWrite
 	taskStore.Lock()
-	defer taskStore.Unlock()
 	loadTasks()
 	now := time.Now().UnixMilli()
 	put := func(t *Todo, status string, order int) {
@@ -267,9 +317,11 @@ func (c *Chat) saveTasks() {
 				t.Key = newKey()
 			}
 		}
-		s := &storedTask{Todo: *t, Project: project, Status: status, Order: order}
-		writeTask(s, now)
+		if w, changed := storeTask(t, project, status, order, now); changed {
+			writes = append(writes, w)
+		}
 	}
+	last := -1
 	for i := range c.todos {
 		t := &c.todos[i]
 		status := stNew
@@ -279,68 +331,134 @@ func (c *Chat) saveTasks() {
 		case t.Skipped != "":
 			status = stNeedsYou
 		}
-		put(t, status, i)
+		last++ // the place it has, if that's still after the one before: when the first is done, the others needn't be written
+		if old := taskStore.byID[t.ID]; old != nil && old.Status != stDone && old.Order > last {
+			last = old.Order
+		}
+		put(t, status, last)
 	}
 	for i := range c.doneTodos {
 		put(&c.doneTodos[i], stDone, 0)
 	}
+	taskStore.Unlock()
+	for _, w := range writes {
+		w.do()
+	}
 }
 
-// writeTask saves the task if anything in it changed; what the disk doesn't take is written later (late.go). Caller holds taskStore.
-func writeTask(s *storedTask, now int64) {
-	s.Updated = 0
-	sum := sha256.Sum256(mustJSON(s))
-	if sum == taskStore.written[s.ID] {
-		return
+// fileTurn keeps the writes of one task's file in their order, though they're made without the store's lock.
+type fileTurn struct {
+	sync.Mutex     // held while the disk writes; before late's locks, and never taken under taskStore's
+	asked      int // the latest write asked for; under taskStore
+	done       int // the latest made; under its own lock
+}
+
+// taskWrite is a task's file to be written, or removed (data nil).
+type taskWrite struct {
+	path, what, project string
+	data                []byte
+	turn                *fileTurn
+	n                   int
+	after               func()
+}
+
+// newWrite: caller holds taskStore, and calls do once it has let go of it.
+func newWrite(key, what, project string, data []byte) taskWrite {
+	path := taskFile(key)
+	f := taskStore.turns[path]
+	if f == nil {
+		f = &fileTurn{}
+		if taskStore.turns == nil {
+			taskStore.turns = map[string]*fileTurn{}
+		}
+		taskStore.turns[path] = f
+	}
+	f.asked++
+	taskStore.written++
+	return taskWrite{path: path, what: what, project: project, data: data, turn: f, n: f.asked}
+}
+
+// do writes it, unless a later one was quicker: that one has all of this one's too, and is on the disk by now.
+func (w taskWrite) do() {
+	w.turn.Lock()
+	if w.n > w.turn.done {
+		keepFile(w.path, w.data, w.what, lateTasks, func() *Chat { return chatOf(w.project) })
+		w.turn.done = w.n
+	}
+	w.turn.Unlock()
+	if w.after != nil {
+		w.after()
+	}
+}
+
+// storeTask takes the task into the store if anything in it changed, and gives its file to write; what the disk doesn't take is
+// written later (late.go). One that didn't change is only compared, 1 ms for 350 of them. Caller holds taskStore.
+func storeTask(t *Todo, project, status string, order int, now int64) (w taskWrite, changed bool) {
+	was := taskStore.byID[t.ID]
+	if was != nil && was.Status == status && was.Order == order && was.Project == project && reflect.DeepEqual(&was.Todo, t) {
+		return w, false
+	}
+	s := &storedTask{Todo: t.own(), Project: project, Status: status, Order: order}
+	if was != nil {
+		s.Updated = was.Updated
+		if bytes.Equal(mustJSON(was), mustJSON(s)) { // an empty list for none
+			taskStore.byID[s.ID] = s
+			return w, false
+		}
 	}
 	s.Updated = now
 	data, _ := json.MarshalIndent(s, "", " ")
-	project := s.Project
-	keepFile(taskFile(s.Key), data, "task "+s.Key, lateTasks, func() *Chat { return chatOf(project) })
-	s.Todo = s.Todo.own()
-	if was := taskStore.byID[s.ID]; s.Status == stDone || was != nil && was.Status == stDone {
+	w = newWrite(s.Key, "task "+s.Key, project, data)
+	if s.Status == stDone || was != nil && was.Status == stDone {
 		delete(taskStore.usual, s.Project)
 	}
-	taskStore.byID[s.ID], taskStore.written[s.ID] = s, sum
+	taskStore.byID[s.ID] = s
 	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
 		t := *s
-		keeping.Go(func() { keepTaskPictures(t) })
+		w.after = func() { keeping.Go(func() { keepTaskPictures(t) }) }
 	}
+	return w, true
 }
 
 // dropTask deletes a task for good (the user's Delete).
 func dropTask(id string) {
 	taskStore.Lock()
-	defer taskStore.Unlock()
 	loadTasks()
-	if t := taskStore.byID[id]; t != nil {
-		project := t.Project
-		keepFile(taskFile(t.Key), nil, "task "+t.Key+", deleted", lateTasks, func() *Chat { return chatOf(project) })
-		os.RemoveAll(imagesDir(taskPictures(id)))
-		delete(taskStore.usual, t.Project)
-		delete(taskStore.byID, id)
-		delete(taskStore.written, id)
+	t := taskStore.byID[id]
+	if t == nil {
+		taskStore.Unlock()
+		return
 	}
+	w := newWrite(t.Key, "task "+t.Key+", deleted", t.Project, nil)
+	delete(taskStore.usual, t.Project)
+	delete(taskStore.byID, id)
+	taskStore.Unlock()
+	w.do()
+	os.RemoveAll(imagesDir(taskPictures(id)))
 }
 
 // moveTasks follows a project's folder: renamed, or put in the Trash
 // (to: "" keeps them apart, under "trash/").
 func moveTasks(from, to string) {
-	taskStore.Lock()
-	defer taskStore.Unlock()
-	loadTasks()
 	if to == "" {
 		to = "trash/" + from + "@" + time.Now().Format("20060102-150405")
 	}
-	moveSchedules(from, to)
+	var writes []taskWrite
+	moveSchedules(from, to) // its lock comes before the store's
+	taskStore.Lock()
+	loadTasks()
 	now := time.Now().UnixMilli()
 	taskStore.usual = nil
 	for _, t := range taskStore.byID {
 		if t.Project == from {
-			s := *t
-			s.Project = to
-			writeTask(&s, now)
+			if w, changed := storeTask(&t.Todo, to, t.Status, t.Order, now); changed {
+				writes = append(writes, w)
+			}
 		}
+	}
+	taskStore.Unlock()
+	for _, w := range writes {
+		w.do()
 	}
 }
 

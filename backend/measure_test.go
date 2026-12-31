@@ -179,7 +179,7 @@ func TestMeasure(t *testing.T) {
 	say("  of it the items themselves", mb(now-after))
 	now = after
 	taskStore.Lock()
-	taskStore.byID, taskStore.written = nil, nil
+	taskStore.byID = nil
 	taskStore.Unlock()
 	for _, c := range everyone {
 		c.todos, c.doneTodos, c.ring = nil, nil, nil

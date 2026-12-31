@@ -58,6 +58,10 @@ is kept by its path as it is now and tried again after 5 s, later every minute, 
 the last moment of `shutdown` (`lastTry`) know of it. Memory has the newest meanwhile (`taskStore.byID`), so the app shows it right.
 - **A new task that isn't on the disk isn't added** (`notKept`): the app gets an error and keeps the text, an agent hears it from `hegemon task add`. Changes to a task that's there are taken, and wait for the disk.
 - Locks: `late` for moments only, `lateFile` for one write; inside `taskStore`, `linkStore`, `inbox.mu` and `c.mu`. The retry holds none of those while it writes, and tells the chats with nothing held.
+- **Only the tasks that changed are written** (hgm-dcqqzp, Dec 31). `saveTasks` compares each with the store's copy (`storeTask`, `reflect.DeepEqual`), so a change made anywhere, however deep, needs no mark; before, all were made into JSON at every step: 15 ms with 350 tasks, now 1.1,
+  and 5 for the disk. A task keeps its `order` while that's still after the one before, so finishing the first doesn't write all the others.
+- `taskStore` isn't held while the disk writes: a write is made ready under it (`newWrite`) and done after it (`taskWrite.do`). Each file has a turn (`fileTurn`): one overtaken by a later write of the same task waits for that and writes nothing. `c.mu` is held till the end, as whoever calls `saveTasks` relies on it,
+  and `hegemon task step` and `done` answer only then. What the store holds is only to read; to change it, `storeTask` with a copy (`own`).
 - A new file of ours that mustn't be lost: `keepFile`, under a lock of its own, rather than `writeAside` with a line in the log.
 - `TestLateTasks`, `TestLateLinksInbox`.
 
