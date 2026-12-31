@@ -97,7 +97,7 @@ func noteDevice(from, body []byte) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
-var deviceKinds = map[string]bool{"iphone": true, "ipad": true, "mac": true, "android": true, "linux": true}
+var deviceKinds = map[string]bool{"iphone": true, "ipad": true, "mac": true, "android": true, "linux": true, "browser": true}
 
 // changeDevice saves the first device that change says it changed.
 func changeDevice(change func(*pairedDevice) bool) (bool, error) {

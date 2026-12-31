@@ -20,6 +20,8 @@ const LOST = "the connection broke"
 export class Link {
   state: State = "connecting"
   welcome: Welcome | undefined
+  /** The way is there, but the computer isn't: it sleeps, or Lunokod isn't running on it. */
+  asleep = false
   /** Whoever wants to know that `state` has changed. */
   onState: () => void = () => {}
   private readonly dial: Dial
@@ -43,9 +45,13 @@ export class Link {
         if (!mine) return
         mine = false; this.wire = undefined
         for (const [id, a] of this.asks) if (!a.repeat) { this.asks.delete(id); clearTimeout(a.timer); a.no(new CallError(0, LOST)) }
-        if (why !== "lost") return this.set(why)
-        this.set(this.tries > 0 ? "offline" : "connecting")
-        const wait = Math.min(300 * 2 ** this.tries++, 5000)
+        if (why === "out" || why === "ticket") return this.set(why)
+        const other = this.asleep !== (why === "asleep")
+        this.asleep = why === "asleep"
+        this.set(this.tries > 0 || this.asleep ? "offline" : "connecting")
+        if (other) this.onState()
+        // A page nobody looks at doesn't knock all day; looked at again, it's connected at once (hurry)
+        const wait = Math.min(300 * 2 ** this.tries++, typeof document !== "undefined" && document.hidden ? 60_000 : 5000)
         this.again = setTimeout(() => this.start(), wait * (0.7 + Math.random() * 0.6))
       },
     })
@@ -58,7 +64,7 @@ export class Link {
   private set(s: State) { if (s !== this.state) { this.state = s; this.onState() } }
 
   private met(w: Welcome) {
-    this.tries = 0
+    this.tries = 0; this.asleep = false
     this.welcome = w
     this.set("online")
     this.onState()

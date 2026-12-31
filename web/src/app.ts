@@ -16,7 +16,7 @@ import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
-export type Route = { at: "home" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
   /** `n`: which of the files the task changed. */
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
@@ -28,6 +28,7 @@ export type UsageOf = { at: "usageOf"; axis: Axis; name: string; days: number }
 export function routeOf(hash: string): Route {
   let p: string[]
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
+  if (p[0] === "computer") return { at: "computer" }
   if (p[0] === "tasks") return { at: "tasks" }
   if (p[0] === "new" && p[1]) return { at: "new", project: p[1] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
@@ -41,6 +42,7 @@ export function hrefOf(r: Route): string {
   const e = encodeURIComponent
   switch (r.at) {
     case "home": return "#/"
+    case "computer": return "#/computer"
     case "tasks": return "#/tasks"
     case "settings": return "#/settings"
     case "devices": return "#/settings/devices"
@@ -176,6 +178,8 @@ export class OpenChat {
 
 export class App extends Watched {
   readonly link: Link
+  /** From another device: the computer has a page of its own, with a way to leave it (views/tie.tsx). */
+  readonly remote: boolean
   route: Route = { at: "home" }
   list: List | undefined
   /** Undefined until they have come. */
@@ -197,8 +201,9 @@ export class App extends Watched {
   private chats = new Map<string, OpenChat>()
   private asked = new Map<string, unknown>()
 
-  constructor(dial: Dial) {
+  constructor(dial: Dial, remote = false) {
     super()
+    this.remote = remote
     this.link = new Link(dial)
     this.pictures = new Pictures(path => this.link.call("GET", path))
     let page: string | undefined

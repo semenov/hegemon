@@ -1,0 +1,7 @@
+# The page of Lunokod in a browser for other devices (docs/web-app.md). It isn't deployed from here: tools/web-host.sh puts this folder and the built
+# page together in dist/web-host, and `homebase deploy` goes from there. Nothing else may ever live at this address.
+name = "lunokod-web"
+
+[deploy]
+  server = "root@base.semenov.ai"
+  domain = "web.lunokod.app"

@@ -512,7 +512,7 @@ func (s *webSession) serve(msg []byte) {
 	}
 	switch req.Method + " " + req.Path {
 	case "GET /api/devices":
-		reply(200, webDevices(s.browser.ID))
+		reply(200, webDevices(nil, s.browser.ID))
 		return
 	case "POST /api/unpair": // this browser alone, whatever else is on the list
 		reply(200, map[string]bool{"ok": true})
@@ -531,22 +531,22 @@ func (s *webSession) serve(msg []byte) {
 	reply(answerLogged(req))
 }
 
-// webDevices: only what they're called and when they were here. The account's email and anything to change about another device stay with the apps.
-func webDevices(me string) any {
-	_, body := listDevices(nil)
+// webDevices, for the browser with this key (tied through the relay) or this ID: only what they're called and when they were here. The account's email and anything to change about another device stay with the apps.
+func webDevices(key []byte, me string) any {
+	_, body := listDevices(key)
 	rows := body.(map[string]any)["devices"].([]deviceRow)
 	for i := range rows {
-		rows[i].Me = rows[i].ID == me
+		rows[i].Me = rows[i].Me || rows[i].ID == me
 	}
 	return map[string]any{"computer": conf().MacName, "devices": rows}
 }
 
-// webCalls is all that the page asks for; ":id" is one part of the path. Nothing that ties a device or removes another. Of files only what's inside a
-// project's own folder, what a task changed there, or what a message, an answer or a report in sight has or links to (sendFile, sendTaskFile); never
-// one that may hold keys (webMay, passFile).
+// webCalls is all that the page asks for, on this computer and from another device (relay.go) alike; ":id" is one part of the path. Nothing that ties
+// a device or removes another. Of files only what's inside a project's own folder, what a task changed there, or what a message, an answer or a report
+// in sight has or links to (sendFile, sendTaskFile); never one that may hold keys (webMay, passFile).
 var webCalls = map[string]bool{
 	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
-	"GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id comments": true,
+	"GET version": true, "GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id comments": true,
 	"POST chats": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true,
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,
 	"POST chats :id answertodo": true, "POST chats :id saytodo": true, "POST chats :id starttodo": true, "POST chats :id canceltodo": true,

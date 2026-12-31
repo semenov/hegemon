@@ -48,7 +48,7 @@ type rpcRequest struct {
 	from  []byte // the device's key
 	packs bool   // it takes messages packed
 	here  string // where it gets and brings files, if it's connected directly (direct.go); "": the relay's store
-	web   bool   // from a browser (web.go): no file that may hold keys
+	web   bool   // from a browser, on this computer or through the relay: no file that may hold keys
 }
 
 type rpcResponse struct {
@@ -169,7 +169,8 @@ type phoneChannel struct {
 	sc       *secureChannel
 	phoneKey []byte
 	hello    *handshakeMsg // what it said of itself, until its first message opens; the reading loop's alone
-	code     *codeRun // a device that typed digits is halfway (code.go)
+	browser  bool          // not an app of ours: it may ask for what the page needs and no more (webMay, docs/web-app.md)
+	code     *codeRun      // a device that typed digits is halfway (code.go)
 	deflate  bool
 	parts    bool   // long messages go in parts (parts.go)
 	coming   []byte // the parts of one that are here; the reading loop's alone
@@ -333,7 +334,7 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 		if plain == nil {
 			return
 		}
-		if m.tunnelMessage(ch, pc, plain) {
+		if !pc.browser && m.tunnelMessage(ch, pc, plain) {
 			return
 		}
 		go m.serveRequest(ch, pc, plain)
@@ -354,7 +355,7 @@ type handshakeMsg struct {
 	API      int      `json:"api,omitempty"`    // what it can show (appRule)
 	Parts    bool     `json:"parts,omitempty"`  // it takes long messages in parts, and sends them so (parts.go)
 	To       []byte   `json:"to,omitempty"`     // directSign, when it comes directly
-	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android", "linux"; none from before Dec 31
+	Client   string   `json:"client,omitempty"` // which app: "ios", "mac", "android", "linux", "web"; none from before Dec 31
 }
 
 func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
@@ -396,6 +397,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 			m.closeChan(ch, whyFailed, err.Error())
 			return
 		}
+		kind = d.Kind
 		log.Printf("relay: paired %s (%s)", d.Name, d.ID)
 	default:
 		m.closeChan(ch, whyHandshake, "bad handshake")
@@ -424,7 +426,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	}
 	welcome, _ := json.Marshal(w)
 	pc.mu.Lock()
-	pc.sc, pc.phoneKey, pc.hello = sc, h.Key, &h
+	pc.sc, pc.phoneKey, pc.hello, pc.browser = sc, h.Key, &h, kind == "browser"
 	pc.mu.Unlock()
 	m.later(ch, frameData, welcome) // nothing goes before it: the phone asks for something only once it has it
 }
@@ -450,7 +452,17 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
-	req.from, req.packs, req.here = pc.phoneKey, pc.deflate, m.here
+	if pc.browser {
+		if !webMay(req.Method, req.Path) || !webBodyFits(req) {
+			reply(403, errBody("not from a browser"))
+			return
+		}
+		if req.Path == "/api/devices" {
+			reply(200, webDevices(pc.phoneKey, ""))
+			return
+		}
+	}
+	req.from, req.packs, req.here, req.web = pc.phoneKey, pc.deflate, m.here, pc.browser
 	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
 	defer serving.RUnlock()
 	noteUser(req)

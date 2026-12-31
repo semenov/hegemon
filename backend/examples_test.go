@@ -359,7 +359,7 @@ func TestExampleAnswers(t *testing.T) {
 	emptyState(t)
 	_, missing := callAPI(rpcRequest{Method: "GET", Path: "/api/chats/none/earlier?before=x"})
 	example(t, "answers", map[string]any{"about": "Answers to requests, by their id: one with a body, one that went wrong. Show `error` as it is, go by `code` where there is one.", "messages": []any{
-		rpcResponse{ID: 1, Status: 200, Body: mustJSON(versionInfo{API: 16, Name: "Workbench", Waiting: 2, Unread: 1, Working: 1, AppAPI: 1, Can: serverCan})},
+		rpcResponse{ID: 1, Status: 200, Body: mustJSON(versionInfo{API: 16, Name: "Workbench", System: "mac", Waiting: 2, Unread: 1, Working: 1, AppAPI: 1, Can: serverCan})},
 		rpcResponse{ID: 2, Status: 404, Body: mustJSON(missing)},
 	}})
 }

@@ -10,7 +10,7 @@ Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/we
   One more library, `@noble/ciphers` (small, audited, needs nothing): browsers have no ChaCha20-Poly1305, which files are sealed with. No router, no state store, no Markdown one, no CSS one. `package.json` has exact versions.
 - **`tools/web.sh`** checks the types, runs the tests and builds into `backend/web/`, which **is in git** and goes into the program (`//go:embed`, `backend/web_assets.go`). So the server is built without Node, by others too.
   `web/built.sum` says of which source it was built; `tools/test.sh` fails if that's another one. A conflict in `backend/web` or `built.sum` at a rebase: take either side, then `tools/web.sh`.
-- `web/src/net/`: the connection. `wire.ts` is what a way to the computer has to do (`Dial`), `door.ts` the only one now, `link.ts` requests, subscriptions and connecting anew over whichever it is. The way is chosen in `main.tsx` alone: the relay will be another `Dial`.
+- `web/src/net/`: the connection. `wire.ts` is what a way to the computer has to do (`Dial`), `door.ts` the one on this computer, `relay.ts` the one from other devices, `link.ts` requests, subscriptions and connecting anew over whichever it is. The way is chosen in `main.tsx` and `remote.tsx` alone.
 - `web/src/model/`: what's known, with no React in it, after the app for Android file by file (`chat.ts`, `closing.ts`, `markdown.ts`, `tasks.ts`…). Tests, `web/test/`, by the same examples as the apps', `protocol/*.json`; run by Node as they are.
 - `web/src/app.ts`: the store and the addresses (`#/chat/<id>/task/<id>`). `web/src/views/`: the screens. Under 800 points one pane with a way back, from 800 the list beside it, from 1240 the tasks as a third.
 - Texts are `tr("English", "Русский")` as in the apps, the other six languages from the same `backend/words`, given at `/words/<language>.json`. `tools/words.py` reads TypeScript too.
@@ -43,7 +43,7 @@ As the iPhone's (`docs/settings.md`, `docs/token-usage.md`, `docs/pace.md`), por
 
 hgm-m5jpq6, Dec 31. Attached in a chat, a task and a new project; shown in messages, answers, steps, reports and questions; downloaded.
 
-- **The way is every app's**: `POST /api/uploads`, a sealed file by PUT, and back by GET, only at the page's own address, `/v1/blobs/<id>` (`passed` in `web.go`, `servePassed` of `direct.go` behind it). So nothing changes when the relay comes. 120 MB went in 4 s.
+- **The way is every app's**: `POST /api/uploads`, a sealed file by PUT, and back by GET, only at the page's own address, `/v1/blobs/<id>` (`passed` in `web.go`, `servePassed` of `direct.go` behind it). From another device it's the relay's store, by the same words. 120 MB went in 4 s.
 - **Taking** (`model/enclosed.ts`): the plus, a drop anywhere on the pane, a paste. A table or a text copied from a program brings its picture along: then the words are pasted (`meansFiles`). A folder is refused in words.
   Pictures as on the iPhone, four, smaller, inside the message; the fifth and what the browser can't read go as files, up to 200 MB. They're kept in memory only, so a new version of the page waits till they're sent (`App.renew`).
 - **Order**: a message waits for the files of those written before it. A break in the connection: it goes on by itself, as words do.
@@ -84,35 +84,50 @@ On Linux the link is among `xdg-open`'s arguments for a moment, which other user
 
 ## Taking it out
 
-`web/`, `backend/web*.go`, `backend/web/`, `tools/web.sh`, `tools/web-demo.py`, this file; then what the compiler and `grep -rn "web.sh\|web/src\|webRows\|webPath\|webLocal\|cmdWeb"` name: a few lines in
-`devices.go`, `focus.go`, `keys_closed.go`, `main.go`, `tools/words.py`, `tools/test.sh`. `serveSub` in `relay.go` may stay.
+`web/`, `backend/web*.go`, `backend/web/`, `tools/web.sh`, `tools/web-demo.py`, `tools/web-host.sh`, `tools/web-remote.py`, `relay/web.go`, this file; then what the compiler and `grep -rn "web.sh\|web/src\|webRows\|webPath\|webLocal\|cmdWeb"` name: a few lines in
+`devices.go`, `relay.go` (`pc.browser`), `identity.go`, `focus.go`, `keys_closed.go`, `main.go`, `tools/words.py`, `tools/test.sh`. `serveSub` in `relay.go` may stay.
 
-## From other devices: a proposal
+## From other devices (hgm-bh7jyx, Dec 31)
 
-Nothing of this is made. The user hasn't decided yet; relay, DNS and site untouched.
+One page of ours for everybody, over https, planned at `https://web.lunokod.app`. **Not deployed yet: the user's yes is needed** for DNS, the page and the relay. The browser is tied as any device, by the digits or the link of `hegemon pair`,
+and talks through the relay by today's protocol, sealed end to end. The relay sees no more than of an iPhone.
 
-**First step: one page of ours over https, and the relay.** Say `web.lunokod.app`. The browser is tied as any device, by the QR code's link or the digits, and talks to the computer through the relay by today's protocol, sealed end to end. The relay sees no more than of an iPhone.
+- Names for each computer were dropped with the user: they lead to a home address only, every computer would need a certificate, and Let's Encrypt gives [50 a week for a domain](https://letsencrypt.org/docs/rate-limits/).
+- **Two pages of one source.** `main.tsx` is the one on the computer, `remote.tsx` (`web/remote.html`) this one; `backend/web` has nothing of the relay in it. What only this one has: `net/relay.ts`, `seal.ts`, `digits.ts`, `computers.ts`, `views/tie.tsx`, given to `Root` from outside.
+- **`seal.ts`**: WebCrypto does X25519, HKDF, HMAC; the cipher is the library's that files are sealed with. **`digits.ts`** needs only a point by its x (BigInt), WebCrypto multiplies.
+  `web/test/relay.test.ts` holds both to `protocol/crypto.json`, and plays a computer behind a relay: tying, lost answers, parts, forged and repeated messages.
+- **The welcome proves nothing**: `proven` asks `/api/version` sealed, and only an answer that opens makes a connection. A word in the open after the handshake is a lost connection. `not_paired` before it may be the relay's lie, so the key isn't deleted for it.
+- **The key**: a pair for each computer, not extractable, in IndexedDB (`computers.ts`), read back after it's written: a private window may keep nothing. Tied again, the browser goes with the same key.
+  Safari [deletes what a site has stored](https://webkit.org/blog/11338/cname-cloaking-and-web-privacy/) after 7 days without a visit, unless it's on [the Home Screen](https://webkit.org/?p=10218), which has a store of its own: the page says so before tying.
+- **A link in the address** (`#relay=…`) is taken out at once and always asked about; one with another key for a known computer is warned of; one through another relay is refused.
+- **What a browser may**: `webCalls` and `webFields`, the same as on the computer, and `webDevices` without the email. **A call added there for the local page is open to a browser anywhere**: think of both.
+  A page that somebody replaced could tie itself as an iPhone, so this narrows the harm of a stolen browser, not of a replaced page.
+- `#/computer`, from the computer's name over the list: taking this browser off, other computers, adding one. "Disconnect" in the settings leads there.
+- **The relay**: `WEB_ORIGIN` (`relay/web.go`), one exact address; without it no page is let in and nothing has changed. With it that page may connect, ask whose digits those are, and bring and take files (`/v1/blobs/`, by the computer's word as every app).
+- **The host**: `web/host`, nginx with files alone, no log of visits, the policy in `nginx.conf`. `tools/web-host.sh` puts it together in `dist/web-host`. Nothing else may live at that address: another page there would share the key's store.
+- Versions: this page meets older and newer servers, as the iPhone does: ask `can` before showing what's new. The page on the computer is always of one version with its server.
 
-- One certificate for one address, free. Names for each computer were dropped: they lead to a home address only, every computer would need a certificate, and Let's Encrypt gives [50 a week for a domain](https://letsencrypt.org/docs/rate-limits/), renewals aside.
-  A certificate for a local address (192.168…) nobody gives; one made at home has to be installed on each device by hand.
-- **The handshake.** X25519 is in WebCrypto of [Firefox, Safari](https://blogs.igalia.com/jfernandez/?p=1913) and [Chrome](https://groups.google.com/a/chromium.org/g/blink-dev/c/A7lbRONS1lY); HKDF and SHA-256
-  everywhere. ChaCha20-Poly1305 (the page has it now, from the library for files) [can't be counted on in Safari](https://developer.chrome.com/docs/modern-web-guidance/guides/security/client-side-encryption).
-  So either a small audited library for that one cipher, and nothing changes in the protocol (**advised**), or AES-GCM as a second choice in the handshake. Digits need arithmetic on P-256 that WebCrypto doesn't give: begin with the link, then the same library family.
-- **The key** in IndexedDB, not extractable, as now. Safari [deletes what a site has stored](https://webkit.org/blog/11338/cname-cloaking-and-web-privacy/) after 7 days of use without a visit, unless the page is [on
-  the Home Screen](https://webkit.org/?p=10218): then the browser has to be tied again. So the page advises to put it there.
-- **The risk: whoever changes the page on our server gets the chats** of everyone who opens it then, though the relay itself can't read a word. The apps don't have that: their code is signed and doesn't change under
-  one's hands. Names of our own for each computer would be no better: with the DNS ours, we could issue a certificate and stand in between.
-  What lessens it: the page on a host of its own with nothing else, no scripts from outside, a strict CSP; its files published with their hashes, and a check from outside that what's served is what's in git; a service worker that keeps the version one has and says when there's another.
-  What removes it: only the page from one's own computer, as now, or the app. To be said to people in plain words, and in the privacy policy.
-- **Versions.** The common page meets servers older and newer than itself, as the iPhone does: `api` in `welcome` and what the server says it can. The page on localhost stays of one version with its server.
-- **Traffic** goes through us, as an iPhone's away from home does (`docs/traffic.md`); the page itself is about 130 KB packed, once a version.
-- Work: the relay as a `Dial` with tests by `protocol/crypto.json`, tying, the page's host with its deployment, limits for strangers. No payment beyond the server there is.
+**The risk: whoever changes the page on our server gets the chats** of everyone who opens it then, though the relay itself can't read a word. The apps don't have that: their code is signed. The page says it where one ties.
+What lessens it: nothing else on that host, no scripts from outside, the CSP with Trusted Types,
+`tools/web-remote.py check <address>` (is what's served what git makes). Not made: that check by the clock from another machine, a service worker that keeps the version one has. What removes it: only the page from one's own computer, or the app.
+
+**Trying it**: a scratch relay (`docs/testing.md`) with `WEB_ORIGIN=http://127.0.0.1:<port>`, a scratch server with that `relay`, `tools/web-remote.py serve <port> ws://127.0.0.1:<relay's>`; the headers are those of `nginx.conf`. `hegemon pair --no-wait` gives digits and a link.
+Seen so, Dec 31, in Chromium and Playwright's WebKit: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
+  the computer gone and back, taken off from either side. Not in Firefox, nor on a real iPhone.
+
+**Putting it out**, after the yes:
+
+1. `web.lunokod.app` in DNS, to the server where lunokod.app is.
+2. `tools/web-host.sh`, then `homebase deploy` from `dist/web-host`.
+3. From the project's own `relay/`: `homebase env set WEB_ORIGIN=https://web.lunokod.app --prod`, then the relay's deployment as in `docs/how-we-work.md`.
+4. `tools/web-remote.py check https://web.lunokod.app`, tie a browser, take it off.
+5. The browser and its risk in `relay/privacy.*.md`, in eight languages, and a page in `manual/`, before it's told to others.
 
 **Second step, only if the relay turns out slow or dear: directly, in one network, without a certificate.** The two find each other through the relay, and our sealed protocol goes inside.
 
 | Way | On an iPhone | What it brings along |
 |---|---|---|
-| WebRTC data channel | works in Safari for years; home addresses are [hidden behind mDNS names](https://www.ietf.org/archive/id/draft-ietf-mmusic-mdns-ice-candidates-03.html), [with faults on iOS](https://bugs.webkit.org/show_bug.cgi?id=186302) | a large library in the server (pion), resolving those names |
+| WebRTC data channel | works in Safari for years; home addresses are [hidden behind mDNS names](https://www.ietf.org/archive/id/draft-ietf-mmusic-mdns-ice-candidates-03.html), [with faults on iOS](https://bugs.webkit.org/show_bug.cgi?id=186302) | a large library (pion), resolving the names |
 | WebTransport with `serverCertificateHashes` | [from iOS 26.4](https://caniuse.com/mdn-api_webtransport_webtransport_options_servercertificatehashes_parameter) | HTTP/3 in the server, a port open to the network, a new certificate every two weeks at most (its hash goes through the relay) |
 | Chrome's [permission for the local network](https://developer.chrome.com/blog/local-network-access) | no: Chrome on computers and Android | a question to the user; a plain `ws://` to the home address, which `backend/direct.go` has already |
 

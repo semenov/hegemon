@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react"
-import { hrefOf, why } from "../app.ts"
+import { go, hrefOf, why } from "../app.ts"
 import { agentsOf, engineName, googleKeeps, isReady, running } from "../model/agents.ts"
 import { chooseTongue, chosenTongue, firstOf, fullStop, said, tongueName, tr, trc } from "../model/language.ts"
 import { effortName, levelOf, modelLabel, modelNote, modelOf, type ModelPick } from "../model/models.ts"
@@ -40,7 +40,7 @@ export function SettingsPage() {
       <Opens name={tr("Agents and usage", "Агенты и расход")} value={ready.join(", ")} to={hrefOf({ at: "usage" })} />
       <Opens name={tr("Devices", "Устройства")} value="" to={hrefOf({ at: "devices" })} />
     </Section>
-    <div className="leave"><Press danger onClick={() => leave(true)}>{tr("Disconnect this browser", "Отключить этот браузер")}</Press></div>
+    <div className="leave"><Press danger onClick={() => app.remote ? go({ at: "computer" }) : leave(true)}>{tr("Disconnect this browser", "Отключить этот браузер")}</Press></div>
     {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “hegemon web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «hegemon web» в его Терминале.")}
       yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onYes={() => { leave(false); app.leave() }} onNo={() => leave(false)} />}
   </>

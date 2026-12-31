@@ -105,6 +105,7 @@ type relay struct {
 	reports              *reports
 	turns                turns  // of the model
 	models               string // the folder with the speech model for phones
+	web                  string // the address of the page that may be a device (web.go), or none
 }
 
 func write(ctx context.Context, c *websocket.Conn, data []byte) error {
@@ -273,7 +274,7 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, who)
 		return
 	}
-	c, err := websocket.Accept(w, r, nil)
+	c, err := websocket.Accept(w, r, rl.webMay())
 	if err != nil {
 		return
 	}
@@ -389,6 +390,7 @@ func main() {
 	}
 	// Off until everybody's computer is signed in: with it a computer without an email isn't connected.
 	rl.accounts.required = os.Getenv("SIGNIN_REQUIRED") == "1"
+	rl.web = webOrigin(os.Getenv("WEB_ORIGIN"))
 	go rl.blobs.sweep()
 	go rl.report()
 	go rl.accounts.keepSeen()
@@ -443,13 +445,14 @@ func (rl *relay) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/mac", rl.serveMac)
 	mux.HandleFunc("GET /v1/phone", rl.servePhone)
-	mux.HandleFunc("PUT /v1/blobs/{id}", rl.blobs.put)
-	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
-	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
+	mux.HandleFunc("PUT /v1/blobs/{id}", rl.forWeb(rl.blobs.put))
+	mux.HandleFunc("GET /v1/blobs/{id}", rl.forWeb(rl.blobs.get))
+	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.forWeb(rl.blobs.del))
+	mux.HandleFunc("OPTIONS /v1/blobs/{id}", rl.forWeb(webAsks))
 	mux.HandleFunc("GET /v1/model/{version}/{file...}", rl.serveModel)
 	mux.HandleFunc("POST /v1/push", rl.servePush)
 	mux.HandleFunc("POST /v1/computer/{op}", rl.accounts.computer)
-	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
+	mux.HandleFunc("GET /v1/code/{room}", rl.forWeb(rl.accounts.whoseRoom))
 	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
 	mux.HandleFunc("POST /v1/report", rl.serveReport)
 	mux.HandleFunc("GET /v1/about", rl.serveAbout)

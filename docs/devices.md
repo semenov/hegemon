@@ -96,7 +96,7 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 - iOS calls every phone "iPhone", so a second one becomes "iPhone 2"; names can be changed. Tied again, a device keeps its key, name and place in the list (`Net/Relay.swift`).
 - A removed device loses its connection at once, also when it was removed by the command (`dropGone`). Before, what it had subscribed to went on coming.
 - "Forget" in the app takes the device off the computer's list too: the request goes before the connection is dropped (it used to be cut off by that).
-- A browser let in by `hegemon web` is in the list too, its ID begins with `web-`; it has a door and a file of its own, `web.json` (`docs/web-app.md`).
+- A browser let in by `hegemon web` is in the list too, its ID begins with `web-`; its door and file are its own, `web.json` (`docs/web-app.md`). One elsewhere is a device of `kind` "browser".
 - `identity.lock` (flock): the command and the server write the same files.
 - **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, which gives a link to the app alone, below). After "Forget" it doesn't, until asked (`forgotThisMac`).
   The window for Linux does the same by `hegemon pair` (`docs/linux-app.md`, The same computer).

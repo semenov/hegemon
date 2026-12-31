@@ -7,6 +7,7 @@ package main
 type versionInfo struct {
 	API     int    `json:"api"`
 	Name    string `json:"name"`
+	System  string `json:"system"`  // "mac" or "linux": the page in a browser says it so
 	Waiting int    `json:"waiting"` // questions in chats, and tasks that can't go on without the user
 	Unread  int    `json:"unread"`
 	Working int    `json:"working"`
@@ -29,7 +30,7 @@ func versionNow(from []byte) versionInfo {
 	if d := findDevice(from); d != nil {
 		app = d.client()
 	}
-	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appRules[app].wanted, Can: serverCan, Relay: relayAbout.Load(), Direct: directNow()}
+	v := versionInfo{API: apiVersion, Name: conf().MacName, System: computerKind, Version: version, Ready: updateSince.Load() != 0, AppAPI: appRules[app].wanted, Can: serverCan, Relay: relayAbout.Load(), Direct: directNow()}
 	if v.Relay != nil {
 		v.AppOut = v.Relay.apps[app]
 	}

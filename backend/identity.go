@@ -38,7 +38,7 @@ type identity struct {
 type pairedDevice struct {
 	ID       string    `json:"id"` // hex of the start of SHA-256 of the phone's public key
 	Name     string    `json:"name"`
-	Kind     string    `json:"kind,omitempty"` // iphone | ipad | mac | android | linux; "" until an app since Dec 24 says it
+	Kind     string    `json:"kind,omitempty"` // iphone | ipad | mac | android | linux | browser (docs/web-app.md); "" until an app since Dec 24 says it
 	Key      []byte    `json:"key"`            // phone's X25519 public key
 	AddedAt  time.Time `json:"added_at"`
 	LastSeen time.Time `json:"last_seen,omitempty"`
@@ -216,7 +216,10 @@ func readDevices() ([]pairedDevice, error) {
 	if err := json.Unmarshal(data, &ds); err != nil {
 		return nil, fmt.Errorf("%s is damaged: %w", devicesPath(), err)
 	}
-	return ds, nil
+	// A browser is somebody's other computer, perhaps not theirs any more: not seen for long, it's off the list, as in web.go
+	return slices.DeleteFunc(ds, func(d pairedDevice) bool {
+		return d.Kind == "browser" && time.Since(d.AddedAt) > webForget && time.Since(d.LastSeen) > webForget
+	}), nil
 }
 
 // mendDevices, at the server's start.

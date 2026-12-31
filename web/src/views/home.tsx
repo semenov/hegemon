@@ -46,8 +46,9 @@ const asks = (all: InboxEntry[], chat: string) => { const e = all.find(e => e.ch
 
 function Top({ on }: { on: boolean }) {
   const app = useWatched(useApp()), s = app.link.state
+  const at = <><span className={"dot " + s} /><span className="cut">{s === "online" ? app.link.welcome?.name : connectionWords(s)}</span></>
   return <header className="top"><img src="/icon.svg" width={26} height={26} alt="" /><b>Lunokod</b><span className="grow" />
-    <span className="small muted line where"><span className={"dot " + s} /><span className="cut">{s === "online" ? app.link.welcome?.name : connectionWords(s)}</span></span>
+    {app.remote ? <a className="small muted line where" href={hrefOf({ at: "computer" })} aria-label={tr("Computer", "Компьютер")}>{at}</a> : <span className="small muted line where">{at}</span>}
     <a className={"icon-press" + (on ? " on" : "")} href={hrefOf({ at: "settings" })} aria-label={tr("Settings", "Настройки")} title={tr("Settings", "Настройки")}><Icon of="gear" size={18} /></a></header>
 }
 

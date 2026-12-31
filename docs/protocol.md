@@ -151,6 +151,9 @@ The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/w
 - `GET /api/devices` → `{computer, devices}`, without the account. `POST /api/unpair` takes off the browser that asks, no other; its connection ends.
 - Files as below (Files), by addresses of the same origin, `http://127.0.0.1:47434/v1/blobs/<id>`, with the words the requests give. `Origin` must be the page's; only a GET may be without one.
 
+**From another device** the same page, at an address of its own, is a device like the others: the relay, the handshake, digits or a link, with `"client":"web"` and `"kind":"browser"`. The computer gives it only what's in `webCalls` and `POST /api/unpair`, else 403, and no sites (`tun`). Unseen for 90 days it's off the list.
+The relay lets a page in only from its `WEB_ORIGIN`: `Origin` on `/v1/phone`, CORS on `/v1/code` and `/v1/blobs`. Without it no page at all. Apps say no `Origin`.
+
 ## Staying connected
 
 - **One connection a computer.** When it breaks: again after 0.5 s, doubling to 3 s, while the app is in front, and at once when the network changes. An opening that hangs gets another beside it every 4 s, the first to come through is taken; 15 s for all. Then subscribe again (below): what was missed comes by itself.
@@ -201,7 +204,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
+| `GET /api/version` | → `{api, name, system, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
 | `GET /api/log` | → `{log}`: the server's log for a report of a problem, without names, paths and words, up to 50 KB (`can`: `log`) |
 | `GET /api/devices` | → `{computer, kind, account: {mail?, computers?, erase?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |

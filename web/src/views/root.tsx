@@ -1,3 +1,5 @@
+import "../style.css" // here, not in main.tsx: remote.tsx is to have the same
+import "../files.css"
 import { type ReactNode, useEffect } from "react"
 import { type App, go, hrefOf, type Route } from "../app.ts"
 import { chatName } from "../model/items.ts"
@@ -14,29 +16,34 @@ import { AllTasks, ProjectTasks } from "./tasks.tsx"
 import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
 import { AppContext, ChatContext, useApp, useOpenChat, useWatched, useWide } from "./use.ts"
 
+/** What the page for other devices shows in place of what's here (tie.tsx): it's given from outside, so that the page on the computer itself has none of it. */
+export type Remote = { out(): ReactNode; away(app: App): ReactNode; page(back?: () => void): ReactNode }
+
 /** One pane, two or three, by the room there is. */
-export function Root({ app }: { app: App }) {
+export function Root({ app, remote }: { app: App; remote?: Remote }) {
   useWatched(app)
   const s = app.link.state
+  if (s === "out" && remote) return remote.out()
   if (s === "out" || s === "ticket") return <Door old={s === "ticket"} again={() => app.link.retry()} />
   if (s === "connecting" && !app.link.welcome) return <div className="wait full"><span className="spinner big" /></div>
-  if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("{app} isn't running on it, or is just starting. The page connects by itself.", "{app} на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
-  return <AppContext value={app}><Panes route={app.route} />{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
+  if (!app.link.welcome && remote) return remote.away(app)
+  if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("Lunokod isn't running on it, or is just starting. The page connects by itself.", "Lunokod на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
+  return <AppContext value={app}><Panes route={app.route} remote={remote} />{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
 }
 
-function Panes({ route }: { route: Route }) {
+function Panes({ route, remote }: { route: Route; remote?: Remote }) {
   const wide = useWide(1240), room = useWide(800), app = useApp(), n = app.waiting.length
   useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod" }, [n])
   // A task's changes are two columns of code: they get the whole window; a project's files, if it isn't wide enough for three
   const two = room && route.at !== "changes" && (wide || route.at !== "files")
   if (!two && route.at === "home") return <Home route={route} />
-  return <div className="panes">{two && <Home route={route} />}<Main route={route} back={!two} /></div>
+  return <div className="panes">{two && <Home route={route} />}{route.at === "computer" && remote ? remote.page(two ? undefined : () => go({ at: "home" })) : <Main route={route} back={!two} />}</div>
 }
 
 function Main({ route, back }: { route: Route; back: boolean }) {
   const app = useApp()
   switch (route.at) {
-    case "home": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
+    case "home": case "computer": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
     case "tasks": return <Alone title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined}><AllTasks /></Alone>
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />

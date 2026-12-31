@@ -33,6 +33,7 @@
           "question_pictures"
         ],
         "name": "Workbench",
+        "system": "mac",
         "unread": 1,
         "waiting": 2,
         "working": 1
