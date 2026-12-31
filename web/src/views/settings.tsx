@@ -7,6 +7,7 @@ import { dayMonth, moment } from "../model/times.ts"
 import { tongues } from "../model/words.ts"
 import { Icon, type Sign } from "./icons.tsx"
 import { ModelPanel } from "./model.tsx"
+import { mod } from "./keys.tsx"
 import { connectionWords, Pick, Press, Sure } from "./parts.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
 
@@ -26,6 +27,7 @@ export function SettingsPage() {
     <Section title={tr("App", "Приложение")}>
       <div className="plate-row"><span className="grow"><b>{tr("Language", "Язык")}</b><small>{tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")}</small></span>
         <Pick all={["", ...tongues]} picked={chosenTongue() ?? ""} name={t => t ? tongueName[t as keyof typeof tongueName] : tr(`As in the browser: ${tongueName[firstOf(navigator.languages)]}`, `Как в браузере: ${tongueName[firstOf(navigator.languages)]}`)} label={tr("Language", "Язык")} pick={t => chooseTongue(tongues.find(x => x === t))} /></div>
+      <button className="plate-row for-keys" onClick={() => app.showKeys(true)}><b className="grow">{tr("Keyboard shortcuts", "Сочетания клавиш")}</b><span className="muted">{mod("/")}</span></button>
     </Section>
     <NewChats />
     <Section title={tr("Notifications", "Уведомления")}>

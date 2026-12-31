@@ -52,7 +52,7 @@ function Question({ box }: { box: Box }) {
 /** The agent waits for a yes, or for answers of its own questions. */
 export function AskCard({ box }: { box: Box }) {
   const open = useChat()!, chat = useWatched(open.model), it = useWatched(box).item, way = chat.answering.get(it.id)
-  const asks = asksNow(it), waits = way === "sending" || way === "taken", on = asks && !waits && !!it.request_id
+  const asks = asksNow(it), waits = way === "sending" || way === "taken", on = asks && !waits && !chat.piece && !!it.request_id
   const answer = (allow: boolean, answers?: Record<string, string>) => open.answer(it.id, it.request_id!, allow, answers)
   return <div className={"question" + (asks ? " open" : "")}>
     {it.by && <AuthorName of={it.by} here={chat.meta.project} />}

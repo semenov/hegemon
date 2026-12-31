@@ -2,6 +2,7 @@ import type { InboxEntry } from "./inbox.ts"
 import { chatName, isBusy } from "./items.ts"
 import { own, tr } from "./language.ts"
 import { Rows } from "./rows.ts"
+import { wordStarts } from "./search.ts"
 import type { Todo } from "./tasks.ts"
 import { moment, type Ms } from "./times.ts"
 
@@ -73,6 +74,21 @@ export function homeOf(chats: ChatRow[], projects: Project[], now: Ms): { recent
     recent: live.filter(near).sort((a, b) => +b.pinned - +a.pinned || late(a, b)),
     rest: live.filter(e => !near(e)).sort(late), archived: all.filter(e => e.archived).sort(late),
   }
+}
+
+/**
+ * How well it matches a search, best first: the name starts with it, a word of the name does, the name has it, a word of the description starts with it, a
+ * word of the last message does. Undefined: not at all.
+ */
+export function rank(q: string, name: string, about = "", last = ""): number | undefined {
+  const n = name.toLowerCase()
+  return n.startsWith(q) ? 0 : wordStarts(n, q) ? 1 : n.includes(q) ? 2 : wordStarts(about.toLowerCase(), q) ? 3 : wordStarts(last.toLowerCase(), q) ? 4 : undefined
+}
+/** Names first, then descriptions and last messages; archived ones after the rest at each level; then the latest. */
+export function findIn(all: Entry[], query: string): Entry[] {
+  const q = query.trim().toLowerCase()
+  return all.flatMap(e => { const r = rank(q, e.name, e.project?.description, e.chat?.preview); return r === undefined ? [] : [{ e, r }] })
+    .sort((a, b) => a.r - b.r || +a.e.archived - +b.e.archived || b.e.active - a.e.active).map(x => x.e)
 }
 
 /** "Empty project" is the computer's word, not an agent's. */

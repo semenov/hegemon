@@ -4,6 +4,7 @@ import { type Shown, why } from "../app.ts"
 import { type QuestionPicture } from "../model/inbox.ts"
 import { type Kind, kindOf, pictureName, placeOf, sizeWords } from "../model/kinds.ts"
 import { tr } from "../model/language.ts"
+import { filePath, imagePath, itemPath } from "../model/paths.ts"
 import { addressOf, type Shot, shotOf } from "../model/pictures.ts"
 import { download } from "../net/files.ts"
 import { CallError } from "../net/link.ts"
@@ -18,9 +19,6 @@ const q = encodeURIComponent
 /** The requests for what an item, or a task's report, shows and links to. */
 export type From = { picture(src: string): string; file(src: string): string }
 export const FromContext = createContext<From | null>(null)
-const itemPath = (chat: string, what: string, item: string) => `/api/chats/${q(chat)}/${what}?item=${q(item)}`
-export const imagePath = (chat: string, item: string, n: number) => `${itemPath(chat, "image", item)}&n=${n}`
-export const filePath = (chat: string, item: string, src: string) => `${itemPath(chat, "file", item)}&src=${q(src)}`
 
 export function FromItem({ chat, item, children }: { chat: string; item: string; children: ReactNode }) {
   return <FromContext value={useMemo(() => ({ picture: src => `${itemPath(chat, "picture", item)}&src=${q(src)}`, file: src => filePath(chat, item, src) }), [chat, item])}>{children}</FromContext>

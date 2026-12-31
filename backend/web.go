@@ -546,8 +546,8 @@ func webDevices(key []byte, me string) any {
 // in sight has or links to (sendFile, sendTaskFile); never one that may hold keys (webMay, passFile).
 var webCalls = map[string]bool{
 	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
-	"GET version": true, "GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id comments": true,
-	"POST chats": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true,
+	"GET version": true, "GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id search": true, "GET chats :id around": true, "GET topics": true, "GET chats :id comments": true,
+	"POST chats": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true, "POST chats :id takeback": true,
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,
 	"POST chats :id answertodo": true, "POST chats :id saytodo": true, "POST chats :id starttodo": true, "POST chats :id canceltodo": true,
 	"POST chats :id restoretodo": true, "POST chats :id auto": true,

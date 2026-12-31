@@ -200,13 +200,13 @@ func TestWebLogin(t *testing.T) {
 		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/history"}, {"SUB", "/other"},
 		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
 		// Files are only looked at, and those with keys aren't
-		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}} {
+		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}, {"POST", "/api/topics"}, {"GET", "/api/topics/x"}, {"GET", "/api/chats/x/takeback"}, {"POST", "/api/chats/x/search"}, {"GET", "/api/search?q=a"}} {
 		if m := b.call(t, c[0], c[1], nil); m["status"] != float64(403) {
 			t.Errorf("%s %s: %v", c[0], c[1], m)
 		}
 	}
 
-	for _, c := range []string{"/api/projects/x/files?path=", "/api/projects/x/changes", "/api/projects/x/file?path=a", "/api/projects/x/find?q=a", "/api/chats/x/taskchanges?todo=t", "/api/chats/x/taskfile?todo=t&path=a"} {
+	for _, c := range []string{"/api/projects/x/files?path=", "/api/projects/x/changes", "/api/projects/x/file?path=a", "/api/projects/x/find?q=a", "/api/chats/x/taskchanges?todo=t", "/api/chats/x/taskfile?todo=t&path=a", "/api/chats/x/search?q=a&before=", "/api/chats/x/around?item=a", "/api/topics?q=a"} {
 		if m := b.call(t, "GET", c, nil); m["status"] == float64(403) {
 			t.Errorf("%s: %v", c, m)
 		}

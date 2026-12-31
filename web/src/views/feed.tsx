@@ -66,12 +66,13 @@ export function Feed({ open }: { open: OpenChat }) {
   })
 
   const hold = () => {
-    const top = box.current!.getBoundingClientRect().top
+    const top = box.current?.getBoundingClientRect().top
+    if (top === undefined) return
     for (const c of inside.current!.children) { const y = c.getBoundingClientRect(); if (y.bottom > top && c.id && !c.id.startsWith("r- ")) { s.from = { id: c.id, y: y.top }; return } }
   }
   const above = () => {
     if (lines.length > shown) { hold(); show(shown + FIRST) }
-    else if (chat.unfolded && chat.earlier > 0 && !chat.fetching) { hold(); open.earlier().then(hold) }
+    else if (chat.unfolded && chat.earlier > 0 && !chat.fetching) open.earlier(hold)
   }
   const onScroll = () => {
     const e = box.current!, left = e.scrollHeight - e.clientHeight - e.scrollTop
@@ -82,12 +83,12 @@ export function Feed({ open }: { open: OpenChat }) {
     if (e.scrollTop < 600) above()
   }
   const earlier = () => {
-    hold(); s.follow = false
-    if (!chat.unfolded) { chat.unfolded = true; show(shown + FIRST); chat.changed() } else open.earlier()
+    s.follow = false
+    if (!chat.unfolded) { hold(); chat.unfolded = true; show(shown + FIRST); chat.changed() } else open.earlier(hold)
   }
 
   return <div className="feed-room">
-    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} tabIndex={-1}>
+    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} tabIndex={-1} data-reply={chat.id}>
       <div className="feed-in" ref={inside}>
         {!loaded ? <div className="wait">{open.refused ? <p className="muted">{open.refused}</p> : <span className="spinner big" />}</div> : some.map(l => <LineView key={l.key} l={l} busy={chat.fetching} earlier={earlier} />)}
         {loaded && works(chat.state) && <div style={{ marginTop: 18 }}><Working state={chat.state} /></div>}
@@ -98,12 +99,13 @@ export function Feed({ open }: { open: OpenChat }) {
   </div>
 }
 
-function LineView({ l, busy, earlier }: { l: Line; busy: boolean; earlier(): void }) {
+/** `pre`: what its id begins with; a chat and a piece of it may be on the page together. `lit`: it's what was looked for. */
+export function LineView({ l, busy, earlier, pre = "r-", lit }: { l: Line; busy?: boolean; earlier?(): void; pre?: string; lit?: boolean }) {
   const style = { paddingTop: l.room }
   switch (l.is) {
     case "earlier": return <div id="r- earlier" className="middle" style={style}><button className="earlier" disabled={busy} onClick={earlier}>{busy ? <span className="spinner" /> : <Icon of="up" size={13} />}{tr(`Earlier conversation · ${l.count} messages`, "Разговор раньше · " + many(l.count, "сообщение", "сообщения", "сообщений"))}</button></div>
-    case "day": return <div id={"r-" + l.key} className="middle day" style={style}>{dayLabel(l.at)}</div>
-    case "time": return <div id={"r-" + l.key} className="time" style={style}>{clock(l.at)}</div>
-    case "row": return <div id={"r-" + l.key} style={style}><FeedRow row={l.row} /></div>
+    case "day": return <div id={pre + l.key} className="middle day" style={style}>{dayLabel(l.at)}</div>
+    case "time": return <div id={pre + l.key} className="time" style={style}>{clock(l.at)}</div>
+    case "row": return <div id={pre + l.key} style={style}>{lit ? <div className="lit"><FeedRow row={l.row} /></div> : <FeedRow row={l.row} />}</div>
   }
 }

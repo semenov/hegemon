@@ -9,7 +9,10 @@ import { ChatPane } from "./chat.tsx"
 import { Viewer } from "./enclosed.tsx"
 import { FilesPage } from "./files.tsx"
 import { Home, NewChat } from "./home.tsx"
+import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
+import { ReplyOver } from "./quotes.tsx"
+import { FoundPane, SearchPane } from "./search.tsx"
 import { DevicesPage, SettingsPage } from "./settings.tsx"
 import { TaskPage } from "./task.tsx"
 import { AllTasks, ProjectTasks } from "./tasks.tsx"
@@ -22,13 +25,14 @@ export type Remote = { out(): ReactNode; away(app: App): ReactNode; page(back?: 
 /** One pane, two or three, by the room there is. */
 export function Root({ app, remote }: { app: App; remote?: Remote }) {
   useWatched(app)
+  useKeys(app)
   const s = app.link.state
   if (s === "out" && remote) return remote.out()
   if (s === "out" || s === "ticket") return <Door old={s === "ticket"} again={() => app.link.retry()} />
   if (s === "connecting" && !app.link.welcome) return <div className="wait full"><span className="spinner big" /></div>
   if (!app.link.welcome && remote) return remote.away(app)
   if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("Lunokod isn't running on it, or is just starting. The page connects by itself.", "Lunokod на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
-  return <AppContext value={app}><Panes route={app.route} remote={remote} />{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
+  return <AppContext value={app}><Panes route={app.route} remote={remote} /><ReplyOver />{app.keys && <KeysPanel />}{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
 }
 
 function Panes({ route, remote }: { route: Route; remote?: Remote }) {
@@ -57,12 +61,13 @@ function Main({ route, back }: { route: Route; back: boolean }) {
 }
 
 /** A chat, and beside it, where it's wide, the project's tasks or one of them. */
-function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "task" }; back: boolean }) {
+function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "task" | "search" | "found" }; back: boolean }) {
   const app = useApp(), three = useWide(1240), open = useOpenChat(app, route.chat), topic = open.model.meta.project.startsWith("topic/")
   const here: Route = { at: "chat", chat: route.chat }, todos: Route = { at: "todos", chat: route.chat }, name = open.model.loaded ? chatName(open.model.meta) : ""
-  const side = route.at === "task" ? <Side title={tr("Task", "Задача")} back={three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>
+  const found = route.at === "found" && <FoundPane key={route.item} open={open} route={route} back={!three} />
+  const side = route.at === "search" || found && three ? <SearchPane key={"s " + route.chat} open={open} route={route as Route & { at: "search" | "found" }} narrow={!three} /> : found ? null : route.at === "task" ? <Side title={tr("Task", "Задача")} back={three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>
     : route.at === "todos" || three && !topic ? <Side title={three || !name ? tr("Tasks", "Задачи") : tr(`${name}: tasks`, `${name}: задачи`)} back={three ? undefined : here}><div className="page"><div className="page-in"><ProjectTasks /></div></div></Side> : null
-  return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} />}{side}</ChatContext>
+  return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} over={three && found || undefined} />}{!three && found}{side}</ChatContext>
 }
 /** A page that has no chat beside it. */
 const Alone = ({ title, back, children }: { title: string; back?: Route; children: ReactNode }) => <Side title={title} back={back} main><div className="page"><div className="page-in">{children}</div></div></Side>

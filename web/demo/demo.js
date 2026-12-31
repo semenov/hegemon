@@ -39,6 +39,11 @@
     return new Response(papers[id] && !o.method ? Uint8Array.from(atob(papers[id].sealed), c => c.charCodeAt(0)) : null)
   }
   let rev = 1, seq = 1, n = 0
+  // What was said in the first one long ago: a search finds it, and it comes in by parts
+  const weeks = [[L("Which color shall the morning ones be?", "Каким цветом делаем утренние?"), L("**Orange**, as the sun: it's told from the violet of the evening ones in the dark too.\n\n```swift\nstatic let morning = Color(hex: 0xFFB25C)\nstatic let evening = Color(hex: 0x9D8CFF)\n```", "**Оранжевым**, как солнце: он и в темноте отличается от фиолетового у вечерних.\n\n```swift\nstatic let morning = Color(hex: 0xFFB25C)\nstatic let evening = Color(hex: 0x9D8CFF)\n```")],
+    [L("Does it remind when the phone is silent?", "Напоминает ли, когда телефон без звука?"), L("Yes, it's marked as urgent, so it comes through.", "Да, напоминание помечено срочным и проходит.")], [L("Add the vitamins", "Добавь витамины"), L("Added: at 8:00, with the morning ones, in the same color.", "Добавил: в 8:00, вместе с утренними, тем же цветом.")]]
+  chats.c1.old = Array.from({ length: 40 }, (_, i) => { const ago = (45 - i) * 720, [ask, answer] = weeks[i % 3]; return [said("o" + i, ask, ago), text("p" + i, answer, ago - 1), { id: "q" + i, kind: "turn", ts: iso(now - (ago - 1) * min), duration_ms: 21000 }] }).flat()
+  const all = c => [...c.old ?? [], ...c.items], count = l => l.filter(i => i.kind === "user" || i.kind === "text").length
   const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: c.model?.startsWith("cx:") ? "codex" : "claude", model: c.model ?? "opus", effort: c.effort ?? "", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
   // The project's files, the same in each, and what the task with commits changed
   const files = {
@@ -90,13 +95,15 @@
     say(m) { this.onmessage?.({ data: JSON.stringify(m) }) }
     close() { setTimeout(() => this.onclose?.(), 0) }
     list() { if (has.list) this.say({ t: "list", rev: ++rev, chats: Object.keys(chats).map(row), topics: [], tasks: tasks.filter(t => t.stage !== "done"), inbox: { open: inbox(), history: 0 }, projects: "p", system: "mac", ...more }) }
-    whole(id) { const c = chats[id], of = f => tasks.filter(t => t.chat === id && f(t)); if (has.chats.has(id)) this.say({ t: "snap", chat: id, seq, items: c.items, meta: row(id), state: this.state(c), todos: of(t => t.stage !== "done"), done_todos: of(t => t.stage === "done"), earlier: 0 }) }
+    whole(id) { const c = chats[id], of = f => tasks.filter(t => t.chat === id && f(t)); if (has.chats.has(id)) this.say({ t: "snap", chat: id, seq, items: c.items, meta: row(id), state: this.state(c), todos: of(t => t.stage !== "done"), done_todos: of(t => t.stage === "done"), earlier: count(c.old ?? []) }) }
     state(c) { return { status: c.busy ? "thinking" : "idle", running: true, since: iso(Date.now()) } }
     events(id, ...all) { if (has.chats.has(id)) this.say({ t: "evs", chat: id, events: all.map(e => ({ ...e, seq: ++seq })) }) }
     async reply(id, words, own, pictures = [], some = []) {
       sent["u-" + own] = pictures
-      const c = chats[id], u = { id: "u-" + own, kind: "user", role: "user", state: "sent", text: words, ts: iso(Date.now()), ...(pictures.length ? { images: pictures.map(p => p.thumb) } : {}), ...(some.length ? { files: some.map(f => ({ name: f.name, size: f.size })) } : {}) }, a = { id: "r" + ++n, kind: "text", state: "streaming", text: "", ts: iso(Date.now()) }
-      c.items.push(u); c.busy = true; c.questions = []
+      const c = chats[id], u = { id: "u-" + own, kind: "user", role: "user", state: c.busy ? "queued" : "sent", takeable: c.busy, text: words, ts: iso(Date.now()), ...(pictures.length ? { images: pictures.map(p => p.thumb) } : {}), ...(some.length ? { files: some.map(f => ({ name: f.name, size: f.size })) } : {}) }, a = { id: "r" + ++n, kind: "text", state: "streaming", text: "", ts: iso(Date.now()) }
+      c.items.push(u)
+      if (c.busy) { this.events(id, { op: "put", item: { ...u } }); while (c.busy) await wait(100); if (!c.items.includes(u)) return; u.state = "sent"; u.takeable = false }
+      c.busy = true; c.questions = []
       this.events(id, { op: "put", item: u }, { op: "state", state: this.state(c) }); this.list(); await wait(900)
       c.items.push(a); this.events(id, { op: "put", item: { ...a } })
       const whole = L("This is an example: no agent reads it, and nothing here is real. On your computer the answer would come here word by word, just as this one does, with the commands the agent runs and the files it changes.", "Это пример: агента здесь нет и всё выдумано. На вашем компьютере ответ появлялся бы здесь по мере написания, как этот, вместе с командами агента и файлами, которые он меняет.")
@@ -129,7 +136,14 @@
         const name = src.split("/").at(-1), f = papers[name]
         return f ? ok({ url: `${location.origin}/v1/blobs/${name}`, key: f.key, token: "t", del_token: "d", name, size: f.size }) : this.say({ id: m.id, status: 404, body: { error: "no such file" } })
       }
-      if (what === "earlier") return ok({ items: [], earlier: 0 })
+      if (what === "earlier") { const old = chats[id].old ?? [], i = old.findIndex(x => x.id === asked.get("before")), to = i < 0 ? old.length : i, from = Math.max(0, to - 30); return ok({ items: old.slice(from, to), earlier: count(old.slice(0, from)) }) }
+      if (what === "around") {
+        const l = all(chats[id]), k = ["item", "before", "after"].find(k => asked.has(k)), i = l.findIndex(x => x.id === asked.get(k)), from = Math.max(0, k === "after" ? i + 1 : i - 20), to = k === "before" ? i : Math.min(l.length, i + 21)
+        return i < 0 ? this.say({ id: m.id, status: 404, body: { error: "not found" } }) : ok({ items: l.slice(from, to), earlier: count(l.slice(0, from)), later: count(l.slice(to)) })
+      }
+      if (what === "search") { const words = (asked.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean); return ok({ found: all(chats[id]).filter(x => x.text && words.every(w => x.text.toLowerCase().includes(w))).reverse().map(x => ({ id: x.id, ts: x.ts, mine: x.kind === "user", found: x.text })), next: "" }) }
+      if (what === "takeback") { const c = chats[id], u = c.items.find(x => x.id === b.item); if (u?.state !== "queued") return this.say({ id: m.id, status: 409, body: { error: "read already", code: "already_read" } }); c.items.splice(c.items.indexOf(u), 1); this.events(id, { op: "del", id: u.id }); return ok() }
+      if (m.path.startsWith("/api/topics")) return ok([])
       ok()
       if (what === "messages") return this.reply(id, b.text, b.client_id, b.images, b.files)
       const t = tasks.find(t => t.id === b.id); if (!t) return

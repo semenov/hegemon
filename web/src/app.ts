@@ -1,4 +1,5 @@
 import { Chat, LOCAL } from "./model/chat.ts"
+import { Drafts } from "./model/drafts.ts"
 import { type Enclosed, Enclosures } from "./model/enclosed.ts"
 import { entryWaits } from "./model/inbox.ts"
 import { hasId, type Item } from "./model/items.ts"
@@ -6,6 +7,7 @@ import { onLinux, said, tr } from "./model/language.ts"
 import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
 import { Pictures, type Shot } from "./model/pictures.ts"
+import { Searching } from "./model/search.ts"
 import type { Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
 import type { ModelInfo } from "./model/models.ts"
@@ -17,6 +19,8 @@ import type { Dial } from "./net/wire.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
 export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+  /** The search in a chat, and the conversation around one of those found. */
+  | { at: "search"; chat: string; q: string } | { at: "found"; chat: string; q: string; item: string }
   /** `n`: which of the files the task changed. */
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
@@ -33,6 +37,7 @@ export function routeOf(hash: string): Route {
   if (p[0] === "new" && p[1]) return { at: "new", project: p[1] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
+  if (p[0] === "chat" && p[1] && p[2] === "search") return p[4] ? { at: "found", chat: p[1], q: p[3], item: p[4] } : { at: "search", chat: p[1], q: p[3] ?? "" }
   if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
   if (p[0] === "settings") return { at: p[1] === "devices" ? "devices" : "settings" }
   if (p[0] === "usage") { const axis = axes.find(a => a === (p[1] === "all" ? "" : p[1])); return axis === undefined || axis && !p[2] ? { at: "usage" } : { at: "usageOf", axis, name: axis ? p[2] : "", days: Number(p[3]) || 0 } }
@@ -52,6 +57,8 @@ export function hrefOf(r: Route): string {
     case "chat": return `#/chat/${e(r.chat)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
     case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
+    case "search": return `#/chat/${e(r.chat)}/search/${e(r.q)}`
+    case "found": return `#/chat/${e(r.chat)}/search/${e(r.q)}/${e(r.item)}`
     case "changes": return `#/chat/${e(r.chat)}/task/${e(r.task)}/changes${r.n === undefined ? "" : "/" + r.n}`
     case "files": return `#/files/${e(r.project)}${r.path ? (r.was ? "/was/" : "/at/") + e(r.path) : r.only ? "/changed" : ""}`
   }
@@ -73,11 +80,18 @@ export type Shown = { pictures: { path: string; name: string }[]; at: number } |
 /** A chat with its connection to the computer. The last few stay as they were, so going back to one shows it at once. */
 export class OpenChat {
   readonly model: Chat
+  readonly searching: Searching
   refused = ""
   private app: App
   private users = 0
   private sub: { anew(): void; stop(): void } | undefined
-  constructor(app: App, id: string) { this.app = app; this.model = new Chat(id) }
+  constructor(app: App, id: string) {
+    this.app = app; this.model = new Chat(id)
+    this.searching = new Searching(async (q, before) => {
+      const b = await app.link.call("GET", `/api/chats/${id}/search?q=${encodeURIComponent(q)}&before=${encodeURIComponent(before)}`, undefined, { timeout: 40_000 })
+      return { found: (b?.found ?? []).filter((f: any) => typeof f?.id === "string"), next: b?.next ?? "" }
+    }, why)
+  }
 
   /** While something shows it; returns how to say that nothing does any more. */
   open(): () => void {
@@ -152,13 +166,14 @@ export class OpenChat {
     try { await this.post("question", { id: item }) } catch (e) { this.model.answered(item, false); this.app.tell(why(e)) }
   }
 
-  async earlier() {
+  /** `hold` is called right before it comes in, for the place one reads to be kept. */
+  async earlier(hold: () => void) {
     const m = this.model, first = m.first
     if (m.fetching || !m.earlier || !first) return
     m.fetching = true; m.changed()
     try {
       const b = await this.app.link.call("GET", `/api/chats/${m.id}/earlier?before=${encodeURIComponent(first)}`)
-      m.fetching = false
+      hold(); m.fetching = false
       m.before(b.items ?? [], b.earlier ?? 0)
     } catch (e) { m.fetching = false; m.changed(); this.app.tell(why(e)) }
   }
@@ -188,8 +203,13 @@ export class App extends Watched {
   notice = ""
   /** What's attached where one writes, and not sent yet. */
   readonly enclosed = new Enclosures()
+  readonly drafts = new Drafts()
   readonly pictures: Pictures
   shown: Shown | undefined
+  /** The list of the keys is open. */
+  keys = false
+  /** The search in the list is to have the keyboard as soon as it's there. */
+  seeking = false
   private old = false
   private noticeOver: ReturnType<typeof setTimeout> | undefined
   /** Those to choose from; undefined until they have come. */
@@ -223,6 +243,9 @@ export class App extends Watched {
   /** Loads the new page, if there's one. Words being written are kept (Composer); files aren't, so it waits till they and what's on its way are gone. */
   renew() { if (this.old && !this.enclosed.any && ![...this.chats.values()].some(c => c.unsent)) location.reload() }
 
+  showKeys(on: boolean) { this.keys = on; this.changed() }
+  /** To the search over the chats, wherever one is. */
+  seek() { this.seeking = true; if (!document.querySelector(".pane.home")) go({ at: "home" }); this.changed() }
   show(what: Shown | undefined) { this.shown = what; this.changed() }
   /** The file itself, out of what has come. */
   save(of: Shot | Blob, name: string) {

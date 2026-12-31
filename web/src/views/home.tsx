@@ -1,16 +1,18 @@
-import { memo, type ReactNode, useState } from "react"
+import { memo, type ReactNode, useEffect, useState } from "react"
 import { go, hrefOf, newId, type Route, why } from "../app.ts"
 import { entryAsks, entryNeeds, entryPlace, type InboxEntry } from "../model/inbox.ts"
 import { chatName, isBusy } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
-import { atWork, type ChatRow, doing, type Entry, homeOf, projectAbout } from "../model/lists.ts"
+import { atWork, type ChatRow, doing, type Entry, findIn, homeOf, projectAbout, rank } from "../model/lists.ts"
 import { plain } from "../model/markdown.ts"
 import { section, standing, type Todo, worksOf } from "../model/tasks.ts"
 import { ago, type Ms, moment } from "../model/times.ts"
 import { Composer } from "./composer.tsx"
 import { FilesPill } from "./files.tsx"
 import { Icon, type Sign } from "./icons.tsx"
+import { mod } from "./keys.tsx"
 import { Beacon, connectionWords, Empty, IconPress } from "./parts.tsx"
+import { SearchField } from "./search.tsx"
 import { stageColor, tasksWords } from "./tasks.tsx"
 import { AgentsCard } from "./usage.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
@@ -19,13 +21,20 @@ import { useApp, useNow, useWatched } from "./use.ts"
 export function Home({ route }: { route: Route }) {
   const app = useWatched(useApp()), now = useNow(30_000), list = app.list, state = app.link.state
   const at = "chat" in route ? route.chat : "", waiting = app.waiting
-  const [rest, showRest] = useState(false), [archived, showArchived] = useState(false), [all, showAll] = useState(false)
+  const [rest, showRest] = useState(false), [archived, showArchived] = useState(false), [all, showAll] = useState(false), [query, look] = useState(""), topicsFound = useTopics(query.trim()), [pick, move] = useState(0)
   if (!list) return <nav className="pane home"><Top on={route.at === "settings" || route.at === "devices"} /><div className="wait"><span className="spinner big" /></div></nav>
   const home = homeOf(list.chats.rows.filter(c => c.project), app.projects ?? [], now), general = list.general, topics = list.topics.rows
   const line = (e: Entry) => e.chat ? <ChatLine key={e.id} c={e.chat} name={e.name} on={at === e.chat.id} tasks={list.tasks.rows} asked={asks(waiting, e.chat.id)} now={now} />
     : <Line key={e.id} href={hrefOf({ at: "new", project: e.name })} on={route.at === "new" && route.project === e.name} light={<span className="hollow" />} name={e.name} pinned={e.pinned} when={e.active} now={now} words={projectAbout(e.project)} />
+  const q = query.trim().toLowerCase(), entries = [...home.recent, ...home.rest, ...home.archived]
+  const hits = q ? [...general && rank(q, chatName(general)) !== undefined ? [{ id: general.id, name: chatName(general), c: general }] : [], ...findIn(entries, q).map(e => ({ id: e.id, name: e.name, c: e.chat, e })),
+    ...[...topics.filter(t => rank(q, saidMessage(t.title)) !== undefined), ...topicsFound ?? []].filter((t, i, a) => a.findIndex(x => x.id === t.id) === i).map(c => ({ id: c.id, name: saidMessage(c.title), c }))] : []
+  const open = () => { const h = hits[pick]; if (!h) return; go(h.c ? { at: "chat", chat: h.c.id } : { at: "new", project: h.name }); look(""); (document.activeElement as HTMLElement).blur() }
   return <nav className="pane home" aria-label={tr("Projects", "Проекты")}><Top on={route.at === "settings" || route.at === "devices"} />
-    <div className="home-in">
+    {entries.length + topics.length > 1 && <SearchField id="find" value={query} set={s => { look(s); move(0) }} hint={tr("Find a project or a chat", "Найти проект или чат") + (matchMedia("(pointer: coarse)").matches ? "" : ` (${mod("K")})`)} step={by => move(Math.max(0, Math.min(hits.length - 1, pick + by)))} enter={open} away={() => look("")}
+      taken={e => { if (app.seeking) { app.seeking = false; e.focus(); e.select() } }} />}
+    {q ? <div className="home-in">{hits.map((h, i) => <div key={h.id} className={i === pick ? "picked" : ""} ref={i === pick ? e => { e?.scrollIntoView({ block: "nearest" }) } : undefined}>{"e" in h ? line(h.e) : <ChatLine c={h.c} name={h.name} on={at === h.id} tasks={list.tasks.rows} asked={asks(waiting, h.id)} now={now} sign={h.c === general ? "hall" : undefined} />}</div>)}
+      {!hits.length && topicsFound && <p className="muted pad">{tr("Nothing found", "Ничего не нашлось")}</p>}</div> : <div className="home-in">
       {state !== "online" && <div className="off">{connectionWords(state)}</div>}
       {waiting.length > 0 && <section className="waits"><h2 className="attention"><Icon of="tray" size={15} />{tr("Waiting for you", "Ждут вас")} <span>{waiting.length}</span></h2>
         {(all || waiting.length < 5 ? waiting : waiting.slice(0, 3)).map(e => <WaitRow key={e.id} e={e} now={now} />)}
@@ -39,8 +48,18 @@ export function Home({ route }: { route: Route }) {
       {home.rest.length > 0 && (home.recent.length === 0 ? home.rest.map(line) : <><Fold sign="folder" name={tr("Other projects", "Остальные проекты")} n={home.rest.length} open={rest} turn={() => showRest(!rest)} />{rest && home.rest.map(line)}</>)}
       {home.archived.length > 0 && <><Fold sign="archive" name={tr("Archived", "Архив")} n={home.archived.length} open={archived} turn={() => showArchived(!archived)} />{archived && home.archived.map(line)}</>}
       {topics.length > 0 && <><h2 className="home-head">{tr("Topics", "Темы")}</h2>{topics.map(c => <ChatLine key={c.id} c={c} name={saidMessage(c.title)} on={at === c.id} tasks={list.tasks.rows} asked={asks(waiting, c.id)} now={now} />)}</>}
-    </div>
+    </div>}
   </nav>
+}
+/** Topics by what was said in them, and those gone from the list with time: the computer looks. Undefined while it does. */
+function useTopics(q: string): ChatRow[] | undefined {
+  const app = useApp(), [got, set] = useState<{ q: string; rows: ChatRow[] }>()
+  useEffect(() => {
+    if (!q) return
+    const t = setTimeout(() => { const say = (rows: ChatRow[]) => set({ q, rows }); app.link.call("GET", `/api/topics?q=${encodeURIComponent(q)}`).then(b => say((Array.isArray(b) ? b : []).filter((c: any) => typeof c?.id === "string")), () => say([])) }, 250)
+    return () => clearTimeout(t)
+  }, [q])
+  return got?.q === q ? got.rows : undefined
 }
 const asks = (all: InboxEntry[], chat: string) => { const e = all.find(e => e.chat === chat && !e.task); return e && plain(entryAsks(e)) }
 

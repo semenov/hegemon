@@ -7,12 +7,14 @@ import { plain, preview } from "../model/markdown.ts"
 import { signedOut, signedOutWords } from "../model/tasks.ts"
 import { back, clock, dollars, duration, goesOn, running } from "../model/times.ts"
 import { toolInfo } from "../model/tools.ts"
+import { filePath, imagePath } from "../model/paths.ts"
+import { canChange, canTakeBack, comesBack, takeBack } from "../queued.ts"
 import { go } from "../app.ts"
 import { Answer, AskCard } from "./asks.tsx"
-import { filePath, imagePath } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Beacon, copied, IconPress, Press, TaskNumber } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
+import { SaidWords } from "./quotes.tsx"
 import { ChatTask } from "./tasks.tsx"
 import { ToolCard } from "./tool.tsx"
 import { useApp, useChat, useNow, useWatched, useWatchedAll } from "./use.ts"
@@ -60,14 +62,21 @@ function Bubble({ it }: { it: Item }) {
     {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <button key={k} disabled={!there} onClick={() => app.show({ pictures, at: k })}><img src={i.startsWith("data:image/") ? i : "data:image/jpeg;base64," + i} alt={tr("Picture", "Картинка")} /></button>)}</div>}
     {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="doc" size={17} color="var(--violet)" /><span>{f.name}</span>{!!f.size && <span className="time">{sizeWords(f.size)}</span>}</button>)}
     {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" />{tr("Secret", "Секрет")}</div>)}
-    {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <div className="typed"><Typed of={known} /></div>}</div>}
+    {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <SaidWords of={known} />}</div>}
     {it.state === "sending" ? <span className="time">{app.link.state === "online" ? tr("Sending…", "Отправляется…") : tr("No connection. It will go by itself.", "Нет связи. Отправится само.")}</span>
-      : it.state === "queued" ? <span className="time">{tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`)}</span>
+      : it.state === "queued" ? <Queued it={it} agent={agent} />
         : it.state === "failed" ? <>
           <span className="time bad"><Icon of="alert" size={13} />{it.error ? said(it.error) : tr("Not sent", "Не отправлено")}</span>
           {it.id.startsWith("local-") && <div className="presses"><Press small onClick={() => open.forget(it.id)}>{tr("Remove", "Убрать")}</Press><Press small onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</Press></div>}
         </> : <Clock it={it} />}
   </div>
+}
+
+/** It can still be changed, or not said at all. */
+function Queued({ it, agent }: { it: Item; agent: string }) {
+  const app = useApp(), open = useChat()!, may = !useWatched(open.model).piece && canTakeBack(it)
+  return <span className="queued"><span className="time">{tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`)}</span>
+    {may && (comesBack(it) ? <span className="spinner" /> : <>{canChange(it) && <button className="link" onClick={() => takeBack(app, open, it, true)}>{tr("Edit", "Изменить")}</button>}<button className="link" onClick={() => takeBack(app, open, it, false)}>{tr("Don't send", "Не отправлять")}</button></>)}</span>
 }
 
 /** Shows it folded to so many lines, and says whether that hides anything. */
@@ -102,7 +111,7 @@ function TurnEnd({ box }: { box: Box }) {
     const out = signedOut(it.signin, it.error), act = (what: string) => { ask(true); open.act(what).then(ok => { if (!ok) ask(false) }) }
     return <div className="turn-bad">
       <div className="bad line"><Icon of="warning" size={14} /><span>{out ? signedOutWords(out) : said(it.error)}</span></div>
-      {it.goes_on ? <><div className="muted">{goesOn(it.goes_on * 1000, !!it.until, now)}</div><button className="link" disabled={asked} onClick={() => act("dontgoon")}>{tr("Don't go on", "Не продолжать")}</button></>
+      {it.goes_on ? <><div className="muted">{goesOn(it.goes_on * 1000, !!it.until, now)}</div><button hidden={open.model.piece} className="link" disabled={asked} onClick={() => act("dontgoon")}>{tr("Don't go on", "Не продолжать")}</button></>
         : it.until ? <div className="muted">{back(it.until * 1000, now)}</div> : null}
       {it.cut && <GoOn it={it} off={asked} onClick={() => act("goon")} />}
     </div>

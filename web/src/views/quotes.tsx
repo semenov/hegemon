@@ -1,0 +1,59 @@
+import { useEffect, useMemo, useState } from "react"
+import { go } from "../app.ts"
+import { tr } from "../model/language.ts"
+import { codeIn, codeQuote, quoteOf, splitQuotes } from "../model/quote.ts"
+import { Icon } from "./icons.tsx"
+import { Typed } from "./prose.tsx"
+import { useApp } from "./use.ts"
+
+/** A quote as it looks in the box and in the message sent. */
+function Quote({ of, whole }: { of: string; whole?: boolean }) {
+  const c = codeIn(of), cut = whole ? "" : " clamp3"
+  return <div className="said-quote">{c?.place && <div className="mono violet cut">{c.place}</div>}<div className={(c ? "mono " : "") + "typed" + cut}>{c ? c.text : of}</div></div>
+}
+
+/** Over the words, in the box. */
+export function QuotesOver({ all, remove }: { all: string[]; remove?(i: number): void }) {
+  return <div className="quotes">{all.map((q, i) => <div key={i} className="line"><Quote of={q} />{remove && <button className="icon-press small" aria-label={tr("Remove the quote", "Убрать цитату")} title={tr("Remove the quote", "Убрать цитату")} onClick={() => remove(i)}><Icon of="cross" size={12} /></button>}</div>)}</div>
+}
+
+/** The person's words, with what they answer over them; a long quote opens by a click. */
+export function SaidWords({ of }: { of: string }) {
+  const { quotes, words } = useMemo(() => splitQuotes(of), [of]), [whole, set] = useState(false)
+  if (!quotes.length) return <div className="typed"><Typed of={of} /></div>
+  return <div className="said">{quotes.map((q, i) => <button key={i} aria-expanded={whole} onClick={() => { if (getSelection()?.isCollapsed !== false) set(!whole) }}><Quote of={q} whole={whole} /></button>)}{words && <div className="typed"><Typed of={words} /></div>}</div>
+}
+
+type Picked = { box: string; quote: string; x: number; y: number; under: boolean }
+/** What's selected, if there's a box it can be answered in: whatever holds such texts says which by `data-reply`. */
+function picked(): Picked | undefined {
+  const s = getSelection()
+  if (!s?.rangeCount || s.isCollapsed) return
+  const r = s.getRangeAt(0), of = (n: Node) => n instanceof Element ? n : n.parentElement, common = of(r.commonAncestorContainer), room = common?.closest<HTMLElement>("[data-reply]"), text = quoteOf(s.toString())
+  if (!room || !text || common!.closest("textarea, input")) return
+  const code = common!.closest<HTMLElement>(".code"), all = [...r.getClientRects()].filter(b => b.width > 0), see = (room.closest(".feed, .page") ?? room).getBoundingClientRect(), shown = all.filter(b => b.bottom > see.top && b.top < see.bottom)
+  if (!shown.length) return
+  // A phone has its own menu above what's selected
+  const under = matchMedia("(pointer: coarse)").matches || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0]
+  return { box: room.dataset.reply!, quote: code ? codeQuote(s.toString().replace(/^\n+|\n+$/g, ""), code.dataset.lang) : text, under, x: Math.max(80, Math.min(innerWidth - 80, at.left + at.width / 2)), y: Math.min(under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
+}
+
+/** "Reply" at what's selected. */
+export function ReplyOver() {
+  const app = useApp(), [at, set] = useState<Picked>()
+  useEffect(() => {
+    let down = false, t: ReturnType<typeof setTimeout> | undefined
+    const look = () => { clearTimeout(t); t = setTimeout(() => set(down ? undefined : picked()), 120) }
+    const press = (e: PointerEvent) => { if ((e.target as Element).closest?.(".reply-over")) return; down = e.pointerType === "mouse"; set(undefined) }, up = () => { down = false; look() }, away = () => { set(undefined); look() }
+    document.addEventListener("selectionchange", look); addEventListener("pointerdown", press, true); addEventListener("pointerup", up, true); addEventListener("scroll", away, true); addEventListener("resize", away)
+    return () => { clearTimeout(t); document.removeEventListener("selectionchange", look); removeEventListener("pointerdown", press, true); removeEventListener("pointerup", up, true); removeEventListener("scroll", away, true); removeEventListener("resize", away) }
+  }, [])
+  if (!at) return null
+  const reply = () => {
+    getSelection()?.removeAllRanges(); set(undefined)
+    app.drafts.quote(at.box, at.quote)
+    // Out of a place that was found: the box is the chat's
+    if (app.route.at === "found") go({ at: "chat", chat: at.box })
+  }
+  return <button className={"reply-over" + (at.under ? " below" : "")} style={{ left: at.x, top: at.y }} onMouseDown={e => e.preventDefault()} onClick={reply}><Icon of="into" size={15} color="var(--violet)" />{tr("Reply", "Ответить")}</button>
+}

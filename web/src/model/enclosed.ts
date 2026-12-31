@@ -26,7 +26,7 @@ function drawn(of: ImageBitmap, side: number, quality: number): string {
   return url.slice(url.indexOf(",") + 1)
 }
 
-async function pictureOf(f: File): Promise<Picture> {
+export async function pictureOf(f: File): Promise<Picture> {
   const of = await createImageBitmap(f)
   try {
     let data = ""
@@ -47,6 +47,13 @@ export class Enclosures extends Watched {
 
   put(at: string, all: Enclosed[]) { if (all.length) this.all.set(at, all); else this.all.delete(at); this.changed() }
   remove(at: string, id: string) { this.put(at, this.of(at).filter(e => e.id !== id)) }
+
+  /** Of a message that comes back: before what's here. Pictures there's no room for go as files. */
+  putBack(at: string, back: Enclosed[]) {
+    let room = PICTURES - this.of(at).filter(e => e.is === "picture").length
+    const fits = back.map((e): Enclosed => e.is === "file" || room-- > 0 ? e : { id: e.id, is: "file", name: e.name, file: new File([Uint8Array.from(atob(e.data), c => c.charCodeAt(0))], e.name) })
+    if (fits.length) this.put(at, [...fits, ...this.of(at)])
+  }
 
   /** What can't be taken is said in words. */
   async take(at: string, files: File[], folders: string[] = []): Promise<string> {

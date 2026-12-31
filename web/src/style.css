@@ -37,8 +37,8 @@ hr { border: 0; border-top: 1px solid var(--line) }
 .pane { display: flex; flex-direction: column; min-width: 0; height: 100%; flex: 1 }
 .panes > .home { flex: 0 0 clamp(290px, 27vw, 350px); border-inline-end: 1px solid var(--line) }
 .panes > .chat { position: relative }
-.pane > header { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 18px; flex: none }
-.pane > header h1 { font-size: 18.5px }
+:is(.pane, .chat-in) > header { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 18px; flex: none }
+:is(.pane, .chat-in) > header h1 { font-size: 18.5px }
 .head-name { flex: 1; min-width: 0; display: flex; flex-direction: column }
 .pill { display: flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 20px; background: var(--surface); color: var(--text); font-size: 15px; font-weight: 500 }
 .pill:hover { background: var(--raised) }

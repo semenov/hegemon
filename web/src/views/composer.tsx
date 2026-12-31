@@ -2,17 +2,26 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { Enclosed } from "../model/enclosed.ts"
 import { meansFiles, sizeWords } from "../model/kinds.ts"
 import { tr } from "../model/language.ts"
+import { joinQuotes } from "../model/quote.ts"
 import { Icon } from "./icons.tsx"
+import { QuotesOver } from "./quotes.tsx"
 import { useApp, useWatched } from "./use.ts"
 
 /** Where one writes. What's written is kept under `keep` till it's sent: also when the page loads anew. What's attached, while the page is there. */
-export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: string; hint: string; busy?: boolean; stop?(): void; send(s: string, enclosed: Enclosed[]): void | Promise<boolean>; focus?: boolean; note?: ReactNode }) {
-  const at = "draft " + keep, [text, set] = useState(() => read(at)), ref = useRef<HTMLTextAreaElement>(null), box = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null)
+export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { keep: string; hint: string; busy?: boolean; stop?(): void; send(s: string, enclosed: Enclosed[]): void | Promise<boolean>; focus?: boolean; note?: ReactNode; /** The arrow up while nothing is written. */ up?(): boolean }) {
+  const app = useApp(), drafts = useWatched(app.drafts), { quotes, words: text } = drafts.of(keep), set = (words: string) => drafts.put(keep, { ...drafts.of(keep), words }), ref = useRef<HTMLTextAreaElement>(null), box = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null)
   const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false), [over, hold] = useState(false)
-  const app = useApp(), all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
-  useEffect(() => { try { if (text) sessionStorage.setItem(at, text); else sessionStorage.removeItem(at) } catch { /* it's only not kept */ } }, [at, text])
+  const all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
   useLayoutEffect(() => { const e = ref.current!; e.style.height = "0"; e.style.height = e.scrollHeight + "px" }, [text])
   useEffect(() => { if (focus && !coarse) ref.current?.focus({ preventScroll: true }) }, [focus, keep])
+
+  // Something was put into it from elsewhere; under a page that lies over it, once that's gone
+  useEffect(() => {
+    const e = ref.current!
+    if (drafts.wanted !== keep) return
+    e.focus({ preventScroll: true })
+    if (document.activeElement === e) { drafts.wanted = ""; e.setSelectionRange(e.value.length, e.value.length) }
+  })
 
   const locked = useRef(goes)
   locked.current = goes
@@ -46,7 +55,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: 
   const said = text.trim(), some = !!said || enclosed.length > 0
   const press = async () => {
     if (!some || goes || reading) return
-    const way = send(said, enclosed), clear = () => { set(""); all.put(keep, []) }
+    const way = send(joinQuotes(quotes, said), enclosed), clear = () => { drafts.put(keep, { quotes: [], words: "" }); all.put(keep, []) }
     if (!way) return clear()
     going(true)
     const ok = await way
@@ -54,6 +63,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: 
     if (ok) clear()
   }
   return <div className="composer" ref={box}>{note}<div className={"field" + (over ? " over" : "")}>
+    {quotes.length > 0 && <QuotesOver all={quotes} remove={goes ? undefined : i => { drafts.put(keep, { quotes: quotes.filter((_, k) => k !== i), words: text }); ref.current?.focus({ preventScroll: true }) }} />}
     {(enclosed.length > 0 || reading) && <div className="enclosed">
       {enclosed.map(e => <div key={e.id} className={e.is === "picture" ? "pic" : "file"} title={e.name}>
         {e.is === "picture" ? <img src={"data:image/jpeg;base64," + e.thumb} alt={e.name} draggable={false} /> : <><Icon of="doc" size={17} color="var(--violet)" /><span className="clamp2">{e.name}</span><span className="faint">{sizeWords(e.file.size)}</span></>}
@@ -68,12 +78,12 @@ export function Composer({ keep, hint, busy, stop, send, focus, note }: { keep: 
         const files = [...e.clipboardData.files]
         if (meansFiles(files.map(f => f.name), e.clipboardData.getData("text/plain"))) { e.preventDefault(); take(files) }
       }} onKeyDown={e => {
+        if (e.key === "ArrowUp" && !e.altKey && !e.shiftKey && !text && !goes && up?.()) return e.preventDefault()
         // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
       }} />
-      {busy && !some && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
+      {busy && !some && !quotes.length && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
         : <button className="send" disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
     </div>
   </div></div>
 }
-const read = (at: string) => { try { return sessionStorage.getItem(at) ?? "" } catch { return "" } }

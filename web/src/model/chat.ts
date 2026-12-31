@@ -135,6 +135,10 @@ export class Chat extends Watched {
   fetching = false
   /** What was said before the agent last began anew is one row until it's asked for. */
   unfolded = false
+  /** A part of the conversation around a found message (views/search.tsx): to be read. Nothing comes to it, and nothing in it is answered or taken back. */
+  piece = false
+  /** Of a piece: messages after the last one here. */
+  later = 0
   seq = 0
   /** How many things have come that the person doesn't wait for: nothing on the screen moves for them. */
   unasked = 0
@@ -240,8 +244,15 @@ export class Chat extends Watched {
     this.boxes = [...add, ...rest]; this.earlier = left
     this.changed()
   }
+  /** Of a piece: the part after what's here. */
+  after(items: any[], left: number) {
+    const here = new Set(this.boxes.map(b => b.id))
+    this.boxes = [...this.boxes, ...items.map(readItem).filter(it => !here.has(it.id)).map(it => new Box(it, true))]; this.later = left
+    this.changed()
+  }
   /** What to ask for what was before by. */
   get first() { return this.boxes.find(b => hasId(b.item))?.id }
+  get last() { return this.boxes.findLast(b => hasId(b.item))?.id }
 
   // What's shown
 
@@ -321,7 +332,7 @@ export class Chat extends Watched {
 
   /** The turn the chat ended with, if nothing has been said since. */
   private get ended(): Item | undefined {
-    if (works(this.state)) return
+    if (this.piece || works(this.state)) return
     for (let i = this.boxes.length - 1; i >= 0; i--) { const it = this.boxes[i].item; if (it.kind !== "notice" && it.kind !== "task" && !isUnknown(it)) return it.kind === "turn" ? it : undefined }
   }
   /** The server's end broke it off: it goes on when the person says so. */

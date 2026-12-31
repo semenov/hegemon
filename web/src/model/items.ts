@@ -16,6 +16,7 @@ export type Author = { kind: string; name?: string; engine?: string; key?: strin
 export type Item = {
   id: string; kind: string; text?: string; state?: string; ts?: string
   images?: string[]; files?: FileRef[]; secrets?: string[]
+  /** The agent hasn't read it, and the computer can take it back. */ takeable?: boolean
   role?: string; from?: string; by?: Author; news?: NewsLine[]; re?: string
   tool?: string; tool_id?: string; input?: any; input_raw?: string; title?: string; title_ru?: string; result?: string; pictures?: number; bg?: Background
   parent?: string; fold?: string; request_id?: string; answer?: string

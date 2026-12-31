@@ -17,6 +17,7 @@ import { FromTask, QuestionPictures } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
 import { AuthorName, Beacon, Press, Sure, TaskNumber } from "./parts.tsx"
 import { Text, Typed, Words } from "./prose.tsx"
+import { SaidWords } from "./quotes.tsx"
 import { Changes, stepsWords } from "./tool.tsx"
 import { useClamp } from "./rows.tsx"
 import { Meta, Runs, tint } from "./tasks.tsx"
@@ -50,7 +51,7 @@ export function TaskPage({ id }: { id: string }) {
     try { await open.say(id, text, answer, enclosed); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
   }
   return <FromTask task={id}>
-    <div className="page"><div className="page-in">
+    <div className="page" data-reply={s === "cancelled" ? undefined : `${chat.id} ${id}`}><div className="page-in">
       <div className="small violet strong">{chatName(chat.meta)}</div>
       {t.title && <h1 className="task-name"><Words of={t.title} /></h1>}
       <Meta t={t} color={tint(t)} page />
@@ -143,7 +144,7 @@ function CommentRow({ c, here }: { c: Comment; here: string }) {
     : c.kind === "edit" ? [tr("Changed the task's text", "Изменил текст задачи"), "var(--muted)"] : c.decided ? [tr("Decision", "Решение"), "var(--accent)"] : c.passed ? [tr("Handed on to the task", "Передано в задачу"), "var(--muted)"] : []
   return <div className="comment"><div className="line"><AuthorName of={by} here={here} /><At c={c} /></div>
     {what && <div className="small" style={{ color }}>{what}</div>}
-    {c.kind === "edit" && c.was ? <Changes old={c.was} now={words} /> : words && <Folded on={by.kind !== "user" && words.length > 1500} text={words}>{own ? <div className="typed"><Typed of={words} /></div> : <Text of={words} />}</Folded>}
+    {c.kind === "edit" && c.was ? <Changes old={c.was} now={words} /> : words && <Folded on={by.kind !== "user" && words.length > 1500} text={words}>{own ? <SaidWords of={words} /> : <Text of={words} />}</Folded>}
     {w && <div className="small muted line"><Icon of="clip" size={13} />{w}</div>}
     {(c.state === "sending" || c.state === "queued") && <div className="time">{tr("On its way", "Отправляется")}</div>}
     {c.state === "failed" && <div className="time bad">{tr("Not sent", "Не отправлено")}</div>}
