@@ -36,6 +36,7 @@ chat %s (%s): NOT SAVED: %v
 chat %s can't be read, and stays where it is: %v
 chat %s: %d queued message(s) never echoed by Claude; marked sent
 chat %s: %d saves in its tail were cut off or are damaged
+chat %s: %s has another chat, %s, and it can't become a topic: %v
 chat %s: %s is in a page already, and stays as it is there
 chat %s: %s renamed to %s
 chat %s: %s stays: %v
@@ -49,6 +50,7 @@ chat %s: a picture to send again: %v
 chat %s: a question refused: %v
 chat %s: a resumed turn's cost made its own
 chat %s: a search of the home folder stopped: %s
+chat %s: a second one of %s, whose chat is %s: a topic now
 chat %s: a step the user has allowed goes through
 chat %s: a talk's decision: %v
 chat %s: a task moved to %s
