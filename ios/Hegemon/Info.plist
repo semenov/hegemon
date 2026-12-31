@@ -43,6 +43,10 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>So that the app works with your computer directly when both are in the same network, without the internet too.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>PushKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)ai.semenov.hegemon.push</string>
 	<key>UIAppFonts</key>
@@ -59,6 +63,7 @@
 	<array>
 		<string>fetch</string>
 		<string>audio</string>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

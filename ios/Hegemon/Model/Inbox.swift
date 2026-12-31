@@ -227,6 +227,7 @@ extension AppStore {
     /// Gone from the lists at once, back if the computer didn't take it.
     private func closing(_ e: InboxEntry, _ go: () async throws -> Void) async -> String? {
         withAnimation(.snappy) { _ = closedHere.insert(e.id) }
+        NoteAnswers.shared.drop(entry: e.id) // one from a notification that hasn't gone yet: this one counts
         do {
             try await go()
             return nil

@@ -197,5 +197,119 @@ final class PushTap: XCTestCase {
         XCTAssertTrue(app.staticTexts["The chat of the push"].waitForExistence(timeout: 20) || app.textViews["The chat of the push"].exists, "the chat didn't open")
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/tapped.png"))
     }
+
+    /// Opens a notification on the lock screen, where a long press does nothing here: to the left, then "View". False: no such button.
+    private func look(_ note: XCUIElement, _ springboard: XCUIApplication, _ button: String) -> Bool {
+        let f = note.frame, c = springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY))
+        c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: -120, dy: 0)))
+        let view = springboard.buttons["View"].firstMatch
+        guard view.waitForExistence(timeout: 3) else { return false }
+        view.tap()
+        return springboard.buttons[button].firstMatch.waitForExistence(timeout: 5)
+    }
+
+    /// Answers from notifications, the app closed, and the work on the lock screen: `tools/push-check.sh <key> <team> answer`.
+    func testAnswer() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let link = env["TOWER_PAIR_LINK"], let dir = env["TOWER_SHOTS"] else { throw XCTSkip("TOWER_PAIR_LINK, TOWER_SHOTS") }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        func step(_ name: String) { FileManager.default.createFile(atPath: dir + "/push-" + name, contents: nil) }
+        func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png")) }
+        func got(_ what: String, within s: Int) -> String? {
+            for _ in 0..<s {
+                if let t = try? String(contentsOfFile: dir + "/got-" + what, encoding: .utf8) { return t.trimmingCharacters(in: .whitespacesAndNewlines) }
+                sleep(1)
+            }
+            return nil
+        }
+        func note(_ text: String) -> XCUIElement { springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
+        func lock() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+
+        app.launchArguments = ["-pairLink", link]
+        app.launch()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 20) { allow.tap() }
+        sleep(12) // Apple gives the tokens, the computer hears of them
+        step("work")
+        sleep(12)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("island")
+        app.terminate()
+
+        step("ask1")
+        let first = note("Which color for the roof")
+        XCTAssertTrue(first.waitForExistence(timeout: 40), "no notification of the question")
+        first.press(forDuration: 1.5)
+        let blue = springboard.buttons["Blue"]
+        XCTAssertTrue(blue.waitForExistence(timeout: 8), "no buttons")
+        shot("buttons")
+        blue.tap()
+        XCTAssertEqual(got("Blue", within: 120), "1", "the answer didn't come, or came twice")
+        XCTAssertNotEqual(app.state, .runningForeground)
+        sleep(4) // it looks after the lock screen too
+        app.terminate()
+
+        lock()
+        sleep(2)
+        step("ask2")
+        let second = note("Which color for the door")
+        XCTAssertTrue(second.waitForExistence(timeout: 40), "no notification on the lock screen")
+        sleep(1)
+        shot("locked")
+        XCTAssertFalse(note("Which color for the roof").exists, "what's answered still stands on the lock screen")
+        step("off")
+        sleep(4)
+        let white = springboard.buttons["White"]
+        for n in 0..<6 where !white.exists { // a screen gone dark takes no touches: the button lights it, or puts it out if it wasn't
+            if n > 0 { lock(); sleep(1) }
+            _ = look(second, springboard, "White")
+        }
+        shot("locked-buttons")
+        XCTAssertTrue(white.exists, "no buttons on the lock screen")
+        white.tap()
+        XCTAssertTrue(note("Not sent yet").waitForExistence(timeout: 60), "it isn't said that the answer waits")
+        shot("waits")
+        step("on")
+        XCTAssertEqual(got("White", within: 240), "1", "the answer didn't go by itself, or went twice")
+        sleep(5)
+        shot("after")
+    }
+
+    /// The widget put on the home screen, for a look at it: after testAnswer, which leaves the app something to show.
+    func testWidget() throws {
+        guard let dir = ProcessInfo.processInfo.environment["TOWER_SHOTS"] else { throw XCTSkip("TOWER_SHOTS") }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + name + ".png")) }
+        XCUIApplication().launch() // unlocks the phone
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2.5)
+        let edit = springboard.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
+        edit.tap()
+        let add = springboard.buttons["Add Widget"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let search = springboard.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("Hegemon")
+        sleep(3)
+        shot("widget-search")
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Hegemon' AND elementType IN {9, 75, 48}")).allElementsBoundByIndex.last?.tap()
+        sleep(3)
+        shot("widget-small")
+        springboard.swipeLeft()
+        sleep(2)
+        shot("widget-medium")
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("widget-home")
+    }
 }
 #endif

@@ -8,10 +8,10 @@
 %s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup
 %s is back from the copy of %s
 %s is damaged, and no copy of it can be kept: %v
+%s isn't saved: %v
 %s: LOST, the disk doesn't take it: %v
 %s: NOT SAVED: %v
 %s: NOT SAVED: %v (%d files)
-%s isn't saved: %v
 %s: a tail without its chat stays
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
@@ -223,10 +223,10 @@ load: the computer is overloaded, a task of %s waits, ten minutes at most
 loaded %d chats
 local socket: %v
 local socket: no link given: %v
-log: %v
-machine %s stays: %v
 lock screen of %s: %s
 lock screen of %s: %s: %v
+log: %v
+machine %s stays: %v
 mail: %v
 models: %v
 models: the usual effort: %v

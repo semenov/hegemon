@@ -108,7 +108,7 @@ func answerFromNote(body json.RawMessage) (int, any) {
 	return status, resp
 }
 
-// answerEntry is answerNote for what's in the inbox. No lock held.
+// answerEntry is answerFromNote for what's in the inbox. No lock held.
 func (c *Chat) answerEntry(in noteAnswer, button bool, msg messageIn) (int, any) {
 	chat := c.meta.ID
 	c.mu.Lock()

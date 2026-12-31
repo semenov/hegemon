@@ -42,6 +42,7 @@
     `devices.json` (`push_kind`) and in the request. `env`: "sandbox" for Debug builds, "production" for Release, which TestFlight is; each has its own Apple server.
     TestFlight also needs `aps-environment` production, which Xcode puts in itself on export.
   - The computer tries again after 2, 10 and 30 s if the relay or Apple doesn't answer; an address Apple calls dead (410) is dropped.
+  - Buttons in a note, the work on the lock screen, the widget: `docs/lock-screen.md`.
   - `hegemon push-test [text]` sends one to every phone and says what came of it (no need for the server to run the same version).
     `tools/push-check.sh <key.p8> <team>`: the whole way with real pushes to a simulator with the app closed, one readable and one not
     (`PushTap/testReal`). Simulators on Apple silicon do get real pushes and run the extension.

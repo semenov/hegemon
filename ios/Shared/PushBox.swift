@@ -14,6 +14,12 @@ struct PushBox: Decodable {
     var task: String?
     /// The line of the inbox it's about.
     var entry: String?
+    /// How it can be answered here (NoteButtons.swift): pick | allow | go | say, where the answer goes, the ready answers.
+    var `do`: String?
+    var to: String?
+    var picks: [String]?
+    /// How the work goes, for the widget.
+    var glance: Glance?
 
     static func key(phone: Curve25519.KeyAgreement.PrivateKey, macKey: Data) -> Data? {
         guard let mac = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: macKey),
@@ -23,10 +29,18 @@ struct PushBox: Decodable {
     }
 
     /// `box` is base64 of nonce ‖ ciphertext ‖ tag, bound to the computer's ID.
-    static func open(_ box: String, mac: String, key: Data) -> PushBox? {
+    static func open(_ box: String, mac: String, key: Data) -> PushBox? { open(box, mac: mac, key: key, as: PushBox.self) }
+
+    static func open<T: Decodable>(_ box: String, mac: String, key: Data, as: T.Type) -> T? {
         guard let data = Data(base64Encoded: box), let sealed = try? ChaChaPoly.SealedBox(combined: data),
               let plain = try? ChaChaPoly.open(sealed, using: SymmetricKey(data: key), authenticating: Data(mac.utf8)) else { return nil }
-        return try? JSONDecoder().decode(PushBox.self, from: plain)
+        return try? JSONDecoder().decode(T.self, from: plain)
+    }
+
+    /// The same made here: what the app itself puts on the lock screen looks as if the computer had sent it.
+    static func seal<T: Encodable>(_ what: T, mac: String, key: Data) -> String? {
+        guard let plain = try? JSONEncoder().encode(what) else { return nil }
+        return try? ChaChaPoly.seal(plain, using: SymmetricKey(data: key), authenticating: Data(mac.utf8)).combined.base64EncodedString()
     }
 }
 

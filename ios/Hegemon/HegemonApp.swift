@@ -63,6 +63,16 @@ struct HegemonApp: App {
                 #endif
             }
                 .environment(store)
+                .onChange(of: store.connection, initial: true) {
+                    guard store.connection == .online else { return }
+                    Task { await NoteAnswers.shared.drain() }
+                    #if !targetEnvironment(macCatalyst)
+                    LiveWork.shared.connected(store)
+                    #endif
+                }
+                #if !targetEnvironment(macCatalyst)
+                .onChange(of: store.workMark) { LiveWork.shared.look(store) }
+                #endif
                 .environment(\.locale, Language.shared.locale)
                 .onChange(of: store.connection, initial: true) { if store.connection == .online { VoiceModel.shared.goOn(store) } } // a download that was cut off
                 #if targetEnvironment(macCatalyst)

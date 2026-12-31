@@ -58,6 +58,7 @@ struct RootView: View {
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .onOpenURL { url in
+            if let l = OpenLink(url) { Push.shared.open(l); return } // the widget, the lock screen
             if let l = PairLink(url.absoluteString) {
                 if store.mac != nil { LinkOpened.show(l, store) }
                 else if l.elsewhere { LinkOpened.show(l, store) { pairLink = l } }

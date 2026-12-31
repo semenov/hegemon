@@ -1,10 +1,12 @@
 #!/bin/sh
 # Real notifications through Apple to a simulator, with a relay and a server of its own: one the phone decrypts, and
 # one it can't, which keeps the general text; then a tap on one opens its chat. Screenshots go to the folder it prints.
-#   tools/push-check.sh <AuthKey_<key id>.p8> <team>
+#   tools/push-check.sh <AuthKey_<key id>.p8> <team> [answer]
+# answer: a question answered by its button with the app closed, another on a locked phone while the computer is away, and the
+# work on the lock screen and in the Dynamic Island (docs/lock-screen.md). The agent is tools/claude-mock.py.
 set -e
-key=$1 team=$2
-[ -f "$key" ] && [ -n "$team" ] || { sed -n 4p "$0"; exit 2; }
+key=$1 team=$2 mode=${3:-real}
+[ -f "$key" ] && [ -n "$team" ] || { sed -n 4,6p "$0"; exit 2; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 port=${PUSH_CHECK_PORT:-$((18720 + ${HEGEMON_COPY:-0}))}
 dir=$(mktemp -d "${HEGEMON_TMP:-/tmp}/hegemon-push.XXXXXX")
@@ -25,15 +27,55 @@ id=$(basename "$key" .p8)
 APNS_KEY=$(base64 -i "$key") APNS_KEY_ID=${id#AuthKey_} APNS_TEAM=$team PORT=$port DATA_DIR=$dir/data "$dir/relay" > "$dir/relay.log" 2>&1 &
 relay=$!
 sleep 1
-TOWER_DEBUG=1 "$dir/hegemon" serve > "$dir/serve.log" 2>&1 &
-serve=$!
-trap 'kill $serve $relay 2>/dev/null; rm -f "$dir/relay" "$dir/hegemon"' EXIT
+if [ "$mode" = answer ]; then
+  mkdir -p "$dir/bin"; cp "$root/tools/claude-mock.py" "$dir/bin/claude"; chmod +x "$dir/bin/claude"; ln -s "$dir/hegemon" "$dir/bin/hegemon"
+  export PATH="$dir/bin:$PATH"
+  unset HEGEMON_CHAT HEGEMON_TASK HEGEMON_SOCKET # this session's own: it leads to the real server
+fi
+serve_on() { TOWER_DEBUG=1 "$dir/hegemon" serve >> "$dir/serve.log" 2>&1 & echo $! > "$dir/serve.pid"; }
+serve_on
+trap 'touch "$dir/over"; kill $(cat "$dir/serve.pid") $relay 2>/dev/null; rm -f "$dir/relay" "$dir/hegemon"' EXIT
 sleep 3
 echo "in $dir"
 link=$("$dir/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*')
 sim=$("$root/tools/sim.sh") # only now: while this builds it could have been shut down
 xcrun simctl uninstall "$sim" ai.semenov.hegemon 2>/dev/null || true # so that it asks for permission
-(
+if [ "$mode" = answer ]; then (
+  set +e
+  said() { python3 - "$dir/state/chats/$chat.json" "$1" <<'PY'
+import json, sys
+said = {}
+for path in (sys.argv[1], sys.argv[1][:-5] + ".tail"): # the end of a chat lies apart (docs/storage.md)
+    try: lines = open(path).read().splitlines()
+    except OSError: continue
+    for line in lines:
+        def look(x):
+            if isinstance(x, dict):
+                if x.get("kind") == "user" and x.get("text") == sys.argv[2]: said[x["id"]] = 1
+                for v in x.values(): look(v)
+            elif isinstance(x, list):
+                for v in x: look(v)
+        try: look(json.loads(line))
+        except ValueError: pass # it's being written
+print(len(said))
+PY
+  }
+  while [ ! -f "$dir/over" ]; do
+    for f in "$dir"/push-*; do
+      [ -f "$f" ] || continue
+      rm -f "$f"; echo "step ${f##*/push-}"
+      case ${f##*/push-} in
+        work) printf '%s\n' '<<<[{"cmd": "hegemon task step \"Reading the letters\" || exit 0; sleep 20; hegemon task step \"Sorting them by sender\"; sleep 900"}]>>>' | hegemon send showcase --from Check --task "Sort the letters" ;;
+        ask1) printf '%s\n' '<<<[{"say": "The roof is next.\n\nWhich color for the roof?\n\n- → Blue\n- → Green"}]>>>' | hegemon send showcase --from Check ;;
+        ask2) printf '%s\n' '<<<[{"say": "The door is next.\n\nWhich color for the door?\n\n- → Red\n- → White"}]>>>' | hegemon send showcase --from Check ;;
+        off) kill "$(cat "$dir/serve.pid")" ;;
+        on) serve_on ;;
+      esac
+    done
+    for w in Blue White; do [ "$(said $w)" = 0 ] || said $w > "$dir/got-$w"; done
+    sleep 1
+  done
+) & else (
   while [ ! -f "$dir/push-real" ]; do sleep 1; done
   "$dir/hegemon" push-test "Read only here"
   while [ ! -f "$dir/push-sealed" ]; do sleep 1; done
@@ -47,7 +89,7 @@ PY
   cp "$dir/devices.json" "$dir/state/devices.json"
   while [ ! -f "$dir/push-tap" ]; do sleep 1; done
   TOWER_PUSH_CHAT=$chat "$dir/hegemon" push-test "Tap here"
-) &
+) & fi
 cd "$root/ios"
 TEST_RUNNER_TOWER_PAIR_LINK=$link TEST_RUNNER_TOWER_SHOTS=$dir xcodebuild test -scheme Hegemon -destination "id=$sim" \
-  -derivedDataPath build/sim -only-testing:HegemonUITests/PushTap/testReal
+  -derivedDataPath build/sim -only-testing:HegemonUITests/PushTap/$([ "$mode" = answer ] && echo testAnswer || echo testReal)

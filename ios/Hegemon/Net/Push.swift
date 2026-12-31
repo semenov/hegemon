@@ -126,6 +126,30 @@ final class Push: NSObject {
         }
     }
 
+    /// Leads to what was tapped, on a notification, the widget or the lock screen.
+    func open(_ l: OpenLink) {
+        guard let chat = l.chat, !chat.isEmpty else { return }
+        from = l.mac
+        Log.add("push: tapped, about \(l.task?.isEmpty == false ? "a task" : l.entry?.isEmpty == false ? "an entry" : "a chat")")
+        if let task = l.task, !task.isEmpty { openedTask = (chat, task) }
+        else if let entry = l.entry, !entry.isEmpty { openedEntry = (chat, entry) } else { opened = chat }
+    }
+
+    fileprivate func answered(_ action: String, _ text: String?, _ info: [AnyHashable: Any], _ title: String, _ done: @escaping () -> Void) {
+        guard let a = NoteAnswers.Answer(action: action, text: text, info: info, title: title) else { return done() }
+        Log.add("answers: \(a.to.prefix(1)) given, protected data \(UIApplication.shared.isProtectedDataAvailable ? "open" : "locked")")
+        let store = Computers.shared.current
+        if let e = a.entry, store.mac?.id == a.computer { store.closedHere.insert(e) }
+        var left: (() -> Void)? = done
+        func end() { left?(); left = nil }
+        Task {
+            await NoteAnswers.shared.take(a)
+            if let e = a.entry, !NoteAnswers.shared.waiting.contains(where: { $0.entry == e }), store.connection != .online { store.closedHere.remove(e) } // its own list will say
+            end()
+        }
+        Task { try? await Task.sleep(for: .seconds(25)); end() }
+    }
+
     private func clearDelivered(_ chat: String) {
         let c = UNUserNotificationCenter.current()
         c.getDeliveredNotifications { notes in
@@ -154,17 +178,16 @@ extension Push: UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let info = response.notification.request.content.userInfo
+        let content = response.notification.request.content, info = content.userInfo
+        let action = response.actionIdentifier, text = (response as? UNTextInputNotificationResponse)?.userText
+        if action != UNNotificationDefaultActionIdentifier {
+            // A button, the app being closed perhaps: iOS lets it go to sleep again once `done` is called, and wants that within some 30 s.
+            DispatchQueue.main.async { MainActor.assumeIsolated { Push.shared.answered(action, text, info, content.title, done) } }
+            return
+        }
         let chat = info["chat"] as? String, task = info["task"] as? String, entry = info["entry"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
-            if let chat, !chat.isEmpty {
-                MainActor.assumeIsolated {
-                    Push.shared.from = mac
-                    Log.add("push: tapped, about \(task?.isEmpty == false ? "a task" : entry?.isEmpty == false ? "an entry" : "a chat")")
-                    if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) }
-                    else if let entry, !entry.isEmpty { Push.shared.openedEntry = (chat, entry) } else { Push.shared.opened = chat }
-                }
-            }
+            MainActor.assumeIsolated { Push.shared.open(OpenLink(mac: mac, chat: chat, task: task, entry: entry)) }
             done()
         }
     }
@@ -175,6 +198,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = Push.shared
         #if !targetEnvironment(macCatalyst)
         ShareWake.register()
+        LiveWork.shared.watch()
         #endif
         return true
     }
@@ -184,6 +208,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #if !targetEnvironment(macCatalyst)
         if identifier == ShareWake.session { ShareWake.woken(completionHandler); return } // something shared waits, and there's a network
         #endif
+        if identifier == AnswerWake.session { AnswerWake.woken(completionHandler); return } // an answer waits, and there's a network
         VoiceModel.shared.wokenDone = completionHandler
         VoiceModel.shared.connect()
     }
@@ -191,6 +216,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Push.shared.didRegister(deviceToken)
     }
+
+    #if !targetEnvironment(macCatalyst)
+    /// How the work goes, for the widget; and a moment to send what waits.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+        let new = LiveWork.shared.woken(userInfo)
+        Task { await NoteAnswers.shared.drain(); done(new ? .newData : .noData) }
+    }
+    #endif
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Log.add("push: no token: \(error)")

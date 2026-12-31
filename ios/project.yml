@@ -51,8 +51,11 @@ targets:
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         # What was shared and couldn't go at once (Model/ShareWake.swift).
-        UIBackgroundModes: [fetch, audio]  # audio: an answer read aloud goes on with the screen locked (Voice/Aloud.swift)
+        UIBackgroundModes: [fetch, audio, remote-notification]  # audio: an answer read aloud goes on with the screen locked (Voice/Aloud.swift)
         BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
+        # How the work goes, on the lock screen and in the widget (docs/lock-screen.md).
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
         UIAppFonts:
           - Exo2-Regular.ttf
           - Exo2-Italic.ttf
@@ -65,6 +68,8 @@ targets:
       - target: HegemonNotify
         platformFilter: iOS
       - target: HegemonShare
+        platformFilter: iOS
+      - target: HegemonWidget
         platformFilter: iOS
     settings:
       base:
@@ -119,6 +124,7 @@ targets:
       - path: Hegemon/Views/PlainTyping.swift
       - path: Hegemon/Views/Theme.swift
       - path: Shared/PushBox.swift
+      - path: Shared/Glance.swift
     info:
       path: HegemonShare/Info.plist
       properties:
@@ -171,6 +177,34 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.notify
+        CODE_SIGN_ENTITLEMENTS: HegemonNotify/HegemonNotify.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SKIP_INSTALL: YES
+
+  # The widget, the lock screen and the Dynamic Island (docs/lock-screen.md).
+  HegemonWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HegemonWidget
+      - path: Shared
+      - path: Hegemon/Fonts
+        excludes: [JetBrainsMono-*, Exo2-Italic.ttf, "*.txt"]
+    info:
+      path: HegemonWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Hegemon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        UIAppFonts: [Exo2-Regular.ttf, Exo2-Medium.ttf, Exo2-SemiBold.ttf, Exo2-Bold.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.widget
         CODE_SIGN_ENTITLEMENTS: HegemonNotify/HegemonNotify.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO

@@ -1,4 +1,5 @@
 import UserNotifications
+import WidgetKit
 
 /// iOS runs this for each notification before it's shown, also when the app isn't running: puts in what the
 /// computer wrote, in place of the general text the relay sent. When that can't be read, the general text stays.
@@ -20,7 +21,20 @@ final class NotificationService: UNNotificationServiceExtension {
         content.threadIdentifier = note.chat ?? ""
         // What the app goes by: a tap, the chat on screen, taking away what was seen (Push.swift).
         content.userInfo = ["mac": mac, "chat": note.chat, "task": note.task, "entry": note.entry].compactMapValues { $0 }
+        original = content // should the time run out: without the buttons then
+        #if !targetEnvironment(macCatalyst)
+        if let g = note.glance, GlanceBoard.keep(g, of: mac) { WidgetCenter.shared.reloadAllTimelines() }
+        guard let kind = note.do, let to = note.to, let c = NoteButtons.category(kind, note.picks ?? [], russian: GlanceBoard.russian) else {
+            contentHandler(content)
+            return
+        }
+        content.userInfo["to"] = to
+        content.userInfo["picks"] = note.picks
+        content.categoryIdentifier = c.identifier
+        NoteButtons.register(c) { contentHandler(content) }
+        #else
         contentHandler(content)
+        #endif
     }
 
     override func serviceExtensionTimeWillExpire() {

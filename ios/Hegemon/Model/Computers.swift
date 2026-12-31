@@ -97,6 +97,10 @@ final class Computers {
         Macs.remove(id)
         Outbox.shared.forget(computer: id)
         ShareInbox.shared.forget(computer: id)
+        NoteAnswers.shared.forget(computer: id)
+        #if !targetEnvironment(macCatalyst)
+        LiveWork.shared.forget(id)
+        #endif
         all = Macs.all
         ShareInbox.shared.learn()
         guard current.mac?.id == id else { return }

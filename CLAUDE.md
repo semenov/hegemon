@@ -56,6 +56,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
 - `docs/dictation.md`: GigaAM on the device itself, iPhone, iPad and Mac (how it's loaded, kept, what happens in the background), on the person's computer for a device that doesn't manage (`voice/`, `hearing*.go`, what's measured), the models to choose from and how one is added, the old way through the computer (steno, Whisper), which recordings are kept, the voice gate, how the text is typed in, answers read aloud, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
+- `docs/lock-screen.md`: answers right from a notification, the work on the lock screen and in the Dynamic Island, the widget: what goes where sealed, how often, how an answer isn't lost or sent twice.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
 - `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
