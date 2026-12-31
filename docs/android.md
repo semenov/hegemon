@@ -227,8 +227,19 @@ What `docs/protocol-review.md`, 4, assumed, against Google's documents:
 **New, not known then: a second version is coming.** Google's [`android_v2`](https://firebase.google.com/docs/cloud-messaging/send/v2-api) has `remote_notification` with `mutable_content`: Google's part wakes ours, which has 20 s to decrypt and give the text back; if it doesn't, a general text is shown. That is exactly Apple's way, and surer than a data message.
 It's a preview with a client library for trying only, and may change. The old way is called deprecated in places, but Google promises it [for years after the new one is final](https://firebase.google.com/docs/cloud-messaging/troubleshooting). So: the old way now, what's sent made in one function on the relay and what's shown in one on the phone, and go over when it's final.
 
-What there is to do (step 6): the relay takes `kind:"google"` and says so in its `can` (`docs/versions.md`), checks the address, signs in to Google with a service account (a JWT signed with the key, like Apple's, no library) and sends; `UNREGISTERED` (404) means the address is gone, as Apple's 410. [An address dies after 270 days](https://firebase.google.com/docs/cloud-messaging/manage-tokens) without the app; it's told on each connection anyway.
-The server passes `kind` on already. The key's role is to be the narrowest, "Firebase Cloud Messaging API Admin", and it lies where Apple's does (`docs/credentials.md`). Notifications don't depend on whether the chat goes through the relay (the user: they stay free for all).
+**How it is** (step 6, hgm-5g9cdg). All of it tried with a pretend Google only, until the user's Firebase project is there.
+
+- **The relay** (`relay/google.go`): `GOOGLE_PUSH_KEY`, the service account's JSON in base64; without it `google_push` isn't in its `can`, and the app says nothing of notifications. An RS256 word signed with the key is changed for a token that's good for an hour. What Google gets is made in `message`, what the phone shows in `Notes.show`: the two places to change for `android_v2`.
+  `UNREGISTERED`, another project's address (`SENDER_ID_MISMATCH`) and one that's none (`message.token` among the wrong fields) are 410, so the computer forgets the address; any other error is tried again. A quiet note goes with normal priority and may wait while the phone sleeps.
+- **The app's half of the project**: `android/app/google-services.json`, which Firebase gives for the app; no secret, it goes into git. Four names are taken out of it by our own build script, without Google's plugin, and Firebase is started by `Notes.start`. Without the file everything builds, and `card` and the address stay silent.
+- **`model/Notes.kt`**: Firebase's service, opening the box, the channels (Questions, When it's done, Quiet), showing, taking away, the address. It needs the disk and the keys only, no connection: Android starts the process for it, and nothing connects. `done` in the box tells an answer from a question; a note without it is a question.
+- **The address** is told on each connection, an empty one if notifications are forbidden here: messages that come and aren't shown would cost us Google's high priority. Firebase makes an address only when it's asked, after the yes.
+- **What's on the screen**: a page sets `store.page = Place(chat = …)` (or `task`, `entry`; an empty one for the list), in one place, where the pages are chosen. The store tells the server (`POST /api/screen`, `backend/looking.go`), takes it back as the app leaves the screen, and the notes about that page go from the shade.
+- **A tap** sets `computers.arrived`, after going over to the note's computer. Whoever shows pages opens the place and sets it back to null.
+- **"Came late"** (`Late`): how long each took against the quickest of the last ten, so a wrong clock changes nothing; more than five minutes, twice within a week and an hour apart. A phone that was off doesn't count; one without a network does, which nobody can tell apart afterwards, so the text says "if the phone was online". The advice goes by the maker.
+- **No Google services**: said once over the list, not beforehand. Android 8's image without Google is too old for the app now; the card wasn't seen on a screen.
+- **Trying it**: `tools/android-push.py <dir>`, some two minutes. `tools/fake-google.py` takes the relay's message and sends the app the very broadcast Google's services send (`com.google.android.c2dm.intent.RECEIVE`, which only root may, so on an emulator with `su`), so Firebase's own code receives it, also when the app was ended. A debug build takes an address by `--es pushAddress`.
+  What that can't show: Google's own delivery, sleep over hours, a maker's power saver. For the phone: `hegemon push-test`.
 
 ## Dictation
 
@@ -317,7 +328,8 @@ Each is a task or two, ends with something that works, and is checked on the emu
 
 Nothing now. In this order, each asked for when its step comes:
 
-1. **A project at Firebase** (before step 6; free, no card): console.firebase.google.com, a new project, Google Analytics off, an Android app in it with the name `ai.semenov.hegemon`; then Project settings → Service accounts → Generate new private key. The file goes to Hegemon as a secret, not into the chat.
+1. **A project at Firebase** (for step 6, all the rest of which is done; free, no card): console.firebase.google.com, a new project, Google Analytics off, an Android app in it with the name `ai.semenov.hegemon`. Two files: `google-services.json`, given as the app is added, is no secret; Project settings → Service accounts → Generate new private key gives the one that goes to Hegemon as a secret, not into the chat.
+   Then: the first into `android/app/`, the second as `GOOGLE_PUSH_KEY` (base64) to the relay (`docs/credentials.md`).
 2. **Their Android phone** on the cable (after step 2, needed by step 8): the four steps above.
 3. **Google's limited account** (before step 9; free): two-step sign-in and a payments profile with their legal name and address. The name may be seen by Google only or by friends too: not said in what was read.
 4. **A place for the second copy of the signing key** (step 9): a password manager or a disk of theirs.

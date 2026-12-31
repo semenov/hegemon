@@ -32,7 +32,8 @@ class Computers(private val world: World, /** What this phone is called, for the
 
     fun start() { active = true; current?.start(); others.forEach { it.askAttention() } }
     fun pause() { active = false; watching?.cancel(); current?.pause() }
-    fun addressChanged() { current?.addressChanged() } // the others hear of it when they're next asked
+    /** The others are told as they're asked how they are. */
+    fun addressChanged() { if (active) { current?.addressChanged(); others.forEach { it.askAttention() } } }
     /** The computer on the screen and the page on top, while the app is in front. */
     val onScreen get() = current?.takeIf { active }?.let { it.computer.id to it.page }
     /** Over to the computer that a notification came from; from one this phone isn't tied to any more a tap only opens the app. */

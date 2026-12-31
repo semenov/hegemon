@@ -15,6 +15,7 @@
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
   With an answer to a task too (`docs/projects-list.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
 
+- Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.
 - Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple
   key). The computer encrypts a note and signs the request (`backend/push.go`), the relay hands it to Apple with the key
   (`relay/push.go`, `POST /v1/push`), the phone decrypts it before it's shown (`ios/HegemonNotify`, a notification
@@ -37,7 +38,7 @@
   - **Limits** (`relay/push.go`, in memory): 120 at once and then one in 5 s for a computer, 60 and one in 10 s for a phone, 300 and 10 a second
     for all. Anyone can make a computer's key, so since Dec 29 only a computer the relay knows may send, those of one network without an email have 240 together, and the newcomers
     120 and one a second, out of everybody's (`docs/devices.md`, Strangers). One that isn't connected gets 503, not 403: servers try again only from 500 on.
-  - **Kinds**: `kind` ("apple"; "google" is refused so far) goes with the address from the app (`POST /api/push`, on every connect), in
+  - **Kinds**: `kind` ("apple" or "google") goes with the address from the app (`POST /api/push`, on every connect), in
     `devices.json` (`push_kind`) and in the request. `env`: "sandbox" for Debug builds, "production" for Release, which TestFlight is; each has its own Apple server.
     TestFlight also needs `aps-environment` production, which Xcode puts in itself on export.
   - The computer tries again after 2, 10 and 30 s if the relay or Apple doesn't answer; an address Apple calls dead (410) is dropped.

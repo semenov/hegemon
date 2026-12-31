@@ -1,6 +1,6 @@
 # The protocol: what's wrong with it, and versions (hgm-3mjprm, Dec 29)
 
-Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Done of it so far: 1, 2, 3, 6, 7, 8, 9, 10, 13 below, and the versions. What's left before Android: 4, Google's notifications.
+Looked at while `docs/protocol.md` was written, with one question: what would hinder a second app, which is Android (the user, Dec 29; Windows and Linux perhaps never). Done of it so far: 1, 2, 3, 6, 7, 8, 9, 10, 13 below, and the versions. 4, Google's notifications, came the same day with the app for Android (hgm-5g9cdg).
 **Tried**: shown by a test written for it. **Read**: seen in the code of both sides. **Assumed**: neither.
 Size: small, a place or two; middle, several files on one side or both; large, a task of its own with a trial of old apps.
 
