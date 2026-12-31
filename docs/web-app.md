@@ -82,6 +82,23 @@ hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'
   Then: `microphone=(self)`, `hearing` into `webCalls` (without `DELETE`), `app.remote` out of `composer.tsx`, `settings.tsx`, `dictating.tsx`, `dictation.css` into `remote.tsx`, `privacy.*.md`.
 - **What stays**: the browser remembers its leave for the microphone by the address, `http://127.0.0.1:47434`. A program that has taken the port while the server is off could then listen without a question. Who minds gives the leave for one time.
 
+## Notifications
+
+hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rules in `web/test/notify.test.ts`. What is told of, and in which words, is the computer's: `SUB /notes` (`docs/protocol.md`, Over the connection), made for the window for Linux. The page's own in the server is a line in `webCalls`.
+
+- **On only by the switch** "In this browser" in the settings, and only then the browser asks for its permission. It's this browser's alone (`localStorage`); "When it's done" beside it is the computer's, for all devices.
+  Turned on, one says so at once: if it isn't seen, the system forbids the browser's notifications, which a page can't find out.
+- **Of several tabs one shows them**, the one with the lock `teller <computer>` (Web Locks); when it's closed, the next. What a tab has before the person's eyes (in front, with the focus) is the name of a lock too, `eyes <wide> <address>`: the browser takes it back however a tab ends. What's in sight in any tab isn't told of (`inSight`: beside its tasks a chat is in sight too).
+- **Taken away**: looked at in any tab, answered anywhere (`waits`, 3 s after it came at the earliest: the inbox may be later than the note), read on another device (the chat's `unread`), or the page goes: a click would lead nowhere then.
+- **A click**: the tab comes to the front, and the task, the chat at its question, the project's tasks if they stopped, or the agents if one is signed out.
+- After a break, and after the page has loaded itself anew, what was missed comes by `after`, kept in `sessionStorage` for 10 minutes.
+- The number in the tab's title is what waits for the person, with notifications or without (`Panes`).
+- No answers right in a notification: buttons are only for those of a service worker. Phones' browsers have no others at all, so there's no switch there (`can`): the page from other devices has notifications in browsers on computers.
+- The page from other devices may meet a server without `/notes`: it's refused, and the switch says to update Lunokod there.
+- **With the page closed** nothing comes. It would take a service worker with Web Push: a subscription at the browser maker's service (Google, Mozilla, Apple; free), the server sending there itself with a VAPID key and its text sealed (RFC 8291), or the relay for it. The browser has to be running, Safari on a Mac aside; on an iPhone the page
+  has to be on the Home Screen and on https. The worker would open the page from the click, and could have the buttons. Not made: there are the apps.
+- Tried in Chromium on a scratch server with a stand-in for `Notification` that writes down what's shown (the system's own can't be seen or clicked by a script; that Chrome takes ours was tried apart), `document.hasFocus` replaced, for Playwright's pages always have the focus. Not in Safari or Firefox.
+
 ## Trying it
 
 - Dictation, Dec 31, on a scratch server with the real model (`TOWER_HEARING`, a local relay with the models for the download, as `tools/speech-there.sh` has it): Chromium at 1440, 1000 and 390, WebKit (not Safari itself) once. Stop, into the middle, Esc, the cross,
@@ -107,7 +124,6 @@ The door (`backend/web.go`) is on 127.0.0.1 alone, always, with no setting for t
 - Then a browser is known by a **key it can't give out** (WebCrypto, ECDSA P-256, not extractable, in IndexedDB): it signs the server's random number with the origin. No cookie: one goes to every port of a host, so any project's site on localhost would get it.
   Nothing secret is sent, so a program that has taken the port while the server is off gets nothing to use later.
 - It may ask only for what's in `webCalls`: chats, tasks, the inbox, files to look at, what a message, a report or a question names, models, usage, the list of devices without the email. Not account, secrets, tying or removing devices, nor `raw`, a file as it is.
-- Notifications for the page: the server has them ready, `SUB /notes` (`docs/protocol.md`, Over the connection; `backend/notes_open.go`), as the window for Linux takes them; not in `webCalls` yet, and the answers go by `POST /api/inbox/answer`.
   Of a PATCH only the fields in `webFields`: a new setting isn't the page's by itself. A new feature of the page adds its call there, with thought.
 - **A file with keys never goes to a browser**: the apps show one after "Show anyway", which is `open` in the request, and `webMay` refuses any request with `open`. The page only says that it's for the app. The same for one that an answer links to (`fileToPass.keys`).
 - **`/v1/blobs/`** is plain HTTP, so it's guarded by itself: Host as everywhere, Origin ours (a GET of the page's own has none), and a word for that one file and that one deed, which only the WebSocket gives. What's there is sealed.

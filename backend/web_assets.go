@@ -26,7 +26,7 @@ type webAsset struct {
 }
 
 var webKinds = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-	".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json"}
+	".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json"}
 
 // webAssets: by the path, and a mark of them all.
 func webAssets() (map[string]webAsset, string) {

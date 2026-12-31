@@ -85,7 +85,7 @@ export class Link {
       else a.no(new CallError(m.status, m.body?.error ?? String(m.status), m.body?.code))
       return
     }
-    this.subs.get(m.chat ? "/chats/" + m.chat : m.t === "list" || m.t === "list+" ? "/chats" : "")?.hear(m)
+    this.subs.get(m.chat ? "/chats/" + m.chat : m.t === "list" || m.t === "list+" ? "/chats" : m.t === "notes" ? "/notes" : "")?.hear(m)
   }
 
   /** `repeat`: sent again after a break, until its time is over. Off for what's better said to have failed at once. */

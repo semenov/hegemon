@@ -17,6 +17,7 @@ import { upload, type Uploaded } from "./net/files.ts"
 import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
 import { Voice } from "./voice.ts"
+import { Notes } from "./notify.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
 export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
@@ -208,6 +209,7 @@ export class App extends Watched {
   readonly drafts = new Drafts()
   readonly pictures: Pictures
   readonly voice: Voice
+  readonly notes = new Notes(this)
   shown: Shown | undefined
   /** The list of the keys is open. */
   keys = false
@@ -289,6 +291,7 @@ export class App extends Watched {
     })
     this.link.start()
     this.route = routeOf(location.hash)
+    this.notes.start()
     addEventListener("hashchange", () => { this.route = routeOf(location.hash); this.shown = undefined; this.changed() })
     addEventListener("online", () => this.link.hurry())
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })

@@ -4,7 +4,7 @@ of backend/web as it is, with web/demo/demo.js before it, which stands in for th
 hegemon site --port 47435 -- python3 tools/web-demo.py"""
 import http.server, json, os, sys
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-KINDS = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json'}
+KINDS = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json'}
 
 class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):

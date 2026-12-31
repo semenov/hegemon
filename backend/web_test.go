@@ -196,6 +196,12 @@ func TestWebLogin(t *testing.T) {
 	if m := b.read(t); m["t"] != "list" {
 		t.Fatal(m)
 	}
+	if m := b.call(t, "SUB", "/notes", map[string]any{"after": 0, "lang": "ru"}); m["status"] != float64(200) {
+		t.Fatal(m)
+	}
+	if m := b.read(t); m["t"] != "notes" {
+		t.Fatal(m)
+	}
 	for _, c := range [][2]string{{"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/devices/x"}, {"POST", "/api/agents/codex/install"},
 		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/history"}, {"SUB", "/other"},
 		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},

@@ -37,7 +37,7 @@ export function Root({ app, remote }: { app: App; remote?: Remote }) {
 
 function Panes({ route, remote }: { route: Route; remote?: Remote }) {
   const wide = useWide(1240), room = useWide(800), app = useApp(), n = app.waiting.length
-  useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod" }, [n])
+  useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod"; return () => { document.title = "Lunokod" } }, [n])
   // A task's changes are two columns of code: they get the whole window; a project's files, if it isn't wide enough for three
   const two = room && route.at !== "changes" && (wide || route.at !== "files")
   if (!two && route.at === "home") return <Home route={route} />

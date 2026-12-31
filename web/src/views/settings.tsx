@@ -35,6 +35,7 @@ export function SettingsPage() {
     </Section>
     <NewChats />
     <Section title={tr("Notifications", "Уведомления")}>
+      <InBrowser />
       <Switch name={tr("When it's done", "Когда готово")} words={tr("An answer is ready, a task is done. Off: only when an agent waits for you or the work stopped.", "Ответ готов, задача сделана. Если выключить: только когда агент ждёт вас или работа остановилась.")} on={!!s.push_done} set={push_done => app.set({ push_done })} />
     </Section>
     <Section title={trc("Mac", "Мак")}>
@@ -53,6 +54,18 @@ export function SettingsPage() {
 }
 
 export const DictationPage = () => <SpeechModels />
+
+/** This browser's own switch. The browser asks for its permission only once it's pressed. */
+function InBrowser() {
+  const { notes } = useApp()
+  useWatched(notes)
+  if (!notes.can) return null
+  return <Switch name={tr("In this browser", "В этом браузере")} on={notes.on} set={on => notes.set(on)}
+    words={tr("Questions, answers and finished tasks, while this page is open, even in the background.", "Вопросы, ответы и готовые задачи, пока эта страница открыта, хотя бы в фоне.")}
+    note={notes.refused ? tr("The browser forbids them for this page: allow notifications in its settings for this site.", "Браузер запретил их этой странице: разрешите уведомления в его настройках для этого сайта.")
+      : notes.tooOld ? tr("Update the computer", "Обновите компьютер")
+      : notes.on ? tr("If none appear, allow this browser's notifications in the computer's own settings.", "Если они не появляются, разрешите уведомления браузера в настройках самого компьютера.") : undefined} />
+}
 
 /** The agent and the model of new chats, one choice: every model belongs to an agent. */
 function NewChats() {

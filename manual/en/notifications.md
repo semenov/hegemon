@@ -8,7 +8,7 @@ Your phone tells you when an agent needs you or has finished. Often you can answ
 - The work stopped and can't go on without you.
 - An answer is ready or a task is done. That's the switch **When it's done** in the settings: turn it off, and only the first two remain.
 
-Notifications come to the iPhone and the iPad. The Mac app shows none.
+Notifications come to the iPhone and the iPad. The Mac app shows none. A browser on a computer [can show them too](browser.md#notifications-in-the-browser).
 
 ## Answer from the notification
 

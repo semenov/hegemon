@@ -545,7 +545,7 @@ func webDevices(key []byte, me string) any {
 // a device or removes another. Of files only what's inside a project's own folder, what a task changed there, or what a message, an answer or a report
 // in sight has or links to (sendFile, sendTaskFile); never one that may hold keys (webMay, passFile).
 var webCalls = map[string]bool{
-	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
+	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true, "SUB notes": true, "UNSUB notes": true,
 	"GET version": true, "GET projects": true, "GET tasks": true, "GET inbox": true, "GET chats :id earlier": true, "GET chats :id session": true, "GET chats :id search": true, "GET chats :id around": true, "GET topics": true, "GET chats :id comments": true,
 	"POST chats": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true, "POST chats :id takeback": true,
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,

@@ -16,7 +16,16 @@ Safari forgets a page that isn't opened for a week. Add it to the Home Screen fi
 
 Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, and change or drop a message that is still in the queue. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts.
 
-Some things stay in the app:
+## Notifications in the browser
+
+In a browser on a computer, turn on **Settings**, **Notifications**, **In this browser**. The browser then asks whether to allow them. You hear about questions, answers and finished tasks while the page is open, even in a background tab. A click opens the right place. If you're looking at that chat already, nothing is shown.
+
+If none appear, allow the browser's notifications in the computer's own settings. Browsers on phones have none: use the app there.
+
+The number in the tab's title is how many things wait for you.
+
+## What stays in the app
+
 
 - adding, renaming and removing other devices;
 - dictation;
