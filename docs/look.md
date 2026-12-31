@@ -32,6 +32,8 @@
 - What fell away before it: a letter L, rovers from the side and from above, a moon with code, a buddy (round 1); cartoon moons and characters (2); poster scenes (3):
   "small, all of them look bad, something more schematic and beautiful is needed". Then signs of two to four plain shapes, chosen at 60, 40 and 29 points first
   (`tools/icon-drafts/lunokod`: `round4`, and `round5`, where "Track" and "Along the arc" were tuned: flatter, steeper, violet, with a turn).
+- The signs of Android, the Linux window and the web page are lines 2 wide in a square of 24, `Icons.kt` and `icons.tsx`, the same in both: a change goes into both. The settings' sign is a gear drawn
+  by us (hgm-c4gmxu, Jan 1): six teeth in one line with the rim, a hole inside. It was a ring with eight loose rays, and the user took it for a sun. Eight teeth close up at 24 points: tried.
 - The first icon was Hegemon's H with a diamond for its bar, black on mint (`tools/icon-drafts/Drafts.swift`); it went with the name. Show options side by side with a row in the
   home screen's size, and let the user pick, rather than iterating on one guess.
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 60 times a second, the scroll at 120 Hz,
