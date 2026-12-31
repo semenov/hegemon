@@ -201,6 +201,59 @@ func TestDirectStrangers(t *testing.T) {
 	}
 }
 
+// A hello overheard in the network and said again gets a welcome, and nothing more: no place of its own, no room for a long message, no time.
+func TestDirectReplayed(t *testing.T) {
+	d, way := directRig(t)
+	d.proof = 700 * time.Millisecond
+	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	eph, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	dev, err := addDevice("A", "iphone", phone.PublicKey().Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello, _ := json.Marshal(map[string]any{"t": "hello", "key": phone.PublicKey().Bytes(), "eph": eph.PublicKey().Bytes(), "to": directSign(d.id.macID(), eph.PublicKey().Bytes())})
+	guests := func() int { d.mu.Lock(); defer d.mu.Unlock(); return d.all }
+	for what, then := range map[string][]byte{"silent": nil, "sealed by nobody": make([]byte, 100), "long": make([]byte, directFirst+1)} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		c, _, err := websocket.Dial(ctx, way+"/v1/phone", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.CloseNow()
+		c.Write(ctx, websocket.MessageBinary, hello)
+		if _, got, _ := c.Read(ctx); !strings.Contains(string(got), "welcome") {
+			t.Fatalf("%s: %s", what, got)
+		}
+		if guests() != 1 {
+			t.Fatal(what, "isn't a guest any more")
+		}
+		if then != nil {
+			c.Write(ctx, websocket.MessageBinary, then)
+		}
+		for err == nil {
+			_, _, err = c.Read(ctx)
+		}
+		if ctx.Err() != nil {
+			t.Fatal(what, "is still connected")
+		}
+		waitFor(t, "its place free", func() bool { return guests() == 0 && len(allMuxes()) == 0 })
+	}
+	if got := findDevice(dev.Key); !got.LastSeen.IsZero() {
+		t.Fatal("the device was seen, though it wasn't there")
+	}
+
+	// The device itself has its place once it has said something, and may be silent then.
+	p := dialPhone(t, way, d.id.macID(), d.id.dhPrivate().PublicKey().Bytes(), phone, nil)
+	p.call(t, "GET", "/api/version", nil)
+	waitFor(t, "no guests", func() bool { return guests() == 0 })
+	time.Sleep(d.proof + 200*time.Millisecond)
+	p.call(t, "GET", "/api/version", nil)
+	if findDevice(dev.Key).LastSeen.IsZero() {
+		t.Fatal("it wasn't seen")
+	}
+}
+
 func TestNearby(t *testing.T) {
 	for at, want := range map[string]bool{"192.168.1.5:1": true, "10.1.2.3:1": true, "172.20.0.1:1": true, "127.0.0.1:1": true,
 		"8.8.8.8:1": false, "100.100.1.1:1": false, "172.32.0.1:1": false, "[::ffff:8.8.8.8]:1": false, "x": false} {

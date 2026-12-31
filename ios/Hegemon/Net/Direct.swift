@@ -90,7 +90,10 @@ final class Direct {
         return true
     }
 
-    nonisolated static func forget(_ mac: String) { for k in ["direct.", "directLast."] { Macs.defaults.removeObject(forKey: k + mac) } }
+    nonisolated static func forget(_ mac: String) {
+        for k in ["direct.", "directLast."] { Macs.defaults.removeObject(forKey: k + mac) }
+        net.withLock { $0.failed[mac] = nil }
+    }
 
     /// The server on this very Mac: by its own address, which needs no network and no permission.
     nonisolated static func isHere(_ mac: String) -> Bool {

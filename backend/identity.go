@@ -297,7 +297,11 @@ func touchDevice(pub []byte, client, app string, api int) {
 	}
 }
 
-func revokeDevice(nameOrID string) (pairedDevice, error) {
+// revokeDevice is somebody else taking it off. The codes that wait go too: it may have got one before, and would be back with it.
+func revokeDevice(nameOrID string) (pairedDevice, error) { return takeOff(nameOrID, true) }
+
+// takeOff removes a device from the list. One that leaves by itself keeps the codes working: the one on the computer's screen may be for coming back.
+func takeOff(nameOrID string, codes bool) (pairedDevice, error) {
 	defer lockIdentity()()
 	ds, err := readDevices()
 	if err != nil {
@@ -305,6 +309,11 @@ func revokeDevice(nameOrID string) (pairedDevice, error) {
 	}
 	for i, d := range ds {
 		if d.ID == nameOrID || d.Name == nameOrID {
+			if codes {
+				if err := savePairings(nil); err != nil {
+					return d, err
+				}
+			}
 			if err := saveDevices(append(ds[:i], ds[i+1:]...)); err != nil {
 				return d, err
 			}

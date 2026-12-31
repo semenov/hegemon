@@ -39,6 +39,8 @@ const (
 	directGuests   = 32               // connections that haven't said who they are, of all
 	directFrom     = 8                // and of one address
 	directPatience = 10 * time.Second // for the first message
+	directProof    = 20 * time.Second // for the first sealed one: an app from before this rule may be silent for ten, going over from the relay
+	directFirst    = 64 << 10         // and how long that one may be
 	directEvery    = 3 * time.Second  // how soon another network is noticed
 	directMost     = 4                // addresses told to devices
 )
@@ -130,10 +132,12 @@ type directDoor struct {
 	mu   sync.Mutex
 	from map[netip.Addr]int // guests, by address
 	all  int
+
+	proof time.Duration // directProof; tests shorten it
 }
 
 func newDirectDoor(id *identity) *directDoor {
-	d := &directDoor{id: id, open: map[netip.Addr]net.Listener{}, from: map[netip.Addr]int{}}
+	d := &directDoor{id: id, open: map[netip.Addr]net.Listener{}, from: map[netip.Addr]int{}, proof: directProof}
 	d.srv = &http.Server{Handler: d, ReadHeaderTimeout: directPatience, IdleTimeout: time.Minute, MaxHeaderBytes: 8 << 10, ErrorLog: log.New(io.Discard, "", 0)}
 	return d
 }
@@ -290,11 +294,24 @@ func (d *directDoor) device(w http.ResponseWriter, r *http.Request, ip netip.Add
 		done()
 		return
 	}
+	// The hello comes in the open: whoever heard it can say it again, word for word, and gets a welcome. So it stays a guest, with a guest's limits,
+	// until a message opens: only the device itself can seal one.
+	defer m.closeAll()
+	conn.SetReadLimit(directFirst)
+	first, done = context.WithTimeout(ctx, d.proof)
+	_, msg, err := conn.Read(first)
+	done()
+	if err != nil {
+		return
+	}
+	addMux(m) // before the message: who's taken off the list meanwhile is looked for there
+	defer removeMux(m)
+	m.handle(1, frameData, msg)
+	if pc.hello != nil { // it didn't open
+		return
+	}
 	leave()
 	conn.SetReadLimit(16 << 20)
-	addMux(m)
-	defer m.closeAll()
-	defer removeMux(m)
 	if dev := findDevice(pc.phoneKey); dev != nil {
 		log.Printf("direct: %s is connected", dev.Name)
 	}

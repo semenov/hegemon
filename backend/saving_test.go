@@ -538,8 +538,15 @@ func TestDevicesDamaged(t *testing.T) {
 	if _, err := makeBackup("2026-12-25"); err != nil {
 		t.Fatal(err)
 	}
+	savePairings([]pendingPairing{{ID: "1", Secret: []byte("s"), ExpiresAt: time.Now().Add(time.Minute)}})
+	if _, err := revokeDevice("nobody"); err == nil || len(loadPairings()) != 1 {
+		t.Fatal("nobody was removed, but the code is gone")
+	}
 	if _, err := revokeDevice(a.ID); err != nil {
 		t.Fatal(err)
+	}
+	if len(loadPairings()) != 0 {
+		t.Fatal("it could come back by a code from before")
 	}
 	os.WriteFile(devicesPath(), []byte(`[{"id":`), 0o600)
 	if _, err := addDevice("C", "", bytes.Repeat([]byte{3}, 32)); err == nil {

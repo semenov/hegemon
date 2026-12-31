@@ -166,6 +166,7 @@ type phoneChannel struct {
 	mu       sync.Mutex // serializes sealing (the nonce counter); held while a message is written, so never by the reading loop
 	sc       *secureChannel
 	phoneKey []byte
+	hello    *handshakeMsg // what it said of itself, until its first message opens; the reading loop's alone
 	code     *codeRun // a device that typed digits is halfway (code.go)
 	deflate  bool
 	subMu    sync.Mutex
@@ -298,6 +299,10 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 			m.closeChan(ch, whyHandshake, "bad frame")
 			return
 		}
+		if h := pc.hello; h != nil { // only now is it known to be the device, and not somebody who repeats its hello
+			pc.hello = nil
+			touchDevice(h.Key, h.Client, h.App, h.API)
+		}
 		if m.tunnelMessage(ch, pc, plain) {
 			return
 		}
@@ -384,10 +389,9 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	}
 	welcome, _ := json.Marshal(w)
 	pc.mu.Lock()
-	pc.sc, pc.phoneKey = sc, h.Key
+	pc.sc, pc.phoneKey, pc.hello = sc, h.Key, &h
 	pc.mu.Unlock()
 	m.later(ch, frameData, welcome) // nothing goes before it: the phone asks for something only once it has it
-	touchDevice(h.Key, h.Client, h.App, h.API)
 }
 
 func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
@@ -483,7 +487,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	}
 	if req.Path == "/api/unpair" {
 		if d := findDevice(pc.phoneKey); d != nil {
-			revokeDevice(d.ID)
+			takeOff(d.ID, false)
 			log.Printf("relay: %s unpaired itself", d.Name)
 		}
 		reply(200, map[string]bool{"ok": true})

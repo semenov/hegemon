@@ -145,8 +145,11 @@ a QR code at home, and that's it". What it's for later (free at home, the relay 
 - **It isn't announced in the network**, on purpose: a Bonjour service tells everybody in a café that Hegemon is here, and **macOS wouldn't let a launchd agent announce anything without the user's permission, while taking connections needs none** (Apple's TN3179, "Local network operations"; that's also why programs under the server got "No route to host",
   hgm-c2xuph: *going* to the local network needs it, only root, launchd's daemons and what's run from Terminal are free of that). Instead devices are told the addresses and the computer's own name there, `<name>.local`, for which macOS (Avahi on Linux) answers by itself: `direct` in `GET /api/version` and `at` in the code's link. So a changed address is found by the name, or told through the relay.
 - **A stranger hears nothing**: the first message has to have `to`, a hash of the computer's ID with this connection's key (the ID itself isn't said aloud, the relay finds a computer by it). Without it the connection just ends. 32 such at once, 8 from one address, 10 s.
-- **Which way** (`RelayConnection.open`): both are tried, the direct one ahead by 1.2 s where it worked the last time, 0.4 s otherwise, 0 where it has failed in this network. The first that's open wins. Of several addresses one handshake at a time (a code is good for one).
+- **Which way** (`RelayConnection.open`): both are tried, the direct one ahead by 1.2 s where it worked the last time, 0.4 s otherwise, 0 where it has failed in this network. The first that's open wins, and the direct one is open only after the proof (next). Of several addresses one handshake at a time (a code is good for one).
   "Not on the list" said directly counts only if the relay leads nowhere either: in somebody else's network anybody could say it.
+- **The welcome proves nothing** (hgm-9sumnz, Dec 31): it comes in the open, so in somebody else's network anybody at the remembered address, or answering to `<name>.local`, could say it and then answer only pings: "connected", every request timing out, and the relay never tried. So the app at once asks `GET /api/version` (`id` 0), and the direct way counts, in `open`, `tryDirect` and `pair`, only when a sealed answer opens (`RelayConnection.proven`, 3 s). Else it's a failure of the direct way, and the relay goes on.
+  Tying: a stranger hasn't used the code up, so the relay is tried with it; if the computer says there that it's used, it was the computer and only its answer was lost, and a plain `hello` finds the device on the list (`tie`). The relay's way asks for no proof: whoever holds the relay can cut the connection anyway.
+- **The server doesn't believe a hello either**: one that was overheard can be said again word for word. Till the first message that opens, the connection stays a guest: its place among the 32, 64 KB for a message (8 for the hello), 20 s (apps from before this could be silent for ten while going over). "Last seen" is written then too, by the relay's way as well.
 - **Home again** (`tryDirect`: another network, the permission, else once a minute): the direct connection is opened beside the relay's and taken in a moment when no request waits for its answer; then the store subscribes anew from the last event it has. **Out of the house** the socket is closed when the network has gone (`viabilityUpdateHandler`), and it's a connection that broke:
   what was asked is asked again by its `key`, which the server knows whichever way it comes.
 - **Files** go by `http://<address>/v1/blobs/…` of the server itself, encrypted as for the relay, by a word given for one file; on the disk in `passing/`, half an hour at most. A file that broke off is tried once more, by the way there is then.
@@ -159,7 +162,7 @@ There's no "Later": the system's question has a no. Refused: all goes through th
 
 **What stays with the relay by itself**: guest networks where devices don't see each other, a VPN that takes the local network too, a phone that's the hotspot, IPv6 only. Nothing is said about it but the way in the settings.
 
-Tests: `direct_test.go`; `DirectWay` (UI) with `tools/two-ways.sh` (`docs/testing.md`).
+Tests: `direct_test.go`; `DirectTests` (the app's logic: a stranger at the address); `DirectWay` (UI) with `tools/two-ways.sh` (`docs/testing.md`).
 
 ## Several computers (hgm-g6wtpm, begun Dec 24)
 
@@ -179,6 +182,10 @@ The user wants their Mac and a Linux server in one app. Of three drafts (`tools/
 - Drafts' keys begin with the computer's ID (`Composer.draftKey`); those from before went to the one on the screen.
 - `ThisMac.id`: on the Mac, forgetting another computer doesn't stop this Mac from tying itself.
 - The Mac app: seen in a copy with another bundle id, tied by itself to "this Mac" and by a link to a second one (`-demoComputers YES` opens the menu for `-shot`). Clicks there weren't tried, nor real notifications from two computers (the tests' are `simctl push`).
+
+## Taking a device off
+
+By somebody else (the list in an app, `hegemon devices revoke`) it also ends all the codes that wait (`revokeDevice`, hgm-9sumnz): the device may have got one in the last ten minutes and would be back with it. A code just shown for another device has to be made anew. A device that leaves by itself (`/api/unpair`) ends none.
 
 ## Traps met
 

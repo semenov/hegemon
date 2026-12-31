@@ -128,6 +128,8 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 
 - `ws://<address>:<port>/v1/phone`, one WebSocket for this device. The handshake, the encryption and all messages are the same. The hello or `pair` has one more field, `to` = the first 16 bytes of SHA-256("hegemon-direct-v1" ‖ the computer's ID as text ‖ `eph`), base64. Without the right one the connection ends without a word: it's another computer, or not for you.
 - The first message within 10 s. No digits here (`code`): they need the relay. 429: too many that haven't said who they are.
+- **The welcome isn't proof that it's the computer**: anybody at that address can say it, and answer pings. Send `{"id":0,"method":"GET","path":"/api/version"}` right after it, sealed, and take the direct way, or a tying by it, only when a sealed answer has opened, within 3 s. Otherwise close it and go by the relay; tying, with the same `pair`, and if that says `pairing_over`, once with `hello`: the computer may have taken the device and only its answer was lost. The counters go on from there.
+- The computer waits 20 s for the first sealed message, which may be 64 KB at most; the hello 8 KB. After it there's no limit of time.
 - `not_paired` said here isn't proof, it comes before the encryption: believe it only if the relay can't be reached.
 - Files: `url` in the answers to `POST /api/uploads` and `…/file` leads to the computer itself then, by http. The same requests, nothing else to do.
 - Which way, and going from one to the other: `docs/devices.md`, Directly. Subscribe anew after it, with `after`; `run` and `key` hold for both ways.

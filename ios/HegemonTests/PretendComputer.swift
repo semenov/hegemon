@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Network
 @testable import Hegemon
 
 /// A computer at the other end of a `RelayConnection`: it shakes hands, opens what comes and seals what it says, as backend/e2e.go does, and like
@@ -30,6 +31,8 @@ final class PretendComputer: @unchecked Sendable {
     var deaf = false
     /// Another computer than the one the device is tied to.
     var impostor = false
+    /// A code is good for one device; which ones came with it, and which without.
+    private(set) var hellos: [String] = []
     var fate: (Request) -> Fate = { _ in .answer(200, ["ok": true]) }
     /// After the answer to a request.
     var after: (Request) -> Void = { _ in }
@@ -46,10 +49,17 @@ final class PretendComputer: @unchecked Sendable {
 
     var paired: PairedMac { PairedMac(id: id, name: "Workbench", kind: .relay, relay: "ws://127.0.0.1:1", macKey: own.publicKey.rawRepresentation) }
 
-    func connection(_ change: (inout RelayConnection.Timing) -> Void = { _ in }) async -> RelayConnection {
+    /// Who answers at the computer's address in this network.
+    static func near(_ who: PretendComputer) -> RelayConnection.Near {
+        .init(ends: { _ in [.hostPort(host: "192.168.1.5", port: 47433)] }, socket: { _ in who.socket() }, proof: 0.2)
+    }
+    func socket() -> Socket { lock.withLock { let s = Socket(self); sockets.append(s); return s } }
+    var link: PairLink { PairLink("hegemon://pair?relay=ws://127.0.0.1:1&mac=\(id)&key=\(own.publicKey.rawRepresentation.base64URL)&secret=c2VjcmV0&name=Workbench")! }
+
+    func connection(near: RelayConnection.Near = .init(), _ change: (inout RelayConnection.Timing) -> Void = { _ in }) async -> RelayConnection {
         var t = RelayConnection.Timing(handshake: 2, ping: 0.1, idle: 60, offlinePause: 0.01)
         change(&t)
-        let c = RelayConnection(mac: paired, timing: t) { [self] _ in lock.withLock { let s = Socket(self); sockets.append(s); return s } }
+        let c = RelayConnection(mac: paired, timing: t, near: near) { [self] _ in socket() }
         await c.keep(device.rawRepresentation)
         return c
     }
@@ -64,6 +74,11 @@ final class PretendComputer: @unchecked Sendable {
     fileprivate func hello(_ data: Data, _ s: Socket) throws {
         if let refusal { s.give(try JSONSerialization.data(withJSONObject: refusal)); return }
         let o = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        if o["t"] as? String == "pair", hellos.contains("pair") {
+            s.give(try JSONSerialization.data(withJSONObject: ["t": "error", "code": "pairing_over", "error": "used up"]))
+            return
+        }
+        hellos.append(o["t"] as! String)
         let key = Data(base64Encoded: o["key"] as! String)!, eph = Data(base64Encoded: o["eph"] as! String)!
         let ownEph = Curve25519.KeyAgreement.PrivateKey(), me = impostor ? other : own
         // The same three secrets as the device's, from this side.
@@ -166,4 +181,8 @@ final class PretendComputer: @unchecked Sendable {
             }
         }
     }
+}
+
+private extension Data {
+    var base64URL: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
 }
