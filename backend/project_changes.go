@@ -2,7 +2,7 @@ package main
 
 // What git says of a project's files (docs/files.md): the branch, and what's changed, new and gone since the last commit, for each
 // repository in it. Apart from the tree (project_files.go), which doesn't wait for it: a big repository takes git seconds. Git only
-// reads here, and takes no lock an agent's git could stumble over (GIT_OPTIONAL_LOCKS=0 in asksGit).
+// reads here (git_view.go), and takes no lock an agent's git could stumble over (GIT_OPTIONAL_LOCKS=0).
 
 import (
 	"cmp"
@@ -72,7 +72,10 @@ func repoChanges(dir string, wait time.Duration) (s repoNow, known bool) {
 		a.now = done
 		go func() {
 			start := time.Now()
-			out, ok := asksGitFor(time.Minute, dir, "", "status", "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=all")
+			out, inside, ok := gitStatus(time.Minute, dir, "--porcelain=v2", "--branch", "-z", "--no-renames", "--untracked-files=all")
+			for _, m := range inside {
+				out += "1 .M S.M. 160000 160000 160000 0 0 " + m + "\x00"
+			}
 			s := parseStatus(out)
 			askedRepos.Lock()
 			a.state, a.ok, a.at, a.took, a.now = s, ok, time.Now(), time.Since(start), nil
@@ -282,7 +285,7 @@ func (p *projectRoot) marks(at string) (out []lineMark) {
 	if !ok {
 		return nil
 	}
-	diff, _ := asksGit(dir, "", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "-U0", "HEAD", "--", "./"+strings.TrimPrefix(spec, "HEAD:"))
+	diff, _ := asksGit(dir, "", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--ignore-submodules=dirty", "-U0", "HEAD", "--", "./"+strings.TrimPrefix(spec, "HEAD:"))
 	fresh := false
 	for l := range strings.Lines(diff) {
 		fresh = fresh || strings.HasPrefix(l, "new file")

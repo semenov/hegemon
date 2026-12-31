@@ -80,6 +80,7 @@
  "the list of connected folders can't be read: see hegemon's log": "список подключённых папок не читается: подробности в журнале hegemon",
  "Its folder is now *": "Теперь его папка — *",
  "Renamed to *": "Новое имя: *",
+ "Put aside into *: *. Antigravity would have run this by itself, outside of its sandbox, and it isn't in the project's last commit": "Отложено в *: *. Antigravity выполнила бы это сама, вне своей песочницы, а в последнем коммите проекта этого нет",
  "There's a folder * already": "Папка * уже есть",
  "there's a project * already": "проект * уже есть",
  "This chat is a project already": "Этот чат уже проект",

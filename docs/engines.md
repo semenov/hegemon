@@ -476,7 +476,11 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
     user's own, and `config/hooks.json` with their hooks and ours. Nothing is written to `~/.gemini`. If it can't be made, agy starts without it, with a line in the log.
   - **Not in a folder of the session** (`additionalDirectories` with `.agents/hooks.json`): it works, but the sandbox lets commands write there, and agy reads hooks anew at every turn, so a command could
     put in its own, which runs outside the sandbox (tried: it did). The settings folder is closed to them: no read, write, rename or chflags.
-  - **agy has that hole itself**: a sandboxed command can make `.agents/hooks.json` in the project, and from the next message it runs outside the sandbox, with no review. Not ours, not closed.
+  - **agy has that hole itself**: a sandboxed command can make `.agents/hooks.json` in the project, and from the next message it runs outside the sandbox, with no review.
+    Tried again on 1.6.7 (hgm-ctg3pz, Dec 31): `.agent`, `_agents`, `_agent` too, plugins in them, and MCP servers of `mcp_config.json`, which start by themselves. Within the same turn nothing of it ran. No setting against it was found.
+    **So we put it aside** (`antigravity_held.go`): before each message and each start, what's there of `hooks.json`, `plugins`, `plugins.json`, `mcp_config.json`, `mcp.json` and isn't in the last commit to the letter goes to `.agents-held/<time>/` in the project, the chat says so and the agent is told. If it can't be moved, the message isn't sent.
+    A commit counts since `.git` is closed in the sandbox, so it went past the review; skills and rules are only words and stay. In a folder without git nothing counts, also if git comes later (`antigravity-nogit.json`): there a command in the sandbox made the repository itself and committed (tried).
+    Not closed: a committed hook that runs a script of the project's, which the agent may have changed; a command left running after its turn that writes just between our look and Antigravity's.
 - **"Changes no files"**: the program itself runs in `sandbox-exec` with the project closed for writing (`guarded`), as OpenCode's.
   Its own sandbox can't start inside that (`sandbox_apply: Operation not permitted`, code 71), so such a task is told to set BypassSandbox on every command (`agReadOnlyPrompt`):
   its review still looks at each, and ours holds the project.

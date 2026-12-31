@@ -130,9 +130,7 @@ func dirInfo(dir string) folderInfo {
 	info.Bytes = folderSize(dir)
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
 		info.Git = true
-		if out, err := run(dir, "git", "status", "--porcelain"); err == nil {
-			info.Changed = len(lines(out))
-		}
+		info.Changed = len(uncommitted(dir))
 		if out, _ := run(dir, "git", "remote"); len(lines(out)) == 0 {
 			info.NoRemote = true
 		} else if out, err := run(dir, "git", "rev-list", "--count", "HEAD", "--not", "--remotes"); err == nil {

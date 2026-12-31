@@ -33,6 +33,11 @@ Only looking: editing wasn't asked for, and there's none.
   `TestFilesStayInside` has the ways to get out; add to it. A pipe isn't waited for (`O_NONBLOCK`). A folder of a guarded place goes through `look`, as everywhere.
 - **Git must not get in the agents' way**: `asksGit` has `GIT_OPTIONAL_LOCKS=0`, so `status` doesn't write the index, and no fsmonitor. The changes are asked for apart from the tree, which doesn't wait for them; a repository is asked again after 2 s, or ten times
   what it took if that's more, so a big one doesn't keep the computer busy.
+- **Looking runs nothing of the repository's own** (`git_view.go`, hgm-ctg3pz, Dec 31). Git carries out what a repository's `.git/config` names (filters, fsmonitor, hooks, textconv, gpg.program, a partial clone's remote), and an agent in a sandbox can make such a repository
+  deeper in the project. So `asksGit` gives git a folder of ours for the repository's common one (`GIT_COMMON_DIR`, `<state>/gitviews/`): links to its objects and refs, no hooks, and only the settings in `readsOnly`. A setting that's needed for reading and runs nothing goes in there.
+  Not `-c` for each filter found: their names are anybody's, and the settings may change between two looks. The user's `~/.gitconfig` holds (git-lfs); of the repository's own only what `git lfs install --local` writes, to the letter.
+  A filter only the repository has (git-crypt) doesn't run: such a file may show as changed once its date has changed. What a partial clone lacks isn't fetched. Into submodules git isn't let by itself: `gitStatus` asks each as a repository of its own.
+  To look: `asksGit`, `gitStatus`, `uncommitted`. `git()` is for the server's own work (merging, commits), where the project's filters and hooks hold; it has only fsmonitor and `log.showSignature` off. `TestLookingRunsNothing` has the ways; add to it. Costs some 10 ms a call on this project.
 - `GIT_LITERAL_PATHSPECS` breaks `git check-ignore`: it then says nothing is ignored, without an error in sight. Names go to it with `./` before them.
 
 ## The app (`Model/ProjectFiles.swift`, `Views/FilesPage.swift`, `FilePage.swift`, `CodePage.swift`)

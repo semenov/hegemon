@@ -8,7 +8,6 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -19,7 +18,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -326,25 +324,6 @@ func (p *projectRoot) repoOf(at string) bool {
 		}
 		at = filepath.Dir(at)
 	}
-}
-
-// asksGit is git's output there; it only reads, and isn't waited for long.
-func asksGit(dir, stdin string, args ...string) (string, bool) {
-	return asksGitFor(8*time.Second, dir, stdin, args...)
-}
-
-func asksGitFor(long time.Duration, dir, stdin string, args ...string) (string, bool) {
-	if !gitThere() {
-		return "", false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), long)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false"}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
-	cmd.Stdin = strings.NewReader(stdin)
-	out, err := cmd.Output()
-	var code *exec.ExitError
-	return string(out), err == nil || errors.As(err, &code) && code.ExitCode() == 1 // check-ignore: none of them
 }
 
 func ignoredBy(dir string, names []string) map[string]bool {

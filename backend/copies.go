@@ -220,8 +220,9 @@ func wasDir(main string) string {
 	return filepath.Join(keptDir(main), "was", time.Now().Format("20060102-150405.000"))
 }
 
+// git is for the server's own work in a repository: merging, committing, switching. Its filters and hooks hold there. To only look: asksGit.
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "log.showSignature=false"}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // a stop of the server doesn't cut it off halfway
 	cmd.Env = append(os.Environ(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	var stderr strings.Builder
@@ -341,10 +342,15 @@ func (w *workplace) open(from string) error {
 
 // uncommitted is the files changed or new in the folder, as git status has them.
 func uncommitted(dir string) (out []string) {
-	s, _ := git(dir, "status", "--porcelain", "--no-renames", "-z")
+	s, inside, _ := gitStatus(time.Minute, dir, "--porcelain", "--no-renames", "-z")
 	for _, l := range strings.Split(s, "\x00") {
 		if len(l) > 3 {
 			out = append(out, l[3:])
+		}
+	}
+	for _, m := range inside {
+		if !slices.Contains(out, m) {
+			out = append(out, m)
 		}
 	}
 	return out

@@ -710,8 +710,7 @@ func commitsSince(dir, head string) []Commit {
 }
 
 func commitsIn(dir, revs string) []Commit {
-	args := []string{"-C", dir, "log", "-n", "100", "--format=%h%x09%s", revs, "--"}
-	out, err := exec.Command("git", args...).Output()
+	out, err := git(dir, "log", "-n", "100", "--format=%h%x09%s", revs, "--")
 	if err != nil {
 		return nil
 	}

@@ -290,6 +290,7 @@ type Chat struct {
 	oc           ocOwn                // OpenCode: where its session is open (opencode_tasks.go)
 	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
 	ag           agChat               // Antigravity: the same of its session (antigravity.go)
+	agHeld       []string             // what was put aside before it could run by itself; its agent hasn't heard yet (antigravity_held.go)
 	file         chatFile             // saving.go
 	saveTimer    *time.Timer
 	saveFails    *saveTrouble // the disk doesn't take it

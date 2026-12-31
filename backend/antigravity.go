@@ -442,6 +442,9 @@ func (c *Chat) agOpen() (*agProc, error) {
 	if err := folderReady(dir); err != nil {
 		return nil, err
 	}
+	if err := c.agHoldAside(); err != nil { // before it starts: MCP servers start with the session
+		return nil, err
+	}
 	p, fresh := c.ag.p, false
 	if p == nil {
 		var err error
@@ -621,6 +624,14 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 // agTurn starts a turn, or adds to the one that goes on: then the earlier prompt is answered at once, and
 // this one's answer ends the turn. Caller holds c.mu.
 func (c *Chat) agTurn(blocks []map[string]any) error {
+	if err := c.agHoldAside(); err != nil {
+		return err
+	}
+	if text, _ := blocks[0]["text"].(string); text != "/compact" { // nothing may go before a command
+		if note := c.agHeldNote(); note != "" {
+			blocks = append([]map[string]any{agText(note)}, blocks...)
+		}
+	}
 	id, err := c.ag.p.begin("session/prompt", map[string]any{"sessionId": c.meta.Session, "prompt": blocks})
 	if err != nil {
 		return err

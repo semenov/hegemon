@@ -29,6 +29,7 @@ agents: %s: the sign-in ends by %s: told
 antigravity: %s panicked: %v
 antigravity: %v
 antigravity: exited (%v): %s
+antigravity: put aside in %s: %s
 antigravity: the user's hooks.json can't be read: %v
 antigravity: without the check of commands: %v
 api: %s %s came again: the same answer

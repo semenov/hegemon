@@ -99,7 +99,12 @@ a read-only task's agent included. `backend/keys_closed.go`; what's closed now:
 - **`hegemon pair` in an agent's session** (`HEGEMON_CHAT` is set) refuses and says where the user gets a code. For a scratch server it works.
 - **An answer by mail stays in the mail folder** (`mailbox`, by `os.Root`): the agent can write there too, and a link put under the answer's name led our write out of its sandbox, to any file of the user's. In Linux's shared /tmp the folder is taken only if it's this user's own, else another with a random name.
 
+- **The server's git and Antigravity's own hooks** (hgm-ctg3pz, Dec 31): both ran outside of the sandbox what a command inside had written into the project. In Codex's (0.180.0) and Antigravity's (1.6.7) only the project's own `.git` is closed: a repository deeper in it can be made with any settings (tried in both).
+  Where the server only looks, git doesn't read those settings (`docs/files.md`, The server); what Antigravity would run by itself is put aside before each message (`docs/engines.md`, Antigravity).
+
 What's **not** closed, and can't be by such means:
+
+- **Merging in the repositories of a project around them** (`repos/`, `docs/workshop.md`): there the server's git switches and merges with the repository's own hooks and filters, which may be needed. Codex or Antigravity in that project's chat can write into their `.git`.
 
 - **Claude and OpenCode in chats and in tasks that change files have no sandbox.** They run as the user: they can read the keys, add a device to `devices.json`, unset `HEGEMON_CHAT`. What stands there is the check of each command (Claude's auto mode, our gate, whose prompt names this), a model's judgement. The same for a command of Codex's or Antigravity's that the reviewer lets out of the sandbox.
 - An agent in a sandbox can have another do something: `hegemon task add` and `handoff` are open to it, on purpose, and the user sees them.
