@@ -504,6 +504,7 @@
 "There's no money left on OpenRouter: add credits at openrouter.ai/settings/credits, then send the message again": "OpenRouter 잔액이 없어요. 사라진 것은 없어요. 다른 모델을 선택하거나 나중에 다시 시도해 주세요",
 "There's no picture at *": "{1}에 이미지가 없어요",
 "There's no right to write to this repository. A copy of your own on the server (a fork) is needed: ask the chat": "이 저장소에 쓰기 권한이 없어요. 서버에 내 사본(포크)이 필요하니 채팅에 요청해 주세요",
+"There's no such picture": "해당 이미지가 없어요",
 "There's no such repository on the server, or it isn't shown to this *": "서버에 그런 저장소가 없거나 이 {1}에서는 볼 수 없어요",
 "There's nothing to send": "보낼 내용이 없어요",
 "They've reached the ceiling you set, *% of the limit. They go on by themselves once it's back: *.": "직접 정한 상한인 한도의 {1}%에 도달했어요. 한도가 초기화되면 자동으로 이어져요: {2}.",

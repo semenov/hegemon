@@ -504,6 +504,7 @@
 "There's no money left on OpenRouter: add credits at openrouter.ai/settings/credits, then send the message again": "OpenRouterの残高がなくなりました。失われたものはありません。別のモデルを選ぶか、後でもう一度お試しください",
 "There's no picture at *": "{1}に画像がありません",
 "There's no right to write to this repository. A copy of your own on the server (a fork) is needed: ask the chat": "このリポジトリへの書き込み権限がありません。サーバーに自分用のコピー（フォーク）が必要です。チャットに頼んでください",
+"There's no such picture": "その画像はありません",
 "There's no such repository on the server, or it isn't shown to this *": "サーバーにこのリポジトリがないか、この{1}からは見えません",
 "There's nothing to send": "送信するものはありません",
 "They've reached the ceiling you set, *% of the limit. They go on by themselves once it's back: *.": "設定した割合（上限の{1}%）に達しました。上限がリセットされると自動で再開します: {2}。",

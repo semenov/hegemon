@@ -29,7 +29,8 @@
           "screen",
           "note_answers",
           "glance",
-          "chat_search"
+          "chat_search",
+          "question_pictures"
         ],
         "name": "Workbench",
         "unread": 1,

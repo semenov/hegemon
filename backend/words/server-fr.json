@@ -504,6 +504,7 @@
 "There's no money left on OpenRouter: add credits at openrouter.ai/settings/credits, then send the message again": "Il n’y a plus d’argent sur OpenRouter. Rien n’est perdu : choisissez un autre modèle ou réessayez plus tard",
 "There's no picture at *": "Aucune image à l’emplacement {1}",
 "There's no right to write to this repository. A copy of your own on the server (a fork) is needed: ask the chat": "Vous n’avez pas le droit d’écrire dans ce dépôt. Il faut votre propre copie sur le serveur (un fork) : demandez-la dans le chat",
+"There's no such picture": "Cette image n’existe pas",
 "There's no such repository on the server, or it isn't shown to this *": "Ce dépôt n’existe pas sur le serveur, ou ce {1} n’y a pas accès",
 "There's nothing to send": "Il n’y a rien à envoyer",
 "They've reached the ceiling you set, *% of the limit. They go on by themselves once it's back: *.": "Elles ont atteint le plafond que vous avez fixé, {1} % de la limite. Elles reprendront toutes seules après la réinitialisation : {2}.",
