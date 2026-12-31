@@ -18,6 +18,7 @@ def gone(why): fits(why, lambda: not seen(CARD) and seen('Paint it'))
 def back(): shell('input keyevent BACK'); time.sleep(0.8)
 
 def main():
+    shell('wm dismiss-keyguard') # a new emulator begins locked
     links = stage('a')
     start(*ASKS); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike'))
     tap('city-bike'); fits('the chat is open, nothing is asked', lambda: seen('Claude') and not seen(CARD))
