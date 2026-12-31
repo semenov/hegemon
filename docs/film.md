@@ -36,8 +36,9 @@ and the English one on the seven other pages (hgm-tp497w): `tools/film.py --in e
 No note about the game in it or beside it. The files aren't in git but in the volume `/media` of our server. A new film goes there so, publishing with the user's yes:
 
 1. `tools/film.py web` here, after choosing `film.jpg` (looks for the user's words in the pictures again).
-2. `python3 build.py film` in `~/Dev/hegemon-site`, commit, onto its main. By a task: `hegemon task need hegemon-site`.
-3. There, `cd site && homebase volume push ~/.hegemon/film/film-web.mp4 /media/film-ru.mp4 && homebase deploy`. The deploy fails, and the old site stays, if the file is missing or another one.
+2. `python3 build.py film ru` or `film en` (both without a name) in `~/Dev/hegemon-site`, commit, onto its main. By a task: `hegemon task need hegemon-site`.
+3. There, `cd site && homebase volume push ~/.hegemon/film/film-web.mp4 /media/film-ru.mp4 && homebase deploy`. The deploy fails, and the old site stays, if either file is missing or another one.
+   The English one: `~/.hegemon/film/en/film-web.mp4 /media/film-en.mp4`. The length on the button is taken from the file; the headings say it in words ("in under three minutes"): change them if it's another.
 
 ## What to change where
 
