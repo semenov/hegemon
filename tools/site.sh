@@ -9,7 +9,8 @@ echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\", \
 python3 "$HERE/tools/stage-site.py" "$S" || exit 1
 (cd "$HERE/relay" && ../tools/go.sh build -o "$S/relayd" .) && (cd "$HERE/backend" && ../tools/go.sh build -o "$S/hegemon" .) || exit 1
 off() { kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; }
-trap 'off $server; off $wire; off $relay; off $far' EXIT
+sites() { python3 -c 'import json,sys; [print(s["pid"]) for s in json.load(open(sys.argv[1])) if s.get("pid")]' "$S/state/sites.json" | while read -r p; do kill -TERM "-$p"; done; } # they outlive a server on purpose
+trap 'off $server; sites; off $wire; off $relay; off $far' EXIT
 mkdir -p "$S/far"; echo "somebody else's" > "$S/far/index.html"
 (cd "$S/far" && exec python3 -m http.server 18499 --bind 127.0.0.1) >> "$S/far.log" 2>&1 & far=$!
 PORT=$PORT DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:$PORT "$S/relayd" >> "$S/relay.log" 2>&1 & relay=$!
