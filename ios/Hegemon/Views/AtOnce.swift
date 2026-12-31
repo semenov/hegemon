@@ -49,7 +49,7 @@ struct AtOnce: View {
         .padding(.trailing, 2)
         .asksRepos(chat.meta.project)
         .task(id: auto?.atOnce) { if auto?.atOnce != nil { (why, most) = await chat.atOnceHere() } }
-        .panel(isPresented: $choosing, width: 640) { AtOncePanel(chat: chat, serial: serial, most: most) }
+        .panel(isPresented: $choosing, width: 640) { AtOncePanel(chat: chat, serial: serial, most: $most) }
     }
 }
 
@@ -57,7 +57,8 @@ struct AtOnce: View {
 private struct AtOncePanel: View {
     let chat: ChatModel
     let serial: String?
-    let most: Int?
+    /// A binding, since the body above doesn't read it: a plain value stayed as it was before the server's answer.
+    @Binding var most: Int?
     @Environment(\.dismiss) private var dismiss
     /// Its own: the list under it can't show an alert over a panel.
     @State private var error: String?
