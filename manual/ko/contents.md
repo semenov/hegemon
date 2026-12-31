@@ -36,6 +36,7 @@
 - [파일, 변경 사항, 사이트](files-and-sites.md)
 - [첨부와 시크릿](attachments-and-secrets.md)
 - [받아쓰기](dictation.md)
+- [Mac과 iPad에서](mac-and-ipad.md)
 - [브라우저에서 사용하기](browser.md)
 - [설정](settings.md)
 

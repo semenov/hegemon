@@ -64,6 +64,7 @@ struct HegemonApp: App {
                 #endif
             }
                 .dynamicTypeSize(...Fonts.largest)
+                .background { WindowWatch() }
                 .environment(store)
                 .onChange(of: store.connection, initial: true) {
                     guard store.connection == .online else { return }

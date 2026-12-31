@@ -55,6 +55,8 @@ targets:
         # The computer in the same network, past the relay (Net/Direct.swift): files go there by plain http, encrypted by us.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          NSExceptionDomains:  # site.localhost: a site of another computer on a Mac (docs/site.md)
+            localhost: {NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true}
         ITSAppUsesNonExemptEncryption: false  # all of it is CryptoKit's, Apple's own (docs/release.md, For TestFlight)
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push

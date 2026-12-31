@@ -269,6 +269,9 @@ struct CodeView: UIViewRepresentable {
 
         private func go(_ v: UITextView, to place: Int, _ off: CGFloat) {
             guard let m = v.textLayoutManager, let c = m.textContentManager, let at = c.location(c.documentRange.location, offsetBy: place) else { return }
+            // Only this moves what's drawn along with it: by the offset alone, on an iPad, the lines drawn were those of the first guess, sixty further down.
+            v.contentOffset.y = max(0, m.textViewportLayoutController.relocateViewport(to: at))
+            v.layoutIfNeeded()
             // Again until it stands still: once the view is there, the lines around are laid out, and the place is known better than from a guess.
             var last: CGFloat?
             for _ in 0..<8 {

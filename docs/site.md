@@ -7,6 +7,10 @@ sees nothing new and has no path of its own for it, nothing is published, no tun
 
 - **The page has its real address**, `http://localhost:5173/`, not a rewritten one: a site's own absolute paths, WebSockets and what it keeps work as in a browser. The web view gets a proxy (`WKWebsiteDataStore.proxyConfigurations`, SOCKS5 on the device's own loopback, with a password), and
   the proxy passes the bytes. Tried and dropped: serving pages by a scheme of our own (`WKURLSchemeHandler`): no WebSocket, no cookies, no secure context.
+- **On a Mac the name is `site.localhost`** (`SiteLink.host`): WebKit on macOS never gives `localhost` itself to a proxy, whatever `matchDomains` says, and the page "couldn't connect" (tried Dec 31);
+  names under it, it does. The chat and what goes to the agent have `localhost`.
+  Plain http to such a name has to be allowed: `NSExceptionDomains` in `project.yml`, `NSAllowsLocalNetworking` isn't enough for it.
+  Only for a Mac that looks at another computer: on the computer itself the browser opens the site. Not solved: a page that calls `http://localhost:<another port>` by its full address goes to that Mac itself.
 - **Only what there's a reason for opens** (`owns` in `site.go`). The port's listener, or a program above it, was started by a chat or a task of this project (`HEGEMON_CHAT`), or by us for a look, or it works in the project's folder or a copy of it. One that another project's chat started never does; nor does Lunokod's own.
   It's asked anew for each connection of the page, so a page can't reach other ports either, nor the home network: the proxy takes only `localhost`. The rest of the internet the page gets from the phone itself, as any page does.
 - **The agent says how a site is started**: `hegemon site --port 5173 -- npm run dev`. The command is tried at once in the agent's own session, stopped and noted (`state/sites.json`). So agents still clean up after themselves, and the site opens weeks later. **The user's tap starts it**: the first time the command is shown and there's a button, afterwards the link

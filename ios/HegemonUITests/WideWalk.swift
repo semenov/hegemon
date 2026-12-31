@@ -50,7 +50,8 @@ final class WideWalk: XCTestCase {
     }
     private func close() {
         for id in ["sheet.close", "task.back", "tasks.close"] where one(id).exists && one(id).isHittable { one(id).tap(); sleep(1); return }
-        app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.06)).tap()
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.last { $0.isHittable }
+        if let back { back.tap() } else { app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.06)).tap() }
         sleep(1)
     }
 
@@ -67,6 +68,7 @@ final class WideWalk: XCTestCase {
         guard let link = env["TOWER_LINK"] else { throw XCTSkip("TOWER_LINK") }
         launch(["-pairLink", link])
         XCTAssertTrue(one("list.settings").waitForExistence(timeout: 40))
+        sleep(6) // tied to another server before: it goes over to this one
     }
 
     func testList() {
@@ -91,7 +93,7 @@ final class WideWalk: XCTestCase {
         let booster = "ffffffff-4444-4222-8333-444444444444"
         chat(booster, ["-tasksColumnAway", "NO"]); shot("chat")
         if !one("tasks.column").exists, tap("tasks.open") { shot("tasks") }
-        if tap("task.row") { shot("task"); app.swipeUp(); shot("task-below"); if tap("task.menu") { shot("task-menu"); app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.9)).tap(); sleep(1) }; close() }
+        if tap("task.row") { shot("task"); app.swipeUp(); shot("task-below"); if tap("task.menu") { shot("task-menu"); app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.7)).tap(); sleep(1) }; close() }
         if one("tasks.close").exists { close() }
         if tap("chat.menu") { shot("limits"); close() }
         if tap("chat.title") { shot("session"); close() }

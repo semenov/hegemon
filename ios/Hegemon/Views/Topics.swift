@@ -62,6 +62,8 @@ struct HomeSwitch: View {
     let onTopics: Bool
     /// Of the other half.
     let calls: Beacon.Mode?
+    /// An iPad's window beside others: its close button and the rest take the bar's beginning, and the inbox lay on this.
+    var tight = false
     let turn: (Bool) -> Void
     @Namespace private var ns
 
@@ -86,15 +88,15 @@ struct HomeSwitch: View {
             withAnimation(.snappy(duration: 0.28)) { turn(topics) }
         } label: {
             Text(name)
-                .font(.ui(15.5, .semibold))
+                .font(.ui(tight ? 14.5 : 15.5, .semibold))
                 .foregroundStyle(on ? Theme.text : Theme.muted)
-                .padding(.horizontal, 17)
+                .padding(.horizontal, tight ? 8 : 17)
                 .frame(height: 34)
                 .background { if on { Capsule().fill(Theme.raised).matchedGeometryEffect(id: "on", in: ns) } }
                 .overlay(alignment: .topTrailing) {
                     // Always there: put in and out with a transition, in the bar it sometimes never came.
                     Circle().fill(calls == .waiting ? Theme.attention : Theme.accent).frame(width: 7, height: 7)
-                        .offset(x: -8, y: 7).opacity(calls == nil ? 0 : 1)
+                        .offset(x: tight ? -1 : -8, y: 7).opacity(calls == nil ? 0 : 1)
                 }
                 .contentShape(Capsule())
         }

@@ -29,7 +29,7 @@ struct SitePlace: Equatable, Sendable {
 
     /// Where a page is, for somebody who isn't in this web view: a page from the files has an address only here.
     static func address(_ url: URL?, page: Bool) -> String {
-        guard let url else { return "" }
+        guard let url = url.map({ SiteLink.of($0.absoluteString) ?? $0 }) else { return "" }
         guard page, url.host() == "localhost", var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url.absoluteString }
         (c.scheme, c.host, c.port) = (nil, nil, nil)
         let s = c.string?.removingPercentEncoding ?? url.path()

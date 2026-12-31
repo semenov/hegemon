@@ -196,7 +196,7 @@ final class Site: NSObject {
             view = v
             refused = nil
             phase = .web
-            v.load(URLRequest(url: url))
+            v.load(URLRequest(url: SiteLink.inside(url)))
         } catch { if !Task.isCancelled { phase = .trouble(error.localizedDescription) } }
     }
 
@@ -289,7 +289,7 @@ extension Site: WKNavigationDelegate, WKUIDelegate {
         switch url.scheme?.lowercased() {
         case "about", "blob", "data": return .allow
         case "http", "https":
-            guard let own = SiteLink.of(url.absoluteString) else {
+            guard let own = SiteLink.of(url.absoluteString).map(SiteLink.inside) else {
                 // The page stays what it is: another site's link opens in the browser. In a frame, a map or a video, it's a part of the page.
                 if action.targetFrame?.isMainFrame ?? true, action.navigationType == .linkActivated { await UIApplication.shared.open(url); return .cancel }
                 return .allow
@@ -318,7 +318,7 @@ extension Site: WKNavigationDelegate, WKUIDelegate {
 
     /// A certificate a local server made for itself: the way to it is sealed by us, and it's the project's own port.
     func webView(_ v: WKWebView, respondTo c: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard c.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust, c.protectionSpace.host == "localhost",
+        guard c.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust, SiteLink.isOurs(c.protectionSpace.host),
               let trust = c.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
         return (.useCredential, URLCredential(trust: trust))
     }
@@ -326,7 +326,7 @@ extension Site: WKNavigationDelegate, WKUIDelegate {
     /// target="_blank": here, for the project's own.
     func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = a.request.url {
-            if let own = SiteLink.of(url.absoluteString) { v.load(URLRequest(url: own)) } else if ["http", "https"].contains(url.scheme) { UIApplication.shared.open(url) }
+            if let own = SiteLink.of(url.absoluteString) { v.load(URLRequest(url: SiteLink.inside(own))) } else if ["http", "https"].contains(url.scheme) { UIApplication.shared.open(url) }
         }
         return nil
     }

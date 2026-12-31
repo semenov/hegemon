@@ -11,6 +11,28 @@ enum Route: Hashable {
     case inbox // what waits for you, from all projects (InboxView)
 }
 
+/// Whether the iPad gives the app a part of its screen: the window's own buttons stand in the bar then. Never on the phone and the Mac.
+@MainActor @Observable final class WindowPart {
+    static let shared = WindowPart()
+    private(set) var on = false
+
+    func look(_ window: CGSize) {
+        #if !targetEnvironment(macCatalyst)
+        guard UIDevice.current.userInterfaceIdiom == .pad, window.width > 0,
+              let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen.bounds.size }).first else { return }
+        // The sides in order: the window may turn a moment before the screen does. A keyboard takes nothing here, the bar over the example some.
+        let now = min(window.width, window.height) < min(screen.width, screen.height) - 60 || max(window.width, window.height) < max(screen.width, screen.height) - 60
+        if on != now { on = now }
+        #endif
+    }
+}
+
+struct WindowWatch: View {
+    var body: some View {
+        Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { WindowPart.shared.look($0) }
+    }
+}
+
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
@@ -866,7 +888,7 @@ struct ChatListView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
             if store.hasTopics {
-                ToolbarItem(placement: .principal) { HomeSwitch(onTopics: store.showsTopics, calls: store.calls(topics: !store.showsTopics)) { store.showsTopics = $0 } }.ownGlass()
+                ToolbarItem(placement: .principal) { HomeSwitch(onTopics: store.showsTopics, calls: store.calls(topics: !store.showsTopics), tight: WindowPart.shared.on) { store.showsTopics = $0 } }.ownGlass()
             }
             if let i = store.inbox {
                 ToolbarItem(placement: .topBarLeading) {
@@ -1783,7 +1805,7 @@ struct WideSplit: View {
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { SidePages.shared.closeAll(); route = $0.last }),
                          selected: chatID)
                 .environment(\.isList, true)
-                .navigationSplitViewColumnWidth(min: 384, ideal: 420, max: 560) // narrower, the buttons over it lie on the switch
+                .navigationSplitViewColumnWidth(min: WindowPart.shared.on ? 430 : 384, ideal: WindowPart.shared.on ? 450 : 420, max: 560) // narrower, the buttons over it lie on the switch
                 .overlay(alignment: .trailing) {
                     Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).ignoresSafeArea()
                 }

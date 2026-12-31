@@ -121,7 +121,7 @@ final class SitePipe: @unchecked Sendable {
             read(nw, Int(h[4]) + 2) { [self] rest in
                 let host = String(decoding: rest.dropLast(2), as: UTF8.self).lowercased()
                 let port = Int(rest[rest.count - 2]) << 8 | Int(rest[rest.count - 1])
-                guard host == "localhost" else { return answer(nw, [5, 2, 0, 1, 0, 0, 0, 0, 0, 0], close: true) }
+                guard SiteLink.isOurs(host) else { return answer(nw, [5, 2, 0, 1, 0, 0, 0, 0, 0, 0], close: true) }
                 // Said to be open at once: waiting for the computer would cost a way there and back for each connection.
                 answer(nw, [5, 0, 0, 1, 0, 0, 0, 0, 0, 0])
                 let s = Stream(id: next, port: port, nw: nw)

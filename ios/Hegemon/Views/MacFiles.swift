@@ -46,7 +46,7 @@ enum MacFiles {
                 hud.dismiss()
                 guard let top = topController() else { return }
                 if let text {
-                    let doc = UIHostingController(rootView: Group {
+                    let doc = PaperHost(rootView: Group {
                         #if targetEnvironment(macCatalyst)
                         let view = MacPanel(width: 940, closes: false) { PaperText(url: url, text: text, lines: lines) }
                         #else
@@ -174,6 +174,23 @@ extension View {
     }
 }
 
+/// The window a text comes in. On the Mac it takes Escape itself: shown by UIKit, it isn't given the keys, they stay with the chat's box under it.
+private final class PaperHost<V: View>: UIHostingController<V> {
+    #if targetEnvironment(macCatalyst)
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        let c = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(leave))
+        c.wantsPriorityOverSystemBehavior = true
+        addKeyCommand(c)
+        becomeFirstResponder()
+    }
+
+    @objc private func leave() { dismiss(animated: true) }
+    #endif
+}
+
 /// A text from the Mac: code colored and numbered as a project's file is (`CodeView`), at the lines the link names; Markdown as answers are
 /// (headings, lists, code in color), or as it's written if the link names a line. Quick Look has only a name and a size for most code.
 /// Share passes the file itself on.
@@ -229,10 +246,13 @@ struct PaperText: View {
             .padding(.top, 18)
             .padding(.bottom, 12)
             Rectangle().fill(Theme.line).frame(height: 1)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            content.frame(maxWidth: .infinity, idealHeight: tall, maxHeight: .infinity)
         }
         .background(Theme.ground)
     }
+
+    /// The Mac's panel is as high as what's in it, and the numbered text says none: the panel was its first line alone. A scroll view says its own.
+    private var tall: CGFloat? { source && !text.isEmpty ? min(2000, max(240, CGFloat(text.utf8.reduce(1) { $1 == 10 ? $0 + 1 : $0 }) * 21 + 40)) : nil }
 
     private func round(_ icon: String) -> some View {
         Image(systemName: icon)

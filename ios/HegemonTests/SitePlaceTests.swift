@@ -31,6 +31,7 @@ import XCTest
     func testAddress() {
         XCTAssertEqual(SitePlace.address(URL(string: "http://localhost/dist/my%20page.html#top"), page: true), "dist/my page.html#top")
         XCTAssertEqual(SitePlace.address(URL(string: "http://localhost:5173/x?a=1"), page: false), "http://localhost:5173/x?a=1")
+        XCTAssertEqual(SitePlace.address(URL(string: "http://site.localhost:5173/x?a=1"), page: false), "http://localhost:5173/x?a=1") // a Mac's own name for it
     }
 
     private func pick(_ body: String, _ x: Double = 30, _ y: Double = 30) async throws -> [String: Any] {

@@ -36,6 +36,7 @@
 - [ファイル、変更、サイト](files-and-sites.md)
 - [添付ファイルとシークレット](attachments-and-secrets.md)
 - [音声入力](dictation.md)
+- [MacとiPadで使う](mac-and-ipad.md)
 - [ブラウザで使う](browser.md)
 - [設定](settings.md)
 

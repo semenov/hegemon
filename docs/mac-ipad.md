@@ -56,7 +56,8 @@ then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
 (hgm-mc2vu9, Dec 31; `MacKeyboard.swift`, the Mac only: on the iPhone the keyboard doesn't open by itself.)
 
 - **The menu**: ⌘N a new project (a new topic among the topics), and "Chats": ⌘1 to ⌘9 the chats as they stand in the list, unfolded parts too, ⌘0 the chat over all the projects. Commands of the menu, not hidden buttons: they work with the list put away, and are found in the menu by name.
-  The list tells them what it shows (`ListKeys`). Under a panel they do nothing.
+  The list tells them what it shows (`ListKeys`), so it has to have been on the screen once: a window that starts too narrow for it shows it all the same while nothing is open (`WideSplit`). Under a panel they do nothing.
+  ⌘, opens the settings; "Help" opens lunokod.app/docs. The system's group of documents ("Duplicate", "Move", "Rename"…) is taken out in `AppDelegate.buildMenu`: `CommandGroup` doesn't reach it.
 - **The chat's box has the focus**: from the opening of the chat, and again once a page, a panel or a dictation over it is done. A click in the chat gives it back (`BoxFocus.clicked`): the system hands the focus to the text clicked. Only a selected text keeps it, for ⌘C; letters typed then go to the box.
   A task's page and other boxes take the focus by a click only.
   Escape in the box with nothing open puts the focus away: the system's way, a click or ⌘ with the chat's number brings it back.
@@ -69,9 +70,22 @@ then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
 
 `tools/stage-wide.sh` (its head says how): a server with tasks, questions, usage and answers of a stand-in for Claude, and the UI test `WideWalk`, which opens the main screens one after another
 and leaves pictures: the list, settings, usage, inbox, tasks, feed, a new project, a chat, a task, the panels, sending, a dictation out of a file. In landscape, upright and in a window of 700 and of 400 points (`half`, `slim`).
+By parts, `walk <dir> landscape List Find Chat Chats Send`: apart they're a minute or two each. `Pair` first, by itself, ties the app to that server. `serve <dir> more` is a second server beside it (another port): links to lines of files, changes,
+a place in a file found by search, a site; its parts are `Links Changes Place Sites`. `WALK_LANG=de` walks in another language. `serve` wants a new folder each time.
 It judges nothing but that each opens: look at the pictures, four on a sheet with ffmpeg's `hstack`.
 The Mac, by real clicks, on the same server: `tools/vm.sh up`, this copy's app put into `/Applications` there, the relay's port led there (`ssh -R`, as `tunnel` in `tools/vm/world.sh`), `open /Applications/Hegemon.app --args -relay ws://127.0.0.1:<port> -directAsked YES -pairLink <link>`.
-Escape where nothing is open leaves the full screen: the system's way.
+Escape where nothing is open leaves the full screen: the system's way. In `screen key` it's `esc`: `escape` types an "e".
+
+## An iPad's window beside others
+
+iPadOS puts the window's three buttons into the bar's left corner and moves the bar's own to the right, by about 70 points: the inbox and the gear lay on "Projects / Topics" (hgm-zyus8b, Dec 31). `WindowPart` says that the app has only a part of the screen;
+then the switch is tighter (`HomeSwitch.tight`) and the list's column wider, 450 at best. `WindowWatch` measures from `HegemonApp`: in `RootView` the compiler gave up on the type.
+The window's width in `half` and `slim` is dragged by the test and comes out as it likes: its log says how wide.
+
+## A linked text in its panel
+
+`PaperText` (a link to a file, at a line or not) is shown by UIKit, not by `.panel` (hgm-zyus8b, Dec 31). So on the Mac: it says its height itself, a numbered text has none of its own and the panel was one line; and `PaperHost` takes Escape, which else stayed with the chat's box under it.
+On the iPad line 3000 was sixty lines off: scrolled by the offset alone, the text view went on drawing the lines of its first guess, while its own layout said the right ones. `relocateViewport` first, then the offset (`CodeView.Holder.go`).
 
 ## Files dropped and pasted
 

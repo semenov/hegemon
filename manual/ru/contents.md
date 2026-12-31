@@ -36,6 +36,7 @@
 - [Файлы, изменения и сайты](files-and-sites.md)
 - [Вложения и секреты](attachments-and-secrets.md)
 - [Диктовка](dictation.md)
+- [На Маке и iPad](mac-and-ipad.md)
 - [В браузере](browser.md)
 - [Настройки](settings.md)
 

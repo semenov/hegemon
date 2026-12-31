@@ -36,6 +36,7 @@
 - [Fichiers, modifications et sites](files-and-sites.md)
 - [Pièces jointes et secrets](attachments-and-secrets.md)
 - [Dictée](dictation.md)
+- [Sur le Mac et l’iPad](mac-and-ipad.md)
 - [Dans un navigateur](browser.md)
 - [Réglages](settings.md)
 

@@ -36,6 +36,7 @@
 - [Arquivos, alterações e sites](files-and-sites.md)
 - [Anexos e segredos](attachments-and-secrets.md)
 - [Ditado](dictation.md)
+- [No Mac e no iPad](mac-and-ipad.md)
 - [No navegador](browser.md)
 - [Ajustes](settings.md)
 
