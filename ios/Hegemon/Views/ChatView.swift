@@ -337,6 +337,7 @@ struct ChatView: View {
                 position.scrollTo(edge: .bottom)
             }
         }
+        .overlay(alignment: .topTrailing) { AloudPill() }
         .overlay(alignment: .bottomTrailing) {
             ZStack { // the animation is the arrow's alone: on the chat it took the rows along
             if !atBottom || more {

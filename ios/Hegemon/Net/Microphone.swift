@@ -61,7 +61,13 @@ final class Microphone {
     /// What was heard since the last call.
     func take() -> Data { sink.take() }
 
+    /// One is open somewhere: nothing is read aloud meanwhile (Voice/Aloud.swift).
+    static var listens: Bool { last?.on == true }
+    private static weak var last: Microphone?
+
     func start() async throws {
+        Aloud.shared.stop()
+        Self.last = self
         on = true
         #if !targetEnvironment(macCatalyst)
         listen()

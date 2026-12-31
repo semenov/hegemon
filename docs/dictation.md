@@ -260,11 +260,23 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
   for dictation; it would help with large files, and at home when the relay is down.
 - **Models by an API**, with the person's own key (the user, Dec 31: "maybe later, if it's convenient for somebody"). Then the rule that no sound leaves the person's own computers gets an exception, to be said beside such a model and before the first dictation. An entry in `hearModels` of another kind.
 - **The two models for many languages on the phone itself**: nobody tried. Both have some three times the parameters of GigaAM v4, so first a Core ML version that streams, its memory and speed.
-- Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own
-  voices first (free). OpenAI's read-aloud models (`gpt-4o-mini-tts`, `tts-1`) shut down on
-  Jan 6, 2027; `gpt-realtime-2.1-mini`, their replacement, converses and may reword.
 - Talking to Claude hands-free, `gpt-live-1.2` as the voice ($0.05 a minute): a large project, and
   what Claude says would go to OpenAI.
+
+## Answers read aloud (Dec 31, hgm-uqu8pf)
+
+A speaker beside the copy button under an answer (`AloudButton`), then pause there, and pause with stop in a capsule at the chat's top, in the list and in a task's session (`AloudPill`): reading goes on wherever
+the user is. All of it is `Voice/Aloud.swift`; the system's own voices (`AVSpeechSynthesizer`), on the device, free. OpenAI's read-aloud models (`gpt-4o-mini-tts`, `tts-1`) shut down on Jan 6, 2027, and nothing paid is to be used.
+
+- **What's read**: the words after the answer's last step (`ChatModel.lastWords`), not what was said between the steps; copying takes all. No code blocks, tables, pictures, ready answers. In a line: a path is its last part, an address its site,
+  numbers of commits and tasks and emoji are left out (`AloudText.clean`).
+- **Two languages**: the Russian voice reads one or two English words in a Russian sentence itself, three in a row and more go to the English voice, an answer without a Russian letter wholly. Measured with Milena and Samantha on the Mac, written
+  down by Whisper: "background session", "pull request", "deploy", "settings" were understood from Milena; a change of voice at each word made each a sentence of its own ("Файл. Chat Rose Swift. Кнопка. Copy.") and took 35 to 45% longer.
+  Rarer words Milena gets wrong ("worktree", "discuss"). SSML's `<lang>` isn't a way: the speech ended at the first one.
+- **The voice** is the best the device has: the system's plain one until the person downloads an enhanced one (Settings, Accessibility). No setting for it. Siri's voices aren't given to apps.
+- **Locked screen**: `UIBackgroundModes: audio`, the session `.playback`, play and pause there and on headphones. The connection to the computer is closed in the background as ever, so notifications come.
+- **Interrupted** by a call: paused, on by itself if the system says so, from the start of the sentence (after a cut the synthesizer isn't trusted to go on). Headphones taken out: paused. Dictation stops the reading, and nothing is read while the microphone is open.
+- To try it: UI test `ReadAloud`, no server; `-demoAloudMute YES` keeps it silent, the simulator plays on the Mac. `AloudTests` has the texts.
 
 ## No recognition, no microphone (Dec 25, hgm-h4yjjq)
 

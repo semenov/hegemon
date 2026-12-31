@@ -249,6 +249,7 @@ struct TaskSessionView: View {
         .onChange(of: follow) { holdTop() }
         .onChange(of: window) { holdTop() }
         .staysAbove(follow && talk?.loaded == true, $position, led: led ? end : nil)
+        .overlay(alignment: .topTrailing) { AloudPill() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // One place to write to the agent, the task's page, where its answers are too (the user, Dec 25).
             if let t = todo, t.status != .cancelled { writeButton }

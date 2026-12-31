@@ -51,7 +51,7 @@ targets:
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         # What was shared and couldn't go at once (Model/ShareWake.swift).
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]  # audio: an answer read aloud goes on with the screen locked (Voice/Aloud.swift)
         BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
         UIAppFonts:
           - Exo2-Regular.ttf

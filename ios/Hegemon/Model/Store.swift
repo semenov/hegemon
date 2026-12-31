@@ -1288,6 +1288,19 @@ final class ChatModel: Identifiable {
         return parts.reversed().joined(separator: "\n\n")
     }
 
+    /// What's read aloud of it: the words after its last step, not all that was said between the steps.
+    func lastWords(endingAt box: ItemBox) -> String {
+        guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return "" }
+        var parts: [String] = []
+        for b in boxes[..<i].reversed() {
+            let it = b.item
+            if it.kind == "user" || it.kind == "turn" { break }
+            guard it.parent == nil else { continue }
+            if it.kind == "text", !it.words.isEmpty { parts.append(it.words) } else if it.kind == "tool", !parts.isEmpty { break }
+        }
+        return parts.reversed().joined(separator: "\n\n")
+    }
+
     /// Whether an answer is the chat's last word: no message of yours, other answer or new session
     /// after it. Its closing question is set apart only until then (the user asked, Dec 22).
     func isLastWord(_ box: ItemBox) -> Bool {

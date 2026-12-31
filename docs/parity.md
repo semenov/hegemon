@@ -23,6 +23,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A dangerous command | held, no card (4) | **let through once** (4) | held, a card | held, a card |
 | In a task: a step the agent's review leaves to the user is asked on the task's page, and runs after Allow (`permits.go`) | yes | yes | yes | yes |
 | A question comes with its context to the inbox; a comment under it is answered and leaves it open; words that decide close it (`docs/inbox.md`) | yes | yes | yes | yes |
+| An answer read aloud (by the app itself, the same for all; tried without an agent) | yes | yes | yes | yes |
 | Stop, and on from there | yes | yes | yes | yes |
 | A message during the answer | yes | yes | yes | yes |
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |

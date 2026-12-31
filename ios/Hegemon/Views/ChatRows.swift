@@ -85,6 +85,7 @@ struct ItemRow: View {
         case "turn": 
             VStack(alignment: .leading, spacing: 12) {
                 TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) },
+                           aloud: AloudButton(key: Aloud.key(chat, box), title: chat.meta.name) { [chat] in chat.lastWords(endingAt: box) },
                            discuss: chat.canDiscuss && !aside ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
                 if chat.canContinue(box), let store = chat.store {
                     chat.continueOn(store)
@@ -472,6 +473,7 @@ struct TurnFooter: View {
     let item: Item
     /// The answer's text as Markdown, read when the copy button is pressed.
     let copy: () -> String
+    let aloud: AloudButton
     /// Begins a topic from the answer; nil where there are none.
     var discuss: (() -> Void)? = nil
     @State private var copied = false
@@ -513,6 +515,7 @@ struct TurnFooter: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("Copy answer", "Скопировать ответ"))
                 .padding(.vertical, -6)
+                aloud
                 if let discuss {
                     Button(action: discuss) {
                         Image(systemName: "bubble.left.and.text.bubble.right").font(.ui(12, .medium)).foregroundStyle(Theme.faint)

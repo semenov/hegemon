@@ -523,6 +523,7 @@ struct ChatListView: View {
         .scrollContentBackground(.hidden)
         .background { if !FewProjects.start.isEmpty { TitleOpens().allowsHitTesting(false) } }
         .background(background)
+        .overlay(alignment: .bottomTrailing) { AloudPill() }
         .navigationTitle(store.hasTopics ? "" : "Hegemon")
         .navigationBarTitleDisplayMode(store.hasTopics ? .inline : .large)
         .onChange(of: store.onTopics) { query = "" }
