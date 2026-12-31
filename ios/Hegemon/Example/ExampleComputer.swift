@@ -69,7 +69,7 @@ typealias Fields = [String: Any]
         rev += 1
         let rows = order.compactMap { chats[$0] }.filter { !$0.room }.map(row)
         let isTopic = { (r: Fields) in ChatMeta.isTopic(r["project"] as? String ?? "") }
-        var l: Fields = ["t": "list", "rev": rev, "chats": rows.filter { !isTopic($0) }, "topics": rows.filter(isTopic), "older_topics": 0, "tasks": openTasks(),
+        var l: Fields = ["t": "list", "rev": rev, "chats": rows.filter { !isTopic($0) }, "topics": rows.filter(isTopic), "older_topics": 0, "tasks": openTasks() + lately(),
                          "inbox": ["open": inbox(), "history": past.first?["closed"] ?? 0] as Fields, "system": "mac", "dictation": false, "models": "m", "settings": settings,
                          "projects": "p\(projects.count)", "schedules": schedules.map(timed), "start": ["model": settings["model"] ?? "", "engine": "claude"] as Fields, "agents": agents(), "forecast": windows(),
                          "switched": ["before": true, "google": true]]
@@ -681,6 +681,8 @@ typealias Fields = [String: Any]
         t.merging(["chat": chat, "project": chats[chat]?.row["project"] ?? "", "updated": t["done"] ?? t["created"] ?? 0, "status": t["stage"] ?? ""]) { _, b in b }
     }
     private func openTasks() -> [Fields] { order.flatMap { c in chats[c]!.todos.map { outside(c, $0) } } }
+    /// Finished within a week: the list has them too, "done today" is counted by it.
+    private func lately() -> [Fields] { doneTasks().filter { $0["done"] as? Double ?? 0 > Self.ms(7 * 1440) } }
     private func doneTasks() -> [Fields] {
         order.flatMap { c in chats[c]!.done.map { outside(c, $0) } }.sorted { ($0["done"] as? Double ?? 0) > ($1["done"] as? Double ?? 0) }
     }

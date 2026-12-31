@@ -118,7 +118,7 @@ private enum class DoneTab { Tasks, Stats, Usage;
         if (done.q != ask) { if (typed != q) { delay(200); state.scrollToItem(0) }; typed = q; done.fresh(ask) } else if (!done.loaded || state.firstVisibleItemIndex == 0) done.fresh(ask)
         launch { store.fetched.days.ask(TaskDays.path()) }; if (q.isNotEmpty()) launch { store.fetched.days.ask(TaskDays.path(q)) }
     }
-    ListPage(title, back, state, over = { tabs(); SearchField(query, tr("Words or hgm-…", "Слова или hgm-…")) }) {
+    ListPage(title, back, state, over = { tabs(); SearchField(query, tr("Words or a task's number", "Слова или номер задачи")) }) {
         if (all.days.isNotEmpty()) {
             if (q.isEmpty()) item(" chart") { DoneChart(days, scale, picked, { scale = it; picked = null }) { picked = it } }
             val names = all.projects

@@ -181,13 +181,13 @@ struct ConnectAgent: View {
             head(signTitle, tr("Sign in on the page that has opened in the browser.", "Войдите на странице, которая открылась в браузере."))
             waiting(tr("Waiting for the sign-in", "Жду вход в браузере"))
         case .elsewhere:
-            head(signTitle, tr("\(engine.program) is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to \(engine.account).",
-                               "\(engine.program) установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в \(engine.account) не вмешиваемся."))
+            head(signTitle, tr("\(engine.program) is installed. What's left is to sign in, and only on the computer itself: Lunokod doesn't take part in it.",
+                               "\(engine.program) установлен. Осталось войти, и только на самом компьютере: Lunokod в этом входе не участвует."))
             VStack(alignment: .leading, spacing: 9) {
-                Text(tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh"))
-                    .font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("In the computer's terminal", "В терминале компьютера")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 CommandBox(command: engine.signInCommand(store))
-                Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."))
+                Text(tr("The browser opens. If it doesn't, the command shows a link: open it on any device and paste the code from the page back into the terminal.",
+                        "Откроется браузер. Если нет, команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."))
                     .font(.ui(13.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             .connectBox()
@@ -219,7 +219,7 @@ struct ConnectAgent: View {
                 .connectBox()
             }
             VStack(alignment: .leading, spacing: 9) {
-                Text(tr("By hand, in a terminal there", "Вручную, в терминале на нём")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("By hand, in the computer's terminal", "Вручную, в терминале компьютера")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 CommandBox(command: state == .absent ? engine.install.0 : engine.signInCommand(store))
             }
             .connectBox()

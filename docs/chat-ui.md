@@ -33,6 +33,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   pink from 80%. The ring is over the list too, with "used" beside it (`docs/settings.md`). A window whose
   `resetsAt` has passed shows no number anywhere ("—", "Has reset, not measured since"):
   always read limits through `AppStore.windows(_:at:)`, and the number through `known`.
+- **No connection** is said in an open chat too (hgm-dp6wnw): the capsule's second line is then `Trouble.title`, in the attention color, and a chat that isn't here yet has the list's note
+  (`ChatComes`) for a spinner that never ended. Only once `AppStore.patience` is over, so a short break changes nothing. Android had both.
 - Which agent and model work in the chat, and whose limit the ring is (hgm-vs5vka; the user asked, Dec 24: with several agents it was
   only in "Message Claude" and behind a tap). Always in the capsule's second line, "Codex · GPT-6.3 Astra · 131k", and only these, during an
   answer too (hgm-c5v2m8; the user, the same day): "Working…" in the tokens' place made the capsule jump in width, and the chat's end says it; the

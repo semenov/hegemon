@@ -175,7 +175,6 @@ struct TopicRows: View {
 
     @ViewBuilder private var empty: some View {
         VStack(spacing: 14) {
-            if q.isEmpty { Beacon(mode: .idle, size: 14) }
             Text(q.isEmpty ? tr("Ask or talk something over", "Спросить или обсудить") : tr("Nothing found", "Ничего не нашлось"))
                 .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
             if q.isEmpty {

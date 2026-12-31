@@ -15,7 +15,9 @@
   At the usual size `grow` is exactly 1. The limits: the app AX3 (`largest`), code that isn't wrapped AX1 (`largestCode`, `Fonts.block`), rows of
   buttons xxxLarge (`largestControls`, `Fonts.control`); each `UIFont` limit goes with a `.dynamicTypeSize(...)` of the same name around it.
   To look: `xcrun simctl ui <sim> content_size accessibility-extra-extra-extra-large`, `large` after. The Mac has no such setting: `grow` is 1.
-- Motif: the tower beacon (`Beacon` in Theme.swift).
+- Motif: the tower beacon (`Beacon` in Theme.swift). It says how a project or a task stands, so it's never mere decoration: grey over a title with nothing behind it
+  looked like something switched off to a newcomer (hgm-dp6wnw: gone from the empty topics, "Your first project" and the iPad's empty side).
+- The look is dark whatever the system's is (`UIUserInterfaceStyle`): there's no light one to check.
 - The icon (hgm-ds94v7, Dec 31) is "Track": a pale moon `#FFF6E0` and the two mint tracks behind it on black. The user: "the straight Track, 7a". All its forms come out of the numbers in
   `tools/Icon.swift`, run without arguments in the project's folder: the iPhone's and Mac's pictures, Android's layers, `tools/icon-drafts/lunokod.svg` and `lunokod-mono.svg`.
   By hand after it: `Monogram` (`ios/HegemonWidget/Look.swift`: lock screen, Dynamic Island, widget), the logo in `docs/architecture.html`, `Sign` in the film (`tools/film/remotion/src/Look.tsx`).

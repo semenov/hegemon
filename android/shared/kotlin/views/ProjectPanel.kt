@@ -97,7 +97,7 @@ import androidx.compose.ui.unit.dp
 /** ~/Dev/name · 12 MB · git, 2 uncommitted */
 private fun folderLine(f: FolderInfo, context: Shell) = listOfNotNull(f.path, if (f.bytes > 0) context.size(f.bytes) else null,
     if (!f.git) null else "git" + (if (f.changed > 0) tr(", ${f.changed} uncommitted", ", не закоммичено: ${f.changed}") else "") +
-        if (f.noRemote) tr(", no remote", ", без удалённого репозитория") else if (f.unpushed > 0) tr(", ${f.unpushed} unpushed", ", не отправлено: ${f.unpushed}") else "").joinToString(" · ")
+        if (f.noRemote) tr(", no copy on a server", ", без копии на сервере") else if (f.unpushed > 0) tr(", ${f.unpushed} unpushed", ", не отправлено: ${f.unpushed}") else "").joinToString(" · ")
 
 /** What deleting does, from what the computer says about the folder: where it goes, how big it is, and what only exists there. */
 private fun deleteNote(f: FolderInfo?, chat: Boolean, context: Shell): String {
@@ -110,11 +110,12 @@ private fun deleteNote(f: FolderInfo?, chat: Boolean, context: Shell): String {
     val s = f.path + (if (f.bytes > 0) " (" + context.size(f.bytes) + ")" else "") + when {
         f.trash != null -> tr(" moves to ${f.trash} on that computer, and stays there until somebody deletes it. ", " переедет в ${f.trash} на том же компьютере и останется там, пока её не удалят. ")
         Computer.linux -> tr(" goes to the computer's Trash, from where it can be restored until the Trash is emptied. ", " отправится в Корзину компьютера: пока её не очистили, папку можно вернуть. ")
+        chat -> tr(" goes to the Mac's Trash. Until the Trash is emptied, all of it can be brought back: Settings, “Deleted chats”. ", " отправится в Корзину Мака. Пока её не очистили, всё можно вернуть: «Настройки», «Удалённые чаты». ")
         else -> tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ")
     } + leaves
     val lost = ArrayList<String>()
     if (f.changed > 0) lost += tr(if (f.changed == 1) "1 uncommitted change" else "${f.changed} uncommitted changes", many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))
-    if (f.noRemote) lost += tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")
+    if (f.noRemote) lost += tr("no copy on a server, its whole history is only here", "нет копии на сервере, вся история только здесь")
     else if (f.unpushed > 0) lost += tr(if (f.unpushed == 1) "1 commit not pushed anywhere" else "${f.unpushed} commits not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")
     for (r in f.repos) {
         val only = listOfNotNull(if (r.changed > 0) tr("${r.changed} uncommitted", "не закоммичено ${r.changed}") else null,

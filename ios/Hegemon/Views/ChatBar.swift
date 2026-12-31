@@ -20,7 +20,12 @@ extension ChatView {
                         .font(.ui(15, .semibold))
                         .foregroundStyle(Theme.text)
                 }
-                AgentLine(meta: chat.meta, state: chat.state, models: store.models)
+                if case .offline(let trouble) = store.connection { // else an open chat looks as if the agent had nothing to say
+                    Text(trouble.title(store.mac?.name ?? "")).font(.ui(11, .medium)).foregroundStyle(Theme.attention)
+                        .accessibilityIdentifier("chat.offline")
+                } else {
+                    AgentLine(meta: chat.meta, state: chat.state, models: store.models)
+                }
             }
             .lineLimit(1)
             .padding(.horizontal, 13)

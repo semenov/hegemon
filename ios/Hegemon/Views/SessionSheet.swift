@@ -240,11 +240,13 @@ struct SessionSheet: View {
         } else if Computer.shared.linux {
             s += tr(" goes to the computer's Trash, from where it can be restored until the Trash is emptied. ", " отправится в Корзину компьютера: пока её не очистили, папку можно вернуть. ") + leaves
         } else {
-            s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
+            // One with no chat isn't among the deleted ones: only the Finder brings it back.
+            s += (chat ? tr(" goes to the Mac's Trash. Until the Trash is emptied, all of it can be brought back: Settings, “Deleted chats”. ", " отправится в Корзину Мака. Пока её не очистили, всё можно вернуть: «Настройки», «Удалённые чаты». ")
+                : tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ")) + leaves
         }
         var lost: [String] = []
         if f.changed > 0 { lost.append(tr(f.changed == 1 ? "1 uncommitted change" : "\(f.changed) uncommitted changes", many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
-        if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }
+        if f.noRemote == true { lost.append(tr("no copy on a server, its whole history is only here", "нет копии на сервере, вся история только здесь")) }
         else if f.unpushed > 0 { lost.append(tr(f.unpushed == 1 ? "1 commit not pushed anywhere" : "\(f.unpushed) commits not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
         for r in f.repos ?? [] {
             var only: [String] = []

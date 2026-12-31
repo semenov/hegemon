@@ -211,7 +211,7 @@ struct AddDeviceSheet: View {
                 Button { dismiss() } label: { Text(tr("Done", "Готово")).frame(maxWidth: .infinity) }.buttonStyle(AmberButton())
             } else if let code {
                 note(tr("Open Lunokod on the new device and point it at this code, or type the digits there.",
-                        "Откройте Lunokod на новом устройстве и наведите его на этот код или введите там цифры."))
+                        "Откройте Lunokod на новом устройстве и наведите его камеру на этот код или введите там цифры."))
                 VStack(spacing: 18) {
                     if let qr = Self.qr(code.link) {
                         Image(uiImage: qr).interpolation(.none).resizable().scaledToFit()

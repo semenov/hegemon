@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
         val context = LocalShell.current
         Text(tr("Privacy policy", "Политика конфиденциальности"), Modifier.clickable(role = Role.Button) { context.web(ConsentWords.policy) }.padding(vertical = 6.dp), style = ui(14, color = Theme.link))
         Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(4.dp)) {
-            MainButton(tr("Agree", "Согласен")) { yes = true; leave {} }
+            MainButton(tr("Agree", "Согласиться")) { yes = true; leave {} }
             Box(Modifier.fillMaxWidth().clip(CircleShape).clickable(role = Role.Button) { leave {} }.heightIn(min = 48.dp), Alignment.Center) { Text(tr("Not now", "Не сейчас"), style = ui(15.5, FontWeight.Medium, Theme.muted)) }
         }
     } }

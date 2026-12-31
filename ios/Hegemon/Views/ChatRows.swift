@@ -521,10 +521,16 @@ struct TurnFooter: View {
     /// Broken off for want of a sign-in to this one: short, since the button is under the chat.
     private var signedOut: Engine? { store?.setsUpAgents == true ? Engine(signedOut: item.signin, item.error) : nil }
 
+    /// The agent says it in English, whatever the app speaks; when it's back is said below.
+    private func why(_ e: String) -> String {
+        let ours = ServerText.show(e)
+        return item.limit == true && item.until != nil && ours == e ? tr("The agent's limit is used up", "Лимит агента исчерпан") : ours
+    }
+
     var body: some View {
         if let e = item.error, !e.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Label(signedOut?.signedOutWords ?? ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+                Label(signedOut?.signedOutWords ?? why(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
                 if let until = item.until, item.goesOn == nil { // a limit; else LimitWait says it
                     TimelineView(.everyMinute) { t in
                         Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))

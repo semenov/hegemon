@@ -193,9 +193,11 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
 /** Under an answer: when it ended, how long it took, what it cost, and all of it to copy. Or why it broke off. */
 @Composable private fun TurnEnd(item: Item, answer: () -> String) {
     if (!item.error.isNullOrEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // The agent says it in English, whatever the app speaks; when it's back is said below
+        val ours = ServerText.show(item.error); val why = if (item.limit && item.until != null && ours == item.error) tr("The agent's limit is used up", "Лимит агента исчерпан") else ours
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Sign(Glyph.Warning, 13, Theme.red, Modifier.padding(top = 1.dp))
-            Text(signedOut(item.signin, item.error)?.signedOutWords ?: ServerText.show(item.error), style = ui(13, color = Theme.red).airy())
+            Text(signedOut(item.signin, item.error)?.signedOutWords ?: why, style = ui(13, color = Theme.red).airy())
         }
         val open = LocalOpenChat.current; val on = item.goesOn
         if (on != null) {

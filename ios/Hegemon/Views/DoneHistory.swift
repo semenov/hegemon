@@ -79,7 +79,7 @@ struct DoneTasks: View {
             .task(id: asked(days)) { await list.ask(asked(days), store) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            SearchField(query: $query, hint: tr("Words or hgm-…", "Слова или hgm-…"), id: "history", typing: $typing)
+            SearchField(query: $query, hint: tr("Words or a task's number", "Слова или номер задачи"), id: "history", typing: $typing)
         }
         .background(Theme.ground)
         .onChange(of: shown) { typing = false }

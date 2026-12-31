@@ -132,7 +132,7 @@ class Store(val computer: Paired, private val world: World) {
         // Of a page's project only the page itself is known: whether another port is its own is asked by the chat
         val chat = when (source) { is SitePipe.Source.Port -> source.chat; is SitePipe.Source.Page -> source.chat ?: projects?.firstOrNull { it.name == source.project }?.chat }
         val how = SitePipe.Standing(lets, { n -> chat != null && try { call("GET", "/api/site?chat=${encoded(chat)}&port=$n").read(Site.State.serializer())?.state == "running" } catch (_: IOException) { false } }) { why ->
-            when (why) { "stopped" -> tr("The site isn't running. Open its link in Lunokod again.", "Сайт сейчас не запущен. Откройте ссылку на него в Lunokod ещё раз."); "refused" -> tr("This port isn't this project's", "Этот порт не этого проекта"); else -> RelayError.Lost().shown }
+            when (why) { "stopped" -> tr("The site isn't running. Open its link in Lunokod again.", "Сайт сейчас не запущен. Откройте ссылку на него в Lunokod ещё раз."); "refused" -> tr("This isn't this project's site", "Это не сайт этого проекта"); else -> RelayError.Lost().shown }
         }
         return try { p.stand(port, how) } catch (e: Exception) { if (had == null) { stands -= source; p.close() }; throw e }
     }

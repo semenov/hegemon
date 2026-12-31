@@ -5,6 +5,7 @@
 - **On the Mac** (`Views/FirstLaunchView.swift`, `Model/FirstLaunch.swift`): one button, "Install on this Mac", with what it does said above it: the app runs the installation (`InstallHere`), shows each step and ties itself. It isn't pressed by itself:
   "many are wary of doing that locally" (the user, before). Under it, quietly, "The agents are on another computer": nothing is started; the command to copy, nine boxes for the digits.
 - **iPhone and iPad** begin at the command (copy, or send it to oneself) and the code: `PairView`, the same as "Add a computer" and "Connect again". The digits are behind a button there; the camera is the main way.
+  The camera not allowed: said in the camera's place, with "Open the settings" (hgm-dp6wnw; it was an empty black square).
 - **A server that's here already ties the app by itself, without a question** (the user's own Mac). After "Forget" the page says it's here and connects.
 - **The agent** (`AgentsPage`): one is ready there, and the app begins at once, the page is only a moment's "Looking". None: which subscription the person has (`docs/agent-setup.md`), and after the sign-in it begins by itself; "Later" is there too.
   A Mac without git has it said here with a button (`GitCard`: `xcode-select --install`, then its window is brought forward, it begins behind ours); the card goes by itself once git is there, two minutes in the virtual Mac. While it's there the page waits for a press.

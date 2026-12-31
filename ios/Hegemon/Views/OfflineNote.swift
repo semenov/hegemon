@@ -47,6 +47,25 @@ struct OfflineNote: View {
     }
 }
 
+/// In a chat that isn't here yet: it's coming, or why it can't.
+struct ChatComes: View {
+    let store: AppStore
+    @State private var again = false
+
+    var body: some View {
+        Group {
+            if case .offline(let trouble) = store.connection {
+                OfflineNote(trouble: trouble, name: store.mac?.name ?? "", here: store.isThisMac) { again = true }
+                    .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+            } else {
+                ProgressView().tint(Theme.muted).frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 60).padding(.bottom, 8)
+        .connectAgain($again, store)
+    }
+}
+
 extension View {
     /// The panel to connect a removed device again, by a new code.
     func connectAgain(_ open: Binding<Bool>, _ store: AppStore) -> some View {

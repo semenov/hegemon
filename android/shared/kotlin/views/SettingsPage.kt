@@ -38,7 +38,7 @@ import java.io.IOException
     Section(tr("App", "Приложение")) {
         LanguageRow()
         if (HEARS) { Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) } }
-        Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
+        Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).let { on -> if (on.size > 2) "${on.size}" else on.joinToString { it.title } }) { go(Route.Consent) }
         ShortcutsRow()
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
         if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
@@ -59,7 +59,7 @@ import java.io.IOException
         val ready = store.list?.agents?.filter { it.ready }?.map { it.engine.title }
         Between(); Opens(tr("Agents and usage", "Агенты и расход"), if (ready == null) "" else if (ready.isEmpty()) tr("None connected", "Не подключены") else if (ready.size < 3) ready.joinToString() else tr("${ready.size} connected", "Подключено: ${ready.size}")) { go(Route.Usage) }
         Between(); Opens(tr("Devices", "Устройства"), tied?.let { "${it.devices.size}" }.orEmpty()) { go(Route.Devices) }
-        Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not signed in", "Не указана") }.orEmpty()) { go(Route.Account) }
+        Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not given", "Не указана") }.orEmpty()) { go(Route.Account) }
         if (gone > 0) { Between(); Opens(tr("Deleted chats", "Удалённые чаты"), "$gone") { go(Route.Deleted) } }
         Between(); Opens(trc("Forget this Mac", "Забыть этот Мак"), null, Theme.red) { forgetting = true }
     }

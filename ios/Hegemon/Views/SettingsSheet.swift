@@ -82,7 +82,7 @@ struct SettingsSheet: View {
             SpeechModelRow()
             divider
             if !store.isExample {
-                opens(ConsentSheet.title, Engine.allCases.filter { Consent.shared.has($0) }.map(\.name).joined(separator: ", "), id: "consent") { consent = true }
+                opens(ConsentSheet.title, ConsentSheet.agreed, id: "consent") { consent = true }
                     .panel(isPresented: $consent) { ConsentSheet().environment(store) }
                 divider
             }
@@ -239,7 +239,7 @@ struct SettingsSheet: View {
             opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
                 .panel(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }
             divider
-            opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не указана") } ?? "", id: "account") { account = true }
+            opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not given", "Не указана") } ?? "", id: "account") { account = true }
                 .panel(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
             if gone > 0 {
                 divider

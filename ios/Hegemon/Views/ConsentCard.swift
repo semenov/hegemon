@@ -24,7 +24,7 @@ struct ConsentCard: View {
                 .font(.ui(14)).foregroundStyle(Theme.muted)
             Link(tr("Privacy policy", "Политика конфиденциальности"), destination: ConsentWords.policy).font(.ui(14)).foregroundStyle(Theme.link)
             VStack(spacing: 4) {
-                Button { answer(true) } label: { Text(tr("Agree", "Согласен")).frame(maxWidth: .infinity) }
+                Button { answer(true) } label: { Text(tr("Agree", "Согласиться")).frame(maxWidth: .infinity) }
                     .buttonStyle(AmberButton())
                     .accessibilityIdentifier("consent.agree")
                 Button { answer(false) } label: {

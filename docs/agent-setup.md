@@ -8,7 +8,7 @@ app isn't locked, but the chat says so in place of the message field. The user a
 
 - Shown with a server of API 5 (`setsUpAgents`); with an older one the commands for the terminal, as before. `AppVersion.server` stays 3: nobody is told to update the computer for this.
 - `ConnectAgent` is the one sheet for all: it installs if the agent isn't there, goes on to the sign-in by itself (the press on the button was the consent), and ends with "connected". Swiped away it goes on on the computer; Cancel stops it.
-  It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: "press Sign in in Lunokod there", or the command; every 16 s it has the agents asked, so it notices a sign-in made there.
+  It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: the command for the computer's terminal first, as most have no app there, then "If the Lunokod app is there"; every 16 s it has the agents asked, so it notices a sign-in made there.
 - The sheet hangs on the screen (`connects`), never on the card with the button: the card goes once the agent is ready and would take the sheet along.
 - `PickSubscription`: the first launch while no agent is ready, then the list by agents ("Agents and usage"); the same from the chat's card when there's none.
 - `NoAgentCard`: in place of the field when the chat's agent is absent, signed out, without a subscription or closed, and the computer has said so (`cannotWork`); never while an answer goes. Under it the other agents that can take over (`ContinueOn`), and "All agents", the screen "Agents and usage".

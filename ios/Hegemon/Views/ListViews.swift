@@ -902,7 +902,6 @@ struct ChatListView: View {
     /// No projects at all: what to begin with. New is right below.
     private var first: some View {
         VStack(spacing: 14) {
-            Beacon(mode: .idle, size: 14)
             Text(tr("Your first project", "Первый проект")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
             Text(tr("Say what to build, research or try. An agent does it on \(store.mac?.name ?? tr("your computer", "вашем компьютере")), and you follow along here.",
                     "Скажите, что сделать, исследовать или попробовать. Агент сделает это на \(store.mac?.name ?? tr("your computer", "вашем компьютере")), а вы следите за ним здесь."))
@@ -1598,7 +1597,7 @@ struct DraftChatView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
-            Beacon(mode: sending ? .working : .idle, size: 12)
+            Beacon(mode: .working, size: 12).opacity(sending ? 1 : 0).accessibilityHidden(!sending) // a gray dot over the name said nothing
             Text(isFresh ? tr("New project", "Новый проект") : isTopic ? aside == nil ? tr("New topic", "Новая тема") : tr("Discuss separately", "Обсудить отдельно") : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
@@ -1810,7 +1809,6 @@ struct WideSplit: View {
                         InboxView()
                     case nil:
                         VStack(spacing: 14) {
-                            Beacon(mode: .idle, size: 14)
                             Text(store.onTopics ? tr("Pick a topic, or start a new one", "Выберите тему или начните новую") : store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
                                  : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
                         }

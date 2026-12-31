@@ -113,7 +113,9 @@ struct PlaceHeading: View {
                 Text("· " + task.agent).font(.ui(14)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.writer")
             }
-            if working { Beacon(mode: .working, size: 7).padding(.leading, 4).accessibilityHidden(true) }
+            if working { // level with the small letters, not standing on their line
+                Beacon(mode: .working, size: 7).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 * Fonts.k }.padding(.leading, 4).accessibilityHidden(true)
+            }
             Spacer(minLength: 0)
         }
         .lineLimit(1)

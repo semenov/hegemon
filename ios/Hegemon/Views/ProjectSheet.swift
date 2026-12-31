@@ -177,7 +177,7 @@ struct ProjectSheet: View {
         if f.git {
             var g = "git"
             if f.changed > 0 { g += tr(", \(f.changed) uncommitted", ", не закоммичено: \(f.changed)") }
-            if f.noRemote == true { g += tr(", no remote", ", без удалённого репозитория") } else if f.unpushed > 0 { g += tr(", \(f.unpushed) unpushed", ", не отправлено: \(f.unpushed)") }
+            if f.noRemote == true { g += tr(", no copy on a server", ", без копии на сервере") } else if f.unpushed > 0 { g += tr(", \(f.unpushed) unpushed", ", не отправлено: \(f.unpushed)") }
             parts.append(g)
         }
         return parts.joined(separator: " · ")

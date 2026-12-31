@@ -18,6 +18,8 @@ struct PairView: View {
     @State private var connecting: String? // the computer's name, "" while it isn't known
     @State private var error: String?
     @State private var scanning = false
+    /// The camera was refused: the scanner would be an empty box.
+    @State private var blind = false
     @State private var byHand = false
     @State private var copied = false
     @State private var thisMac: PairLink?
@@ -91,12 +93,24 @@ struct PairView: View {
                     Button {
                         Haptics.tap()
                         typing = false
-                        scanning = true
+                        scan()
                     } label: {
                         Label(tr("Scan the code", "Сканировать код"), systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(AmberButton())
                     .accessibilityIdentifier("pair.scan")
+                }
+                if blind, !scanning, connecting == nil {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tr("Lunokod isn't allowed to use the camera. Allow it in the settings, or type the digits.", "У Lunokod нет доступа к камере. Разрешите его в настройках или введите цифры."))
+                            .font(.ui(14)).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("pair.blind")
+                        Button { Haptics.tap(); if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: {
+                            Text(tr("Open the settings", "Открыть настройки")).font(.ui(14.5, .medium)).foregroundStyle(Theme.accent).frame(minHeight: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("pair.settings")
+                    }
                 }
                 #endif
 
@@ -298,6 +312,14 @@ struct PairView: View {
         let digits = s.filter { !$0.isWhitespace }
         guard !digits.isEmpty, digits.count <= 12, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return s }
         return stride(from: 0, to: digits.count, by: 3).map { i in String(digits.dropFirst(i).prefix(3)) }.joined(separator: " ")
+    }
+
+    private func scan() {
+        error = nil
+        Task {
+            let may = await AVCaptureDevice.requestAccess(for: .video) // asks once, then answers by itself
+            withAnimation(.snappy) { (scanning, blind) = (may, !may) }
+        }
     }
 
     private func go() {

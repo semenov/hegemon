@@ -111,7 +111,7 @@ private fun here(d: Device): String {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Check, 18, Theme.green); Text(tr("Connected: $added", "Подключено: $added"), style = ui(18, FontWeight.SemiBold, Theme.green)) }
         MainButton(tr("Done", "Готово"), press = back)
     } else if (code != null) {
-        Text(tr("Open Lunokod on the new device and point it at this code, or type the digits there.", "Откройте Lunokod на новом устройстве и наведите его на этот код или введите там цифры."), style = quiet(15))
+        Text(tr("Open Lunokod on the new device and point it at this code, or type the digits there.", "Откройте Lunokod на новом устройстве и наведите его камеру на этот код или введите там цифры."), style = quiet(15))
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
             QR(code.link)
             code.digits?.let { SelectionContainer { Text(it.chunked(3).joinToString(" "), style = code(27), maxLines = 1) } }

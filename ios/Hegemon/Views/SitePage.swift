@@ -155,9 +155,9 @@ struct SitePage: View {
                     .buttonStyle(.plain).font(.ui(15, .medium)).foregroundStyle(Theme.link).padding(8).accessibilityIdentifier("site.ask")
             }
         case .busy:
-            card("lock", tr("This port isn't this project's", "Этот порт не этого проекта"),
-                 tr("Another program on the computer has it. Only what this project's chat and tasks have started opens here.",
-                    "Его занимает другая программа на компьютере. Здесь открывается только то, что запустили чат и задачи этого проекта.")) {}
+            card("lock", tr("This isn't this project's site", "Это не сайт этого проекта"),
+                 tr("Another program on the computer answers at this address. Only what this project's chat and tasks have started opens here.",
+                    "По этому адресу на компьютере отвечает другая программа. Здесь открывается только то, что запустили чат и задачи этого проекта.")) {}
         case .trouble(let why):
             card("wifi.exclamationmark", tr("Couldn't open it", "Не удалось открыть"), why) {
                 big(tr("Try again", "Попробовать снова"), "site.again") { await site.look() }

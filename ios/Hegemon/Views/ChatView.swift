@@ -258,9 +258,7 @@ struct ChatView: View {
                         .transition(.opacity)
                 }
                 BackgroundLines(chat: chat)
-                if !chat.loaded {
-                    HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }.padding(.top, 60)
-                }
+                if !chat.loaded { ChatComes(store: store) }
                 Color.clear.frame(height: 8).id("bottom")
             }
             .padding(.horizontal, 16)

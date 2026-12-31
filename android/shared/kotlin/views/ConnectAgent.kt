@@ -108,11 +108,12 @@ import kotlinx.coroutines.flow.first
                 QuietButton(tr("Open the page again", "Открыть страницу ещё раз")) { c.again() }; Later(true, tr("Cancel", "Отмена"))
             }
             Connecting.Now.Elsewhere -> {
-                Title(signing, tr("${e.program} is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to ${e.account}.",
-                    "${e.program} установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в ${e.account} не вмешиваемся."))
-                Box(tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh")) {
+                Title(signing, tr("${e.program} is installed. What's left is to sign in, and only on the computer itself: Lunokod doesn't take part in it.",
+                    "${e.program} установлен. Осталось войти, и только на самом компьютере: Lunokod в этом входе не участвует."))
+                Box(tr("In the computer's terminal", "В терминале компьютера")) {
                     Command(by)
-                    Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."), style = quiet(13.5))
+                    Text(tr("The browser opens. If it doesn't, the command shows a link: open it on any device and paste the code from the page back into the terminal.",
+                        "Откроется браузер. Если нет, команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."), style = quiet(13.5))
                 }
                 if (!linux) Box(tr("If the Lunokod app is there", "Если там есть приложение Lunokod"), if (c.renewing) tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
                     else tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
@@ -133,7 +134,7 @@ import kotlinx.coroutines.flow.first
                 Title(if (setup?.kind == "signin") tr("The sign-in didn't work", "Войти не получилось") else if (setup?.kind == "install") tr("The installation didn't work", "Установить не получилось") else tr("It didn't work", "Не получилось"),
                     c.trouble ?: setup?.error?.takeIf { it != "The sign-in didn't work" && it != "The installation didn't work" }?.let(ServerText::show))
                 if (c.trouble == null) setup?.detail?.ifEmpty { null }?.let { Box(tr("In the program's words", "Что сказала программа")) { SelectionContainer { Text(it, style = code(12.5, color = Theme.muted), maxLines = 8, overflow = TextOverflow.Ellipsis) } } }
-                Box(tr("By hand, in a terminal there", "Вручную, в терминале на нём")) { Command(if (c.state == "absent") e.install.first else by) }
+                Box(tr("By hand, in the computer's terminal", "Вручную, в терминале компьютера")) { Command(if (c.state == "absent") e.install.first else by) }
                 MainButton(tr("Try again", "Попробовать снова")) { c.again() }; Later(true)
             }
         }

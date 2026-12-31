@@ -147,6 +147,11 @@ struct ConsentSheet: View {
         .onAppear { consent.look() }
     }
 
+    /// Beside its row in the settings: names while there's room for them, else how many.
+    static var agreed: String {
+        let on = Engine.allCases.filter { Consent.shared.has($0) }.map(\.name)
+        return on.count > 2 ? "\(on.count)" : on.joined(separator: ", ")
+    }
     static var title: String { tr("Data for agents", "Данные для агентов") }
 
     private func company(_ e: Engine) -> String {
