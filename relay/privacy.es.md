@@ -32,7 +32,7 @@ Nuestro servidor (el relay, lunokod.semenov.ai) conecta tus dispositivos con tu 
 De todo esto:
 
 - **Solo en la memoria**: las direcciones de red y las marcas de las claves de los dispositivos, para frenar los abusos. Se olvidan unos dos días después de la última conexión del ordenador, como mucho, y cada vez que se reinicia el servidor. Las direcciones no se escriben en el registro ni en el disco.
-- **En el registro del servidor**: los ocho primeros caracteres del identificador del ordenador, cuándo se conectó y se desconectó, la hora y el tamaño de los archivos y las notificaciones que transmitió, y que se pidió iniciar sesión. Ni direcciones, ni correos, ni nombres, ni contenidos. El registro tiene un tamaño fijo (30 MB) y las líneas más antiguas se sobrescriben.
+- **En el registro del servidor**: los ocho primeros caracteres del identificador del ordenador, cuándo se conectó y se desconectó, la hora y el tamaño de los archivos, las notificaciones y los avisos de problemas que transmitió, y que se pidió iniciar sesión. Ni direcciones, ni correos, ni nombres, ni contenidos. El registro tiene un tamaño fijo (30 MB) y las líneas más antiguas se sobrescriben.
 - **Los archivos** que adjuntas o abres están en el servidor cifrados, con una clave que el servidor no tiene, hasta que se recogen, una hora como máximo.
 
 En la misma red, tus dispositivos pueden hablar directamente con el ordenador, y entonces los chats no pasan en absoluto por nuestro servidor.

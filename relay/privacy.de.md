@@ -32,7 +32,7 @@ Unser Server (das Relay, lunokod.semenov.ai) verbindet deine Geräte mit deinem 
 Davon:
 
 - **Nur im Arbeitsspeicher**: Netzwerkadressen und Kennzeichen der Geräteschlüssel, um Missbrauch abzuwehren. Sie werden innerhalb von etwa zwei Tagen, nachdem der Computer zuletzt verbunden war, vergessen und bei jedem Neustart des Servers. Adressen werden weder ins Protokoll noch auf die Festplatte geschrieben.
-- **Im Protokoll des Servers**: die ersten acht Zeichen der ID des Computers, wann er sich verbunden und getrennt hat, Zeit und Größe der weitergeleiteten Dateien und Mitteilungen, und dass eine Anmeldung angefordert wurde. Keine Adressen, E-Mail-Adressen, Namen oder Inhalte. Das Protokoll hat eine feste Größe (30 MB), und die ältesten Zeilen werden überschrieben.
+- **Im Protokoll des Servers**: die ersten acht Zeichen der ID des Computers, wann er sich verbunden und getrennt hat, Zeit und Größe der weitergeleiteten Dateien, Mitteilungen und Problemberichte, und dass eine Anmeldung angefordert wurde. Keine Adressen, E-Mail-Adressen, Namen oder Inhalte. Das Protokoll hat eine feste Größe (30 MB), und die ältesten Zeilen werden überschrieben.
 - **Dateien**, die du anhängst oder öffnest, liegen verschlüsselt auf dem Server, mit einem Schlüssel, den der Server nicht hat, bis sie abgeholt werden, höchstens eine Stunde.
 
 Im selben Netzwerk können deine Geräte direkt mit dem Computer sprechen, und dann berühren die Chats unseren Server überhaupt nicht.

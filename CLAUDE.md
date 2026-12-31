@@ -77,7 +77,7 @@ What each holds in full: `docs/contents.md`.
 - `web-app.md`: the page in a browser, `web/`, built by `tools/web.sh` into `backend/web`; who may come in; the page for other devices, `web/host/`; `web-speech.md`: why it has no speech model of its own
 - `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-chat.md`: search, quotes, signing an agent in there; `android-dictation.md`: dictation there; `android-consent.md`: consent there; `android-release.md`: its file, signing, updating itself; `android-files.md`: files, changes, sites there; `android-usage.md`: usage, pace, charts there; `android-cases.md`: hard cases, sizes, the real phone
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)
-- `friends-plan.md`, `similar-apps.md`: Lunokod for friends; other apps like it
+- `friends-plan.md`, `similar-apps.md`: Lunokod for friends; other apps like it; `letters.md`: mail, invitations, the first friend
 - `architecture.html`: slides for the user on how it all works; changes with what it tells of
 
 ## Easy to break without knowing

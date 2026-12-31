@@ -32,7 +32,7 @@ Our server (the relay, lunokod.semenov.ai) connects your devices with your compu
 Of this:
 
 - **In memory only**: network addresses and marks of the devices' keys, to hold off abuse. They're forgotten within about two days after the computer was last connected, and whenever the server restarts. Addresses aren't written to the log or to disk.
-- **In the server's log**: the first eight characters of the computer's ID, when it connected and disconnected, the time and size of files and notifications it passed, that a sign-in was asked for. No addresses, emails, names, or contents. The log has a fixed size (30 MB), and the oldest lines are overwritten.
+- **In the server's log**: the first eight characters of the computer's ID, when it connected and disconnected, the time and size of files, notifications and problem reports it passed, that a sign-in was asked for. No addresses, emails, names, or contents. The log has a fixed size (30 MB), and the oldest lines are overwritten.
 - **Files** you attach or open lie on the server encrypted, with a key the server doesn't have, until they're fetched, an hour at most.
 
 In the same network your devices can talk to the computer directly, and then the chats don't touch our server at all.

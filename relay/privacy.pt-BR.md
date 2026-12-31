@@ -32,7 +32,7 @@ Nosso servidor (o relay, lunokod.semenov.ai) conecta os seus dispositivos ao seu
 Disso:
 
 - **Somente na memória**: endereços de rede e marcas das chaves dos dispositivos, para conter abusos. São esquecidos em cerca de dois dias depois da última conexão do computador, e sempre que o servidor reinicia. Os endereços não são gravados no log nem em disco.
-- **No log do servidor**: os oito primeiros caracteres do ID do computador, quando ele se conectou e se desconectou, o horário e o tamanho dos arquivos e notificações que o servidor repassou, e que um login foi solicitado. Nada de endereços, e-mails, nomes ou conteúdo. O log tem tamanho fixo (30 MB), e as linhas mais antigas são sobrescritas.
+- **No log do servidor**: os oito primeiros caracteres do ID do computador, quando ele se conectou e se desconectou, o horário e o tamanho dos arquivos, notificações e relatos de problemas que o servidor repassou, e que um login foi solicitado. Nada de endereços, e-mails, nomes ou conteúdo. O log tem tamanho fixo (30 MB), e as linhas mais antigas são sobrescritas.
 - **Os arquivos** que você anexa ou abre ficam no servidor criptografados, com uma chave que o servidor não tem, até serem baixados, por uma hora no máximo.
 
 Na mesma rede, seus dispositivos podem falar diretamente com o computador, e então os chats nem passam pelo nosso servidor.

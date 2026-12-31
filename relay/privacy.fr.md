@@ -32,7 +32,7 @@ Notre serveur (le relay, lunokod.semenov.ai) relie vos appareils à votre ordina
 Parmi ces données :
 
 - **En mémoire uniquement** : les adresses réseau et des empreintes des clés des appareils, pour empêcher les abus. Elles sont oubliées dans les deux jours environ qui suivent la dernière connexion de l’ordinateur, et à chaque redémarrage du serveur. Les adresses ne sont écrites ni dans le journal ni sur le disque.
-- **Dans le journal du serveur** : les huit premiers caractères de l’identifiant de l’ordinateur, ses heures de connexion et de déconnexion, l’heure et la taille des fichiers et des notifications transmis, le fait qu’une connexion par e-mail a été demandée. Pas d’adresses, d’e-mails, de noms ni de contenus. Le journal a une taille fixe (30 Mo), et les lignes les plus anciennes sont écrasées.
+- **Dans le journal du serveur** : les huit premiers caractères de l’identifiant de l’ordinateur, ses heures de connexion et de déconnexion, l’heure et la taille des fichiers, des notifications et des signalements de problèmes transmis, le fait qu’une connexion par e-mail a été demandée. Pas d’adresses, d’e-mails, de noms ni de contenus. Le journal a une taille fixe (30 Mo), et les lignes les plus anciennes sont écrasées.
 - **Les fichiers** que vous joignez ou ouvrez se trouvent sur le serveur chiffrés, avec une clé que le serveur n’a pas, jusqu’à leur récupération, une heure au maximum.
 
 Sur un même réseau, vos appareils peuvent parler directement à l’ordinateur, et les conversations ne passent alors pas du tout par notre serveur.

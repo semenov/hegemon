@@ -61,6 +61,7 @@
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
 - `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, deleted chats and bringing them back, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
+- `docs/letters.md`: the address our letters come from and moving it to lunokod.app, the way to ask for an invitation with its texts, what has to go out for the first friend.
 - `docs/mine.md`: the user's own, not in git: the ids of their phone and iPad, the install commands filled in, the servers, where each key lies. Read it before installing, deploying or touching a key. How it's kept: `docs/instructions.md`.
 - `docs/credentials.md`: signing, app ids, which keys there are.
 - `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).

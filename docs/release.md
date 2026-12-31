@@ -61,7 +61,7 @@ The app for Android lies beside them, `android-v…`, and the window for Linux, 
    The same in `manual/en/privacy.md` and `what-is-lunokod.md` (the exception for 0.1.1 goes with the next release), then the site: `docs/manual.md`.
 5. Look at what's out: `tools/vm.sh test site` (a clean Mac), and an update of the version before. For that `tools/vm.sh up` and that version installed with a chat *before* publishing, then `hegemon update` there.
    The site (`~/Dev/hegemon-site`) says what the command does: if that changed, `hegemon task need hegemon-site`.
-6. The relay, if it changed (`git log <its last deploy>.. -- relay`): deployed before the servers and the apps (`docs/versions.md`). **Waiting for that since Dec 31: "Report a problem"** (hgm-kmntg4); set `REPORT_MAIL` with it (`docs/mine.md`), or the reports only wait on its disk.
+6. The relay, if it changed (`git log <its last deploy>.. -- relay`): deployed before the servers and the apps (`docs/versions.md`). "Report a problem" is there since the evening of Dec 31, but `REPORT_MAIL` isn't set (`docs/mine.md`): the reports only wait on its disk. What else the first friend waits for: `docs/letters.md`.
 7. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
 
 - **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. It signs the window's list for Linux too. Lost, no installed server or window takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.

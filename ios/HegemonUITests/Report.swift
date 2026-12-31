@@ -21,6 +21,24 @@ final class Report: XCTestCase {
         }
     }
 
+    /// Nobody answers at the relay's address: it says so, the words stay, and all of it can be copied.
+    @MainActor func testNotSent() throws {
+        guard env["TOWER_SHOTS"] != nil else { throw XCTSkip("TOWER_SHOTS") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-relay", "ws://127.0.0.1:9"] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+        app.launch()
+        app.buttons["pair.report"].firstMatch.tap()
+        let words = app.descendants(matching: .any)["report.words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        words.tap()
+        words.typeText("It never came")
+        app.buttons["report.send"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["report.failed"].firstMatch.waitForExistence(timeout: 40))
+        XCTAssertTrue(app.buttons["report.copy"].firstMatch.exists)
+        XCTAssertTrue((words.value as? String ?? "").contains("It never came"))
+        shot(app, "not-sent")
+    }
+
     @MainActor private func go(_ args: [String], _ name: String, _ open: (XCUIApplication) -> Void) throws {
         guard env["TOWER_SHOTS"] != nil, env["TOWER_RELAY"] != nil else { throw XCTSkip("TOWER_SHOTS, TOWER_RELAY") }
         let app = XCUIApplication()
