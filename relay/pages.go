@@ -1,7 +1,7 @@
 package main
 
-// Nothing loads from elsewhere: the pair page holds a pairing code, the sign-in page a token. Both languages are in the
-// page (class en, ru); shown is the browser's, or the one asked for with ?lang=, as the app does.
+// Nothing loads from elsewhere: the pair page holds a pairing code, the sign-in page a token. English and Russian are here side by side
+// (class en, ru), the others in words/; sent is the browser's, or the one asked for with ?lang=, as the app does (languages.go).
 const pageStyle = `<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -27,9 +27,8 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
   code { font: 15px ui-monospace, Menlo, monospace; color: #C9B8FF; }
   pre { font: 15px/1.5 ui-monospace, Menlo, monospace; color: #ECECF1; background: #0F0F11; border-radius: 12px; padding: 14px 16px;
         margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
-  [hidden], html:not([lang=ru]) .ru, html[lang=ru] .en { display: none !important; }
-</style>
-<script>if ((new URLSearchParams(location.search).get("lang") || navigator.language || "").toLowerCase().startsWith("ru")) document.documentElement.lang = "ru";</script>`
+  [hidden] { display: none !important; }
+</style>`
 
 const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hegemon</title>` + pageStyle + `</head>
 <body><main>

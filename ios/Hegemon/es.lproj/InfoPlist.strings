@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Para escanear el código que muestra tu ordenador y hacer fotos para enviarlas en los chats.";
+"NSPhotoLibraryUsageDescription" = "Para enviar imágenes en los chats.";
+"NSPhotoLibraryAddUsageDescription" = "Para guardar imágenes del chat en tu fototeca.";
+"NSMicrophoneUsageDescription" = "Para dictar mensajes: tu voz se convierte en texto.";
+"NSLocalNetworkUsageDescription" = "Para que la app hable directamente con tu ordenador cuando ambos están en la misma red, también sin internet.";

@@ -43,10 +43,7 @@ const (
 
 // The phone shows this if it can't open the box. Not a loc-key: iOS takes the phone's language for that, not the app's.
 func pushText(lang string) string {
-	if lang == "ru" {
-		return "Новое сообщение"
-	}
-	return "New message"
+	return said(lang, "New message", "Новое сообщение", "")
 }
 
 var (
@@ -69,7 +66,7 @@ type pushRequest struct {
 	Box      []byte `json:"box"`
 	Collapse string `json:"collapse,omitempty"` // a later one with the same replaces it on the screen
 	Quiet    bool   `json:"quiet,omitempty"`
-	Lang     string `json:"lang,omitempty"` // the app's: "ru", else English
+	Lang     string `json:"lang,omitempty"` // the app's (languages.go); one we don't know is English
 
 	Type string `json:"type,omitempty"` // "": a notification; the others: live.go
 	High bool   `json:"high,omitempty"` // live: at once, not when the phone finds it convenient

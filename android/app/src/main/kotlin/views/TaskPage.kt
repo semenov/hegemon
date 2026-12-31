@@ -224,7 +224,7 @@ import kotlinx.coroutines.launch
             tr("Another task is being merged. This happens by itself right after it.", "Сейчас вливается другая задача. Это произойдёт само сразу после неё."))
         else if (u != null) Four(Glyph.Warning, Theme.attention, if (u.back) tr("The changes couldn't be brought back", "Не удалось вернуть изменения") else tr("The changes couldn't be undone", "Не удалось убрать изменения"),
             tr("Nothing in the project was touched.", "В проекте ничего не тронуто."))
-        else if (t.isUndone) Four(Glyph.Back, Theme.muted, tr("Changes undone", "Изменения убраны"), tr("What this task changed isn't in the project now.", "Того, что изменила эта задача, сейчас в проекте нет.") + " " + Times.moment(t.undone!!.toLong()) + ".")
+        else if (t.isUndone) Four(Glyph.Back, Theme.muted, tr("Changes undone", "Изменения убраны"), tr("What this task changed isn't in the project now.", "Того, что изменила эта задача, сейчас в проекте нет.") + " " + Times.moment(t.undone!!.toLong()) + fullStop)
         else return
     Row(Modifier.pageCard(), Arrangement.spacedBy(12.dp)) {
         Tile(glyph, color)
@@ -317,7 +317,7 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
             Text(tr("Who does it", "Кто делает"), Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
             Text(named(now), Modifier.weight(1.4f, false), style = ui(15, FontWeight.Medium, Theme.accent), textAlign = TextAlign.End); Sign(Glyph.Right, 11, Theme.faint)
         }
-        Text((if (t.chosen) tr("Picked for this task", "Выбрано для этой задачи") else tr("As in the chat", "Как в чате")) + (if (t.doer == Engine.Claude) ", " else ": ") + who + "." +
+        Text((if (t.chosen) tr("Picked for this task", "Выбрано для этой задачи") else tr("As in the chat", "Как в чате")) + (if (t.doer == Engine.Claude) ", " else ": ") + who + fullStop +
             if (t.running) tr(" Another would go on from the same place.", " Другой продолжит с того же места.") else "", style = quiet(13))
         if (t.doer == Engine.Antigravity) Text(Engine.googleKeeps, style = quiet(13))
     }

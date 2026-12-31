@@ -25,7 +25,7 @@ sealed class RelayError(val logged: String) : IOException(logged) {
         is Lost -> tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
         is NoInternet -> tr("There's no internet on this device.", "На этом устройстве нет интернета.")
         is NoRelay -> tr("Hegemon's server doesn't answer. Check the internet on this device, and the VPN if there is one.", "Сервер Hegemon не отвечает. Проверьте интернет на этом устройстве и VPN, если он включён.")
-        is OldApp -> tr("This app is too old for the computer. ", "Приложение слишком старое для этого компьютера. ") + Update.appTitle + ". " + Update.appHow
+        is OldApp -> tr("This app is too old for the computer. ", "Приложение слишком старое для этого компьютера. ") + Update.appTitle + fullStop + " " + Update.appHow
     }
 
     /** The connection's fault, so another try may do. */

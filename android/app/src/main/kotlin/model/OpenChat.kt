@@ -294,7 +294,7 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
         } catch (e: IOException) {
             if (comingModel !== p) return@act // another was picked since
             comingModel = null
-            if (pick != p) problem = tr("The model wasn't changed", "Модель не сменилась") + ". " + e.shown // else only the answer was lost
+            if (pick != p) problem = tr("The model wasn't changed", "Модель не сменилась") + fullStop + " " + e.shown // else only the answer was lost
         } }
     }
 

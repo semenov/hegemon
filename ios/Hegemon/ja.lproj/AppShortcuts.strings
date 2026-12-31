@@ -1,0 +1,3 @@
+"Dictate in ${applicationName}" = "${applicationName}で音声入力";
+"Dictate to ${applicationName}" = "${applicationName}に音声入力";
+"Message in ${applicationName}" = "${applicationName}でメッセージ";

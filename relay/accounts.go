@@ -638,19 +638,17 @@ func clientAddress(r *http.Request) string {
 // ---- letters ----
 
 func letter(lang, computer, link string) (subject, text, html string) {
-	type words struct{ subject, head, what, button, not string }
-	t := words{"Sign in to Hegemon", "Sign in to Hegemon", "The computer “" + computer + "” is signing in with this address.",
-		"Let it in", "The link works for 15 minutes, once. If you didn't ask for this, do nothing: without the link nobody gets in."}
-	if lang == "ru" {
-		t = words{"Вход в Hegemon", "Вход в Hegemon", "Компьютер «" + computer + "» входит с этим адресом.",
-			"Впустить", "Ссылка работает 15 минут, один раз. Если вы этого не просили, ничего не делайте: без ссылки никто не войдёт."}
-	}
-	text = t.what + "\n\n" + t.button + ": " + link + "\n\n" + t.not + "\n"
+	head := said(lang, "Sign in to Hegemon", "Вход в Hegemon", "")
+	what := said(lang, "The computer “{1}” is signing in with this address.", "Компьютер «{1}» входит с этим адресом.", computer)
+	button := said(lang, "Let it in", "Впустить", "")
+	not := said(lang, "The link works for 15 minutes, once. If you didn't ask for this, do nothing: without the link nobody gets in.",
+		"Ссылка работает 15 минут, один раз. Если вы этого не просили, ничего не делайте: без ссылки никто не войдёт.", "")
+	text = what + "\n\n" + button + ": " + link + "\n\n" + not + "\n"
 	html = `<div style="font:16px/1.5 -apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1b1b1f">
-<h1 style="font-size:24px;margin:0 0 12px">` + t.head + `</h1><p>` + t.what + `</p>
-<p style="margin:24px 0"><a href="` + link + `" style="background:#5CF2CF;color:#161618;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:600;display:inline-block">` + t.button + `</a></p>
-<p style="color:#6b6b76;font-size:14px">` + t.not + `</p></div>`
-	return t.subject, text, html // the name is letters and digits only (nameInLetter)
+<h1 style="font-size:24px;margin:0 0 12px">` + head + `</h1><p>` + what + `</p>
+<p style="margin:24px 0"><a href="` + link + `" style="background:#5CF2CF;color:#161618;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:600;display:inline-block">` + button + `</a></p>
+<p style="color:#6b6b76;font-size:14px">` + not + `</p></div>`
+	return head, text, html // the name is letters and digits only (nameInLetter)
 }
 
 var resendURL = "https://api.resend.com/emails"

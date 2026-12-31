@@ -313,7 +313,7 @@ struct ReviewPanel: View {
         ForEach(stuck) { r in
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.repo).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                mind(ServerText.show(r.trouble ?? "") + ".", "review.trouble")
+                mind(ServerText.show(r.trouble ?? "") + fullStop, "review.trouble")
             }
         }
         if let t = todo, stuck.contains(where: { $0.agent == true }) {

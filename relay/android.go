@@ -41,7 +41,7 @@ func withAndroid(html string) http.HandlerFunc {
 			}
 			out = before + part + after
 		}
-		page(strings.ReplaceAll(out, "{version}", version))(w, r)
+		inTheirs(strings.ReplaceAll(out, "{version}", version))(w, r)
 	}
 }
 

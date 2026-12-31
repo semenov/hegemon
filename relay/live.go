@@ -65,10 +65,7 @@ func (l *limits) takeLive(mac, phone string, st standing) string {
 }
 
 func startText(lang string) string {
-	if lang == "ru" {
-		return "Началась работа над задачами"
-	}
-	return "Work on your tasks has begun"
+	return said(lang, "Work on your tasks has begun", "Началась работа над задачами", "")
 }
 
 // livePayload is what Apple gets, with the headers it wants for it.

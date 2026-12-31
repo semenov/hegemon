@@ -136,7 +136,7 @@ struct SettingsSheet: View {
                     }
                     Text(name).font(.ui(14.5, .medium)).foregroundStyle(Theme.text)
                     if let why = store.startsOn?.why, let on = store.startsOn?.model {
-                        Text(ServerText.show(why) + "." + (on == model ? "" : tr(" New chats start on ", " Новые чаты пока начинаются на ") + (Engine(on) == engine ? Models.label((on, nil), list: store.models) : Engine(on).name) + "."))
+                        Text(ServerText.show(why) + fullStop + (on == model ? "" : tr(" New chats start on ", " Новые чаты пока начинаются на ") + (Engine(on) == engine ? Models.label((on, nil), list: store.models) : Engine(on).name) + fullStop))
                             .foregroundStyle(Theme.attention)
                     }
                     Text(tr("New projects start with it. In a chat already begun, change it beside the message box.",

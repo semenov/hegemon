@@ -73,7 +73,7 @@ val Todo.leftWords get() = buildList {
     if (left == "folder") add(tr("It worked in the project's folder itself, so what it changed there stays.", "Она работала в самой папке проекта, поэтому всё, что она успела там изменить, осталось."))
     else if (parts.any { it.branch == null }) add(tr("What it had merged stays in the project.", "Что она уже влила, осталось в проекте."))
 }
-val Todo.cancelledWords: String get() { val e = events?.lastOrNull { it.kind == "cancelled" }; return cancelled(e?.who) + ", " + Times.moment((e?.at ?: done ?: 0.0).toLong()) + "." }
+val Todo.cancelledWords: String get() { val e = events?.lastOrNull { it.kind == "cancelled" }; return cancelled(e?.who) + ", " + Times.moment((e?.at ?: done ?: 0.0).toLong()) + fullStop }
 
 /** How it stands, for the one that waits for it. */
 val LinkedTask.standing get() = when (now) {

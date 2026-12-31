@@ -423,7 +423,7 @@ struct Composer: View {
         .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.stuck }, set: { _ in })) {
             Button(tr("Try again", "Попробовать снова")) { dictation.again() }
             Button(tr("Leave it so", "Оставить как есть"), role: .cancel) { sendAfterDictation = false; dictation.leave() }
-        } message: { Text((dictation.stuckWhy.map { $0.hasSuffix(".") ? $0 + " " : $0 + ". " } ?? "") + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
+        } message: { Text((dictation.stuckWhy.map { $0.hasSuffix(fullStop) ? $0 + " " : $0 + fullStop + " " } ?? "") + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
         .speechModel(asks: $speechAsk, shows: $showsModel, store) { micTapped() }
         .onAppear {
             fromDraft()

@@ -142,7 +142,7 @@ struct SessionSheet: View {
                             act(.pin(!pinned))
                         } label: {
                             Label(pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), systemImage: pinned ? "pin.slash" : "pin")
-                                .font(.ui(14, .medium))
+                                .font(.ui(14, .medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 36)
@@ -155,7 +155,7 @@ struct SessionSheet: View {
                             act(.archive(!archived))
                         } label: {
                             Label(archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: archived ? "tray.and.arrow.up" : "archivebox")
-                                .font(.ui(14, .medium))
+                                .font(.ui(14, .medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 36)
@@ -175,7 +175,7 @@ struct SessionSheet: View {
                                 if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
                                 Label(connected ? tr("Remove", "Убрать") : tr("Delete", "Удалить"), systemImage: connected ? "minus.circle" : "trash")
                             }
-                            .font(.ui(14, .medium))
+                            .font(.ui(14, .medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)
                             .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity)
                             .frame(height: 36)
@@ -252,7 +252,8 @@ struct SessionSheet: View {
             if let n = r.unpushed, n > 0 { only.append(tr(n == 1 ? "1 commit on no server" : "\(n) commits on no server", "нет на сервере: " + many(n, "коммит", "коммита", "коммитов"))) }
             if !only.isEmpty { lost.append(tr("in \(r.name) ", "в \(r.name) ") + only.joined(separator: tr(" and ", " и "))) }
         }
-        if !lost.isEmpty { s += tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joined(separator: ", ") + "." }
+        let all = lost.joined(separator: ", ")
+        if !lost.isEmpty { s += "\n\n" + tr("The git repo has \(all).", "В репозитории git: \(all).") }
         return s
     }
 

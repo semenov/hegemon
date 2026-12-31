@@ -45,7 +45,7 @@ An email is optional, everything works without it. If you enter one (Settings, E
 
 ## When you report a problem
 
-"Report a problem" sends us what you wrote, your email if you gave one for an answer, the versions, the kind of device and the technical logs of the app and your computer's program, cleaned of names and contents. All of it is shown to you word for word before you send it. Nothing is sent without your tap. This is the one thing our server can read: it keeps it until the letter with it has gone to us, a month at most. We keep the letter as long as we need it to find and fix the problem.
+"Report a problem" sends us what you wrote, your email if you gave one for an answer, the versions, the kind of device and the technical logs of the app and your computer's program, cleaned of names and contents. All of it is shown to you word for word before you send it. Nothing is sent without your tap. Unlike your chats, our server can read this: it keeps it until the letter with it has gone to us, a month at most. We keep the letter as long as we need it to find and fix the problem.
 
 ## Backups
 

@@ -794,7 +794,7 @@ private struct TaskDetails: View {
         case .claude: tr("on your Claude plan", "по вашей подписке Claude")
         }
         let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.doer == .claude ? ", " : ": ")
-        let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + "."
+        let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + fullStop
             + (t.running == true ? tr(" Another would go on from the same place.", " Другой продолжит с того же места.") : "")
         let title = Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
         let value = Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent)

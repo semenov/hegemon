@@ -87,7 +87,7 @@ struct CancelledWords: View {
         let e = task.events?.last { $0.kind == "cancelled" }
         let at = Date(timeIntervalSince1970: (e?.at ?? task.done ?? 0) / 1000)
         let day = Calendar.current.isDateInToday(at) ? "" : Language.shared.dates("dMMM").string(from: at) + ", "
-        return Todo.cancelled(by: e?.who) + ", " + day + TimeStamp.clock(at) + "."
+        return Todo.cancelled(by: e?.who) + ", " + day + TimeStamp.clock(at) + fullStop
     }
 }
 

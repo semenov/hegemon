@@ -84,6 +84,9 @@ object Language {
     fun decimal(s: String) = if (tongue.decimalComma) s.replace('.', ',') else s
 }
 
+/** The mark after a sentence that is put together of parts. */
+val fullStop get() = if (Language.tongue == Tongue.Japanese) "。" else "."
+
 /** A text of the interface, in its language now. */
 fun tr(english: String, russian: String) = when (val t = Language.tongue) {
     Tongue.English -> english

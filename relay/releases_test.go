@@ -75,7 +75,7 @@ func TestAndroid(t *testing.T) {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
-	for path, want := range map[string]string{"/": `href="/android?lang=ru"`, "/pair": `href="/android"`, "/android": "/dl/0.2.0/" + androidApp, "/.well-known/assetlinks.json": androidPrint} {
+	for path, want := range map[string]string{"/": `href="/android?lang=en"`, "/pair": `href="/android"`, "/android": "/dl/0.2.0/" + androidApp, "/.well-known/assetlinks.json": androidPrint} {
 		if code, _, body := get(path); code != 200 || !strings.Contains(body, want) || strings.Contains(body, "android-->") || strings.Contains(body, "{version}") {
 			t.Errorf("%s: %d, has no %q or isn't whole", path, code, want)
 		}

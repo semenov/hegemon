@@ -77,6 +77,9 @@ import Observation
     }
 }
 
+/// The mark after a sentence that is put together of parts.
+var fullStop: String { Language.shared.tongue == .japanese ? "。" : "." }
+
 /// A text of the interface, in its language now.
 func tr(_ english: @autoclosure () -> Phrase, _ russian: @autoclosure () -> String) -> String {
     switch Language.shared.tongue {

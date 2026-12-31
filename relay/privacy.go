@@ -1,29 +1,44 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"html"
+	"net/http"
 	"regexp"
 	"strings"
 )
 
-// The privacy policy, GET /privacy: the App Store card and the app lead there. The two files are the text itself, in the few marks of
+// The privacy policy, GET /privacy: the App Store card and the app lead there. The files, one a language, are the text itself, in the few marks of
 // Markdown that policyHTML knows. What the relay keeps or sends on changes: so do they, with the date at their top (docs/app-store/).
 
-//go:embed privacy.en.md
-var privacyEn string
+//go:embed privacy.*.md
+var policies embed.FS
 
-//go:embed privacy.ru.md
-var privacyRu string
+func policy(lang string) string {
+	b, err := policies.ReadFile("privacy." + lang + ".md")
+	if err != nil {
+		b, _ = policies.ReadFile("privacy.en.md")
+	}
+	return string(b)
+}
 
-var privacyHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hegemon: Privacy Policy</title>` + pageStyle + `<style>h1 { font-size: 27px; } /* the longest Russian word fits a phone */</style></head>
+func privacyPage(w http.ResponseWriter, r *http.Request) {
+	lang := asked(r)
+	md, links := policy(lang), []string{}
+	title, _, _ := strings.Cut(strings.TrimPrefix(md, "# "), "\n")
+	for _, l := range languages {
+		if l != lang {
+			links = append(links, `<a href="?lang=`+l+`" lang="`+l+`">`+languageNames[l]+`</a>`)
+		}
+	}
+	w.Header().Set("Vary", "Accept-Language")
+	page(`<!doctype html><html lang="`+lang+`"><head><meta charset="utf-8"><title>`+html.EscapeString(title)+`</title>`+pageStyle+
+		`<style>h1 { font-size: 27px; hyphens: auto; } /* the longest word fits a phone */</style></head>
 <body><main>
 <div class="beacon"></div>
-<div class="en"><p><a href="?lang=ru">По-русски</a></p>
-` + policyHTML(privacyEn) + `</div>
-<div class="ru"><p><a href="?lang=en">In English</a></p>
-` + policyHTML(privacyRu) + `</div>
-</main></body></html>`
+<p>`+strings.Join(links, " · ")+`</p>
+`+policyHTML(md)+`</main></body></html>`)(w, r)
+}
 
 var (
 	mdBold = regexp.MustCompile(`\*\*(.+?)\*\*`)

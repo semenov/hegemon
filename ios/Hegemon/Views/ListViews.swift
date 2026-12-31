@@ -1661,7 +1661,7 @@ struct DraftChatView: View {
             // With nobody ready it's still on the chosen one, whose own words will come in the chat.
             let other = on.model != store.settings?.model
             let name = Engine(on.model) == Engine(store.settings?.model ?? "") ? Models.label((on.model, nil), list: store.models) : Engine(on.model).name
-            Text(ServerText.show(why) + "." + (other ? tr(" This chat starts on \(name).", " Этот чат начнётся на \(name).") : "")).font(.ui(14)).foregroundStyle(Theme.attention).padding(.top, 6)
+            Text(ServerText.show(why) + fullStop + (other ? tr(" This chat starts on \(name).", " Этот чат начнётся на \(name).") : "")).font(.ui(14)).foregroundStyle(Theme.attention).padding(.top, 6)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("draft.why")
         }

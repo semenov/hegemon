@@ -82,7 +82,7 @@ struct UndoneCard: View {
     private var when: String {
         let at = Date(timeIntervalSince1970: (task.undone ?? 0) / 1000)
         let day = Calendar.current.isDateInToday(at) ? "" : Language.shared.dates("dMMM").string(from: at) + ", "
-        return " " + day + TimeStamp.clock(at) + "."
+        return " " + day + TimeStamp.clock(at) + fullStop
     }
 
     private func card(_ icon: String, _ color: Color, _ title: String, _ note: String, _ button: String, _ tap: @escaping () -> Void) -> some View {

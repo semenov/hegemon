@@ -187,10 +187,10 @@ struct SpeechModelsSheet: View {
     private func fact(_ m: ComputerVoice.Model) -> String {
         guard there(m) else {
             let mb = VoiceModel.size / 1_000_000
-            return SpeechPlace.here + ". " + (here.ready ? tr("Downloaded, \(mb) MB.", "Скачана, \(mb) МБ.") : tr("\(mb) MB.", "\(mb) МБ."))
+            return SpeechPlace.here + fullStop + " " + (here.ready ? tr("Downloaded, \(mb) MB.", "Скачана, \(mb) МБ.") : tr("\(mb) MB.", "\(mb) МБ."))
         }
         let mb = m.size / 1_000_000
-        return (m.id == SpeechPlace.own ? SpeechPlace.there : tr("Only on the computer", "Только на компьютере")) + ". "
+        return (m.id == SpeechPlace.own ? SpeechPlace.there : tr("Only on the computer", "Только на компьютере")) + fullStop + " "
             + (m.state == "ready" ? tr("Downloaded, \(mb) MB.", "Скачана, \(mb) МБ.") : m.state == "preparing" ? tr("Getting it ready.", "Готовится к работе.") : tr("\(mb) MB.", "\(mb) МБ."))
     }
 

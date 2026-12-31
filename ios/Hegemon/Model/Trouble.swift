@@ -41,7 +41,7 @@ enum Trouble: Equatable {
         case .removed: tr("The chats are still on the computer. To see them here again, connect with a new code.",
                           "Чаты остались на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду.")
         case .oldApp: tr("It's too old for this computer. ", "Оно слишком старое для этого компьютера. ") + Update.appHow
-        case .other(let why): why + (why.hasSuffix(".") ? " " : ". ") + tr("The app keeps trying by itself.", "Приложение само пробует снова.")
+        case .other(let why): why + (why.hasSuffix(fullStop) ? " " : fullStop + " ") + tr("The app keeps trying by itself.", "Приложение само пробует снова.")
         }
     }
 }

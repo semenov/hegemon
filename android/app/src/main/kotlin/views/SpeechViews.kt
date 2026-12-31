@@ -110,7 +110,7 @@ import kotlin.math.sin
             }
         }
         if (both && speech.own.trouble != null) Text(speech.own.troubleText, style = ui(13, color = Theme.attention).airy())
-        Text((if (both) "" else Speech.there + ". ") + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
+        Text((if (both) "" else Speech.there + fullStop + " ") + if (m.ready) tr("Downloaded, ${m.mb} MB.", "Скачана, ${m.mb} МБ.") else if (m.state == "preparing") tr("Getting it ready.", "Готовится к работе.") else tr("${m.mb} MB.", "${m.mb} МБ."), style = quiet(13))
         if (!m.why.isNullOrEmpty()) Text(ServerText.show(m.why), style = ui(13, color = Theme.attention).airy())
         if (m.going) Bar(m.progress, 5)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

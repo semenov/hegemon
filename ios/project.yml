@@ -142,7 +142,7 @@ targets:
         CFBundleDisplayName: Hegemon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleLocalizations: [en, ru]
+        CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]
         BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -214,7 +214,7 @@ targets:
         CFBundleDisplayName: Hegemon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleLocalizations: [en, ru]
+        CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         UIAppFonts: [Exo2-Regular.ttf, Exo2-Medium.ttf, Exo2-SemiBold.ttf, Exo2-Bold.ttf]
         NSExtension:

@@ -1,6 +1,6 @@
 # The App Store card: what it asks for
 
-Prepared on Dec 31, 2026, nothing is entered or sent. In [brackets]: only the user can say. Limits are App Store Connect's, in characters.
+Prepared on Dec 31, 2026, nothing is entered or sent. In [brackets]: only the user can say. Limits are App Store Connect's, in characters. The texts in the other six languages: `card-languages.md`.
 
 ## Texts
 
@@ -72,7 +72,7 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 | Support address | [a page or an email that's answered]; obligatory |
 | Marketing address | https://hegemon.semenov.ai, optional |
 | Copyright | 2026 [name] |
-| Languages | English (main), Russian |
+| Languages | English (main), Russian, German, French, Spanish, Portuguese (Brazil), Japanese, Korean |
 | Age | No to everything; "Unrestricted web access": no, only links and the user's own local pages. AI answers come from agents the user installed: say so if the form asks about generated content or an assistant |
 | Encryption | Only the system's own (CryptoKit): exempt, no documents. `ITSAppUsesNonExemptEncryption` = NO in the build (hgm-mc88zf) |
 | Content rights | It has no third parties' content. Fonts Exo 2 and JetBrains Mono under the OFL; the speech model GigaAM: MIT, its license goes with the files (`docs/dictation.md`) |
@@ -108,6 +108,6 @@ Apple counts what goes to the agents' companies from the user's own computer, un
 
 1. Accept Apple's agreements, make the app's record in App Store Connect, see whether the name is free.
 2. Decide the support address, the name in the copyright, the trader status.
-3. Read the privacy policy (`relay/privacy.en.md`, `privacy.ru.md`), put the day at its top, deploy the relay.
+3. Read the privacy policy (`relay/privacy.*.md`, in eight languages; a German or Japanese lawyer may want more in it: who answers for the data, the legal grounds), put the day at its top, deploy the relay.
 4. Film the video (`review.md`), or say that a task may film the simulator and the Mac's screen.
 5. Send the request about the example, before the first review.

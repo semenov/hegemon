@@ -25,6 +25,12 @@ It's apart from the agents' language (`docs/settings.md`, Settings), which it do
 - Dates and numbers by the language: `Language.shared.dates("dMMM")`, `decimal()`. "Mac" becomes "computer" for a Linux machine by a table of forms
   (`Computer.words`): in a `trc` text write only forms that are in it.
 - The language is the system's, or the one picked for the app in iOS/Android's settings. Our menu has System, English, Русский and the one in use; no more were added.
+- The relay's pages, letters and notices: English and Russian in the code, the others in `relay/words/<lang>.json` by the English text (`relay/languages.go`, `TestLanguages`),
+  the policy in `relay/privacy.<lang>.md`, line by line as the English. The page is picked by `?lang=`, else by the browser. What iOS itself shows (permission questions, the shortcut):
+  `ios/*/<lang>.lproj`; Android's list of languages: `res/xml/languages.xml`. The card: `docs/app-store/card-languages.md`.
+- A sentence put together of parts ends with `fullStop`, not `"."`: Japanese has another. A first letter isn't made small in German.
+- To look at it: `tools/drive.sh` with `launch -startAtList|YES|-AppleLanguages|(de)`, the example (`pair.example`) needs no server. Walked so in German and Japanese, Dec 31.
+- Not read by native speakers yet. Weakest, by the translators' own word: the forecast of limits, the names of commands, Android makers' battery settings (from memory), the card's subtitles and keywords.
 - Kotlin's strings come filled in already, so `Wordbook.kt` finds the key by its shape: two texts that fit one string are refused by words.py.
 
 ## Tone and words

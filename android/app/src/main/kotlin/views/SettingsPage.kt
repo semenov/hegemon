@@ -84,7 +84,7 @@ import java.io.IOException
             Text(engine.title, style = ui(14.5, FontWeight.Medium, Theme.accent)); Sign(Glyph.Right, 11, Theme.accent)
         }
         Text(name, style = ui(14.5, FontWeight.Medium))
-        start?.why?.let { why -> Text(ServerText.show(why) + "." + if (start.model == model) "" else tr(" New chats start on ", " Новые чаты пока начинаются на ") + (if (Engine.running(start.model) == engine) models.label(start.model) else Engine.running(start.model).title) + ".", style = ui(13, color = Theme.attention).airy()) }
+        start?.why?.let { why -> Text(ServerText.show(why) + fullStop + if (start.model == model) "" else tr(" New chats start on ", " Новые чаты пока начинаются на ") + (if (Engine.running(start.model) == engine) models.label(start.model) else Engine.running(start.model).title) + ".", style = ui(13, color = Theme.attention).airy()) }
         Text(tr("New projects start with it. In a chat already begun, change it beside the message box.", "С ней начинаются новые проекты. В начатом чате она меняется рядом с полем ввода."), style = quiet(13))
         if (engine == Engine.Antigravity) Text(Engine.googleKeeps, style = quiet(13))
     }

@@ -149,7 +149,7 @@ def wrong(kind, en, said, known):
     if re.search(r'\{(?!\d+(\|[^|{}]*\|[^|{}]*)?\}|app\})', said) and '{' not in re.sub(r'\{\w+\}', '', base): return 'a bracket that is no {1}, {1|one|more} or {app}'
     if NAME in said: return f'"{NAME}" is {{app}} in a translation'
     if kind == 'app' and '\n' not in base:
-        for side, f in (('begins', str.lstrip), ('ends', str.rstrip)):
+        for side, f in (('begins', lambda s: s.lstrip(' ')), ('ends', lambda s: s.rstrip(' '))):
             if (f(base) != base) != (f(said) != said) and not said.endswith(('\u3000', '：', '、', '。')) and not (side == 'begins' and said[0] in '、。（') : return f'it {side} with a space in one language only'
 
 def main():

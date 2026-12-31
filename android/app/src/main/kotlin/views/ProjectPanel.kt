@@ -124,7 +124,8 @@ private fun deleteNote(f: FolderInfo?, chat: Boolean, context: Context): String 
             if (r.unpushed > 0) tr(if (r.unpushed == 1) "1 commit on no server" else "${r.unpushed} commits on no server", "нет на сервере: " + many(r.unpushed, "коммит", "коммита", "коммитов")) else null)
         if (only.isNotEmpty()) lost += tr("in ${r.name} ", "в ${r.name} ") + only.joinToString(tr(" and ", " и "))
     }
-    return if (lost.isEmpty()) s else s + tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joinToString() + "."
+    val all = lost.joinToString()
+    return if (lost.isEmpty()) s else s + "\n\n" + tr("The git repo has $all.", "В репозитории git: $all.")
 }
 
 /** The computers this device is tied to, from the badge over the list; there's one only with two or more. */

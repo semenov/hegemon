@@ -146,7 +146,7 @@ struct AskCard: View {
         let engine = chat.meta.engine
         let who = engine == .openCode ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : engine.agent
         VStack(alignment: .leading, spacing: 10) {
-            Text(who + tr(" wants to: ", " просит разрешения: ") + info.title.lowercasedFirst)
+            Text(who + tr(" wants to: ", " просит разрешения: ") + (Language.shared.tongue == .german ? info.title : info.title.lowercasedFirst))
                 .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
             if let d = info.detail ?? (engine == .claude ? item.text : nil), !d.isEmpty {
                 OutputBox(text: d, color: Theme.codeText, limit: 10)

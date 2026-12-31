@@ -32,7 +32,7 @@ sealed interface Trouble {
         Removed -> tr("The chats are still on the computer. To see them here again, connect with a new code.",
             "Чаты остались на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду.")
         OldApp -> tr("It's too old for this computer. ", "Оно слишком старое для этого компьютера. ") + Update.appHow
-        is Other -> error.text.let { it + if (it.endsWith(".")) " " else ". " } + tr("The app keeps trying by itself.", "Приложение само пробует снова.")
+        is Other -> error.text.let { it + if (it.endsWith(fullStop)) " " else fullStop + " " } + tr("The app keeps trying by itself.", "Приложение само пробует снова.")
     }
 
     companion object {
