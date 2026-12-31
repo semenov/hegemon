@@ -104,7 +104,7 @@ func (c *Chat) finishTask(id, result string) {
 	t.Permits = nil
 	t.noAnswer()
 	if len(t.left()) > 0 {
-		go tidyMade(time.Now()) // so its page says at once what it has removed itself
+		madeSoon.Go(func() { tidyMade(time.Now()) }) // so its page says at once what it has removed itself
 	}
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""

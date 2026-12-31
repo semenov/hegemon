@@ -269,6 +269,9 @@ var madeOrder = []string{mkProcess, mkContainer, mkNetwork, mkVolume, mkImage, m
 
 var madeOnce sync.Mutex
 
+// madeSoon is the tidying that a report begins in the background; only the tests wait for it.
+var madeSoon sync.WaitGroup
+
 // tidyMade looks at what finished tasks have made, and removes what nobody needs any more. No lock held.
 func tidyMade(now time.Time) {
 	madeOnce.Lock()

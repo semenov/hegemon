@@ -27,7 +27,10 @@ func newMadeRig(t *testing.T) *madeRig {
 	r.doing("a")
 	r.room = r.autoRig.room("a")
 	was := madeRun
-	t.Cleanup(func() { madeRun = was })
+	t.Cleanup(func() {
+		madeSoon.Wait()
+		madeRun = was
+	})
 	madeRun = func(limit time.Duration, env []string, name string, args ...string) (string, error) {
 		if name != "docker" {
 			return was(limit, env, name, args...)
@@ -92,6 +95,7 @@ func (r *madeRig) over() {
 	r.room.mu.Lock()
 	r.room.proc, r.room.lastUse = nil, time.Now()
 	r.room.mu.Unlock()
+	madeSoon.Wait() // it reads what the test changes next
 }
 
 // What a task made goes a day after it, by its ID; the rest, somebody else's above all, stays.
@@ -363,6 +367,7 @@ func TestMadeMultipass(t *testing.T) {
 	r.room.mu.Lock()
 	r.room.proc, r.room.state.Status = nil, "idle"
 	r.room.mu.Unlock()
+	madeSoon.Wait() // it reads what the test changes next
 	again := func() {
 		r.c.mu.Lock()
 		r.c.setMade(r.c.anyTask("a").ID, m)
