@@ -28,6 +28,7 @@ func watchOutputs() {
 	for range time.Tick(outputLook) {
 		for _, c := range everyChat() {
 			c.stopRunaways(outputMost)
+			c.ocStopRunaways(outputMost)
 		}
 	}
 }
@@ -66,6 +67,32 @@ func (c *Chat) stopRunaways(most int64) {
 			syscall.Kill(pid, syscall.SIGKILL)
 		}
 		log.Printf("chat %s: a command is stopped, its output had grown to %d MB (%d programs)", c.meta.ID[:8], st.Size()>>20, len(pids))
+	}
+}
+
+// ocStopRunaways: OpenCode's commands write each into a file too, with no limit. OpenCode ends the command, and all that it started.
+func (c *Chat) ocStopRunaways(most int64) {
+	c.mu.Lock()
+	srv, files := c.oc.srv, map[string]string{}
+	for id, sh := range c.oc.shells {
+		if sh.exit == nil && sh.file != "" {
+			files[id] = sh.file
+		}
+	}
+	c.mu.Unlock()
+	if srv == nil {
+		return
+	}
+	for id, f := range files {
+		st, err := os.Lstat(f)
+		if err != nil || !st.Mode().IsRegular() || st.Size() <= most {
+			continue
+		}
+		ocCancel(srv, []string{id})
+		if err := cutOutput(f, outputEnds, runawayNote(st.Size())); err != nil {
+			log.Printf("chat %s: a command's output can't be cut: %v", c.meta.ID[:8], err)
+		}
+		log.Printf("chat %s: a command of OpenCode's is stopped, its output had grown to %d MB", c.meta.ID[:8], st.Size()>>20)
 	}
 }
 

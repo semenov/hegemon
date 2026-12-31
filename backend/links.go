@@ -148,14 +148,15 @@ func loadLinks() {
 	}
 }
 
-// writeLink: caller holds linkStore.
+// writeLink: what the disk doesn't take is written later (late.go). Caller holds linkStore.
 func writeLink(l *Link) {
 	data, _ := json.MarshalIndent(l, "", " ")
-	os.MkdirAll(linksDir(), 0o700)
-	path := filepath.Join(linksDir(), l.ID+".json")
-	if err := writeAside(path, data); err != nil {
-		log.Printf("links: %s: %v", l.ID, err)
-	}
+	keepLink(l, data)
+}
+
+func keepLink(l *Link, data []byte) {
+	chat := l.From.Chat
+	keepFile(filepath.Join(linksDir(), l.ID+".json"), data, "link "+l.ID, lateTasks, func() *Chat { return getChat(chat) })
 }
 
 func addLink(l Link) {
@@ -170,8 +171,10 @@ func dropLink(id string) {
 	linkStore.Lock()
 	defer linkStore.Unlock()
 	loadLinks()
-	delete(linkStore.byID, id)
-	os.Remove(filepath.Join(linksDir(), id+".json"))
+	if l := linkStore.byID[id]; l != nil {
+		delete(linkStore.byID, id)
+		keepLink(l, nil)
+	}
 }
 
 // editLink changes one, and gives a copy of it as it is then.

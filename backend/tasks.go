@@ -145,7 +145,7 @@ var taskStore struct {
 	sync.Mutex
 	dir     string                 // the folder it was read from: tests change stateDir
 	byID    map[string]*storedTask // by Todo.ID
-	written map[string][32]byte    // the sum of what each file has
+	written map[string][32]byte    // the sum of what each file has, or gets as soon as the disk takes it (late.go)
 	usual   map[string][]int       // usualOf each project, until another of its tasks is done
 }
 
@@ -285,7 +285,7 @@ func (c *Chat) saveTasks() {
 	}
 }
 
-// writeTask saves the task if anything in it changed. Caller holds taskStore.
+// writeTask saves the task if anything in it changed; what the disk doesn't take is written later (late.go). Caller holds taskStore.
 func writeTask(s *storedTask, now int64) {
 	s.Updated = 0
 	sum := sha256.Sum256(mustJSON(s))
@@ -294,11 +294,8 @@ func writeTask(s *storedTask, now int64) {
 	}
 	s.Updated = now
 	data, _ := json.MarshalIndent(s, "", " ")
-	os.MkdirAll(tasksDir(), 0o700)
-	if err := writeAside(taskFile(s.Key), data); err != nil {
-		log.Printf("tasks: %s: %v", s.Key, err)
-		return
-	}
+	project := s.Project
+	keepFile(taskFile(s.Key), data, "task "+s.Key, lateTasks, func() *Chat { return chatOf(project) })
 	s.Todo = s.Todo.own()
 	if was := taskStore.byID[s.ID]; s.Status == stDone || was != nil && was.Status == stDone {
 		delete(taskStore.usual, s.Project)
@@ -316,7 +313,8 @@ func dropTask(id string) {
 	defer taskStore.Unlock()
 	loadTasks()
 	if t := taskStore.byID[id]; t != nil {
-		os.Remove(taskFile(t.Key))
+		project := t.Project
+		keepFile(taskFile(t.Key), nil, "task "+t.Key+", deleted", lateTasks, func() *Chat { return chatOf(project) })
 		os.RemoveAll(imagesDir(taskPictures(id)))
 		delete(taskStore.usual, t.Project)
 		delete(taskStore.byID, id)

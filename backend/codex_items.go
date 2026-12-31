@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"regexp"
@@ -67,16 +68,33 @@ type cxRun struct {
 	turn, process string
 	out           []byte   // the end of what it has written, until there's a file
 	file          *os.File // where a background command's output goes (background_live.go reads it)
+	size          int64    // of the file
 }
 
 func (r *cxRun) write(s string) {
 	if r.file != nil {
-		r.file.WriteString(s)
+		n, _ := r.file.WriteString(s)
+		if r.size += int64(n); r.size > cxOutputMost {
+			r.cut()
+		}
 		return
 	}
 	if r.out = append(r.out, s...); len(r.out) > maxResult {
 		r.out = r.out[len(r.out)-maxResult:]
 	}
+}
+
+// The file is only to look at, by its end: Codex itself has the output for the model. So past this only its end stays, and the
+// command goes on, where Claude's is stopped (runaway.go).
+var cxOutputMost int64 = 16 << 20
+
+func (r *cxRun) cut() {
+	b := make([]byte, min(outputEnds, r.size))
+	n, _ := r.file.ReadAt(b, r.size-int64(len(b)))
+	r.file.Truncate(0)
+	r.file.Seek(0, io.SeekStart)
+	n, _ = r.file.Write(b[:n])
+	r.size = int64(n)
 }
 
 func (r *cxRun) end() {

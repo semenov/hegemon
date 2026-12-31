@@ -647,6 +647,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	c.todos = slices.Insert(c.todos, at, t)
 	c.askedFirst("")
 	c.saveTasks() // gives it its key
+	if err := c.notKept(t.ID); err != nil {
+		return "", err
+	}
 	order := ""
 	if req.Place != "" {
 		by := byChat

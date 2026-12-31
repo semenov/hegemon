@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -330,10 +331,32 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	defer c.mu.Unlock()
 	if c.todoAt(t.ID) < 0 {
 		c.todos = append(c.todos, t)
+		c.saveTasks()
+		if err := c.notKept(t.ID); err != nil {
+			dropSecrets(x.Secrets)
+			os.RemoveAll(filepath.Join(filesDir(id), safeName("u-"+t.ID)))
+			return 500, errBody(err.Error())
+		}
 		c.todosChanged()
 		go c.autoStep()
 	}
 	return 200, ok
+}
+
+// notKept: a new task the disk didn't take isn't added, and whoever added it hears why: else it would be gone after a restart, unseen.
+// nil: it's on the disk. Caller holds c.mu.
+func (c *Chat) notKept(id string) error {
+	i := c.todoAt(id)
+	if i < 0 {
+		return nil
+	}
+	err := lateError(taskFile(c.todos[i].Key))
+	if err == nil {
+		return nil
+	}
+	dropTask(id)
+	c.removeTodo(id)
+	return errors.New("The task isn't added, it can't be saved: " + diskTrouble(err))
 }
 
 // byChat: the task goes by the chat's model again.

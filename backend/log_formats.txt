@@ -8,6 +8,9 @@
 %s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup
 %s is back from the copy of %s
 %s is damaged, and no copy of it can be kept: %v
+%s: LOST, the disk doesn't take it: %v
+%s: NOT SAVED: %v
+%s: NOT SAVED: %v (%d files)
 %s: a tail without its chat stays
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
@@ -45,6 +48,7 @@ chat %s: %s renamed to %s
 chat %s: %s stays: %v
 chat %s: %v
 chat %s: a command is stopped, its output had grown to %d MB (%d programs)
+chat %s: a command of OpenCode's is stopped, its output had grown to %d MB
 chat %s: a command's output can't be cut: %v
 chat %s: a command's output has grown to %d MB, and what writes it can't be seen: %v
 chat %s: a message held back: %v
@@ -310,9 +314,9 @@ switched.json can't be used, a switch is explained once more: %v
 task %s: %s %s removed: its task is over
 task %s: %s %s stays: %s
 task %s: process %d of its session ended from %s
+tasks, links, inbox: saved again, after %s
 tasks: %d from chat %s (%s) into the store
 tasks: %s can't be read, and stays where it is
-tasks: %s: %v
 tasks: %v
 temporary folder %s removed, %d MB: its tasks are over
 temporary folder %s stays: %s
@@ -324,7 +328,6 @@ the computer may fall asleep during work: %v
 the copy %s has no list of its files: %v
 the copy %s is removed: %d days are kept, %d MB at most
 the copy %s: %v
-the inbox isn't saved: %v
 the log had grown to %d MB: what was before is in %s
 the log: %v
 the settings file: %v

@@ -53,6 +53,14 @@ Before the first tail was ever written all was copied to `backups/<day>-before-t
 Every failed save is in the log (`NOT SAVED`). It's tried again after 5 s, later every minute; from the second time on the chat says so in a red line, the phones get one notification an hour at most, and the chat says when it's saved again.
 While a chat isn't saved the server puts off its restart onto a new version, for 5 minutes past the usual ten at most (`losing`, `docs/restart.md`): after that what the disk didn't take is lost. A chat that can't be written to the deleted ones isn't deleted.
 
+**Tasks, links and the inbox the same** (`backend/late.go`, hgm-we57au, Dec 31; before, only the log had it, and after a restart a new task was gone, a finished one was done again). They're written with `keepFile`: what the disk didn't take, a deletion too,
+is kept by its path as it is now and tried again after 5 s, later every minute, and with each new change of that file. From the second time on the project's chat says it in a red line (the inbox's in HQ), with the same notification, and when it's over; `losing`, `atWork` and
+the last moment of `shutdown` (`lastTry`) know of it. Memory has the newest meanwhile (`taskStore.byID`), so the app shows it right.
+- **A new task that isn't on the disk isn't added** (`notKept`): the app gets an error and keeps the text, an agent hears it from `hegemon task add`. Changes to a task that's there are taken, and wait for the disk.
+- Locks: `late` for moments only, `lateFile` for one write; inside `taskStore`, `linkStore`, `inbox.mu` and `c.mu`. The retry holds none of those while it writes, and tells the chats with nothing held.
+- A new file of ours that mustn't be lost: `keepFile`, under a lock of its own, rather than `writeAside` with a line in the log.
+- `TestLateTasks`, `TestLateLinksInbox`.
+
 ## Damaged files (`backend/keeping.go`)
 
 - Everything that matters is written aside, synced (`F_FULLFSYNC` on a Mac), then renamed: `writeAside`. Use it for a new file too, never `os.WriteFile`.

@@ -113,10 +113,9 @@ func readInbox() {
 	}
 }
 
+// saveInbox: what the disk doesn't take is written later (late.go). Caller holds inbox.mu.
 func saveInbox() {
-	if err := writeAside(inboxPath(), mustJSON(inbox.inboxFile)); err != nil {
-		log.Printf("the inbox isn't saved: %v", err)
-	}
+	keepFile(inboxPath(), mustJSON(inbox.inboxFile), "the inbox", lateInbox, func() *Chat { return chatOf("") })
 }
 
 // entryClosed notes how it ends, a moment before it's gone from where it lives. Callers may hold a chat's mu.

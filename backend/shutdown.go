@@ -109,6 +109,7 @@ func shutdown(why string) {
 		}
 		c.mu.Unlock()
 	}
+	lastTry()
 	// Whoever isn't gone when we are is ended by its leash, with its commands, and the next server waits for that (leash.go).
 	for _, p := range procs {
 		p.stdin.Close()
@@ -164,6 +165,14 @@ func shutdown(why string) {
 		case <-deadline.Done():
 		}
 	}
+	lastTry() // what came meanwhile
 	log.Printf("stopped")
 	os.Exit(0)
+}
+
+// lastTry: what the disk hasn't taken yet of the tasks, the links and the inbox, once more.
+func lastTry() {
+	for _, f := range writeLate() {
+		log.Printf("%s: LOST, the disk doesn't take it: %v", f.what, lateError(f.path))
+	}
 }

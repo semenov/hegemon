@@ -238,6 +238,12 @@ func emptyState(t *testing.T) {
 		taskStore.Lock()
 		taskStore.byID = nil
 		taskStore.Unlock()
+		late.Lock()
+		if late.timer != nil {
+			late.timer.Stop()
+		}
+		late.files, late.timer, late.told = nil, nil, nil
+		late.Unlock()
 		linkStore.Lock()
 		linkStore.byID = nil
 		linkStore.Unlock()

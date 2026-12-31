@@ -97,6 +97,9 @@ func atWork() []work {
 	if settingUp() {
 		add(false, "an agent is being installed or signed in to")
 	}
+	if what := unsavedFiles(); what != "" {
+		add(true, "%s: it isn't saved yet", what)
+	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
 	for _, c := range append(openRooms(), append(allTopics(), allChats()...)...) {
 		c.mu.Lock()
@@ -144,6 +147,9 @@ func losing() string {
 		if fails {
 			return "a chat of " + name + " that isn't saved yet"
 		}
+	}
+	if what := unsavedFiles(); what != "" {
+		return what + ", not saved yet"
 	}
 	return ""
 }
