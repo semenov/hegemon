@@ -26,7 +26,6 @@ class UsageTest {
 
     @Test fun amounts() {
         assertEquals("850 1.2K 317K 1M 1.2M 125M 1.2B", listOf(850.0, 1_240.0, 317_000.0, 999_600.0, 1_240_000.0, 125e6, 1.2e9).joinToString(" ", transform = Amount::compact))
-        assertEquals("1\u202F234\u202F567", Amount.exact(1_234_567.0)); assertEquals("12", Amount.exact(12.0))
         assertEquals("$0.00, < $0.0001, $0.0050, $12.35", listOf(0.0, 0.00001, 0.005, 12.349).joinToString(transform = Amount::usd))
         val r = UsageRow("x", 5, mapOf("total" to 1500.0, "usd" to 2.0), mapOf("total" to 4))
         assertEquals("≥ 1.5K", r.compact("total")); assertEquals("$2.00", r.compact("usd")); assertEquals("—", r.compact("input"))

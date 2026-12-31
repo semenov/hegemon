@@ -14,12 +14,10 @@ import kotlinx.serialization.Serializable
 /** `known`: how many of the `n` calls told that number. */
 @Serializable data class UsageRow(val name: String = "", val n: Int = 0, val values: Map<String, Double> = emptyMap(), val known: Map<String, Int> = emptyMap()) {
     private fun money(key: String) = key == "usd" || key == "estimate"
-    private fun said(key: String, plain: (Double) -> String): String {
+    fun compact(key: String): String {
         val x = values[key] ?: return "—"
-        return (if (!money(key) && known[key] != n) "≥ " else "") + if (money(key)) Amount.usd(x) else plain(x)
+        return (if (!money(key) && known[key] != n) "≥ " else "") + if (money(key)) Amount.usd(x) else Amount.compact(x)
     }
-    fun compact(key: String) = said(key, Amount::compact)
-    fun exact(key: String) = said(key, Amount::exact)
 }
 
 @Serializable data class UsageReport(val since: Double = 0.0, /** Some records were lost. */ val gap: Boolean = false, val more: Boolean = false, val total: UsageRow = UsageRow(), val service: UsageRow? = null, val rows: List<UsageRow> = emptyList())
@@ -35,8 +33,6 @@ object Amount {
             else if (n < 99_950_000) decimal(n / 1e6) + million else if (n < 999_500_000) "${(n / 1e6).roundToLong()}" + million else decimal(n / 1e9) + billion
     }
 
-    /** By threes, with a narrow space that no line breaks at. */
-    fun exact(x: Double) = "${max(0.0, x).roundToLong()}".reversed().chunked(3).joinToString("\u202F").reversed()
     fun usd(x: Double) = if (x == 0.0) "$0.00" else if (x < 0.0001) "< $0.0001" else String.format(Locale.ROOT, if (x < 0.01) "$%.4f" else "$%.2f", x)
     fun share(part: Double, total: Double) = if (total <= 0 || part <= 0) "0%" else UsageCard.percent(part / total)
 }

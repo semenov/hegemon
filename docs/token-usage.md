@@ -55,6 +55,7 @@ the "Usage" card with the rings over the list, the settings (one row), the Usage
 
 All the rest is a tap deeper, in `UsageDetail`: an agent with its state, all its windows with their bars and resets (a switch where it has two subscriptions: Gemini and Claude / GPT; Go and what was paid through OpenRouter until Dec 31) and the models that spent the most, a project, a task, a model;
 "More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Lunokod's tokens, never shown as shares of the limit.
+All token counts are short, the first line too ("≥ 1.6B"): nobody reads ten digits (the user, Dec 31).
 Opened, the screen has the agents asked for their limits anew (`refreshAgents`).
 
 **The same limits elsewhere** (hgm-8dn3nn, Dec 31). The user saw a yellow week here and a mint one with only its reset in the chat's panel: "add the same colors and captions".

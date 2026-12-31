@@ -17,13 +17,6 @@ struct UsageReport: Decodable {
             if key == "usd" || key == "estimate" { return prefix + UsageFormat.usd(x) }
             return prefix + UsageFormat.compact(x)
         }
-
-        func exact(_ key: String) -> String {
-            guard let x = values[key] else { return "—" }
-            let prefix = isPartial(key) ? "≥ " : ""
-            if key == "usd" || key == "estimate" { return prefix + UsageFormat.usd(x) }
-            return prefix + UsageFormat.exact(x)
-        }
     }
 
     struct Window: Decodable, Equatable, Sendable {
@@ -86,19 +79,6 @@ enum UsageFormat {
         if n < 99_950_000 { return decimal(n / 1_000_000) + million }
         if n < 999_500_000 { return "\(Int((n / 1_000_000).rounded()))" + million }
         return decimal(n / 1_000_000_000) + billion
-    }
-
-    /// Exact integer grouped with narrow no-break spaces, never dots.
-    static func exact(_ x: Double) -> String {
-        let digits = String(Int(max(0, x).rounded()))
-        guard digits.count > 3 else { return digits }
-        var out = ""
-        let rem = digits.count % 3
-        for (i, ch) in digits.enumerated() {
-            if i > 0 && (i - rem) % 3 == 0 { out.append("\u{202F}") }
-            out.append(ch)
-        }
-        return out
     }
 
     static func usd(_ x: Double) -> String {
@@ -857,15 +837,15 @@ private struct UsageSums: View {
         let v = report.total.values
         let input = v["input"] ?? 0, cache = min(input, (v["read"] ?? 0) + (v["write"] ?? 0))
         VStack(spacing: 9) {
-            row(tr("Tokens", "Токенов"), report.total.exact("total"))
+            row(tr("Tokens", "Токенов"), report.total.compact("total"))
             row(tr("Read anew", "Прочитано заново"), UsageFormat.compact(input - cache))
             row(tr("Read from the cache or saved there", "Из кэша и в кэш"), UsageFormat.compact(cache))
             row(tr("Written by the model", "Написано моделью"), report.total.compact("output"))
             if let s = report.service?.values["total"], s > 0 {
                 row(tr("Lunokod's own calls", "Служебные вызовы Lunokod"), UsageFormat.compact(s))
             }
-            if (v["estimate"] ?? 0) > 0 { row(tr("Claude at API prices", "Claude по ценам API"), report.total.exact("estimate")) }
-            if (v["usd"] ?? 0) > 0 { row(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), report.total.exact("usd")) }
+            if (v["estimate"] ?? 0) > 0 { row(tr("Claude at API prices", "Claude по ценам API"), report.total.compact("estimate")) }
+            if (v["usd"] ?? 0) > 0 { row(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), report.total.compact("usd")) }
             if whole, report.since > 0 { row(tr("Counted since", "Учёт ведётся с"), Language.shared.dates("dMMMHHmm").string(from: Date(timeIntervalSince1970: report.since / 1000))) }
             if report.total.known["total"] != report.total.n { note(tr("Some calls have no token counts", "Для части вызовов нет числа токенов")) }
             if report.gap { note(tr("Some records are missing", "Часть записей потеряна")) }

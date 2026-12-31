@@ -350,13 +350,13 @@ private const val FEW = 5
 @Composable private fun Sums(r: UsageReport, whole: Boolean) = Plate(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
     @Composable fun Line(name: String, value: String) = Ends(Modifier.semantics(mergeDescendants = true) {}, { Text(value, style = ui(14).figures) }) { Text(name, style = quiet(14)) }
     val v = r.total.values; val input = v["input"] ?: 0.0; val cache = minOf(input, (v["read"] ?: 0.0) + (v["write"] ?: 0.0))
-    Line(tr("Tokens", "Токенов"), r.total.exact("total"))
+    Line(tr("Tokens", "Токенов"), r.total.compact("total"))
     Line(tr("Read anew", "Прочитано заново"), Amount.compact(input - cache))
     Line(tr("Read from the cache or saved there", "Из кэша и в кэш"), Amount.compact(cache))
     Line(tr("Written by the model", "Написано моделью"), r.total.compact("output"))
     r.service?.values?.get("total")?.takeIf { it > 0 }?.let { Line(tr("Lunokod's own calls", "Служебные вызовы Lunokod"), Amount.compact(it)) }
-    if ((v["estimate"] ?: 0.0) > 0) Line(tr("Claude at API prices", "Claude по ценам API"), r.total.exact("estimate"))
-    if ((v["usd"] ?: 0.0) > 0) Line(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), r.total.exact("usd"))
+    if ((v["estimate"] ?: 0.0) > 0) Line(tr("Claude at API prices", "Claude по ценам API"), r.total.compact("estimate"))
+    if ((v["usd"] ?: 0.0) > 0) Line(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), r.total.compact("usd"))
     if (whole && r.since > 0) Line(tr("Counted since", "Учёт ведётся с"), Times.moment(r.since.toLong()))
     if (r.total.known["total"] != r.total.n) Fine(tr("Some calls have no token counts", "Для части вызовов нет числа токенов"), Theme.yellow)
     if (r.gap) Fine(tr("Some records are missing", "Часть записей потеряна"), Theme.yellow)
