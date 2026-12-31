@@ -140,7 +140,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
     }
     if (notice) { Asked(e.asks); SharedPictures(e.id, e.pictures) }
     // One asked without the parts: what its message says before the question
-    Part(tr("What happened", "Что произошло"), e.brief?.happened?.ifEmpty { null }?.let(ServerText::show) ?: item?.takeIf { e.kind == "question" }?.let { remember(it) { Closing.of(it)?.takeIf { c -> c.question != null }?.rest } })
+    Part(tr("What happened", "Что произошло"), e.brief?.happened?.ifEmpty { null }?.let(ServerText::show) ?: item?.takeIf { e.kind == "question" }?.let { remember(it) { Closing.of(it)?.takeIf { c -> c.question != null }?.rest?.let { t -> if (e.pictures.isEmpty()) t else QuestionPicture.without(t) } } })
     Part(tr("What is needed from you", "Что нужно от вас"), e.brief?.need)
     if (waits && e.kind == "ask" && item?.tool == "AskUserQuestion") AskCard(item, chat)
     else if (!notice) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

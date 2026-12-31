@@ -15,7 +15,11 @@ import kotlinx.serialization.Serializable
     companion object {
         private val start = Regex("""!\[([^]]*)]\(""")
         /** A ready answer without its picture; one that's only a picture is called as that is (the server's replyOf). */
-        fun reply(raw: String): String {
+        fun reply(raw: String): String { val (text, alt) = taken(raw); return if (alt == null) raw else text.split(' ', '\t', '\n').filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { alt } }
+        /** A text without its pictures. */
+        fun without(text: String) = taken(text).first.trim()
+
+        private fun taken(raw: String): Pair<String, String?> {
             val out = StringBuilder(); var at = 0; var alt: String? = null
             while (true) {
                 val m = start.find(raw, at) ?: break; val to = LinkTarget.read(raw, m.range.last + 1)
@@ -23,8 +27,7 @@ import kotlinx.serialization.Serializable
                 if (alt == null) alt = m.groupValues[1].trim()
                 out.append(raw, at, m.range.first); at = to.end
             }
-            if (alt == null) return raw
-            return out.append(raw, at, raw.length).split(' ', '\t', '\n').filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { alt }
+            return out.append(raw, at, raw.length).toString() to alt
         }
     }
 }

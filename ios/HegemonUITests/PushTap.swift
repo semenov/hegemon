@@ -269,7 +269,8 @@ final class PushTap: XCTestCase {
         shot("locked-buttons")
         XCTAssertTrue(white.exists, "no buttons on the lock screen")
         white.tap()
-        XCTAssertTrue(note("Not sent yet").waitForExistence(timeout: 60), "it isn't said that the answer waits")
+        let waits = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Not sent yet", "Ещё не отправлено")).firstMatch // the simulator may be in Russian
+        XCTAssertTrue(waits.waitForExistence(timeout: 60), "it isn't said that the answer waits")
         shot("waits")
         step("on")
         XCTAssertEqual(got("White", within: 240), "1", "the answer didn't go by itself, or went twice")
