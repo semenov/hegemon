@@ -60,6 +60,7 @@ type wireItem struct {
 	Until      int64           `json:"until,omitempty"`
 	Limit      bool            `json:"limit,omitempty"`
 	GoesOn     int64           `json:"goes_on,omitempty"`
+	Cut        bool            `json:"cut,omitempty"`
 
 	// Worked out here.
 	Role     string   `json:"role,omitempty"`     // user: whose words (roleOf)
@@ -122,7 +123,7 @@ func (it *Item) wire(fold string) *wireItem {
 		Title: it.Title, TitleRu: it.TitleRu, Result: it.Result, Pictures: it.Pictures, Parent: it.Parent, Bg: it.Bg,
 		RequestID: it.RequestID, Answer: it.Answer, Summary: it.Summary, Auto: it.Auto, News: it.News, Settled: it.Settled,
 		Answers: it.Answers, By: it.By, DurationMS: it.DurationMS, CostUSD: it.CostUSD, About: it.About, Session: it.Session,
-		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, GoesOn: it.GoesOn, Fold: fold,
+		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, GoesOn: it.GoesOn, Cut: it.Cut, Fold: fold,
 	}
 	if it.Todo != nil {
 		t := it.Todo.wire()

@@ -66,6 +66,7 @@ The card about the local network stands over the list of every scratch server: `
 `NotSent` (a message sent without a connection, left, the app started anew, gone by itself): `tools/break-connection.sh` with `tools/stage-chat.py <dir>` run before it and `claude-mock.py` as `claude` first in PATH; it stops the server, not the relay, since the app goes past that by the direct way.
 `ConsentAsk` (the card before the first words to an agent, `-demoConsent YES`): the same script, chat and mock.
 `QuickDictate` (dictation from the Action button; `testControl` adds it to the Control Center and presses it there; Shortcuts in the simulator shows no app's own): the same stand as `NotSent`, `TOWER_SHOTS=<dir>/shots`, `TOWER_WAV=<16 kHz mono wav>`.
+`CrashCut` (the server killed in the middle of an answer, "Go on"): `tools/crash-cut.sh <dir with relayd and hegemon> <port> <simulator>` beside it, the app newly installed; `TOWER_SHOTS=<dir>/shots`, `TOWER_RU=1`.
 `Versions` (an old server, a change whose answer is lost): `tools/versions.sh`, `docs/versions.md`.
 `Seams` (`testQueue`: the server killed under three messages; `testNotes`: notifications answered too late, the app closed; `testDelete`: deleted and brought back): `tools/seams.sh <dir> <port> <sim>` beside it, `<dir>` with `relayd` and `hegemon`; `TOWER_SHOTS=<dir>/shots`.
   `simctl push` doesn't start the extension that opens a notification and makes its buttons: these come as it leaves them, and `-demoButtons <answers with |>` tells iOS the buttons.

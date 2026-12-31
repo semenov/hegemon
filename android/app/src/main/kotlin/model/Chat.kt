@@ -411,6 +411,8 @@ class ChatModel(val id: String) {
     private val ended get() = if (state.works) null else boxes.lastOrNull { it.item.kind != "notice" && it.item.kind != "task" && !it.item.isUnknown }?.item?.takeIf { it.kind == "turn" }
     /** A limit broke it off, so another agent can take it up. */
     fun canContinue(item: Item) = item.limit && ended?.id == item.id
+    /** The server's end broke it off: it goes on when the person says so. */
+    fun wasCut(item: Item) = item.cut && ended?.id == item.id
     /** It broke off since its agent was signed out. */
     val brokeOffSignedOut get() = ended?.let { signedOut(it.signin, it.error) } != null
 

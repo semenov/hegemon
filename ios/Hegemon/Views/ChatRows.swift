@@ -92,6 +92,9 @@ struct ItemRow: View {
                     LimitWait(at: Date(timeIntervalSince1970: at), known: box.item.until != nil) { [chat] in await chat.dontGoOn() }
                         .padding(.top, -8)
                 }
+                if chat.wasCut(box) {
+                    GoOnButton { [chat] in await chat.goOnCut() }
+                }
                 if chat.canContinue(box), let store = chat.store {
                     chat.continueOn(store)
                 }

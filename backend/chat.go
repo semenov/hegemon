@@ -81,6 +81,7 @@ type Item struct {
 	Until      int64   `json:"until,omitempty"`   // with Error: when the limit it ran into resets, unix seconds
 	Limit      bool    `json:"limit,omitempty"`   // with Error: a limit is used up, another agent could go on (moves)
 	GoesOn     int64   `json:"goes_on,omitempty"` // with Limit: when the chat goes on by itself, unix seconds (limit_wait.go)
+	Cut        bool    `json:"cut,omitempty"`     // with Error: the server's end broke it off, and one tap has it go on (crash.go)
 }
 
 // Event goes to the apps as a wireEvent (wire.go).
@@ -217,6 +218,8 @@ type ChatMeta struct {
 	Authors bool     `json:"authors,omitempty"` // learnAuthors has looked at its tasks
 	// What the server's stop cut off, for the next one to take up (cut.go).
 	Cut *Cut `json:"cut,omitempty"`
+	// As it was saved, an answer was under way: with no Cut beside it the server crashed (crash.go).
+	Answering bool `json:"answering,omitempty"`
 	// A task's own conversation (rooms.go): the project's chat, and the task.
 	Of   string `json:"of,omitempty"`
 	Task string `json:"task,omitempty"`
@@ -351,6 +354,7 @@ type Chat struct {
 	looking     atomic.Bool // autoLoop is at it
 	lockHeld    atomic.Bool // its lock has been held for a while: whoever goes over all the chats passes it by (chat_lock.go)
 	last        sync.Map    // what it was last seen as (seen)
+	crashed     bool        // the last server crashed in the middle of its answer, and that isn't shown yet (crash.go)
 }
 
 const ringSize = 5000
@@ -433,6 +437,7 @@ func readChats() {
 func (c *Chat) restore(items []*Item) {
 	items = shownItems(c.restoreNews(items)) // what was veiled in a turn that was cut off goes
 	waits := unanswered(items)
+	c.crashed = c.meta.Answering && c.meta.Cut == nil
 	for _, it := range items {
 		it.nameCommand() // again each time: the names get better
 		if it.Kind == "text" && strings.HasPrefix(it.ID, cxItemID("")) {
@@ -797,6 +802,9 @@ func (c *Chat) setActivity(status string, what titled) {
 	c.state.Status, c.state.Activity, c.state.ActivityRu = status, activity, ifRussian(activity, what.ru)
 	if status == "idle" && c.compacting != nil {
 		c.compactEnds()
+	}
+	if c.answering() != c.meta.Answering {
+		c.scheduleSave()
 	}
 	c.emitState()
 	listChanged()

@@ -404,6 +404,7 @@
 "The agent doesn't wait for it any more": "L’agent ne l’attend plus",
 "The agent has asked it another way": "L’agent a posé la question autrement",
 "The agent's limit is used up": "La limite de l’agent est épuisée",
+"The answer broke off: the server stopped": "La réponse s’est interrompue : le serveur s’est arrêté",
 "The automatic check didn't answer. Try the command again in a moment*": "La vérification automatique n’a pas répondu. Relancez la commande dans un instant{1}",
 "The automatic review didn't answer": "La vérification automatique n’a pas répondu",
 "The automatic review didn't answer: *": "La vérification automatique n’a pas répondu : {1}",

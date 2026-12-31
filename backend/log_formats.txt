@@ -105,6 +105,7 @@ chat %s: idle, stopping antigravity
 chat %s: idle, stopping claude
 chat %s: images: %v
 chat %s: interrupt: %v
+chat %s: its answer was cut off by a crash; it goes on when asked
 chat %s: its costs can't be saved: %v
 chat %s: its lock has been held for %s, where all goroutines stand follows
 chat %s: its lock is free again, after %s

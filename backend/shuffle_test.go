@@ -184,7 +184,19 @@ func (s *shuffled) step() {
 		s.restart()
 	case k < 97:
 		s.all("crash")
-		s.crash()
+		s.c.mu.Lock()
+		going := s.c.answering()
+		s.c.mu.Unlock()
+		_, had := s.turns()
+		s.crashSaved()
+		if _, cut := s.turns(); going != (cut == had+1) || !going && cut != had {
+			s.t.Fatalf("an answer was under way: %v, and shown: %d, then %d\n%s", going, had, cut, strings.Join(s.log, "\n"))
+		}
+		if going && s.rnd.Intn(2) == 0 {
+			s.note("go on")
+			s.call("POST", "goon", nil)
+			waitFor(s.t, "it goes on", func() bool { s.c.mu.Lock(); defer s.c.mu.Unlock(); return s.c.busy() })
+		}
 	case k < 98:
 		s.c.mu.Lock()
 		p := s.c.proc
@@ -198,29 +210,6 @@ func (s *shuffled) step() {
 		s.all("another model")
 		patchChat(s.c.meta.ID, mustJSON(map[string]any{"model": []string{"opus", "sonnet", "haiku"}[s.rnd.Intn(3)], "go_on": true}))
 	}
-}
-
-// crash: the server is gone with what it had saved a moment ago, and nothing noted.
-func (s *shuffled) crash() {
-	s.c.mu.Lock()
-	if s.c.saveTimer != nil {
-		s.c.saveTimer.Stop()
-		s.c.saveTimer = nil
-	}
-	s.c.writeLocked()
-	s.c.down = true
-	p := s.c.proc
-	if p != nil {
-		p.stop()
-	}
-	id := s.c.meta.ID
-	s.c.mu.Unlock()
-	if p != nil {
-		<-p.done
-	}
-	loadAgain()
-	s.c = getChat(id)
-	goOnAfterRestart()
 }
 
 func (s *shuffled) check() error {

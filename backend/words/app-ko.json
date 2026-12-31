@@ -604,6 +604,7 @@
 "It can't see the chats, except the start of a new project's first message, for its name: this version on the computer still sends it.": "채팅은 볼 수 없어요. 다만 새 프로젝트의 이름을 짓기 위해 첫 메시지의 앞부분은 전달돼요. 컴퓨터에 설치된 버전이 아직 이를 보내기 때문이에요.",
 "It can't see the chats.": "채팅은 볼 수 없어요.",
 "It can't work with this account. Google's words are in the chat where it happened.": "이 계정으로는 작업할 수 없어요. Google의 안내는 문제가 생긴 채팅에 있어요.",
+"It didn't go on": "계속하지 못했어요",
 "It didn't work": "완료하지 못했어요",
 "It didn't work out": "완료하지 못했어요",
 "It does the work on {1}, and none there is ready yet.": "{1}에서 일하는 것은 에이전트인데, 아직 준비된 에이전트가 없어요.",

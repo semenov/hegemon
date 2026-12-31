@@ -9,6 +9,13 @@ final class LimitTests: XCTestCase {
         XCTAssertEqual(try d.decode(Item.self, from: Data(json.utf8)).goesOn, 1772370060)
     }
 
+    /// The computer says of an answer that a tap has it go on (backend/crash.go).
+    func testCut() throws {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        let turn = #"{"id":"t","kind":"turn","ts":"2026-12-31T08:00:00Z","error":"The answer broke off: the server stopped","cut":true}"#
+        XCTAssertEqual(try d.decode(Item.self, from: Data(turn.utf8)).cut, true)
+    }
+
     /// Where to pay comes apart from the words, and only the Mac's app shows it (backend/pay.go).
     func testPayAt() throws {
         let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601

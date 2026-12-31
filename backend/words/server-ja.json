@@ -404,6 +404,7 @@
 "The agent doesn't wait for it any more": "エージェントはもうこれを待っていません",
 "The agent has asked it another way": "エージェントが別の形で質問し直しました",
 "The agent's limit is used up": "エージェントの上限に達しました",
+"The answer broke off: the server stopped": "回答が途中で切れました: サーバーが停止しました",
 "The automatic check didn't answer. Try the command again in a moment*": "自動チェックが応答しませんでした。少し待ってからコマンドをもう一度お試しください{1}",
 "The automatic review didn't answer": "自動チェックが応答しませんでした",
 "The automatic review didn't answer: *": "自動チェックが応答しませんでした: {1}",

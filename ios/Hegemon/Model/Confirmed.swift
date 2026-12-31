@@ -48,6 +48,12 @@ extension ChatModel {
         if let problem = await tell("POST", "dontgoon") { say(tr("It still goes on by itself", "Чат всё ещё продолжит сам"), problem) }
     }
 
+    /// Takes up the answer that the server's end broke off (GoOnButton).
+    func goOnCut() async {
+        guard await Consent.shared.ask(hears) else { return }
+        if let problem = await tell("POST", "goon") { say(tr("It didn't go on", "Не удалось продолжить"), problem) }
+    }
+
     /// Stops one of what runs in the background (backend/background.go). Whether the computer has taken it.
     func stopTask(_ task: String) async -> Bool {
         Haptics.tap()

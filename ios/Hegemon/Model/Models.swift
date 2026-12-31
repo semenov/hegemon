@@ -105,6 +105,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var limit: Bool?
     /// With it: when the chat goes on by itself, unix seconds (backend/limit_wait.go). Nil: it doesn't, or a server before Dec 31.
     var goesOn: Double?
+    /// turn, with an error: the server's end broke it off, and a tap has it go on (backend/crash.go).
+    var cut: Bool?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
     /// compact: the app did it by itself between two answers, and the chat isn't folded there.
@@ -144,7 +146,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var words: String { question.map { rest.isEmpty ? $0 : rest + "\n\n" + $0 } ?? rest }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, takeable, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, pay, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
+        case id, kind, title, text, state, ts, images, files, secrets, takeable, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, pay, until, limit, cut, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd", goesOn = "goes_on"
     }

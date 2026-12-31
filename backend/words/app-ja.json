@@ -604,6 +604,7 @@
 "It can't see the chats, except the start of a new project's first message, for its name: this version on the computer still sends it.": "チャットの内容は見えません。ただし、新しいプロジェクトの名前を付けるため、最初のメッセージの冒頭だけは送信されます。コンピュータ側のバージョンが古いためです。",
 "It can't see the chats.": "チャットの内容は見えません。",
 "It can't work with this account. Google's words are in the chat where it happened.": "このアカウントでは利用できません。Googleからのメッセージは、発生したチャットで確認できます。",
+"It didn't go on": "続行できませんでした",
 "It didn't work": "うまくいきませんでした",
 "It didn't work out": "うまくいきませんでした",
 "It does the work on {1}, and none there is ready yet.": "{1}で作業するのはエージェントですが、使えるものがまだありません。",

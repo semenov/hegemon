@@ -201,6 +201,9 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
             Text(Times.goesOn((on * 1000).toLong(), item.until != null, now(60_000)), style = ui(13.5, color = Theme.muted).airy())
             if (open != null) Text(tr("Don't go on", "Не продолжать"), Modifier.clip(CircleShape).clickable(!open.stopsWaiting, role = Role.Button, onClick = open::dontGoOn).heightIn(min = 44.dp).wrapContentHeight().padding(end = 20.dp).alpha(if (open.stopsWaiting) 0.5f else 1f), style = ui(13.5, FontWeight.SemiBold, Theme.link))
         } else item.until?.let { Text(Times.back((it * 1000).toLong(), now(60_000)), style = ui(13, color = Theme.muted).airy()) }
+        if (open != null && open.model.wasCut(item)) Box(Modifier.padding(top = 8.dp).clip(CircleShape).background(Theme.raised).clickable(role = Role.Button, onClick = open::goOnCut).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
+            Text(tr("Go on", "Продолжить"), style = ui(15, FontWeight.SemiBold))
+        }
         if (open != null && open.model.canContinue(item)) Box(Modifier.padding(top = 8.dp)) { open.Moves() }
     } else if ((item.durationMs ?: 0) > 0) Row(verticalAlignment = Alignment.CenterVertically) {
         val context = LocalContext.current; var copied by remember { mutableStateOf(false) }

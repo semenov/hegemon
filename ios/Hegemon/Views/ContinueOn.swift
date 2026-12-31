@@ -98,6 +98,29 @@ struct LimitWait: View {
     }
 }
 
+/// Under an answer that the server's end broke off. It never goes on by itself: the chat may be what brings the server down.
+struct GoOnButton: View {
+    let go: () async -> Void
+    @State private var going = false
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            going = true
+            Task { await go(); going = false }
+        } label: {
+            Text(tr("Go on", "Продолжить")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                .padding(.horizontal, 16).padding(.vertical, 11)
+                .background(Theme.raised, in: .rect(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.accent.opacity(0.45)))
+                .contentShape(.rect(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(going).opacity(going ? 0.5 : 1)
+        .accessibilityIdentifier("turn.goOn")
+    }
+}
+
 extension AppStore {
     /// Those that can go on where this one can't.
     func moves(from e: Engine) -> [Move] { (moves ?? []).filter { $0.on != e } }
@@ -113,7 +136,14 @@ extension ChatModel {
 
     /// The answer that a limit broke off is the chat's last, so another agent can take it up.
     func canContinue(_ box: ItemBox) -> Bool {
-        guard box.item.limit == true, !state.works, !isPiece, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }) else { return false }
+        box.item.limit == true && isEnd(box)
+    }
+
+    /// The server's end broke the chat's last answer off: it goes on when you say so (GoOnButton).
+    func wasCut(_ box: ItemBox) -> Bool { box.item.cut == true && isEnd(box) }
+
+    private func isEnd(_ box: ItemBox) -> Bool {
+        guard !state.works, !isPiece, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }) else { return false }
         return last === box
     }
 

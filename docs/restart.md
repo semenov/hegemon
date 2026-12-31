@@ -77,6 +77,14 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
     restart that comes first.
 - **A chat whose lock is held** doesn't stop the stop or the update: the others are saved first, 3 s are waited for it, then it goes without it, and the log names it (`docs/starting.md`).
 - It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".
+- **An answer cut off by a crash says so** (`crash.go`, hgm-yug38a, Dec 31; until then it just stood there, as if it were still to come). Each save notes whether the agent is at an answer (`ChatMeta.Answering`, not after Stop, nor before
+  the message is taken).
+  With that and no `Cut`, the next server ends the answer with "The answer broke off: the server stopped" (`Item.Cut`), a notification, and the button "Go on" (`/goon`, `goOnAsked`). Never by itself: a chat that brings the server down would do it over and over.
+  - The tap goes the usual way (`goOn`): "Go on." with the note, or the message again, whole, if nothing had been done about it. The messages that waited behind it say "Not answered" and are sent by their own buttons.
+  - The same where the server was away for over 10 min, and where no agent would take "Go on." after an ordinary restart: with the reason then.
+  - Not in a task's conversation: the queue goes on with a task. A talk in a finished task's session that a crash cuts off is still silent.
+  - `Answering` changes with the state, so `setActivity` saves when it does: else a turn's end could be on the disk with "at work" beside it.
+  - Tests: `TestCrash*`, `TestShuffled` after each of its crashes, and on the screen `CrashCut` with `tools/crash-cut.sh`.
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
   `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
   `TOWER_OPENCODE=1 go test -race -run TestOpenCodeRestarts`.

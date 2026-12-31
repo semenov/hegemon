@@ -274,6 +274,9 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
     /** After signing in: what broke off for want of it goes on. The computer sees by itself whether there's something to take up. */
     fun goOn() = agreed { store.quietly { call("POST", "/api/chats/$id/goon") } }
 
+    /** The person's tap under an answer that the server's end broke off. */
+    fun goOnCut() = agreed { store.act { call("POST", "/api/chats/$id/goon") } }
+
     // The model
 
     /** Picked here, and the computer hasn't said yes yet. */

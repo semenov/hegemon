@@ -180,6 +180,7 @@
  "Not answered: the server stopped. Send it again": "Без ответа: сервер остановился. Отправьте ещё раз",
  "Not answered: the agent couldn't take it. Send it again": "Без ответа: агент не смог принять сообщение. Отправьте ещё раз",
  "Not answered: its picture is gone. Attach it and send it again": "Без ответа: картинка не сохранилась. Приложите её и отправьте ещё раз",
+ "The answer broke off: the server stopped": "Ответ оборвался: сервер остановился",
  "The server stopped before it was answered": "Сервер остановился раньше, чем пришёл ответ",
     "Its agent is answering another task: try again in a moment": "Агент сейчас отвечает другой задаче: попробуйте через минуту",
     "Its agent is answering you: try again in a moment": "Агент сейчас отвечает вам: попробуйте через минуту",

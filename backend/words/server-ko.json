@@ -404,6 +404,7 @@
 "The agent doesn't wait for it any more": "에이전트가 더 이상 기다리지 않아요",
 "The agent has asked it another way": "에이전트가 다르게 다시 질문했어요",
 "The agent's limit is used up": "에이전트 한도를 모두 사용했어요",
+"The answer broke off: the server stopped": "서버가 중지되어 답변이 중간에 끊겼어요",
 "The automatic check didn't answer. Try the command again in a moment*": "자동 검토가 응답하지 않았어요. 잠시 후 명령을 다시 시도하세요{1}",
 "The automatic review didn't answer": "자동 검토가 응답하지 않았어요",
 "The automatic review didn't answer: *": "자동 검토가 응답하지 않았어요: {1}",

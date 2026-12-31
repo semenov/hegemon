@@ -176,7 +176,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST chats :id question":
 		return dropQuestion(id, req.Body)
 	case "POST chats :id goon":
-		return goOnAfterSignIn(id)
+		return goOnAsked(id)
 	case "POST chats :id dontgoon":
 		return dontGoOn(id)
 	case "POST chats :id interrupt":

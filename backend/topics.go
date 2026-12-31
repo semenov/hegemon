@@ -106,7 +106,7 @@ func readTopics() {
 			if ownsState {
 				c.file.remove(topicsDir(), false)
 			}
-		case c.topicFresh() || c.meta.Cut != nil || c.meta.Becomes != "":
+		case c.topicFresh() || c.meta.Cut != nil || c.crashed || c.meta.Becomes != "":
 			topics[c.meta.ID] = c
 		default:
 			topicRows[c.meta.ID] = c.topicRow()

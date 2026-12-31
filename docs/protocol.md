@@ -249,7 +249,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `PATCH /api/chats/:id` | `{model?, effort?, go_on?, title?}` → the row. `go_on`: the new agent takes up what broke off |
 | `POST /api/chats/:id/read` | seen, on whatever device |
 | `POST /api/chats/:id/reset` | "Start fresh" |
-| `POST /api/chats/:id/goon` | after signing the agent in: go on |
+| `POST /api/chats/:id/goon` | go on with what the last answer broke off: after signing the agent in, or where its turn has `cut` |
 | `POST /api/chats/:id/dontgoon` | not by itself once the limit is back: the turn's `goes_on` goes |
 | `POST /api/chats/:id/archive`, `POST /api/chats/:id/pin`, `POST /api/chats/:id/rename` | `{archived}`, `{pinned}`, `{name}`: of its project, as above |
 | `DELETE /api/chats/:id?trash=1` | the chat, with `trash` its project's folder too; `GET /api/chats/:id/folder` first, as a project's |
@@ -449,7 +449,7 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 | `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |
 | `ask` | the agent waits for a yes or an answer: `request_id`, `tool`, `input`; `state`: `pending`, `held` (it no longer waits, the answer goes to it all the same), then `answered` with `answer`, `allowed`, `denied`, `cancelled` |
 | `notice` | the app's word, `text`; `state:"important"` stands out; `chat?`: it leads there, and with `summary?` that's what a topic is about |
-| `turn` | an answer ended: `duration_ms?`, `cost_usd?`; `error?` why it broke off, with `limit?` a used-up one, `until?` when it resets and `goes_on?` when the chat goes on by itself, both unix seconds (without `until` the computer only looks again then; one tap ends it, `/dontgoon`; since Dec 31), or `signin?`: which agent has to be signed in to first (`claude`, `codex`, `opencode`, `antigravity`; since Dec 31); `pay?` with `error`: the address where more is paid for, never in the words (since Dec 31; an app from the App Store or Google Play doesn't show it); `state:"quiet"`: show nothing; `about?`: it answered only that item, another task's question |
+| `turn` | an answer ended: `duration_ms?`, `cost_usd?`; `error?` why it broke off, with `limit?` a used-up one, `until?` when it resets and `goes_on?` when the chat goes on by itself, both unix seconds (without `until` the computer only looks again then; one tap ends it, `/dontgoon`; since Dec 31), or `signin?`: which agent has to be signed in to first (`claude`, `codex`, `opencode`, `antigravity`; since Dec 31); `cut?` with `error`: the server's end broke it off, `/goon` takes it up, never by itself (since Dec 31); `pay?` with `error`: the address where more is paid for, never in the words (since Dec 31; an app from the App Store or Google Play doesn't show it); `state:"quiet"`: show nothing; `about?`: it answered only that item, another task's question |
 | `compact` | the conversation was compacted: `summary?`; `auto?`: by the app itself, nothing folds |
 | `fresh` | a new session begins: `turns?`, `cost_usd?` of the last one, `session?` |
 | `task` | a task made here, as it is now: `todo`; `state`: `chat`, `deleted` when it's no longer on the list |

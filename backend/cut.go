@@ -14,7 +14,7 @@ import (
 // What a restart cuts off goes on by itself after it (Dec 24, when the restart asked for came to wait a
 // minute, not ten: until then an answer cut off in a chat stayed so). A task is taken up by the queue
 // (auto.go: "Go on with the task."); a chat is told to go on, and a message its engine hadn't taken yet is sent
-// again. Not after a crash: nothing was noted then, and the message says "Not answered".
+// again. Not after a crash: nothing was noted then, the message says "Not answered", and the answer that it was cut off (crash.go).
 
 // Cut is what a chat had under way when the server stopped. In its meta, until it's taken up.
 type Cut struct {
@@ -189,6 +189,7 @@ func goOnAfterRestart() {
 	}
 	for _, c := range list {
 		c.linksLeft()
+		c.showCrash()
 		c.goOn()
 	}
 }
@@ -234,6 +235,9 @@ func (c *Chat) goOn() {
 	if room && (c.meta.Started || cut.To != "") && len(again) == 0 && cut.note(true) != "" {
 		c.meta.Cut = &Cut{At: cut.At, Turn: cut.Turn, Background: cut.Background, To: cut.To} // told with the next message, the queue's (takeCut)
 	}
+	if old && !room && cut.Turn && len(again) == 0 {
+		c.brokeOff(serverCut, false)
+	}
 	c.writeLocked() // whatever comes of it, it isn't tried twice
 	c.mu.Unlock()
 	for _, it := range lost {
@@ -269,6 +273,9 @@ func (c *Chat) goOn() {
 			log.Printf("chat %s: couldn't go on with what was cut off: %v", c.meta.ID[:8], resp)
 			c.mu.Lock()
 			it := c.notTaken("u-"+in.ClientID, agentRefused)
+			if in.From == fromRestart && !room {
+				c.brokeOff(whyNot(status, resp), true)
+			}
 			c.mu.Unlock()
 			c.linkNotTaken(it, whyNot(status, resp))
 		} else if tells {

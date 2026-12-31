@@ -85,7 +85,7 @@ func (s *savedItem) same(b *Item) bool {
 		(a.Bg == nil) == (b.Bg == nil) && (a.Bg == nil || *a.Bg == *b.Bg) &&
 		a.RequestID == b.RequestID && a.Answer == b.Answer && a.Review == b.Review && a.Summary == b.Summary && a.Auto == b.Auto &&
 		a.DurationMS == b.DurationMS && a.CostUSD == b.CostUSD && a.Session == b.Session && a.About == b.About && a.Turns == b.Turns &&
-		a.Error == b.Error && a.SignIn == b.SignIn && a.Until == b.Until && a.Limit == b.Limit && a.GoesOn == b.GoesOn && a.Veiled == b.Veiled && a.Settled == b.Settled && a.Thread == b.Thread && a.Answers == b.Answers && a.By == b.By && slices.Equal(a.News, b.News)
+		a.Error == b.Error && a.SignIn == b.SignIn && a.Until == b.Until && a.Limit == b.Limit && a.GoesOn == b.GoesOn && a.Cut == b.Cut && a.Veiled == b.Veiled && a.Settled == b.Settled && a.Thread == b.Thread && a.Answers == b.Answers && a.By == b.By && slices.Equal(a.News, b.News)
 }
 
 // json is the item for the file. One that can't be written mustn't take the others with it.
@@ -161,6 +161,7 @@ type chatFile struct {
 func (c *Chat) handOver(fold bool) {
 	f := &c.file
 	dir := c.savedIn()
+	c.meta.Answering = c.answering()
 	meta := savedJSON(c.meta)
 	job := saveJob{dir: dir, meta: meta, fold: fold}
 	line, whole := tailLine{}, f.kept == nil || f.keptDir != dir || len(c.index) != len(c.items)
