@@ -4,6 +4,8 @@ In der App kannst du alles erledigen. Diese Befehle sind für das Terminal des C
 
 Meldet dein Terminal „command not found“, schreib `~/.local/bin/hegemon` statt `hegemon`.
 
+Was ein Befehl tut, siehst du vorab mit `--help`: `hegemon backup --help` erklärt ihn nur und ändert nichts.
+
 ## Geräte
 
 | Befehl | Was er macht |

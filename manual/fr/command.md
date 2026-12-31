@@ -4,6 +4,8 @@ Vous pouvez tout faire dans l’app. Ces commandes s’utilisent dans le termina
 
 Si votre terminal répond « command not found », écrivez `~/.local/bin/hegemon` au lieu de `hegemon`.
 
+Pour savoir ce que fait une commande avant de la lancer, ajoutez `--help` : `hegemon backup --help` ne fait que la décrire et ne change rien.
+
 ## Appareils
 
 | Commande | Ce qu’elle fait |

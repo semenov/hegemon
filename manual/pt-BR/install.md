@@ -12,7 +12,9 @@ Um comando no computador, um código no celular. Leva uns dois minutos.
 
    No fim aparecem um código QR e nove dígitos.
 
-2. No celular, abra o Lunokod e toque em **Escanear o código**. Aponte a câmera para o código. Não dá para usar a câmera? Toque em **Digitar os números**.
+   O macOS pode avisar que um programa agora pode rodar em segundo plano. É o Lunokod: ele precisa estar rodando para o celular chegar até ele.
+
+2. No celular, abra o Lunokod e toque em **Escanear o código**. Aponte a câmera para o código. Não dá para usar a câmera? Toque em **Digitar os números**. Não tem o app? [Use um navegador](browser.md): os mesmos dígitos funcionam lá.
 
 3. Confira se há um agente. Se nenhum estiver pronto, o app pergunta **Qual assinatura você tem?** e ajuda a instalar um.
 
@@ -26,11 +28,15 @@ O código serve uma única vez e vale por dez minutos. Para gerar outro, execute
 
 > **Por que “hegemon”?** É o nome do programa que roda no computador. O app é o Lunokod, o comando é `hegemon`, e os dois trabalham juntos.
 
+## Se o Mac não tiver o git
+
+A instalação avisa, e o macOS mostra uma janela própria que oferece as ferramentas de desenvolvedor: o git faz parte delas. Clique ali em **Instalar** e espere alguns minutos antes do primeiro projeto. A janela não apareceu? Execute `xcode-select --install`. É o git que permite que várias tarefas [trabalhem lado a lado](parallel.md) e que você desfaça uma tarefa.
+
 ## No Mac, pelo app
 
 Se você tem o app para Mac, nem precisa do terminal: clique em **Instalar neste Mac**. O app instala o programa e se conecta a ele sozinho.
 
-Se o Mac não tiver o git, o app se oferece para instalá-lo. Aceite: é o git que permite que várias tarefas [trabalhem lado a lado](parallel.md) e que você desfaça uma tarefa.
+Se o Mac não tiver o git, o app se oferece para instalá-lo. Aceite.
 
 ## Entre na conta do agente
 
@@ -39,7 +45,9 @@ Os agentes trabalham com a sua própria conta, então é preciso entrar uma vez 
 | Agente | Onde entrar |
 | --- | --- |
 | Codex, OpenCode | Pelo celular ou no computador |
-| Claude Code, Antigravity | No próprio computador, pelo terminal |
+| Claude Code, Antigravity | No próprio computador: pelo terminal ou no app para Mac |
+
+Para o Claude Code, o comando é `~/.local/bin/claude auth login`. O app no celular também o mostra e percebe sozinho quando você já entrou.
 
 Se você já usa um agente no terminal, a conta já está conectada e não há nada a fazer.
 

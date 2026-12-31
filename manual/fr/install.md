@@ -12,7 +12,9 @@ Une commande sur l’ordinateur, un code sur le téléphone : l’installation 
 
    À la fin, elle affiche un code QR et neuf chiffres.
 
-2. Sur le téléphone, ouvrez Lunokod et touchez **Scanner le code**, puis visez le code avec l’appareil photo. Pas d’appareil photo ? Touchez **Saisir les chiffres**.
+   macOS peut signaler qu’un programme a désormais le droit de fonctionner en arrière-plan. C’est Lunokod : il doit tourner pour que votre téléphone puisse le joindre.
+
+2. Sur le téléphone, ouvrez Lunokod et touchez **Scanner le code**, puis visez le code avec l’appareil photo. Pas d’appareil photo ? Touchez **Saisir les chiffres**. Pas d’app du tout ? [Utilisez un navigateur](browser.md) : les mêmes chiffres y fonctionnent.
 
 3. Vérifiez qu’un agent est disponible. Si aucun n’est prêt, l’app demande **Quel abonnement avez-vous ?** et vous aide à en installer un.
 
@@ -26,11 +28,15 @@ Le code sert une seule fois et reste valable dix minutes. Pour en obtenir un nou
 
 > **Pourquoi « hegemon » ?** C’est le nom du programme installé sur l’ordinateur. L’app s’appelle Lunokod, la commande `hegemon`, et les deux vont ensemble.
 
+## Si git n’est pas présent sur le Mac
+
+L’installation vous le dit, et macOS affiche sa propre fenêtre qui propose les outils de développement : git en fait partie. Cliquez-y sur **Installer** et laissez passer quelques minutes avant votre premier projet. Pas de fenêtre ? Lancez `xcode-select --install`. C’est git qui permet à plusieurs tâches d’[avancer côte à côte](parallel.md), et à vous d’annuler ce qu’une tâche a fait.
+
 ## Sur un Mac, depuis l’app
 
 Si vous avez l’app pour Mac, vous pouvez vous passer du terminal : cliquez sur **Installer sur ce Mac**. L’app installe le programme et s’y connecte toute seule.
 
-Si git n’est pas présent sur le Mac, l’app propose de l’installer. Acceptez : c’est git qui permet à plusieurs tâches d’[avancer côte à côte](parallel.md), et à vous d’annuler ce qu’une tâche a fait.
+Si git n’est pas présent sur le Mac, l’app propose de l’installer. Acceptez.
 
 ## Connecter un agent à son compte
 
@@ -39,7 +45,9 @@ Les agents travaillent avec votre propre compte. Il faut donc connecter chacun d
 | Agent | Où se connecter |
 | --- | --- |
 | Codex, OpenCode | Depuis le téléphone ou sur l’ordinateur |
-| Claude Code, Antigravity | Sur l’ordinateur lui-même, dans son terminal |
+| Claude Code, Antigravity | Sur l’ordinateur lui-même : dans son terminal ou dans l’app pour Mac |
+
+Pour Claude Code, la commande est `~/.local/bin/claude auth login`. L’app du téléphone l’affiche aussi et remarque d’elle-même que vous êtes connecté.
 
 Si vous utilisez déjà un agent dans le terminal, il est connecté et vous n’avez rien à faire.
 

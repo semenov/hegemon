@@ -12,7 +12,9 @@ Un comando en el ordenador y un código en el teléfono. Se tarda un par de minu
 
    Al terminar muestra un código QR y nueve números.
 
-2. En el teléfono, abre Lunokod y toca **Escanear el código**. Apunta con la cámara al código. ¿No puedes usar la cámara? Toca **Escribir los números**.
+   Puede que macOS avise de que un programa ya puede ejecutarse en segundo plano. Es Lunokod: tiene que estar en marcha para que tu teléfono llegue a él.
+
+2. En el teléfono, abre Lunokod y toca **Escanear el código**. Apunta con la cámara al código. ¿No puedes usar la cámara? Toca **Escribir los números**. ¿No tienes la app? [Usa un navegador](browser.md): ahí sirven los mismos números.
 
 3. Comprueba que haya un agente. Si todavía no hay ninguno listo, la app pregunta **¿Qué suscripción tienes?** y te ayuda a instalar uno.
 
@@ -26,11 +28,15 @@ El código sirve una sola vez y durante diez minutos. Para obtener otro, ejecuta
 
 > **¿Por qué «hegemon»?** Así se llama el programa del ordenador. La app es Lunokod, el comando es `hegemon`, y van juntos.
 
+## Si el Mac no tiene git
+
+La instalación te lo dice, y macOS muestra su propia ventana, que ofrece las herramientas para desarrolladores: git es una de ellas. Pulsa ahí **Instalar** y espera unos minutos antes de tu primer proyecto. ¿No aparece la ventana? Ejecuta `xcode-select --install`. Gracias a git, varias tareas pueden [trabajar en paralelo](parallel.md) y tú puedes deshacer lo que hizo una tarea.
+
 ## En un Mac, desde la app
 
 Si tienes la app para Mac, puedes saltarte el terminal: pulsa **Instalar en este Mac**. La app instala el programa y se conecta a él por sí sola.
 
-Si el Mac no tiene git, la app te ofrece instalarlo. Acepta: gracias a git, varias tareas pueden [trabajar en paralelo](parallel.md) y tú puedes deshacer lo que hizo una tarea.
+Si el Mac no tiene git, la app te ofrece instalarlo. Acepta.
 
 ## Iniciar sesión en un agente
 
@@ -39,7 +45,9 @@ Los agentes trabajan con tu propia cuenta, así que hay que iniciar sesión una 
 | Agente | Dónde se inicia sesión |
 | --- | --- |
 | Codex, OpenCode | Desde el teléfono o en el ordenador |
-| Claude Code, Antigravity | En el propio ordenador, en su terminal |
+| Claude Code, Antigravity | En el propio ordenador: en su terminal o en la app para Mac |
+
+Para Claude Code el comando es `~/.local/bin/claude auth login`. La app del teléfono también lo muestra y se da cuenta sola cuando ya has iniciado sesión.
 
 Si ya usas un agente en el terminal, la sesión está iniciada y no tienes que hacer nada.
 

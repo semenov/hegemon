@@ -1,6 +1,6 @@
 # Dictado
 
-Dilo en vez de escribirlo. Tu voz se convierte en texto en tus propios dispositivos, nunca en una nube.
+Dilo en vez de escribirlo. Tu voz se convierte en texto en tu dispositivo o en tu ordenador, nunca en una nube.
 
 ## La primera vez
 
@@ -17,7 +17,7 @@ Elige un modelo en **Ajustes**, en **Dictado**:
 | GigaAM v4 | Ruso, con palabras en inglés | El propio teléfono, tableta o Mac, o tu ordenador |
 | Otros de la lista | Inglés, alemán, chino y varias decenas más | Tu ordenador |
 
-Un modelo que funciona en tu ordenador recibe el sonido cifrado, lo convierte en texto y no lo guarda. También sirve para teléfonos más antiguos.
+Un modelo que funciona en tu ordenador recibe el sonido cifrado, lo convierte en texto y no lo guarda. También sirve para teléfonos más antiguos. [En el navegador](browser.md#dictar-en-el-navegador) siempre es así.
 
 ## Sin abrir un chat
 

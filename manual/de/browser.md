@@ -5,7 +5,7 @@
 ## Einen Browser verbinden
 
 1. Öffne [web.lunokod.app](https://web.lunokod.app).
-2. Führe auf dem Computer, auf dem deine Projekte liegen, im Terminal `~/.local/bin/hegemon pair` aus. Dort gibt es noch kein Lunokod? Dann nimm diesen Befehl: Er installiert Lunokod und zeigt auch gleich die Ziffern.
+2. Führe auf dem Computer, auf dem deine Projekte liegen, im Terminal `~/.local/bin/hegemon pair` aus. Dort gibt es noch kein Lunokod? Dann nimm diesen Befehl: Er [installiert Lunokod](install.md) und zeigt auch gleich die Ziffern.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh
@@ -27,6 +27,14 @@ Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agent
 
 Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, und eine Nachricht ändern oder verwerfen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
 
+## Im Browser diktieren
+
+Klicke auf das Mikrofon am Textfeld. Dein Computer macht aus der Sprache Text: Der Ton geht verschlüsselt dorthin und wird nicht aufbewahrt. Beim ersten Mal fragt die Seite, ob das in Ordnung ist, und der Browser bittet um das Mikrofon.
+
+Hat der Computer noch kein Sprachmodell, bietet die Seite an, eines dorthin zu laden. Ein anderes wählst du unter **Einstellungen**, **Diktat**. Entfernen lässt sich ein Modell in der App.
+
+Bricht die Verbindung ab, sprich einfach weiter: Die Seite behält den Ton und schickt ihn, sobald der Computer wieder da ist. Ohne Verbindung lässt sich kein Diktat beginnen.
+
 ## Mitteilungen im Browser
 
 Öffne in einem Browser am Computer **Einstellungen**, dann **Mitteilungen**, und schalte **In diesem Browser** ein. Der Browser fragt dann, ob er sie anzeigen darf. Du erfährst von Fragen, Antworten und fertigen Aufgaben, solange die Seite offen ist, auch in einem Tab im Hintergrund. Ein Klick führt an die richtige Stelle. Siehst du dir den Chat gerade an, erscheint nichts.
@@ -38,7 +46,7 @@ Die Zahl im Titel des Tabs sagt, wie vieles auf dich wartet.
 ## Was nur die App kann
 
 - weitere Geräte hinzufügen, umbenennen und entfernen;
-- Diktat;
+- Sprachmodelle vom Computer entfernen;
 - Secrets und Dateien, in denen Schlüssel oder Passwörter stehen könnten;
 - die E-Mail-Adresse und das Installieren von Agenten.
 
@@ -50,4 +58,4 @@ Ein Browser, den du 90 Tage lang nicht benutzt hast, wird von selbst getrennt.
 
 ## Ist das so sicher wie die App?
 
-Fast. Die Chats sind zwischen dem Browser und deinem Computer verschlüsselt, und unser Relay kann sie nicht lesen. Aber die Seite selbst kommt bei jedem Öffnen von unserem Server. Wer in den Server einbricht und die Seite austauscht, könnte die Chats aller sehen, die sie dann öffnen. Bei den Apps gibt es dieses Risiko nicht. Nimm deshalb für das Wichtigste die App.
+Fast. Die Chats sind zwischen dem Browser und deinem Computer verschlüsselt, und unser Relay kann sie nicht lesen. Aber die Seite selbst kommt bei jedem Öffnen von unserem Server. Wer in den Server einbricht und die Seite austauscht, könnte die Chats aller sehen, die sie dann öffnen, und mithören, solange sie offen ist, falls sie ihr das Mikrofon erlaubt haben. Bei den Apps gibt es dieses Risiko nicht. Nimm deshalb für das Wichtigste die App.

@@ -4,6 +4,8 @@
 
 터미널에 ‘command not found’가 나오면 `hegemon` 대신 `~/.local/bin/hegemon`을 입력하세요.
 
+명령을 실행하기 전에 무슨 일을 하는지 보려면 `--help`를 붙이세요. `hegemon backup --help`는 설명만 보여 주고 아무것도 바꾸지 않아요.
+
 ## 기기
 
 | 명령어 | 하는 일 |

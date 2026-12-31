@@ -1,6 +1,6 @@
 # Dictée
 
-Parlez au lieu de taper. Votre voix devient du texte sur vos propres appareils, jamais dans un cloud.
+Parlez au lieu de taper. Votre voix devient du texte sur votre appareil ou votre ordinateur, jamais dans un cloud.
 
 ## La première fois
 
@@ -17,7 +17,7 @@ Choisissez un modèle dans **Réglages**, section **Dictée** :
 | GigaAM v4 | Le russe, y compris mêlé de mots anglais | Le téléphone, la tablette ou le Mac lui-même, ou votre ordinateur |
 | Les autres de la liste | L’anglais, l’allemand, le chinois et plusieurs dizaines d’autres langues | Votre ordinateur |
 
-Un modèle qui fonctionne sur votre ordinateur reçoit le son chiffré, le transforme en texte et ne le conserve pas. Il convient aussi aux téléphones plus anciens.
+Un modèle qui fonctionne sur votre ordinateur reçoit le son chiffré, le transforme en texte et ne le conserve pas. Il convient aussi aux téléphones plus anciens. [Dans un navigateur](browser.md#dicter-dans-le-navigateur), c’est toujours ainsi.
 
 ## Sans ouvrir de chat
 

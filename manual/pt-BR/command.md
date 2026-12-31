@@ -4,6 +4,8 @@ Tudo pode ser feito no app. Estes comandos são para o terminal do computador, p
 
 Se o terminal disser “command not found”, escreva `~/.local/bin/hegemon` em vez de `hegemon`.
 
+Para ver o que um comando faz antes de executá-lo, acrescente `--help`: `hegemon backup --help` só explica o comando e não muda nada.
+
 ## Dispositivos
 
 | Comando | O que faz |

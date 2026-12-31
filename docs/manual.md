@@ -6,10 +6,12 @@ Dec 31, hgm-yhyemd. The user: "documentation… how it works, the chats, the tas
 
 ## Where what is
 
-- The texts are here, beside the code they tell of; the site (`~/Dev/hegemon-site`) only builds them, in its own look. English only so far. Another language: a folder beside `en` with the same files; the site makes `/<language>/docs/` of it.
+- The texts are here, beside the code they tell of; the site (`~/Dev/hegemon-site`) only builds them, in its own look: `manual/en` as `/docs/`, `manual/<language>` as `/<language>/docs/`.
 - `manual/en/contents.md`: the sections and their pages; a new page gets a line there. `index.md`: the front page. `<page>.md`: a title, then a paragraph that says what the page gives (search engines get it too).
-- `img/*.webp`: pictures of the app's own example (`docs/example.md`), cut below its bar "Example". `img/*.svg`: schemes, drawn by `tools/manual-draw.py`.
-- `tools/manual.py` (in `tools/test.sh`): links, headings, pictures, pages missing from the contents, and that each word in bold is on the app's screens.
+- `img/*.webp`: pictures of the app's own example (`docs/example.md`), cut below its bar "Example". `img/*.svg`: schemes, drawn by `tools/manual-draw.py` in all the languages; their words are in its table `SAID`.
+- `ru`, `de`, `fr`, `es`, `pt-BR`, `ja`, `ko` beside `en`: the same files in each, the contents too, and a folder `img` of its own with every picture.
+- `translated.json`: which English each page was translated from. Written by `tools/manual.py --translated`, never by hand.
+- `tools/manual.py` (in `tools/test.sh`): links, headings, pictures, pages missing from the contents, and that each word in bold is on the app's screens, in every language.
   So after a button is renamed the check says which pages speak of it.
 
 ## How they're written
@@ -20,7 +22,31 @@ Dec 31, hgm-yhyemd. The user: "documentation… how it works, the chats, the tas
 - `##`, `###`, lists (a numbered one is drawn as steps), tables, code, `>` as a tip, pictures in a paragraph of their own (two in one stand side by side), `{contents}` for the cards of all pages. No HTML.
 - Links: `page.md#heading`, the heading as GitHub writes it.
 
+## Eight languages at once
+
+Dec 31, hgm-rd4s2b. The user: "translate the documentation into all languages".
+
+**Whoever changes an English page changes it in the other seven in the same commit**, as with the app's texts. `tools/test.sh` fails otherwise:
+"en/install.md: has changed since it was translated". Then:
+
+1. `tools/manual.py --changed` shows word by word what has changed in the English since.
+2. Carry it over into `manual/<language>/<page>.md`, all seven. A correction that changes nothing for them (a comma in English) skips this step.
+3. `tools/manual.py`, then `tools/manual.py --translated install.md` (or `all`): the page is up to date. Never this alone to silence the check.
+
+- A translation has the shape of its English page: as many headings, table rows, points, tips, pictures and links, in the same order; commands and code the same.
+  The check compares that, so a forgotten paragraph with anything of these in it is seen; one of plain words isn't, only `--changed` shows it.
+- Not word by word: as one would say it in that language. A word from the screens exactly as the app has it there: `tools/words.py`, `docs/language.md`.
+  A word that reads badly is changed in the app first, then here, never here alone.
+- To the reader: ru "вы", de "du", fr "vous", es "tú", pt "você", ja です・ます, ko 해요체. French has a no-break space before `:`, `;`, `?`.
+- Links between pages stay `page.md#heading`, with the heading of that language's page. Portuguese is called just "Português"; the texts are Brazilian.
+- Native speakers haven't read any of them (nor the Russian: written by an agent, the user hasn't gone through it).
+
 ## New pictures
+
+`tools/manual-shots.py <drive's folder> ru de …` takes all the pictures of the app in the languages named: it starts the app in each, walks through the example
+and cuts the pictures into `manual/<language>/img`, two minutes a language. A step it can't find on the screen stops it: the walk is `WALK` in it.
+The drive is started before it, as below. Look at every picture afterwards. By hand, one at a time:
+
 
 Build for the simulator, `tools/drive.sh start …` (`docs/testing.md`), `launch -startAtList|YES|-AppleLanguages|(en)`, `tap pair.example`, then `shot`. An app tied to something there: uninstall it and `xcrun simctl keychain <sim> reset` first.
 Status bar: `xcrun simctl status_bar <sim> override --time 9:41 …`. Cut the top (status bar and "Example"), 780 points wide, webp at 86.

@@ -1,6 +1,6 @@
 # Ditado
 
-Fale em vez de digitar. A sua voz vira texto nos seus próprios dispositivos, nunca na nuvem.
+Fale em vez de digitar. A sua voz vira texto no seu dispositivo ou no seu computador, nunca na nuvem.
 
 ## Na primeira vez
 
@@ -17,7 +17,7 @@ Escolha um modelo em **Ajustes**, na seção **Ditado**:
 | GigaAM v4 | Russo, com palavras em inglês no meio | No próprio celular, tablet ou Mac, ou no seu computador |
 | Outros da lista | Inglês, alemão, chinês e várias dezenas de outros | No seu computador |
 
-Um modelo que funciona no seu computador recebe o som criptografado, transforma em texto e não o guarda. É uma boa opção também para celulares mais antigos.
+Um modelo que funciona no seu computador recebe o som criptografado, transforma em texto e não o guarda. É uma boa opção também para celulares mais antigos. [No navegador](browser.md#dite-no-navegador) é sempre assim.
 
 ## Sem abrir um chat
 

@@ -5,7 +5,7 @@ Ouvrez vos chats et vos tâches sur n’importe quel ordinateur ou téléphone, 
 ## Associer un navigateur
 
 1. Ouvrez [web.lunokod.app](https://web.lunokod.app).
-2. Sur l’ordinateur où se trouvent vos projets, lancez `~/.local/bin/hegemon pair` dans le terminal. Lunokod n’y est pas encore ? Lancez plutôt ceci : la commande installe Lunokod et affiche aussi les chiffres.
+2. Sur l’ordinateur où se trouvent vos projets, lancez `~/.local/bin/hegemon pair` dans le terminal. Lunokod n’y est pas encore ? Lancez plutôt ceci : la commande [installe Lunokod](install.md) et affiche aussi les chiffres.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh
@@ -27,6 +27,14 @@ Si aucun agent ne peut encore travailler sur l’ordinateur, la page vous amène
 
 Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, et modifier ou retirer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier.
 
+## Dicter dans le navigateur
+
+Cliquez sur le micro près du champ de message. C’est votre ordinateur qui transforme la parole en texte : le son y arrive chiffré et n’est pas conservé. La première fois, la page vous demande si cela vous convient, et le navigateur demande l’accès au micro.
+
+Si l’ordinateur n’a pas encore de modèle vocal, la page propose d’en télécharger un sur celui-ci. Pour en choisir un autre, ouvrez **Réglages**, **Dictée**. Pour supprimer un modèle, passez par l’app.
+
+Si la connexion est coupée, continuez à parler : la page garde le son et l’envoie dès que l’ordinateur est de retour. Sans connexion, une dictée ne peut pas commencer.
+
 ## Notifications dans le navigateur
 
 Dans un navigateur sur ordinateur, ouvrez **Réglages**, **Notifications**, et activez **Dans ce navigateur**. Le navigateur demande alors s’il faut les autoriser. Vous êtes averti des questions, des réponses et des tâches terminées tant que la page est ouverte, même dans un onglet en arrière-plan. Un clic ouvre le bon endroit. Si vous avez déjà ce chat sous les yeux, rien ne s’affiche.
@@ -38,7 +46,7 @@ Le nombre dans le titre de l’onglet indique combien de choses vous attendent.
 ## Ce qui reste réservé à l’app
 
 - ajouter, renommer et retirer d’autres appareils ;
-- la dictée ;
+- supprimer des modèles vocaux de l’ordinateur ;
 - les secrets, et les fichiers qui peuvent contenir des clés ou des mots de passe ;
 - l’e-mail et l’installation des agents.
 
@@ -50,4 +58,4 @@ Un navigateur que vous n’avez pas utilisé depuis 90 jours est dissocié auto
 
 ## Est-ce aussi sûr que l’app ?
 
-Presque. Les chats sont chiffrés entre le navigateur et votre ordinateur, et notre relay ne peut pas les lire. Mais la page elle-même vient de notre serveur chaque fois que vous l’ouvrez. Quelqu’un qui pénétrerait dans le serveur et remplacerait la page pourrait voir les chats de ceux qui l’ouvrent à ce moment-là. Les apps ne présentent pas ce risque : préférez-les pour ce qui compte le plus.
+Presque. Les chats sont chiffrés entre le navigateur et votre ordinateur, et notre relay ne peut pas les lire. Mais la page elle-même vient de notre serveur chaque fois que vous l’ouvrez. Quelqu’un qui pénétrerait dans le serveur et remplacerait la page pourrait voir les chats de ceux qui l’ouvrent à ce moment-là, et les écouter tant qu’elle est ouverte s’ils lui ont donné accès au micro. Les apps ne présentent pas ce risque : préférez-les pour ce qui compte le plus.

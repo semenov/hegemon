@@ -1,6 +1,6 @@
 # Diktat
 
-Sprich, statt zu tippen. Aus deiner Stimme wird auf deinen eigenen Geräten Text, nie in einer Cloud.
+Sprich, statt zu tippen. Aus deiner Stimme wird auf deinem Gerät oder deinem Computer Text, nie in einer Cloud.
 
 ## Beim ersten Mal
 
@@ -17,7 +17,7 @@ Das Modell wählst du unter **Einstellungen**, **Diktat**:
 | GigaAM v4 | Russisch, auch mit englischen Wörtern darin | Telefon, Tablet oder Mac selbst oder deinem Computer |
 | Andere in der Liste | Englisch, Deutsch, Chinesisch und mehrere Dutzend weitere | Deinem Computer |
 
-Ein Modell auf deinem Computer bekommt den Ton verschlüsselt, macht Text daraus und behält ihn nicht. Das ist auch für ältere Telefone gut.
+Ein Modell auf deinem Computer bekommt den Ton verschlüsselt, macht Text daraus und behält ihn nicht. Das ist auch für ältere Telefone gut. [Im Browser](browser.md#im-browser-diktieren) ist es immer so.
 
 ## Ohne einen Chat zu öffnen
 
