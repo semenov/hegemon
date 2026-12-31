@@ -6,7 +6,7 @@ import {fonts} from './fonts';
 import {Big, C, Ground, Sign, Wipe, clamp, inout, soft, tones} from './Look';
 
 export type Touch = {t: number; at: number; x: number; y: number; dx?: number; dy?: number};
-export type Shot = {kind: 'phone' | 'mac' | 'page' | 'watch'; src: string; touches: Touch[]; size: [number, number]; rate: number; look?: number[]};
+export type Shot = {kind: 'phone' | 'mac' | 'page' | 'watch'; src: string; touches: Touch[]; size: [number, number]; rate: number; look?: number[]; looks?: {at: number; look: number[]}[]};
 export type Piece = {id: string; frames: number; text: string; big: string; draw: string; look: {at?: string; tone?: string; note?: string; zoom?: number[]}; card: null | {title: string; line: string}; shots: Shot[]; wav: string; speech: number};
 export type SceneProps = {id: string; number: number; last: boolean; title: string; name: string; shown: boolean; frames: number; pieces: Piece[]};
 
@@ -87,7 +87,8 @@ const Watch: React.FC<{shot: Shot; w: number}> = ({shot, w}) => {
 
 /** look: the part of the screen that's shown, [left, top, right, bottom] in shares of it. */
 const Mac: React.FC<{shot: Shot; w: number; h: number}> = ({shot, w, h}) => {
-  const f = useCurrentFrame(), to = shot.look ?? [0, 0, 1, 1], k = interpolate(f, [4, 40], [0, 1], {...clamp, easing: inout}), v = to.map((x, i) => mix([0, 0, 1, 1][i], x, k));
+  const f = useCurrentFrame(), to = shot.look ?? [0, 0, 1, 1], k = interpolate(f, [4, 40], [0, 1], {...clamp, easing: inout}), n = (shot.looks ?? []).filter((l) => l.at <= f).length - 1;
+  const v = n > 0 ? shot.looks![n].look : (n === 0 ? shot.looks![0].look : to).map((x, i) => mix([0, 0, 1, 1][i], x, k)); // goes near to the first, the next ones are cuts
   const full = w / (v[2] - v[0]), fullH = (full * shot.size[1]) / shot.size[0], base = 2880 / 1.6; // drawn at one size and scaled: smooth, and the pointer grows with it
   return (
     <div style={{position: 'relative', width: w + 28, height: h + 28}}>

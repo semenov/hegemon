@@ -46,7 +46,8 @@ def scenes():
         for n, p in enumerate(s['piece']):
             p['id'] = f"{s['id']}-{p.get('id', n + 1)}"
             p['spoken'] = spoken(p.get('say') or p['text']); p['text'] = named(p['text'])
-            p['wav'] = f"{F}/voice/{p['id']}-{film['voice']['engine']}-{sha(film['voice']['speaker'], film['voice']['speed'], p['spoken'])}.wav"
+            v = film['voice']; p['told'] = f"[{p['how']}] {p['spoken']}" if 'how' in p and v['engine'] == 'eleven' else p['spoken'] # only that one understands how
+            p['wav'] = f"{F}/voice/{p['id']}-{v['engine']}-{sha(v['speaker'], v['speed'], p['told'], *([v['model'], v['stability']] if v['engine'] == 'eleven' else []))}.wav"
         out.append(s)
     return out
 
@@ -67,7 +68,7 @@ def voice(pieces):
     todo = [p for p in pieces if not os.path.exists(p['wav'])]
     if not todo: return
     say(f"voice: {len(todo)} of {len(pieces)} pieces, {film['voice']['engine']} {film['voice']['speaker']}")
-    raw = [(p['spoken'], p['wav'][:-4] + '.raw.wav') for p in todo]
+    raw = [(p['told'], p['wav'][:-4] + '.raw.wav') for p in todo]
     voices.ENGINES[film['voice']['engine']](raw, film['voice'])
     for n, (p, (_, r)) in enumerate(zip(todo, raw), 1):
         # One loudness for all, without the quiet at the ends: the pauses are the film's.
@@ -124,7 +125,7 @@ def moment(take, at):
 
 def parts_of(v):
     """From where to where of the take: one part, or with `parts` several, one after another."""
-    return [(moment(v['take'], a), moment(v['take'], b)) for a, b in v.get('parts') or [(v['from'], v['to'])]]
+    return [(moment(v['take'], a), moment(v['take'], b)) for a, b, *_ in v.get('parts') or [(v['from'], v['to'])]]
 
 
 def cut(v, seconds):
@@ -142,11 +143,12 @@ def cut(v, seconds):
         run('ffmpeg', '-y', '-v', 'error', *of, '-filter_complex', f'{joined},setpts=PTS/{rate:.5f},fps=30,tpad=stop_mode=clone:stop_duration=60,format=yuv420p', '-t', f'{seconds:.3f}',
             '-c:v', 'h264_videotoolbox', '-b:v', '14M', '-g', 15, '-an', out + '.part.mp4')
         os.replace(out + '.part.mp4', out)
-    touches, gone = [], 0
+    touches, looks, gone = [], [], 0
     for i, (a, b) in enumerate(parts):
+        if (own := v['parts'][i][2:] if 'parts' in v else []): looks.append(dict(at=round(gone / rate * 30), look=own[0]))
         touches += [dict(t, at=(gone + t['t'] - a) / rate) for t in info['touches'] if t.get('of', 'screen') == v.get('of', 'screen') and a - (0 if i else 1.2) <= t['t'] <= b]
         gone += b - a
-    return dict(kind=kind, src=f'cut/{key}.mp4', touches=touches, size=info['size'][v.get('of', 'screen')], rate=rate)
+    return dict(kind=kind, src=f'cut/{key}.mp4', touches=touches, looks=looks, size=info['size'][v.get('of', 'screen')], rate=rate)
 
 
 def plan(s, number, last):
