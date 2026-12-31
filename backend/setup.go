@@ -127,6 +127,7 @@ func setup(say setupSay, replace bool) error {
 	}
 
 	var notes []serviceNote
+	offered := false
 	if pid != 0 {
 		// It's at work, perhaps in the middle of a task: it goes over to the new file by itself (update.go).
 		if was == installed {
@@ -147,6 +148,7 @@ func setup(say setupSay, replace bool) error {
 	if !gitThere() {
 		how := "To install it: " + gitInstall
 		if !say.json && term.IsTerminal(int(os.Stdin.Fd())) && offerGit() {
+			offered = true
 			how = "macOS offers it in a window now: press Install there. It takes some minutes; begin the first project after that"
 		}
 		notes = append(notes, serviceNote{"git", "git isn't installed. The agents keep their work in it, and without it a project's tasks go one at a time. " + how})
@@ -162,12 +164,16 @@ func setup(say setupSay, replace bool) error {
 	for _, n := range notes {
 		fmt.Println("! " + n.text)
 	}
-	return firstSteps(path, notes)
+	var under []string
+	if offered { // or nobody would know what that window is about
+		under = append(under, "macOS asks about developer tools now: that's git, which the agents keep their work in. Press Install.")
+	}
+	return firstSteps(path, notes, under...)
 }
 
 // firstSteps is for the first time: the first device. The email isn't asked for, everything works without it (the user, Dec 25:
 // "started it and off we go"): `hegemon login`, or Settings, Email.
-func firstSteps(path string, notes []serviceNote) error {
+func firstSteps(path string, notes []serviceNote, under ...string) error {
 	name := calledAs(path)
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		if len(loadDevices()) == 0 {
@@ -176,11 +182,14 @@ func firstSteps(path string, notes []serviceNote) error {
 		return nil
 	}
 	if len(loadDevices()) == 0 {
-		if err := cmdPair(false); err != nil {
+		if err := cmdPair(false, under...); err != nil {
 			return fmt.Errorf("no device is connected yet; a new code: %s pair", name)
 		}
 		fmt.Println("  Go on there. This window can be closed: Lunokod works in the background.")
 		for _, n := range notes { // they were above the code, off the screen
+			if n.code == "git" && gitThere() { // installed meanwhile
+				continue
+			}
 			fmt.Println("! " + n.text)
 		}
 	}

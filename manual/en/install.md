@@ -12,6 +12,8 @@ One command on the computer, one code on the phone. It takes a couple of minutes
 
    It ends with a QR code and nine digits.
 
+   macOS may say that a program can now run in the background. That's Lunokod: it has to run for your phone to reach it.
+
 2. On the phone, open Lunokod and tap **Scan the code**. Point the camera at the code. No camera at hand? Tap **Type the digits**. No app at all? [Use a browser](browser.md): the same digits work there.
 
 3. See that there's an agent. If none is ready yet, the app asks **Which subscription do you have?** and helps to install one.
@@ -28,7 +30,7 @@ The code works once and for ten minutes. For a new one, run this on the computer
 
 ## If the Mac has no git
 
-The installation says so. Install git before your first project: run `xcode-select --install`, press **Install** in the window that appears, and give it a few minutes. git is what lets several tasks [work side by side](parallel.md) and lets you undo a task.
+The installation says so, and macOS shows its own window that offers the developer tools: git is among them. Press **Install** there and give it a few minutes before your first project. No window? Run `xcode-select --install`. git is what lets several tasks [work side by side](parallel.md) and lets you undo a task.
 
 ## On a Mac, from the app
 

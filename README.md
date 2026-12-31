@@ -39,7 +39,7 @@ To remove it: `~/.local/bin/hegemon uninstall`. It asks whether to delete the ch
 ### Without an invitation
 
 **In a browser**, on any computer or phone: open [web.lunokod.app](https://web.lunokod.app) and type the nine digits the installation shows (`~/.local/bin/hegemon pair` gives new ones).
-It can't start a new project yet: make a folder in `~/Dev` first, and it's in the list. [What else is only in the apps](https://lunokod.app/docs/browser/).
+[What is only in the apps](https://lunokod.app/docs/browser/).
 
 The rest takes building, and is less finished than the iPhone app:
 

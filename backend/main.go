@@ -273,7 +273,7 @@ func serve() {
 	runRelay(c.Relay)
 }
 
-func cmdPair(noWait bool) error {
+func cmdPair(noWait bool, under ...string) error { // under: more to say below the code
 	if err := pairAllowed(stateDir); err != nil {
 		return err
 	}
@@ -297,7 +297,7 @@ func cmdPair(noWait bool) error {
 		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
 		BlackWhiteChar: qrterminal.BLACK_WHITE, WhiteBlackChar: qrterminal.WHITE_BLACK, QuietZone: 2,
 	})
-	fits := roomFor(strings.Count(code.String(), "\n") + 6)
+	fits := roomFor(strings.Count(code.String(), "\n") + 6 + len(under))
 	fmt.Print(code.String())
 	digits := ""
 	if p.Digits != "" {
@@ -310,6 +310,9 @@ func cmdPair(noWait bool) error {
 	fmt.Println("  It works once, for 10 minutes.")
 	if len(before) == 0 && p.Digits != "" && strings.Contains(relayHTTP(), "lunokod.semenov.ai") {
 		fmt.Println("  No app? Open web.lunokod.app in a browser and type the digits there.")
+	}
+	for _, l := range under {
+		fmt.Println("  " + l)
 	}
 	if noWait {
 		return nil
