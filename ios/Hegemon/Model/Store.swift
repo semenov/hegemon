@@ -86,6 +86,13 @@ final class AppStore {
     @ObservationIgnored private var healthTask: Task<Void, Never>?
     @ObservationIgnored private var open: [String: WeakChat] = [:]
     @ObservationIgnored private var active = false
+    /// The number of the connection all is subscribed on; nil while there's none, or it's being done.
+    @ObservationIgnored private var subscribed: Int?
+    /// The last connection that is known to be over.
+    @ObservationIgnored private var over = 0
+    /// What has to be asked for whole: the list, and these chats. They stay here until the computer has answered.
+    @ObservationIgnored private var listWanted = false
+    @ObservationIgnored private var wholeWanted: Set<String> = []
     /// Since when there's no connection, while the app is open.
     @ObservationIgnored private var lostAt: Date?
     /// Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting".
@@ -143,6 +150,8 @@ final class AppStore {
         stopReconnecting()
         let chats = Array(open.keys)
         open = [:]
+        wholeWanted = []
+        subscribed = nil
         guard connection == .online else { return }
         Task {
             _ = try? await call("UNSUB", "/chats")
@@ -196,15 +205,23 @@ final class AppStore {
                 guard let self else { return }
                 switch ev {
                 case .push(let data): self.handlePush(data)
-                case .lost:
+                case .lost(let number):
+                    self.ended(number)
                     if self.connection == .online { self.connection = .connecting }
                     if self.active { self.reconnect() }
-                case .on(let way, let moved):
+                case .on(let way, let moved, let number):
+                    self.ended(number - 1)
                     if self.way != way { withAnimation(.snappy) { self.way = way } }
                     if moved, self.active { self.reconnect() } // only subscribes anew: what was missed in between comes
                 }
             }
         }
+    }
+
+    /// While `reconnect` is at work it learns of it from here: nothing else would begin it anew.
+    private func ended(_ number: Int) {
+        over = max(over, number)
+        if let s = subscribed, s <= over { subscribed = nil }
     }
 
     func pause() {
@@ -217,11 +234,13 @@ final class AppStore {
         guard reconnectTask == nil else { return }
         if lostAt == nil { lostAt = .now }
         reconnectTask = Task { [weak self] in
-            var delay = 0.5
+            var delay = 0.0
             while let self, self.active, !Task.isCancelled {
                 do {
                     try await self.subscribeAll()
                     guard !Task.isCancelled else { return }
+                    // From here to the end nothing comes in between: a loss after this begins a new one.
+                    guard self.subscribed != nil else { throw RelayConnection.RelayError.connectionLost }
                     self.lostAt = nil
                     withAnimation(.snappy) { self.connection = .online }
                     break
@@ -232,8 +251,10 @@ final class AppStore {
                         withAnimation(.snappy) { self.connection = .offline(trouble) } // stays while it goes on trying
                     }
                     if trouble == .removed { break }
+                    // The first time at once if it only broke: back from the background the old one is often dead.
+                    if delay == 0, trouble != .silent { delay = 0.5 }
                     try? await Task.sleep(for: .seconds(delay))
-                    delay = min(delay * 2, 8)
+                    delay = min(max(delay * 2, 0.5), 8)
                 }
             }
             guard !Task.isCancelled else { return }
@@ -247,20 +268,50 @@ final class AppStore {
         lostAt = nil
     }
 
+    /// All of it on one connection: broken in the middle, it begins anew, or the list would stand still on one that only has the chat.
     private func subscribeAll() async throws {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
-        try await conn.connectIfNeeded()
+        subscribed = nil
+        let on = try await conn.connectIfNeeded()
+        try Task.checkCancellation()
         projectsRev = nil // they're loaded below anyway
-        try await call("SUB", "/chats", body: ["changes": true], timeout: 15)
+        try await subscribeList(on)
         registerPush()
         Task { _ = try? await call("POST", "/api/device", body: ["kind": Device.kind, "can": AppVersion.can]) }
-        for (id, w) in open {
-            guard let m = w.model else { open[id] = nil; continue }
-            try await call("SUB", "/chats/\(id)", body: ["after": m.seq, "changes": true], timeout: 15)
+        var done: Set<String> = []
+        while true { // one may be opened, or something asked for whole, meanwhile
+            try Task.checkCancellation()
+            open = open.filter { $0.value.model != nil }
+            if listWanted { try await subscribeList(on) }
+            else if let id = open.keys.first(where: { !done.contains($0) || wholeWanted.contains($0) }) {
+                done.insert(id)
+                // A chat the computer refuses, deleted meanwhile say, doesn't hold up the rest.
+                do { try await subscribe(id, on) } catch let e as StoreError { Log.add("chat \(id.prefix(8)): \(e.localizedDescription)") }
+            } else { break }
         }
+        subscribed = on > over ? on : nil
         Task { if let d = try? await call("GET", "/api/version") { learn(version: d) } }
         Task { await loadProjects() }
         Task { await loadModels() }
+    }
+
+    private func subscribeList(_ on: Int) async throws {
+        listWanted = false
+        do { try await call("SUB", "/chats", body: ["changes": true], timeout: 15, on: on) } catch { listWanted = true; throw error }
+    }
+
+    private func subscribe(_ id: String, _ on: Int) async throws {
+        let whole = wholeWanted.remove(id) != nil
+        let after = whole ? 0 : open[id]?.model?.seq ?? 0
+        do { try await call("SUB", "/chats/\(id)", body: ["after": after, "changes": true], timeout: 15, on: on) } catch {
+            if whole, error is RelayConnection.RelayError { wholeWanted.insert(id) }
+            throw error
+        }
+    }
+
+    /// One subscription alone has failed. A connection that broke says so itself (`ended`); one that's there and didn't answer: all of it anew.
+    private func failed(_ error: Error, _ on: Int) {
+        if error is RelayConnection.RelayError, active, subscribed == on { reconnect() }
     }
 
     // MARK: Push notifications
@@ -312,10 +363,10 @@ final class AppStore {
                 "name": file.name, "size": file.data.count]
     }
 
-    func call(_ method: String, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> Data {
+    func call(_ method: String, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval = 20, on: Int? = nil) async throws -> Data {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
         let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-        let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
+        let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout, on: on)
         guard (200..<300).contains(status) else {
             let said = try? JSONSerialization.jsonObject(with: resp) as? [String: Any]
             let msg = said?["error"] as? String, code = said?["code"] as? String
@@ -394,9 +445,11 @@ final class AppStore {
         return m
     }
 
-    /// The chat whole, and then what changes in it.
+    /// The chat whole, and then what changes in it. While there's no connection it waits for `subscribeAll`.
     func askWhole(_ id: String) {
-        Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0, "changes": true]) }
+        wholeWanted.insert(id)
+        guard let on = subscribed else { return }
+        Task { do { try await subscribe(id, on) } catch { failed(error, on) } }
     }
 
     /// Another project's chat, for a page of its task: what's unread in it stays so. True if it wasn't
@@ -864,9 +917,10 @@ final class AppStore {
 
     /// The whole list again.
     func askList() {
+        guard let on = subscribed else { listWanted = true; return } // with the rest, by `subscribeAll`
         guard listAgain == nil else { return }
         listAgain = Task {
-            _ = try? await call("SUB", "/chats", body: ["changes": true])
+            do { try await subscribeList(on) } catch { failed(error, on) }
             listAgain = nil
         }
     }

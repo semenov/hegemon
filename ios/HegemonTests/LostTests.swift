@@ -135,6 +135,78 @@ import XCTest
         }
     }
 
+    /// What was subscribed to over the last connection, in order.
+    private func lastSubscribed() -> [String] { computer.came.filter { $0.method == "SUB" && $0.on == computer.sockets.count }.map(\.path) }
+
+    /// It breaks once more between the list and the chat, or right after the last of them: all of it is on the connection that stays.
+    func testBreaksWhileSubscribing() async throws {
+        for answered in [false, true] {
+            log = [put(1, item("u-1", "user", "Hello"))]
+            let s = await store()
+            s.start()
+            let c = s.chat("a")
+            await until("the chat") { c.boxes.count == 1 && s.connection == .online }
+            let answers = computer.fate, says = computer.after
+            var breaks = 1
+            computer.fate = { r in
+                guard !answered, r.path == "/chats/a", breaks > 0 else { return answers(r) }
+                breaks -= 1
+                return .lost
+            }
+            computer.after = { [computer] r in
+                says(r)
+                guard answered, r.path == "/chats/a", breaks > 0 else { return }
+                breaks -= 1
+                computer.cut()
+            }
+            let before = computer.sockets.count
+            computer.cut()
+            await until("a third connection") { self.computer.sockets.count == before + 2 && self.lastSubscribed().count >= 2 && s.connection == .online }
+            XCTAssertEqual(lastSubscribed(), ["/chats", "/chats/a"], "answered: \(answered)")
+            // The list lives.
+            computer.push(["t": "list", "rev": 9, "chats": [["id": "b", "project": "Pond", "title": "Pond", "status": "idle"]], "tasks": [], "topics": []])
+            await until("the new list") { s.chats.map(\.id) == ["b"] }
+            s.pause()
+        }
+    }
+
+    /// A chat that's gone doesn't keep the list from coming.
+    func testChatThatIsGone() async throws {
+        let s = await store()
+        let answers = computer.fate
+        computer.fate = { r in r.path == "/chats/a" ? .answer(404, ["error": "no such chat"]) : answers(r) }
+        computer.after = { [computer] r in
+            if r.path == "/chats" { computer.push(["t": "list", "rev": 1, "chats": [], "tasks": [], "topics": []]) }
+        }
+        let c = s.chat("a")
+        s.start()
+        await until("the list") { s.listLoaded && s.connection == .online }
+        XCTAssertEqual(lastSubscribed(), ["/chats", "/chats/a"])
+        XCTAssertTrue(c.boxes.isEmpty)
+        s.pause()
+    }
+
+    /// The chat asked for anew when the connection breaks: it comes with the rest, whole.
+    func testAskedWhileItBreaks() async throws {
+        log = [put(1, item("u-1", "user", "Hello"))]
+        let s = await store()
+        s.start()
+        let c = s.chat("a")
+        await until("the chat") { c.boxes.count == 1 && s.connection == .online }
+        let answers = computer.fate
+        var n = 0
+        computer.fate = { r in
+            guard r.path == "/chats/a" else { return answers(r) }
+            n += 1
+            return n == 1 ? .lost : answers(r)
+        }
+        s.askWhole("a")
+        await until("it's asked again") { n == 2 && s.connection == .online }
+        XCTAssertEqual(lastSubscribed(), ["/chats", "/chats/a"])
+        XCTAssertEqual(computer.requests("SUB", "/chats/a").last?.body["after"] as? Int, 0)
+        s.pause()
+    }
+
     /// A change of the list that isn't to the one here: all of it is asked for, and shown.
     func testListThatDoesNotFit() async throws {
         let s = await store()

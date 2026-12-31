@@ -132,6 +132,7 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 ## Staying connected
 
 - **One connection a computer.** When it breaks: again after 0.5 s, doubling to 8 s, while the app is in front. Then subscribe again (below): what was missed comes by itself.
+  **All subscriptions on one connection**, none repeated over another by itself: broken in the middle, begin with the list again. Ours (till Dec 31) sent the chat's once more over the new one, said "connected", and the list stood still until the next break (hgm-eyszqm; `subscribeAll` in `Store.swift`, `LostTests/testBreaksWhileSubscribing`).
 - Before a request on a connection quiet for 12 s ours sends a ping and waits 4 s; phones hold on to dead sockets for minutes. While the app is in front it also asks `GET /api/version` every 15 s.
 - A few seconds without a connection aren't worth a word on the screen: ours waits before it says so.
 - **In the background** ours stops asking and doesn't reconnect; iOS freezes it and the socket dies by itself, and notifications take over. Android may leave the process running: there the app has to close the socket itself, or everything goes on being sent to a screen nobody looks at.

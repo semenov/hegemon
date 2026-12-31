@@ -5,7 +5,10 @@ import Foundation
 /// A computer at the other end of a `RelayConnection`: it shakes hands, opens what comes and seals what it says, as backend/e2e.go does, and like
 /// backend/repeat.go answers a request that comes twice under one key as it did the first time. No network and no server.
 final class PretendComputer: @unchecked Sendable {
-    struct Request { let id: Int; let method, path: String; let key: String?; let body: [String: Any]; let json: [String: Any] }
+    struct Request { let id: Int; let method, path: String; let key: String?; let body: [String: Any]; let json: [String: Any]
+        /// Over which of the connections, from 1.
+        var on = 0
+    }
     /// What becomes of a request.
     enum Fate {
         case answer(Int, Any, etag: String? = nil)
@@ -83,7 +86,8 @@ final class PretendComputer: @unchecked Sendable {
         guard let keys = s.keys else { try? hello(frame, s); return }
         guard let plain = try? ChaChaPoly.open(ChaChaPoly.SealedBox(combined: frame), using: keys.receive),
               let o = try? JSONSerialization.jsonObject(with: Data(plain.dropFirst())) as? [String: Any], let id = o["id"] as? Int else { return }
-        let r = Request(id: id, method: o["method"] as! String, path: o["path"] as! String, key: o["key"] as? String, body: o["body"] as? [String: Any] ?? [:], json: o)
+        var r = Request(id: id, method: o["method"] as! String, path: o["path"] as! String, key: o["key"] as? String, body: o["body"] as? [String: Any] ?? [:], json: o)
+        r.on = (sockets.firstIndex { $0 === s } ?? -1) + 1
         came.append(r)
         if run != nil, let k = r.key, let a = answers[k] { s.say(["id": id, "status": a.0, "body": a.1]); return }
         switch fate(r) {

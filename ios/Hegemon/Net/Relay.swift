@@ -95,6 +95,8 @@ actor RelayConnection {
     private var sendN: UInt64 = 0
     private var recvN: UInt64 = 0
     private var nextID = 1
+    /// Which connection this is, counted from 1: what's subscribed to holds for one of them only.
+    private var number = 0
     private var pending: [Int: CheckedContinuation<(Int, Data), Error>] = [:]
     private var timers: [Int: Task<Void, Never>] = [:]
     /// Agreed in the handshake: messages carry a flag byte and the Mac may compress them.
@@ -118,9 +120,10 @@ actor RelayConnection {
 
     /// What the Mac pushes without being asked (chat list, snapshots, events), and connection
     /// losses, in the order they happened. One consumer.
+    /// `lost`: the connection of this number.
     /// `on`: it's connected, and which way; `moved` if it went over from the other way with nothing lost, and what was subscribed to has
     /// to be asked for anew.
-    enum Event: Sendable { case push(Data), lost, on(Way, moved: Bool) }
+    enum Event: Sendable { case push(Data), lost(Int), on(Way, moved: Bool, number: Int) }
     nonisolated let events: AsyncStream<Event>
     private let eventSink: AsyncStream<Event>.Continuation
 
@@ -133,9 +136,12 @@ actor RelayConnection {
 
     var isConnected: Bool { socket != nil && sendKey != nil }
 
-    /// Connects now if it isn't connected (for subscriptions, which need a live socket).
-    func connectIfNeeded() async throws {
+    /// Connects now if it isn't connected; the connection's number, for subscriptions (`request`, `on`).
+    @discardableResult
+    func connectIfNeeded() async throws -> Int {
         do { try await ensureConnected() } catch { throw Self.plain(error) }
+        guard isConnected else { throw RelayError.connectionLost } // broken again by now
+        return number
     }
 
     /// A message nobody answers by a request's number: a site's bytes (SitePipe).
@@ -153,8 +159,17 @@ actor RelayConnection {
     /// (the relay's proxy reloaded, iOS killed the socket in the background, the network changed),
     /// the request goes out once more over a new one: what can't be done twice always, anything else when the Mac
     /// recognises a repeated request by its key.
-    func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval) async throws -> (Int, Data) {
+    /// `on`: over the connection of this number or not at all, and never again: a subscription alone on another one, without the rest, is worth nothing.
+    func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval, on only: Int? = nil) async throws -> (Int, Data) {
         let key = method == "GET" ? nil : UUID().uuidString
+        if let only {
+            if only == number, isConnected, Date.now.timeIntervalSince(lastHeard) >= timing.idle { _ = await alive() }
+            guard only == number, isConnected else { throw RelayError.connectionLost }
+            do { return try await exchange(method, path, body: body, key: key, timeout: timeout) } catch {
+                if case RelayError.timeout = error, only == number { _ = await alive() } // a dead one is dropped
+                throw Self.plain(error)
+            }
+        }
         let harmless = Self.harmless(method, path, body)
         var attempt = 0
         var lost: (error: Error, run: String)? // sent once, and it isn't known whether it was done
@@ -304,6 +319,7 @@ actor RelayConnection {
 
     private func take(_ o: Opened, _ way: Way, moved: Bool) {
         socket = o.socket
+        number += 1
         (sendKey, recvKey) = (o.send, o.receive)
         deflate = o.deflate
         run = o.run
@@ -313,7 +329,7 @@ actor RelayConnection {
         self.way = way
         Direct.went(way, mac.id)
         receiveLoop(o.socket)
-        eventSink.yield(.on(way, moved: moved))
+        eventSink.yield(.on(way, moved: moved, number: number))
     }
 
     /// Both ways, the direct one a little ahead: whichever is open first. Away from home the direct one costs a moment, once for each network.
@@ -438,7 +454,7 @@ actor RelayConnection {
         if let s, s !== socket { return } // an old connection
         if socket != nil {
             Log.add("connection closed: \(Self.brief(error))")
-            eventSink.yield(.lost)
+            eventSink.yield(.lost(number))
         }
         socket = nil
         sendKey = nil

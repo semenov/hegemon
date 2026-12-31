@@ -35,6 +35,20 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(Set(computer.came.map(\.key)).count, 1, "under one key")
     }
 
+    /// A subscription stays with its connection.
+    func testOnOneConnection() async throws {
+        let c = await computer.connection()
+        let one = try await c.connectIfNeeded()
+        _ = try await c.request("SUB", "/chats", body: nil, timeout: 2, on: one)
+        computer.fate = { _ in .lost }
+        await fails(.connectionLost) { _ = try await c.request("SUB", "/chats/a", body: nil, timeout: 2, on: one) }
+        XCTAssertEqual(computer.sockets.count, 1, "it isn't sent again")
+        let two = try await c.connectIfNeeded()
+        XCTAssertNotEqual(one, two)
+        await fails(.connectionLost) { _ = try await c.request("SUB", "/chats/a", body: nil, timeout: 2, on: one) }
+        XCTAssertEqual(computer.came.count, 2)
+    }
+
     func testRequestLost() async throws {
         once(.lost)
         let c = await computer.connection()
