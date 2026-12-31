@@ -31,7 +31,7 @@ def there(*texts, within=20):
 
 def refused():
     """No network for 40 s."""
-    net(state='refuse'); send('R one'); fits('no network: it says that it waits', waits, 30); shot('waits'); send('R two'); time.sleep(12)
+    net(state='refuse'); send('R one'); fits('no network: it says that it waits', waits, 30); shot('waits'); send('R two'); time.sleep(34)
     assert not heard('R one'); net(); there('R one', 'R two', within=10)
 
 def hole():
@@ -53,10 +53,11 @@ def home():
 def ended():
     """The app is ended right after Send; then once more with no network, and begun again without one."""
     def end(): shell(f'am force-stop {APP}')
-    def again(): start(*DEBUG); fits('the list', lambda: seen('shop') or field()); tap('shop') if not field() else None
+    def again(off=False):
+        start(*DEBUG); fits('the list', lambda: seen("Hegemon's server doesn't answer", 'shop') if off else seen('shop')); time.sleep(1); tap('shop') # its card moves the list down
     net(delay=1500); write('E one'); x0, y0, x1, y1 = next(b for t, b in reversed(screen()) if t == 'Send'); shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; am force-stop {APP}')
     net(); time.sleep(1); print('   there before the new start:', heard('E one'), flush=True); again(); there('E one')
-    net(state='refuse'); send('E two'); send('E three'); fits('they wait', waits, 30); end(); again(); fits('they still wait after a new start', waits, 30); shot('again'); assert not heard('E two')
+    net(state='refuse'); send('E two'); send('E three'); fits('they wait', waits, 30); end(); again(off=True); fits('they still wait after a new start', waits, 30); shot('again'); assert not heard('E two')
     net(); there('E two', 'E three', within=10)
 
 def picture():
