@@ -51,6 +51,11 @@ type MadeThing struct {
 	Born int64  `json:"born,omitempty"` // made, unix ms
 	Mark string `json:"mark,omitempty"` // an image's content, the key a machine's ssh shows
 	Copy int    `json:"copy,omitempty"` // the copy of the project it was made in
+
+	// How it stood at the last look after the task (made_use.go).
+	Stopped int64  `json:"stopped,omitempty"` // turned off by the server, unix ms: it goes a week later if nobody starts it
+	Power   string `json:"power,omitempty"`   // of a virtual machine: on, off
+	By      string `json:"by,omitempty"`      // the containers on a volume that the server was to remove
 }
 
 const (
@@ -58,6 +63,7 @@ const (
 	madeGone    = "gone"    // removed by the agent, or gone by itself
 	madeRemoved = "removed" // by the server
 	madeUsed    = "used"    // somebody has used it since, so it stays
+	madeUnsure  = "unsure"  // a virtual machine that can't tell whether anybody has used it since, so it stays
 	madeOther   = "other"   // under its name there's something else now, which stays
 )
 
@@ -266,6 +272,10 @@ type madeUse struct {
 	last    time.Time // it was started, or used
 	project string    // of Docker's compose
 	from    string    // the folder of that
+	on      bool      // a container or a virtual machine: it runs
+	ended   time.Time // when a container ended
+	ports   []string  // of this computer that lead to it
+	ip      string    // its address
 }
 
 // look finds the thing by its ID (a short one, or a name, when it's being noted) and says what it is now.
@@ -298,12 +308,12 @@ func (m MadeThing) look() (now MadeThing, use madeUse, err error) {
 	const composes = "\t{{index .Labels \"com.docker.compose.project\"}}"
 	switch m.Kind {
 	case mkContainer:
-		f, err := inspect("container", "{{.Id}}\t{{.Name}}\t{{.Created}}\t{{.State.StartedAt}}\t{{index .Config.Labels \"com.docker.compose.project\"}}\t{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}")
+		f, err := inspect("container", "{{.Id}}\t{{.Name}}\t{{.Created}}\t{{.State.StartedAt}}\t{{index .Config.Labels \"com.docker.compose.project\"}}\t{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}\t{{.State.Running}}\t{{.State.FinishedAt}}\t{{range .NetworkSettings.Ports}}{{range .}}{{.HostPort}} {{end}}{{end}}")
 		if err != nil {
 			return now, use, err
 		}
 		now.ID, now.Name, now.Born = f[0], strings.TrimPrefix(f[1], "/"), date(f[2]).UnixMilli()
-		use = madeUse{date(f[3]), f[4], f[5]}
+		use = madeUse{last: date(f[3]), project: f[4], from: f[5], on: f[6] == "true", ended: date(f[7]), ports: slices.Compact(strings.Fields(f[8]))}
 	case mkNetwork:
 		f, err := inspect("network", "{{.Id}}\t{{.Name}}\t{{.Created}}"+composes)
 		if err != nil {
@@ -378,13 +388,13 @@ func (m MadeThing) lookMultipass() (now MadeThing, use madeUse, err error) {
 		return now, use, errGone
 	}
 	if !strings.EqualFold(in[i].State, "running") || len(in[i].IPv4) == 0 {
-		return now, use, errors.New("it's off, so it can't say who it is")
+		return now, use, errOff
 	}
 	ip := in[i].IPv4[0] // the others are networks inside it
 	s, err := madeRun(madeLook, nil, "/usr/bin/ssh-keyscan", "-T", "10", "-t", "ed25519", ip)
 	for _, l := range strings.Split(s, "\n") {
 		if f := strings.Fields(l); len(f) == 3 && f[0] == ip && f[1] == "ssh-ed25519" {
-			now.Mark = f[2]
+			now.Mark, use.on, use.ip = f[2], true, ip
 			return now, use, nil
 		}
 	}

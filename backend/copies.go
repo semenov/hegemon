@@ -608,6 +608,9 @@ func dropCopy(main, dir string) error {
 	if err := keepChanged(main, dir, was); err != nil {
 		return err
 	}
+	if err := keepRest(main, dir, was); err != nil {
+		return err
+	}
 	_, err := git(main, "worktree", "remove", "--force", dir)
 	return err
 }
@@ -631,7 +634,7 @@ func dropOldKept(main string, now time.Time) {
 	days, _ := os.ReadDir(top)
 	for _, d := range days {
 		if t, err := time.ParseInLocation("20060102-150405.000", d.Name(), time.Local); err == nil && now.Sub(t) > 30*24*time.Hour {
-			os.RemoveAll(filepath.Join(top, d.Name()))
+			removeAll(filepath.Join(top, d.Name()))
 		}
 	}
 }

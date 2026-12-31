@@ -5,11 +5,13 @@ struct MadeThing: Codable, Equatable, Sendable, Identifiable {
     var kind: String
     var id: String
     var name: String?
-    /// Nil, it's there; "gone", "removed" by the server; "kept" on purpose, "used" since by somebody, "other": there's something else under its name.
+    /// Nil, it's there; "gone", "removed" by the server; "kept" on purpose, "used" since by somebody, "unsure": it can't tell whether it was, "other": there's something else under its name.
     var state: String?
     var why: String?
     /// Why it couldn't be removed, in the words of the program that said so.
     var trouble: String?
+    /// Turned off by the server after the task, unix ms: removed a week later, if nobody starts it.
+    var stopped: Int64?
 
     var isGone: Bool { state == "gone" || state == "removed" }
 
@@ -45,11 +47,13 @@ struct MadeThing: Codable, Equatable, Sendable, Identifiable {
         switch state {
         case "kept": return tr("Stays: ", "Оставлено: ") + MD.plain(why ?? "")
         case "used": return tr("Stays: it was used after the task", "Оставлено: им пользовались после задачи")
+        case "unsure": return tr("Stays: it can't be told whether anybody has used it since", "Оставлено: не узнать, пользовались ли ею после задачи")
         case "other": return tr("There's something else under this name now, it stays", "Под этим именем теперь другое, его не трогаем")
         case nil: break
         default: return tr("Stays", "Оставлено") // from a newer server
         }
         if let trouble { return tr("Couldn't be removed yet: ", "Пока не удалось убрать: ") + trouble }
+        if stopped != nil { return tr("Turned off. Will be removed in a week if nobody starts it", "Остановлено. Уберётся через неделю, если никто не запустит") }
         return over ? tr("Will be removed by itself once nobody needs it", "Уберётся само, когда станет не нужно") : tr("There while the task goes on", "Есть, пока задача идёт")
     }
 }

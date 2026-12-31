@@ -170,6 +170,7 @@ copy %s made
 copy %s removed: not needed for %v
 copy %s stays: %s
 copy %s: %s is there already
+copy %s: %s kept in %s, %d MB
 copy %s: %s/%s moved to %s
 copy %s: %s: %v
 copy %s: %v
@@ -221,6 +222,7 @@ loaded %d chats
 local socket: %v
 local socket: no link given: %v
 log: %v
+machine %s stays: %v
 mail: %v
 models: %v
 models: the usual effort: %v
@@ -317,6 +319,7 @@ switched.json can't be saved: %v
 switched.json can't be used, a switch is explained once more: %v
 task %s: %s %s removed: its task is over
 task %s: %s %s stays: %s
+task %s: %s %s turned off: its task is over
 task %s: process %d of its session ended from %s
 tasks, links, inbox: saved again, after %s
 tasks: %d from chat %s (%s) into the store

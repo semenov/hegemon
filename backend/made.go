@@ -230,8 +230,13 @@ func madeText(made []MadeThing) string {
 			how = "removed by the app"
 		case madeUsed:
 			how = "stays: somebody has used it since"
+		case madeUnsure:
+			how = "stays: it can't be told whether somebody has used it since"
 		case madeOther:
 			how = "under this name there's something else now"
+		}
+		if m.State == "" && m.Stopped > 0 {
+			how = "turned off by the app, which removes it in a week if nobody starts it"
 		}
 		if m.State == "" && m.Trouble != "" {
 			how = "couldn't be removed: " + m.Trouble
@@ -306,35 +311,21 @@ func tidyMade(now time.Time) {
 
 func (c *Chat) tidyOne(t Todo, m MadeThing, use scratchUse, now time.Time) {
 	found, used, err := m.look()
-	if err != nil && !errors.Is(err, errGone) && m.Tool == "multipass" && c.madeDue(t, m, use, now) { // off, and it shows its key only while it's on
-		madeRun(3*time.Minute, nil, "multipass", "start", m.ID)
-		found, used, err = m.look()
+	if err == nil && m.Kind == mkVM && m.Tool != "multipass" && m.same(found) {
+		used, err = m.vmUse()
 	}
-	was := m
-	over := use.over
+	was, over := m, use.over
 	switch {
 	case errors.Is(err, errGone):
 		m.State = madeGone
-	case err != nil: // Docker is off, say: another time
+	case err != nil && !errors.Is(err, errOff): // Docker is off, say: another time
 		return
-	case !m.same(found):
+	case err == nil && !m.same(found):
 		m.State = madeOther
-	case over > 0 && !used.last.IsZero() && used.last.UnixMilli() > over+madeSlack.Milliseconds():
+	case m.Kind != mkVM && over > 0 && !used.last.IsZero() && used.last.UnixMilli() > over+madeSlack.Milliseconds():
 		m.State = madeUsed
 	default:
-		if !c.madeDue(t, m, use, now) {
-			return
-		}
-		if err := m.remove(); err != nil {
-			m.Trouble = clip(oneLine(err.Error()), 300)
-			break
-		}
-		if _, _, err := m.look(); !errors.Is(err, errGone) {
-			m.Trouble = "it's still there"
-			break
-		}
-		m.State, m.Trouble = madeRemoved, ""
-		log.Printf("task %s: %s %s removed: its task is over", t.Key, m.Kind, m.ID)
+		m = c.tidyUse(t, m, used, use, now)
 	}
 	if m == was {
 		return
@@ -355,7 +346,7 @@ func (c *Chat) tidyOne(t Todo, m MadeThing, use scratchUse, now time.Time) {
 const madeSlack = 5 * time.Minute
 
 // madeDue: nothing needs it any more, by the same rules as the session's temporary folder. And no task works in the copy it was made
-// in: one after another there uses the same names, so what the next one has found running may be this.
+// in: one after another there uses the same names, so what the next one has found running may be this. Nor does one under way speak of it.
 func (c *Chat) madeDue(t Todo, m MadeThing, use scratchUse, now time.Time) bool {
 	idle := scratchIdle
 	if id := m.ID[:min(12, len(m.ID))]; strings.Contains(t.Result, id) || len(m.Name) > 3 && strings.Contains(t.Result, m.Name) {
@@ -375,12 +366,15 @@ func (c *Chat) madeDue(t Todo, m MadeThing, use scratchUse, now time.Time) bool 
 			return false
 		}
 	}
+	if c.spokenOf(m, t.Room) {
+		return false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	uses := map[string]scratchUse{} // as it is this moment: it may have been taken up again
 	c.scratchUses(uses)
 	i := slices.IndexFunc(c.doneTodos, func(o Todo) bool { return o.ID == t.ID })
-	return !uses[t.Room].needed && i >= 0 && slices.Contains(c.doneTodos[i].Made, m)
+	return !uses[t.Room].needed && i >= 0 && slices.ContainsFunc(c.doneTodos[i].Made, func(o MadeThing) bool { return o.Kind == m.Kind && o.ID == m.ID && o.At == m.At && o.State == "" })
 }
 
 // inTmp: the folder is one of a task's own, a copy of the project or its temporary one.

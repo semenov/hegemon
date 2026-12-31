@@ -19,6 +19,7 @@ type madeRig struct {
 	room *Chat
 	has  map[string]string // "container c1": what inspect says
 	cmds []string
+	on   func(filter string) string // docker ps
 }
 
 func newMadeRig(t *testing.T) *madeRig {
@@ -38,6 +39,13 @@ func newMadeRig(t *testing.T) *madeRig {
 		args = args[2:] // -H <host>
 		id := args[len(args)-1]
 		switch {
+		case args[0] == "ps":
+			if r.on != nil {
+				return r.on(args[4]), nil
+			}
+		case args[0] == "stop":
+			r.cmds = append(r.cmds, "stop "+id)
+			r.has["container "+id] = strings.Replace(r.has["container "+id], "\ttrue\t", "\tfalse\t", 1)
 		case args[1] == "inspect":
 			if s, ok := r.has[args[0]+" "+id]; ok {
 				return s, nil
@@ -63,7 +71,7 @@ const testHost = "unix:///x.sock"
 func iso(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
 func (r *madeRig) container(id, name string, made, started time.Time) {
-	r.has["container "+id] = fmt.Sprintf("%s\t/%s\t%s\t%s\t\t", id, name, iso(made), iso(started))
+	r.has["container "+id] = fmt.Sprintf("%s\t/%s\t%s\t%s\t\t\tfalse\t0001-01-01T00:00:00Z\t", id, name, iso(made), iso(started))
 }
 
 func (r *madeRig) notes(fresh bool, things ...MadeThing) error {
@@ -329,6 +337,8 @@ func TestMadeMultipass(t *testing.T) {
 			return "10.0.0.5 ssh-ed25519 " + key, nil
 		case name == "multipass" && args[0] == "list":
 			return list, nil
+		case name == "multipass" && args[0] == "exec" && slices.Contains(args, "journalctl"):
+			return "-1 a Sat 2025-12-20 10:00:00 UTC Sat 2025-12-20 11:00:00 UTC\n 0 b Sun 2025-12-21 10:00:00 UTC Sun 2025-12-21 10:01:00 UTC", nil
 		case name == "multipass" && args[0] == "exec" && born != "":
 			return born, nil
 		case name == "multipass" && args[0] == "start":
@@ -363,6 +373,7 @@ func TestMadeMultipass(t *testing.T) {
 	r.c.mu.Lock()
 	r.c.finishTask(r.c.anyTask("a").ID, "Done.")
 	m := r.c.anyTask("a").Made[0]
+	m.Power = "off"
 	r.c.mu.Unlock()
 	r.room.mu.Lock()
 	r.room.proc, r.room.state.Status = nil, "idle"
@@ -374,13 +385,14 @@ func TestMadeMultipass(t *testing.T) {
 		r.c.mu.Unlock()
 	}
 	later := time.Now().Add(scratchLong + time.Hour)
+	again()
 	list, key = off, "AAAAkey2" // another machine under its name
 	if tidyMade(later); r.states() != "lab:other" || did != nil {
 		t.Fatal(r.states(), did)
 	}
 	again()
 	list, key = off, ""
-	if tidyMade(later); r.states() != "lab:" || did != nil { // it doesn't say who it is
+	if tidyMade(later); r.states() != "lab:unsure" || did != nil { // it doesn't say who it is
 		t.Fatal(r.states(), did)
 	}
 	list, key = off, "AAAAkey1"
@@ -425,6 +437,7 @@ func madeReal(t *testing.T, what string) {
 	}
 	tag := "hgm-made-" + strconv.Itoa(os.Getpid())
 	var kinds, theirs []string
+	shut := "" // while it's there, multipass exec doesn't get in
 	is := func(args ...string) bool { return exec.Command(args[0], args[1:]...).Run() == nil }
 	if what == "docker" && is("docker", "image", "inspect", "debian:trixie-slim") {
 		t.Cleanup(func() {
@@ -461,7 +474,9 @@ func madeReal(t *testing.T, what string) {
 			t.Skip("no multipass here")
 		}
 		dir := t.TempDir()
-		write(t, filepath.Join(dir, "multipass"), "#!/bin/sh\n[ \"$1\" = exec ] && { echo \"exec failed: ssh connection failed: 'Failed to connect: No route to host'\" >&2; exit 2; }\nexec '"+real+"' \"$@\"\n")
+		shut = filepath.Join(dir, "shut")
+		write(t, shut, "")
+		write(t, filepath.Join(dir, "multipass"), "#!/bin/sh\n[ \"$1\" = exec ] && [ -e '"+shut+"' ] && { echo \"exec failed: ssh connection failed: 'Failed to connect: No route to host'\" >&2; exit 2; }\nexec '"+real+"' \"$@\"\n")
 		os.Chmod(filepath.Join(dir, "multipass"), 0o755)
 		t.Setenv("PATH", dir+":"+path)
 		run(bin, "make", "--", "multipass", "launch", "--name", tag, "--disk", "5G", "--memory", "1G", "--cpus", "1")
@@ -501,6 +516,18 @@ func madeReal(t *testing.T, what string) {
 	room.proc, room.state.Status = nil, "idle"
 	room.mu.Unlock()
 	tidyMade(time.Now().Add(scratchLong + time.Hour))
+	if shut != "" {
+		m := made()[0]
+		if m.State != madeUnsure {
+			t.Errorf("%+v", m)
+		}
+		os.Remove(shut)
+		m.State = ""
+		r.c.mu.Lock()
+		r.c.setMade(r.c.anyTask("a").ID, m)
+		r.c.mu.Unlock()
+	}
+	tidyMade(time.Now().Add(3 * scratchLong)) // what ran was only turned off
 	for _, m := range made() {
 		if m.State != madeRemoved {
 			t.Errorf("%+v", m)

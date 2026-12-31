@@ -1061,7 +1061,8 @@ var parityProbes = []parityProbe{
 			r.mu.Unlock()
 		}
 		tidyMade(time.Now().Add(scratchLong + time.Hour))
-		x.check(!is(tag+"-try"), "it's gone after a week", string(mustJSON(x.todo(c, id).Made)))
+		tidyMade(time.Now().Add(3 * scratchLong)) // what ran was only turned off
+		x.check(!is(tag+"-try"), "it's gone after two weeks", string(mustJSON(x.todo(c, id).Made)))
 		x.check(is(theirs), "what isn't its own is there", theirs)
 	}},
 	{"heavy", false, func(x *probe) { // a big build while there's no memory: it goes by hegemon heavy, waits, and runs once there is

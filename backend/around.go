@@ -379,6 +379,9 @@ func dropInner(main, dir, was string) error {
 		if err := keepChanged(repo, at, filepath.Join(was, reposFolder, name)); err != nil {
 			return err
 		}
+		if err := keepRest(repo, at, filepath.Join(was, reposFolder, name)); err != nil {
+			return err
+		}
 		if _, err := git(repo, "worktree", "remove", "--force", at); err != nil {
 			return err
 		}

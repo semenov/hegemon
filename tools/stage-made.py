@@ -16,5 +16,6 @@ task('aa11aa', 'Проверить сайт на чистой системе', '
     dict(kind='container', id=box, name='garden-web', state='removed', at=now), dict(kind='image', id='garden:test', state='gone', at=now),
     dict(kind='simulator', id='EC6346C4-53F9-4513-8C08-724FF4AFEF4A', name='garden iPhone 17', state='kept', why='на нём снимаются экраны для магазина, он нужен каждой проверке', at=now),
     dict(kind='volume', id='garden_db', trouble='volume is in use - [4f1c]', at=now, host='unix:///nowhere', born=1),
+    dict(kind='vm', id='garden-old', tool='multipass', state='unsure', at=now), dict(kind='container', id='d2e1' * 16, name='garden-api', stopped=now, at=now, host='unix:///nowhere', born=1),
     dict(kind='elsewhere', id='Сервер garden-try в DigitalOcean', name='Сервер garden-try в DigitalOcean', at=now)])
 task('aa22aa', 'Обновить базу', 'Готово.', [dict(kind='container', id=box, name='garden-db', state='gone', at=now), dict(kind='vm', id='garden-lab', state='removed', at=now)])
