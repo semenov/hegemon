@@ -58,7 +58,7 @@ struct ModelFace: View {
     /// As wide as `Font.ui` draws it, with the text size of the phone's settings.
     static func width(_ s: String, _ size: CGFloat, _ w: UIFont.Weight) -> CGFloat {
         guard !s.isEmpty else { return 0 }
-        return ceil((s as NSString).size(withAttributes: [.font: Fonts.control(size, w)]).width) + 1
+        return ceil((s as NSString).size(withAttributes: [.font: Fonts.controlWidth(size, w)]).width) + 1
     }
 }
 
