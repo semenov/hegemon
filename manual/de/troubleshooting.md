@@ -4,7 +4,7 @@ Hinter den meisten Problemen steckt eine dieser Ursachen. Sieh zuerst hier nach.
 
 ## Keine Verbindung zum Computer
 
-Die App sagt es über der Projektliste und unter dem Namen des Chats. Sie versucht es von selbst weiter. Wenn es dabei bleibt:
+Die App sagt es über der Projektliste und unter dem Namen des Chats. Sind die Aufgaben noch nicht geladen, steht es auch dort. Sie versucht es von selbst weiter. Wenn es dabei bleibt:
 
 1. Ist er eingeschaltet und wach? Ein zugeklappter Laptop schläft.
 2. Hat er Internet? Öffne darauf irgendeine Website.

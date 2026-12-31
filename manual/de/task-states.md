@@ -23,6 +23,7 @@ Manchmal hat es nicht geklappt. Dann steht auf der Seite **Was schiefging**, und
 Daneben kann noch etwas stehen:
 
 - **Pausiert bis** und eine Uhrzeit: Das [Limit](limits.md#wenn-das-limit-fast-aufgebraucht-ist) des Agenten ist fast aufgebraucht. Nach dem Reset geht die Aufgabe von selbst weiter. Du hast es eilig? **Jetzt weitermachen**.
+- **Geht später weiter**: Das Limit ist ganz aufgebraucht. Nach dem Reset geht die Aufgabe von selbst weiter.
 - Eine Zeile mit dem aktuellen Schritt, damit du siehst, dass sich etwas tut.
 
 ## {violet|Wartet}

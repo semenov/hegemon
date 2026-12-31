@@ -23,6 +23,7 @@ Sometimes the work didn't come off. Then the page has **What went wrong** and th
 You may see one of these beside it:
 
 - **Paused till** and a time: the agent's [limit](limits.md#when-the-limit-is-nearly-used-up) is nearly used up. The task goes on by itself after the reset. In a hurry? **Go on now**.
+- **Goes on later**: the limit is used up to the end. The task goes on by itself after the reset.
 - A line with the current step, so that you know it's alive.
 
 ## {violet|Waiting}

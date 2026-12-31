@@ -4,7 +4,7 @@ Most troubles come down to one of these. Look here first.
 
 ## No connection to the computer
 
-The app says so over the list of projects and under a chat's name. It keeps trying by itself. If it goes on:
+The app says so over the list of projects and under a chat's name. Tasks that haven't loaded yet say it too. It keeps trying by itself. If it goes on:
 
 1. Is it on and awake? A laptop with a closed lid sleeps.
 2. Is it online? Open any site on it.

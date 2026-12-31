@@ -1,5 +1,7 @@
 # The tasks on the screen: the main screen's block, the project's tasks, a task's page and card
 
+**Tasks that haven't come yet** are never "No tasks" (hgm-5dscyx): the lists show what a chat does, a wheel or why there's no connection (`ChatComes` on iOS, `coming` on Android, `Coming` on the page). "No tasks" only once the list has loaded.
+
 ## On the main screen
 
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't

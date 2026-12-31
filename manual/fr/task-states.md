@@ -23,6 +23,7 @@ Parfois, le travail n’a pas abouti. La page affiche alors **Ce qui a échoué*
 Vous pouvez voir à côté :
 
 - **En pause jusqu’à** et une heure : la [limite](limits.md#quand-la-limite-est-presque-épuisée) de l’agent est presque épuisée. La tâche reprend toute seule après la réinitialisation. Ça presse ? **Reprendre maintenant**.
+- **Reprend plus tard** : la limite est entièrement épuisée. La tâche reprend toute seule après la réinitialisation.
 - Une ligne avec l’étape en cours, pour que vous sachiez que ça avance.
 
 ## {violet|En attente}

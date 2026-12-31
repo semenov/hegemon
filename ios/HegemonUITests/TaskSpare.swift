@@ -29,4 +29,39 @@ final class TaskSpare: XCTestCase {
         sleep(1)
         Tasks.shot(app, pre + "spare-goes")
     }
+
+    /// Nothing at all is left (stage-spare.py --used-up): said so, not "1%". Then the lists with no connection: why, not "No tasks".
+    /// Beside tools/break-connection.sh, TOWER_SHOTS=<dir>/shots.
+    func testUsedUp() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["TOWER_USED_UP"] != nil, let dir = env["TOWER_SHOTS"] else { throw XCTSkip("TOWER_USED_UP not set") }
+        let ru = env["TOWER_RU"] != nil, pre = ru ? "ru-" : "", lang = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
+        let app = XCUIApplication(), chat = ["-openChat", "d0e00000-1111-4222-8333-444444444444"]
+        app.launchArguments = ["-directAsked", "YES"] + chat + lang
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        app.buttons["tasks.open"].tap()
+        XCTAssertTrue(app.staticTexts.matching(identifier: "task.title").firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        Tasks.shot(app, pre + "used-up-list")
+        let says = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ru ? "Лимит агента исчерпан" : "limit is used up"))
+        XCTAssertTrue(says.firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1%'")).firstMatch.exists)
+        Tasks.tapSeen(app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == 'Paused in the middle'")))
+        sleep(2)
+        Tasks.shot(app, pre + "used-up-page")
+        FileManager.default.createFile(atPath: dir + "/ask-server-off", contents: nil)
+        sleep(3)
+        app.terminate()
+        app.launchArguments = ["-directAsked", "YES"] + lang
+        app.launch()
+        let tasks = app.buttons["tasks.open"].firstMatch // the general chat's: all the tasks
+        XCTAssertTrue(app.descendants(matching: .any)["offline.note"].firstMatch.waitForExistence(timeout: 30))
+        Tasks.shot(app, pre + "away-home")
+        tasks.tap()
+        sleep(2)
+        Tasks.shot(app, pre + "away-all")
+        XCTAssertFalse(app.staticTexts[ru ? "Задач нет" : "No tasks"].exists)
+        FileManager.default.createFile(atPath: dir + "/ask-server-on", contents: nil)
+    }
 }

@@ -74,7 +74,10 @@ final class ConnectAgents: XCTestCase {
     /// The failed task's page, and a chat not begun yet.
     func testTask() {
         unmark("claude.in")
-        el("today." + (ru ? "Ждёт вас" : "Needs you")).tap()
+        let need = el("today." + (ru ? "Ждёт вас" : "Needs you"))
+        if !need.waitForExistence(timeout: 8) { app.navigationBars.buttons.firstMatch.tap() } // the only project's chat opens by itself
+        XCTAssertTrue(need.waitForExistence(timeout: 10))
+        need.tap()
         let card = app.staticTexts["Поиск по чатам"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         shot("task-card")

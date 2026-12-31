@@ -23,6 +23,7 @@ Em geral é uma pergunta ou um pedido de permissão. A página diz o que acontec
 Ao lado do estado, pode aparecer:
 
 - **Em pausa até** e um horário: o [limite](limits.md#quando-o-limite-está-quase-no-fim) do agente está quase no fim. A tarefa continua sozinha depois da renovação. Está com pressa? **Continuar agora**.
+- **Continua depois**: o limite acabou de vez. A tarefa continua sozinha depois da renovação.
 - Uma linha com a etapa atual, para você saber que o trabalho está andando.
 
 ## {violet|Em espera}

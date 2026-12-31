@@ -23,6 +23,7 @@ A veces el trabajo no sale. Entonces la página tiene **Qué salió mal** y el b
 Al lado puedes ver una de estas cosas:
 
 - **En pausa hasta** y una hora: el [límite](limits.md#cuando-el-límite-está-casi-agotado) del agente está casi agotado. La tarea sigue sola cuando se renueva. ¿Tienes prisa? **Continuar ahora**.
+- **Continúa más tarde**: el límite está agotado del todo. La tarea sigue sola cuando se renueva.
 - Una línea con el paso actual, para que sepas que sigue viva.
 
 ## {violet|En espera}

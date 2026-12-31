@@ -162,4 +162,5 @@ Copies and merging: `docs/task-copies.md`.
   - Seen: "Paused till 15:05" on the card, why and "Go on now" on its page, a line under Auto, a notice in the session. One quiet notification for each limit and reset, whatever the number of tasks and projects (`tellSpare`, `spare-told.json`). The chat's agent isn't told by a
     message, which would take from what's left; `hegemon task list` says it.
   - Fields for the app: `limit` with `spare` (percent left) in a task, `spare` in `auto`, `low` in `moves` (not offered for a task). An older app says "the limit is used up".
+  - Used up to the end meanwhile (the chats do that): `Left` is 0, `spare` isn't sent, and every place says "used up", with "Goes on later" on the card, not "1% is left" (hgm-5dscyx). `laterTill` in the apps is the time without `spare`.
   - Tests: `spare_test.go`; live, with the limit staged (`lowStaged`): `TOWER_PARITY_ONLY=spare`; the screens: `TaskSpare` (docs/testing.md).
