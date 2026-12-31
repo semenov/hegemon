@@ -52,7 +52,7 @@ def sheet(name, files):
     for i in range(0, len(files), 8): sh('montage', *files[i:i + 8], '-tile', '4x' if SIZES[name][4] == 0 and name != 'tablet' else '2x', '-geometry', '460x+8+8' if SIZES[name][4] == 0 and name != 'tablet' else '900x+8+8', '-background', '#555', f'{S}/sheets/{name}-{i // 8}.png'); print('   ', f'{S}/sheets/{name}-{i // 8}.png', flush=True)
 def look(name, sides, links):
     px, dpi, letters, language, turned = SIZES[name]; w, h = map(int, px.split('x'))
-    shell(f'wm size {px}; wm density {dpi}; settings put system font_scale {letters}; settings put system accelerometer_rotation 0; settings put system user_rotation {turned}; cmd locale set-app-locales {APP} --locales {language}'); time.sleep(2)
+    shell(f'wm size {px}; wm density {dpi}; settings put system font_scale {letters}; settings put system accelerometer_rotation 0; settings put system user_rotation {turned}'); speaks(language); time.sleep(2)
     if turned: w, h = h, w
     files = []
     for b in sides:
@@ -68,7 +68,7 @@ def main():
         for b in 'ab':
             opens(links[b]); fits('asked', lambda: seen('Connect') or seen('Подключить')); tap('Connect' if seen('Connect') else 'Подключить'); time.sleep(3)
             for n in names: SIZES[f'{n}_{b}'] = SIZES[n]; look(f'{n}_{b}', [b], links)
-            shell(f'wm size reset; wm density reset; settings put system font_scale 1.0; settings put system user_rotation 0; cmd locale set-app-locales {APP} --locales en'); time.sleep(1.5)
+            shell(f'wm size reset; wm density reset; settings put system font_scale 1.0; settings put system user_rotation 0'); speaks('en'); time.sleep(1.5)
     finally: shell('wm size reset; wm density reset')
 if __name__ == '__main__':
     try: run(main)

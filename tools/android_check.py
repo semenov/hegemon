@@ -1,5 +1,5 @@
 """What the checks of the Android app on the emulator share: a relay and servers of their own in <dir>, the screen read and tapped (android-connection.py, android-writing.py, android-tasks.py)."""
-import html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
+import base64, html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
 S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('HEGEMON_COPY', 0))
 here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'ai.semenov.hegemon'
 # On a real phone (docs/android-cases.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
@@ -58,6 +58,11 @@ DEBUG = ('--ez checkList true', '--ez byRelay true', f'--es relay ws://127.0.0.1
 def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
 # On a phone over its lock, as an alarm clock is: nobody is there to unlock it, and the lock stays. No card about consent either, as on the emulator
 def start(*extra): shell('input keyevent WAKEUP; ' * bool(PHONE) + f'am start -W -n {APP}/{NAMES}.MainActivity ' + ' '.join(extra) + ' --ez overLock true --ez asksConsent false' * bool(PHONE))
+def speaks(language):
+    """The app's language; before Android 13 the system keeps none for an app, and it does so itself."""
+    if int(shell('getprop ro.build.version.sdk')) >= 33: return shell(f'cmd locale set-app-locales {APP} --locales {language}')
+    kept = base64.b64encode(f'<map><string name="language">{language}</string></map>'.encode()).decode()
+    shell(f"am force-stop {APP}; run-as {APP} sh -c 'mkdir -p shared_prefs; echo {kept} | base64 -d > shared_prefs/settings.xml'"); start(*DEBUG)
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -p {APP} -d '{l}'")
 def screen():
     out = shell('timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
@@ -81,7 +86,7 @@ def connected(): return log().count('connected in')
 
 def stage(*boxes, fill=None):
     """The app without anything, the relay and the servers with their chats, or with what `fill` puts there. Returns each one's link; ID has their numbers."""
-    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0'); shell('cmd statusbar collapse; input keyevent WAKEUP' + '; wm dismiss-keyguard' * (not PHONE), quiet=True) # Android 10 starts locked, and `am start -W` waits there for good; the shade stays down after another script
+    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0'); shell('cmd statusbar collapse; input keyevent WAKEUP' + '; wm dismiss-keyguard; settings put secure stylus_handwriting_enabled 0' * (not PHONE), quiet=True) # Android 10 starts locked, and `am start -W` waits there for good; the shade stays down after another script
     for d in ('a/state', 'b/state', 'data', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
     if fill: fill()

@@ -4,11 +4,12 @@ tied by a link and by the digits, the list through breaks of every kind, another
   tools/android.sh run && tools/android-connection.py <dir with relayd, hegemon and client.test> [port]
 client.test: `../tools/go.sh test -c -o <dir>/client.test .` in backend/; it changes the chats, by TestSend with a stand-in for Claude.
 Pictures go to <dir>/shots. Prints a line for each check, some two minutes; fails at the first that isn't so."""
-import os, re, sys, threading, time
+import os, re, shutil, sys, threading, time
 sys.dont_write_bytecode = True
 from android_check import *
 
 def main():
+    for d in ('newcomer', 'while-away'): shutil.rmtree(f'{S}/a/projects/{d}', ignore_errors=True) # of an earlier run
     links = stage('a', 'b')
 
     start(*DEBUG)

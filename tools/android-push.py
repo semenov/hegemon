@@ -55,10 +55,11 @@ def main():
     run(); fits('the first page', lambda: seen('Scan the code'))
     opens(link('b')); tap('Connect'); fits('tied to the second computer', lambda: seen('base', 'backups'), 30)
     opens(link('a')); tap('Connect'); fits('tied to the first', lambda: seen('MacBook Pro', 'city-bike'), 30)
-    fits('asked about notifications, with why', lambda: seen('Notifications', 'when an answer is ready')); shot('ask')
-    assert not device().get('push_token'), 'an address before they were allowed'
-    tap('Allow'); time.sleep(1); shot('ask-system'); tap('Allow')
-    fits('the question is gone', lambda: not seen('when an answer is ready'))
+    if int(shell('getprop ro.build.version.sdk')) >= 33: # before that they're allowed from the start
+        fits('asked about notifications, with why', lambda: seen('Notifications', 'when an answer is ready')); shot('ask')
+        assert not device().get('push_token'), 'an address before they were allowed'
+        tap('Allow'); time.sleep(1); shot('ask-system'); tap('Allow')
+        fits('the question is gone', lambda: not seen('when an answer is ready'))
     fits('the computer has the address', lambda: (len(device().get('push_token') or '') > 100 if REAL else device().get('push_token') == ADDRESS) and device()['push_kind'] == 'google', 60)
 
     shell('input keyevent HOME'); time.sleep(1)
