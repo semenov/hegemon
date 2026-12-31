@@ -426,7 +426,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 		if t.Skipped == "" {
 			return "", errors.New("this task is done and waits for nothing: answer the user in your message. If they want something more done, hegemon task go"), true
 		}
-		text, need, err := r.takeReport(req.Text, t.asksPermit())
+		text, need, err := r.takeReport(req.Text, t.asksPermit(), t, c.meta.Project)
 		if err != nil {
 			return "", err, true
 		}

@@ -13,6 +13,8 @@
     { "what": "the format until Dec 22", "text": "Restart the server?\n\n```replies\nYes, restart\n- No\n```\n", "body": "Restart the server?", "replies": ["Yes, restart", "No"] },
     { "what": "the old one, still being written", "text": "Go on?\n```replies\nYes", "body": "Go on?", "replies": ["Yes"] },
     { "what": "the old one, something follows it", "text": "```replies\nA\n```\nmore text", "body": "```replies\nA\n```\nmore text", "replies": [] },
+    { "what": "a picture beside an answer is shown with its button (Inbox entry, pictures)", "text": "Which icon?\n\n- → The moon ![](icons/moon.png)\n- → ![The track](<my icons/track (2).png>)", "body": "Which icon?", "replies": ["The moon", "The track"] },
+    { "what": "a picture without a word is no answer", "text": "Which icon?\n\n- → The moon\n- → ![](track.png)", "body": "Which icon?", "replies": ["The moon"] },
     { "text": "plain answer", "body": "plain answer", "replies": [] }
   ]
 }

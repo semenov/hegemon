@@ -15,16 +15,18 @@ import (
 //	need: decide | allow | do | know, and what exactly
 //	then: what follows from each answer
 //	advice: what the agent would do (may be left out)
+//	pictures: ![what it shows](path), one in a line, where there are some (question_pictures.go)
 //	question: the question itself, a notification shows it alone
 //	- → ready answers
 
 // Brief is the parts of a question, as the inbox shows them.
 type Brief struct {
-	Happened string `json:"happened,omitempty"`
-	Kind     string `json:"kind,omitempty"` // decide | allow | do | know
-	Need     string `json:"need,omitempty"`
-	Then     string `json:"then,omitempty"`
-	Advice   string `json:"advice,omitempty"`
+	Happened string    `json:"happened,omitempty"`
+	Kind     string    `json:"kind,omitempty"` // decide | allow | do | know
+	Need     string    `json:"need,omitempty"`
+	Then     string    `json:"then,omitempty"`
+	Advice   string    `json:"advice,omitempty"`
+	Pictures []Picture `json:"pictures,omitempty"`
 
 	question string
 	replies  []string
@@ -43,6 +45,7 @@ var briefParts = map[string]string{
 	"need": "need", "needed": "need", "нужно": "need", "что нужно": "need", "что нужно от вас": "need", "от вас": "need",
 	"then": "then", "что дальше": "then", "дальше": "then", "что будет дальше": "then", "что будет": "then",
 	"advice": "advice", "совет": "advice", "мой совет": "advice",
+	"pictures": "pictures", "picture": "pictures", "картинки": "pictures", "картинка": "pictures",
 	"question": "question", "вопрос": "question",
 }
 
@@ -53,9 +56,16 @@ var (
 )
 
 // parseBrief reads the parts; without any the whole text is Happened, and its last paragraph the question.
-func parseBrief(text string) Brief {
-	body, replies := splitReplies(strings.TrimSpace(text))
-	b := Brief{replies: replies}
+func parseBrief(text string) (b Brief) {
+	body, raw := splitRaw(strings.TrimSpace(text))
+	b = Brief{replies: plainReplies(raw)}
+	var own []Picture // beside the answers
+	for _, r := range raw {
+		_, in := replyOf(r)
+		own = append(own, in...)
+	}
+	show := func(in []Picture) { b.Pictures = append(b.Pictures, in...) }
+	defer func() { b.Pictures = tied(append(b.Pictures, own...), b.replies) }()
 	parts, at, fence := map[string][]string{}, "", false
 	bullets, deep := false, 0 // how the first part's name stands: an item of a list in a part ("- Дальше: …") names no other part
 	for _, l := range strings.Split(body, "\n") {
@@ -74,12 +84,20 @@ func parseBrief(text string) Brief {
 		}
 		parts[at] = append(parts[at], l)
 	}
-	get := func(p string) string { return strings.TrimSpace(strings.Join(parts[p], "\n")) }
+	get := func(p string) string {
+		s, in := withoutImages(strings.TrimSpace(strings.Join(parts[p], "\n")))
+		show(in)
+		return s
+	}
 	if !b.named {
+		var in []Picture
+		body, in = withoutImages(body)
+		show(in)
 		b.question = theQuestion(body)
 		b.Happened = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(body), b.question))
 		return b
 	}
+	show(namedPictures(strings.Join(parts["pictures"], "\n")))
 	b.Happened = strings.TrimSpace(get("") + "\n\n" + get("happened"))
 	b.Then, b.Advice, b.question = get("then"), get("advice"), get("question")
 	b.Need = get("need")
@@ -165,8 +183,8 @@ func (b Brief) missing(permit bool) (out []string) {
 }
 
 // check is the error that sends it back, nil if it's whole.
-func (b Brief) check(permit bool) error {
-	list := b.missing(permit)
+func (b Brief) check(permit bool, more ...string) error {
+	list := append(b.missing(permit), more...)
 	if len(list) == 0 {
 		return nil
 	}
@@ -204,6 +222,11 @@ func (b Brief) markdown(ru bool) string {
 // report is a blocked task's: the parts, then the question and its ready answers as they always stood.
 func (b Brief) report() string {
 	s := b.markdown(inRussian(b.Happened + b.question))
+	for _, p := range b.Pictures {
+		if p.Reply == "" && p.src != "" {
+			s += "\n\n![" + p.Alt + "](<" + p.src + ">)"
+		}
+	}
 	if b.question != "" {
 		s += "\n\n" + b.question
 	}
@@ -222,12 +245,17 @@ var checkBriefs = true
 
 // takeBrief is what of the agent's words is kept, or why they go back. returned counts how often they did. asked: enough of a question
 // for the last time.
-func takeBrief(text string, permit bool, returned *int, asked func(string) bool) (Brief, error) {
-	b := parseBrief(text)
+func takeBrief(b Brief, text string, permit bool, returned *int, asked func(string) bool) (Brief, error) {
+	bad := b.badPictures()
+	if *returned == 0 && !permit && b.looks() {
+		bad = append(bad, looksWithout)
+	}
 	if !checkBriefs && !b.named && (permit || asked(text)) {
+		b.good()
 		return b, nil
 	}
-	err := b.check(permit)
+	err := b.check(permit, bad...)
+	b.good()
 	if err == nil {
 		*returned = 0
 		return b, nil
@@ -244,9 +272,10 @@ const briefWords = `happened: <what this is about and what has come up, in two t
 need: <one word: decide, allow, do or know> <what exactly is needed from them, and why it's theirs; several steps as a Markdown list on the lines below, each on its own: 1. …>
 then: <what happens after each answer, and what happens while there's none; more than two things, a list too>
 advice: <what you would choose, and why; leave the line out if you have none>
+pictures: <only if it's about something that can be seen: ![what it shows](path) for each, one in a line, files on this computer; one that stands for a ready answer goes beside that answer instead>
 question: <the one question or request, in one or two short sentences: a notification shows only this, so it names the thing and what is proposed: not "Which option do you choose?" but "Shall the shop's discount be counted in percent, though two shops still send it in euros?">
 
-- → <a ready answer that says what it does: "Yes, buy it">
+- → <a ready answer that says what it does: "Yes, buy it"; with a picture of its own: The moon ![](path/moon.png)>
 - → <another; two to four of them, or none if they can't be short>`
 
 const permitWords = `happened: <what the task is about, what this step does and why it's needed, in plain sentences for somebody who has forgotten the task; several steps as a Markdown list, each on a line of its own: 1. …>

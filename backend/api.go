@@ -163,6 +163,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET inbox":
 		return 200, inboxPage(u.Query().Get("before"))
 	case "GET inbox :id":
+		if id == "picture" {
+			return inboxPicture(u.Query().Get("id"), u.Query().Get("p"), u.Query().Get("small") != "")
+		}
 		return inboxEntry(u.Query().Get("id"))
 	case "POST inbox :id":
 		if id == "answer" {

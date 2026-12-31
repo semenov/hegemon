@@ -51,7 +51,7 @@ func TestBrief(t *testing.T) {
 	checkBriefs = true
 	defer func() { checkBriefs = checked }()
 	for i := range maxReturns {
-		_, err := takeBrief("Склады не сошлись.\n\nКакой взять?", false, &n, asksClearly)
+		_, err := takeBrief(parseBrief("Склады не сошлись.\n\nКакой взять?"), "Склады не сошлись.\n\nКакой взять?", false, &n, asksClearly)
 		if (err == nil) != (i == maxReturns-1) {
 			t.Fatal(i, err)
 		}

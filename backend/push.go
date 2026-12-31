@@ -63,6 +63,10 @@ func pushBox(key []byte, macID string, n pushNote, g *Glance) ([]byte, error) {
 		}
 	}
 	plain := mustJSON(m)
+	if len(n.pic) > 0 && len(plain)+len(n.pic)+100 <= maxBoxPlain { // the words and the buttons go first
+		m["pic"] = n.pic
+		plain = mustJSON(m)
+	}
 	if len(plain) > maxBoxPlain { // answers as long as that aren't for buttons
 		delete(m, "picks")
 		if n.Do == doPick {
@@ -121,7 +125,9 @@ type pushNote struct {
 	// How it's answered without the app (note_answer.go); "": only a tap.
 	Do, To string
 	Picks  []string
-	Agent  string // whose engine the answer goes to: the phone sends words only to one its user has agreed to
+	Shots  *noteShots      // its picture (question_pictures.go)
+	pic    json.RawMessage // where it lies, for one phone
+	Agent  string          // whose engine the answer goes to: the phone sends words only to one its user has agreed to
 }
 
 var pushClient = &http.Client{Timeout: 30 * time.Second}
@@ -181,6 +187,9 @@ func postPush(id *identity, m map[string]any) (gone, again bool, err error) {
 var pushAgain = []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second}
 
 func pushTo(d pairedDevice, n pushNote) {
+	if d.can(canNotePicture) {
+		n.pic = n.Shots.pass()
+	}
 	for try := 0; ; try++ {
 		gone, again, err := sendPush(d, n)
 		if err == nil {
@@ -268,6 +277,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		return
 	}
 	entry := ""
+	var shots *noteShots
 	body, asks := "", turn.Error != ""
 	var replies []string
 	if turn.Error != "" {
@@ -279,6 +289,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 			for _, q := range c.meta.Questions {
 				if q.ID == c.lastAnswerItem().ID || q.Msg == c.lastAnswerItem().ID {
 					entry = questionEntry(c.meta.ID, q.ID)
+					shots = &noteShots{folder: c.meta.ID, list: q.pictures(), text: c.lastAnswer(), dir: c.projectDir()}
 				}
 			}
 		}
@@ -301,7 +312,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}
-	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry, Agent: c.meta.Engine}
+	n := pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry, Agent: c.meta.Engine, Shots: shots}
 	if entry != "" {
 		n.asks(doPick, entry, replies)
 	} else if turn.Error == "" {

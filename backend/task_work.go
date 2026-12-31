@@ -340,7 +340,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			}
 		}
 		var err error
-		if req.Text, need, err = r.takeReport(req.Text, permits); err != nil {
+		if req.Text, need, err = r.takeReport(req.Text, permits, &t, c.meta.Project); err != nil {
 			return "", err
 		}
 	}
@@ -403,13 +403,17 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 }
 
 // takeReport is what a blocked task asks, checked (brief.go): as the user reads it, and its parts for the inbox. r is the task's session.
-func (r *Chat) takeReport(text string, permit bool) (string, *Brief, error) {
+func (r *Chat) takeReport(text string, permit bool, t *Todo, project string) (string, *Brief, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.meta.Engine == engineCodex {
+	codex, main := r.meta.Engine == engineCodex, folderOf(project)
+	r.mu.Unlock()
+	if codex {
 		text = cxShown(text, false)
 	}
-	b, err := takeBrief(text, permit, &r.returned, asksClearly)
+	b := readBrief(text, taskPictures(t.ID), func(src string) string { return reportFile(src, main, t.Key) })
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b, err := takeBrief(b, text, permit, &r.returned, asksClearly)
 	if err != nil {
 		return "", nil, err
 	}
@@ -843,6 +847,9 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
 		if now := c.anyTask(t.ID); now != nil {
 			n.Entry = now.entry(c.meta.ID)
+			if now.Need != nil {
+				n.Shots = &noteShots{folder: taskPictures(t.ID), list: now.Need.Pictures}
+			}
 			if n.asks(doPick, n.Entry, t.Replies); t.asksPermit() {
 				n.asks(doAllow, n.Entry, nil)
 			}
@@ -896,6 +903,8 @@ const taskUsage = `usage, the text on standard input:
     hegemon task context [<q3>]: what the user has to know to answer it, in the parts it names; hegemon task go [<q3>]: their words have decided it;
     hegemon task schedule add, list, show, edit, pause, resume, run, remove: tasks at a set time, once or again and again (alone it says how);
     hegemon task notify: something important that they have to know and needn't answer
+  in a question's parts, a blocked report's too, pictures: ![what it shows](path), one in a line, or one beside the ready answer it stands for:
+    - → The moon ![](moon.png)
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon heavy [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once there's room for it; hegemon load: what's free;

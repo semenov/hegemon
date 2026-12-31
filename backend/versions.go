@@ -22,30 +22,31 @@ const apiVersion = 16
 // serverCan: what an app has to know of before it asks for it or shows it, told sealed, in GET /api/version. The names of a server that says none
 // follow from its number (ServerInfo.since in Versions.swift; the numbers here are when). A name stays for as long as the thing does.
 var serverCan = []string{
-	"repeat",         // 3, a repeated request is recognised (repeat.go)
-	"places",         // 4, folders are connected (places.go)
-	"agent_setup",    // 5, agents are installed and signed in to (agent_setup.go)
-	"task_talk",      // 6, talks on tasks
-	"cancel",         // 7, tasks are cancelled (cancel.go)
-	"topics",         // 8 (topics.go)
-	"speech",         // 9, the speech model (dictation_phone.go)
-	"repos",          // 10, projects around repositories (around.go)
-	"files",          // 11, a project's files (project_files.go)
-	"naming",         // 12, new projects named here (naming.go)
-	"task_changes",   // 13, what a task changed (task_changes.go)
-	"usage",          // 14
-	"sites",          // 15 (site.go)
-	"undo",           // 16, what a task changed is undone (undo.go)
-	"worked_out",     // whose words, how a task stands, a question's answers come ready (wire.go); later names have no number
-	"hearing",        // Dec 31, dictation is recognized here for a device that leaves it to the computer (hearing.go)
-	"log",            // Dec 31, the log without names and words, for a report of a problem (sharelog.go)
-	"hearing_models", // the same day, by one of several models, and in a language (hearing_files.go)
-	"requests",       // the same day, a task's branch is sent for review (requests.go)
-	"deleted",        // the same day, deleted chats come back (deleted.go)
-	"screen",         // the same day, no notifications about what a device says it shows (looking.go)
-	"note_answers",   // the same day, a notification is answered without the app (note_answer.go)
-	"glance",         // and how the work goes on the lock screen and in a widget (live.go)
-	"chat_search",    // the same day, search in a chat (chat_search.go)
+	"repeat",            // 3, a repeated request is recognised (repeat.go)
+	"places",            // 4, folders are connected (places.go)
+	"agent_setup",       // 5, agents are installed and signed in to (agent_setup.go)
+	"task_talk",         // 6, talks on tasks
+	"cancel",            // 7, tasks are cancelled (cancel.go)
+	"topics",            // 8 (topics.go)
+	"speech",            // 9, the speech model (dictation_phone.go)
+	"repos",             // 10, projects around repositories (around.go)
+	"files",             // 11, a project's files (project_files.go)
+	"naming",            // 12, new projects named here (naming.go)
+	"task_changes",      // 13, what a task changed (task_changes.go)
+	"usage",             // 14
+	"sites",             // 15 (site.go)
+	"undo",              // 16, what a task changed is undone (undo.go)
+	"worked_out",        // whose words, how a task stands, a question's answers come ready (wire.go); later names have no number
+	"hearing",           // Dec 31, dictation is recognized here for a device that leaves it to the computer (hearing.go)
+	"log",               // Dec 31, the log without names and words, for a report of a problem (sharelog.go)
+	"hearing_models",    // the same day, by one of several models, and in a language (hearing_files.go)
+	"requests",          // the same day, a task's branch is sent for review (requests.go)
+	"deleted",           // the same day, deleted chats come back (deleted.go)
+	"screen",            // the same day, no notifications about what a device says it shows (looking.go)
+	"note_answers",      // the same day, a notification is answered without the app (note_answer.go)
+	"glance",            // and how the work goes on the lock screen and in a widget (live.go)
+	"chat_search",       // the same day, search in a chat (chat_search.go)
+	"question_pictures", // Dec 31 (question_pictures.go)
 }
 
 // appRule is what this server wants of an app, by the number it says in its hello (0: from before Dec 25). Each app has a ladder of its own:

@@ -29,9 +29,10 @@ var (
 
 // giveContext is `hegemon task context [q3]`. Caller doesn't hold c.mu.
 func (c *Chat) giveContext(key, text string) (string, error) {
+	b := c.readBrief(text)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	b, err := takeBrief(text, false, &c.returned, func(string) bool { return true })
+	b, err := takeBrief(b, text, false, &c.returned, func(string) bool { return true })
 	if err != nil {
 		return "", err
 	}
@@ -48,6 +49,14 @@ func (c *Chat) giveContext(key, text string) (string, error) {
 	c.context = nil
 	c.setBrief(q.ID, b)
 	return "Noted for " + q.key() + ": " + q.quoted(), nil
+}
+
+// readBrief: caller doesn't hold c.mu.
+func (c *Chat) readBrief(text string) Brief {
+	c.mu.Lock()
+	id, dir := c.meta.ID, c.projectDir()
+	c.mu.Unlock()
+	return readBrief(text, id, func(src string) string { return resolvePicture(src, dir) })
 }
 
 // setBrief: caller holds c.mu.
@@ -193,13 +202,14 @@ const maxNotices = 5
 
 const noticeWords = `happened: <what has happened, in plain sentences for somebody who has read nothing else>
 then: <what it means for them, and what happens now by itself; several steps as a Markdown list, each on a line of its own: 1. …>
+pictures: <only if there's something to see: ![what it shows](path) for each, one in a line; else leave the line out>
 question: <the same in one short sentence: a notification shows only this>`
 
 // giveNotice is `hegemon task notify`: something important that needs no answer. It stands in the feed too.
 func (c *Chat) giveNotice(text string) (string, error) {
-	b := parseBrief(text)
+	b := c.readBrief(text)
 	b.Kind = needKnow
-	var bad []string
+	bad := b.badPictures()
 	for _, s := range b.missing(false) {
 		bad = append(bad, s)
 	}
@@ -267,7 +277,7 @@ func (c *Chat) askingRules() string {
 	if c.isRoom() {
 		return ""
 	}
-	s := inboxPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt + "\n\n" + checkPrompt + "\n\n" + cleanPrompt
+	s := inboxPrompt + "\n\n" + picturesPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt + "\n\n" + checkPrompt + "\n\n" + cleanPrompt
 	if c.hasSites() {
 		s += "\n\n" + sitePrompt
 	}

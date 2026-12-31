@@ -309,6 +309,7 @@ push to %s: %q
 push to %s: %v
 push to phone failed: %v
 push: %s token %s
+push: the picture: %v
 relay: %s of %d bytes is too big, not sent
 relay: %s unpaired itself
 relay: %v

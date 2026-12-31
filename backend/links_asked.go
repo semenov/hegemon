@@ -282,7 +282,7 @@ func (c *Chat) answeringCommand(r *Chat, how string, req localRequest) (out stri
 		note(func(a *Answering) { a.Go = true })
 		return "Noted. Change nothing yet: this task goes on in its turn, before those not begun, with the project open for writing, and has the question again then." + end, nil, true
 	case "blocked":
-		text, need, err := r.takeReport(req.Text, t.asksPermit())
+		text, need, err := r.takeReport(req.Text, t.asksPermit(), &t, c.meta.Project)
 		if err != nil {
 			return "", err, true
 		}

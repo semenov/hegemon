@@ -22,18 +22,19 @@ import (
 
 // OpenQuestion is one the user hasn't answered.
 type OpenQuestion struct {
-	ID      string   `json:"id"`   // the item it ends
-	N       int      `json:"n"`    // q3 for the agent: a number of its own, places in the list change
-	Text    string   `json:"text"` // the question alone (theQuestion)
-	Replies []string `json:"replies"`
-	At      int64    `json:"at"`              // unix ms
-	Began   int64    `json:"began,omitempty"` // its turn did, and ended
-	Ended   int64    `json:"ended,omitempty"`
-	Brief   *Brief   `json:"brief,omitempty"`   // its context, for one who has read nothing else (context.go)
-	Msg     string   `json:"msg,omitempty"`     // the comment that asks it now, if it changed there (threads.go)
-	Nudged  bool     `json:"nudged,omitempty"`  // the agent was asked for its context
-	Checked int      `json:"checked,omitempty"` // and whether it still stands, so often
-	Doubted bool     `json:"doubted,omitempty"` // it took it back over some news, and was asked whether that's so
+	ID      string    `json:"id"`   // the item it ends
+	N       int       `json:"n"`    // q3 for the agent: a number of its own, places in the list change
+	Text    string    `json:"text"` // the question alone (theQuestion)
+	Replies []string  `json:"replies"`
+	At      int64     `json:"at"`              // unix ms
+	Began   int64     `json:"began,omitempty"` // its turn did, and ended
+	Ended   int64     `json:"ended,omitempty"`
+	Brief   *Brief    `json:"brief,omitempty"`    // its context, for one who has read nothing else (context.go)
+	Shown   []Picture `json:"pictures,omitempty"` // the message's (question_pictures.go)
+	Msg     string    `json:"msg,omitempty"`      // the comment that asks it now, if it changed there (threads.go)
+	Nudged  bool      `json:"nudged,omitempty"`   // the agent was asked for its context
+	Checked int       `json:"checked,omitempty"`  // and whether it still stands, so often
+	Doubted bool      `json:"doubted,omitempty"`  // it took it back over some news, and was asked whether that's so
 }
 
 const (
@@ -100,6 +101,11 @@ func (c *Chat) openQuestion(turn *Item) {
 	}
 	c.meta.Questions = list[:min(len(list), maxOpen)]
 	c.scheduleSave()
+	for _, o := range c.meta.Questions {
+		if o.ID == q.ID && o.Msg == q.Msg {
+			c.showsPictures(o)
+		}
+	}
 	if q.Brief == nil {
 		time.AfterFunc(contextAfter+time.Second, c.askContexts)
 	}

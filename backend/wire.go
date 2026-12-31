@@ -518,10 +518,11 @@ type wireMeta struct {
 }
 
 type wireQuestion struct {
-	ID      string   `json:"id"`
-	Text    string   `json:"text"`
-	Replies []string `json:"replies"`
-	Brief   *Brief   `json:"brief,omitempty"`
+	ID       string    `json:"id"`
+	Text     string    `json:"text"`
+	Replies  []string  `json:"replies"`
+	Brief    *Brief    `json:"brief,omitempty"`
+	Pictures []Picture `json:"pictures,omitempty"`
 }
 
 type wireAuto struct {
@@ -564,7 +565,7 @@ func (m ChatMeta) wire() wireMeta {
 		ContextTokens: m.ContextTokens, ContextWindow: m.ContextWindow, Archived: m.Archived, Pinned: m.Pinned, AnsweredAt: m.AnsweredAt, ReadAt: m.ReadAt,
 		Auto: m.Auto.wire(), TaskRules: m.TaskRules, Holds: m.Holds, Of: m.Of, Task: m.Task, TopicOf: m.TopicOf, ReadOnly: m.ReadOnly}
 	for _, q := range m.Questions {
-		w.Questions = append(w.Questions, wireQuestion{q.ID, q.Text, q.Replies, q.Brief})
+		w.Questions = append(w.Questions, wireQuestion{q.ID, q.Text, q.Replies, q.Brief.bare(), q.pictures()})
 	}
 	return w
 }

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
 	"log"
 	"net/http"
 	"net/url"
@@ -12,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -61,7 +64,7 @@ func resolvePicture(src, projectDir string) string {
 const maxPicture = 2_500_000
 
 // preparePicture reads a picture for the phone: as it is when the phone can show it and it's
-// small enough, else as a JPEG at most 2560 pixels on a side (toJPEG: HEIC, TIFF and the rest).
+// small enough, else as a JPEG at most 4096 pixels on a side (toJPEG: HEIC, TIFF and the rest).
 func preparePicture(path string) ([]byte, error) {
 	path = nowAt(path)
 	st, err := os.Stat(path)
@@ -87,8 +90,13 @@ func preparePicture(path string) ([]byte, error) {
 	}
 	tmp.Close()
 	defer os.Remove(tmp.Name())
-	for _, side := range []string{"2560", "1600"} {
-		if err := toJPEG(path, tmp.Name(), side); err != nil {
+	sides := []int{2560, 1600}
+	if size, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil { // a long sheet stays readable; and nothing is blown up
+		long := max(size.Width, size.Height)
+		sides = []int{min(4096, long), min(2560, long), min(1600, long)}
+	}
+	for _, side := range sides {
+		if err := toJPEG(path, tmp.Name(), strconv.Itoa(side)); err != nil {
 			return nil, fmt.Errorf("%s isn't a picture the "+computer+" can read (%w)", filepath.Base(path), err)
 		}
 		if data, err = os.ReadFile(tmp.Name()); err == nil && len(data) <= maxPicture {

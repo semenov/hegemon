@@ -22,28 +22,29 @@ import (
 
 // Entry is a line of the inbox.
 type Entry struct {
-	ID        string   `json:"id"`
-	Kind      string   `json:"kind"` // question | ask | task | stopped | notice | signin
-	Need      string   `json:"need"` // decide | allow | do | know
-	At        int64    `json:"at"`   // unix ms
-	Chat      string   `json:"chat"`
-	Project   string   `json:"project"`
-	ProjectRu string   `json:"project_ru,omitempty"`
-	Topic     bool     `json:"topic,omitempty"`
-	Item      string   `json:"item,omitempty"` // in the chat: a jump there
-	Task      string   `json:"task,omitempty"`
-	Key       string   `json:"key,omitempty"`
-	Title     string   `json:"title,omitempty"` // the task's
-	Failed    bool     `json:"failed,omitempty"`
-	Question  string   `json:"question"`
-	Ru        string   `json:"question_ru,omitempty"`
-	Replies   []string `json:"replies,omitempty"`
-	Brief     *Brief   `json:"brief,omitempty"`
-	Command   string   `json:"command,omitempty"` // what would run
-	SignIn    string   `json:"signin,omitempty"`  // the agent to sign in to (agent_login.go)
-	By        Author   `json:"by"`
-	Comments  int      `json:"comments,omitempty"`
-	Busy      bool     `json:"busy,omitempty"` // a comment is being answered
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind"` // question | ask | task | stopped | notice | signin
+	Need      string    `json:"need"` // decide | allow | do | know
+	At        int64     `json:"at"`   // unix ms
+	Chat      string    `json:"chat"`
+	Project   string    `json:"project"`
+	ProjectRu string    `json:"project_ru,omitempty"`
+	Topic     bool      `json:"topic,omitempty"`
+	Item      string    `json:"item,omitempty"` // in the chat: a jump there
+	Task      string    `json:"task,omitempty"`
+	Key       string    `json:"key,omitempty"`
+	Title     string    `json:"title,omitempty"` // the task's
+	Failed    bool      `json:"failed,omitempty"`
+	Question  string    `json:"question"`
+	Ru        string    `json:"question_ru,omitempty"`
+	Replies   []string  `json:"replies,omitempty"`
+	Brief     *Brief    `json:"brief,omitempty"`
+	Pictures  []Picture `json:"pictures,omitempty"` // question_pictures.go
+	Command   string    `json:"command,omitempty"`  // what would run
+	SignIn    string    `json:"signin,omitempty"`   // the agent to sign in to (agent_login.go)
+	By        Author    `json:"by"`
+	Comments  int       `json:"comments,omitempty"`
+	Busy      bool      `json:"busy,omitempty"` // a comment is being answered
 
 	Closed int64   `json:"closed,omitempty"` // unix ms
 	How    string  `json:"how,omitempty"`
@@ -144,7 +145,8 @@ func (c *Chat) entries() (out []Entry) {
 	for _, q := range c.meta.Questions {
 		e := c.entry()
 		e.ID, e.Kind, e.Need, e.At, e.Item = questionEntry(c.meta.ID, q.ID), "question", needDecide, q.At, q.ID
-		e.Question, e.Replies, e.Brief = q.Text, q.Replies, q.Brief
+		e.Question, e.Replies, e.Brief = q.Text, q.Replies, q.Brief.bare()
+		e.Pictures = q.pictures()
 		if q.Brief != nil && q.Brief.Kind != "" && q.Brief.Kind != needKnow {
 			e.Need = q.Brief.Kind
 		}
@@ -223,7 +225,7 @@ func (c *Chat) taskEntry(t *Todo) (Entry, bool) {
 	}
 	if t.Need != nil {
 		b := *t.Need
-		if e.Brief = &b; !t.asksPermit() && b.Kind != "" && b.Kind != needKnow {
+		if e.Brief, e.Pictures = b.bare(), b.Pictures; !t.asksPermit() && b.Kind != "" && b.Kind != needKnow {
 			e.Need = b.Kind
 		}
 	} else if !t.Failed {
@@ -423,13 +425,14 @@ func noticesSince(chat string, since time.Time) (n int) {
 // addNotice: caller holds c.mu.
 func addNotice(c *Chat, it *Item, b Brief) {
 	e := c.entry()
-	e.ID, e.Kind, e.Need, e.At, e.Item, e.Question, e.Brief = "n/"+c.meta.ID+"/"+it.ID, "notice", needKnow, it.TS.UnixMilli(), it.ID, it.Text, &b
+	e.ID, e.Kind, e.Need, e.At, e.Item, e.Question, e.Brief = "n/"+c.meta.ID+"/"+it.ID, "notice", needKnow, it.TS.UnixMilli(), it.ID, it.Text, b.bare()
+	e.Pictures = b.Pictures
 	inbox.mu.Lock()
 	readInbox()
 	inbox.Notices = append([]Entry{e}, inbox.Notices...)
 	saveInbox()
 	inbox.mu.Unlock()
-	notifyIf(true, pushNote{Chat: c.meta.ID, Entry: e.ID, Title: c.name(), TitleRu: c.nameRu(), Body: it.Text, BodyRu: it.Text})
+	notifyIf(true, pushNote{Chat: c.meta.ID, Entry: e.ID, Title: c.name(), TitleRu: c.nameRu(), Body: it.Text, BodyRu: it.Text, Shots: &noteShots{folder: c.meta.ID, list: b.Pictures}})
 	listChanged()
 }
 
