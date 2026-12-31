@@ -82,9 +82,11 @@ struct SettingsSheet: View {
             divider
             SpeechModelRow()
             divider
-            opens(ConsentSheet.title, Engine.allCases.filter { Consent.shared.has($0) }.map(\.name).joined(separator: ", "), id: "consent") { consent = true }
-                .panel(isPresented: $consent) { ConsentSheet().environment(store) }
-            divider
+            if !store.isExample {
+                opens(ConsentSheet.title, Engine.allCases.filter { Consent.shared.has($0) }.map(\.name).joined(separator: ", "), id: "consent") { consent = true }
+                    .panel(isPresented: $consent) { ConsentSheet().environment(store) }
+                divider
+            }
             says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
             if store.server?.wantsNewerApp == true {
                 divider

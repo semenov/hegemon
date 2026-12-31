@@ -30,6 +30,7 @@ comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its com
   consent was taken back stays with that reason, and "Send again" asks.
 - **What the server sends by itself** (`describe.go`, the gate's judges, names of chats) is named in the card: another agent signed in there may get a small part. Projects are described only once there's a chat or a task (`anyTalk`). The server doesn't know the consents. A new use of that kind: change `ConsentWords.others`.
 - The privacy policy's link shows once `ConsentWords.policy` is set.
+- The example (`isExample`) never asks: nothing leaves the device there.
 - The simulator and the unit tests never ask (`Consent.make`); `-demoConsent YES` is a new device, `-demoConsent` forgets at each start. UI test: `ConsentAsk`.
 
 ## What came of it in the settings

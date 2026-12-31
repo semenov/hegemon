@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 extension Consent {
-    func has(_ e: Engine) -> Bool { has(e.tag) }
+    /// In the example nobody's agent is there and nothing leaves the device.
+    func has(_ e: Engine) -> Bool { Computers.shared.current.isExample || has(e.tag) }
 
     /// Whether words may go to that agent; the card asks if it isn't known yet. It comes over whatever is on the screen, by UIKit: words are sent
     /// from the chat, from panels, pages and menus alike.
@@ -105,7 +106,7 @@ struct ConsentSheet: View {
 
     /// Those that are on the computer, and any agreed to before.
     private var agents: [Engine] {
-        Engine.allCases.filter { e in consent.has(e) || !store.agentsKnown || store.agent(e).state != .absent }
+        Engine.allCases.filter { e in consent.has(e.tag) || !store.agentsKnown || store.agent(e).state != .absent }
     }
 
     var body: some View {
@@ -118,7 +119,7 @@ struct ConsentSheet: View {
                 VStack(spacing: 0) {
                     ForEach(agents) { e in
                         if e != agents.first { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 16) }
-                        Toggle(isOn: Binding(get: { consent.agreed[e.tag] != nil || consent.has(e) }, set: { on in
+                        Toggle(isOn: Binding(get: { consent.agreed[e.tag] != nil || consent.has(e.tag) }, set: { on in
                             if on { Task { _ = await consent.ask(e) } } else { Haptics.tap(); consent.takeBack(e.tag) }
                         })) {
                             VStack(alignment: .leading, spacing: 3) {
