@@ -122,6 +122,7 @@ chat %s: not taken from the program %q: %s
 chat %s: not written whole: %v
 chat %s: opencode: %v
 chat %s: opencode: the task's rules after a compact: %v
+chat %s: ordering its tasks panicked: %v, where follows %s
 chat %s: permission reply: %v
 chat %s: pictures: %v
 chat %s: read with its tail, after a stop that wasn't orderly

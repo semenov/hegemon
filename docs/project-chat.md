@@ -113,6 +113,7 @@ How tasks are queued: `docs/task-queue.md`; work for other projects and HQ: `doc
     - **What the list shows is what's done next.** The list also orders itself (`askedFirst`, `ranked`); one put somewhere on purpose keeps the rank of its neighbour there (`Todo.Place`, `settle`), until something better happens to it by itself (the user starts it,
       another task begins to wait for it) or it starts.
       Put first, it's before all, also what the user started or answers later. `pick` still takes what's finished and only to be merged before those that start by themselves.
+    - `askedFirst` sorts `c.todos` in place: a `*Todo` taken before it points at another task after it. Find the task anew by its ID. On Dec 31 that crashed the server (hgm-h4dua9): put first past one that waits for the user. `TestMovePastBlocked`.
     - What continues a task moves along with it and never before it; one put between the two breaks nothing (`keepFollowing`). A later drag of another task leaves that alone (`dragged` finds the one that was moved; the app sends the whole list).
     - `--alone` put first: the others end, it goes, nothing that changes files starts beside it. `--read-only` ones go beside, so only their order among themselves counts. One that waits for others keeps its place and is passed over meanwhile.
       One that needs the user, has failed, or is only to be merged isn't moved: the refusal says why.

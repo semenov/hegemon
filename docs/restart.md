@@ -85,6 +85,10 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - Not in a task's conversation: the queue goes on with a task. A talk in a finished task's session that a crash cuts off is still silent.
   - `Answering` changes with the state, so `setActivity` saves when it does: else a turn's end could be on the disk with "at work" beside it.
   - Tests: `TestCrash*`, `TestShuffled` after each of its crashes, and on the screen `CrashCut` with `tools/crash-cut.sh`.
+- **A panic in a `hegemon` command ends the server, on purpose** (`answerLocal`; hgm-h4dua9). Most locks are let go of without a `defer`: caught there, a chat or the whole store could stay locked for good, and a half-made change be saved.
+  A crash is over in some 15 s, and what was saved is whole; a lock left held is not over till somebody notices. Nobody can tell from outside which of some hundred locks the command held.
+  - Caught only where it's safe: `ordering` (`order.go`), around working out the order of the tasks. It saves and sends nothing and never lets go of the chat's lock; the list goes back to what it was, the trace into the log, an error to the agent.
+  - Another such place: only by the same rules. `callAPI` (the apps' requests) does catch all, from the first days, and has that risk.
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
   `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
   `TOWER_OPENCODE=1 go test -race -run TestOpenCodeRestarts`.

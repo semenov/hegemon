@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -265,4 +266,88 @@ func TestOrderTold(t *testing.T) {
 			t.Error(rev, n)
 		}
 	}
+}
+
+// With one that needs the user before those not begun, whatever is put first passes it by: the list is sorted once more after the move
+// (Dec 31: the server crashed there, by a pointer to the place in the list, where that one stood by then).
+func TestMovePastBlocked(t *testing.T) {
+	for _, how := range []string{"move", "add"} {
+		for place, want := range map[string]string{
+			"first":    "B|B,X,A!,C,D,D2|true",
+			"last":     "B|B,A!,C,D,D2,X|true",
+			"before C": "B|B,X,A!,C,D,D2|true",
+			"before D": "B|B,A!,C,X,D,D2|true",
+			"after B":  "B|B,X,A!,C,D,D2|true", // which is being done
+			"after C":  "B|B,A!,C,X,D,D2|true",
+			"after D2": "B|B,A!,C,D,D2,X|true",
+		} {
+			t.Run(how+" "+place, func(t *testing.T) {
+				r := newAutoRig(t)
+				r.held("A", "B", "C", "D", "D2")
+				r.call("PATCH", "todos", map[string]any{"id": "D2", "follows": true})
+				r.call("POST", "auto", map[string]any{"on": true})
+				r.want("A|A,B,C,D,D2|true")
+				r.report("blocked", "Which?")
+				r.want("B|A!,B,C,D,D2|true")
+				at := place
+				if way, ref, ok := strings.Cut(place, " "); ok {
+					at = way + " " + r.todo(ref).Key
+				}
+				id := "X"
+				if how == "move" {
+					r.held("X") // which holds the queue
+					r.call("POST", "auto", map[string]any{"on": true})
+					r.moves("X", place, "is moved")
+				} else {
+					out, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "add", Title: "New", Text: "do it", Place: at, Why: "It's broken"})
+					if err != nil || !strings.Contains(out, "The order now:") {
+						t.Fatal(out, err)
+					}
+					r.c.mu.Lock()
+					id = r.c.todos[slices.IndexFunc(r.c.todos, func(x Todo) bool { return x.Title == "New" })].ID
+					r.c.mu.Unlock()
+				}
+				if s := strings.Replace(r.state(), id, "X", 1); s != want {
+					t.Fatalf("%q, want %q", s, want)
+				}
+				if x := r.todo(id); x.Place == nil || x.Place.Why != "It's broken" || r.todo("A").Place != nil {
+					t.Fatal(x.Place, r.todo("A").Place)
+				}
+			})
+		}
+	}
+}
+
+// Alone in line, any place is the first.
+func TestMoveOnlyOne(t *testing.T) {
+	for _, place := range []string{"first", "last", "after B"} {
+		r := newAutoRig(t)
+		r.held("A", "B", "C")
+		r.call("POST", "auto", map[string]any{"on": true})
+		r.want("A|A,B,C|true")
+		r.report("blocked", "Which?")
+		r.want("B|A!,B,C|true")
+		r.moves("C", place)
+		r.want("B|B,C,A!|true")
+	}
+}
+
+// A mistake of ours while the order is worked out: the list is as it was, whoever asked hears of it, and the chat's lock isn't left held.
+func TestOrderingPanics(t *testing.T) {
+	r := newAutoRig(t)
+	r.held("A", "B", "C")
+	was := r.state()
+	r.c.mu.Lock()
+	out, err := r.c.ordering(func() (string, error) {
+		r.c.todos[0], r.c.todos[2] = r.c.todos[2], r.c.todos[0]
+		r.c.todos[1].Follows = true
+		r.c.todos = r.c.todos[:2]
+		var none *Place
+		return none.To, nil
+	})
+	r.c.mu.Unlock()
+	if out != "" || err == nil || r.state() != was || r.todo("B").Follows {
+		t.Fatal(out, err, r.state())
+	}
+	r.moves("C", "first", "1. "+r.todo("C").Key)
 }

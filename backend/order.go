@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -204,6 +205,32 @@ func placeIn(s string) (how, key string, err error) {
 // moveTask puts a task, with what continues it, to its place in the list: `hegemon task move`, from the project's chat or HQ (by).
 // Caller holds c.mu.
 func (c *Chat) moveTask(key, place, why, by string) (string, error) {
+	out, err := c.ordering(func() (string, error) { return c.reorder(key, place, why, by) })
+	if err != nil {
+		return "", err
+	}
+	c.todosChanged()
+	c.stepSoon()
+	return out, nil
+}
+
+// ordering runs f, which only works out a new order of the tasks. Should it panic, the list is as it was before, whoever asked is told,
+// and the server goes on. That's safe only for such an f: it saves and sends nothing, never lets go of c.mu, and the locks it takes
+// besides are let go of by a defer. Elsewhere a panic ends the server on purpose (docs/restart.md). Caller holds c.mu.
+func (c *Chat) ordering(f func() (string, error)) (out string, err error) {
+	was := slices.Clone(c.todos)
+	defer func() {
+		if p := recover(); p != nil {
+			c.todos = was
+			log.Printf("chat %s: ordering its tasks panicked: %v, where follows\n%s", c.meta.ID[:8], p, debug.Stack())
+			out, err = "", errors.New("an error in Hegemon itself, noted in its log: the order is as it was")
+		}
+	}()
+	return f()
+}
+
+// reorder is moveTask's own part, for ordering. Caller holds c.mu.
+func (c *Chat) reorder(key, place, why, by string) (string, error) {
 	how, ref, err := placeIn(place)
 	if err != nil {
 		return "", err
@@ -285,12 +312,10 @@ func (c *Chat) moveTask(key, place, why, by string) (string, error) {
 	t.event(evMoved, why)
 	e := &t.Events[len(t.Events)-1]
 	e.Who, e.Place = by, t.Place.To
-	c.askedFirst("")
+	c.askedFirst("") // sorts the list in place: another task may stand where t points now
+	t = &c.todos[c.todoAt(id)]
 	log.Printf("chat %s: task %s: moved from %s: %s", c.meta.ID[:8], t.Key, by, t.Place.To)
-	out := c.orderText(*c.findTask(key))
-	c.todosChanged()
-	c.stepSoon()
-	return out, nil
+	return c.orderText(*t), nil
 }
 
 // continues is the open task this one goes on after, in its session, nil for none. Caller holds c.mu.
