@@ -150,7 +150,7 @@ struct CommentRow: View {
                 } else if !c.words.isEmpty {
                     Folded(text: MD.plain(c.words), size: 16, spacing: 3, folds: c.by.kind != "user" && c.words.count > 1500, id: "comment") {
                         if c.by.kind == "user", c.passed != true {
-                            SelectableText(text: c.words, size: 16.5, spacing: 3)
+                            SaidWords(text: c.words)
                         } else {
                             MarkdownView(text: c.words)
                         }

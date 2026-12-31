@@ -152,6 +152,14 @@ struct ChatView: View {
         return line
     }
 
+    /// The card about an agent that can't work stands in place of the box.
+    private var noAgent: Bool {
+        guard let store = chat.store, !chat.state.works, chat.loaded else { return false }
+        return store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready
+    }
+
+    private var replyBox: String? { noAgent ? nil : Composer.draftKey(chat.store?.mac?.id, chat.id) }
+
     var body: some View {
         #if DEBUG
         let _ = Frames.note("chat")
@@ -265,7 +273,7 @@ struct ChatView: View {
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
         .modifier(KeepsPlace(chat: chat, follow: follow, led: led, settle: settle) { (more, fresh) = (false, false) })
-        .scrollDismissesKeyboard(.immediately)
+        .repliesGo(to: replyBox) // and a scroll puts the keyboard away
         .onScrollGeometryChange(for: Bool.self) { g in
             g.visibleRect.maxY >= g.contentSize.height - 100
         } action: { _, near in
@@ -360,7 +368,7 @@ struct ChatView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
-                if let store = chat.store, !chat.state.works, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
+                if let store = chat.store, noAgent {
                     NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: tasksLine,
                                 others: chat.continueOn(store),
                                 connecting: $connecting, picking: $picking, agents: $agents)

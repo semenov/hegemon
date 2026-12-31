@@ -171,11 +171,12 @@ struct SelectableText: View {
     var spacing: CGFloat = 0
     @Environment(\.discuss) private var discuss
     @Environment(\.searchWords) private var searched // SwiftUI's own text can't mark them
+    @Environment(\.replyBox) private var replyBox
 
     var body: some View {
         let _ = ProjectLink.revision
-        // SwiftUI's own selectable text has no place for "Discuss separately" in its menu.
-        if discuss == nil, searched == nil, TaskKey.ranges(in: text).isEmpty, ProjectLink.matches(in: text).isEmpty {
+        // SwiftUI's own selectable text has no place for "Reply" and "Discuss separately" in its menu.
+        if discuss == nil, searched == nil, replyBox == nil, TaskKey.ranges(in: text).isEmpty, ProjectLink.matches(in: text).isEmpty {
             Text(text).font(.ui(size)).lineSpacing(spacing).foregroundStyle(color).textSelection(.enabled)
         } else {
             RichText(attributed: attributed, hugs: true)

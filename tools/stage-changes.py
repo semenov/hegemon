@@ -62,6 +62,6 @@ task('hgm-chng55', 'Проверить, хватает ли воды', [own()], 
 task('hgm-chng66', 'Давняя задача', [own(dict(hash='deadbee', subject='Long ago'))], 4, 'Сделано давно.')
 iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 json.dump(dict(meta=dict(id=chat, project='garden', title='garden', created=iso, updated=iso, started=True, prompt_rev=99, auto=dict(paused=True)), items=[
-    dict(id='u1', kind='user', text='Что сделано?', ts=iso, state='sent'), dict(id='x1', kind='text', text='hgm-chng22, hgm-chng33, hgm-chng44, hgm-chng55 и hgm-chng66.', ts=iso, state='done'), dict(id='n1', kind='turn', ts=iso, duration_ms=9000)]),
+    dict(id='u1', kind='user', text='Что сделано?', ts=iso, state='sent'), dict(id='x0', kind='text', text='Полив налажен: у каждой грядки своё время, и кран закрывается сам. Осталось приветствие на сайте.', ts=iso, state='done'), dict(id='x1', kind='text', text='hgm-chng22, hgm-chng33, hgm-chng44, hgm-chng55 и hgm-chng66.', ts=iso, state='done'), dict(id='n1', kind='turn', ts=iso, duration_ms=9000)]),
     open(f'{S}/state/chats/{chat}.json', 'w'), ensure_ascii=False)
 print(chat)

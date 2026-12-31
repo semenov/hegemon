@@ -876,7 +876,7 @@ func (c *Chat) summary() Summary {
 				p = mdLink.ReplaceAllString(p, "$1") // a link is its name, not a path
 			}
 			if it.Kind == "user" && (it.From == "" || it.From == fromList) {
-				p = "You: " + p
+				p = "You: " + afterQuotes(p)
 			}
 			s.Preview = clip(oneLine(p), 140)
 		}
@@ -1038,6 +1038,21 @@ func (c *Chat) stateCopy() ChatState {
 	st.Running = c.proc != nil
 	st.Queued = len(c.queued) + len(c.heldBack)
 	return st
+}
+
+// afterQuotes: the user's own words under the places they answer (lines with "> ", the app's Quotes.swift); all of it if there are none.
+func afterQuotes(s string) string {
+	rest := s
+	for strings.HasPrefix(rest, ">") {
+		_, rest, _ = strings.Cut(rest, "\n")
+		if after, ok := strings.CutPrefix(rest, "\n"); ok {
+			rest = after
+		}
+	}
+	if strings.TrimSpace(rest) == "" {
+		return s
+	}
+	return rest
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

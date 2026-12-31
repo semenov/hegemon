@@ -14,7 +14,7 @@ import Foundation
         // What was on its way when the app was closed: whether it got there isn't known, so it's in its box again.
         if let going = d.dictionary(forKey: goingKey) as? [String: String], !going.isEmpty {
             let typed = d.dictionary(forKey: name) as? [String: String] ?? [:]
-            d.set(typed.merging(going) { t, was in was + "\n\n" + t }, forKey: name)
+            d.set(typed.merging(going) { t, was in Quote.together(was, t) }, forKey: name)
             d.removeObject(forKey: goingKey)
         }
         return name
@@ -76,8 +76,7 @@ extension Drafts {
     }
 
     static func putBack(_ text: String, _ e: Enclosed, in id: String) {
-        let typed = self.text(id) ?? ""
-        keep([text, typed].filter { !$0.isEmpty }.joined(separator: "\n\n"), for: id)
+        keep(Quote.together(text, self.text(id) ?? ""), for: id)
         keep(e + enclosed(id), for: id)
         NotificationCenter.default.post(name: changed, object: id)
     }

@@ -135,6 +135,13 @@ struct CodeSheet: @unchecked Sendable {
     }
 }
 
+extension NSMutableAttributedString {
+    /// Without the line ends that aren't in the file.
+    func dropPieceEnds() {
+        enumerateAttribute(.pieceEnd, in: NSRange(location: 0, length: length), options: .reverse) { v, r, _ in if v != nil { deleteCharacters(in: r) } }
+    }
+}
+
 private extension NSAttributedString.Key {
     /// A line's end that isn't in the file.
     static let pieceEnd = NSAttributedString.Key("hegemon.pieceEnd")
@@ -142,6 +149,9 @@ private extension NSAttributedString.Key {
 
 struct CodeView: UIViewRepresentable {
     let sheet: CodeSheet
+    /// The file, and what's done with lines of it picked to write about; nil: they can only be copied.
+    var path = ""
+    var write: ((Quote) -> Void)?
     /// The end is near: the next part.
     let more: () -> Void
 
@@ -166,12 +176,14 @@ struct CodeView: UIViewRepresentable {
 
     func updateUIView(_ v: CodeTextView, context: Context) {
         context.coordinator.more = more
+        (context.coordinator.path, context.coordinator.write) = (path, write)
         context.coordinator.show(sheet)
     }
 
     final class Holder: NSObject, UITextViewDelegate, NSTextLayoutManagerDelegate {
         weak var view: CodeTextView?
         var more: () -> Void = {}
+        var path = "", write: ((Quote) -> Void)?
         private(set) var sheet: CodeSheet?
         /// What came while something was selected: shown once it isn't.
         private var waiting: CodeSheet?
@@ -202,6 +214,16 @@ struct CodeView: UIViewRepresentable {
             sheet = new
             v.attributedText = new.shown
             if let top { go(v, to: new.moved(top.at, from: old), top.off) }
+        }
+
+        func textView(_ v: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard let write, let q = sheet?.quote(path, range) else { return nil }
+            var all = suggestedActions
+            all.insert(UIAction(title: tr("Write about it", "Написать об этом"), image: UIImage(systemName: "square.and.pencil")) { [weak v] _ in
+                v?.selectedRange = NSRange(location: 0, length: 0)
+                write(q)
+            }, at: min(1, all.count))
+            return UIMenu(children: all)
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -264,7 +286,7 @@ final class CodeTextView: UITextView {
     override func copy(_ sender: Any?) {
         guard let t = attributedText, selectedRange.length > 0 else { return }
         let part = NSMutableAttributedString(attributedString: t.attributedSubstring(from: selectedRange))
-        part.enumerateAttribute(.pieceEnd, in: NSRange(location: 0, length: part.length), options: .reverse) { v, r, _ in if v != nil { part.deleteCharacters(in: r) } }
+        part.dropPieceEnds()
         UIPasteboard.general.string = part.string
     }
 }

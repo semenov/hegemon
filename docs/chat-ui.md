@@ -86,6 +86,12 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   - Read meanwhile: "… has read it already", and nothing changes. The connection breaks: asked again till there's a yes or no, else the words might be nowhere.
   - What was attached is taken from memory (`Outbox.recent`, the last five), else fetched from the computer *before* the message is taken back. A secret is only in memory: sent from another device or before a new start, the button isn't there.
   - In the caption's own line: a row of its own would move the chat as it comes and goes. Not on Android yet.
+- **Replying to a place** (hgm-erupkf, Dec 31, `Views/Quotes.swift`): "Reply" ("Ответить") in the menu of selected text, before "Discuss separately", in answers, your own messages, code blocks and tables. What was selected stands over the text in the
+  box, with a cross, several one under another, and the keyboard opens. It goes as an ordinary message: lines with `> `, your words below; the bubble shows the quotes with a bar (a tap opens a long one), the list's preview skips them (`afterQuotes`).
+  - **The draft is that very text**, so a quote is kept, put back after a failure and sent again by what was there before; `Quote.split` takes the quotes off its beginning, and only if `Quote.join` gives the same text back. A draft changed from outside goes through `Drafts.quote` / `Quote.together`, not by joining strings.
+  - Where a reply goes is `\.replyBox` in the environment, the key of the box on that screen; nil where there's none (an agent that isn't signed in, a cancelled task), and then there's no "Reply". A task's conversation has no box: the quote goes into the one on the task's page, which opens.
+  - A quote alone isn't sent: it needs words or something attached.
+  - `QuoteTests`; in the simulator the UI test `Replies` (its variables are at its top).
 - **One box everywhere a message is written** (the user, Dec 25: "why does a task have a different input from the chat's?"): the chat, a new
   project, a task's page, a task's session all use `Composer` whole. There was an `attachable` switch that hid the plus for tasks; don't bring one back.
   Not it, on purpose: a question card's "Something else…" (`AskCard`; the agents' question tools take only a text back, the chat's own box is right below), and the

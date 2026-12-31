@@ -702,6 +702,7 @@ struct RichText: UIViewRepresentable {
         context.coordinator.openMacFile = context.environment.openMacFile
         context.coordinator.taskLinks = context.environment.taskLinks
         context.coordinator.discuss = context.environment.discuss
+        context.coordinator.replyBox = context.environment.replyBox
         // Compared with what was given before, not with what the view says: it puts other fonts in for characters ours don't have.
         let old = context.coordinator.shown
         guard old?.string !== text.string else { return }
@@ -777,6 +778,7 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     var openMacFile: ((String) -> Void)?
     var taskLinks: TaskLinks?
     var discuss: ((String?) -> Void)?
+    var replyBox: String?
     var shown: ProseText?
     /// Sizes measured for the text shown, by the width offered (`RichText.sizeThatFits`).
     var sizes: [CGFloat: CGSize] = [:]
@@ -807,12 +809,15 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
         return UITextItem.MenuConfiguration(menu: defaultMenu)
     }
 
-    /// Selected text: "Discuss separately" right after Copy (Topics.swift).
+    /// Selected text: "Reply" (Quotes.swift) and "Discuss separately" (Topics.swift) right after Copy.
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let discuss, range.length > 0 else { return nil }
-        let part = textView.attributedText.map { Clipboard.clean($0.attributedSubstring(from: range)).string }
+        guard range.length > 0, let part = textView.attributedText?.attributedSubstring(from: range) else { return nil }
+        var own: [UIMenuElement] = []
+        if let replyBox, let q = Quote(selected: part) { own.append(replyAction(replyBox, q, textView)) }
+        if let discuss { own.append(UIAction(title: tr("Discuss separately", "Обсудить отдельно"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { _ in discuss(Clipboard.clean(part).string) }) }
+        guard !own.isEmpty else { return nil }
         var all = suggestedActions
-        all.insert(UIAction(title: tr("Discuss separately", "Обсудить отдельно"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { _ in discuss(part) }, at: min(1, all.count))
+        all.insert(contentsOf: own, at: min(1, all.count))
         return UIMenu(children: all)
     }
 

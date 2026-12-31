@@ -524,7 +524,7 @@ private struct TaskDetails: View {
         .panel(isPresented: $inReview, width: 560) { ReviewPanel(chat: chat, id: id) }
         .cancelsTask($cancelling.unboxed()) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
-        .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
+        .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo, chat: chat).pushed(aside) } }
         .task(id: Committed(parts: todo?.work?.parts, online: chat.store?.connection == .online, shows: chat.store?.showsChanges == true)) {
             guard let store = chat.store, store.showsChanges, todo?.work?.parts?.isEmpty == false else { return }
             let c = changes ?? TaskChanges(chat: chat.id, task: id, store: store)
@@ -559,7 +559,7 @@ private struct TaskDetails: View {
             changeButton
         } else if todo?.status == .cancelled {
             restoreButton
-        } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
+        } else if let t = todo, writes {
             // The chat's own box, whole: to its agent, whatever the task's state.
             Composer(project: chat.meta.project, agent: chat.engine(ofTask: id), chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
                      covered: inSession,
@@ -620,6 +620,7 @@ private struct TaskDetails: View {
                 .readable()
             }
         }
+        .environment(\.replyBox, writes ? boxKey : nil)
         .task(id: chat.loaded) { await find() }
         // Outside the fields and buttons (theirs come first), a tap puts the keyboard away.
         .onTapGesture { hideKeyboard() }
@@ -935,7 +936,9 @@ private struct TaskDetails: View {
     }
 
     /// It waits, so its text can still be changed. Not in the chat over all projects, which knows nothing of tasks.
-    private var changeable: Bool { todo?.status == .new && todo?.runsLong != true && !locked && todo?.key != nil && !chat.meta.isPlanning }
+    private var changeable: Bool { todo.map(chat.changes) ?? false }
+    /// There's a box to write to its agent.
+    private var writes: Bool { todo.map(chat.writes) ?? false }
 
     /// Where the box is on the other pages. The text isn't changed by hand but by the project's chat (the user,
     /// Dec 24): this opens it with the task's number in its box, and they say there what to change.
@@ -1128,6 +1131,20 @@ private struct TaskDetails: View {
             if e != nil { said = false }
             return e
         }
+    }
+}
+
+extension ChatModel {
+    /// Not in the lists and not finished: only to read (`TaskDetails.apart`).
+    private func isApart(_ t: Todo) -> Bool { t.done == nil && !todos.contains { $0.id == t.id } }
+
+    /// The task waits, and its text can be changed.
+    func changes(_ t: Todo) -> Bool { t.status == .new && !t.runsLong && t.running != true && !isApart(t) && t.key != nil && !meta.isPlanning }
+
+    /// The task's page has a box to write to its agent.
+    func writes(_ t: Todo) -> Bool {
+        guard !changes(t), t.status != .cancelled, !isApart(t) else { return false }
+        return (t.status != .new || store?.talksOnTasks == true && (t.thread != nil || t.runsLong)) && (t.running != true || t.room != nil)
     }
 }
 

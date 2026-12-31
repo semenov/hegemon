@@ -119,6 +119,7 @@ struct ItemRow: View {
     private func prose(_ text: String, streaming: Bool) -> some View {
         MarkdownView(text: text, streaming: streaming, fade: box.fade)
             .environment(\.discuss, streaming ? nil : discuss)
+            .transformEnvironment(\.replyBox) { if streaming { $0 = nil } }
             .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
     }
@@ -295,14 +296,14 @@ struct UserBubble: View {
             let more = t.dropFirst(task.count).trimmingCharacters(in: .whitespacesAndNewlines) // the user's answer after it
             VStack(alignment: .leading, spacing: 12) {
                 MarkdownView(text: task, hugs: true)
-                if !more.isEmpty { SelectableText(text: more, size: 16.5, spacing: 3) }
+                if !more.isEmpty { SaidWords(text: more) }
             }
         } else {
             let known = item.from == nil ? t : ServerText.message(t)
             if item.from != nil, known == t { // an agent's, from another chat or task
                 MarkdownView(text: t, hugs: true)
             } else {
-                SelectableText(text: known, size: 16.5, spacing: 3)
+                SaidWords(text: known)
             }
         }
     }

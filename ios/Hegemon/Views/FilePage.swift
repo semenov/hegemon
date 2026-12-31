@@ -17,6 +17,7 @@ struct FilePage: View {
     @State private var viewing = false
     @State private var viewed = 0
     @State private var fresh = false
+    @State private var writing = false
 
     private let path: String
 
@@ -36,14 +37,12 @@ struct FilePage: View {
             Rectangle().fill(Theme.line).frame(height: 1)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .modifier(WritesAbout(project: files.project, chat: chat ?? "", box: "files:" + files.project, words: tr("Message to the project's chat", "Сообщение в чат проекта"),
+                              went: tr("It's in the project's chat", "Сообщение в чате проекта"), on: $writing) { say($0, $1) })
         .pageGround()
         .overlay(alignment: .bottom) {
             if fresh {
-                Label(tr("The file has changed: updated", "Файл изменился: показан новый"), systemImage: "arrow.triangle.2.circlepath")
-                    .font(.ui(13.5, .medium)).foregroundStyle(Theme.text)
-                    .padding(.horizontal, 16).frame(height: 38)
-                    .background(Theme.raised, in: Capsule()).overlay(Capsule().strokeBorder(Theme.line))
-                    .padding(.bottom, 26).transition(.opacity).allowsHitTesting(false)
+                PageNote(text: tr("The file has changed: updated", "Файл изменился: показан новый"), icon: "arrow.triangle.2.circlepath")
                     .accessibilityIdentifier("file.updated")
             }
         }
@@ -79,6 +78,23 @@ struct FilePage: View {
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} } message: { Text(error ?? "") }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("file.page")
+    }
+
+    /// The project's chat: what's written about the lines goes there.
+    private var chat: String? { store.projects.first { $0.name == files.project }?.chat }
+
+    private func write(_ q: Quote) {
+        withAnimation(.snappy) { writing = true }
+        Drafts.quote(q, in: Composer.draftKey(store.mac?.id, "files:" + files.project))
+    }
+
+    /// As any message there: one that doesn't go through waits in the chat, with "Send again" (`Outbox`).
+    private func say(_ text: String, _ with: Enclosed) -> String? {
+        guard let chat else { return tr("Not connected", "Нет соединения") }
+        let (model, new) = store.borrow(chat)
+        model.send(text, images: with.images, files: with.files, secrets: with.secrets)
+        if new { store.close(chat) }
+        return nil
     }
 
     private struct Drawn: Equatable { let text: String, marks: [LineMark], on: Bool }
@@ -152,7 +168,7 @@ struct FilePage: View {
                 .environment(\.loadPicture) { src in try await picture(src) }
         case "text":
             if let sheet {
-                CodeView(sheet: sheet) { if file.next != nil { Task { await file.loadNext() } } }
+                CodeView(sheet: sheet, path: path, write: chat == nil || file.unlocked ? nil : { write($0) }) { if file.next != nil { Task { await file.loadNext() } } }
                     .ignoresSafeArea(edges: .bottom)
                     .frame(maxWidth: 1100)
             } else { wait }

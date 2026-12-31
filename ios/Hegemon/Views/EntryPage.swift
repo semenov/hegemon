@@ -60,6 +60,7 @@ struct EntryPage: View {
                 .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 20)
                 .readable()
             }
+            .environment(\.replyBox, entry.map(talks) == true ? Composer.draftKey(store.mac?.id, "entry:" + id) : nil)
             .onTapGesture { hideKeyboard() }
             .scrollDismissesKeyboard(.immediately)
             .onChange(of: comments.last?.id) { _, last in

@@ -60,10 +60,11 @@ struct ChangesRow: View {
 struct TaskChangesPage: View {
     let changes: TaskChanges
     let task: Todo?
+    let chat: ChatModel
     @State private var shown: TouchedPlace?
     private var aside = Beside()
 
-    init(changes: TaskChanges, task: Todo?) { (self.changes, self.task) = (changes, task) }
+    init(changes: TaskChanges, task: Todo?, chat: ChatModel) { (self.changes, self.task, self.chat) = (changes, task, chat) }
 
     var body: some View {
         ScrollView {
@@ -89,7 +90,7 @@ struct TaskChangesPage: View {
         .pageGround()
         .navigationTitle(tr("What changed", "Что изменилось"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $shown) { TaskFilePage(changes: changes, at: $0).pushed(aside) }
+        .navigationDestination(item: $shown) { TaskFilePage(changes: changes, task: task, chat: chat, at: $0).pushed(aside) }
         .refreshable { await changes.load() }
         .task { if changes.parts == nil { await changes.load() } }
         #if DEBUG
@@ -135,10 +136,13 @@ struct TaskChangesPage: View {
 /// One file of the task's, and from it to the next: a result is looked through without going back to the list each time.
 struct TaskFilePage: View {
     let changes: TaskChanges
+    let task: Todo?
+    let chat: ChatModel
     @State private var at: TouchedPlace
+    @State private var writing = false
 
-    init(changes: TaskChanges, at: TouchedPlace) {
-        self.changes = changes
+    init(changes: TaskChanges, task: Todo?, chat: ChatModel, at: TouchedPlace) {
+        (self.changes, self.task, self.chat) = (changes, task, chat)
         _at = State(initialValue: at)
     }
 
@@ -146,11 +150,16 @@ struct TaskFilePage: View {
         let all = changes.places, now = all.firstIndex(of: at)
         Group {
             if let f = changes.file(at) {
-                ChangeView(OpenedChange(f.part, f.file, of: changes), place: now.map { tr("\($0 + 1) of \(all.count)", "\($0 + 1) из \(all.count)") } ?? "").id(f.file.path + (f.part.repo ?? "") + (f.part.branch ?? ""))
+                ChangeView(OpenedChange(f.part, f.file, of: changes), place: now.map { tr("\($0 + 1) of \(all.count)", "\($0 + 1) из \(all.count)") } ?? "", write: task.map(chat.writes) == true ? { write($0) } : nil).id(f.file.path + (f.part.repo ?? "") + (f.part.branch ?? ""))
             } else {
                 Color.clear
             }
         }
+        // What's written about the lines goes to the task's own agent, as from the task's page. The box is the page's, not the file's: lines of several can go together.
+        .modifier(WritesAbout(project: chat.meta.project, chat: chat.id, box: box, words: tr("Write a comment", "Написать комментарий"),
+                              went: tr("The task has it", "Передано в задачу"), on: $writing) { text, with in
+            await chat.answerTodo(changes.task, text, with, talk: chat.store?.talksOnTasks == true)
+        })
         .pageGround()
         .navigationTitle(splitPath(changes.file(at)?.file.path ?? "").name)
         .navigationBarTitleDisplayMode(.inline)
@@ -164,6 +173,13 @@ struct TaskFilePage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change.page")
+    }
+
+    private var box: String { "change:" + changes.task }
+
+    private func write(_ q: Quote) {
+        withAnimation(.snappy) { writing = true }
+        Drafts.quote(q, in: Composer.draftKey(chat.store?.mac?.id, box))
     }
 
     private func step(_ icon: String, _ name: String, _ id: String, to: TouchedPlace?) -> some View {
@@ -180,10 +196,11 @@ private struct ChangeView: View {
     @State private var opened: OpenedChange
     @State private var sheet: CodeSheet?
     let place: String
+    let write: ((Quote) -> Void)?
 
-    init(_ opened: OpenedChange, place: String) {
+    init(_ opened: OpenedChange, place: String, write: ((Quote) -> Void)?) {
         _opened = State(initialValue: opened)
-        self.place = place
+        (self.place, self.write) = (place, write)
     }
 
     private var file: TouchedFile { opened.file }
@@ -246,7 +263,7 @@ private struct ChangeView: View {
             if let sheet {
                 VStack(spacing: 0) {
                     if let runs { Text(runs).font(.ui(13.5)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8) }
-                    CodeView(sheet: sheet) { if opened.next != nil { Task { await opened.loadNext() } } }
+                    CodeView(sheet: sheet, path: [opened.part.repo ?? "", file.path].filter { !$0.isEmpty }.joined(separator: "/"), write: file.secret == true || opened.unlocked ? nil : write) { if opened.next != nil { Task { await opened.loadNext() } } }
                         .ignoresSafeArea(edges: .bottom)
                 }
                 .frame(maxWidth: 1100)

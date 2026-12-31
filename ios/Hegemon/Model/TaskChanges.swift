@@ -99,7 +99,7 @@ final class OpenedChange {
     /// Neither came, or they can't be drawn.
     private(set) var noPicture = false
     private(set) var problem: String?
-    @ObservationIgnored private var unlocked = false
+    private(set) var unlocked = false
     @ObservationIgnored private var busy = false
     @ObservationIgnored private let of: TaskChanges
 

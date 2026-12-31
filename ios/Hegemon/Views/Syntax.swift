@@ -702,8 +702,16 @@ struct CodeText: UIViewRepresentable {
         }
     }
 
-    final class Cache {
+    final class Cache: NSObject, UITextViewDelegate {
         var key = "", size = CGSize.zero
+        var replyBox: String?
+
+        func textView(_ v: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard let replyBox, range.length > 0, let s = v.text else { return nil }
+            var all = suggestedActions
+            all.insert(replyAction(replyBox, Quote(code: (s as NSString).substring(with: range).trimmingCharacters(in: .newlines)), v), at: min(1, all.count))
+            return UIMenu(children: all)
+        }
         /// While the code is written: how much of it is done, whole lines that end outside a comment and a string. What comes after them
         /// is colored without them, and the text view keeps them. Once it's all there, it's colored as a whole.
         var done = 0, code = ""
@@ -722,10 +730,12 @@ struct CodeText: UIViewRepresentable {
         v.textContainer.size = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         v.textContainer.lineBreakMode = .byClipping
         v.tintColor = UIColor(Theme.accent)
+        v.delegate = context.coordinator
         return v
     }
 
     func updateUIView(_ v: UITextView, context: Context) {
+        context.coordinator.replyBox = context.environment.replyBox
         let text = cursor ? code + " ▍" : code
         let key = text + "\u{1}" + font.fontName + "\(font.pointSize)" + (lang == nil ? "" : "c")
         guard context.coordinator.key != key else { return }

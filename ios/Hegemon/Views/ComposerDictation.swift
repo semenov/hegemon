@@ -25,7 +25,7 @@ extension Composer {
     private func dropDictation() {
         sendAfterDictation = false
         dictation.cancel()
-        Drafts.keep(text, for: draftKey)
+        Drafts.keep(whole(text), for: draftKey)
     }
 
     /// There's no model yet where speech is to be recognized: the microphone is of another color, and a tap asks to load it.

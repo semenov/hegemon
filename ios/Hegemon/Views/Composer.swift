@@ -31,8 +31,14 @@ struct Composer: View {
     var placeholderText: String? = nil
     /// What one could write, over the empty box: a tap puts it in, sending is up to them.
     var examples: [String] = []
+    /// The last quote was taken away and there's nothing else in the box.
+    var onEmpty: (() -> Void)? = nil
 
     @State var text = ""
+    /// The places it answers, over the text (Quotes.swift). In the draft and in the message they're a part of the text.
+    @State var quotes: [Quote] = []
+    func whole(_ words: String) -> String { Quote.join(quotes, words) }
+    private func fill(_ draft: String) { (quotes, text) = Quote.split(draft) }
     /// Where the unsent text is kept (`Drafts`).
     var draftKey: String { Self.draftKey(computer, draftID ?? chatID ?? "new:" + project) }
     static func draftKey(_ computer: String?, _ id: String) -> String { (computer ?? "") + "|" + id }
@@ -166,7 +172,7 @@ struct Composer: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if !examples.isEmpty, noText, enclosed.isEmpty, !dictation.active {
+            if !examples.isEmpty, noText, enclosed.isEmpty, quotes.isEmpty, !dictation.active {
                 exampleCards
                 .transition(.opacity)
             }
@@ -175,6 +181,9 @@ struct Composer: View {
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
+                if !quotes.isEmpty {
+                    QuotesOver(quotes: quotes, remove: unquote).transition(.opacity)
+                }
                 // Attached pictures and files sit in the box, above the text.
                 if !enclosed.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -401,13 +410,13 @@ struct Composer: View {
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
         // What's heard is kept with the unsent text, in case the app goes before Stop.
-        .onChange(of: dictation.heard) { if dictation.active { Drafts.keep(with(dictation.heard), for: draftKey) } }
+        .onChange(of: dictation.heard) { if dictation.active { Drafts.keep(whole(with(dictation.heard)), for: draftKey) } }
         .onDisappear {
             guard dictation.active else { return }
             refocus = false
             text = with(dictation.heard)
             dictation.cancel()
-            Drafts.keep(text, for: draftKey)
+            Drafts.keep(whole(text), for: draftKey)
         }
         .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
@@ -418,7 +427,7 @@ struct Composer: View {
         } message: { Text((dictation.stuckWhy.map { $0.hasSuffix(".") ? $0 + " " : $0 + ". " } ?? "") + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
         .speechModel(asks: $speechAsk, shows: $showsModel, store) { micTapped() }
         .onAppear {
-            if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
+            fromDraft()
             if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }
             if autofocus { focused = true }
             #if targetEnvironment(macCatalyst)
@@ -426,19 +435,15 @@ struct Composer: View {
             #endif
         }
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
-        .onChange(of: text) {
-            Drafts.keep(text, for: draftKey)
-            if text.isEmpty { spoken = false }
-            if text.isEmpty { long = false } else if !long, isLong { withAnimation(.snappy(duration: 0.25)) { long = true } }
-        }
+        .onChange(of: covered, uncovered)
+        .onChange(of: quotes, keepDraft)
+        .onChange(of: text, keepDraft)
         .onChange(of: enclosedIDs) { Drafts.keep(enclosed, for: draftKey) }
         .onChange(of: [enclosed.isEmpty, busy, focusShown, expanded], initial: true) {
             if enclosed.isEmpty { micAlone = !(busy || focusShown || expanded) }
         }
         .onReceive(NotificationCenter.default.publisher(for: Drafts.changed)) { n in
-            guard n.object as? String == draftKey else { return }
-            text = Drafts.text(draftKey) ?? ""
-            withAnimation(.snappy) { enclosed = Drafts.enclosed(draftKey) }
+            draftChanged(n)
         }
         .onReceive(NotificationCenter.default.publisher(for: Drops.note)) { n in
             guard draftID == nil, n.object as? String == dropKey, let urls = n.userInfo?["urls"] as? [URL] else { return }
@@ -583,7 +588,7 @@ struct Composer: View {
             Task { if await Consent.shared.ask(agent) { send() } }
             return
         }
-        onSend(t, images, files, secrets)
+        onSend(whole(t), images, files, secrets)
         clear()
     }
 
@@ -668,7 +673,8 @@ struct Composer: View {
         Task {
             guard Push.shared.mention?.key == m.key else { return }
             Push.shared.mention = nil
-            let was = text.isEmpty ? Drafts.text(draftKey) ?? "" : text
+            if text.isEmpty, quotes.isEmpty { fill(Drafts.text(draftKey) ?? "") }
+            let was = text
             if !was.contains(m.key) {
                 let typed = was.trimmingCharacters(in: .whitespacesAndNewlines)
                 text = (typed.isEmpty ? "" : typed + "\n\n") + m.key + ": "
@@ -680,12 +686,55 @@ struct Composer: View {
         }
     }
 
+    // These are what the body calls: written out there, it was more than the compiler takes.
+
+    private func keepDraft() {
+        Drafts.keep(whole(dictation.active ? with(dictation.heard) : text), for: draftKey)
+        if text.isEmpty { spoken = false }
+        if text.isEmpty { long = false } else if !long, isLong { withAnimation(.snappy(duration: 0.25)) { long = true } }
+    }
+
+    private func unquote(_ i: Int) {
+        withAnimation(.snappy) { _ = quotes.remove(at: i) }
+        if quotes.isEmpty, noText, enclosed.isEmpty, !dictation.active { onEmpty?() }
+    }
+
+    /// What was typed before leaving, and a quote that came meanwhile. The screen is still on its way.
+    private func fromDraft() {
+        if !dictation.active, let d = Drafts.text(draftKey), d != whole(text) { fill(d) }
+        takeFocus(after: .milliseconds(450))
+    }
+
+    private func uncovered() { takeFocus(after: .milliseconds(450)) }
+
+    private func draftChanged(_ n: Notification) {
+        guard n.object as? String == draftKey else { return }
+        let d = Drafts.text(draftKey) ?? ""
+        withAnimation(.snappy) {
+            if dictation.active { quotes = Quote.split(d).quotes } else { fill(d) } // the words are still being heard
+            enclosed = Drafts.enclosed(draftKey)
+        }
+        takeFocus(after: .milliseconds(50))
+    }
+
+    /// A quote was put here (`Drafts.quote`): one goes on by writing.
+    private func takeFocus(after wait: Duration) {
+        guard Drafts.wanted == draftKey, !covered, !under else { return }
+        Task {
+            try? await Task.sleep(for: wait)
+            guard Drafts.wanted == draftKey else { return }
+            Drafts.wanted = nil
+            if !dictation.active { focused = true }
+        }
+    }
+
     private func clear() {
         #if !targetEnvironment(macCatalyst)
         focused = false // on the Mac the field stays ready for the next message
         refocus = false
         #endif
         text = ""
+        quotes = []
         spoken = false // here, not left to the text's onChange: one motion with the text going
         withAnimation(.snappy) { enclosed = Enclosed() }
         picks = []

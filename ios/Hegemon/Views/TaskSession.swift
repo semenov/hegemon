@@ -221,7 +221,7 @@ struct TaskSessionView: View {
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
         .defaultScrollAnchor(follow && led ? .top : .bottom, for: .sizeChanges)
-        .scrollDismissesKeyboard(.immediately)
+        .repliesGo(to: replyBox, elsewhere: covered ? nil : toTask) // the box is on the task's page
         .onScrollPhaseChange { old, new, context in
             if new == .interacting { follow = false; end.stop() }
             if new == .idle, old == .interacting || old == .decelerating {
@@ -336,6 +336,8 @@ struct TaskSessionView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
     }
+
+    private var replyBox: String? { todo.map(chat.writes) == true ? Composer.draftKey(chat.store?.mac?.id, "task:" + id) : nil }
 
     private func openTask() {
         Haptics.tap()
