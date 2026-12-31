@@ -1,0 +1,237 @@
+import { Chat, LOCAL } from "./model/chat.ts"
+import { entryWaits } from "./model/inbox.ts"
+import { hasId } from "./model/items.ts"
+import { onLinux, said, tr } from "./model/language.ts"
+import { List, type Project } from "./model/lists.ts"
+import { knowProjects } from "./model/markdown.ts"
+import type { Todo } from "./model/tasks.ts"
+import type { Comment } from "./model/comments.ts"
+import { Watched } from "./model/watched.ts"
+import { CallError, Link } from "./net/link.ts"
+import type { Dial } from "./net/wire.ts"
+
+/** Where one is; kept in the address, so that the browser's own Back works. */
+export type Route = { at: "home" } | { at: "tasks" } | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+
+export function routeOf(hash: string): Route {
+  let p: string[]
+  try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
+  if (p[0] === "tasks") return { at: "tasks" }
+  if (p[0] === "new" && p[1]) return { at: "new", project: p[1] }
+  if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
+  return { at: "home" }
+}
+export function hrefOf(r: Route): string {
+  const e = encodeURIComponent
+  switch (r.at) {
+    case "home": return "#/"
+    case "tasks": return "#/tasks"
+    case "new": return `#/new/${e(r.project)}`
+    case "chat": return `#/chat/${e(r.chat)}`
+    case "todos": return `#/chat/${e(r.chat)}/tasks`
+    case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
+  }
+}
+export const go = (r: Route) => { location.hash = hrefOf(r) }
+/** In place of the page one is on: Back doesn't come here again. */
+export const goInstead = (r: Route) => { history.replaceState(null, "", hrefOf(r)); dispatchEvent(new HashChangeEvent("hashchange")) }
+
+const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
+/** What went wrong, for the person. */
+export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.message) : tr("No connection", "Нет связи")
+/** How long a message waits for the connection before it's said not to be sent. */
+const PATIENCE = 10 * 60_000
+
+/** A chat with its connection to the computer. The last few stay as they were, so going back to one shows it at once. */
+export class OpenChat {
+  readonly model: Chat
+  refused = ""
+  private app: App
+  private users = 0
+  private sub: { anew(): void; stop(): void } | undefined
+  constructor(app: App, id: string) { this.app = app; this.model = new Chat(id) }
+
+  /** While something shows it; returns how to say that nothing does any more. */
+  open(): () => void {
+    if (this.users++ === 0) {
+      const m = this.model
+      let whole = false
+      this.sub = this.app.link.sub(`/chats/${m.id}`, () => whole || !m.loaded ? { changes: true } : { after: m.seq, changes: true }, msg => {
+        whole = false; this.refused = ""
+        if (!m.apply(msg)) { whole = true; this.sub?.anew() }
+      }, e => { this.refused = e.status === 404 ? tr("This chat is gone", "Этого чата больше нет") : why(e); m.changed() })
+    }
+    let mine = true
+    return () => { if (mine) { mine = false; if (--this.users === 0) { this.sub?.stop(); this.sub = undefined } } }
+  }
+  get used() { return this.users > 0 }
+
+  post(what: string, body: object = {}, o?: { timeout?: number }) { return this.app.link.call("POST", `/api/chats/${this.model.id}/${what}`, body, o) }
+
+  /** `answers`: the question's item a ready answer was pressed under; `shown`: the one in sight when own words were written. */
+  send(text: string, o: { answers?: string; shown?: string } = {}) {
+    const id = newId()
+    this.model.add({ id: LOCAL + id, kind: "user", role: "user", state: "sending", text, ts: new Date().toISOString() })
+    if (o.answers) this.model.answered(o.answers)
+    this.deliver(id, text, o)
+  }
+  private waiting = new Map<string, { answers?: string; shown?: string }>()
+  private async deliver(id: string, text: string, o: { answers?: string; shown?: string }) {
+    const local = LOCAL + id, m = this.model
+    this.waiting.set(local, o)
+    try {
+      await this.post("messages", { text, client_id: id, ...(text.startsWith("/") ? {} : o) }, { timeout: PATIENCE })
+      this.waiting.delete(local)
+    } catch (e) {
+      const it = m.item(local)
+      if (it) m.change({ ...it, state: "failed", error: why(e) })
+      if (o.answers) m.answered(o.answers, false)
+    }
+  }
+  /** Under the same number: the computer doesn't take it twice. */
+  again(local: string) {
+    const it = this.model.item(local), o = this.waiting.get(local) ?? {}
+    if (!it) return
+    this.model.change({ ...it, state: "sending", error: undefined })
+    if (o.answers) this.model.answered(o.answers)
+    this.deliver(local.slice(LOCAL.length), it.text ?? "", o)
+  }
+
+  /** To a permission or to the agent's questions. */
+  async answer(item: string, request: string, allow: boolean, answers?: Record<string, string>) {
+    this.model.request(item, "sending")
+    try {
+      await this.post("answer", { request_id: request, allow, ...(answers ? { answers } : {}) })
+      this.model.request(item, "taken")
+    } catch (e) { this.model.request(item, { failed: why(e) }) }
+  }
+  async drop(item: string) {
+    this.model.answered(item)
+    try { await this.post("question", { id: item }) } catch (e) { this.model.answered(item, false); this.app.tell(why(e)) }
+  }
+
+  async earlier() {
+    const m = this.model, first = m.first
+    if (m.fetching || !m.earlier || !first) return
+    m.fetching = true; m.changed()
+    try {
+      const b = await this.app.link.call("GET", `/api/chats/${m.id}/earlier?before=${encodeURIComponent(first)}`)
+      m.fetching = false
+      m.before(b.items ?? [], b.earlier ?? 0)
+    } catch (e) { m.fetching = false; m.changed(); this.app.tell(why(e)) }
+  }
+
+  /** Something simple done to it or its tasks. True: the computer has done it. */
+  async act(what: string, body: object = {}): Promise<boolean> {
+    try { await this.post(what, body); return true } catch (e) { this.app.tell(why(e)); return false }
+  }
+  comments(task: string): Promise<Comment[]> {
+    return this.app.link.call("GET", `/api/chats/${this.model.id}/comments?todo=${encodeURIComponent(task)}`).then(b => (b.comments ?? []).filter((c: any) => typeof c?.id === "string"))
+  }
+  /** To a task: its answer, or something said under it. */
+  say(task: string, text: string, answer: boolean, id = newId()) {
+    return this.post(answer ? "answertodo" : "saytodo", { id: task, text, client_id: id }, { timeout: PATIENCE })
+  }
+}
+
+export class App extends Watched {
+  readonly link: Link
+  route: Route = { at: "home" }
+  list: List | undefined
+  /** Undefined until they have come. */
+  projects: Project[] | undefined
+  /** Something to say for a moment: what didn't go. */
+  notice = ""
+  private noticeOver: ReturnType<typeof setTimeout> | undefined
+  private chats = new Map<string, OpenChat>()
+  private asked: unknown
+
+  constructor(dial: Dial) {
+    super()
+    this.link = new Link(dial)
+    let page: string | undefined
+    this.link.onState = () => {
+      const w = this.link.welcome
+      if (w && this.link.state === "online") {
+        onLinux(w.system === "linux")
+        // The server went over to a new version, and has a page that goes with it. What's being written is kept (Composer)
+        if (page !== undefined && w.page !== page) return location.reload()
+        page = w.page
+      }
+      this.changed()
+    }
+  }
+
+  start() {
+    const sub = this.link.sub("/chats", () => ({ changes: true }), m => {
+      if (m.t === "list") this.list = List.of(m)
+      else if (!this.list || m.from < this.list.rev) return
+      else {
+        const next = this.list.changed(m)
+        if (!next) return sub.anew()
+        this.list = next
+      }
+      this.look()
+      this.changed()
+    })
+    this.link.start()
+    this.route = routeOf(location.hash)
+    addEventListener("hashchange", () => { this.route = routeOf(location.hash); this.changed() })
+    addEventListener("online", () => this.link.hurry())
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })
+  }
+
+  /** The projects are apart from the list, which only says that they have changed. */
+  private async look() {
+    const now = this.list?.rest.projects ?? ""
+    if (this.asked === now) return
+    this.asked = now
+    try {
+      const b = await this.link.call("GET", "/api/projects")
+      this.projects = Array.isArray(b) ? b : b?.projects ?? []
+      knowProjects(this.projects!.map(p => p.name))
+      this.changed()
+    } catch { this.asked = undefined; setTimeout(() => this.look(), 5000) }
+  }
+
+  chat(id: string): OpenChat {
+    let c = this.chats.get(id)
+    if (c) this.chats.delete(id)
+    else for (const [k, old] of this.chats) { if (this.chats.size < 8) break; if (!old.used) this.chats.delete(k) }
+    this.chats.set(id, c ??= new OpenChat(this, id))
+    return c
+  }
+
+  tell(s: string) {
+    this.notice = s; this.changed()
+    clearTimeout(this.noticeOver)
+    this.noticeOver = setTimeout(() => { this.notice = ""; this.changed() }, 5000)
+  }
+
+  get waiting() { return this.list?.inbox.filter(entryWaits) ?? [] }
+
+  /** The first message of a project that has no chat yet. */
+  async begin(project: string, text: string, id: string): Promise<void> {
+    const row = await this.link.call("POST", "/api/chats", { project, text, client_id: id }, { timeout: PATIENCE })
+    goInstead({ at: "chat", chat: row.id })
+  }
+
+  /** A task by its number, wherever it is. */
+  async openTask(key: string) {
+    const here = this.list?.tasks.rows.find(t => t.key === key)
+    if (here) return go({ at: "task", chat: here.chat ?? "", task: here.id })
+    try {
+      const t = await this.task(key)
+      if (t?.chat) go({ at: "task", chat: t.chat, task: t.id }); else this.tell(tr("There's no such task any more", "Такой задачи уже нет"))
+    } catch (e) { this.tell(why(e)) }
+  }
+  async task(key: string): Promise<Todo | undefined> {
+    const b = await this.link.call("GET", `/api/tasks?key=${encodeURIComponent(key)}`)
+    return (Array.isArray(b) ? b : b?.tasks ?? [])[0]
+  }
+  openProject(name: string) {
+    const c = this.list?.of(name)
+    go(c ? { at: "chat", chat: c.id } : { at: "new", project: name })
+  }
+}
+export { hasId, newId }

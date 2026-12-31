@@ -1,0 +1,76 @@
+import type { InboxEntry } from "./inbox.ts"
+import { chatName, isBusy } from "./items.ts"
+import { own, tr } from "./language.ts"
+import { Rows } from "./rows.ts"
+import type { Todo } from "./tasks.ts"
+import { moment, type Ms } from "./times.ts"
+
+/** A chat's row in the list (docs/protocol.md, Chat). */
+export type ChatRow = {
+  id: string; project: string; title: string; updated?: string; status: string; engine?: string; activity?: string; activity_ru?: string; preview?: string
+  waiting?: boolean; unread?: boolean; archived?: boolean; pinned?: boolean; need_you?: number; todos?: number; background?: number; topic_of?: string
+}
+export type Project = { name: string; description?: string; modified?: string; last_chat?: string; chat?: string; archived?: boolean; pinned?: boolean; connected?: string; folder?: string }
+
+const ownKeys = ["t", "from", "rev", "chats", "topics", "tasks"]
+
+/** The list as the computer last sent it. It never changes itself: a change makes the next one. */
+export class List {
+  readonly rev: number
+  readonly chats: Rows<ChatRow>
+  readonly topics: Rows<ChatRow>
+  readonly tasks: Rows<Todo>
+  /** Everything else in it, by its key. */
+  readonly rest: Record<string, any>
+  private constructor(rev: number, chats: Rows<ChatRow>, topics: Rows<ChatRow>, tasks: Rows<Todo>, rest: Record<string, any>) {
+    this.rev = rev; this.chats = chats; this.topics = topics; this.tasks = tasks
+    this.rest = Object.fromEntries(Object.entries(rest).filter(([k, v]) => v !== null && !ownKeys.includes(k)))
+  }
+  static of(m: any) { return new List(m.rev ?? -1, Rows.of(m.chats), Rows.of(m.topics), Rows.of(m.tasks, true), m) }
+
+  /** After a `list+`; null if it doesn't follow this one or doesn't fit. */
+  changed(m: any): List | null {
+    if (m.from !== this.rev) return null
+    const chats = this.chats.changed(m.chats), topics = this.topics.changed(m.topics), tasks = this.tasks.changed(m.tasks)
+    return chats && topics && tasks && new List(m.rev, chats, topics, tasks, { ...this.rest, ...m }) // a null in it says that it's gone
+  }
+
+  get inbox(): InboxEntry[] { return (this.rest.inbox?.open ?? []).filter((e: any) => typeof e?.id === "string") }
+  get general() { return this.chats.rows.find(c => !c.project) }
+  row(id: string) { return this.chats.rows.find(c => c.id === id) ?? this.topics.rows.find(c => c.id === id) }
+  of(project: string) { return this.chats.rows.find(c => c.project === project) }
+}
+
+/** The chat's own turn, not a task's: the computer calls a chat with a running task "working" on its title. */
+export const atWork = (c: ChatRow, tasks: Todo[]) => isBusy(c) && !(c.status === "working" && c.activity !== undefined
+  && tasks.some(t => c.activity === t.title || !t.title && (!t.text || c.activity!.startsWith(t.text.slice(0, 20)))))
+export const doing = (c: ChatRow) => c.activity ? own(c.activity, c.activity_ru) : undefined
+
+/** A row of the main list: a project with its chat, or one that has none yet. */
+export type Entry = { id: string; name: string; folder: string; chat?: ChatRow; project?: Project; pinned: boolean; archived: boolean; active: Ms; spoken: Ms }
+
+function entry(chat?: ChatRow, project?: Project): Entry {
+  const at = (...s: (string | undefined)[]) => Math.max(0, ...s.map(x => moment(x) ?? 0))
+  return {
+    id: chat?.id ?? "p:" + project!.name, name: chat ? chatName(chat) : project!.name, folder: project?.name ?? chat!.project, chat, project,
+    pinned: !!(chat ?? project)!.pinned, archived: !!(chat ?? project)!.archived,
+    active: chat ? at(chat.updated) : at(project!.modified, project!.last_chat, project!.connected),
+    // Whether anything was said there lately; a folder connected just now is wanted at hand too
+    spoken: chat ? at(chat.updated) : at(project!.connected),
+  }
+}
+
+/** The projects, put in their places. `recent`: the pinned, and those with something new in the last 14 days. */
+export function homeOf(chats: ChatRow[], projects: Project[], now: Ms): { recent: Entry[]; rest: Entry[]; archived: Entry[] } {
+  const named = new Map(projects.map(p => [p.name, p])), talked = new Set(chats.map(c => c.project))
+  const all = [...chats.filter(c => c.project).map(c => entry(c, named.get(c.project))), ...projects.filter(p => !talked.has(p.name)).map(p => entry(undefined, p))]
+  const late = (a: Entry, b: Entry) => b.active - a.active, near = (e: Entry) => e.pinned || e.spoken > now - 14 * 86400_000
+  const live = all.filter(e => !e.archived)
+  return {
+    recent: live.filter(near).sort((a, b) => +b.pinned - +a.pinned || late(a, b)),
+    rest: live.filter(e => !near(e)).sort(late), archived: all.filter(e => e.archived).sort(late),
+  }
+}
+
+/** "Empty project" is the computer's word, not an agent's. */
+export const projectAbout = (p?: Project) => p?.description === "Empty project" ? tr("Empty project", "Пустой проект") : p?.description
