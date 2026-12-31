@@ -42,8 +42,16 @@ func (c *Chat) ownTurn() bool {
 func (c *Chat) noteWord(it *Item, fresh bool) {
 	switch {
 	case it.Kind == "user" && it.byUser():
+		if fresh && it.State != "failed" { // not as it is only taken
+			c.endWait()
+		}
 		c.userWaits = it.State == "queued" || it.State == "sent" || c.userWaits && it.State != "failed"
 	case it.Kind == "turn" && fresh, it.Kind == "fresh":
+		if it.Kind == "fresh" {
+			c.endWait()
+		} else if it.Error == "" && it.State != "quiet" {
+			c.wentOn = false
+		}
 		c.userWaits = slices.ContainsFunc(append(slices.Clone(c.queued), c.heldIDs()...), func(id string) bool {
 			q := c.item(id)
 			return q != nil && q.byUser()

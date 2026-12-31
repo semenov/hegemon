@@ -240,6 +240,7 @@ func serve() {
 	go watchProjects()
 	go autoLoop()
 	go liveLoop()
+	go limitLoop()
 	go spareLoop()
 	go copiesLoop()
 	go watchBackground()

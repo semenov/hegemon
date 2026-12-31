@@ -161,6 +161,8 @@ func (c *Chat) newsWait() string {
 		return "nothing to tell, or nobody"
 	case c.saying || len(c.meta.Telling) > 0 || c.meta.Cut != nil:
 		return "the last ones are being told"
+	case c.waitsForLimit():
+		return "what the limit broke off goes first"
 	case c.busy() || len(c.queued)+len(c.heldBack) > 0 || c.compacting != nil:
 		return "busy"
 	case age(news[len(news)-1]) < newsSettle && age(news[0]) < 5*newsSettle:

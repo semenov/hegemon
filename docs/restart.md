@@ -56,6 +56,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - a message not taken yet is sent again as it was, with its pictures, files and secrets, under its own id; into an answer cut off, with that note;
   - the turn is over but it waited for a command in the background: told that the command is gone (Codex too since it's woken by one, hgm-u5tgxu);
   - `/compact` is done anew; after Stop nothing goes on; a question that was being written is asked again; one the app holds stays (`docs/chat-ui.md`).
+- A chat that waits for its limit isn't cut off by a restart: when it goes on stands in its last answer (`Item.GoesOn`, docs/engines.md).
 - **A message stays in the chat until the agent has taken it** (Dec 31; before, `goOn` deleted it first, and one no agent took was nowhere). `goOn` marks it "queued" where it stands, takes `meta.cut` off and saves;
   `putMessage` moves it to the end in the same moment as the agent gets it. So the disk always has the message, or `Cut` with it, or both.
   - Refused (the folder gone or closed, no program, no server, no sign-in): "failed", with "Not answered: the agent couldn't take it. Send it again", pictures and files still there. It isn't tried twice by itself.

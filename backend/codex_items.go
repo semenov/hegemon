@@ -712,9 +712,11 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 			if turn.Limit && turn.Until == 0 { // known only now
 				c.mu.Lock()
 				defer c.mu.Unlock()
-				cp := *turn
-				if c.noteLimit(&cp); cp.Until > 0 && c.item(cp.ID) != nil {
-					c.put(&cp)
+				if it := c.item(turn.ID); it != nil { // as it is now: the user may have said not to go on
+					cp := *it
+					if c.noteLimit(&cp); cp.Until > 0 {
+						c.put(&cp)
+					}
 				}
 			}
 		}()

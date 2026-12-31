@@ -256,7 +256,14 @@ hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, bo
   the chat goes to. One that failed because the agent was signed out or had no money starts again. Another model of the same agent goes to them too, in the same session.
 - **One task alone**: "Who does it" on its page works while it's being done. The same panel as a chat's, with "As the chat" on top; Claude's models by name are there too since Dec 25 (before: only "Claude", with the chat's).
 - **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
-  goes over by itself, and OpenRouter's paid models are never offered. What it asks first: below.
+  goes over to another agent by itself, and OpenRouter's paid models are never offered. What it asks first: below.
+- **A chat goes on by itself after the limit** (Dec 31, hgm-wcv4bj; `backend/limit_wait.go`, `LimitWait` in `ContinueOn.swift`): the project's chat, HQ and topics, with all four agents, a minute after the reset. The broken answer's own item keeps when
+  (`Item.GoesOn`), so there's no second state, and a restart loses nothing. Nothing done yet about the message: it's sent again and moves to the end; else "Go on." from "After the limit", with a note. A try that comes to nothing leaves nothing in the chat (`dropVain`), and no second notification within the hour.
+  - The reset unknown: every 30 minutes, as the queue; the agent is asked for its limits first, and a time that turns up is taken over.
+  - Ended by the user's next message, Stop, "Don't go on", another agent, Start fresh, the archive, deleting (`endWait`). Not by other agents' letters or the app's own words; news of the tasks, looks at old questions and scheduled messages wait till it has gone on.
+  - One chat every 10 s (`limitLoop`), the longest waiting first. The computer stays awake for a wait under 12 hours, as for tasks.
+  - Not: models paid from OpenRouter (it would take money by itself), comments under a question, another task's question (who asked has been told there's no answer). Android shows only when the limit resets (docs/android.md).
+  - Tests: `TestLimit*` in `limit_wait_test.go`. A new field of `Item` goes into `savedItem.same`, else it's not saved: that's what they caught.
 - **What's asked before a switch, and how often** (hgm-enrfh7, Dec 31; the user of the panel that came each time: "I think this screen isn't needed, or should be shown only once, when the user doesn't know yet what happens there"). `ChatModel.question` decides, nil is "go over at once":
   - The explanation (what the new agent gets, the tasks, whose limit) once, before a chat's first switch; not under "Go on from here with", whose buttons say it themselves.
   - Money: before the first time a chat or a task goes to a model paid from OpenRouter, from Go's to a paid one of the same agent too. Google: before the first time to Antigravity. Once each, wherever it was.

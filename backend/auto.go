@@ -1291,9 +1291,9 @@ func keepAwake() {
 	awakeMu.Lock()
 	defer awakeMu.Unlock()
 	want := false
-	for _, c := range allChats() {
+	for _, c := range append(allChats(), allTopics()...) {
 		c.mu.Lock()
-		if !c.deleted && c.workSoon() {
+		if !c.deleted && c.workSoon() || c.waitsNotLong() {
 			want = true
 		}
 		c.mu.Unlock()

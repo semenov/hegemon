@@ -24,6 +24,7 @@ type Cut struct {
 	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
 	Background []string `json:"background,omitempty"` // what ran in the background, by name
 	To         string   `json:"to,omitempty"`         // cut off not by a stop but by a switch to this model (switching.go)
+	Limit      bool     `json:"limit,omitempty"`      // a limit broke it off, and it's back (limit_wait.go)
 	SignedIn   bool     `json:"signed_in,omitempty"`  // it broke off for want of a sign-in, and that's over (agent_setup.go)
 }
 
@@ -35,7 +36,7 @@ const fromRestart = "After a restart"
 
 // appSaid: "Go on." from the app itself, not a message of the user's.
 func appSaid(from string) bool {
-	return from == fromRestart || from == fromSwitch || from == fromSignIn || from == fromCheck
+	return from == fromRestart || from == fromSwitch || from == fromSignIn || from == fromLimit || from == fromCheck
 }
 
 // noteCut keeps what's under way for the next server. Caller holds c.mu, before the last save.
@@ -71,7 +72,7 @@ func (c *Chat) underWay() Cut {
 	cut.Queued = append(cut.Queued, c.heldIDs()...)                                                               // they come after the compact
 	if c.busy() && c.compacting == nil && c.naming == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
-		c.whatWasCut(&cut, len(c.items))
+		c.whatWasCut(&cut, len(c.items), "")
 	}
 	for _, b := range c.state.Background {
 		cut.Background = append(cut.Background, b.name())
@@ -80,12 +81,8 @@ func (c *Chat) underWay() Cut {
 }
 
 // whatWasCut looks at the answer that ends before the item at end: whether anything was done yet about the
-// message. Caller holds c.mu.
-func (c *Chat) whatWasCut(cut *Cut, end int) {
-	failed := ""
-	if end < len(c.items) {
-		failed = c.items[end].Error
-	}
+// message. failed: the error it ended with. Caller holds c.mu.
+func (c *Chat) whatWasCut(cut *Cut, end int, failed string) {
 	began := false
 	for i := end - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
 		switch it := c.items[i]; it.Kind {
@@ -124,6 +121,12 @@ func (k *Cut) note(task bool) string {
 			return ""
 		}
 		return "<hegemon-note>\nThis is from the app. Your sign-in ended in the middle of your work, and the user has just signed you in again. Go on from where it stopped: check what came of the last command before you run it again. Don't mention the sign-in.\n</hegemon-note>"
+	}
+	if k.Limit {
+		if !k.Turn {
+			return ""
+		}
+		return "<hegemon-note>\nThis is from the app. Your usage limit ran out in the middle of your work, and it's back now; the user didn't stop you. Go on from where it stopped: check what came of the last command before you run it again. " + askAgainCut + " Don't mention the limit.\n</hegemon-note>"
 	}
 	var s string
 	switch {
@@ -248,6 +251,8 @@ func (c *Chat) goOn() {
 			again[0].From = fromSwitch
 		} else if cut.SignedIn {
 			again[0].From = fromSignIn
+		} else if cut.Limit {
+			again[0].From = fromLimit
 		}
 	}
 	log.Printf("chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))

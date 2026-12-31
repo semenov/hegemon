@@ -261,6 +261,9 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		c.notifyStopped(agDied)
 		return
 	}
+	if turn.GoesOn > 0 && c.wentOn && time.Until(time.Unix(turn.GoesOn, 0)) < time.Hour { // told the first time; it only looks again
+		return
+	}
 	if turn.Thread != "" {
 		c.notifyComment(turn.Thread)
 		return
@@ -291,7 +294,10 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	if turn.Error != "" || body == "Done" || body == nothingToAdd {
 		ru = russian(body)
 	}
-	if turn.Until > 0 { // a used-up limit: when it's back
+	if turn.GoesOn > 0 {
+		t := time.Unix(turn.GoesOn, 0)
+		body, ru = body+". It goes on by itself "+t.Format("Jan 2, 15:04"), ru+". Продолжу сам "+ruMoment(t)
+	} else if turn.Until > 0 { // a used-up limit: when it's back
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}

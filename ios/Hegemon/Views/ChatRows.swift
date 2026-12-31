@@ -87,6 +87,10 @@ struct ItemRow: View {
                 TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) },
                            aloud: AloudButton(key: Aloud.key(chat, box), title: chat.meta.name) { [chat] in chat.lastWords(endingAt: box) },
                            discuss: chat.canDiscuss && !aside ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
+                if let at = box.item.goesOn {
+                    LimitWait(at: Date(timeIntervalSince1970: at), known: box.item.until != nil) { [chat] in await chat.dontGoOn() }
+                        .padding(.top, -8)
+                }
                 if chat.canContinue(box), let store = chat.store {
                     chat.continueOn(store)
                 }
@@ -485,7 +489,7 @@ struct TurnFooter: View {
         if let e = item.error, !e.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(signedOut?.signedOutWords ?? ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
-                if let until = item.until { // a limit
+                if let until = item.until, item.goesOn == nil { // a limit; else LimitWait says it
                     TimelineView(.everyMinute) { t in
                         Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))
                             .font(.ui(13)).foregroundStyle(Theme.muted)

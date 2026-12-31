@@ -70,7 +70,7 @@ func (c *Chat) check(note string) bool {
 	}
 	defer serving.RUnlock()
 	c.mu.Lock()
-	idle := !c.deleted && !c.down && !restarting.Load() && !c.busy() && len(c.queued)+len(c.heldBack) == 0 && c.compacting == nil && c.meta.Cut == nil && !c.saying && len(c.meta.Telling) == 0
+	idle := !c.deleted && !c.down && !restarting.Load() && !c.busy() && len(c.queued)+len(c.heldBack) == 0 && c.compacting == nil && c.meta.Cut == nil && !c.saying && len(c.meta.Telling) == 0 && !c.waitsForLimit()
 	_, hit := limitOf(c.meta.Model)
 	why, _ := agentFit(c.meta.Model)
 	c.mu.Unlock()

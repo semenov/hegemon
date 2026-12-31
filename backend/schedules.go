@@ -424,7 +424,7 @@ func (c *Chat) saySchedule(s Schedule, id string) bool {
 	c.mu.Lock()
 	_, hit := limitOf(c.meta.Model)
 	why, _ := agentFit(c.meta.Model)
-	wait := c.deleted || c.busy() || len(c.queued)+len(c.heldBack) > 0 || c.compacting != nil || hit || why != ""
+	wait := c.deleted || c.busy() || len(c.queued)+len(c.heldBack) > 0 || c.compacting != nil || hit || why != "" || c.waitsForLimit()
 	c.mu.Unlock()
 	if wait {
 		return false

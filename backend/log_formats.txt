@@ -150,6 +150,8 @@ chat %s: the compact failed: %s
 chat %s: the compact is over (done: %v, messages held: %d)
 chat %s: the compact takes over %s: ending it
 chat %s: the conversation for the next agent: %v
+chat %s: the limit is back
+chat %s: the limit is back, but %s
 chat %s: the news of its tasks weren't taken: %s
 chat %s: the report of %s is sorted: %s
 chat %s: the session of %s wasn't told: %v

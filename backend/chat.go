@@ -74,9 +74,10 @@ type Item struct {
 	Session    string  `json:"session,omitempty"` // fresh: Claude's, which begins or goes on here (task_session.go)
 	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
-	SignIn     string  `json:"signin,omitempty"` // with Error: the agent that has to be signed in to (signedOutAgent)
-	Until      int64   `json:"until,omitempty"`  // with Error: when the limit it ran into resets, unix seconds
-	Limit      bool    `json:"limit,omitempty"`  // with Error: a limit is used up, another agent could go on (moves)
+	SignIn     string  `json:"signin,omitempty"`  // with Error: the agent that has to be signed in to (signedOutAgent)
+	Until      int64   `json:"until,omitempty"`   // with Error: when the limit it ran into resets, unix seconds
+	Limit      bool    `json:"limit,omitempty"`   // with Error: a limit is used up, another agent could go on (moves)
+	GoesOn     int64   `json:"goes_on,omitempty"` // with Limit: when the chat goes on by itself, unix seconds (limit_wait.go)
 }
 
 // Event goes to the apps as a wireEvent (wire.go).
@@ -261,6 +262,7 @@ type Chat struct {
 	seq       int64
 	ring      []Event
 	state     ChatState
+	wentOn    bool       // by itself after a limit, and no answer has ended well since (limit_wait.go)
 	turnKnown bool       // state.Own is found for the turn under way,
 	turnSeen  *time.Time // which began then (own_turn.go)
 	userWaits bool       // a message of the user's has no answer yet
@@ -641,6 +643,9 @@ func (c *Chat) put(it *Item) {
 		}
 	}
 	c.putThread(it, c.item(it.ID))
+	if it.Kind == "turn" && c.item(it.ID) == nil {
+		c.beginWait(it)
+	}
 	c.veil(it, c.item(it.ID))
 	i, had := c.index[it.ID]
 	fresh := !had

@@ -57,6 +57,7 @@ type wireItem struct {
 	SignIn     string          `json:"signin,omitempty"`
 	Until      int64           `json:"until,omitempty"`
 	Limit      bool            `json:"limit,omitempty"`
+	GoesOn     int64           `json:"goes_on,omitempty"`
 
 	// Worked out here.
 	Role     string   `json:"role,omitempty"`     // user: whose words (roleOf)
@@ -97,7 +98,7 @@ func roleOf(it *Item) string {
 		return roleNews
 	case it.From == "" || it.From == fromList:
 		return roleUser
-	case it.From == fromRestart, it.From == fromSwitch, it.From == fromSignIn, it.From == fromCheck, it.From == "Before the next task": // the last until Dec 23
+	case it.From == fromRestart, it.From == fromSwitch, it.From == fromSignIn, it.From == fromLimit, it.From == fromCheck, it.From == "Before the next task": // the last until Dec 23
 		return roleNudge
 	case it.From == fromTasks: // the task's text, changed by the user while it was done, or the app's own word
 		exact, _ := ruTable()
@@ -119,7 +120,7 @@ func (it *Item) wire(fold string) *wireItem {
 		Title: it.Title, TitleRu: it.TitleRu, Result: it.Result, Pictures: it.Pictures, Parent: it.Parent, Bg: it.Bg,
 		RequestID: it.RequestID, Answer: it.Answer, Summary: it.Summary, Auto: it.Auto, News: it.News, Settled: it.Settled,
 		Answers: it.Answers, By: it.By, DurationMS: it.DurationMS, CostUSD: it.CostUSD, About: it.About, Session: it.Session,
-		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, Fold: fold,
+		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, GoesOn: it.GoesOn, Fold: fold,
 	}
 	if it.Todo != nil {
 		t := it.Todo.wire()

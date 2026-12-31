@@ -58,6 +58,46 @@ struct ContinueOn: View {
     }
 }
 
+/// Under an answer that a limit broke off: the chat goes on by itself, when, and a way to have it not.
+struct LimitWait: View {
+    let at: Date
+    /// The reset's time is known; else the computer only looks again then.
+    let known: Bool
+    let stop: () async -> Void
+    @State private var stopping = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TimelineView(.everyMinute) { t in
+                Text(Self.words(at, known: known, now: t.date))
+                    .font(.ui(13.5)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("limit.goesOn")
+            }
+            Button {
+                Haptics.tap()
+                stopping = true
+                Task { await stop(); stopping = false }
+            } label: {
+                Text(tr("Don't go on", "Не продолжать")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.link)
+                    .padding(.vertical, 9).padding(.trailing, 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(stopping).opacity(stopping ? 0.5 : 1)
+            .accessibilityIdentifier("limit.dont")
+        }
+    }
+
+    static func words(_ d: Date, known: Bool, now: Date) -> String {
+        guard d > now else { return tr("Goes on by itself any moment now", "Сейчас продолжу сам") }
+        let far = d.timeIntervalSince(now) >= 86400
+        let when = far ? SessionSheet.day(d, now: now) : TimeStamp.clock(d) + SessionSheet.inTime(d)
+        if !known { return tr("When the limit resets isn't known. It tries again by itself at ", "Когда обновится лимит, неизвестно. Попробую сам в ") + when }
+        return far ? tr("Goes on by itself: ", "Продолжу сам: ") + when : tr("Goes on by itself at ", "Продолжу сам в ") + when
+    }
+}
+
 extension AppStore {
     /// Those that can go on where this one can't.
     func moves(from e: Engine) -> [Move] { (moves ?? []).filter { $0.on != e } }

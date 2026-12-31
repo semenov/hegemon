@@ -166,6 +166,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return dropQuestion(id, req.Body)
 	case "POST chats :id goon":
 		return goOnAfterSignIn(id)
+	case "POST chats :id dontgoon":
+		return dontGoOn(id)
 	case "POST chats :id interrupt":
 		return interrupt(id)
 	case "POST chats :id stoptask":
@@ -844,6 +846,9 @@ func interrupt(id string) (int, any) {
 	if c.compacting != nil {
 		c.compacting.stopped = true
 	}
+	if !c.busy() {
+		c.endWait()
+	}
 	c.easing = false     // it's the user's now
 	if c.naming != nil { // the agent hasn't the message yet: it gets it now, and is stopped
 		c.naming.stop()
@@ -1071,6 +1076,7 @@ func dropChat(id string, trash bool) (int, any) {
 			}
 		}
 	}
+	c.endWait() // if it's ever brought back
 	c.deleted = true
 	err := c.writeLocked() // the only one is in chats/
 	if err == nil && len(c.pages) > 0 {

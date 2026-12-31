@@ -42,6 +42,11 @@ extension ChatModel {
         }
     }
 
+    /// Not by itself once the limit is back (LimitWait). The answer's item says so when the computer has taken it.
+    func dontGoOn() async {
+        if let problem = await tell("POST", "dontgoon") { say(tr("It still goes on by itself", "Чат всё ещё продолжит сам"), problem) }
+    }
+
     /// Stops one of what runs in the background (backend/background.go). Whether the computer has taken it.
     func stopTask(_ task: String) async -> Bool {
         Haptics.tap()

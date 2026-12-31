@@ -112,7 +112,7 @@ func (c *Chat) unfinished() *Cut {
 				continue
 			}
 			if it.Kind == "turn" && it.Error != "" {
-				c.whatWasCut(&cut, i)
+				c.whatWasCut(&cut, i, it.Error)
 			}
 			break
 		}
@@ -287,6 +287,7 @@ func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
 	for _, b := range c.state.Background {
 		ended = append(ended, b.name())
 	}
+	c.endWait()
 	c.keepLeft()
 	c.compacting, c.naming, c.heldBack, c.heldWords, c.state.Compacting = nil, nil, nil, nil, false // what came meanwhile is in cut
 	gone = c.cutOff()
@@ -517,6 +518,9 @@ func (c *Chat) noteLimit(turn *Item) {
 	}
 	if until, hit := limitOf(c.meta.Model); hit {
 		turn.Until = until.Unix()
+		if turn.GoesOn > 0 { // it waits already, for a time that wasn't known
+			turn.GoesOn = goesOnAt(turn.Until)
+		}
 	}
 }
 

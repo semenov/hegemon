@@ -180,7 +180,7 @@ func exampleItems() []*Item {
 		it(Item{ID: "k-1", Kind: "task", Todo: &Todo{ID: "todo-new", Key: "hgm-cccccc", Text: "Oil the hinge", Created: 1772355000000, Auto: true, Model: "haiku"}}),
 		it(Item{ID: "n-1", Kind: "notice", State: "important", Text: "The computer has little room on its disk."}),
 		it(Item{ID: "x-1", Kind: "compact", Auto: true, Summary: "The gate closes."}),
-		it(Item{ID: "end-4", Kind: "turn", Error: "You've hit your limit", Limit: true, Until: 1772370000}),
+		it(Item{ID: "end-4", Kind: "turn", Error: "You've hit your limit", Limit: true, Until: 1772370000, GoesOn: 1772370060}),
 		it(Item{ID: "u-3", Kind: "user", State: "sent", From: fromRestart, Text: "Go on."}),
 		it(Item{ID: "a-1", Kind: "ask", State: "answered", Tool: "AskUserQuestion", ToolID: "tool-6", RequestID: "request-1", Answer: "Green",
 			Input: raw(`{"questions":[{"question":"Which paint?","header":"Paint","multiSelect":false,"options":[{"label":"Green","description":"As the fence"},{"label":"White"}]}]}`)}),
