@@ -15,7 +15,8 @@ def said(text):
         except OSError: pass
     return set(re.findall(r'"id":"(u-[^"]+)","kind":"user","text":"' + text, out))
 def write(text): # `input text` takes neither quotes nor newlines well: spaces are %s, the rest goes in quotes
-    x0, y0, x1, y1 = fits('the field is there', field); shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}'); time.sleep(0.6)
+    x0, y0, x1, y1 = fits('the field is there', field); shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
+    fits('the keyboard is there', lambda: 'mInputShown=true' in shell('dumpsys input_method | grep mInputShown')); time.sleep(0.6) # sooner, the first letter is lost
     shell("input text '" + text.replace(' ', '%s') + "'"); time.sleep(0.4)
 def field():
     out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml', quiet=True)

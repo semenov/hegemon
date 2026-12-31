@@ -42,7 +42,7 @@ def main():
     fits('still what the whole has', lambda: same() > n)
 
     # Another computer, by its digits
-    tap('Settings'); tap('Add a computer'); tap('Type the digits')
+    tap('Settings'); fits('the settings', lambda: seen('Language')); shell('input swipe 500 2000 500 300 200; sleep 1; input swipe 500 2000 500 300 200; sleep 1'); tap('Add a computer'); tap('Type the digits')
     code = re.search(r'\d{3} \d{3} \d{3}', cli('b', 'pair', '--no-wait'))[0]
     shell('input text ' + code.replace(' ', '')); time.sleep(1); shot('digits'); tap('Connect')
     fits('tied by the digits, over to it', lambda: seen('base', 'backups', 'monitoring'), 30)
