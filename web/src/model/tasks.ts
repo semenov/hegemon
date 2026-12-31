@@ -111,7 +111,7 @@ export function waitsFor(t: Todo): string | undefined {
 }
 
 /** One that's finished and put aside: when it's merged. */
-function mergeWords(t: Todo): string {
+export function mergeWords(t: Todo): string {
   if (t.behind) return tr(`It's merged by itself after ${t.behind.key}, “${t.behind.name}”.`, `Вольётся сама после ${t.behind.key} «${t.behind.name}».`)
   return t.stands === "hold" ? tr("It's merged once you let the project's tasks go.", "Вольётся, когда вы отпустите задачи проекта.")
     : !t.auto && !t.go ? tr("It's merged once you start it.", "Вольётся, когда вы её запустите.")
@@ -270,7 +270,7 @@ export function everywhere(all: Todo[], now: Ms): Section[] {
   for (const [chat, tasks] of [...fresh].sort((a, b) => (a[1][0].project ?? "").localeCompare(b[1][0].project ?? ""))) {
     out.push({ key: "new " + chat, stage: "new", title: first ? section("new") : "", count: of("new").length, tasks, of: tasks[0].project ?? "" }); first = false
   }
-  add("done", today("done").slice(0, 5), tr("Done today", "Сделано сегодня"), today("done").length)
+  add("done", today("done").slice(0, 5), tr("Done today", "Готово сегодня"), today("done").length)
   add("cancelled", today("cancelled").slice(0, 5), tr("Cancelled today", "Отменены сегодня"), today("cancelled").length)
   return out
 }

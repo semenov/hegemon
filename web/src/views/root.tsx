@@ -1,0 +1,57 @@
+import { type ReactNode, useEffect } from "react"
+import { type App, go, type Route } from "../app.ts"
+import { chatName } from "../model/items.ts"
+import { tr } from "../model/language.ts"
+import { ChatPane } from "./chat.tsx"
+import { Home, NewChat } from "./home.tsx"
+import { Empty, IconPress, Press } from "./parts.tsx"
+import { TaskPage } from "./task.tsx"
+import { AllTasks, ProjectTasks } from "./tasks.tsx"
+import { AppContext, ChatContext, useApp, useOpenChat, useWatched, useWide } from "./use.ts"
+
+/** One pane, two or three, by the room there is. */
+export function Root({ app }: { app: App }) {
+  useWatched(app)
+  const s = app.link.state
+  if (s === "out" || s === "ticket") return <Door old={s === "ticket"} again={() => app.link.retry()} />
+  if (s === "connecting" && !app.link.welcome) return <div className="wait full"><span className="spinner big" /></div>
+  if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("{app} isn't running on it, or is just starting. The page connects by itself.", "{app} на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
+  return <AppContext value={app}><Panes route={app.route} />{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
+}
+
+function Panes({ route }: { route: Route }) {
+  const two = useWide(800), app = useApp(), n = app.waiting.length
+  useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod" }, [n])
+  if (!two && route.at === "home") return <Home route={route} />
+  return <div className="panes">{two && <Home route={route} />}<Main route={route} back={!two} /></div>
+}
+
+function Main({ route, back }: { route: Route; back: boolean }) {
+  switch (route.at) {
+    case "home": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
+    case "tasks": return <Side title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined} main><div className="page"><div className="page-in"><AllTasks /></div></div></Side>
+    case "new": return <NewChat project={route.project} back={back} />
+    default: return <ChatPanes route={route} back={back} />
+  }
+}
+
+/** A chat, and beside it, where it's wide, the project's tasks or one of them. */
+function ChatPanes({ route, back }: { route: Route & { chat: string }; back: boolean }) {
+  const app = useApp(), three = useWide(1240), open = useOpenChat(app, route.chat), topic = open.model.meta.project.startsWith("topic/")
+  const here: Route = { at: "chat", chat: route.chat }, todos: Route = { at: "todos", chat: route.chat }, name = open.model.loaded ? chatName(open.model.meta) : ""
+  const side = route.at === "task" ? <Side title={tr("Task", "Задача")} back={three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>
+    : route.at === "todos" || three && !topic ? <Side title={three || !name ? tr("Tasks", "Задачи") : tr(`${name}: tasks`, `${name}: задачи`)} back={three ? undefined : here}><div className="page"><div className="page-in"><ProjectTasks /></div></div></Side> : null
+  return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} />}{side}</ChatContext>
+}
+function Side({ title, back, main, children }: { title: string; back?: Route; main?: boolean; children: ReactNode }) {
+  return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
+}
+
+/** This browser isn't let in yet. */
+function Door({ old, again }: { old: boolean; again(): void }) {
+  return <div className="door"><img src="/icon.svg" width={72} height={72} alt="" />
+    <h1>{old ? tr("This link doesn't work any more", "Эта ссылка больше не действует") : tr("This browser isn't let in yet", "Этот браузер ещё не подключён")}</h1>
+    <p className="muted">{old ? tr("A link lets one browser in, once, within ten minutes. Get a new one: run this in the computer's Terminal.", "Ссылка подключает один браузер, один раз и в течение десяти минут. Получите новую: выполните это в Терминале на компьютере.")
+      : tr("Run this in the computer's Terminal: the page opens and lets this browser in.", "Выполните это в Терминале на компьютере: страница откроется и подключит браузер.")}</p>
+    <pre className="command">hegemon web</pre><Press onClick={again}>{tr("Try again", "Попробовать снова")}</Press></div>
+}

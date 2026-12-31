@@ -1,0 +1,70 @@
+import { Fragment, memo, type ReactNode, useMemo } from "react"
+import { tr } from "../model/language.ts"
+import { type Block, inline, type Link, marks, parse, type Run } from "../model/markdown.ts"
+import { Icon } from "./icons.tsx"
+import { copied } from "./parts.tsx"
+import { useApp } from "./use.ts"
+
+/** The only place an address out of a text gets into the page: nothing but these, so never `javascript:` or `data:`. */
+export function safeHref(url: string): string | undefined {
+  try { return ["http:", "https:", "mailto:"].includes(new URL(url).protocol) ? url : undefined } catch { return undefined }
+}
+
+function To({ link, children }: { link: Link; children: ReactNode }) {
+  const app = useApp()
+  switch (link.to) {
+    case "web": case "site": {
+      const href = safeHref(link.url)
+      return href ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a> : <>{children}</>
+    }
+    case "task": return <button className="number inline" onClick={e => { e.stopPropagation(); app.openTask(link.key) }}>◆ {children}</button>
+    case "project": return <button className="link" onClick={e => { e.stopPropagation(); app.openProject(link.name) }}>{children}</button>
+    case "file": return <span className="file" title={link.src}>{children}</span>
+  }
+}
+
+export function Runs({ of }: { of: Run[] }) {
+  return of.map((r, i) => {
+    let it: ReactNode = r.text
+    if (r.code) it = <code>{it}</code>
+    if (r.bold) it = <strong>{it}</strong>
+    if (r.italic) it = <em>{it}</em>
+    if (r.strike) it = <s>{it}</s>
+    return <Fragment key={i}>{r.link ? <To link={r.link}>{it}</To> : it}</Fragment>
+  })
+}
+/** A line of Markdown. */
+export const Words = memo(function Words({ of }: { of: string }) { return <Runs of={useMemo(() => inline(of), [of])} /> })
+/** What isn't Markdown: only links and tasks' numbers are found in it. */
+export const Typed = memo(function Typed({ of }: { of: string }) { return <Runs of={useMemo(() => marks(of), [of])} /> })
+
+function Code({ of }: { of: Block & { is: "code" } }) {
+  const [done, copy] = copied()
+  return <div className="code">
+    <div className="code-head"><span>{of.lang}</span><button className="quiet" onClick={() => copy(of.code)}><Icon of={done ? "check" : "copy"} size={13} />{done ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать")}</button></div>
+    <pre>{of.code}</pre>
+  </div>
+}
+
+const One = memo(function One({ b }: { b: Block }) {
+  switch (b.is) {
+    case "p": return <p><Words of={b.words} /></p>
+    case "h": return <div className={"h h" + Math.min(b.level, 4)} role="heading" aria-level={Math.min(b.level + 1, 6)}><Words of={b.words} /></div>
+    case "li": return <div className="li" style={{ marginInlineStart: b.indent * 20 }}><span className="marker">{b.marker}</span><div><Words of={b.words} /></div></div>
+    case "quote": return <blockquote><Prose blocks={b.inner} /></blockquote>
+    case "code": return <Code of={b} />
+    case "rule": return <hr />
+    case "table": return <div className="table"><table>
+      <thead><tr>{b.rows[0]?.map((c, i) => <th key={i}><Words of={c} /></th>)}</tr></thead>
+      <tbody>{b.rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><Words of={c} /></td>)}</tr>)}</tbody>
+    </table></div>
+    // Nothing is fetched for a text: a picture from the web would tell its owner that it was read
+    case "picture": return <span className="file" title={b.src}><Icon of="clip" size={13} /> {b.alt || b.src.slice(b.src.lastIndexOf("/") + 1)}</span>
+  }
+})
+
+const gap = (b: Block, prev?: Block) => !prev ? 0 : b.is === "h" ? 18 : prev.is === "h" ? 8 : b.is === "li" && prev.is === "li" ? 6 : 12
+export const Prose = memo(function Prose({ blocks }: { blocks: Block[] }) {
+  return <div className="prose">{blocks.map((b, i) => <div key={i} style={{ marginTop: gap(b, blocks[i - 1]) }}><One b={b} /></div>)}</div>
+})
+export const Text = memo(function Text({ of }: { of: string }) { return <Prose blocks={useMemo(() => parse(of), [of])} /> })
