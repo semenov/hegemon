@@ -106,6 +106,7 @@ func TestTogether(t *testing.T) {
 	}
 	r.call("POST", "answertodo", map[string]any{"id": "C", "text": "in blue"})
 	r.got("This is about " + k[2])
+	r.reads("A") // else a report on C wouldn't be about it (unread)
 	r.cantCmd("A", "done", "", "ready", "say which one")
 	r.cantCmd("A", "leave", k[0], "", "started for")
 	commit(t, main, "a", "a", "for A\n\nTask: "+k[0])

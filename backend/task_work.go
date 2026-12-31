@@ -361,6 +361,12 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		c.todosChanged()
 		return "Logged. Go on.", nil
 	}
+	if c.unread(r, id) {
+		if how == "done" && len(c.together(id)) < 2 {
+			c.setJob(id, func(j *Job) { j.Before = clipReport(req.Text, maxReport) })
+		}
+		return unreadText, nil
+	}
 	if need != nil {
 		c.todos[i].Need = need
 	}
@@ -376,7 +382,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if how == "stop" {
 		c.passLeadTo(r, id) // it's said by the one named
 	}
-	c.setJob(id, func(j *Job) { j.Report, j.Said = how, clipReport(req.Text, maxReport) })
+	c.setJob(id, func(j *Job) { j.Report, j.Said, j.Before = how, clipReport(req.Text, maxReport), "" })
 	if how == "wait" {
 		return "Noted. End your turn now with one short sentence: this session goes on by itself when there's news.", nil
 	}

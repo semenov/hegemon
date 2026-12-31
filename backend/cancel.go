@@ -240,6 +240,7 @@ func (c *Chat) clearAfter(id string, gone func(), runs []Link, whole bool) {
 	c.mu.Unlock()
 	gone()
 	if whole && !stopping && t.Cancelled && len(t.Runs) > 0 && len(longRuns(id)) == 0 {
+		c.freeShared(t, main)
 		c.freeCopy(t, main)
 	}
 	c.mu.Lock()
@@ -266,6 +267,35 @@ func runsEnded(runs []Link) {
 			return !ok || now.Run.How != ""
 		})
 	}
+}
+
+// freeShared: what it did on a branch shared with others goes to one of its own, unless a session is at work there: then what's
+// committed is on its own already (keepOwn). No lock held but c.autoMu, so none begins meanwhile.
+func (c *Chat) freeShared(t Todo, main string) {
+	if t.Was == nil || t.Was.Group == "" || t.Key == "" {
+		return
+	}
+	group := t.Was.Group
+	c.mu.Lock()
+	atWork := slices.ContainsFunc(c.todos, func(o Todo) bool { return o.Group == group && o.Running })
+	left := c.groupLeft(group, t.ID)
+	c.mu.Unlock()
+	if atWork {
+		return
+	}
+	c.landMu.Lock()
+	defer c.landMu.Unlock()
+	shared := t.Was.branch()
+	if left && !hasBranch(main, t.Key) { // nothing committed is this one's (keepOwn), but what isn't committed may be
+		if _, err := leaveCopies(main, shared); err != nil {
+			log.Printf("chat %s: task %s: its copy isn't free: %v", c.meta.ID[:8], t.Key, err)
+			return
+		}
+		if s, _ := git(main, "log", "-1", "--format=%s", "refs/heads/"+shared, "--"); s != wipSubject {
+			return
+		}
+	}
+	ownBranch(main, shared, t.Key, left)
 }
 
 // freeCopy: what isn't committed goes to the task's branch, and the copy leaves it; a branch with nothing on it goes. No lock held.
@@ -322,6 +352,12 @@ func (t *Todo) lookAgain(dir string) {
 		revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.Key
 		if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
 			p.Unfinished = []BranchWork{{Name: t.Key, Commits: cs}}
+		}
+		if s := t.sharedLeft(full); s != "" { // its own had something else on it
+			revs := "refs/heads/" + p.Branch + "..refs/heads/" + s
+			if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
+				p.Unfinished = append(p.Unfinished, BranchWork{Name: s, Commits: cs})
+			}
 		}
 	}
 }

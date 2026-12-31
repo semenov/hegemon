@@ -67,7 +67,9 @@ type Job struct {
 	Sent   bool   `json:"sent,omitempty"`   // Claude has the task's text
 	Report string `json:"report,omitempty"` // done | blocked | stop, said by Claude in this turn
 	Said   string `json:"said,omitempty"`
-	Err    string `json:"err,omitempty"` // the last turn ended with it
+	Before string `json:"before,omitempty"` // a "done" taken back by what was said after it (reported.go)
+	Word   string `json:"word,omitempty"`   // the last thing said on it while it's being done: the message's item in the session
+	Err    string `json:"err,omitempty"`    // the last turn ended with it
 	Tries  int    `json:"tries,omitempty"`
 	Nudges int    `json:"nudges,omitempty"` // in a row, with no work between them
 	Asks   int    `json:"asks,omitempty"`   // nudges in all
@@ -464,7 +466,28 @@ func (c *Chat) stepJob(id string) {
 			c.setJob(id, func(j *Job) { j.Waits = "" })
 		}
 	}
+	var short error // what a task reported as done hasn't merged
+	if r != nil && j.Copy > 0 && (j.Report == "done" || j.Report == "" && j.Before != "" && j.Err == "" && j.Sent && j.Merge != mergeWaits) {
+		w, _ := c.workplaceOf(id)
+		was, _ := c.auto().job(id)
+		unlock()
+		short = leftOut(w)
+		c.mu.Lock()
+		locked = true
+		if again, on := c.auto().job(id); !on || again != was { // something was said, or done, meanwhile
+			return
+		}
+		r.mu.Lock()
+		busy := r.busy() || len(r.queued) > 0
+		r.mu.Unlock()
+		if busy {
+			return
+		}
+	}
 	switch {
+	case j.Report == "done" && short != nil: // it's asked to merge that, as one that ended its turn without a report
+		log.Printf("chat %s: task %s: reported as done, and not all merged", c.meta.ID[:8], now.Key)
+		c.setJob(id, func(j *Job) { j.takeBack() })
 	case j.Report != "":
 		if j.Report == "stop" { // the others of the session wait with the rest of the list
 			ids := c.together(id)
@@ -514,6 +537,12 @@ func (c *Chat) stepJob(id string) {
 		}
 	case j.Err == "" && !j.Cut && len(now.permits(permitOpen)) > 0 && (j.Nudges > 0 || j.Asks >= autoNudges): // the user is asked without its words
 		c.taskOver(j, "", "")
+	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks) && j.Before != "": // it was done before that
+		if short != nil {
+			c.endsShort(j, j.Before)
+		} else {
+			c.taskOver(j, "done", j.Before)
+		}
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):
 		c.taskOver(j, "failed", now.by()+" stopped several times without saying whether the task is done. Nothing is lost: tap Continue in the task, and it goes on from where it stopped.")
 	default:
@@ -532,6 +561,9 @@ func (c *Chat) stepJob(id string) {
 			w = &p
 		}
 		more, own := strings.TrimSpace(c.togetherNote(id, 2000)+after(permitNudge(now))), c.ownRules()
+		if short != nil && w != nil {
+			more = strings.TrimSpace(fmt.Sprintf(leftOutNote, w.Base, short) + after(more))
+		}
 		if j.Spare {
 			more = strings.TrimSpace(spareNote + after(j.Ended) + after(more))
 		}

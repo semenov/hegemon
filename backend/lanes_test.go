@@ -68,6 +68,7 @@ func sameSet(a, b []string) bool {
 func (r *autoRig) reportIn(id, how, text string) {
 	r.t.Helper()
 	c := r.room(id)
+	readsAll(c)
 	if _, err := handleLocal(localRequest{Cmd: "task", Chat: c.meta.ID, To: how, Text: text}); err != nil {
 		r.t.Fatal(err)
 	}

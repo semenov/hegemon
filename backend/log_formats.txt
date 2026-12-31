@@ -113,12 +113,15 @@ chat %s: task %s: %s
 chat %s: task %s: %v
 chat %s: task %s: a step is for the user to allow
 chat %s: task %s: cancelled (%s)
+chat %s: task %s: ends with %d commits left on %s
 chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its changes are %s
 chat %s: task %s: its copy isn't free: %v
 chat %s: task %s: its new text: %v
+chat %s: task %s: more to do after its report (%s)
 chat %s: task %s: moved from %s: %s
 chat %s: task %s: no place to work: %v
+chat %s: task %s: reported as done, and not all merged
 chat %s: task %s: returned to work
 chat %s: task %s: stopped from %s
 chat %s: task %s: talked with the user (answered: %v, asks anew: %v, decided: %v)
@@ -304,6 +307,7 @@ temporary folder %s removed, %d MB: its tasks are over
 temporary folder %s stays: %s
 temporary folder %s: %v
 the agents of the server before are gone, after %.1f s
+the branch %s: %v
 the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)
 the computer may fall asleep during work: %v
 the copy %s has no list of its files: %v

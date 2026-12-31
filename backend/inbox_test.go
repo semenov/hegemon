@@ -183,6 +183,7 @@ func TestAuthors(t *testing.T) {
 	if s := at(); !strings.Contains(s, `"by":{"kind":"user"},"kind":"say","text":"and quickly"`) {
 		t.Fatal(s)
 	}
+	readsAll(r.at())
 	// One of a task's questions is an entry till it's answered, and then in the history with the answer.
 	if _, err := r.c.taskCommand(r.at(), localRequest{Cmd: "task", To: "blocked", Text: goodBrief}); err != nil {
 		t.Fatal(err)

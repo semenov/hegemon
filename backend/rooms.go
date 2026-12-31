@@ -201,13 +201,19 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 		return answerTask(of, task, in)
 	}
 	said := in.Text
-	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
-		in.note = userNote
-	}
+	command := strings.HasPrefix(strings.TrimSpace(in.Text), "/") // no note goes with one, and it adds nothing to do
 	c.mu.Lock()
 	c.ownWord(task) // paused with little left of the limit, it answers and goes on
+	if !command {
+		in.note = withTakenBack(userNote, c.takenBack(task))
+	}
 	c.mu.Unlock()
 	status, resp := r.send(in)
+	if status == 200 && !command {
+		c.mu.Lock()
+		c.saidMore(task, resp)
+		c.mu.Unlock()
+	}
 	if status == 200 && strings.TrimSpace(said) != "" {
 		c.mu.Lock()
 		c.meta.ByItself = 0

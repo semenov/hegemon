@@ -187,6 +187,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		if in.by != "" {
 			m.note = c.aboutTask(todo, agentNote(in.by, *t))
 		}
+		m.note = withTakenBack(m.note, c.takenBack(todo))
 		if with != nil {
 			m.Files = x.files(with.Files)
 		}
@@ -195,6 +196,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 			return status, resp
 		}
 		taken = true
+		c.saidMore(todo, resp)
 		r.awaitReply("u-"+m.ClientID, todo)
 		t.AnswerID = in.ClientID
 		t.answeredBy(in, said, with)

@@ -267,12 +267,14 @@ func (c *Chat) tellChanged(id string) error {
 	}
 	if err == nil {
 		in := t.message(x)
-		in.ClientID, in.From, in.note, in.secretIDs = newUUID(), "Tasks", c.aboutTask(id, changedNote), nil
+		in.ClientID, in.From, in.note, in.secretIDs = newUUID(), "Tasks", withTakenBack(c.aboutTask(id, changedNote), c.takenBack(id)), nil
 		if status, resp := r.send(in); status != 200 {
 			err = fmt.Errorf("%v", resp)
 			if e, ok := resp.(map[string]string); ok {
 				err = errors.New(e["error"])
 			}
+		} else {
+			c.saidMore(id, resp)
 		}
 	}
 	if err != nil {
