@@ -53,6 +53,8 @@ picture is held; if it still doesn't fit, the piece gets longer. So nothing is m
 
 - `tools/film/shoot.py`: phone takes. The simulator of this copy, recorded by `simctl`, pressed by `ios/HegemonUITests/FilmHand.swift`, which notes when and where.
 - Such a recording's clock may begin 4 s later than simctl says: each begins with a flash of light at a known moment, and is measured by it (`flash`).
+- It also loses 14 or 15 s between the flash and the app's start, nearly each time: seen by the touches (`astray`) and reckoned with. Only if the first of what's shown is missing is the take done again.
+- Don't shoot beside a build: the stage's server holds back tasks on an overloaded computer, as it does for the user, and in `desk` all of them stood "not begun".
 - `tools/film/mac.py`: takes on the virtual Mac (`docs/vm.md`), by VNC: this Mac's own screen is never recorded. Its pointer isn't in the recording: the montage draws one.
 - `on = "page"`: the game alone, wide, drawn picture by picture without a window (`page.mjs`), so it never jerks. `on = "watch"`: a watch simulator made for the take and deleted after it.
 - `whole = true` in a take on the Mac: the window over the whole screen, so the tasks stand beside the chat, and the list scrolled to its projects.
