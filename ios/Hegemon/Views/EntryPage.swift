@@ -172,8 +172,8 @@ struct EntryPage: View {
     /// What follows a permission is the same each time, so it's there also when the agent hasn't said it.
     private func allowed(_ e: InboxEntry) -> String? {
         guard e.need == "allow", e.closed == nil, e.command?.isEmpty == false else { return nil }
-        return tr("Allow: the step runs once, and the work goes on. Deny: it doesn't run. While there's no answer, it isn't run.",
-                  "Разрешите: шаг выполнится один раз, и работа пойдёт дальше. Отклоните: он не выполнится. Пока ответа нет, шаг не выполняется.")
+        return tr("If you allow it, the step runs once and the work goes on. If not, it doesn't run. Until you answer, it waits.",
+                  "Если разрешить, шаг выполнится один раз, и работа пойдёт дальше. Если нет, он не выполнится. Пока ответа нет, шаг ждёт.")
     }
 
     @ViewBuilder private func part(_ name: String, _ text: String, _ id: String) -> some View {

@@ -252,7 +252,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
         }
         is Site.Phase.Failed -> card(Glyph.Warning, tr("The site didn't start", "Сайт не запустился"), null, phase.s.output) { phase.s.command?.let { c -> MainButton(tr("Start again", "Запустить ещё раз")) { site.start(c) } }; ask() }
         Site.Phase.Busy -> card(Glyph.Lock, tr("This port isn't this project's", "Этот порт не этого проекта"), tr("Another program on the computer has it. Only what this project's chat and tasks have started opens here.", "Его занимает другая программа на компьютере. Здесь открывается только то, что запустили чат и задачи этого проекта.")) {}
-        is Site.Phase.Trouble -> card(Glyph.Warning, tr("Couldn't open it", "Не удалось открыть"), phase.why) { MainButton(tr("Try again", "Попробовать ещё раз")) { site.look() } }
+        is Site.Phase.Trouble -> card(Glyph.Warning, tr("Couldn't open it", "Не удалось открыть"), phase.why) { MainButton(tr("Try again", "Попробовать снова")) { site.look() } }
         Site.Phase.Asked -> card(Glyph.Check, tr("The chat is on it", "Чат занимается этим"), tr("When the site opens again, the link comes there.", "Когда сайт снова будет открываться, ссылка придёт туда.")) { MainButton(tr("Close", "Закрыть"), press = back) }
     }
 }

@@ -232,7 +232,7 @@ private fun day(s: String, template: String = "dMMMM") = TaskDays.date(s)?.let {
     if (s.weeks.count { it.total > 0 } > 1) Weeks(s.weeks.takeLast(8))
     fun minutes(ms: Double) = maxOf(1, (ms / 60000).roundToInt())
     val usual = minutes(s.low).let { Times.range(it, maxOf(it + 1, minutes(s.high))) }
-    Fine(tr("Medians: half the tasks take less.", "Это медианы: половина задач занимает меньше.") + if (s.work > 0) " " + tr("Half of them are worked on for $usual.", "Работа над половиной из них идёт $usual.") else "")
+    Fine(tr("Half the tasks take less.", "Половина задач занимает меньше.") + if (s.work > 0) " " + tr("Half of them are worked on for $usual.", "Работа над половиной из них идёт $usual.") else "")
 }
 
 /** From the request to done, week by week, of all the time whatever the period. The unit is in the title: with it the numbers run into each other. */
@@ -282,7 +282,7 @@ private fun day(s: String, template: String = "dMMMM") = TaskDays.date(s)?.let {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { Text("${(100 * share).roundToInt()}%", style = ui(24, FontWeight.SemiBold)); Text(tr("done without a question to you", "сделаны без вопросов к вам"), style = ui(14, color = Theme.muted)) }
         Meter(share, Theme.accent, 8.dp)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((name, n) in listOf(tr("Asked you", "Спрашивали вас") to s.asked, tr("Broke off", "Срывались") to s.broke, tr("Came back for more", "Возвращались на доработку") to s.reopened)) Line(name, "$n", if (n == 0) Theme.muted else Theme.text) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((name, n) in listOf(tr("Asked you", "Спрашивали вас") to s.asked, tr("Didn't go through", "Не получились") to s.broke, tr("Came back for more", "Возвращались на доработку") to s.reopened)) Line(name, "$n", if (n == 0) Theme.muted else Theme.text) }
 }
 
 @Composable private fun Most(title: String, all: List<TaskStats.Row>, color: Color, more: String? = null) = Titled(title, tr("done · usual work", "сделано · обычно работы")) {

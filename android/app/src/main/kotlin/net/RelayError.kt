@@ -46,7 +46,7 @@ class ServerError(val status: Int, val code: String?, private val said: String?,
     val text: String get() = when {
         code == "unknown_call" -> Update.cannot(server)
         said != null -> ServerText.show(said)
-        else -> trc("The Mac answered $status.", "Мак ответил $status.")
+        else -> trc("Something went wrong on the Mac ($status).", "На Маке что-то пошло не так ($status).")
     }
 }
 

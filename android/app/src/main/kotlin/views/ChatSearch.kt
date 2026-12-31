@@ -101,7 +101,7 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
 
 @Composable private fun Again(why: String, does: () -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 40.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
     Text(why, style = quiet(15), textAlign = TextAlign.Center)
-    Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = does).heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { Text(tr("Try again", "Повторить"), style = ui(15, FontWeight.Medium, Theme.link)) }
+    Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = does).heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { Text(tr("Try again", "Попробовать снова"), style = ui(15, FontWeight.Medium, Theme.link)) }
 }
 
 @Composable private fun FoundRow(m: FoundMessage, chat: ChatMeta, words: SearchWords, open: () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.raised).clickable(onClick = open).padding(14.dp), Arrangement.spacedBy(5.dp)) {

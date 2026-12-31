@@ -788,10 +788,10 @@ private struct TaskDetails: View {
         let name = store.models.named(pick)
         // Which agent, where the model's name doesn't tell, and whose limit.
         let who = switch t.doer {
-        case .codex: tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT")
+        case .codex: tr("Codex, on your ChatGPT plan", "Codex, по вашей подписке ChatGPT")
         case .openCode: tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
         case .antigravity: tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google")
-        case .claude: tr("on your Claude plan", "по вашему плану Claude")
+        case .claude: tr("on your Claude plan", "по вашей подписке Claude")
         }
         let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.doer == .claude ? ", " : ": ")
         let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + "."
@@ -1012,10 +1012,10 @@ private struct TaskDetails: View {
                 Button(chat.stopTitle(t), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
-                Button(tr("Copy number", "Копировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy number", "Скопировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
             }
             if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
-                Button(tr("Copy text", "Копировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
+                Button(tr("Copy text", "Скопировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
             }
             if chat.store?.undoesTasks == true, t.canUndo {
                 Divider()

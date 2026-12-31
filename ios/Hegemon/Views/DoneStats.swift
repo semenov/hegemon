@@ -174,7 +174,7 @@ struct DoneStats: View {
                     number(s.work == 0 ? "—" : TaskSpan.short(s.work), tr("work", "работа"))
                 }
                 if s.weeks.filter({ $0.total > 0 }).count > 1 { weeks(Array(s.weeks.suffix(8))) }
-                note(tr("Medians: half the tasks take less.", "Это медианы: половина задач занимает меньше.")
+                note(tr("Half the tasks take less.", "Половина задач занимает меньше.")
                     + (s.work == 0 ? "" : " " + tr("Half of them are worked on for \(TaskSpan.range(minutes(s.low), max(minutes(s.low) + 1, minutes(s.high)))).",
                                                      "Работа над половиной из них идёт \(TaskSpan.range(minutes(s.low), max(minutes(s.low) + 1, minutes(s.high)))).")))
             }
@@ -307,7 +307,7 @@ struct DoneStats: View {
             }
             VStack(spacing: 8) {
                 count(tr("Asked you", "Спрашивали вас"), s.asked)
-                count(tr("Broke off", "Срывались"), s.broke)
+                count(tr("Didn't go through", "Не получились"), s.broke)
                 count(tr("Came back for more", "Возвращались на доработку"), s.reopened)
             }
         }

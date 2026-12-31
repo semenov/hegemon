@@ -84,7 +84,7 @@ struct AgentGauge: Identifiable {
     /// "used" is said once, by the panel's title; VoiceOver hears each cell alone.
     var spoken: String {
         if metered { return engine.name + ": " + tr("paid by use", "оплата по расходу") }
-        return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)") + (worst?.window.map { ", " + $0 } ?? ""))
+        return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "потрачено \(text)") + (worst?.window.map { ", " + $0 } ?? ""))
     }
 
     init(_ engine: Engine, _ part: Part) { (self.engine, parts) = (engine, [part]) }
@@ -334,7 +334,7 @@ struct UsageCell: Identifiable {
     var lines: [Line] = []
 
     var spoken: String {
-        let ring = gauge.flatMap { !$0.metered && $0.worst?.used != nil ? tr("\($0.text) used", "занято \($0.text)") : nil }
+        let ring = gauge.flatMap { !$0.metered && $0.worst?.used != nil ? tr("\($0.text) used", "потрачено \($0.text)") : nil }
         let rest = ([ring].compactMap { $0 } + lines.map { $0.text + ($0.value.map { " " + $0 } ?? "") }).joined(separator: ", ")
         return [title, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")
     }
@@ -484,7 +484,7 @@ struct AgentsOverview: View {
     var body: some View {
         let all = store.agentList, here = all.filter { $0.state != .absent }
         if store.listLoaded, store.agents == nil, !here.contains(where: { $0.state == .ready }) {
-            UpdateComputerNote(why: tr("The Hegemon there is from before this check.", "Hegemon там ещё без этой проверки."))
+            UpdateComputerNote(why: tr("To see this, update Hegemon on the computer.", "Чтобы это увидеть, обновите Hegemon на компьютере."))
                 .padding(16).usageCard()
         } else if !store.agentsKnown {
             ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
@@ -797,7 +797,7 @@ private struct AgentCard: View {
                 if agent.engine == .antigravity { note(Engine.googleKeeps) }
             case .unknown:
                 if store.agents == nil && store.listLoaded {
-                    UpdateComputerNote(why: tr("The Hegemon there is from before this check.", "Hegemon там ещё без этой проверки."))
+                    UpdateComputerNote(why: tr("To see this, update Hegemon on the computer.", "Чтобы это увидеть, обновите Hegemon на компьютере."))
                 } else {
                     note(tr("It hasn't answered yet.", "Пока не ответил."))
                 }
@@ -853,7 +853,7 @@ private struct AgentCard: View {
     private var about: String {
         switch agent.engine {
         case .claude: tr("Anthropic's agent, on a Claude subscription.", "Агент Anthropic, по подписке Claude.")
-        case .codex: tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по тарифу ChatGPT.")
+        case .codex: tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по подписке ChatGPT.")
         case .openCode: tr("An open agent with many models, on the OpenCode Go subscription.", "Открытый агент со многими моделями, по подписке OpenCode Go.")
         case .antigravity: tr("Google's agent, with a Google account.", "Агент Google, с аккаунтом Google.")
         }

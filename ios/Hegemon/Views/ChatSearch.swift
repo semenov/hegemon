@@ -162,7 +162,7 @@ struct ChatSearch: View {
                 if let problem {
                     VStack(spacing: 14) {
                         note(problem)
-                        Button(tr("Try again", "Повторить")) { again += 1 }.font(.ui(15, .medium)).foregroundStyle(Theme.link).buttonStyle(.plain)
+                        Button(tr("Try again", "Попробовать снова")) { again += 1 }.font(.ui(15, .medium)).foregroundStyle(Theme.link).buttonStyle(.plain)
                     }
                     .frame(maxWidth: .infinity)
                 } else if let found {
@@ -236,7 +236,7 @@ struct ChatPlace: View {
                     if talk.loaded { rows(talk) } else if let e = talk.partError {
                         VStack(spacing: 14) {
                             Text(e).font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-                            Button(tr("Try again", "Повторить")) { Task { await load(talk) } }.font(.ui(15, .medium)).foregroundStyle(Theme.link).buttonStyle(.plain)
+                            Button(tr("Try again", "Попробовать снова")) { Task { await load(talk) } }.font(.ui(15, .medium)).foregroundStyle(Theme.link).buttonStyle(.plain)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 60)
                     }

@@ -59,7 +59,7 @@ import java.io.IOException
         val ready = store.list?.agents?.filter { it.ready }?.map { it.engine.title }
         Between(); Opens(tr("Agents and usage", "Агенты и расход"), if (ready == null) "" else if (ready.isEmpty()) tr("None connected", "Не подключены") else if (ready.size < 3) ready.joinToString() else tr("${ready.size} connected", "Подключено: ${ready.size}")) { go(Route.Usage) }
         Between(); Opens(tr("Devices", "Устройства"), tied?.let { "${it.devices.size}" }.orEmpty()) { go(Route.Devices) }
-        Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not signed in", "Не введена") }.orEmpty()) { go(Route.Account) }
+        Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not signed in", "Не указана") }.orEmpty()) { go(Route.Account) }
         if (gone > 0) { Between(); Opens(tr("Deleted chats", "Удалённые чаты"), "$gone") { go(Route.Deleted) } }
         Between(); Opens(trc("Forget this Mac", "Забыть этот Мак"), null, Theme.red) { forgetting = true }
     }

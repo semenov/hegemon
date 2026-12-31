@@ -150,7 +150,7 @@ private fun parts(e: Engine, all: List<ModelInfo>): List<Pair<String, List<Model
 }
 
 /** What has to be asked before the switch: from whom to whom, and why (SwitchSheet.swift). */
-@Composable fun SwitchQuestion(q: SwitchAsk, title: String = tr("Switch to another agent?", "Сменить агента?"), button: String = tr("Switch", "Переключить"), no: () -> Unit, yes: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
+@Composable fun SwitchQuestion(q: SwitchAsk, title: String = tr("Switch to another agent?", "Сменить агента?"), button: String = tr("Switch", "Сменить"), no: () -> Unit, yes: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
     Text(title, Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.raised).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         for (s in listOf(q.from, q.to)) {

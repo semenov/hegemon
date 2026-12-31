@@ -351,7 +351,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : openCode ? go : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в вашу подписку ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : openCode ? go : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }

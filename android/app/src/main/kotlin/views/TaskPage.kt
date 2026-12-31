@@ -247,7 +247,7 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
                 run.start?.let { Text(tr("Command", "Команда") + " · " + Times.running(maxOf(0, now(1000) - it.toLong())), style = small) }
             }
             Box(Modifier.clip(CircleShape).background(Theme.surface).clickable(!stopping, role = Role.Button) { stopping = true; val j = store.stopRun(room, run.task); scope.launch { j.join(); delay(5_000); stopping = false } }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Alignment.Center) {
-                Text(tr("Stop", "Стоп"), style = ui(14, FontWeight.Medium, if (stopping) Theme.faint else Theme.red))
+                Text(tr("Stop", "Остановить"), style = ui(14, FontWeight.Medium, if (stopping) Theme.faint else Theme.red))
             }
         }
         var output by remember { mutableStateOf("") }
@@ -309,8 +309,8 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
     fun named(p: ModelPick) = m.label(p.model) + (m.level(p)?.let { " · " + ModelInfo.effortName(it) } ?: "")
     // Which agent, where the model's name doesn't tell, and whose limit
     val who = when (t.doer) {
-        Engine.Codex -> tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT"); Engine.OpenCode -> tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
-        Engine.Antigravity -> tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google"); Engine.Claude -> tr("on your Claude plan", "по вашему плану Claude")
+        Engine.Codex -> tr("Codex, on your ChatGPT plan", "Codex, по вашей подписке ChatGPT"); Engine.OpenCode -> tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
+        Engine.Antigravity -> tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google"); Engine.Claude -> tr("on your Claude plan", "по вашей подписке Claude")
     }
     Column(Modifier.pageCard { choosing = true }, Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

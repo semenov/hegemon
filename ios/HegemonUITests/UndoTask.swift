@@ -29,7 +29,7 @@ final class UndoTask: XCTestCase {
 
     private func item(_ s: String) -> XCUIElement {
         app.buttons["task.menu"].tap()
-        XCTAssertTrue(app.buttons[tr("Copy number", "Копировать номер")].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[tr("Copy number", "Скопировать номер")].waitForExistence(timeout: 5))
         return app.buttons[s]
     }
     private var undo: String { tr("Undo changes", "Убрать изменения") }

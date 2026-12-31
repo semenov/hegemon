@@ -160,6 +160,6 @@ private fun detail(t: Todo): Pair<String?, String>? {
     task.attached.words?.let { Sign(Glyph.Clip, 12, Theme.faint, label = tr("Attached: $it", "Прикреплено: $it")) }
     if (task.key != null) Row(Modifier.weight(1f), Arrangement.End) {
         val context = LocalContext.current
-        TaskNumber(task.key, 12.75, if (copies) Modifier.clip(CircleShape).clickable(onClickLabel = tr("Copy number", "Копировать номер"), role = Role.Button) { context.copy(task.key) }.padding(vertical = 8.dp) else Modifier)
+        TaskNumber(task.key, 12.75, if (copies) Modifier.clip(CircleShape).clickable(onClickLabel = tr("Copy number", "Скопировать номер"), role = Role.Button) { context.copy(task.key) }.padding(vertical = 8.dp) else Modifier)
     }
 }

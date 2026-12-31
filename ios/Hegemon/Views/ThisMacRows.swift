@@ -115,7 +115,7 @@ struct ServerRow: View {
             if server.latest != nil, !s.built { HereButton(title: tr("Update", "Обновить")) { Task { await server.update() } } }
             switch s.state {
             case .stopped: HereButton(title: tr("Start", "Запустить")) { Task { await server.restart() } }
-            case .failing: HereButton(title: tr("Try again", "Попробовать ещё")) { Task { await server.restart() } }
+            case .failing: HereButton(title: tr("Try again", "Попробовать снова")) { Task { await server.restart() } }
             case .starting: HereSpinner()
             default: HereButton(title: tr("Restart", "Перезапустить"), act: restart)
             }
@@ -174,7 +174,7 @@ struct ServerRow: View {
         switch s.state {
         case .none: return Self.nowhere
         case .stopped: return tr("The agents here don't work, and the phone doesn't reach this Mac.", "Агенты здесь не работают, с телефона сюда не попасть.")
-        case .failing: return tr("It's started and ends at once. The log says why.", "Включается и сразу падает. Причина в журнале.")
+        case .failing: return tr("It's started and ends at once. The log says why.", "Запускается и сразу останавливается. Причина в журнале.")
         case .starting: return tr("It reads the chats. That takes some seconds.", "Читает чаты, это занимает несколько секунд.")
         case .silent: return tr("It runs, but keeps quiet. A restart usually helps.", "Запущен, но молчит. Перезапуск обычно помогает.")
         case .running: return works(s)

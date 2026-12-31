@@ -134,7 +134,7 @@ struct ConsentSheet: View {
                 }
                 .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
                 Text(tr("Turned off, an agent finishes what it's already doing on the computer. To stop that, use Stop in its chat.",
-                        "Если выключить, агент всё же доделает на компьютере то, что уже начал. Остановить это можно кнопкой «Стоп» в чате."))
+                        "Если выключить, агент всё же доделает на компьютере то, что уже начал. Остановить это можно кнопкой «Остановить» в чате."))
                     .font(.ui(14)).foregroundStyle(Theme.muted)
                 Text(ConsentWords.others).font(.ui(14)).foregroundStyle(Theme.muted)
                 Text(ConsentWords.relay).font(.ui(14)).foregroundStyle(Theme.muted)

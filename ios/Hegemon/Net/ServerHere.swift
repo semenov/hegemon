@@ -98,7 +98,7 @@ final class ServerHere {
     private static func words(_ code: String?) -> String {
         switch code {
         case "back": tr("The new version doesn't start here, so the one before is back.", "Новая версия здесь не запускается, поэтому вернулась прежняя.")
-        case "start": tr("The server ends as soon as it's started. Its log says why.", "Сервер падает сразу после запуска. Причина в журнале.")
+        case "start": tr("The server ends as soon as it's started. Its log says why.", "Сервер останавливается сразу после запуска. Причина в журнале.")
         case "service": tr("macOS doesn't start the server. See System Settings, General, Login Items: hegemon has to be allowed in the background.",
                            "macOS не запускает сервер. Проверьте Системные настройки, «Основные», «Объекты входа»: hegemon должно быть разрешено работать в фоне.")
         default: tr("The restart didn't work.", "Перезапустить не получилось.")

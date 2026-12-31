@@ -360,7 +360,7 @@ final class AppStore {
             // A server from before Dec 31 gives no codes: by the words it always used.
             if code == "unknown_call" || code == nil && msg?.hasPrefix("no such call: ") == true { throw StoreError.oldComputer(Update.cannot(server)) }
             if let code, let msg, path.hasPrefix("/api/hearing") || path.hasSuffix("/takeback") { throw StoreError.coded(code, ServerText.show(msg)) } // Dictation goes by the code
-            throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
+            throw StoreError.server(msg.map(ServerText.show) ?? trc("Something went wrong on the Mac (\(status)).", "На Маке что-то пошло не так (\(status))."))
         }
         return resp
     }
@@ -698,7 +698,7 @@ final class AppStore {
         var req = URLRequest(url: url, timeoutInterval: 300)
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         let (sealed, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server(tr("The relay didn't give the file", "Реле не отдало файл")) }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server(tr("Couldn't get the file", "Не удалось получить файл")) }
         if let del = ref["del_token"] as? String {
             var r = URLRequest(url: url)
             r.httpMethod = "DELETE"

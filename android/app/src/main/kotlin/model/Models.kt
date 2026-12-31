@@ -108,8 +108,8 @@ class SwitchAsk(val from: Side, val to: Side, val lines: List<Pair<Glyph, String
 
         /** Whose limits it takes. */
         private fun price(model: String): List<Pair<Glyph, String>> = when (Engine.running(model)) {
-            Engine.Claude -> listOf(Glyph.Timer to tr("It uses your Claude plan.", "Расходуются лимиты вашего плана Claude."))
-            Engine.Codex -> listOf(Glyph.Timer to tr("It uses your ChatGPT plan.", "Расходуются лимиты вашего плана ChatGPT."))
+            Engine.Claude -> listOf(Glyph.Timer to tr("It uses your Claude plan.", "Расходуются лимиты вашей подписки Claude."))
+            Engine.Codex -> listOf(Glyph.Timer to tr("It uses your ChatGPT plan.", "Расходуются лимиты вашей подписки ChatGPT."))
             Engine.OpenCode -> listOf(Glyph.Timer to tr("It uses your OpenCode Go plan.", "Расходуются лимиты подписки OpenCode Go."))
             Engine.Antigravity -> listOf(Glyph.Timer to tr("It uses your Google account's limits.", "Расходуются лимиты вашего аккаунта Google."), google)
         }

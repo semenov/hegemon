@@ -32,7 +32,7 @@ struct SettingsSheet: View {
                 } else {
                     Group {
                         if store.connection == .online && store.listLoaded {
-                            UpdateComputerNote(why: tr("The Hegemon there is from before the settings.", "Hegemon там ещё без настроек."))
+                            UpdateComputerNote(why: tr("To see the settings, update Hegemon on the computer.", "Чтобы видеть настройки, обновите Hegemon на компьютере."))
                         } else {
                             Text(tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
                                 .font(.ui(15)).foregroundStyle(Theme.muted)
@@ -240,7 +240,7 @@ struct SettingsSheet: View {
             opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
                 .panel(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }
             divider
-            opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не введена") } ?? "", id: "account") { account = true }
+            opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не указана") } ?? "", id: "account") { account = true }
                 .panel(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
             if gone > 0 {
                 divider

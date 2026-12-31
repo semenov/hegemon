@@ -68,6 +68,6 @@ import kotlinx.coroutines.launch
             Switch(on, null, colors = SwitchDefaults.colors(checkedThumbColor = Theme.ground, checkedTrackColor = Theme.accent, uncheckedThumbColor = Theme.muted, uncheckedTrackColor = Theme.surface, uncheckedBorderColor = Theme.faint))
         }
     } }
-    Text(tr("Turned off, an agent finishes what it's already doing on the computer. To stop that, use Stop in its chat.", "Если выключить, агент всё же доделает на компьютере то, что уже начал. Остановить это можно кнопкой «Стоп» в чате."), style = quiet(14))
+    Text(tr("Turned off, an agent finishes what it's already doing on the computer. To stop that, use Stop in its chat.", "Если выключить, агент всё же доделает на компьютере то, что уже начал. Остановить это можно кнопкой «Остановить» в чате."), style = quiet(14))
     Text(ConsentWords.others, style = quiet(14)); Text(ConsentWords.relay, style = quiet(14))
 }

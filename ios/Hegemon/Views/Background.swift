@@ -168,7 +168,7 @@ struct BackgroundTasks: View {
                                 if stopping.contains(t.task) {
                                     ProgressView().controlSize(.mini).tint(Theme.muted)
                                 } else {
-                                    Text(tr("Stop", "Стоп")).font(.ui(14, .medium)).foregroundStyle(Theme.red)
+                                    Text(tr("Stop", "Остановить")).font(.ui(14, .medium)).foregroundStyle(Theme.red)
                                 }
                             }
                             .frame(width: 58, height: 30)

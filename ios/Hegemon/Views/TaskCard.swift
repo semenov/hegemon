@@ -642,7 +642,7 @@ extension Todo {
     private static func ran(_ how: String?, _ words: String, _ who: String) -> String {
         switch how {
         case "done": tr("Ended: \(words)", "Закончилось: \(words)")
-        case "failed": tr("Failed: \(words)", "Упало: \(words)")
+        case "failed": tr("Failed: \(words)", "Не получилось: \(words)")
         case "stopped": tr("Stopped: \(words)", "Остановлено: \(words)")
         case "lost": tr("Cut off: \(words)", "Прервалось: \(words)")
         default: tr("Still runs, \(who) looks at it: \(words)", "Ещё идёт, \(who) смотрит: \(words)")

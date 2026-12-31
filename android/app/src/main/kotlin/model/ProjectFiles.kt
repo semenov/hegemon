@@ -275,7 +275,7 @@ class Passed(private val store: Store, private val world: World) {
         val sealed = File(world.passed.apply { mkdirs() }, java.util.UUID.randomUUID().toString() + ".sealed")
         try {
             val status = world.net.fetch(url, token, sealed)
-            if (status != 200) throw RelayError.Refused(tr("The relay didn't give the file", "Реле не отдало файл"))
+            if (status != 200) throw RelayError.Refused(tr("Couldn't get the file", "Не удалось получить файл"))
             r.text("del_token")?.let { d -> store.quietly { world.net.delete(url, d) } }
             put(name) { out -> try { sealed.inputStream().use { Crypto.open(it, out, key) } } catch (_: java.security.GeneralSecurityException) { throw RelayError.Protocol("a file that isn't the computer's") } }
         } finally { sealed.delete() }

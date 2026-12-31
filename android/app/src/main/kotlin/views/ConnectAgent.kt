@@ -125,8 +125,8 @@ import kotlinx.coroutines.flow.first
             }
             Connecting.Now.NoPlan -> {
                 Title(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Hegemon works through. Nothing is lost: the chats and tasks can go on with another agent.",
-                    "Вход есть, но у этой учётной записи нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
-                MainButton(tr("Check again", "Проверить ещё раз")) { c.recheck() }; Later(false)
+                    "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
+                MainButton(tr("Check again", "Проверить снова")) { c.recheck() }; Later(false)
             }
             Connecting.Now.Closed -> { Title(tr("Access is closed", "Доступ закрыт"), tr("Google has closed Antigravity to this account.", "Google закрыл этому аккаунту доступ к Antigravity.")); Later(false) }
             Connecting.Now.Failed -> {
@@ -157,10 +157,10 @@ import kotlinx.coroutines.flow.first
                 Text(e.subscription, style = ui(17, FontWeight.SemiBold)); Text(e.maker, style = ui(14, color = Theme.muted))
                 val (words, color) = when (store.agent(e)?.state) {
                     "signed_out" -> tr("Installed, it's left to sign in", "Уже установлен, осталось войти") to Theme.accent
-                    "no_plan" -> tr("Signed in, this account has no subscription", "Вход есть, у этой учётной записи нет подписки") to Theme.attention
+                    "no_plan" -> tr("Signed in, this account has no subscription", "Вход есть, у этого аккаунта нет подписки") to Theme.attention
                     "closed" -> tr("Google has closed it to this account", "Google закрыл доступ этому аккаунту") to Theme.red
                     else -> when (e) {
-                        Engine.Claude -> tr("Pro, Max or Ultra", "Pro, Max или Ultra"); Engine.Codex -> tr("A ChatGPT plan that has Codex", "Тариф ChatGPT, в котором есть Codex")
+                        Engine.Claude -> tr("Pro, Max or Ultra", "Pro, Max или Ultra"); Engine.Codex -> tr("A ChatGPT plan that has Codex", "Подписка ChatGPT, в которой есть Codex")
                         Engine.OpenCode -> tr("The OpenCode Go subscription", "Подписка OpenCode Go"); Engine.Antigravity -> tr("Google keeps the conversations and may read them", "Google хранит разговоры и может их читать")
                     } to if (e == Engine.Antigravity) Theme.attention else Theme.faint
                 }

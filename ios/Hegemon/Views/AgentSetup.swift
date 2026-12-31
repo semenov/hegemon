@@ -198,7 +198,7 @@ struct ConnectAgent: View {
             if Paying.shown {
                 head(tr("A subscription is needed", "Нужна подписка"), tr("You're signed in, but without OpenCode Go, which Hegemon works through. It's $10 a month, bought on OpenCode's site.", "Вход есть, но нет OpenCode Go, через которую работает Hegemon. Она стоит $10 в месяц и оформляется на сайте OpenCode."))
             } else {
-                head(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Hegemon works through. Nothing is lost: the chats and tasks can go on with another agent.", "Вход есть, но у этой учётной записи нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
+                head(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Hegemon works through. Nothing is lost: the chats and tasks can go on with another agent.", "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
             }
         case .closed: head(tr("Access is closed", "Доступ закрыт"), tr("Google has closed Antigravity to this account.", "Google закрыл этому аккаунту доступ к Antigravity."))
         case .failed:
@@ -240,7 +240,7 @@ struct ConnectAgent: View {
                 loud(tr("Open OpenCode Go", "Открыть OpenCode Go"), "plan") { openURL(URL(string: "https://opencode.ai/go")!) }
                 quiet(tr("I have it now, check", "Уже оформлена, проверить")) { Task { await store.refreshAgents() } }
             } else {
-                loud(tr("Check again", "Проверить ещё раз"), "recheck") { Task { await store.refreshAgents() } }
+                loud(tr("Check again", "Проверить снова"), "recheck") { Task { await store.refreshAgents() } }
                 quiet(tr("Later", "Позже")) { dismiss() }
             }
         case .failed:
@@ -427,7 +427,7 @@ struct PickSubscription: View {
                     Text(e.maker).font(.ui(14)).foregroundStyle(Theme.muted)
                     switch store.agent(e).state {
                     case .signedOut: Text(tr("Installed, it's left to sign in", "Уже установлен, осталось войти")).font(.ui(13.5)).foregroundStyle(Theme.accent)
-                    case .noPlan: Text(Paying.shown ? tr("Signed in, it's left to get the subscription", "Вход есть, осталось оформить подписку") : tr("Signed in, this account has no subscription", "Вход есть, у этой учётной записи нет подписки")).font(.ui(13.5)).foregroundStyle(Theme.attention)
+                    case .noPlan: Text(Paying.shown ? tr("Signed in, it's left to get the subscription", "Вход есть, осталось оформить подписку") : tr("Signed in, this account has no subscription", "Вход есть, у этого аккаунта нет подписки")).font(.ui(13.5)).foregroundStyle(Theme.attention)
                     case .closed: Text(tr("Google has closed it to this account", "Google закрыл доступ этому аккаунту")).font(.ui(13.5)).foregroundStyle(Theme.red)
                     default: Text(needs(e)).font(.ui(13.5)).foregroundStyle(e == .antigravity ? Theme.attention : Theme.faint)
                     }
@@ -448,7 +448,7 @@ struct PickSubscription: View {
     private func needs(_ e: Engine) -> String {
         switch e {
         case .claude: tr("Pro, Max or Ultra", "Pro, Max или Ultra")
-        case .codex: tr("A ChatGPT plan that has Codex", "Тариф ChatGPT, в котором есть Codex")
+        case .codex: tr("A ChatGPT plan that has Codex", "Подписка ChatGPT, в которой есть Codex")
         case .openCode: Paying.shown ? tr("OpenCode Go, $10 a month", "OpenCode Go, $10 в месяц") : tr("The OpenCode Go subscription", "Подписка OpenCode Go")
         case .antigravity: tr("Google keeps the conversations and may read them", "Google хранит разговоры и может их читать")
         }

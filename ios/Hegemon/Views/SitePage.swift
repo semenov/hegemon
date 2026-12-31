@@ -160,7 +160,7 @@ struct SitePage: View {
                     "Его занимает другая программа на компьютере. Здесь открывается только то, что запустили чат и задачи этого проекта.")) {}
         case .trouble(let why):
             card("wifi.exclamationmark", tr("Couldn't open it", "Не удалось открыть"), why) {
-                big(tr("Try again", "Попробовать ещё раз"), "site.again") { await site.look() }
+                big(tr("Try again", "Попробовать снова"), "site.again") { await site.look() }
             }
         case .asked:
             card("checkmark.circle", tr("The chat is on it", "Чат занимается этим"), tr("When the site opens again, the link comes there.", "Когда сайт снова будет открываться, ссылка придёт туда.")) {

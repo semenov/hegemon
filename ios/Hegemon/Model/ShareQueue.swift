@@ -183,7 +183,7 @@ struct ShareQueue {
             let (status, resp) = try await conn.request("POST", path, body: JSONSerialization.data(withJSONObject: body), timeout: timeout)
             guard (200..<300).contains(status) else {
                 let why = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
-                throw Refused(why: why.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."), status: status)
+                throw Refused(why: why.map(ServerText.show) ?? trc("Something went wrong on the Mac (\(status)).", "На Маке что-то пошло не так (\(status))."), status: status)
             }
             return resp
         }

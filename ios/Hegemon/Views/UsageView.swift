@@ -491,7 +491,7 @@ struct LimitBar: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(UsageForecast.title(w)).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                Text(w.known.map { UsageFormat.percent($0) + tr(" used", " занято") } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
+                Text(w.known.map { UsageFormat.percent($0) + tr(" used", " потрачено") } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
             }
             UsageMeter(value: w.known ?? 0, color: color, mark: w.cap.map { Double($0) / 100 })
             VStack(alignment: .leading, spacing: 3) {

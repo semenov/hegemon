@@ -308,7 +308,7 @@ private const val FEW = 5
 
 /** A window of a limit: how much is used, will it last, when it resets. */
 @Composable private fun LimitBar(w: LimitWindow, now: Long) = Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
-    Ends(end = { Text(w.known?.let { UsageCard.percent(it) + tr(" used", " занято") } ?: "—", style = ui(14, color = Theme.muted).figures) }) { Text(w.title, style = ui(15, FontWeight.Medium)) }
+    Ends(end = { Text(w.known?.let { UsageCard.percent(it) + tr(" used", " потрачено") } ?: "—", style = ui(14, color = Theme.muted).figures) }) { Text(w.title, style = ui(15, FontWeight.Medium)) }
     Meter(w.known ?: 0.0, w.color, mark = w.mark)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         w.words(now).ifEmpty { null }?.let { Fine(it + w.soon(now), w.tint()) }

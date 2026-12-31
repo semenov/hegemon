@@ -97,7 +97,7 @@ import kotlinx.coroutines.delay
 fun LazyListScope.older(pager: Pager<*>) { val next = pager.next ?: return; item(" older $next") {
     LaunchedEffect(Unit) { pager.more() }
     Box(Modifier.fillMaxWidth().heightIn(min = 60.dp), Alignment.Center) {
-        if (pager.failed) TextButton(pager::more) { Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Повторить"), style = ui(14, color = Theme.muted)) } else Waiting()
+        if (pager.failed) TextButton(pager::more) { Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Попробовать снова"), style = ui(14, color = Theme.muted)) } else Waiting()
     }
 } }
 @Composable fun Waiting() = CircularProgressIndicator(Modifier.size(22.dp), color = Theme.muted, strokeWidth = 2.dp)

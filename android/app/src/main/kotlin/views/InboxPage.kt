@@ -153,8 +153,8 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
             else -> if (e.replies.isNotEmpty()) Replies(e.replies, true, settled(e.id) { words -> decide { store.answer(e, words) } })
         }
     }
-    Part(tr("What follows", "Что будет дальше"), e.brief?.then?.ifEmpty { null } ?: if (e.need == "allow" && waits && command != null) tr("Allow: the step runs once, and the work goes on. Deny: it doesn't run. While there's no answer, it isn't run.",
-        "Разрешите: шаг выполнится один раз, и работа пойдёт дальше. Отклоните: он не выполнится. Пока ответа нет, шаг не выполняется.") else null)
+    Part(tr("What follows", "Что будет дальше"), e.brief?.then?.ifEmpty { null } ?: if (e.need == "allow" && waits && command != null) tr("If you allow it, the step runs once and the work goes on. If not, it doesn't run. Until you answer, it waits.",
+        "Если разрешить, шаг выполнится один раз, и работа пойдёт дальше. Если нет, он не выполнится. Пока ответа нет, шаг ждёт.") else null)
     Part(tr("The agent's advice", "Совет агента"), e.brief?.advice)
     if (!notice) e.ended?.let { val color = if (e.how == "allowed" || e.how == "answered") Theme.accent else Theme.muted; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Sign(e.endedGlyph, 14, color, Modifier.padding(top = 2.dp)); Text(it, style = ui(15, FontWeight.Medium, color).airy()) } }
     if (e.item != null) Row(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = toChat).heightIn(min = 48.dp).padding(end = 14.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {

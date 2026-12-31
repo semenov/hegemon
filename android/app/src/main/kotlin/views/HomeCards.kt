@@ -108,7 +108,7 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 /** How much is used, as a ring with the percent in it; two limits counted apart are two rings, one in the other. */
 @Composable private fun Ring(g: Gauge, base: Dp) {
     val d = LocalDensity.current; val size = base * d.fontScale.coerceIn(1f, 1.6f); val two = g.parts.size > 1
-    val said = g.engine.title + ": " + if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else tr("${g.inside}% used", "занято ${g.inside}%")
+    val said = g.engine.title + ": " + if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else tr("${g.inside}% used", "потрачено ${g.inside}%")
     Box(Modifier.size(size).clearAndSetSemantics { contentDescription = said }, Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val line = this.size.width * 0.085f

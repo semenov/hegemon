@@ -215,7 +215,7 @@ struct OlderRows: View {
             Group {
                 if list.failed {
                     Button { Task { await list.more(store) } } label: {
-                        Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Повторить")).font(.ui(14)).foregroundStyle(Theme.muted)
+                        Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Попробовать снова")).font(.ui(14)).foregroundStyle(Theme.muted)
                     }
                     .buttonStyle(.plain)
                 } else {

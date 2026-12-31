@@ -84,7 +84,7 @@ fun Todo.eventWords(e: Todo.Event, by: Author, here: String): String {
         "runs" -> tr("Runs by itself: $words", "Запущено отдельно: $words")
         "ran" -> when (e.who) {
             "done" -> tr("Ended: $words", "Закончилось: $words")
-            "failed" -> tr("Failed: $words", "Упало: $words")
+            "failed" -> tr("Failed: $words", "Не получилось: $words")
             "stopped" -> tr("Stopped: $words", "Остановлено: $words")
             "lost" -> tr("Cut off: $words", "Прервалось: $words")
             else -> tr("Still runs, $who looks at it: $words", "Ещё идёт, $who смотрит: $words")

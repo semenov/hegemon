@@ -238,7 +238,7 @@ val Engine.signInHow get() = when (this) {
 }
 val Engine.about get() = when (this) {
     Engine.Claude -> tr("Anthropic's agent, on a Claude subscription.", "Агент Anthropic, по подписке Claude.")
-    Engine.Codex -> tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по тарифу ChatGPT.")
+    Engine.Codex -> tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по подписке ChatGPT.")
     Engine.OpenCode -> tr("An open agent with many models, on the OpenCode Go subscription.", "Открытый агент со многими моделями, по подписке OpenCode Go.")
     Engine.Antigravity -> tr("Google's agent, with a Google account.", "Агент Google, с аккаунтом Google.")
 }

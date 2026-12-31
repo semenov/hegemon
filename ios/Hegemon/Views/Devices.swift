@@ -375,7 +375,7 @@ struct AccountForm: View {
             .padding(16).background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
             Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
             Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
-                .asks(tr("Sign the computer out?", "Вывести компьютер?"), $leaving, yes: tr("Sign out", "Выйти"),
+                .asks(tr("Sign the computer out?", "Выйти на этом компьютере?"), $leaving, yes: tr("Sign out", "Выйти"),
                       note: tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены.")) { change("DELETE", nil) }
             if list?.account.erase == true {
                 Button { Haptics.tap(); count() } label: {
