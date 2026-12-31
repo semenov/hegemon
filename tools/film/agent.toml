@@ -59,7 +59,7 @@ END""", what = "Завести задачу" },
 # ---- the game: its tasks ----
 
 [[play]] # the answer to the question, in the same session
-when = '^(?!.*(You name|This task is)).*Захваченный квартал'
+when = 'answer to what you asked here.*Захваченный квартал\s*$'
 steps = [
   { say = "Берём захваченный квартал. Он и в игре такой: загорается и вырастает." },
   { cmd = "cp design/block.png icon.png && git add -A && git commit -qm 'The icon: a captured block' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },

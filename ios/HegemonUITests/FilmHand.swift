@@ -5,7 +5,7 @@ import XCTest
 ///   launch: [arguments]         tap: what, or at: [x, y] in shares of the screen      type: text       wait: what (for: seconds)
 ///   home: true (the home button; after it "board": true beside an `at`, as the app isn't in front)
 ///   gone: what                  swipe: up | down | left | right (on: what)            sleep: seconds   mark: a name for this moment, beside any
-/// "what" is an identifier, the words of an element, or a part of them; "maybe": true goes on without it.
+/// "what" is an identifier, the words of an element, or a part of them; "maybe": true goes on without it, "whole": true wants all its words.
 final class FilmHand: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private let app = XCUIApplication()
@@ -28,8 +28,8 @@ final class FilmHand: XCTestCase {
         if let d = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) { log?.write(d + Data("\n".utf8)) }
     }
 
-    private func find(_ what: String, _ seconds: Double) -> XCUIElement? {
-        let ways = ["identifier == %@", "label == %@", "label CONTAINS %@ OR value CONTAINS %@"].map { NSPredicate(format: $0, argumentArray: [what, what]) }
+    private func find(_ what: String, _ seconds: Double, whole: Bool) -> XCUIElement? {
+        let ways = ["identifier == %@", "label == %@", "label CONTAINS %@ OR value CONTAINS %@"].prefix(whole ? 2 : 3).map { NSPredicate(format: $0, argumentArray: [what, what]) }
         let end = Date().addingTimeInterval(seconds)
         repeat {
             for way in ways {
@@ -39,7 +39,7 @@ final class FilmHand: XCTestCase {
                     // The same words may be on a screen underneath: what a finger can reach goes first.
                     if first.isHittable { return first }
                     for i in 1..<max(2, min(all.count, 8)) { let e = all.element(boundBy: i); if e.exists, e.isHittable { return e } }
-                    if place == app, way == ways[2] { return first }
+                    if place == app, way == ways.last { return first }
                 }
             }
             usleep(200_000)
@@ -51,7 +51,7 @@ final class FilmHand: XCTestCase {
         let seconds = s["for"] as? Double ?? 20, maybe = s["maybe"] as? Bool ?? false
         let mark: [String: Any] = (s["mark"] as? String).map { ["mark": $0] } ?? [:]
         func got(_ what: String) -> XCUIElement? {
-            let e = find(what, seconds)
+            let e = find(what, seconds, whole: s["whole"] as? Bool ?? false)
             if e == nil, !maybe { note(["do": "failed", "what": what, "step": n]); XCTFail("step \(n): no \(what)\n\(app.debugDescription.prefix(6000))") }
             return e
         }

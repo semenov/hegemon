@@ -1,5 +1,5 @@
 """The shots on the computer (docs/film.md): a clean virtual Mac (tools/vm.sh, docs/vm.md) in Russian, seen and clicked over VNC, never this Mac's own screen.
-A step: click = what's written or "x,y"; wait; type; key; drag = ["x,y", "x,y"]; sh = a command in it; digits = true reads the nine digits off the screen;
+A step: click = what's written or "x,y"; wait; type; key; drag = ["x,y", "x,y"]; sh = a command in it; digits = true reads the nine digits off the screen; sweep = true takes macOS's own notice away;
 phone = steps for the phone (FilmHand), at the same time; mark, sleep beside any. All in pixels of 2880x1800."""
 import json, os, re, shutil, signal, subprocess, time
 
@@ -92,6 +92,7 @@ def act(mac, steps, tmp, phone, stage, starts):
         elif 'sh' in s: note(do='sh', **mark); ssh(s['sh'])
         elif 'digits' in s:
             words['digits'] = until(lambda: (m := re.search(r'\b(\d{3})\s?(\d{3})\s?(\d{3})\b', screen('texts'))) and ''.join(m.groups()), 30, 'no digits on the screen'); note(do='seen', **mark)
+        elif 'sweep' in s: mac.sweep()
         elif 'phone' in s:
             rec, starts['phone'] = phone.record(tmp + '/phone.mp4')
             try: r = phone.act(s['phone'], tmp).wait(600)

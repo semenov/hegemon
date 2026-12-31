@@ -1,11 +1,11 @@
 """The shots of the film (docs/film.md): each take is a recording of the real app, on a stage made anew for it (tools/film/stage.py), and the
 moments of its steps. takes/<name>.toml says what is pressed; ~/.hegemon/film/takes/<name>/ gets screen.mp4 (and phone.mp4), marks.json.
 Marks are seconds from the beginning of the recording. A touch is kept with its place in shares of the screen: the picture draws it."""
-import json, os, re, shutil, signal, subprocess, sys, time, tomllib
-from concurrent.futures import ThreadPoolExecutor
+import json, os, plistlib, re, shutil, signal, subprocess, sys, time, tomllib
+from concurrent.futures import ThreadPoolExecutor, wait
 
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
-APP = 'ai.semenov.hegemon'
+APP = 'ai.semenov.hegemon'; RUNNER = APP + '.uitests.xctrunner'
 say = lambda *x: print(*x, flush=True)
 
 
@@ -43,12 +43,30 @@ class Stage:
 
 class Phone:
     """The simulator of this copy (tools/sim.sh) and the hand on it, ios/HegemonUITests/FilmHand.swift."""
+    used = None
+
     def __init__(self):
         self.app = root + '/ios/build/sim/Build/Products/Debug-iphonesimulator/Hegemon.app'
         if not os.path.exists(self.app): raise SystemExit('build the app first: docs/film.md, Before the first time')
-        self.id = run(root + '/tools/sim.sh').split()[-1]
+        self.id = run(root + '/tools/sim.sh').split()[-1]; self.home('ru-RU', 'ru_RU'); Phone.used = self
         run('xcrun', 'simctl', 'status_bar', self.id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4', '--operatorName', '')
         run('xcrun', 'simctl', 'ui', self.id, 'appearance', 'dark')
+
+    def home(self, language, locale):
+        """The home screen in Russian, on one page, without the test's own icon: that one goes into the folder. SpringBoard reads it as the simulator starts."""
+        lib = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{self.id}/data/Library'); icons = lib + '/SpringBoard/IconState.plist'; own = lib + '/Preferences/.GlobalPreferences.plist'
+        prefs = plistlib.load(open(own, 'rb')); state = plistlib.load(open(icons, 'rb')); there = [i for l in state['iconLists'] for i in l]
+        folder = next((i for i in there if isinstance(i, dict) and i.get('listType') == 'folder'), None)
+        if prefs['AppleLanguages'][0] == language and (language != 'ru-RU' or len(state['iconLists']) == 1 and RUNNER not in there): return
+        run('xcrun', 'simctl', 'shutdown', self.id)
+        prefs['AppleLanguages'] = [language, *[l for l in prefs['AppleLanguages'] if l != language]]; prefs['AppleLocale'] = locale; plistlib.dump(prefs, open(own, 'wb'), fmt=plistlib.FMT_BINARY)
+        if folder and language == 'ru-RU':
+            folder['iconLists'] = [[*[i for i in folder['iconLists'][0] if i != RUNNER], RUNNER]]
+            state['iconLists'] = [[i for i in there if isinstance(i, str) and i not in (RUNNER, APP, 'film.city')] + [folder]]; state['listUniqueIdentifiers'] = state['listUniqueIdentifiers'][:1]
+            plistlib.dump(state, open(icons, 'wb'), fmt=plistlib.FMT_BINARY)
+        run(root + '/tools/sim.sh')
+
+    def leave(self): self.home('en-US', 'en_US@rg=rszzzz') # as other work expects it: tests press "Allow"
 
     def fresh(self):
         [run('xcrun', 'simctl', 'uninstall', self.id, x, check=False) for x in (APP, 'film.city')]; run('xcrun', 'simctl', 'install', self.id, self.app)
@@ -81,6 +99,19 @@ def flash(video):
     raise SystemExit(f'no flash in {video}')
 
 
+def astray(video, touches):
+    """How far the notes are from the recording, in seconds. Right after the simulator's start it may lose whole seconds after the flash (13.9 once):
+    a touch is followed at once by a change on the screen, so that shift is right at which most of them are."""
+    n = 24 * 52; raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', video, '-vf', 'fps=20,scale=24:52,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    much = [sum(abs(a - b) for a, b in zip(raw[i - n:i], raw[i:i + n])) / n > 1.2 for i in range(n, len(raw), n)]
+    begins = {i for i, x in enumerate(much) if x and not any(much[max(0, i - 4):i])}
+    def fit(by): return sum(any(round((t + by) * 20) + d in begins for d in range(1, 9)) for t in touches)
+    shifts = [i / 20 for i in range(-600, 101)]; best = max(map(fit, shifts)); good = [x for x in shifts if fit(x) == best]
+    at = good[len(good) // 2]; ok = best >= 3 and best >= 1.4 * max(fit(x) for x in shifts if abs(x - at) > 1)
+    say(f'  touches seen on the recording: {best} of {len(touches)}, {at:+.2f} s' + ('' if ok else ', not used'))
+    return at if ok and abs(at) > .3 else 0.0
+
+
 def notes(d): return [json.loads(l) for l in open(d + '/log.jsonl') if l.strip()] if os.path.exists(d + '/log.jsonl') else []
 
 
@@ -89,7 +120,7 @@ RU = ['-AppleLanguages', '(ru)', '-AppleLocale', 'ru_RU', '-directAsked', 'YES']
 
 def paired(link):
     """The app tied to the stage, past its first questions: the beginning of a take, before what's shown."""
-    return [dict(launch=RU + ['-pairLink', link]), dict(tap='Allow', maybe=True, **{'for': 12}), dict(tap='launch.done', maybe=True, **{'for': 5}),
+    return [dict(launch=RU + ['-pairLink', link]), dict(tap='Разрешить', whole=True, maybe=True, **{'for': 12}), dict(tap='launch.done', maybe=True, **{'for': 5}),
             dict(launch=RU), dict(wait='list.settings', **{'for': 40}), dict(sleep=3)]
 
 
@@ -111,6 +142,7 @@ def finish(tmp, F, name, starts, all, key):
         os.replace(f'{tmp}/{of}.even.mp4', f'{tmp}/{of}.mp4')
         w, h = run('ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f'{tmp}/{of}.mp4').strip().split(',')[:2]; size[of] = [int(w), int(h)]
         if os.path.exists(f'{tmp}/{of}.flash'): starts[of] = float(open(f'{tmp}/{of}.flash').read()) - flash(f'{tmp}/{of}.mp4')
+        if hits := [n['t'] - starts[of] for n in all if n['do'] == 'tap' and n.get('of', 'screen') == of] if os.path.exists(f'{tmp}/{of}.flash') else []: starts[of] -= astray(f'{tmp}/{of}.mp4', hits)
     marks, touches = {}, []
     for n in all:
         of = n.get('of', 'screen'); t = round(n['t'] - starts[of], 3)
@@ -183,7 +215,11 @@ def shoot(names, F, port, key):
             if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
     # Both at once, each with a stage of its own; what needs the two together goes last.
     with ThreadPoolExecutor(1) as one:
+      try:
         there = one.submit(phones)
         if mac := dict(sorted(((n, t) for n, t in takes.items() if t['on'] == 'mac'), key=lambda x: x[1].get('with_phone', False))):
             import mac as m; m.shoot(mac, F, port + 1, key, there.result)
         there.result()
+      finally:
+        wait([there])
+        if Phone.used: Phone.used.leave()

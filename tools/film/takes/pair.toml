@@ -16,7 +16,7 @@ step = [
     { tap = "pair.digits", mark = "digits", sleep = 0.5 },
     { type = "${digits}", sleep = 1 },
     { tap = "pair.go", mark = "go" },
-    { tap = "Allow", maybe = true, for = 6 },
+    { tap = "Разрешить", whole = true, maybe = true, for = 6 },
     { tap = "launch.done", maybe = true, for = 6 },
     { wait = "list.settings", for = 40, mark = "in", sleep = 7 },
   ] },

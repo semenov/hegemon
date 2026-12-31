@@ -29,7 +29,7 @@ step = [
   { tap = "Какой значок берём", mark = "asked", sleep = 2 },
   { tap = "task.toQuestion", maybe = true, for = 4, sleep = 1.5 },
   { tap = "reply.Захваченный квартал", mark = "reply", sleep = 3 },
-  { tap = "Назад", mark = "answer", sleep = 1.5 },
+  { mark = "answer", sleep = 1 },
   { tap = "today.feed", mark = "feed", sleep = 3 },
   { swipe = "up", by = 0.3, sleep = 2.5 },
   { tap = "Назад", mark = "feedend", sleep = 1.2 },

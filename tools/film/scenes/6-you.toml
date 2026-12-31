@@ -6,7 +6,7 @@ id = "install"
 text = "Хочешь так же? Ставишь ${app} на мак, одна кнопка. Агента он найдёт сам."
 big = "Одна *кнопка*"
 at = "mac"
-view = [{ take = "install", from = "install-1.5", to = "end", look = [0.21, 0.10, 0.85, 0.80], fastest = 5.0 }]
+view = [{ take = "install", from = "install-1.5", to = "agents+2", look = [0.145, 0.04, 0.905, 0.89] }, { take = "install", from = "done", to = "end", look = [0.145, 0.04, 0.905, 0.89] }]
 pause = 0.1
 
 [[piece]]
