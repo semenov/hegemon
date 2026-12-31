@@ -156,7 +156,7 @@ The server passes `kind` on already. The key's role is to be the narrowest, "Fir
 
 ## Dictation
 
-First version: **on the computer**, by what `hgm-xdr5m9` makes; the app sends 16 kHz sound over its ordinary connection. Android's own recognition isn't used: it may send the voice to Google.
+First version: **on the computer**, ready since Dec 31 (`docs/protocol.md`, Dictation on the computer; how the iPhone does it: `docs/dictation.md`); the app sends 16 kHz sound over its ordinary connection. Android's own recognition isn't used: it may send the voice to Google.
 
 On the phone itself, later. What the probe says, for a step that hears 640 ms, on this Mac's cores through the emulator:
 

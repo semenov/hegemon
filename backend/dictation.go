@@ -544,6 +544,9 @@ func quietest(pcm []byte, from, to int) int {
 
 // dictating: somebody speaks to one of the apps now.
 func dictating() bool {
+	if hearing() {
+		return true
+	}
 	dictMu.Lock()
 	var ds []*dictation
 	for _, d := range dictations {

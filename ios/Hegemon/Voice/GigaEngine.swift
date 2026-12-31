@@ -145,6 +145,13 @@ final class GigaAMEngine {
         try reset()
     }
 
+    func pace() throws -> Double {
+        try reset()
+        for _ in 0..<4 { try runStep(validMelFrames: 64, sourceFrames: nil, trial: true) }
+        defer { try? reset() }
+        return stepSeconds / Double(steps) * 1000
+    }
+
     private static func makeZeroArray(shape: [NSNumber], dataType: MLMultiArrayDataType) throws -> MLMultiArray {
         let arr = try MLMultiArray(shape: shape, dataType: dataType)
         let elemSize: Int = (dataType == .float16) ? 2 : 4
@@ -392,6 +399,10 @@ final class GigaAMEngine {
 
         let t0 = ProcessInfo.processInfo.systemUptime
         let out = try autoreleasepool { try model.prediction(from: provider) }
+        #if DEBUG
+        let late = UserDefaults.standard.double(forKey: "speechStep") // -speechStep <ms>: an older phone
+        if late > 0 { Thread.sleep(forTimeInterval: late / 1000) }
+        #endif
         steps += 1
         stepSeconds += ProcessInfo.processInfo.systemUptime - t0
         guard let encProj = out.featureValue(for: "enc_proj")?.multiArrayValue, Self.sound(encProj) else { throw GigaError("the step gave nothing") }

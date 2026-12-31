@@ -3,8 +3,8 @@
 ## On the device itself: iPhone, iPad (Dec 27, hgm-ckr3xx) and the Mac app (Dec 28, hgm-jzru56)
 
 GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. The Mac app went through the server to steno until Dec 28; the user: "make the desktop Hegemon use a model too, as the phone does for recognizing the voice, so that it doesn't go over the network but
-is downloaded there by itself and so on". The same code on all three; what's the Mac's own is below, The Mac app. **No sound leaves the device, ever**: not after "No", not while it loads, not when the model fails. The user:
-"we now pretend that there's no recognition over the network on the Mac; the code isn't deleted, but the app has to work as if it weren't there". No text in the app speaks of it, no setting turns it on.
+is downloaded there by itself and so on". The same code on all three; what's the Mac's own is below, The Mac app. **No sound leaves the device unless its user chose their computer for it** (Dec 31; until then: never; On the computer, below): not after "No", not while it loads, not when the model fails. Never to a cloud or to us. The user, of the time before:
+"we now pretend that there's no recognition over the network on the Mac; the code isn't deleted, but the app has to work as if it weren't there". That was about the old way, steno's.
 The way through the computer (steno, Whisper; most of the rest of this file) is nobody's now, `Dictation.onDevice`: kept in the code, not to be deleted without the user's word. So dictations aren't in `dictations/` any more, from the Mac app neither.
 
 - **What the user sees** (their words, Dec 27): the microphone is violet with a small arrow until the model is here (`MicWithoutModel`); a tap asks whether to download; "No" closes the question, the next tap asks again;
@@ -48,7 +48,35 @@ The way through the computer (steno, Whisper; most of the rest of this file) is 
 - **To compare texts**: `open -g -n -W <Hegemon.app> --args -demoHear <folder of wavs> -demoHearOut <file> [-demoHearModel ~/.hegemon/speech-model/<version>] [-demoHearOn processor]` (Debug; `Recognizer.trial`): hears each file as a dictation does, before any window or
   connection, writes a line for each and the memory, and quits. `xcrun simctl launch` takes the same arguments. The user's recordings stay on this Mac.
 
-## Through the computer: kept in the code, used by no app since Dec 28
+## On the computer, for a device that doesn't manage (Dec 31, hgm-xdr5m9)
+
+The user: "not every phone will run this model properly… my 16 Pro Max does, some older iPhone won't. Then we'll have Androids too". They agreed: the app chooses by measuring; the settings can change it; the sound goes sealed and isn't kept;
+the model runs inside Hegemon for everybody, with nothing to install by hand. So the rule is now: **the sound leaves the device only for the person's own computer, only when they chose it or said yes; never to a cloud, a paid service or us.**
+
+**On the computer**: `backend/hearing.go` (dictations), `backend/hearing_files.go` (what's downloaded), `voice/` (the program), `tools/hear.sh` (makes the files for the relay). The paths: `docs/protocol.md`, Dictation on the computer.
+
+- The model: `ai-babai/gigaam-v4-onnx`, `rnnt-streaming-640ms`, INT8, the same GigaAM v4 as on the device, 252 MB, MIT. It runs on the processor in Microsoft's ONNX Runtime 1.23.2 (the last with a build for Intel Macs).
+- **`hear`, a small program of its own** beside the library, not the server: the server stays one static file (with the library linked in it wouldn't start on some Linuxes at all), a fault in there can't end it, and its 0.5 GB go when it ends. Go without cgo (`purego` opens the library), so all four systems are built on this Mac.
+  It gets sound on its input and gives text; opens no file but the model, no connection, keeps nothing. Started at a dictation (1 to 2 s), ended after 10 idle minutes; one that dies is started anew and hears that dictation again.
+- **The files**: `<data>/models/hear-1/<system>/` and `gigaam-v4-rnnt-640-int8/` on the relay, like the device's model, some 290 MB in all. Sizes and SHA-256 are in `hearing_files.go`, so in the server's signed release: the relay can't slip in a program. Never change what lies under a name: a new `hear` is `hear-2`, there, in `tools/hear.sh` and in the code, and
+  its files go to the relay before that server is installed: `homebase volume push ~/.hegemon/speech-model/<name> /data/models/<name>`. They lie in `hearing/` in the state folder. A load that broke off goes on; it comes only after a yes in the app.
+- **It says no by itself**: less than 2 GB of memory in all; less than 700 MB free now; a processor for which there's no build; a step of 640 ms of sound that takes over 400 ms (measured at each start).
+- **Nothing is kept**: the sound is in memory until the final text, a dropped one goes at once, one whose device vanished after 5 minutes. The log has the length only. `keep_dictations` doesn't touch this way. `TestHearing` looks that nothing is written.
+- The gate, its level and the raw text are as on the device. No terms, no replacements.
+- **The quality is the device's**: compared on Dec 31 on 183 of the user's recordings (6,151 words) with what the app's Core ML model gave for them: 0.9% of the words differ, 145 recordings have the same words, 115 are the same to the letter. The differences go both ways ("по токе нам" / "по токенам", "Клод" / "клот") and are mostly one word written together or apart. Neither is better; it isn't a comparison with what was really said.
+  Again: `TestHearingArchive` (`TOWER_HEAR_WAVS`, `_OUT`, `_FILES`), only on this Mac.
+
+**In the app**: `Voice/SpeechPlace.swift` (where, and what was measured), `ComputerVoice` there (the computer's model), `Net/Dictation.swift` (`hearThere`), the questions and the row in the settings in `Views/VoiceModelScreen.swift`.
+
+- Nobody has chosen: this device. Without a model the question offers the download and, if the server can (`hearing`), "On the computer". The settings: Dictation, "On this iPhone" / "On the computer". The Mac app has no choice, every Mac it runs on manages.
+- **The measure**, never the phone's name: before the download, how much memory iOS still gives the app (under 350 MB: too little); right after it, and in every dictation, how long a step takes (over 400 ms: too slow; faster again, and it's taken back); a memory warning, or the app ended in the middle of a dictation, twice.
+  Then, and only if the user hasn't chosen, the next tap on the microphone offers the computer; "On this iPhone" there is a choice too, and it isn't asked again.
+- The dictation keeps all its sound until the final text and sends what isn't there yet, one request at a time, over the app's usual connection (so also straight over the local network). No connection: "No connection" beside the voice, the microphone goes on, all of it goes there later. The server started anew: it hears all from the start.
+  The computer can't, or doesn't answer for 12 s after Stop: this device goes on, if its model is here; else "Try again" with the sound still there. The computer away before the start and no model here: it's said, and nothing is recorded.
+- Debug arguments: `-speechStep <ms>` slows every step, `-speechMemory <MB>`, `-speechPlace none|device|computer`. UI test: `SpeechThere` (`docs/testing.md`).
+- **No old iPhone was at hand**: the limits (400 ms, 350 MB) are ours by reckoning, the slow phone was only played with `-speechStep`.
+
+## The old way through the computer: kept in the code, used by no app since Dec 28
 
 - Recognition is in steno since Dec 23 (`backend/dictation_steno.go`; the user asked): `~/Dev/steno`, a
   service on this Mac with one GigaAM v4 for all the user's apps, so that Hegemon doesn't hold a second

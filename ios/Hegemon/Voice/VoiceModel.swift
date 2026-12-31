@@ -331,6 +331,10 @@ final class VoiceModel {
         Task {
             do {
                 try await Recognizer.shared.prepare(Self.folder, .graphics)
+                if let ms = try await Recognizer.shared.pace() {
+                    Log.add(String(format: "speech: %.0f ms a step here", ms))
+                    SpeechPlace.shared.measured(ms)
+                }
                 if state == .preparing { state = .ready; Haptics.done(); rest(after: 600) }
             } catch {
                 guard state == .preparing, !Self.noGraphics else { return }

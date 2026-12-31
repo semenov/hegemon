@@ -13,7 +13,8 @@ const (
 	whyNotFound    = "not_found"
 	whyRefused     = "refused" // not now, or not here
 	whyTooBig      = "too_big"
-	whyFailed      = "failed" // something broke here, or what it needs doesn't answer
+	whyFailed      = "failed"   // something broke here, or what it needs doesn't answer
+	whyNoModel     = "no_model" // the computer has no speech model: offer to load it (hearing.go)
 
 	// Of a connection
 	whyNotPaired = "not_paired"

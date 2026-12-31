@@ -321,6 +321,7 @@ final class AppStore {
             let msg = said?["error"] as? String, code = said?["code"] as? String
             // A server from before Dec 31 gives no codes: by the words it always used.
             if code == "unknown_call" || code == nil && msg?.hasPrefix("no such call: ") == true { throw StoreError.oldComputer(Update.cannot(server)) }
+            if let code, let msg, path.hasPrefix("/api/hearing") { throw StoreError.coded(code, ServerText.show(msg)) } // Dictation goes by the code
             throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp
@@ -330,8 +331,10 @@ final class AppStore {
         case server(String)
         /// Its server is from before this call. The text says to update it, and how.
         case oldComputer(String)
+        /// With the server's word for what's wrong (docs/protocol.md, Errors), where the app does something about it.
+        case coded(String, String)
         var errorDescription: String? {
-            switch self { case .server(let s), .oldComputer(let s): s }
+            switch self { case .server(let s), .oldComputer(let s), .coded(_, let s): s }
         }
     }
 

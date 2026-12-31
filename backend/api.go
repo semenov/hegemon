@@ -191,6 +191,16 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return dictationPiece(id, req.Body)
 	case "DELETE dictation :id":
 		return stopDictation(id)
+	case "GET hearing":
+		return hearingState()
+	case "POST hearing":
+		return loadHearing()
+	case "DELETE hearing":
+		return dropHearing()
+	case "POST hearing :id":
+		return hearPiece(id, req.Body)
+	case "DELETE hearing :id":
+		return dropHeard(id)
 	case "POST chats :id todos":
 		return addTodo(id, req.Body)
 	case "PATCH chats :id todos":

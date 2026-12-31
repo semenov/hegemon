@@ -6,8 +6,9 @@ import UIKit
 /// answers each with the text so far, so the text grows in the composer's box (`DictationText`) while you speak. Stop gives the rest and
 /// waits for the final text, which goes into the field.
 ///
-/// The model is on the device (`Recognizer`), and no sound leaves it (the user, Dec 27; in the Mac app too since Dec 28). The way through the
-/// computer (steno, or Whisper; backend/dictation.go) is kept in the code, and the app never takes it.
+/// The model is on the device (`Recognizer`) or, where the user chose so, on their computer (`SpeechPlace`, `ComputerVoice`; backend/hearing.go):
+/// then the sound goes there, sealed as everything else, and is kept nowhere. All of it stays here until the final text, so a lost connection
+/// loses nothing. The old way through the computer (steno, or Whisper; backend/dictation.go) is kept in the code, and the app never takes it.
 @MainActor @Observable
 final class Dictation {
     /// How often a piece goes, and so how often there's text: through the computer a word waits half
@@ -20,8 +21,12 @@ final class Dictation {
     /// Loudness of the last moment, 0...1, for the button's ring.
     var level: Float = 0
     var error: String?
-    /// The model on the device failed twice; all of the sound is still here (`again`, `leave`).
+    /// It couldn't be recognized; all of the sound is still here (`again`, `leave`).
     private(set) var stuck = false
+    /// What was in the way, if it can be said: the computer's word.
+    private(set) var stuckWhy: String?
+    /// The computer doesn't answer just now; what's said is kept here and goes there later.
+    private(set) var waiting = false
     /// The model is still being loaded into memory; the microphone hears already.
     private(set) var preparing = false
     /// The text so far, for the panel: Whisper's readings, held still (`SteadyText`).
@@ -51,6 +56,9 @@ final class Dictation {
     @ObservationIgnored private var hearing = false     // the model has a piece now
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var run = 0             // which dictation it is, for answers that come after its end
+    @ObservationIgnored private var by = SpeechPlace.Place.device // who hears this one
+    @ObservationIgnored private var session = ""                  // its name at the computer
+    @ObservationIgnored private var lostAt: Date?                 // no answer from the computer since
     @ObservationIgnored private var background: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var back: NSObjectProtocol?
     #if DEBUG
@@ -69,6 +77,8 @@ final class Dictation {
         startedAt = Date()
         phase = .starting
         error = nil
+        by = SpeechPlace.shared.place
+        if by == .computer, store.connection != .online, VoiceModel.shared.ready { by = .device } // away from it, and the model is still here
         beginOnDevice()
         // Talking isn't touching: without this the screen locks mid-sentence (the user saw it),
         // and going to the background ends the dictation.
@@ -189,15 +199,15 @@ final class Dictation {
     private static let bite = 10 * 32000
 
     private func beginOnDevice() {
-        all = Data(); handed = 0; hearing = false; failures = 0; stuck = false
+        all = Data(); handed = 0; hearing = false; failures = 0; stuck = false; stuckWhy = nil; waiting = false; lostAt = nil
+        session = UUID().uuidString
         run += 1
-        VoiceModel.shared.hold(true)
         #if DEBUG
         frames.begin()
         #endif
         // Loading takes half a second; the first words wait in `all`. Said on the screen only if it's long.
         let run = run
-        Task { try? await Recognizer.shared.prepare(VoiceModel.folder, away ? .processor : .graphics) }
+        if by == .device { takeModel() } else { hear() } // an empty piece: the computer takes its model into memory meanwhile
         Task {
             try? await Task.sleep(for: .seconds(0.4))
             if self.run == run, active, handed == 0 { preparing = true }
@@ -207,12 +217,25 @@ final class Dictation {
         }
     }
 
+    private func takeModel() {
+        VoiceModel.shared.hold(true)
+        SpeechPlace.shared.trying(true)
+        Task { try? await Recognizer.shared.prepare(VoiceModel.folder, away ? .processor : .graphics) }
+    }
+
     private func endOnDevice() {
         if let back { NotificationCenter.default.removeObserver(back) }
         back = nil
         run += 1
-        all = Data(); stuck = false; preparing = false
-        if active { VoiceModel.shared.hold(false) }
+        all = Data(); stuck = false; stuckWhy = nil; waiting = false; preparing = false
+        if active, by == .device {
+            VoiceModel.shared.hold(false)
+            SpeechPlace.shared.trying(false)
+        } else if active, !session.isEmpty, let store { // the last piece forgets it there by itself; this is for one that was dropped
+            let s = session
+            Task { try? await store.call("DELETE", "/api/hearing/" + s) }
+        }
+        session = ""
         #if DEBUG
         frames.end()
         #endif
@@ -232,18 +255,12 @@ final class Dictation {
         #if DEBUG
         all.append(fromFile); fromFile = Data()
         #endif
-        guard phase == .recording || phase == .finishing, !hearing, !stuck else { return }
+        guard phase != .idle, !hearing, !stuck else { return }
+        if by == .computer { hearThere(); return }
+        guard phase != .starting else { return }
         let from = handed, to = min(all.count, from + Self.bite), last = phase == .finishing && to == all.count
         guard last || to > from else { return }
-        if away, background == .invalid {
-            background = UIApplication.shared.beginBackgroundTask { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    UIApplication.shared.endBackgroundTask(self.background)
-                    self.background = .invalid
-                }
-            }
-        }
+        goOnBehind()
         hearing = true
         let piece = Data(all[from..<to]), run = run, chip = away ? Recognizer.Chip.processor : .graphics
         Task {
@@ -269,6 +286,8 @@ final class Dictation {
             handed = to
             preparing = false
             if last {
+                if let ms = await Recognizer.shared.lastPace, !away { SpeechPlace.shared.measured(ms) }
+                guard self.run == run else { return }
                 onEnd?(text)
                 reset()
                 Haptics.done()
@@ -280,10 +299,99 @@ final class Dictation {
         }
     }
 
+    /// iOS gives an app that left the screen some time to finish.
+    private func goOnBehind() {
+        guard away, background == .invalid else { return }
+        background = UIApplication.shared.beginBackgroundTask { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                UIApplication.shared.endBackgroundTask(self.background)
+                self.background = .invalid
+            }
+        }
+    }
+
+    /// The same with the computer: one piece at a time, each with all that was said since the last, so on a slow connection there are fewer
+    /// and longer ones. What's there is what its answer says; a computer started anew has nothing and hears all from the start.
+    private func hearThere() {
+        guard let store else { return }
+        let from = handed, to = min(all.count, from + Self.bite), last = phase == .finishing && to == all.count, warm = phase == .starting
+        guard last || warm || to > from else { return }
+        goOnBehind()
+        hearing = true
+        let piece = Data(all[from..<to]), run = run
+        Task {
+            do {
+                let r = try await ComputerVoice.hear(store, session, from: from, piece, last: last)
+                guard self.run == run else { return }
+                hearing = false
+                lostAt = nil; waiting = false; preparing = false
+                if r.final {
+                    onEnd?(r.text)
+                    session = "" // it's forgotten there by itself
+                    reset()
+                    Haptics.done()
+                    return
+                }
+                failures = r.have > from || piece.isEmpty ? 0 : failures + 1
+                if failures > 3 { return elsewhere(nil) }
+                handed = min(r.have, all.count)
+                if r.text.count >= heard.count, r.text != heard { heard = r.text }
+                if phase == .finishing || all.count - handed >= 4800 { hear() } // else with the next tick
+            } catch {
+                guard self.run == run else { return }
+                hearing = false
+                Log.add("dictation: the computer: \(error)")
+                switch error {
+                case AppStore.StoreError.coded("not_found", _): // started anew
+                    failures += 1
+                    handed = 0
+                    if failures < 3 { hear() } else { elsewhere(error.localizedDescription) }
+                case AppStore.StoreError.coded("no_model", let why):
+                    ComputerVoice.shared.gone(store)
+                    elsewhere(why)
+                case AppStore.StoreError.coded(_, let why), AppStore.StoreError.server(let why):
+                    failures += 1
+                    if failures < 2 { hear() } else { elsewhere(why) }
+                case AppStore.StoreError.oldComputer(let why):
+                    elsewhere(why)
+                default: // no connection: said is kept, and goes there once it's back
+                    let since = lostAt ?? .now
+                    lostAt = since
+                    waiting = true
+                    if phase == .finishing, Date.now.timeIntervalSince(since) > 12 { return elsewhere(error.localizedDescription) }
+                    try? await Task.sleep(for: .seconds(1))
+                    if self.run == run { hear() }
+                }
+            }
+        }
+    }
+
+    /// The computer can't: this device then, if its model is here. Else the user is asked; the sound stays.
+    private func elsewhere(_ why: String?) {
+        failures = 0; waiting = false; lostAt = nil
+        guard VoiceModel.shared.ready else {
+            mic?.stop()
+            hearRest()
+            phase = .finishing
+            stuckWhy = why
+            stuck = true
+            return
+        }
+        Log.add("dictation: goes on on this device")
+        by = .device
+        handed = 0
+        takeModel()
+        hear()
+    }
+
+    /// What the microphone had and `hear` hasn't taken yet.
+    private func hearRest() { all.append(mic?.take() ?? Data()) }
+
     /// After it failed: all of it once more, or what was understood until then.
     func again() {
         guard stuck else { return }
-        stuck = false
+        stuck = false; stuckWhy = nil
         failures = 0
         hear()
     }

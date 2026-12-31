@@ -28,16 +28,31 @@ extension Composer {
         Drafts.keep(text, for: draftKey)
     }
 
-    /// The model isn't on this device yet: the microphone is of another color, and a tap asks to load it.
-    var micAsks: Bool { !VoiceModel.shared.ready }
+    /// There's no model yet where speech is to be recognized: the microphone is of another color, and a tap asks to load it.
+    var micAsks: Bool { SpeechPlace.shared.place == .computer ? !ComputerVoice.shared.ready(store) && !VoiceModel.shared.ready : !VoiceModel.shared.ready }
 
     func micTapped() {
-        guard VoiceModel.shared.ready else {
-            Haptics.tap()
-            if VoiceModel.shared.state == .absent { asksForModel = true } else { showsModel = true }
-            return
+        let place = SpeechPlace.shared, model = VoiceModel.shared
+        if place.place == .computer {
+            if ComputerVoice.shared.ready(store) { return store.connection == .online || model.ready ? dictate() : tap { speechAsk = .away } }
+            return tap { askComputer() }
         }
+        guard model.ready else {
+            return tap {
+                if model.state != .absent { showsModel = true; return }
+                place.look()
+                speechAsk = place.offers && ComputerVoice.shared.can(store) ? .weak : .download
+            }
+        }
+        if place.offers, ComputerVoice.shared.can(store) { return tap { speechAsk = .weak } }
         dictate()
+    }
+
+    private func tap(_ then: () -> Void) { Haptics.tap(); then() }
+
+    /// The computer is to do it, and as far as we know it has no model.
+    private func askComputer() {
+        Task { speechAsk = await SpeechAsk.ofComputer(store, shows: $showsModel) { dictate() } }
     }
 
     func dictate() {

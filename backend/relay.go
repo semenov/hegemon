@@ -492,7 +492,8 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	}
 	start := time.Now()
 	status, body := answerOnce(req, callAPI)
-	if !strings.HasPrefix(req.Path, "/api/dictation/") || status != 200 { // pieces come twice a second
+	often := strings.HasPrefix(req.Path, "/api/dictation/") || strings.HasPrefix(req.Path, "/api/hearing") // pieces come several times a second
+	if !often || status != 200 {
 		log.Printf("api: %s %s → %d (%s)", req.Method, req.Path, status, time.Since(start).Round(time.Millisecond))
 	}
 	reply(status, body)

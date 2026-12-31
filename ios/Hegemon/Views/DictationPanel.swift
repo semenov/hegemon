@@ -25,7 +25,8 @@ struct DictationText: View {
 
     /// Nothing until the microphone hears: a word said before that is lost.
     private var hint: String {
-        dictation.phase == .starting ? "" : dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")
+        dictation.phase == .starting ? "" : dictation.waiting ? tr("Speak, the text comes once the computer answers…", "Говорите, текст появится, когда компьютер ответит…")
+            : dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")
     }
 
     private var lead: Text {
@@ -122,7 +123,10 @@ struct DictationStatus: View {
     var body: some View {
         HStack(spacing: 10) {
             VoiceBars(dictation: dictation)
-            if finishing {
+            if dictation.waiting {
+                Text(tr("No connection", "Нет связи")).font(.ui(14, .medium)).foregroundStyle(Theme.attention)
+                    .accessibilityIdentifier("dictation.waiting")
+            } else if finishing {
                 Text(tr("Finishing", "Заканчиваю")).font(.ui(14, .medium)).foregroundStyle(Theme.muted).shimmer(true)
             } else {
                 Text(dictation.startedAt, style: .timer)

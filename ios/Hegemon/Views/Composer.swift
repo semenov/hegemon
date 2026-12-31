@@ -38,7 +38,7 @@ struct Composer: View {
     var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
     @State var dictation = Dictation()
     /// The model isn't on the device yet: the question whether to load it, and the screen of its loading.
-    @State var asksForModel = false
+    @State var speechAsk: SpeechAsk?
     @State var showsModel = false
     /// Where the dictated words go: the cursor when the microphone was tapped.
     @State var splice = Splice("")
@@ -389,8 +389,8 @@ struct Composer: View {
         .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.stuck }, set: { _ in })) {
             Button(tr("Try again", "Попробовать снова")) { dictation.again() }
             Button(tr("Leave it so", "Оставить как есть"), role: .cancel) { sendAfterDictation = false; dictation.leave() }
-        } message: { Text(tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
-        .speechModel(asks: $asksForModel, shows: $showsModel, store) { dictate() }
+        } message: { Text((dictation.stuckWhy.map { $0.hasSuffix(".") ? $0 + " " : $0 + ". " } ?? "") + tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
+        .speechModel(asks: $speechAsk, shows: $showsModel, store) { micTapped() }
         .onAppear {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }

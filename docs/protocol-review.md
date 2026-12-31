@@ -87,7 +87,7 @@ Made: `protocol/`, written and held by `backend/examples_test.go`, read by `ios/
 ## Piled up
 
 - **Dead in the app**: `etag`, `if_none_match` and 304 in `Relay.swift`: no server has it. So `projects` (15 KB) and `models` come whole at each connection. Either give the server that half (small, and it saves on each connect), or take it out.
-- **Paths no app calls**: `GET places`, `POST places`, `GET folders`, `POST projects/:id/place` (the app connects no folders since Dec 25), `GET chats`, `POST chats/:id/todos` (our UI tests only), `answerwith` beside `answertodo`, dictation through the computer.
+- **Paths no app calls**: `GET places`, `POST places`, `GET folders`, `POST projects/:id/place` (the app connects no folders since Dec 25), `GET chats`, `POST chats/:id/todos` (our UI tests only), `answerwith` beside `answertodo`, the old dictation through the computer (`dictation`; the new one is `hearing`).
   `GET chats/:id/session` for tasks from before they had rooms. Whether an old app still calls one the log can say: count them there for a few weeks, then take them out.
 - **For apps from before Dec 24**: the list and tasks sent whole, the open error after the sealed one. They can go when nobody has such an app: `devices.json` knows each one's version.
 - **Three kinds of time** (RFC 3339, unix ms, unix s), sometimes in one object: an item's `ts` and `until`. **Three shapes of limits.** **Two ways of writing names**: `resolvedModel` beside `context_window`. **Paging** by `before`, `after`, `next`, `more`, `earlier`, differently in each. Each is a trap for whoever writes an app, none is a fault.

@@ -43,6 +43,7 @@ hgm-2mp4pw, Dec 29. Three reviewers (Astra, Neon, DeepSeek) looked at the app as
 | Auto-start / Автозапуск | Auto / Авто | says what is automatic |
 | Other projects / Остальные проекты (the folded ones) | All projects | they weren't all, and beside a chat about all projects it confused |
 
+- Where speech is recognized: "On this iPhone" / «На этом айфоне», "On the computer" / «На компьютере» (Dec 31).
 - **"Not started" has to be true**: `Todo.stage` puts there only what nobody has begun. Begun and stopped, answered, to be merged, waiting for others: "Waiting" / «В ожидании», which stays a section of its own (the user asked for it, Dec 27).
 - **Stay as they are**: branch, commit, merge (they are what they are called everywhere), Needs you, In progress, Inbox, Changes no files, Goes alone, Who does it, Task's chat, Topics.
 - **"Session" stays only** in errors of the agents' programs, where it's their word. In the code, on the disk, in the API and in the `hegemon` command nothing is renamed: `planning`, `hq`, `manager`, `session`, `new`. Say HQ and manager in these notes and in the code.

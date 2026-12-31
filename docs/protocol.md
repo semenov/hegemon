@@ -152,6 +152,7 @@ What the computer sends by itself has `t` and no `id`.
 | `code` | Status | |
 |---|---|---|
 | `unknown_call` | 404 | the server is older than this call: say "Update the computer" |
+| `no_model` | 409 | the computer has no speech model: offer to download it there (Dictation on the computer) |
 | `not_found` | 404 | no such thing, or not any more |
 | `busy` | 409 | the agent is at work on it: stop it first, or try again |
 | `refused` | 409 | not now, or not here; `error` says why |
@@ -298,8 +299,27 @@ Ours has a SOCKS5 proxy on the phone's own loopback, with a password, for the we
 | `GET /api/inbox/entry?id=` | → `{entry, item?, comments?}`: a notification leads there |
 | `POST /api/inbox/read` | `{id}`: a notice was read |
 | `POST /api/uploads` | `{size}` → `{id, url, token}` (Files) |
-| `GET /api/speech` | → `{url, token}` for the speech model's files, a day. Dictation is on the device |
+| `GET /api/speech` | → `{url, token}` for the speech model's files, a day, for a device that recognizes by itself |
+| `GET /api/hearing` and the others of it | speech recognized on the computer (Dictation on the computer) |
 | `POST /api/dictation`, `POST /api/dictation/:id`, `DELETE /api/dictation/:id` | the old way, sound to the computer: `{chat}` → `{id}`; `{offset, audio, final}` → `{text, final}`. No app of today asks for it |
+
+## Dictation on the computer
+
+The name `hearing` in `can` (Dec 31). For a device that can't run the model itself, or whose user wants it so. Say before the first time that the sound goes to the person's own computer; it's sealed like everything else, and the computer keeps nothing of it.
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/hearing` | → `{state, size, done?, why?, computer}`. `state`: `absent`, no model yet, `size` bytes are to be downloaded there; `loading`, `done` of them are there; `preparing`; `ready`; `failed`, `why`, it can be tried again; `cannot`, `why`: this computer never will |
+| `POST /api/hearing` | the computer downloads its model. Only after the person's yes; then ask `GET` every second or so |
+| `DELETE /api/hearing` | stops that, or removes the model |
+| `POST /api/hearing/:id` | `{offset, audio, final?}` → `{text, have, final}`: a piece of a dictation |
+| `DELETE /api/hearing/:id` | dropped by the person |
+
+- `id` is the app's own, a new UUID for each dictation. The sound is 16 kHz, mono, 16-bit little-endian without a header, in base64; `offset` counts its bytes. 10 s of it at once at most is a good measure, an hour in all is the limit.
+- **Keep all of the sound until the answer with `final`.** One request at a time, with all that was said since the last, every 0.15 s at most. `have` is how much is there: the next piece begins at that byte, whatever was sent. A piece sent twice does no harm.
+- `text` is all of it so far, never reworded, only longer; after a computer that began anew it may be shorter for a moment: show it when it has caught up. An empty piece at `offset` 0 as the microphone opens warms the model up.
+- `final: true` with the last bytes ends it; the answer can be asked for once more for a minute.
+- 404 `not_found`: the server was started anew, send everything from 0 with the same `id`. 409 `no_model`: offer to download it. 503: it couldn't, with why; once more, then tell the person. Ours goes on with the device's own model if there is one.
 
 # Subscriptions
 
@@ -512,7 +532,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing` (Dictation on the computer). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

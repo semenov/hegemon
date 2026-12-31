@@ -31,6 +31,11 @@ actor Recognizer {
                        on == .graphics ? "graphics chip" : "processor", loaded.timeIntervalSince(t), Date().timeIntervalSince(t), Memory.said))
     }
 
+    /// How long a step takes here, ms, by a few of silence: right after the download, before anybody speaks.
+    func pace() throws -> Double? { try engine?.pace() }
+    /// The same of the last dictation; nil if it was too short to say, or not on the graphics chip.
+    private(set) var lastPace: Double?
+
     /// The next piece of a dictation, 16 kHz mono 16-bit; `first` begins one. All of its text so far.
     func hear(_ pcm: Data, first: Bool, last: Bool, _ folder: URL, _ on: Chip) throws -> String {
         try prepare(folder, on)
@@ -45,6 +50,7 @@ actor Recognizer {
         try engine.feed(gate.feed(pcm))
         // The end apart, as steno does it: a pause inside a last piece that is long (heard again, or a model that was late) keeps its silence.
         if last { try engine.feed(gate.feed(Data(), last: true), final: true) }
+        if last { lastPace = on == .graphics && engine.steps >= 3 ? engine.stepSeconds / Double(engine.steps) * 1000 : nil }
         if last, engine.steps > 0 {
             Log.add(String(format: "speech: %d steps, %.0f ms each; %@", engine.steps, engine.stepSeconds / Double(engine.steps) * 1000, Memory.said))
         }
@@ -113,6 +119,17 @@ actor Recognizer {
 
 /// What this app holds: iOS counts the first number, the model's weights are mostly in the second.
 enum Memory {
+    /// MB this app may still take, by iOS's word.
+    static var left: Int {
+        #if DEBUG
+        if let mb = UserDefaults.standard.string(forKey: "speechMemory").flatMap(Int.init) { return mb } // -speechMemory <MB>
+        #endif
+        #if targetEnvironment(macCatalyst) || targetEnvironment(simulator)
+        return .max
+        #else
+        return os_proc_available_memory() >> 20
+        #endif
+    }
     static var said: String {
         var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let r = withUnsafeMutablePointer(to: &i) { p in

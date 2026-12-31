@@ -21,6 +21,10 @@ import (
 // a change, so late saves went to the real folder, put back by then, and test chats showed in the
 // user's list (Dec 22). With TOWER_STATE (TestDictation, TestSend) that folder is used.
 func TestMain(m *testing.M) {
+	if os.Getenv("HEAR_FAKE") != "" { // hearing_test.go: the program that recognizes speech is this one
+		fakeHear()
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "runner" { // long_test.go: the runner is this program
 		go endWithTests(os.Getppid())
 		if cmdRunner(os.Args[2:]) != nil {

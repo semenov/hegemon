@@ -328,7 +328,9 @@ func TestTaskHeldWhileOverloaded(t *testing.T) {
 		t.Fatal(s)
 	}
 	// Ten minutes later they go, overloaded or not, and the next one doesn't wait anew.
+	overload.Lock()
 	overload.since = time.Now().Add(-taskWait)
+	overload.Unlock()
 	if !r.c.startNext() || stands("a") == "busy" {
 		t.Fatal("it's held for ever")
 	}
