@@ -31,10 +31,13 @@ struct ExampleButton: View {
             Haptics.tap()
             withAnimation(.snappy) { Computers.shared.showExample() }
         } label: {
-            Text(tr("Look at an example, without a computer", "Посмотреть пример без компьютера"))
-                .font(.ui(15, .medium)).foregroundStyle(Theme.accent)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                Text(tr("Look at an example, without a computer", "Посмотреть пример без компьютера"))
+                Image(systemName: "chevron.right").font(.ui(11, .semibold))
+            }
+            .font(.ui(15.5, .medium)).foregroundStyle(Theme.accent)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pair.example")

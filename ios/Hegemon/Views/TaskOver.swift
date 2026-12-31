@@ -118,6 +118,7 @@ private struct TaskOverOpener: ViewModifier {
                             problem = e
                             return true
                         }
+                        .exampleBar(store.isExample) // it covers the list's
                     }
                 }
                 // A chat opens (a notification): it would come under the page.

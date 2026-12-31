@@ -58,6 +58,7 @@ struct PairView: View {
                         Text(tr("You say what to do, and agents such as Claude or Codex do it on your Mac or a computer with Linux. Keep it on and awake.",
                                 "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на вашем Маке или компьютере с Linux. Он должен быть включён и не спать."))
                             .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                        if connecting == nil { ExampleButton() } // up here: it has to be seen without scrolling
                     }
                     step(1, tr("Run this command on the computer", "Выполните команду на компьютере"),
                          tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
@@ -116,7 +117,6 @@ struct PairView: View {
                     .buttonStyle(QuietButton())
                     .accessibilityIdentifier("pair.byHand")
                 }
-                if !mac, !adding, again == nil, !byHand, !scanning, connecting == nil { ExampleButton() }
                 if let error {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red)
                         .fixedSize(horizontal: false, vertical: true)

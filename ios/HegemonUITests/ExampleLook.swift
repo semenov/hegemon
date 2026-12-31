@@ -22,12 +22,13 @@ final class ExampleLook: XCTestCase {
         shot("first")
         any("pair.example").tap()
         XCTAssertTrue(any("example.close").waitForExistence(timeout: 5))
-        let bakery = app.staticTexts["bakery"].firstMatch
-        XCTAssertTrue(bakery.waitForExistence(timeout: 5))
-        sleep(1)
+        let bakery = any("row.bakery")
+        sleep(2)
         shot("list")
+        for _ in 0..<4 where !(bakery.exists && bakery.isHittable) { app.swipeUp(); sleep(1) }
+        shot("projects")
         bakery.tap()
-        let field = app.textViews.firstMatch
+        let field = any("composer.field")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         sleep(1)
         shot("chat")
@@ -36,12 +37,23 @@ final class ExampleLook: XCTestCase {
         field.tap()
         field.typeText(ru ? "Покрась кнопку в зелёный" : "Paint the button green")
         any("composer.send").tap()
-        sleep(3)
+        sleep(4)
         shot("answer")
-        sleep(12)
+        sleep(14)
         shot("done")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        any("list.settings").tap(); sleep(2)
+        shot("settings")
+        app.swipeDown(velocity: .fast); sleep(1)
+        for _ in 0..<3 { app.swipeDown() }
+        // A page over the list has the bar too, and the example is closed from there.
+        app.staticTexts[ru ? "Отправить три коммита на GitHub" : "Send three commits to GitHub"].firstMatch.tap()
+        sleep(2)
+        shot("permission")
         any("example.close").tap()
         XCTAssertTrue(any("pair.example").waitForExistence(timeout: 5))
+        sleep(1)
         shot("closed")
     }
 }

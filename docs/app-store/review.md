@@ -10,7 +10,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 >
 > Hegemon is a client for coding agents (such as Claude Code and Codex) that run on the user's own Mac or Linux computer. There is no account with us to share: the app is paired with a computer that has our free companion program and an agent signed in with the user's own subscription. A demo account would therefore mean giving access to somebody's personal computer.
 >
-> Instead, the first screen has "Look at an example, without a computer". It opens the complete interface with three sample projects: chats, tasks in every state, questions and permission requests to answer, code and changes, files, notifications inbox, history and usage. It is interactive: messages get a clearly marked sample reply and turn into a task that runs to its report. It works offline, is labelled "Example" at all times, and is available to every user, not only to App Review.
+> Instead, the first screen has "Look at an example, without a computer". It opens the complete interface with three sample projects: chats, tasks in every state, questions and permission requests to answer, code and changes, files, notifications inbox, history and usage. It is interactive: messages get a clearly marked sample reply and turn into a task that runs to its report. It works offline, is labelled "Example", and is available to every user, not only to App Review.
 >
 > A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, downloading the speech model for dictation, opening a project's local website, sharing to Hegemon from other apps, and adding devices.
 >
@@ -21,7 +21,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 
 ## 2. Notes for the reviewer (the "Notes" field, 4,000 characters at most)
 
-> NO SIGN-IN IS NEEDED. On the first screen tap "Look at an example, without a computer" (the last button; scroll down on a small screen). "Close" at the top leaves it.
+> NO SIGN-IN IS NEEDED. On the first screen tap "Look at an example, without a computer" (under the introduction). "Close" at the top leaves it.
 >
 > WHAT TO TRY IN THE EXAMPLE
 > 1. Open "bakery". Read the chat, tap a task to see its steps, report and changed code. Answer the question at the end with a button.

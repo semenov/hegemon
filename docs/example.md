@@ -12,7 +12,7 @@ Dec 31, for Apple's reviewer (guideline 2.1(a)) and for anyone who has no comput
 ## Apart from everything real
 
 - It's never in `Macs.all`, has no keys, opens no connection and writes nothing to disk; `Example.clean()` removes what the screens have remembered under its id. After a relaunch the app begins on its first screen.
-- "Example · made-up projects · Close" stands above every screen (`exampleBar`). Closing leads back to connecting. "Report a problem" isn't in its settings but on the first screen: that one really sends.
+- "Example · made-up projects · Close" stands above every screen and page (`exampleBar`: the list with its pages, and what `TaskOver` lays over them); a sheet that comes up from below has none of its own. Closing leads back to connecting. "Report a problem" isn't in its settings but on the first screen: that one really sends.
 - Connecting a real computer, by a link too, closes it first. No question about notifications in it.
 - It's not on the Mac: whoever has the app there has a computer. And not beside a connected one: the button is on the first screen only.
 
