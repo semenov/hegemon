@@ -44,7 +44,7 @@ def main():
     fits('the pretend Google is there', lambda: os.path.exists(S + '/google/account.json') and os.path.getsize(S + '/google/account.json'))
     os.environ.update(GOOGLE_PUSH_KEY=base64.b64encode(open(S + '/google/account.json', 'rb').read()).decode(), GOOGLE_PUSH_HOST=f'http://127.0.0.1:{GOOGLE}')
     on('relay'); time.sleep(0.5); on('a'); on('b')
-    run = lambda: start(DEBUG[1], '--es pushAddress ' + ADDRESS)
+    run = lambda: start(*DEBUG[1:], '--es pushAddress ' + ADDRESS)
 
     run(); fits('the first page', lambda: seen('Scan the code'))
     opens(link('b')); tap('Connect'); fits('tied to the second computer', lambda: seen('base', 'backups'), 30)
