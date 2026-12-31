@@ -59,6 +59,7 @@ then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
   The list tells them what it shows (`ListKeys`). Under a panel they do nothing.
 - **The chat's box has the focus**: from the opening of the chat, and again once a page, a panel or a dictation over it is done. A click in the chat gives it back (`BoxFocus.clicked`): the system hands the focus to the text clicked. Only a selected text keeps it, for ⌘C; letters typed then go to the box.
   A task's page and other boxes take the focus by a click only.
+  Escape in the box with nothing open puts the focus away: the system's way, a click or ⌘ with the chat's number brings it back.
 - **Return sends**, with text selected too; Shift- and Option-Return make a new line. The text view takes Return before onKeyPress, keyboardShortcut, a plain UIKeyCommand and even UIApplication.sendEvent, but not before a UIKeyCommand with `wantsPriorityOverSystemBehavior` at the screen's
   controller (`BoxKeys`, as `EscapeKey`). Before Dec 31 the "\n" was caught once typed, and with a selection it wasn't.
   SwiftUI ends the typing as the key is let go, whoever took the press (`VerticalTextView.pressesEnded`), so `onSubmit` gives the focus back.
