@@ -1,13 +1,13 @@
 // The app's icon, "Track" (7a of tools/icon-drafts/lunokod): a pale moon and the two mint tracks behind it, on black. The user picked it (docs/look.md).
 // Every form of it comes from the numbers here: the iPhone's, iPad's and Mac's pictures (usual, dark, tinted), Android's layers, the SVGs for pages.
-// By hand after them only: `Monogram` in ios/HegemonWidget/Look.swift and the logo in docs/architecture.html.
+// By hand after them only: `Monogram` in ios/HegemonWidget/Look.swift, the logo in docs/architecture.html, `Sign` in tools/film/remotion/src/Look.tsx.
 // Run in the project's folder: swift tools/Icon.swift
 import AppKit
 
-// In a square of 1024. The tracks together are as wide as the moon: 2 * 226 + 72 = 2 * 262. Their middle goes at 45° into the corner of the square
+// In a square of 1024. One gap everywhere, between the tracks and around the moon, in every form of the sign.
+// The tracks together are as wide as the moon: 2 * 234 + 56 = 2 * 262. Their middle goes at 45° into the corner of the square
 // around the sign (140...884), so the sign alone, cut by that square, is even too.
-let cx = 622.0, cy = 402.0, moon = 262.0, near = 36.0, far = 262.0, halo = 40.0
-let alone = 56.0  // the gap around the moon where moon and tracks are of one color
+let cx = 622.0, cy = 402.0, moon = 262.0, gap = 56.0, near = gap / 2, far = moon
 let cream = "#FFF6E0", mint = "#5CF2CF", deep = "#2FB597"
 let top = "#31313B", bottom = "#1B1B22"  // lighter than the draft's #2A2A33 and #15151A: that was lost on dark wallpapers
 
@@ -15,8 +15,8 @@ typealias P = (x: Double, y: Double)
 /// A point `u` ahead of the moon's middle along the way it goes, `v` to the right of it.
 func at(_ u: Double, _ v: Double) -> P { let k = 0.5.squareRoot(); return (cx + (u + v) * k, cy + (v - u) * k) }
 
-/// Both tracks, the moon's end hollowed by its halo: as a path to fill and as SVG's words, scaled by `s` and moved by `d`.
-func tracks(_ gap: Double) -> [(start: [P], v: (Double, Double))] {
+/// Both tracks, the moon's end hollowed by the gap: as a path to fill and as SVG's words, scaled by `s` and moved by `d`.
+func tracks() -> [(start: [P], v: (Double, Double))] {
     let h = moon + gap
     return [-1.0, 1.0].map { side in
         let a = side * near, b = side * far
@@ -24,10 +24,10 @@ func tracks(_ gap: Double) -> [(start: [P], v: (Double, Double))] {
     }
 }
 func n(_ x: Double) -> String { let s = String(format: "%.2f", x); return s.replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression) }
-func words(_ gap: Double, _ s: Double = 1, _ d: Double = 0) -> (tracks: String, moon: String) {
+func words(_ s: Double = 1, _ d: Double = 0) -> (tracks: String, moon: String) {
     func p(_ q: P) -> String { n(q.x * s + d) + "," + n(q.y * s + d) }
     let h = n((moon + gap) * s), r = n(moon * s)
-    let t = zip(tracks(gap), [1, 0]).map { t, sweep in "M\(p(t.start[0]))A\(h),\(h) 0 0 \(sweep) \(p(t.start[1]))L\(p(t.start[2]))L\(p(t.start[3]))Z" }.joined()
+    let t = zip(tracks(), [1, 0]).map { t, sweep in "M\(p(t.start[0]))A\(h),\(h) 0 0 \(sweep) \(p(t.start[1]))L\(p(t.start[2]))L\(p(t.start[3]))Z" }.joined()
     return (t, "M\(p((cx - moon, cy)))A\(r),\(r) 0 1 1 \(p((cx + moon, cy)))A\(r),\(r) 0 1 1 \(p((cx - moon, cy)))Z")
 }
 
@@ -50,10 +50,10 @@ func picture(_ path: String, ground: (String, String), rails: (String, String), 
     }
     fade(ground, (0, 0), (0, 1024))
     let p = CGMutablePath()
-    for (i, t) in tracks(halo).enumerated() {
+    for (i, t) in tracks().enumerated() {
         func angle(_ q: P) -> Double { atan2(q.y - cy, q.x - cx) }
         p.move(to: CGPoint(x: t.start[0].x, y: t.start[0].y))  // else the arc is joined to the other track
-        p.addArc(center: CGPoint(x: cx, y: cy), radius: moon + halo, startAngle: angle(t.start[0]), endAngle: angle(t.start[1]), clockwise: i == 1)
+        p.addArc(center: CGPoint(x: cx, y: cy), radius: moon + gap, startAngle: angle(t.start[0]), endAngle: angle(t.start[1]), clockwise: i == 1)
         for q in t.start[2...] { p.addLine(to: CGPoint(x: q.x, y: q.y)) }
         p.closeSubpath()
     }
@@ -69,15 +69,15 @@ picture(set + "icon-tinted.png", ground: ("#000000", "#000000"), rails: ("#B4B4B
 
 // MARK: SVG
 
-let a = at(-262, 0), b = at(-820, 0), whole = words(halo), plain = words(alone)
+let a = at(-262, 0), b = at(-820, 0), sign = words()
 write("""
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><linearGradient id="g" x2="0" y2="1"><stop stop-color="\(top)"/><stop offset="1" stop-color="\(bottom)"/></linearGradient>\
 <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="\(n(a.x))" y1="\(n(a.y))" x2="\(n(b.x))" y2="\(n(b.y))"><stop stop-color="\(mint)"/><stop offset="1" stop-color="\(deep)"/></linearGradient>\
-<path fill="url(#g)" d="M0 0h1024v1024H0z"/><path fill="url(#t)" d="\(whole.tracks)"/><circle cx="622" cy="402" r="262" fill="\(cream)"/></svg>
+<path fill="url(#g)" d="M0 0h1024v1024H0z"/><path fill="url(#t)" d="\(sign.tracks)"/><circle cx="622" cy="402" r="262" fill="\(cream)"/></svg>
 
 """, "tools/icon-drafts/lunokod.svg")
 write("""
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="140 140 744 744"><path fill="currentColor" d="\(plain.tracks)\(plain.moon)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="140 140 744 744"><path fill="currentColor" d="\(sign.tracks)\(sign.moon)"/></svg>
 
 """, "tools/icon-drafts/lunokod-mono.svg")
 
@@ -106,10 +106,10 @@ func faded(_ path: String, _ a: P, _ b: P, _ from: String, _ to: String) -> Stri
     """
 }
 func flat(_ path: String, _ fill: String) -> String { "    <path android:fillColor=\"\(fill)\" android:pathData=\"\(path)\" />" }
-let two = words(halo, s, 18), one = words(alone, s, 18), k = 24.0 / 860, note = words(alone, k, -(512.0 - 430) * k)
+let layer = words(s, 18), k = 24.0 / 860, note = words(k, -(512.0 - 430) * k)
 write(vector(108, "108", faded("M0,0h108v108h-108z", (0, 18), (0, 90), top, bottom)), res + "icon_ground.xml")
-write(vector(108, "108", faded(two.tracks, (a.x * s + 18, a.y * s + 18), (b.x * s + 18, b.y * s + 18), mint, deep) + "\n" + flat(two.moon, cream)), res + "icon_glyph.xml")
-write(vector(108, "108", flat(one.tracks + one.moon, "#FFFFFF")), res + "icon_one_color.xml")
+write(vector(108, "108", faded(layer.tracks, (a.x * s + 18, a.y * s + 18), (b.x * s + 18, b.y * s + 18), mint, deep) + "\n" + flat(layer.moon, cream)), res + "icon_glyph.xml")
+write(vector(108, "108", flat(layer.tracks + layer.moon, "#FFFFFF")), res + "icon_one_color.xml")
 // The status bar's: the sign alone, cut by the square around it.
 let edge = (from: n((140 - 82) * k), side: n(744 * k))
 write(vector(24, "24", """

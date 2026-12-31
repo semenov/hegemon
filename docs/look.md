@@ -18,10 +18,13 @@
 - Motif: the tower beacon (`Beacon` in Theme.swift).
 - The icon (hgm-ds94v7, Dec 31) is "Track": a pale moon `#FFF6E0` and the two mint tracks behind it on black. The user: "the straight Track, 7a". All its forms come out of the numbers in
   `tools/Icon.swift`, run without arguments in the project's folder: the iPhone's and Mac's pictures, Android's layers, `tools/icon-drafts/lunokod.svg` and `lunokod-mono.svg`.
-  By hand after it: `Monogram` (`ios/HegemonWidget/Look.swift`: lock screen, Dynamic Island, widget) and the logo in `docs/architecture.html`. The site has a copy of its own (hegemon-site).
+  By hand after it: `Monogram` (`ios/HegemonWidget/Look.swift`: lock screen, Dynamic Island, widget), the logo in `docs/architecture.html`, `Sign` in the film (`tools/film/remotion/src/Look.tsx`).
+  The site has copies of its own (hegemon-site): `site/img/icon.png`, and the pictures for links made with it, `site/img/og-*.png`.
   - The ground is a little lighter than in the draft (`#31313B` to `#1B1B22`), which was lost on dark wallpapers; still lighter (`#363641`) it looked gray.
   - Dark on the iPhone is the same picture, given so that iOS doesn't make one up; tinted is in grays, the moon the brightest. All without an alpha channel (`docs/release.md`).
-  - In one color the gap around the moon is wider (56 instead of 40), and the sign is cut by the square around it: the middle of the tracks goes right into its corner.
+  - One gap, 56 of 1024, between the tracks and around the moon, in every form (hgm-8dpv4j). It was 72 and 40, 56 in one color; the user: "it looks a bit crooked, it must all be the same" (`tools/icon-drafts/lunokod/gaps.png`).
+    Compared at 60, 40 and 29 points: 48 closes up in one color, 64 and more tears the moon off its tracks. The tracks are 234 wide each, together still as wide as the moon.
+  - In one color the sign is cut by the square around it: the middle of the tracks goes right into its corner.
 - What fell away before it: a letter L, rovers from the side and from above, a moon with code, a buddy (round 1); cartoon moons and characters (2); poster scenes (3):
   "small, all of them look bad, something more schematic and beautiful is needed". Then signs of two to four plain shapes, chosen at 60, 40 and 29 points first
   (`tools/icon-drafts/lunokod`: `round4`, and `round5`, where "Track" and "Along the arc" were tuned: flatter, steeper, violet, with a turn).

@@ -2,5 +2,5 @@
 <!-- made by tools/Icon.swift -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M44.24,60.18A22.36,22.36 0 0 1 39.75,42.2L-25.87,107.82L-14.63,119.05ZM47.82,63.76A22.36,22.36 0 0 0 65.8,68.25L0.18,133.87L-11.05,122.63ZM43.31,46.27A18.42,18.42 0 1 1 80.16,46.27A18.42,18.42 0 1 1 43.31,46.27Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44.59,60.62A22.36,22.36 0 0 1 39.75,42.2L-25.87,107.82L-14.24,119.45ZM47.38,63.41A22.36,22.36 0 0 0 65.8,68.25L0.18,133.87L-11.45,122.24ZM43.31,46.27A18.42,18.42 0 1 1 80.16,46.27A18.42,18.42 0 1 1 43.31,46.27Z" />
 </vector>

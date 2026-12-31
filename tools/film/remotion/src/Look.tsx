@@ -14,9 +14,9 @@ export const Sign: React.FC<{size: number; out?: number; moon?: number; style?: 
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" style={{overflow: 'visible', ...style}}>
       <defs><linearGradient id="t" x1="1" x2="0"><stop stopColor={C.mint} /><stop offset="0.55" stopColor={C.deep} /><stop offset="1" stopColor={C.deep} stopOpacity="0" /></linearGradient>
-        <mask id="gap"><rect x="-3000" y="-3000" width="6000" height="6000" fill="#fff" /><circle cx="622" cy="402" r="302" fill="#000" /></mask></defs>
+        <mask id="gap"><rect x="-3000" y="-3000" width="6000" height="6000" fill="#fff" /><circle cx="622" cy="402" r="318" fill="#000" /></mask></defs>
       <g mask="url(#gap)"><g transform="translate(622 402) rotate(-45)">
-        {long > 1 ? [-262, 36].map((y) => <rect key={y} x={-long} y={y} width={long} height={226} fill="url(#t)" />) : null}
+        {long > 1 ? [-262, 28].map((y) => <rect key={y} x={-long} y={y} width={long} height={234} fill="url(#t)" />) : null}
       </g></g>
       <circle cx="622" cy="402" r={262 * moon} fill={C.cream} />
     </svg>

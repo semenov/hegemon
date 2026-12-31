@@ -39,16 +39,16 @@ enum Words {
 /// The app's sign in one color: the moon and its two tracks, cut by the square around them (tools/Icon.swift has the numbers).
 struct Monogram: Shape {
     func path(in r: CGRect) -> Path {
-        let side: CGFloat = 744, u = min(r.width, r.height) / side, moon: CGFloat = 262, halo = moon + 56, k = CGFloat(0.5).squareRoot()
+        let side: CGFloat = 744, u = min(r.width, r.height) / side, moon: CGFloat = 262, gap: CGFloat = 56, near = gap / 2, halo = moon + gap, k = CGFloat(0.5).squareRoot()
         let box = CGPoint(x: r.midX - side / 2 * u, y: r.midY - side / 2 * u), c = CGPoint(x: box.x + 482 * u, y: box.y + moon * u)
         var p = Path(ellipseIn: CGRect(x: c.x - moon * u, y: c.y - moon * u, width: 2 * moon * u, height: 2 * moon * u))
         for upper in [true, false] {
-            // `v` from the middle line of both, on this track's side: its edges are at 36 and 262
+            // `v` from the middle line of both, on this track's side: its edges are at `near` and `moon`
             func start(_ v: CGFloat) -> Angle { .radians(.pi * 3 / 4 + (upper ? 1 : -1) * asin(v / halo)) }
             func end(_ v: CGFloat) -> CGPoint { upper ? CGPoint(x: box.x, y: box.y + (side - v / k) * u) : CGPoint(x: box.x + v / k * u, y: box.y + side * u) }
             var t = Path()
-            t.addArc(center: c, radius: halo * u, startAngle: start(36), endAngle: start(moon), clockwise: !upper)
-            t.addLine(to: end(moon)); t.addLine(to: end(36)); t.closeSubpath()
+            t.addArc(center: c, radius: halo * u, startAngle: start(near), endAngle: start(moon), clockwise: !upper)
+            t.addLine(to: end(moon)); t.addLine(to: end(near)); t.closeSubpath()
             p.addPath(t)
         }
         return p
