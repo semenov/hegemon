@@ -25,7 +25,8 @@ fi
 if [ -n "$HEGEMON_COPY" ]; then
   mkdir -p "$HOME/.hegemon/sims" && touch "$HOME/.hegemon/sims/$id" # it's wanted now
   # Of its own, for all the copies' simulators, whoever started them, with nothing of this session's or this folder's about it: it outlives both.
-  (cd / && env -i HOME="$HOME" PATH="$PATH" nohup python3 -c "$(cat "$here/sim-idle.py")" </dev/null >/dev/null 2>&1 &)
+  # Nothing of it may keep our output open: $(tools/sim.sh) would wait for its end.
+  (cd /; exec </dev/null >/dev/null 2>&1; env -i HOME="$HOME" PATH="$PATH" nohup python3 -c "$(cat "$here/sim-idle.py")" &)
 fi
 # It takes gigabytes: in an agent's session it waits for room like a build (backend/load.go), a minute or many, so with a long timeout.
 if [ -z "$(find_id booted)" ] && [ -n "$HEGEMON_CHAT" ] && [ -z "$HEGEMON_HEAVY" ] && hegemon load >/dev/null 2>&1; then

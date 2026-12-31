@@ -24,7 +24,7 @@ func (r *autoRig) look(ids ...string) {
 func (r *autoRig) doing(ids ...string) {
 	r.t.Helper()
 	var got []string
-	for range 150 {
+	for range 500 { // ten seconds: beside builds two sessions took more than three to start
 		got = nil
 		r.c.mu.Lock()
 		jobs := r.c.auto().Jobs
