@@ -35,9 +35,9 @@ func startFakeSteno(t *testing.T) *fakeSteno {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "steno.key"), []byte("steno_test\n"), 0o600)
 	by, url := conf().Dictation, stenoURL
-	cfg.Dictation, stenoURL = "", "ws"+strings.TrimPrefix(sv.URL, "http")
+	cfg.Dictation, stenoURL, cfg.KeepDictations = "", "ws"+strings.TrimPrefix(sv.URL, "http"), true
 	t.Setenv("TOWER_CONFIG", filepath.Join(dir, "config.json"))
-	t.Cleanup(func() { sv.Close(); cfg.Dictation, stenoURL = by, url })
+	t.Cleanup(func() { sv.Close(); cfg.Dictation, stenoURL, cfg.KeepDictations = by, url, false })
 	return f
 }
 
@@ -242,4 +242,20 @@ func TestStenoDrop(t *testing.T) {
 	stenoWait(t, "a word", func() bool { return piece(t, id, bytesPerSec/2, nil, false) == "слово" })
 	stopDictation(id)
 	stenoWait(t, "the drop", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.dropped })
+}
+
+// Nobody has asked for the recordings to be kept: it's recognized and forgotten.
+func TestDictationNotKept(t *testing.T) {
+	startFakeSteno(t)
+	cfg.KeepDictations = false
+	id, _ := beginDictation(t)
+	piece(t, id, 0, tone(bytesPerSec/2, 3000), false)
+	stenoWait(t, "a word", func() bool { return piece(t, id, bytesPerSec/2, nil, false) == "слово" })
+	piece(t, id, bytesPerSec/2, nil, true)
+	id, _ = beginDictation(t)
+	piece(t, id, 0, tone(bytesPerSec/2, 3000), false)
+	stopDictation(id) // dropped
+	if _, err := os.Stat(dictationsDir()); err == nil {
+		t.Fatal("something was written down")
+	}
 }

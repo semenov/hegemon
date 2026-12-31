@@ -118,7 +118,7 @@ removed on the computer or on the phone goes from both lists.
   request each, on the friend's limits, unasked and unsaid. Without Claude each try fails, and is made again every day.
 - ~~**steno**~~: every device recognizes by itself since Dec 28, the model comes by a button (`docs/dictation.md`). Was: a service of the user's (`dictation_steno.go:30`), then Whisper: `brew install whisper-cpp` and a model put in place by hand. Without them the microphone is there all the same,
   records, and then shows "whisper-server isn't installed" (`dictation.go:131`). Whisper is forced to Russian (`dictation.go:135`), GigaAM is for Russian: a friend who speaks another language can't dictate.
-- Every dictation is kept for good, with its sound (`dictation_log.go`; the user asked for that for themselves). For others: off, or said and with a term.
+- Every dictation is kept for good, with its sound (`dictation_log.go`; the user asked for that for themselves). ~~For others: off, or said and with a term~~: off since Dec 31, only `keep_dictations` in the config turns it on (`docs/dictation.md`).
 - ~~The Apple key and team for notifications~~: on the relay since Dec 24; a friend's computer needs nothing.
 - Claude chats start in Claude Code's `auto` permission mode (`config.go:97`). Whether every plan and account has it: not checked.
 
@@ -199,7 +199,7 @@ The order inside step 1 is a proposal.
 2. **How the first friend's iPhone gets the app** if TestFlight is too early: their phone registered in the user's Apple team and our build installed on it; or TestFlight for this alone; or the friend begins with the Mac app only, no phone.
    Proposed: the last, then TestFlight.
 3. **Descriptions of projects** at a friend's: leave them out, make them for the projects opened, or ask at the first launch. Proposed: only for those opened.
-4. **Recordings of dictation** at a friend's: not kept, or kept for a few days. Proposed: not kept.
+4. **Recordings of dictation** at a friend's: not kept, or kept for a few days. Proposed: not kept. Done so Dec 31 (`docs/dictation.md`).
 5. **The repository**: it's public without a license, notes and the user's words included. **Decided, Dec 25: it stays open** ("Да, оставляй и выпускай"). The license is still open: don't add one without the user.
 6. **Who pays, if it grows**: the relay's traffic and letters (Resend's free plan is 100 letters a day). Nothing to buy now.
 

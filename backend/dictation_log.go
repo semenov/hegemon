@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// Every dictation is kept (the user asked, Dec 22), to hear what was said against what came
-// out: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
+// With "keep_dictations" in the config, as on the Mac Hegemon is made on (the user asked, Dec 22), every dictation is kept, to hear what was
+// said against what came out; anywhere else it's recognized and forgotten (Dec 31). What the new way hears (hearing.go) is never kept, there too: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
 // beside it. Dropped ones too, marked. `hegemon dictations [days]`
 // sums them up. About 2 MB a minute; nothing deletes them.
 
@@ -35,7 +35,7 @@ func dictationsDir() string { return filepath.Join(stateDir, "dictations") }
 
 // keep writes the dictation down (the lock is held, or nobody else has it).
 func (d *dictation) keep(engine, text string, dropped bool) {
-	if len(d.pcm) == 0 {
+	if len(d.pcm) == 0 || !conf().KeepDictations {
 		return
 	}
 	r := dictationRecord{Time: time.Now(), Project: d.project, Engine: engine, Text: text, Dropped: dropped,

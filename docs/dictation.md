@@ -107,7 +107,9 @@ The way through the computer (steno, Whisper; most of the rest of this file) is 
   it twice), the first 0.2 s doesn't open it (the tap clicks, as loud as a voice), and with no
   voice at all everything goes at Stop. A word missing? Look at its loudness in the kept recording
   first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
-  Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
+  **Recordings are kept only with `"keep_dictations": true` in `config.json`** (Dec 31, hgm-k6ehrr): the user's own Mac has it, for comparing models, and nobody else ever will by
+  themselves: no setting in the app, not said anywhere to people. Without it the sound is recognized and forgotten. What was kept before stays, `hegemon dictations` shows it.
+  There every dictation of this old way is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
   and a .json (text, engine, seconds; some of Dec 22's have OpenAI's bill) in `dictations/<day>/` in the state
   folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
   deleted. Real recordings to try settings on; ask before sending them to any outside service.

@@ -57,8 +57,8 @@ Core ML, which the app downloads once (483 MB); no sound leaves it (`docs/dictat
 The server can recognize too, though no app asks it to now: with GigaAM v4 in steno, a separate
 service on the Mac: `steno app add hegemon` gives the key, kept in `~/.config/hegemon/steno.key`. Without it or
 when it fails, Whisper does it. `"dictation": "whisper"` in the config uses only Whisper. Sound quieter than
-`dictation_gate` (default -50 dB) isn't given to GigaAM. Every recording is kept
-with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes.
+`dictation_gate` (default -50 dB) isn't given to GigaAM. With `"keep_dictations": true`
+every recording is kept with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes.
 
 Secrets sent from the app (the plus, Secret) are kept in `secrets/`, one file each, readable only by
 you; Claude gets a name, not the value. `hegemon secret` lists them and runs commands with them.
