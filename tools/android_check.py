@@ -1,4 +1,4 @@
-"""What the checks of the Android app on the emulator share: a relay and servers of their own in <dir>, the screen read and tapped (android-connection.py, android-writing.py)."""
+"""What the checks of the Android app on the emulator share: a relay and servers of their own in <dir>, the screen read and tapped (android-connection.py, android-writing.py, android-tasks.py)."""
 import html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
 S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('HEGEMON_COPY', 0))
 here = os.path.dirname(os.path.realpath(__file__)); APP = 'ai.semenov.hegemon'
@@ -65,12 +65,13 @@ def same():
     return l.count('list check: same')
 def connected(): return log().count('connected in')
 
-def stage(*boxes):
-    """The app without anything, the relay and the servers with their chats. Returns each one's link; ID has their numbers."""
+def stage(*boxes, fill=None):
+    """The app without anything, the relay and the servers with their chats, or with what `fill` puts there. Returns each one's link; ID has their numbers."""
     adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell(f'pm clear {APP}'); adb('logcat', '-c'); shell('settings put system accelerometer_rotation 0')
     for d in ('a/state', 'b/state', 'data', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
     shutil.copy(here + '/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
-    sh('python3', here + '/stage-two.py', S)
+    if fill: fill()
+    else: sh('python3', here + '/stage-two.py', S)
     on('relay'); time.sleep(0.5)
     for b in boxes:
         json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=f'{S}/{b}/projects', mac_name=dict(a='MacBook Pro', b='base')[b]), open(f'{S}/{b}/config.json', 'w')); on(b)

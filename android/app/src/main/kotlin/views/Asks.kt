@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -19,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -26,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.min
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonElement
 
 // Questions and permissions (AskCard.swift, QuestionCard.swift). What a tap on them does, whoever shows the chat says (`Taps`).
@@ -78,10 +84,23 @@ fun stand(box: ItemBox, chat: ChatModel): Stand? {
                 }
             }
             if (end.replies.isNotEmpty()) Replies(end.replies, open) { if (SystemClock.uptimeMillis() - since > 600) taps.reply(box, it) }
-            // The way to its comments comes here with step 5 of docs/android.md; then this line is always there, so that nothing moves for it
             val said = when (stand) { Stand.Settled -> tr("Answered in the task", "Отвечено в задаче"); Stand.Gone -> tr("Not waiting for an answer any more", "Ответ больше не нужен"); else -> null }
             if (said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Sign(if (stand == Stand.Settled) Glyph.Check else Glyph.Minus, 13, Theme.muted); Text(said, style = ui(13.5, color = Theme.muted)) }
+            // From the first moment, though it can be pressed only once the question is open: nothing moves for it
+            else Discuss(box.item, if (open) taps.about(box.item) else null, open)
         }
+    }
+}
+
+/** Under what waits for the person: asks about it first, or shows what was said. */
+@Composable private fun Discuss(item: Item, entry: InboxEntry?, on: Boolean = true) {
+    val taps = LocalTaps.current; val n = entry?.comments ?: 0
+    Row(Modifier.clip(CircleShape).clickable(on, role = Role.Button) { taps.entry(item) }.heightIn(min = 40.dp).padding(end = 12.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        val color = if (on) Theme.violet else Theme.faint; val style = ui(13.5, FontWeight.Medium, color)
+        Sign(Glyph.Bubble, 12.5, color)
+        if (entry?.busy == true) Text(tr("Being answered", "Вам отвечают"), Modifier.shimmer(), style = style)
+        else Text(if (n > 0) tr(if (n == 1) "1 comment" else "$n comments", many(n, "комментарий", "комментария", "комментариев")) else tr("Ask about it", "Спросить подробнее"), style = style)
+        Sign(Glyph.Right, 10.5, Theme.faint)
     }
 }
 
@@ -102,7 +121,7 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
  * In as little height as they can be read in, over the whole width: one row if each fits in a line; two or three that don't, side by side in two lines;
  * four, two by two; what's longer still, one under another. No word is broken for it, and never two and one under them: that looked uneven to the user.
  */
-@Composable private fun Grid(content: @Composable () -> Unit) = Layout(content) { v, limits ->
+@Composable fun Grid(content: @Composable () -> Unit) = Layout(content) { v, limits ->
     val gap = 8.dp.roundToPx(); val width = limits.maxWidth; val n = v.size
     val own = v.map { it.maxIntrinsicWidth(Constraints.Infinity) + 1 }; val one = v.maxOfOrNull { it.maxIntrinsicHeight(Constraints.Infinity) } ?: 0
     fun share(k: Int) = (width - gap * (k - 1)) / k
@@ -132,6 +151,7 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
             if (item.tool == "AskUserQuestion") Questions(item, asks, !waits) else Permission(item, chat, asks, !waits) { taps.answer(item, it, null) }
             if (waits) Text(tr("Sending the answer…", "Отправляю ответ…"), style = ui(14, color = Theme.muted))
             else if (way is Answering.Failed) Text(tr("The answer wasn't sent: ", "Ответ не отправлен: ") + way.why, style = ui(14, color = Theme.red).airy())
+            if (asks && !waits) taps.about(item)?.let { Discuss(item, it) }
             if (!asks) {
                 val (glyph, words, color) = when (item.state) {
                     "answered" -> Triple(Glyph.Check, item.answer ?: tr("Answered", "Есть ответ"), Theme.green)

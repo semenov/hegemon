@@ -9,17 +9,25 @@ import kotlinx.serialization.Serializable
 /** A page of the app. Kept with the screen's state, so that Android, having ended the app, opens it where one was. */
 @Serializable sealed interface Route {
     @Serializable data object Home : Route
-    @Serializable data class Chat(val id: String) : Route
+    /** `write`: to say something there at once; `at`: it opens at that item. */
+    @Serializable data class Chat(val id: String, val write: Boolean = false, val at: String? = null) : Route
     /** A project before its first message; "" a new one, not named yet; `create`: a new one of this name. */
     @Serializable data class Draft(val project: String, val create: Boolean = false) : Route
     @Serializable data object GeneralDraft : Route
     @Serializable data object NewTopic : Route
     /** All projects' tasks, from that section on. */
     @Serializable data class Tasks(val stage: String? = null) : Route
-    @Serializable data class Task(val chat: String, val id: String) : Route
+    /** One project's, by its chat. */
+    @Serializable data class ProjectTasks(val chat: String) : Route
+    /** `key`: its number, by which an old one is found. */
+    @Serializable data class Task(val chat: String, val id: String, val key: String? = null) : Route
+    /** A task's own talk with its agent, a chat only to read: its `room`. */
+    @Serializable data class Session(val chat: String, val task: String, val room: String) : Route
     @Serializable data object Done : Route
     @Serializable data object Feed : Route
     @Serializable data object Inbox : Route
+    /** What of one project waits, and has waited. */
+    @Serializable data class Questions(val chat: String) : Route
     @Serializable data class Waiting(val entry: String) : Route
     @Serializable data object Usage : Route
     @Serializable data object Settings : Route
@@ -45,8 +53,8 @@ class Pages private constructor(was: Kept) {
     private val halves = mutableStateMapOf<String, Boolean>().apply { was.topics.forEach { put(it, true) } }
 
     fun of(computer: String) = open[computer] ?: home
-    /** A second tap while the page is on its way opens it once. */
-    fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = now + r }
+    /** A page that's open already isn't opened over itself, however one came round to it: what lay over it goes. So a second tap opens it once, too. */
+    fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = onto(now, r) }
     /** What was to become `r` has: back doesn't lead there any more. Not if the person has gone elsewhere meanwhile. */
     fun instead(computer: String, was: Route, r: Route) { val now = of(computer); if (now.last() == was) open[computer] = now.dropLast(1) + r }
     fun back(computer: String) { val now = of(computer); if (now.size > 1) open[computer] = now.dropLast(1) }
@@ -61,6 +69,8 @@ class Pages private constructor(was: Kept) {
 
     companion object {
         private val home = listOf<Route>(Route.Home)
+        private val Route.spot: Any get() = when (this) { is Route.Chat -> "chat $id"; is Route.Task -> "task $id"; is Route.Session -> "session $room"; is Route.Tasks -> "tasks"; else -> this }
+        internal fun onto(now: List<Route>, r: Route): List<Route> { val at = now.indexOfFirst { it.spot == r.spot }; return if (at < 0) now + r else now.take(at) + r }
         private val saver = Saver<Pages, String>({ p -> wire.encodeToString(Kept.serializer(), Kept(p.open.toMap(), p.halves.filterValues { it }.keys.toSet())) },
             { s -> Pages(try { wire.decodeFromString(Kept.serializer(), s) } catch (_: IllegalArgumentException) { Kept() }) })
         @Composable fun remembered() = rememberSaveable(saver = saver) { Pages(Kept()) }

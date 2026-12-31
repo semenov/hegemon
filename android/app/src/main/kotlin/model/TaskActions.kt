@@ -1,0 +1,245 @@
+package ai.semenov.hegemon
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.IOException
+import java.util.UUID
+import javax.crypto.Mac
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+// What the pages of tasks and the inbox ask of the computer (ChatModel in Store.swift, Inbox.swift). As in Actions.kt: what changes comes with the lists.
+
+private fun Store.task(chat: String, method: String, path: String, body: JsonObjectBuilder.() -> Unit = {}) = act { call(method, "/api/chats/$chat/$path", buildJsonObject(body), 40_000) }
+
+/** It's next, in a session of its own; one that broke goes on. */
+fun Store.startTask(chat: String, id: String) = task(chat, "POST", "starttodo") { put("id", id) }
+/** `what`: auto, readonly, alone, follows. */
+fun Store.setTask(chat: String, id: String, what: String, on: Boolean) = task(chat, "PATCH", "todos") { put("id", id); put(what, on) }
+fun Store.cancelTask(chat: String, id: String, why: String) = task(chat, "POST", "canceltodo") { put("id", id); put("reason", why) }
+fun Store.restoreTask(chat: String, id: String) = task(chat, "POST", "restoretodo") { put("id", id) }
+fun Store.deleteTask(chat: String, id: String) = task(chat, "DELETE", "todos?todo=" + encoded(id))
+fun Store.orderTasks(chat: String, ids: List<String>) = task(chat, "POST", "ordertodos") { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } }
+/** A ready answer: the one that asked goes on with it. */
+fun Store.answerTask(chat: String, id: String, words: String) = task(chat, "POST", "answertodo") { put("id", id); put("text", words); put("client_id", UUID.randomUUID().toString()) }
+/** Its undoing waits for its turn, and isn't wanted any more. */
+fun Store.dropUndo(chat: String, id: String) = task(chat, "POST", "undotodo") { put("id", id); put("drop", true) }
+/** Stops the agent, at all that its session does. */
+fun Store.stopTask(room: String) = act { call("POST", "/api/chats/$room/interrupt", timeout = 40_000) }
+fun Store.stopRun(room: String, run: String) = task(room, "POST", "stoptask") { put("task", run) }
+fun Store.setAuto(chat: String, on: Boolean) = task(chat, "POST", "auto") { put("on", on) }
+fun Store.setAtOnce(chat: String, n: Int) = task(chat, "POST", "auto") { put("at_once", n) }
+
+/** The end of what a running command has written; null if it can't be told now. */
+suspend fun Store.output(room: String, run: String): String? = try { call("GET", "/api/chats/$room/bgoutput?task=" + encoded(run)).str("output") } catch (_: IOException) { null }
+
+/** How many can go at once, and why no more than one. */
+@Serializable data class Parallel(val most: Int? = null, val why: String = "")
+suspend fun Store.parallel(chat: String): Parallel? = try { call("GET", "/api/chats/$chat/parallel").read(Parallel.serializer()) } catch (_: IOException) { null }
+
+/** By its number, whatever the project and however long ago. Null: there's none. */
+suspend fun Store.findTask(key: String): Todo? = call("GET", "/api/tasks?key=" + encoded(key)).readRows(Todo.serializer()).firstOrNull()
+
+/** Where a task's number leads. */
+fun Store.openTask(key: String, go: (Route) -> Unit) {
+    list?.tasks?.rows?.firstOrNull { it.key == key }?.let { return go(it.route) }
+    act {
+        val t = findTask(key)
+        if (t == null) problem = trc("There's no task $key: it was deleted, or it's from another Mac.", "Задачи $key нет: её удалили, или она с другого Мака.") else openTask(t, go)
+    }
+}
+/** One of the history or of a search. */
+fun Store.openTask(t: Todo, go: (Route) -> Unit) { if (t.chat.isEmpty()) problem = tr("Its project's chat is gone.", "Чата её проекта больше нет.") else go(t.route) }
+val Todo.route get() = Route.Task(chat, id, key)
+val InboxEntry.route get() = if (task != null) Route.Task(chat, task, key) else Route.Waiting(id)
+
+// Pages of rows
+
+class Page<T>(val rows: List<T>, /** What the next one is asked by; null at the end. */ val next: String?, /** Of a search over the tasks, those not finished. */ val open: List<T> = emptyList())
+
+/** Rows that come a page at a time, the latest first. It belongs to the store: a page of the app over it, or a turned phone, leaves it as it was. */
+class Pager<T>(private val store: Store, private val id: (T) -> String, private val get: suspend Store.(q: String, from: String) -> Page<T>) {
+    var rows by mutableStateOf(emptyList<T>()); private set
+    var open by mutableStateOf(emptyList<T>()); private set
+    var next by mutableStateOf<String?>(null); private set
+    var loaded by mutableStateOf(false); private set
+    var problem by mutableStateOf<String?>(null); private set
+    /** The next page didn't come. */
+    var failed by mutableStateOf(false); private set
+    /** What was looked for. */
+    var q = ""; private set
+    private var turn = 0
+    private var going: Job? = null
+
+    /** The first page anew. What came after it stays, if it goes on from there. */
+    fun fresh(q: String = "") {
+        if (q != this.q) { this.q = q; rows = emptyList(); open = emptyList(); next = null; loaded = false }
+        val mine = ++turn
+        going?.cancel()
+        going = store.act {
+            try {
+                val p = get(q, "")
+                if (mine != turn) return@act
+                val at = p.rows.lastOrNull()?.let { l -> rows.indexOfFirst { id(it) == id(l) } } ?: -1
+                val rest = if (at >= 0) rows.drop(at + 1) else emptyList()
+                if (rest.isEmpty()) next = p.next
+                rows = (p.rows + rest).distinctBy(id); open = p.open
+                loaded = true; this@Pager.problem = null; failed = false
+            } catch (e: IOException) { if (mine == turn) this@Pager.problem = e.shown } // the store has one too
+        }
+    }
+
+    fun more() {
+        val from = next ?: return
+        if (going?.isActive == true) return
+        failed = false
+        val mine = turn
+        going = store.act {
+            try {
+                val p = get(q, from)
+                if (mine != turn) return@act
+                rows = (rows + p.rows).distinctBy(id); next = p.next?.takeIf { it != from }
+            } catch (e: IOException) { if (mine == turn) failed = true }
+        }
+    }
+}
+
+private suspend fun Store.history(q: String, from: String, open: Boolean): Page<Todo> {
+    val b = call("GET", "/api/tasks/history?q=${encoded(q)}&open=${if (open && q.isNotEmpty()) "1" else ""}&after=${encoded(from)}", timeout = 40_000)
+    return Page(b.of("tasks").readRows(Todo.serializer()), b.str("next").ifEmpty { null }, b.of("open").readRows(Todo.serializer()))
+}
+private fun JsonElement?.of(key: String) = (this as? JsonObject)?.get(key)
+
+/** The lists that are fetched, and what was typed under questions and tasks. */
+class Fetched(private val store: Store, private val field: (box: String) -> Field) {
+    /** Every finished task. */
+    val done = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, false) }
+    /** What's found among all the tasks. */
+    val found = Pager<Todo>(store, { it.id }) { q, from -> history(q, from, true) }
+    val feed = Pager<FeedRow>(store, { it.id }) { _, from -> val b = call("GET", "/api/tasks/feed?after=" + encoded(from)); Page(b.of("rows").readRows(FeedRow.serializer()), b.str("next").ifEmpty { null }) }
+    private val closed = HashMap<String, Pager<InboxEntry>>()
+    /** What was waited for once; `chat`: of that project alone. */
+    fun closed(chat: String?) = closed.getOrPut(chat.orEmpty()) { Pager(store, { it.id }) { _, from ->
+        var at = from; var rows = emptyList<InboxEntry>(); var next: String? = null
+        // One project's may be far apart
+        for (i in 1..6) {
+            val b = call("GET", "/api/inbox?before=" + encoded(at)); val all = b.of("rows").readRows(InboxEntry.serializer())
+            rows = rows + all.filter { chat == null || it.chat == chat }
+            next = all.lastOrNull()?.id?.takeIf { b.yes("more") }
+            at = next ?: break
+            if (rows.size >= if (chat == null) 1 else 8) break
+        }
+        Page(rows, next)
+    } }
+
+    private val tasks = HashMap<String, OpenTask>()
+    fun task(chat: String, id: String) = tasks.getOrPut(id) { OpenTask(store, chat, id, field("task:$id")) }
+    private val entries = HashMap<String, OpenEntry>()
+    fun entry(id: String) = entries.getOrPut(id) { OpenEntry(store, id, field("entry:$id")) }
+}
+
+/** Words that go by one call: they stay in the field, and on the disk, till the computer has them, and go under the same number until then. */
+open class Saying(protected val store: Store, val field: Field) {
+    var sending by mutableStateOf(false); private set
+    protected fun send(path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) {
+        val words = field.text.trim().ifEmpty { return }
+        if (sending) return
+        sending = true
+        val number = field.number()
+        store.act {
+            try { call("POST", path, buildJsonObject { body(); put("text", words); put("client_id", number) }, 40_000); field.take(); field.sent() } finally { sending = false }
+            after()
+        }
+    }
+}
+
+/** A task whose page is open: what of it doesn't come with its chat. */
+class OpenTask(store: Store, val chat: String, val id: String, field: Field) : Saying(store, field), Pictures {
+    /** One that has left the chat's lists, as the computer gave it by its number. */
+    var found by mutableStateOf<Todo?>(null); private set
+    var missing by mutableStateOf<String?>(null); private set
+    private var fetched by mutableStateOf<List<Comment>>(emptyList())
+    /** Something was said here, and the answer to it goes to the top. */
+    var said = false
+
+    /** What has come since they were fetched is in the task itself. */
+    fun comments(t: Todo): List<Comment> { val own = t.ownComments; return if (fetched.isEmpty()) own else fetched + own.drop(fetched.size) }
+
+    suspend fun load() {
+        try { val b = store.call("GET", "/api/chats/$chat/comments?todo=" + encoded(id), timeout = 40_000); fetched = b.of("comments").readRows(Comment.serializer()) } catch (_: IOException) {}
+    }
+    suspend fun find(key: String?) {
+        val gone = tr("This task was deleted.", "Эту задачу удалили.")
+        if (key == null) { missing = gone; return }
+        try { val t = store.findTask(key); found = t; missing = if (t == null) gone else null }
+        catch (e: IOException) { if (found == null) missing = tr("Couldn't open it: ${e.shown}", "Не удалось открыть: ${e.shown}") }
+    }
+
+    /** A word about it: its agent answers, and sees by itself whether it was the decision. */
+    fun say() = send("/api/chats/$chat/saytodo", { put("id", id) }) { said = true; load(); found?.let { find(it.key) } }
+
+    override suspend fun of(item: String, n: Int): ByteArray = throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
+    override suspend fun file(item: String, src: String): ByteArray = try {
+        (store.call("GET", "/api/tasks/${encoded(id)}/picture?src=${encoded(src)}", timeout = 40_000) as? JsonObject)?.bytes("data") ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
+    } catch (e: PictureTrouble) { throw e } catch (e: IOException) { throw PictureTrouble(e.shown) }
+}
+
+/** An entry of the inbox whose page is open. */
+class OpenEntry(store: Store, val id: String, field: Field) : Saying(store, field) {
+    var whole by mutableStateOf<EntryWhole?>(null); private set
+    var problem by mutableStateOf<String?>(null); private set
+
+    /** As the list has it now; once it's over, as it was fetched. */
+    val entry: InboxEntry? get() = whole?.entry?.takeIf { it.closed != null } ?: store.list?.inbox?.firstOrNull { it.id == id } ?: whole?.entry
+
+    suspend fun load() {
+        try {
+            val b = store.call("GET", "/api/inbox/entry?id=" + encoded(id))
+            whole = b.of("entry")?.read(InboxEntry.serializer())?.let { EntryWhole(it, b.of("item")?.takeIf { i -> i is JsonObject }?.let(Item::read), b.of("comments").readRows(Comment.serializer())) }
+            problem = null
+        } catch (e: IOException) { problem = e.shown }
+    }
+
+    /** The last word is the person's and no answer has come: it's looked for again and again. */
+    fun answering(now: Long): Boolean {
+        val e = entry ?: return false; val all = whole?.comments.orEmpty()
+        if (e.closed != null && all.isEmpty()) return false
+        return e.busy || all.lastOrNull()?.let { it.by.kind == "user" && it.state != "failed" && !it.decided && now - it.at < 600_000 } == true
+    }
+
+    /** It asks back, or decides: the agent tells which. */
+    fun say() { val e = entry ?: return; send("/api/chats/${e.chat}/comment", { put("question", e.item.orEmpty()) }) { load() } }
+}
+
+// Answers right from the inbox. The entry leaves the lists at once, and is back if the computer didn't take it.
+
+private fun Store.closing(e: InboxEntry, path: String, body: JsonObjectBuilder.() -> Unit): Job {
+    closedHere = closedHere + e.id
+    return act { try { call("POST", path, buildJsonObject(body), 40_000) } catch (x: IOException) { closedHere = closedHere - e.id; throw x } }
+}
+/** By a button; a question of a task has its page. */
+fun Store.answer(e: InboxEntry, words: String) = closing(e, "/api/chats/${e.chat}/messages") { put("text", words); put("client_id", UUID.randomUUID().toString()); put("answers", e.item.orEmpty()) }
+/** To a permission, or to the questions of the agent's own tool. */
+fun Store.answer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>? = null) = closing(e, "/api/chats/${e.chat}/answer") {
+    put("request_id", ask.requestId.orEmpty()); put("allow", allow)
+    if (answers != null) put("answers", JsonObject(answers.mapValues { JsonPrimitive(it.value) }))
+}
+/** Away with it, unanswered. */
+fun Store.drop(e: InboxEntry) = closing(e, "/api/chats/${e.chat}/question") { put("id", e.item.orEmpty()) }
+/** The tasks that stopped go on. */
+fun Store.goOn(e: InboxEntry) = closing(e, "/api/chats/${e.chat}/auto") { put("on", true) }
+/** A notice was seen: it needs nothing else. */
+fun Store.seen(e: InboxEntry) = quietly { call("POST", "/api/inbox/read", buildJsonObject { put("id", e.id) }) }

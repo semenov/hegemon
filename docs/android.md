@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"), with pictures, files, secrets and the model, and "Share" in other apps (`docs/android-attach.md`). The tasks, the inbox and the usage open a page that says it isn't there yet.
+The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"), with pictures, files, secrets and the model, and "Share" in other apps (`docs/android-attach.md`). The tasks and the inbox ("Tasks and the inbox"). The usage opens a page that says it isn't there yet.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -117,7 +117,7 @@ The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames o
 
 **Checked** on Android 16 and 10, both languages, turned in the middle of an answer, 200% on 320 dp. **Not yet**: TalkBack, a picture from the web, a real phone.
 
-**Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models; comments under questions and the last line of a task's card (step 5). A short chat is pushed up by a card nobody waited for.
+**Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models. A short chat is pushed up by a card nobody waited for.
 
 ## Writing in a chat
 
@@ -139,6 +139,31 @@ Step 4, its first part (hgm-caftcf, Dec 31): the composer, sending, the queue, S
 **Checked** on Android 16: all of it, turned, 200% on a narrow phone, the app ended with a draft, with a message that wasn't sent and in the middle of sending; on Android 10 a project's first message with the keyboard. **Not yet**: a real phone, other makers' keyboards (the emulator has Google's), TalkBack.
 
 **Not there yet**: the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; links to files and sites, which say so; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
+
+## Tasks and the inbox
+
+The rest of step 5 (hgm-cdxwxf, Dec 31). The words, the order of a page's parts and what each state says are the iPhone's (`TaskList.swift`, `TaskPage.swift`, `TaskSession.swift`, `Comments.swift`,
+`AllTasks.swift`, `InboxView.swift`, `EntryPage.swift`; why so: `docs/inbox.md`, `docs/task-screens.md`).
+
+- **Where it lies**: `model/Tasks.kt` (`Todo`, one type for a chat, the list, the history), `TaskWords.kt` (what a page says and offers, the lists' sections as `TaskLine`, `moved`), `Queue.kt`,
+  `Comments.kt` (`Remark.rows`), `Inbox.kt`, `TaskActions.kt` (what's asked of the computer); `views/TasksPage.kt` (all tasks, a project's, the finished, the activity), `TaskPage.kt`, `TaskMenu.kt`,
+  `CommentRows.kt`, `InboxPage.kt`. The logic has no Compose in it: `TasksTest`.
+- **Pages, not panels over a list**: a task (`Route.Task`), its chat (`Route.Session`, the task's `room`, only to read), a question (`Route.Waiting`), a project's tasks and questions. `Pages.go` never
+  puts a page over itself: one comes round to the same task by its number, its question, its chat, and then what lay over it goes. So back always leads out.
+- **`Pager`, `Fetched`** (`store.fetched`): lists that come by pages belong to the store, since a page under another loses all it only remembers. `fresh()` takes the first page anew and keeps what was
+  read further down.
+- **Inside `act { }` the store is `this`**: a `problem` of one's own there is written to the store's, which opens a dialog. Name it (`this@Pager.problem`).
+- **A comment** is a `Saying`: the words stay in the field and on the disk until the computer has them, and go under the same `client_id` until then. A decision (a ready answer, Allow) closes the page
+  and takes the entry off the lists at once (`store.closedHere`; use `store.inbox` and `store.waiting`, not those of `store.list`); it's back, with the reason, if the computer didn't take it. A tap in
+  the first 0.6 s after buttons came doesn't count (`settled`).
+- **Otherwise than on the iPhone**: order is changed in the menu of a long press (first, up, down), not by dragging; switches show at once what was asked, for a second and a half, then what the
+  computer says.
+- **To try it**: `tools/android-tasks.py <dir>` on the emulator, three and a half minutes, 53 checks, with the data of `tools/stage-inbox.py`.
+  All passed on Android 16 (Dec 31), looked at with the largest font and on its side too. Not tried: a real phone, TalkBack, Android 10.
+  With the keyboard open the first back only puts it away, the second leaves the page: a script has to press twice.
+
+**Not there yet**, each says so or isn't shown: undoing what a task changed and its files (hgm-mbdpae; that it was undone is seen, and one that waits can be dropped); who does it, another agent after
+a limit, attachments in comments (the field there is `plain`, without the plus: `Saying` sends words only); signing an agent in; charts in the history; the talk of a task from before rooms; links to files in a report.
 
 ## The main screen and the settings
 
@@ -341,7 +366,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | done Dec 31: tied to a scratch server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone. Done Dec 31 (hgm-5523uj): Reading a chat, above; a weak phone itself wasn't at hand | 1; the recorded messages of 0 |
 | 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions (done Dec 31, hgm-caftcf: Writing in a chat, above), model, attachments, secrets, sharing into the app (done Dec 31, hgm-v8ecsu: `docs/android-attach.md`) | a whole day's work with one project | 2, 3 |
-| 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; left: the tasks, the inbox, comments | 2; the card's Markdown from 3 |
+| 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; the tasks, the inbox, comments: done Dec 31 (hgm-cdxwxf) | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |
 | 8 | **Every phone**: the whole table of cases above gone through, large fonts, sizes, dying in the background, the slowed emulator, the user's phone | the list of cases with a yes or what was mended | 4, 5, 6; **the user's phone** |

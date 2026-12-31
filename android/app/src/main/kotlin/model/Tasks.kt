@@ -16,7 +16,7 @@ import java.util.Date
 }
 
 /** The other end of a link between tasks and chats of projects. */
-@Immutable @Serializable data class LinkedTask(val project: String = "", val key: String? = null, val title: String? = null, val now: String? = null, val asks: String? = null) {
+@Immutable @Serializable data class LinkedTask(val kind: String = "", val project: String = "", val key: String? = null, val title: String? = null, val now: String? = null, val asks: String? = null) {
     /** When it answers this one's question. */
     val answers get() = when (now) {
         "answering", "waits" -> tr("answers now", "отвечает сейчас")
@@ -34,7 +34,7 @@ import java.util.Date
 /** How a task stands, as the computer says it: lists and counts go by it alone. */
 enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("waiting"), NeedsYou("needs_you"), Done("done"), Cancelled("cancelled") }
 
-/** A task as its card shows it (TaskCard.swift). Its page, with step 5 of docs/android.md, needs more of its fields. */
+/** A task, the same in a chat, in the list of all projects, in the history (docs/protocol.md, Task). `chat` and `project` only outside its chat. */
 @Immutable @Serializable data class Todo(
     val id: String, val key: String? = null, val title: String? = null, val text: String = "", val created: Double? = null, val stage: String = "",
     val auto: Boolean = false, val go: Boolean = false, val running: Boolean = false, val sent: Boolean = false, val readonly: Boolean = false,
@@ -46,11 +46,22 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
     val began: Double? = null, val usual: List<Int>? = null, val place: Place? = null,
     val parked: Boolean = false, val relay: String? = null, val awaits: List<LinkedTask> = emptyList(), val next: List<LinkedTask> = emptyList(), val answering: Answering? = null,
     val waits: String? = null, val continues: Named? = null, val lost: Named? = null, val behind: Named? = null, val finished: Double? = null, val stands: String? = null, val with: List<String> = emptyList(),
+    val chat: String = "", val project: String = "", val room: String? = null, val replies: List<String> = emptyList(), val alone: Boolean = false,
+    val limit: Boolean = false, val follows: Boolean = false, val ready: Boolean = false, val left: String? = null, val undoing: Undoing? = null, val things: List<ThingLine> = emptyList(), val made: List<MadeThing> = emptyList(),
+    val talking: Answering? = null, val thread: List<Event>? = null, val work: Work? = null,
+    /** Of one found by a search: the words around what was looked for. */ val found: String? = null,
 ) {
-    @Immutable @Serializable data class Event(val kind: String = "")
-    @Immutable @Serializable data class Step(val text: String = "")
+    @Immutable @Serializable data class Event(val kind: String = "", val at: Double = 0.0, val text: String? = null, val with: Attached? = null, val who: String? = null, val place: String? = null, val by: Author? = null, val was: String? = null)
+    @Immutable @Serializable data class Step(val text: String = "", val at: Double = 0.0)
     @Immutable @Serializable data class Place(val by: String? = null, val to: String? = null, val why: String? = null)
-    @Immutable @Serializable data class Named(val key: String = "", val name: String = "")
+    @Immutable @Serializable data class Named(val key: String = "", val name: String = "", val gone: Boolean = false)
+    /** Its changes are to go out of the project, or back into it. */
+    @Immutable @Serializable data class Undoing(val back: Boolean = false, val agent: Boolean = false, val why: String? = null) { val waits get() = !agent && why == null }
+    /** What its goes came to: `session`, there's a talk to open. */
+    @Immutable @Serializable data class Work(val parts: List<Part> = emptyList(), val session: Boolean = false)
+    /** A repository's commits; with `branch`, those left on it. `more` older ones aren't here. */
+    @Immutable @Serializable data class Part(val repo: String? = null, val branch: String? = null, val commits: List<Commit> = emptyList(), val more: Int = 0)
+    @Immutable @Serializable data class Commit(val hash: String = "", val subject: String = "")
     @Serializable class Answering { override fun equals(other: Any?) = other is Answering; override fun hashCode() = 0 }
 
     /** One from after this app: as done if it has ended, else as being done. */
@@ -60,25 +71,30 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
 
     val doer get() = Engine.of(engine) ?: Engine.Claude
     val agentAndMoney get() = if ((cost ?: 0.0) > 0) doer.title + " · " + dollars(cost!!) else doer.title
+    /** What a row calls it. */
+    val name get() = title?.ifEmpty { null } ?: plainText.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+    /** An agent is at it. */
+    val going get() = stage == "running" || stage == "waiting" && running
 
     val attached get() = Attached(pictures, files, secrets)
-    private val answered get() = answer != null || enclosed != null
+    val answered get() = answer != null || enclosed != null
     val isUndone get() = status == Stage.Done && (undone ?: 0.0) > 0
     val isParked get() = parked && status == Stage.New && !go && !answered
     /** Only the merge is left of it. */
     val toMerge get() = (finished ?: 0.0) > 0 && status == Stage.New && !answered
-    private val goesOn get() = status == Stage.New && !isParked && sent && (go || answered || auto) && waits == null
-    private val waitsForRun get() = long.isNotEmpty() && (isParked || running && keeps != null)
+    val goesOn get() = status == Stage.New && !isParked && sent && (go || answered || auto) && waits == null
+    val waitsForRun get() = long.isNotEmpty() && (isParked || running && keeps != null)
     /** A limit is waited out in the middle of it. */
     val isLater get() = running && (until ?: 0.0) > System.currentTimeMillis()
     val asker get() = awaits.firstOrNull { !it.asks.isNullOrEmpty() }
 
     /** An agent wrote its text, so it's Markdown; the person's own is shown as typed. */
-    val plainText get() = if (!by.isNullOrEmpty() || events?.any { it.kind == "edited" } == true) Markdown.plain(text) else text
+    val isMarkdown get() = !by.isNullOrEmpty() || events?.any { it.kind == "edited" } == true
+    val plainText get() = if (isMarkdown) Markdown.plain(text) else text
     val skippedWords get() = skipped?.let { if (failed || it == "It needs you") ServerText.show(it) else it }
     val questionWords get() = question?.let { if (it == skipped) skippedWords ?: it else it }
 
-    private val pausedTill: String? get() {
+    val pausedTill: String? get() {
         if (!running || spare == null || until == null) return null
         val at = until.toLong()
         return (if (Times.isToday(at)) "" else Language.date("dMMM", Date(at)) + ", ") + Times.clock(at)
@@ -130,14 +146,7 @@ enum class Stage(val tag: String) { New("new"), Running("running"), Waiting("wai
     }
 
     /** Who put it where it is in the list. */
-    val moved: String get() {
-        val hq = place?.by == "hq"
-        return when (place?.to?.substringBefore(' ')) {
-            "first" -> if (hq) tr("Put first from the general chat", "Поставлена первой из общего чата") else tr("The project chat put it first", "Чат проекта поставил первой")
-            "last" -> if (hq) tr("Put last from the general chat", "Поставлена в конец из общего чата") else tr("The project chat put it last", "Чат проекта поставил в конец")
-            else -> if (hq) tr("Moved from the general chat", "Передвинута из общего чата") else tr("The project chat moved it", "Чат проекта передвинул")
-        }
-    }
+    val moved get() = moved(place?.by, place?.to)
 
     /** How long it's worked on for one being done; else since when it's there, and whose it is. */
     fun time(now: Long): String {

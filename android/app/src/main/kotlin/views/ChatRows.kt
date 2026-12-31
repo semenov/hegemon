@@ -142,7 +142,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
 @Composable private fun Notice(item: Item) {
     val taps = LocalTaps.current; val words = ServerText.show(item.text.orEmpty()); val to = item.chat; val about = item.summary
     when {
-        item.state == "important" -> Card(round = 18, edge = Theme.accent.copy(alpha = 0.35f), open = { taps.entry(item.id) }) {
+        item.state == "important" -> Card(round = 18, edge = Theme.accent.copy(alpha = 0.35f), open = { taps.entry(item) }) {
             Row(Modifier.padding(14.dp), Arrangement.spacedBy(11.dp)) {
                 Sign(Glyph.Info, 16, Theme.accent)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {

@@ -1,5 +1,6 @@
 package ai.semenov.hegemon
 
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import javax.crypto.Mac
 
 /** Which page is on the screen, and what's asked over it. */
 @Composable fun Root(computers: Computers) {
@@ -47,9 +49,18 @@ import androidx.navigation3.ui.NavDisplay
             Route.AddDevice -> AddDevicePage(now, back)
             Route.Account -> AccountPage(now, back)
             is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true)
-            is Route.Chat -> ChatPage(now, r.id, back, go)
+            is Route.Chat -> ChatPage(now, r, back, go)
+            is Route.Tasks -> TasksPage(now, r.stage, back, go)
+            is Route.ProjectTasks -> ProjectTasksPage(now, r.chat, back, go)
+            is Route.Task -> TaskPage(now, r, back, go)
+            is Route.Session -> SessionPage(now, r, back, go)
+            Route.Done -> DonePage(now, back, go)
+            Route.Feed -> FeedPage(now, back, go)
+            Route.Inbox -> InboxPage(now, null, back, go)
+            is Route.Questions -> InboxPage(now, r.chat, back, go)
+            is Route.Waiting -> EntryPage(now, r.entry, back, go)
             is Route.Draft, Route.GeneralDraft, Route.NewTopic -> BeginPage(now, r, back) { made -> pages.instead(id, r, Route.Chat(made)) }
-            else -> LaterPage(r, now, back)
+            Route.Usage -> LaterPage(back)
         } } }
     }
 
@@ -69,13 +80,6 @@ import androidx.navigation3.ui.NavDisplay
 }
 
 /** In place of a page that a later step of docs/android.md makes. */
-@Composable private fun LaterPage(r: Route, store: Store, back: () -> Unit) = Page(when (r) {
-    is Route.Tasks, is Route.Task, Route.Done -> tr("Tasks", "Задачи")
-    Route.Feed -> tr("Activity", "Лента")
-    Route.Usage -> tr("Usage", "Расход")
-    else -> tr("Inbox", "Входящие")
-}, back) {
-    val asks = (r as? Route.Waiting)?.let { w -> store.list?.inbox?.find { it.id == w.entry } }
-    if (asks != null) Note(asks.place, plainLine(asks.asks))
+@Composable private fun LaterPage(back: () -> Unit) = Page(tr("Usage", "Расход"), back) {
     Text(tr("This page isn't in the app for Android yet. On an iPhone, an iPad or a Mac it's there.", "Этой страницы в приложении для Android пока нет. На айфоне, айпаде и Маке она есть."), style = quiet(16))
 }

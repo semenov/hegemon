@@ -76,10 +76,10 @@ class Home(chats: List<ChatRow>, projects: List<Project>, now: Instant = Instant
             val five = now.with(LocalTime.of(5, 0))
             return (if (five > now) five.minusDays(1) else five).toInstant().toEpochMilli()
         }
-        fun doneToday(tasks: List<TaskRow>, now: Long) = dayStart(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())).let { from -> tasks.count { it.stage == "done" && (it.done ?: 0.0) >= from } }
+        fun doneToday(tasks: List<Todo>, now: Long) = dayStart(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())).let { from -> tasks.count { it.stage == "done" && (it.done ?: 0.0) >= from } }
 
         /** Those done in one session are one piece of work. */
-        fun works(tasks: List<TaskRow>): List<List<TaskRow>> = tasks.groupBy { if (it.running && it.room != null) "room " + it.room else it.chat + "/" + it.id }.values.toList()
+        fun works(tasks: List<Todo>): List<List<Todo>> = tasks.groupBy { if (it.running && it.room != null) "room " + it.room else it.chat + "/" + it.id }.values.toList()
     }
 }
 

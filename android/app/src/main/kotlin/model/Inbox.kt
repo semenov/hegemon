@@ -1,0 +1,55 @@
+package ai.semenov.hegemon
+
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** The parts of a question, for somebody who has read nothing else. */
+@Immutable @Serializable data class Brief(val happened: String = "", val need: String = "", val then: String = "", val advice: String = "")
+
+/** What waits for the person, or is told to them, from any of the projects (Inbox.swift; docs/protocol.md, Inbox entry). `kind`: question, ask, task, stopped, notice, signin. */
+@Immutable @Serializable data class InboxEntry(
+    val id: String, val kind: String = "", val need: String = "decide", val at: Double = 0.0, val chat: String = "", val project: String = "", @SerialName("project_ru") val projectRu: String? = null,
+    val item: String? = null, val task: String? = null, val key: String? = null, val title: String? = null, val failed: Boolean = false,
+    val question: String = "", @SerialName("question_ru") val questionRu: String? = null, val replies: List<String> = emptyList(), val brief: Brief? = null, val command: String? = null, val signin: String? = null,
+    val by: Author = Author("unknown"), val comments: Int = 0, /** A comment is being answered. */ val busy: Boolean = false,
+    val closed: Double? = null, val how: String? = null, val answer: String? = null, val who: Author? = null, val why: String? = null, @SerialName("why_ru") val whyRu: String? = null,
+) {
+    private fun own(en: String, ru: String?) = if (Language.russian) ru?.ifEmpty { null } ?: en else en
+    val asks get() = own(question, questionRu)
+    /** The chat over all isn't a project. */
+    val place get() = if (project.isEmpty()) General.name else own(project, projectRu)
+    /** It wants something; a notice is only to be read. */
+    val waits get() = need != "know" && closed == null
+
+    /** What's needed, in two words. */
+    val needs get() = when (need) {
+        "allow" -> tr("Allow or not", "Нужно разрешение")
+        "do" -> tr("To do by hand", "Нужно сделать вам")
+        "know" -> tr("To know", "Просто знать")
+        else -> if (failed) tr("Didn't go through", "Не получилось") else tr("To decide", "Нужно решение")
+    }
+
+    /** How it ended. */
+    val ended: String? get() {
+        if (closed == null) return null
+        val said = answer.orEmpty().trim(); val reason = why?.let { own(it, whyRu) }.orEmpty()
+        return when (how) {
+            "allowed" -> tr("You allowed it", "Вы разрешили")
+            "denied" -> tr("You didn't allow it", "Вы не разрешили")
+            "answered" -> if (who != null) tr("Answered by ${who.words()}", "Ответ дал ${who.words()}") + (if (said.isEmpty()) "" else ": $said") else if (said.isEmpty()) tr("You answered", "Вы ответили") else tr("You: $said", "Вы: $said")
+            "dropped" -> tr("You put it away", "Вы сняли вопрос")
+            "read" -> tr("Read", "Прочитано")
+            "taken" -> tr("Taken back by the agent", "Агент снял вопрос") + (if (reason.isEmpty()) "" else ": $reason")
+            else -> reason.ifEmpty { tr("Not needed any more", "Больше не нужно") }
+        }
+    }
+
+    companion object {
+        /** The entry of an item of a chat; a task's has another. */
+        fun id(chat: String, item: Item) = (when (item.kind) { "ask" -> "a"; "notice" -> "n"; else -> "q" }) + "/$chat/${item.id}"
+    }
+}
+
+/** An entry with all that belongs to it: GET /api/inbox/entry. */
+@Immutable class EntryWhole(val entry: InboxEntry, val item: Item?, val comments: List<Comment>)

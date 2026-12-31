@@ -1,6 +1,7 @@
 package ai.semenov.hegemon
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +43,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlin.math.PI
+import kotlin.math.exp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -58,8 +64,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.exp
+import kotlinx.serialization.json.put
 
 /**
  * Going along with the chat's end (ChatEnd on the iPhone). It goes after a growing answer as a weight on a spring, so that lines coming in steps move the
@@ -117,15 +122,22 @@ class End(following: Boolean) {
 }
 
 /** A chat to read. `room`: what lies over it above and below (bars, the field). What taps do is in `LocalTaps`, pictures come from `LocalPictures`. */
-@Composable fun ChatLines(chat: ChatModel, modifier: Modifier = Modifier, room: PaddingValues = PaddingValues()) {
+@Composable fun ChatLines(chat: ChatModel, modifier: Modifier = Modifier, room: PaddingValues = PaddingValues(), at: String? = null) {
     LifecycleStartEffect(chat) { chat.seen = true; onStopOrDispose { chat.seen = false } }
     if (!chat.loaded && chat.boxes.isEmpty()) { Box(modifier.fillMaxSize(), Alignment.Center) { Beacon(Beacon.Working) }; return }
     val feed = remember(chat) { Feed(chat) }; val end = rememberSaveable(chat, saver = End.Saver) { End(true) }
     val list = rememberLazyListState(remember(feed) { feed.lines.lastIndex }); val near = with(LocalDensity.current) { 100.dp.toPx() }
     val context = LocalContext.current; val scope = rememberCoroutineScope()
 
+    var shown by rememberSaveable(at) { mutableStateOf(at == null) }
     LaunchedEffect(chat, chat.loaded) { // what couldn't be sent is there before the rest
         if (end.on) list.scrollToItem(feed.lines.lastIndex) // also when the phone was turned meanwhile
+        if (!shown && chat.loaded) {
+            shown = true
+            fun line() = feed.lines.indexOfFirst { it.item?.id == at }
+            if (line() < 0 && chat.boxes.any { it.id == at }) feed.unfolded = true
+            line().let { if (it >= 0) { end.on = false; list.scrollToItem(it) } }
+        }
         end.go(list, near)
     }
     // What nobody waits for comes in below, and nothing moves for it; the person's own message goes on with the end

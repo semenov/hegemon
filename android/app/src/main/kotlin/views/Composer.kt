@@ -75,10 +75,11 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
  * The box one writes in, the same wherever a message is written (Composer.swift). Return is a new line, the button sends. The text is only read
  * here, never changed: Android's keyboards hold the last word open, and changing it under them doubles letters.
  * `words`: of the empty field, the short ones for where the model's name leaves no room. `stop`: the agent is at work, and with nothing typed the button stops it.
+ * `plain`: words only, nothing can be attached.
  * At rest it's one row, with the model's name in it (docs/chat-ui.md, The model is picked without the keyboard); written in, the words have the whole width.
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable fun Composer(field: Field, words: List<String>, send: () -> Unit, stop: (() -> Unit)? = null, sending: Boolean = false, focused: Boolean = false, model: ModelFace? = null) {
+@Composable fun Composer(field: Field, words: List<String>, send: () -> Unit, stop: (() -> Unit)? = null, sending: Boolean = false, focused: Boolean = false, model: ModelFace? = null, plain: Boolean = false) {
     val focus = LocalFocusManager.current; val touch = LocalHapticFeedback.current; val me = remember { FocusRequester() }; val taking = LocalContext.current.app?.taking
     val empty by remember(field) { derivedStateOf { field.nothing } }
     LaunchedEffect(field) { snapshotFlow { field.state.text.toString() }.collect { field.typed() } }
@@ -101,7 +102,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             Dictating(said, high, Modifier.fillMaxWidth()) { refocus = false; said.finish { if (field.coming == 0) send() } }
         } else BoxWithConstraints(readable.fillMaxWidth().clip(shape).background(Theme.surface).border(1.dp, Theme.line, shape).padding(4.dp)) {
             // At rest with nothing to send the microphone is the main button, and alone but for Stop
-            val main = stop != null && empty || !empty || writing || sending; val mic = !sending; val buttons = 1 + (if (mic) 1 else 0) + (if (main) 1 else 0)
+            val main = stop != null && empty || !empty || writing || sending; val mic = !sending; val buttons = (if (plain) 0 else 1) + (if (mic) 1 else 0) + (if (main) 1 else 0)
             val fit = fitting(field, words, model, buttons, with(LocalDensity.current) { maxWidth.toPx() })
             // The same children in both, so that the field keeps its keyboard; only their places change
             Layout({
@@ -109,17 +110,17 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                 BasicTextField(field.state, Modifier.layoutId("field").heightIn(min = 48.dp, max = maxOf(high, 96.dp)).focusRequester(me).onFocusChanged { writing = it.isFocused }
                     // A picture from the keyboard, the clipboard or dragged here
                     .contentReceiver { c ->
-                        if (sending || !c.hasMediaType(MediaType.Image)) return@contentReceiver c
+                        if (plain || sending || !c.hasMediaType(MediaType.Image)) return@contentReceiver c
                         val got = ArrayList<Uri>(); val rest = c.consume { i -> i.uri?.let(got::add) == true }
                         if (got.isNotEmpty()) taking?.into(field, got, true)
                         rest
                     }, enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 10), cursorBrush = SolidColor(Theme.accent),
-                    decorator = { inner -> Box(Modifier.padding(start = if (writing) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
+                    decorator = { inner -> Box(Modifier.padding(start = if (writing || plain) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
                         if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     } })
-                Box(Modifier.layoutId("plus").alpha(if (sending) 0.4f else 1f)) { val name = tr("Attach", "Прикрепить"); Box(Modifier.size(48.dp).clip(CircleShape).background(Theme.raised).clickable(!sending, role = Role.Button) { attaching = true }.semantics { contentDescription = name }, Alignment.Center) { Sign(Glyph.Plus, 18, Theme.muted) } }
+                if (!plain) Box(Modifier.layoutId("plus").alpha(if (sending) 0.4f else 1f)) { val name = tr("Attach", "Прикрепить"); Box(Modifier.size(48.dp).clip(CircleShape).background(Theme.raised).clickable(!sending, role = Role.Button) { attaching = true }.semantics { contentDescription = name }, Alignment.Center) { Sign(Glyph.Plus, 18, Theme.muted) } }
                 if (model != null) Face(model, if (writing) model.name else fit.first, writing, { open }, Modifier.layoutId("model"), !sending)
                 if (mic) Box(Modifier.layoutId("mic")) { MicButton(field, bright = empty && !writing, speak) }
                 if (main) Box(Modifier.layoutId("send")) {
@@ -140,16 +141,16 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                 fun of(id: String) = all.firstOrNull { it.layoutId == id }
                 val free = Constraints()
                 val name = of("model")?.measure(Constraints(maxWidth = max(0, w - buttons * (side + gap) - if (writing) 0 else least.roundToPx())))
-                val with = of("with")?.measure(Constraints(maxWidth = w)); val plus = of("plus")!!.measure(free); val spoken = of("mic")?.measure(free); val button = of("send")?.measure(free)
+                val with = of("with")?.measure(Constraints(maxWidth = w)); val plus = of("plus")?.measure(free); val spoken = of("mic")?.measure(free); val button = of("send")?.measure(free)
                 val aside = buttons * (side + gap) + (name?.let { it.width + gap } ?: 0)
                 val box = (if (writing) w else max(0, w - aside)).let { of("field")!!.measure(Constraints(it, it, 0, limits.maxHeight)) }
                 val top = with?.height ?: 0; val t = open
                 val row = top + lerp(max(side, box.height) - side, box.height, t) // where the buttons are: beside the words, or under them
                 layout(w, row + side) {
                     with?.place(0, 0)
-                    box.place(((side + gap) * (1 - t)).roundToInt(), top)
-                    plus.place(0, row)
-                    name?.let { it.place(lerp(w - (buttons - 1) * (side + gap) - it.width, side + gap, t), row + (side - it.height) / 2) }
+                    box.place(if (plus == null) 0 else ((side + gap) * (1 - t)).roundToInt(), top)
+                    plus?.place(0, row)
+                    name?.let { it.place(lerp(w - (buttons - if (plus == null) 0 else 1) * (side + gap) - it.width, side + gap, t), row + (side - it.height) / 2) }
                     button?.place(w - side, row); spoken?.place(w - side - if (button != null) side + gap else 0, row)
                 }
             }

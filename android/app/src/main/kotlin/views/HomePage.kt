@@ -131,7 +131,7 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                     } else if (list == null) { if (store.connection !is Connection.Offline) item("wait") { Box(Modifier.fillMaxWidth().padding(60.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) } } }
                     else {
                         if (list.agents.let { a -> a.any { it.ready } || a.none { it.state == "unknown" } }) card("agents") { AgentsCard(list.agents, now) { go(Route.Usage) } }
-                        if (list.waiting.isNotEmpty()) card("inbox") { InboxCard(list.waiting, { go(Route.Inbox) }) { go(Route.Waiting(it.id)) } }
+                        if (store.waiting.isNotEmpty()) card("inbox") { InboxCard(store.waiting, { go(Route.Inbox) }) { go(it.route) } }
                         // Nothing has been asked for yet with one project or none: a card of zeros says nothing
                         if (!home.few || list.tasks.rows.isNotEmpty() || home.all.any { it.chat != null }) card("tasks") { TasksCard(list.tasks.rows, list.latest, now, go) }
                         if (!home.few || list.general != null) card("general") { GeneralCard(list.general, now) { go(list.general?.let { Route.Chat(it.id) } ?: Route.GeneralDraft) } }
@@ -190,7 +190,7 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, now: Long,
 /** The inbox, "Projects | Topics" in place of a title, the settings. */
 @Composable private fun Bar(store: Store, hasTopics: Boolean, topics: Boolean, turn: (Boolean) -> Unit, go: (Route) -> Unit) = Bounded {
     Row(Modifier.wide().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val waiting = store.list?.waiting?.size ?: 0; val news = store.list?.inbox.orEmpty().any { !it.waits && it.closed == null }
+        val waiting = store.waiting.size; val news = store.inbox.any { !it.waits && it.closed == null }
         val said = if (waiting > 0) tr("Waiting for you: $waiting", "Ждут вас: $waiting") else if (news) tr("Something new", "Есть новое") else ""
         Row(Modifier.widthIn(min = 56.dp).heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button) { go(Route.Inbox) }.semantics { contentDescription = tr("Inbox", "Входящие"); stateDescription = said }, Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Dotted(waiting == 0 && news, Theme.accent) { Sign(Glyph.Tray, 21, if (waiting > 0) Theme.text else Theme.muted) }
@@ -272,7 +272,7 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
     if (at != Instant.MIN) Text(Times.ago(at.toEpochMilli(), now), style = ui(13, color = Theme.faint), maxLines = 1)
 }
 
-@Composable private fun ChatLine(c: ChatRow, tasks: List<TaskRow>, start: StartsOn?, now: Long, press: () -> Unit, hold: (() -> Unit)?) {
+@Composable private fun ChatLine(c: ChatRow, tasks: List<Todo>, start: StartsOn?, now: Long, press: () -> Unit, hold: (() -> Unit)?) {
     val own = c.atWork(tasks); val unread = c.unread && !own && !c.waiting; val lost = LocalUnsent.current(c.id)
     Line({ Beacon(if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (unread) Beacon.Unread else Beacon.Idle, 8.dp) }, row, press, hold) {
         NameRow(c.name, c.pinned, c.at, now, {
@@ -320,7 +320,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
 }
 
 /** A task under way, below its project's message; those done in one session are one card, a line for each. */
-@Composable private fun Running(tasks: List<TaskRow>, open: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Theme.text.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 6.dp),
+@Composable private fun Running(tasks: List<Todo>, open: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Theme.text.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 6.dp),
     Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
     Sign(Glyph.Play, 11, Theme.accent)
     Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) { for (t in tasks) Text(plainLine(t.name), style = ui(14.5), maxLines = 1, overflow = TextOverflow.Ellipsis) }

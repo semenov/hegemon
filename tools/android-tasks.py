@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Tasks and the inbox on Android, tried on this copy's emulator against a relay and a server of its own with the chats and tasks of stage-inbox.py
+(docs/android.md, Tasks and the inbox): what waits, answered from there; a task's page with its comments, started, cancelled, returned; search and history.
+  tools/android.sh run && tools/android-tasks.py <dir with relayd, hegemon and client.test> [port]      (hegemon also as backend/hegemon)
+Three and a half minutes. Its screenshots are in <dir>/shots."""
+import json, os, re, shutil, sys, time
+sys.dont_write_bytecode = True
+from android_check import *
+M = 60000
+
+def fill():
+    sh('python3', here + '/stage-inbox.py', S + '/a'); shutil.copy(S + '/a/bin/claude', S + '/bin/claude')
+    now = int(time.time() * 1000)
+    for i, (key, title, text) in enumerate([('w1fence', 'Mend the fence', 'Mend the fence by the gate.\n\nThe boards lie in the shed.'), ('w2lawn', 'Sow the lawn', 'Sow the lawn anew by the house.')]):
+        json.dump(dict(id='T-' + key, key='hgm-' + key, auto=False, project='garden', order=5 + i, updated=now, model='haiku', status='new', title=title, text=text, created=now - 50 * M, by='chat', events=[dict(at=now - 50 * M, kind='added', text='chat')]), open(f'{S}/a/state/tasks/hgm-{key}.json', 'w'))
+def back(): shell('input keyevent BACK'); time.sleep(0.7)
+def down(): shell('input swipe 500 1500 500 700 400'); time.sleep(0.6)
+def lies(key): return json.load(open(f'{S}/a/state/tasks/hgm-{key}.json'))
+def write(text):
+    out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml', quiet=True)
+    x0, y0, x1, y1 = map(int, re.findall(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out)[-1])
+    shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}'); time.sleep(0.6); shell("input text '" + text.replace(' ', '%s') + "'"); time.sleep(0.4)
+
+def main():
+    links = stage('a', fill=fill)
+    start(*DEBUG); opens(links['a']); tap('Connect'); fits('what waits is on the main screen', lambda: seen('May the agent run this command?', '1 more', 'Needs you')); shot('home')
+    tap('Inbox: 4'); fits('the inbox', lambda: seen('Waiting for you · 4', 'Important · 1')); time.sleep(0.8); shot('inbox')
+    tap('May the agent run this command?') if seen('May the agent run this command?') else tap(next(t for t, _ in screen() if 'rm -rf' in t))
+    fits('a permission, whole', lambda: seen('Allow', "Don't allow", 'rm -rf')); time.sleep(0.8); shot('permission')
+    tap("Don't allow"); fits('answered: it left the list', lambda: seen('Waiting for you · 3')); time.sleep(1)
+
+    tap(next(t for t, _ in screen() if t.startswith('Buy atlas-maps.com'))); fits('a question with its parts', lambda: seen('What happened', 'What is needed from you')); time.sleep(0.8); shot('question')
+    write('And after the first year'); tap('Send'); fits('asked back, and the agent answers under it', lambda: seen('it costs 14 dollars a year'), 40); shot('discussed')
+    shell('input swipe 500 700 500 1900 200'); shell('input swipe 500 700 500 1900 200'); time.sleep(1)
+    for _ in range(3):
+        if seen('Yes, buy and move'): break
+        down()
+    tap('Yes, buy and move'); fits('decided: the page is closed', lambda: seen('Waiting for you · 2')); back()
+
+    fits('the main screen says so', lambda: seen('Inbox: 2')); tap('Tasks'); fits('all tasks', lambda: seen('Needs you · 1', 'Not started · 2', 'Water the garden without us')); time.sleep(0.8); shot('tasks')
+    tap('Water the garden without us'); fits("a task's page", lambda: seen('Set by:', 'Question')); time.sleep(0.8); shot('task')
+    for _ in range(9):
+        if seen('Comments'): break
+        down()
+    down(); shot('comments'); assert seen('How long does the hose last?') or seen('steps of Claude')
+    back(); tap('Mend the fence'); fits("one that hasn't begun", lambda: seen('Not started yet', 'Auto-start', 'Change')); time.sleep(0.6); shot('new')
+    tap('More'); tap('Start now'); fits('its agent is at it', lambda: lies('w1fence')['status'] != 'new' or lies('w1fence').get('session')); fits('and the page says so', lambda: not seen('Not started yet')); time.sleep(3); shot('started')
+    tap("Task's chat"); fits("the task's chat", lambda: seen('Write to Claude', 'Mend the fence')); time.sleep(1); shot('session'); back(); back()
+
+    down(); tap('Sow the lawn'); fits('the other one', lambda: seen('Not started yet')); tap('More'); tap('Cancel the task'); fits('asked why', lambda: seen('Cancel the task?', 'Why (optional)')); shot('cancel')
+    write('Too late in the year'); tap('Cancel the task'); fits('cancelled, with the reason', lambda: seen('Return to work', 'Too late in the year', 'You cancelled it') and lies('w2lawn').get('cancelled'))
+    tap('Return to work'); fits('returned', lambda: seen('Not started yet') and lies('w2lawn')['status'] == 'new' and not lies('w2lawn').get('cancelled')); tap('Change'); fits('its project\'s chat, with the number in the field', lambda: seen('hgm-w2lawn')); time.sleep(1); shot('change')
+    back(); back(); fits('back to the page, the first back puts the keyboard away', lambda: seen('Not started yet')); back(); shell('input swipe 500 700 500 1900 200'); time.sleep(0.6)
+
+    write('beds'); fits('found among the finished', lambda: seen('A plan of the beds') and not seen('Sow the lawn')); shot('found'); back(); back()
+    if not seen('Inbox: 2'): back()
+    tap('done today'); fits('the history', lambda: seen('Done tasks', 'A plan of the beds')); shot('done'); back()
+    tap('Activity'); fits('what happened', lambda: seen('Water the garden without us')); time.sleep(0.6); shot('feed'); back()
+    tap('garden'); fits("the project's chat: the ways to its questions and tasks", lambda: seen('Questions', 'tasks')); time.sleep(1); shot('chat')
+    tap(next(t for t, _ in screen() if re.match(r'\d tasks', t))); fits("the project's tasks", lambda: seen('garden: tasks', 'Auto-start', 'At once')); time.sleep(0.6); shot('project')
+    tap('At once'); fits('how many at once', lambda: seen('Tasks at once')); time.sleep(0.6); shot('at-once'); back()
+    tap('Water the garden without us'); shell('settings put system font_scale 2.0; wm density 540'); time.sleep(2.5); shot('large'); down(); shot('large-2'); shell('settings put system font_scale 1.0; wm density reset; settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4); shot('turned')
+    shell('settings put system user_rotation 0'); time.sleep(1.5)
+    for _ in range(9):
+        if seen('The drip hose, 80 euros'): break
+        down()
+    tap('The drip hose, 80 euros'); fits('answered: the task goes on', lambda: lies('b3wait')['status'] != 'needs_you')
+
+shell('settings put secure show_ime_with_hard_keyboard 1')
+run(main)

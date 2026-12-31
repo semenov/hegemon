@@ -88,6 +88,8 @@ class Field(private val world: World, val store: Store, private val box: String)
         leaving = true; state.clearText(); enclosed.clear(); secrets.clear()
         return t
     }
+    /** Puts words into it that the person goes on from: a task's number. */
+    fun mention(words: String) { if (words !in text) { state.setTextAndPlaceCursorAtEnd(if (text.isBlank()) "$words " else text.trimEnd() + "\n\n$words "); typed() } }
     /** What was taken is safe elsewhere. */
     fun sent() { leaving = false; typed() }
     /** Comes back, before what's typed here. */

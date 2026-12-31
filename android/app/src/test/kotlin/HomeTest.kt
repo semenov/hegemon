@@ -42,11 +42,11 @@ class HomeTest {
         val five = ZonedDateTime.parse("2026-03-20T04:59:00Z")
         assertEquals("2026-03-19T05:00:00Z", Instant.ofEpochMilli(Home.dayStart(five)).toString())
         assertEquals("2026-03-20T05:00:00Z", Instant.ofEpochMilli(Home.dayStart(five.plusMinutes(1))).toString())
-        fun t(id: String, room: String? = null) = TaskRow(id, "c", running = room != null, room = room)
+        fun t(id: String, room: String? = null) = Todo(id, chat = "c", running = room != null, room = room)
         assertEquals(listOf(2, 1, 1), Home.works(listOf(t("a", "r"), t("b"), t("d", "r"), t("e"))).map { it.size })
         // A chat whose title is its task's isn't at work itself
         val c = ChatRow("c", "p", status = "working", activity = "Paint")
-        assertFalse(c.atWork(listOf(TaskRow("a", title = "Paint")))); assertTrue(c.atWork(emptyList())); assertTrue(c.copy(activity = null).atWork(listOf(TaskRow("a", title = "Paint"))))
+        assertFalse(c.atWork(listOf(Todo("a", title = "Paint")))); assertTrue(c.atWork(emptyList())); assertTrue(c.copy(activity = null).atWork(listOf(Todo("a", title = "Paint"))))
     }
 
     @Test fun whatTheListHoldsBesideTheRows() {

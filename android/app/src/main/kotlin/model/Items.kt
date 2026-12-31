@@ -79,7 +79,7 @@ private fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant()
 }
 
 /** One of what runs in the background now, from the chat's state. */
-@Immutable @Serializable data class BgTask(val task: String = "", val type: String = "", val description: String? = null, val start: Double? = null, val last: String? = null) {
+@Immutable @Serializable data class BgTask(val task: String = "", val type: String = "", val description: String? = null, val start: Double? = null, val last: String? = null, /** Of a task's long command: what it does once that's over. */ val then: String? = null) {
     val name get() = description?.ifEmpty { null } ?: if (type == "agent") tr("Agent", "Агент") else tr("Command", "Команда")
 }
 
@@ -124,6 +124,7 @@ private fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant()
 @Immutable @Serializable data class ChatMeta(
     val id: String = "", val project: String = "", val title: String = "", val engine: String? = null, val model: String? = null, @SerialName("model_id") val modelId: String? = null, val effort: String? = null,
     val questions: List<OpenQuestion> = emptyList(), val holds: Boolean = false, @SerialName("context_tokens") val contextTokens: Int? = null,
+    /** The project's queue of tasks, and its own rules for them. */ val auto: Queue? = null, @SerialName("task_rules") val taskRules: String = "",
 ) {
     val agent get() = (Engine.of(engine) ?: Engine.Claude)
     /** The chat over all the projects. */

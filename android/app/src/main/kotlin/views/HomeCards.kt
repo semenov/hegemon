@@ -8,18 +8,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,6 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import javax.crypto.Mac
+import kotlin.math.min
+import kotlinx.coroutines.flow.first
 
 // The cards over the projects: what's used of the agents' limits, what waits for the person, the tasks. Each is the way to its page.
 
@@ -145,7 +153,7 @@ private const val most = 3
 
 // The tasks
 
-@Composable fun TasksCard(tasks: List<TaskRow>, latest: FeedRow?, now: Long, go: (Route) -> Unit) = HomeCard {
+@Composable fun TasksCard(tasks: List<Todo>, latest: FeedRow?, now: Long, go: (Route) -> Unit) = HomeCard {
     Head(Glyph.Checklist, tr("Tasks", "Задачи"), Theme.violet, tr("All", "Все"), modifier = Modifier.press { go(Route.Tasks()) })
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         fun n(stage: String) = tasks.count { it.stage == stage }
@@ -176,7 +184,8 @@ private const val most = 3
         Text(name, style = ui(12.5, color = Theme.muted), textAlign = TextAlign.Center, maxLines = 2)
     }
 
-@Composable private fun FeedMark(kind: String) {
+/** `strong`: what matters now is filled. */
+@Composable fun FeedMark(kind: String, strong: Boolean = kind == "asked" || kind == "failed" || kind == "done", size: Number = 9) {
     val (glyph, color) = when (kind) {
         "asked" -> Glyph.Ask to Theme.attention
         "failed" -> Glyph.Warning to Theme.attention
@@ -189,6 +198,5 @@ private const val most = 3
         "done" -> Glyph.Check to Theme.accent
         else -> Glyph.Dot to Theme.accent
     }
-    val strong = kind == "asked" || kind == "failed" || kind == "done"
-    Box(Modifier.clip(CircleShape).background(if (strong) color else color.copy(alpha = 0.14f)).padding(5.dp)) { Sign(glyph, 9, if (strong) Theme.ground else color) }
+    Box(Modifier.clip(CircleShape).background(if (strong) color else color.copy(alpha = 0.14f)).padding(5.dp)) { Sign(glyph, size, if (strong) Theme.ground else color) }
 }

@@ -87,6 +87,13 @@ class Store(val computer: Paired, private val world: World) {
     /** Whether it has answered, or failed to, since the app started. */
     var asked by mutableStateOf(false); private set
 
+    /** What of the inbox was answered here, before the computer says so. */
+    var closedHere by mutableStateOf(emptySet<String>())
+    /** What's in the inbox, and what of it waits for the person. */
+    val inbox get() = list?.inbox.orEmpty().filter { it.id !in closedHere }
+    val waiting get() = inbox.filter { it.waits }
+    val fetched = Fetched(this) { Field(world, this, it) }
+
     /** What was asked for by a tap and didn't work, for the person; any page shows it. */
     var problem by mutableStateOf<String?>(null)
     /** The code for one more device, while its page is open. */
@@ -502,6 +509,7 @@ class Store(val computer: Paired, private val world: World) {
         list = l
         if (was?.waits != l.waits) l.waits?.let { world.told.waits(computer.id, it) }
         if (modelsJson == null || was?.rest?.get("models") != l.rest["models"]) loadModels()
+        if (closedHere.isNotEmpty()) closedHere = l.inbox.mapNotNullTo(HashSet()) { e -> e.id.takeIf { it in closedHere } }
         // A folder came, went or was renamed there; or a chat did, or was pinned
         if (was == null || was.rest["projects"] != l.rest["projects"] || shape(was) != shape(l)) loadProjects()
         save()

@@ -31,7 +31,7 @@ import java.time.format.DateTimeParseException
     val at: Instant get() = updated?.let(::instant) ?: Instant.MIN
 
     /** The chat's own turn, not a task's: the computer calls a chat with a running task "working" on its title. */
-    fun atWork(tasks: List<TaskRow>) = busy && !(status == "working" && activity != null && tasks.any { t -> activity == t.title || t.title == null && (t.text.isEmpty() || activity.startsWith(t.text.take(20))) })
+    fun atWork(tasks: List<Todo>) = busy && !(status == "working" && activity != null && tasks.any { t -> activity == t.title || t.title == null && (t.text.isEmpty() || activity.startsWith(t.text.take(20))) })
 }
 
 /** What the chat over all the projects is called: the one place. */
@@ -41,32 +41,30 @@ object General {
     val about get() = tr("What’s going on and what waits for you, work for any project, a new idea", "Что идёт и что ждёт вас, дело для любого проекта, новая идея")
 }
 
-/** A task's row in the list, what's needed to count and name them. */
-@Serializable data class TaskRow(val id: String, val chat: String = "", val project: String = "", val stage: String = "running", val key: String? = null, val title: String? = null, val text: String = "",
-    val running: Boolean = false, val room: String? = null, val done: Double? = null) {
-    val name get() = title?.ifEmpty { null } ?: text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-    /** An agent is at it. */
-    val going get() = stage == "running" || stage == "waiting" && running
-}
-
-/** What waits for the person, or is told to them (Inbox.swift). */
-@Serializable data class InboxEntry(val id: String, val kind: String = "", val need: String = "decide", val at: Double = 0.0, val chat: String = "", val project: String = "", @SerialName("project_ru") val projectRu: String? = null,
-    val task: String? = null, val failed: Boolean = false, val question: String = "", @SerialName("question_ru") val questionRu: String? = null, val command: String? = null, val closed: Double? = null) {
-    val asks get() = if (Language.russian) questionRu?.ifEmpty { null } ?: question else question
-    val place get() = if (project.isEmpty()) General.name else if (Language.russian) projectRu?.ifEmpty { null } ?: project else project
-    val waits get() = need != "know" && closed == null
-    /** What's needed, in two words. */
-    val needs get() = when (need) {
-        "allow" -> tr("Allow or not", "Нужно разрешение")
-        "do" -> tr("To do by hand", "Нужно сделать вам")
-        "know" -> tr("To know", "Просто знать")
-        else -> if (failed) tr("Didn't go through", "Не получилось") else tr("To decide", "Нужно решение")
-    }
-}
-
-/** The latest thing that happened. */
-@Serializable data class FeedRow(val at: Double = 0.0, val kind: String = "", val project: String = "", val title: String? = null) {
+/** One thing that happened (Feed.swift). */
+@Serializable data class FeedRow(val id: String = "", val at: Double = 0.0, val kind: String = "", val text: String? = null, val who: String? = null, val began: Boolean = false, val again: Boolean = false,
+    val chat: String? = null, val project: String = "", val task: String? = null, val key: String? = null, val title: String? = null) {
     val name get() = if (kind == "project") project else title.orEmpty()
+    /** Everyday things, beside those that ended or need the person. */
+    val quiet get() = kind in setOf("added", "started", "answered", "reopened", "cancelled", "restored", "undone", "returned")
+
+    fun what(waits: Boolean): String = when (kind) {
+        "added" -> (Engine.of(text)?.let { tr("New task from ${it.title}", "Новая задача от ${it.title}") } ?: who?.let { tr("New task from “$it”", "Новая задача от «$it»") }
+            ?: if (text == "hq") tr("New task from the general chat", "Новая задача из общего чата") else tr("New task", "Новая задача")) + if (began) tr(", begun at once", ", сразу в работе") else ""
+        "started" -> if (again) tr("At work again", "Снова в работе") else tr("Begun", "Началась")
+        "asked" -> if (waits) tr("Needs you", "Ждёт вас") else tr("Asked you", "Спросила вас")
+        "failed" -> tr("Didn't go through", "Не получилось")
+        "answered" -> tr("You answered", "Вы ответили")
+        "done" -> tr("Done", "Готово")
+        "reopened" -> tr("Taken up again", "Снова в работе")
+        "cancelled" -> cancelled(who)
+        "restored" -> tr("Returned to work", "Возвращена в работу")
+        "undone", "returned" -> undoneWords(kind == "returned", tr("The agent", "Агент"), who == null)
+        "project" -> tr("New project in Hegemon", "Новый проект в Hegemon")
+        else -> ""
+    }
+    /** What was asked, answered or done. */
+    val words: String? get() = text?.ifEmpty { null }?.let { when (kind) { "asked", "done", "cancelled" -> Markdown.plain(it); "failed" -> Markdown.plain(ServerText.show(it)); "answered" -> it; else -> null } }
 }
 
 /** What a new chat starts on. */
@@ -118,12 +116,12 @@ class Rows<T> private constructor(private val type: DeserializationStrategy<T>, 
 
     companion object {
         val chats = Rows(ChatRow.serializer(), false, emptyList())
-        val tasks = Rows(TaskRow.serializer(), true, emptyList())
+        val tasks = Rows(Todo.serializer(), true, emptyList())
     }
 }
 
 /** The list as the computer last sent it. It never changes itself: a change makes the next one. */
-class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val topics: Rows<ChatRow>, val tasks: Rows<TaskRow>, /** Everything else in it, by its key. */ val rest: Map<String, JsonElement>) {
+class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val topics: Rows<ChatRow>, val tasks: Rows<Todo>, /** Everything else in it, by its key. */ val rest: Map<String, JsonElement>) {
     /** After a `list+`; null if it doesn't follow this one or doesn't fit. */
     fun changed(m: JsonObject): ListState? {
         if (m.long("from") != rev) return null
