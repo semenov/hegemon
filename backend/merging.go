@@ -656,7 +656,31 @@ const (
 	mergeNow   = "now"
 )
 
-// mergeFree: nobody has the turn, and nobody asked for it before this task. Caller holds c.mu.
+// mergeAlone is how long what a session left running in the background keeps it from its turn: checks, mostly, whose
+// outcome it wants first. After that it gets the turn with them, or a server that never ends would keep it for good.
+const mergeAlone = 5 * time.Minute
+
+// mergeReady: a task in line could merge at once. One that's at work, has something running in the background or waits for
+// a limit couldn't, and those behind it go first; it keeps its place in line (hgm-rcut35: three finished tasks stood
+// behind the first one's checks). Caller holds c.mu.
+func (c *Chat) mergeReady(j Job) bool {
+	if j.Err != "" || j.Until > time.Now().UnixMilli() {
+		return false
+	}
+	i := c.todoAt(j.Task)
+	if i < 0 {
+		return false
+	}
+	r := getChat(c.todos[i].Room)
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.busy() && len(r.queued) == 0 && (len(r.state.Background) == 0 || time.Since(r.lastUse) > mergeAlone)
+}
+
+// mergeFree: nobody has the turn, and nobody who is ready for it asked before this task. Caller holds c.mu, no session's.
 func (c *Chat) mergeFree(id string) bool {
 	if c.inFolder() != nil || c.undoAhead() {
 		return false
@@ -664,7 +688,7 @@ func (c *Chat) mergeFree(id string) bool {
 	jobs := c.auto().Jobs
 	mine, _ := c.auto().job(id)
 	for _, j := range jobs {
-		if j.Task != id && (j.Merge == mergeNow || j.Merge == mergeWaits && mine.Merge == mergeWaits && j.MergeAt < mine.MergeAt) {
+		if j.Task != id && (j.Merge == mergeNow || j.Merge == mergeWaits && mine.Merge == mergeWaits && j.MergeAt < mine.MergeAt && c.mergeReady(j)) {
 			return false
 		}
 	}

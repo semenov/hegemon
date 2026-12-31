@@ -446,6 +446,8 @@
   - Claude keeps a session by its folder: `moveSession` moves the transcript when the task changes folders (`ChatMeta.Copy`, `projectDir`; `mainDir` is
     the project's own). While that goes on nobody can write in the conversation (`Chat.opening`).
   - Merging: `hegemon task merge` asks for the turn (`Job.Merge`: waits, now). In line, Claude ends its turn and is written to when it's free.
+    **Who isn't ready is passed over** (`mergeReady`, hgm-rcut35, Dec 31: three finished tasks stood eight minutes behind the first one's `tools/test-there.sh`): one at work, with something running in the background, or waiting for a limit lets those behind it
+    merge first and keeps its place (`MergeAt`). After five minutes with its command still running (`mergeAlone`) it counts as ready again and gets the turn with it: a server that never ends mustn't hold it back. `TestMergePast…`.
     It rebases onto main and checks in its copy; `hegemon task land` moves main forward only (`merge --ff-only`) to exactly that, so
     main works at every moment, whatever is cut off. `done` is refused until everything is in main, `blocked` until the unfinished is committed.
   - **The turn is only for the merge** (hgm-22pj7c, the user, Dec 31: "does it make sense to run all that through every time, take the lock for merging and run everything there for 10 minutes"; a task had kept it for 45 minutes). `land` gives it to the next (`passTurn`); until then it was kept to the report, so that what was installed was just what was merged.

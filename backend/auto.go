@@ -423,7 +423,8 @@ func (c *Chat) stepJob(id string) {
 		idle, left = time.Since(last) >= autoQuiet, len(bg) > 0
 		c.setAway(j, len(bg) > 0 && time.Since(last) >= bgAway && c.mayLeave(j))
 		if j.Report == "" && j.Err == "" && j.Sent && !j.Spare { // broken off by the app, it goes on whatever runs beside it
-			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks, line != "") {
+			turn := j.Merge == mergeWaits && c.mergeReady(j) // whatever runs there still
+			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !turn && !hanging(bg, last, j.Checks, line != "") {
 				return // Claude goes on by itself when what runs in the background ends
 			}
 			hangs = bg
@@ -525,7 +526,11 @@ func (c *Chat) stepJob(id string) {
 		c.setJob(id, func(j *Job) { j.Merge = mergeNow })
 		c.todosChanged()
 		unlock()
-		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>"}); status != 200 {
+		still := ""
+		if len(hangs) > 0 {
+			still = "\nSomething of yours still runs in the background. Nobody else can merge while you have the turn, so don't wait for it if you can do without: stop it if it isn't needed."
+		}
+		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + still + "\n</hegemon-note>"}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && (!j.Cut || !cut) && c.expects(id): // an answer from another chat, in minutes: it keeps its place

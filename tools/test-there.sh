@@ -17,11 +17,18 @@ for i in {1..30}; do
   id=$(runs); id=${id%% *}; [[ -n $id && $id != ${was%% *} ]] && break; id=
   sleep 3
 done
+[[ -z $id || $id = <-> ]] || { echo "not a run's number: $id"; exit 1; } # asked about, it never ends (hgm-rcut35)
 [[ -n $id ]] || { echo "GitHub started nothing for $branch: tools/test.sh -race here instead"; exit 1; }
 echo "https://github.com/$repo/actions/runs/$id"
-for i in {1..120}; do # 20 minutes; one lost answer is no end
-  now=$(gh run view $id -R $repo --json status,conclusion -q '.status + " " + .conclusion' 2>/dev/null)
-  [[ $now = completed* ]] && break
+lost=0
+for i in {1..120}; do # 20 minutes; one lost answer is no end, a minute of them is
+  if now=$(gh run view $id -R $repo --json status,conclusion -q '.status + " " + .conclusion' 2>&1); then
+    lost=0
+    [[ $now = completed* ]] && break
+  else
+    echo "GitHub doesn't say how it goes ($((++lost))/6): $now"
+    (( lost < 6 )) || { echo "given up; it may still run there, see the link above"; id=; exit 1; }
+  fi
   sleep 10
 done
 [[ $now = "completed success" ]] && { echo ok; exit 0; }

@@ -619,6 +619,79 @@ func TestTwoAtOnce(t *testing.T) {
 	}
 }
 
+// The first in line has a command running in the background: the next one, ready, merges before it, and it goes after that.
+func TestMergePastBackground(t *testing.T) {
+	r, _ := twoRig(t)
+	if r.call("POST", "auto", map[string]any{"at_once": 3}) != 200 {
+		t.Fatal("three at once didn't go on")
+	}
+	r.add("A", "B", "C")
+	r.doing("A", "B", "C")
+	for _, id := range []string{"A", "B", "C"} {
+		commit(t, r.room(id).projectDir(), id+".txt", "x\n", "from "+id+"\n\nTask: "+r.todo(id).Key)
+	}
+	land := func(id string) {
+		t.Helper()
+		gitRun(t, r.room(id).projectDir(), "rebase", "-q", "main")
+		r.mustSay(id, "land", "", "Merged into main")
+	}
+	one := func(id string) {
+		t.Helper()
+		waitFor(t, id+"'s turn", func() bool { return r.stage(id) == mergeNow })
+		for _, o := range []string{"A", "B", "C"} {
+			if o != id && r.stage(o) == mergeNow {
+				t.Fatal("two merge at once:", id, o)
+			}
+		}
+	}
+	r.mustSay("C", "merge", "", "your turn")
+	r.mustSay("A", "merge", "", "in line")
+	r.lineIn(r.room("A"), startsNow())
+	r.idle("A")
+	r.mustSay("B", "merge", "", "in line")
+	r.idle("B")
+	land("C")
+	one("B")
+	if r.stage("A") != mergeWaits {
+		t.Fatal("A lost its place:", r.stage("A"))
+	}
+	// Its command ends while B merges: it waits for its turn, and gets it.
+	r.lineIn(r.room("A"), bgEnds)
+	r.idle("A")
+	one("B")
+	land("B")
+	one("A")
+	land("A")
+}
+
+// Alone in line, a task whose command never ends gets its turn all the same, and not at once: it may be its checks.
+func TestMergePastServer(t *testing.T) {
+	r, _ := twoRig(t)
+	r.add("A", "B")
+	r.doing("A", "B")
+	for _, id := range []string{"A", "B"} {
+		commit(t, r.room(id).projectDir(), id+".txt", "x\n", "from "+id+"\n\nTask: "+r.todo(id).Key)
+	}
+	r.mustSay("B", "merge", "", "your turn")
+	r.mustSay("A", "merge", "", "in line")
+	a := r.room("A")
+	r.lineIn(a, startsNow())
+	r.idle("A")
+	r.mustSay("B", "land", "", "Merged into main")
+	r.c.autoStep()
+	if r.stage("A") != mergeWaits {
+		t.Fatal("A's checks aren't waited for")
+	}
+	a.mu.Lock()
+	a.lastUse = time.Now().Add(-mergeAlone - time.Second)
+	a.mu.Unlock()
+	r.c.autoStep()
+	if r.stage("A") != mergeNow {
+		t.Fatal("A never gets its turn")
+	}
+	r.got("still runs in the background")
+}
+
 // A project whose deploy wants nobody to merge meanwhile: the turn is kept until the report, or given away before it. And
 // one that has given it away may fix something and merge again.
 func TestLandHold(t *testing.T) {

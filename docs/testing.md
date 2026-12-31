@@ -423,6 +423,8 @@ hold us up?" So a task doesn't start it or wait for it, unless it's about the ch
 
 **`tools/test-there.sh`: the server's tests with `-race` for a task's branch** (`.github/workflows/server.yml`, hgm-mezupq, Dec 31), instead of `tools/test.sh -race` on this Mac: 2 min 44 s from the command to its "ok", on three Linux machines, which are there in seconds. In the background, before merging, when what goes at once was changed.
 It takes what's committed, pushes it as `check/<branch>` (public from then on, as main is), waits, prints what failed and removes the branch. Cut off (a restart of the server), start it again: a commit that has passed is told at once. What only macOS has (`platform_darwin.go`) it doesn't see: that's for `tools/test.sh` here. The app isn't built there: a Mac at GitHub takes up to 15 minutes to be found, and has 3 cores.
+It ends within ten seconds of the run. If `gh` fails it says so each time, and gives up after six in a row. On Dec 31 it waited 13 minutes past the end: after a cancelled run of the same commit zsh's `${$(runs)%% *}` split the words, "<number> cancelled" was taken for the new run,
+and the errors of asking about it went to `/dev/null` (hgm-rcut35). A command's output goes into a variable first, then `%%`.
 Twenty jobs at once are free, so six tasks can do it at the same time.
 
 GitHub's standard machines are free for a public repository, macOS too, without a limit of minutes (their billing page, Dec 25 and 31): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and none are needed: `ios/Local.xcconfig` is made from the example,
