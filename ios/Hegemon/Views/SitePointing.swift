@@ -179,7 +179,7 @@ struct SiteWords: ViewModifier {
         }
         .overlay(alignment: .bottom) {
             if writes, let to = site.about {
-                Composer(project: site.project ?? "", chatID: to.chat, busy: false, onSend: { text, images, files, secrets in
+                Composer(project: site.project ?? "", agent: site.hears, chatID: to.chat, busy: false, onSend: { text, images, files, secrets in
                     send(text, Enclosed(images: images, files: files, secrets: secrets))
                 }, draftID: box, placeholderText: tr("What's wrong here", "Что здесь не так"), onEmpty: { pointer.forget(); withAnimation(.snappy) { writes = false } })
                     .readable()

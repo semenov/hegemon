@@ -113,7 +113,7 @@ final class Site: NSObject {
 
     func askChat() async {
         guard case .port(let url) = place, let chat else { return }
-        guard await Consent.shared.ask((store.chats + (store.topics ?? [])).first { $0.id == chat }?.engine ?? .claude) else { return }
+        guard await Consent.shared.ask(engine(chat)) else { return }
         let was = phase
         phase = .looking
         do {
@@ -134,6 +134,15 @@ final class Site: NSObject {
         if let task { return (task.chat, task.task) }
         return (chat ?? store.projects.first { $0.name == project }?.chat).map { ($0, nil) }
     }
+
+    /// Whose agent gets it: asked for consent before.
+    var hears: Engine {
+        guard let about else { return .claude }
+        let model = store.model(about.chat)
+        return about.task.flatMap { model?.engine(ofTask: $0) } ?? model?.hears ?? engine(about.chat)
+    }
+
+    private func engine(_ chat: String) -> Engine { (store.chats + (store.topics ?? [])).first { $0.id == chat }?.engine ?? .claude }
 
     /// In a chat it waits there, with "Send again", if it doesn't go through (`Outbox`); a task's comes back into the box.
     func say(_ text: String, _ with: Enclosed) async -> String? {
