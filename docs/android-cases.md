@@ -70,7 +70,7 @@ The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how t
 - **Asleep, it lets the Wi-Fi go for seconds**, and an install breaks off ("closed", "timed out"): `input keyevent WAKEUP` first, three seconds, then the rest. "No route to host" though `ping` works: end our adb server (5039) and connect anew.
 - **Lying still with the screen off it dozes** (`dumpsys deviceidle get deep`: IDLE), and Android holds back `SpeechJob`: the model's loading goes on when the phone is moved or the app opened.
 - **Smoothness** (`tools/android-smooth.py`, 90 Hz, a debug build, so the worst case), late frames and ms at 50/90/99%: the main screen 3.5%, 13/18/32; a long chat 2.5%, 14/18/34; an answer that grows 3.4%, 19/24/40; scrolling while it grows 2.1%, 14/19/29.
-- **From nothing to the first picture**: 2.6 to 2.7 s in a debug build. A release build: see the end of this list.
+- **From nothing to the first picture**: 2.6 to 2.7 s in a debug build, the worst case.
 - **The keyboard** (the user's own), a short draft and one of several rows, the scanner's question and camera: right.
 - **Eight minutes dictated without a stop**: all 99 sentences are there, a step takes 160 to 170 ms from the first to the last, 610 to 680 MB of memory, the battery at 32 to 33 °C (it wasn't charging).
 - Not tried: the network changed there (without Wi-Fi adb is gone too), a TalkBack user, a real QR code before its camera.
