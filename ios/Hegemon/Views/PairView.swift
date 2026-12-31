@@ -259,7 +259,7 @@ struct PairView: View {
                 .padding(.horizontal, 14).frame(height: 52)
                 .background(link ? Theme.surface : .clear, in: .rect(cornerRadius: 12, style: .continuous))
                 .focused($typing)
-                .onChange(of: typed) { old, now in type(now, after: old) }
+                .onChange(of: typed) { _, now in type(now) }
                 .onSubmit(go)
                 .accessibilityLabel(tr("Digits, 000 000 000", "Цифры, 000 000 000"))
                 .accessibilityIdentifier("pair.digits")
@@ -285,10 +285,11 @@ struct PairView: View {
         }
     }
 
-    /// Groups only as digits are added: put back at once, a space that was erased couldn't be got past.
-    private func type(_ now: String, after old: String) {
-        let count = { (s: String) in s.filter { !$0.isWhitespace }.count }
-        if count(now) > count(old), Self.grouped(now) != now { typed = Self.grouped(now) }
+    /// Only what's pasted with spaces is put anew, without them: the boxes don't show one, so erasing it would seem to do nothing.
+    /// What's typed is never touched: put back between two quick keys, the second one was lost.
+    private func type(_ now: String) {
+        let digits = now.filter { !$0.isWhitespace }
+        if digits.count < now.count, digits.allSatisfy({ $0.isASCII && $0.isNumber }) { typed = digits }
         if error != nil { error = nil }
     }
 

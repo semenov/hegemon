@@ -510,6 +510,8 @@ const gitInstall = "sudo apt install git (or as your system does it)"
 
 func gitThere() bool { _, err := exec.LookPath("git"); return err == nil }
 
+func offerGit() bool { return false }
+
 // ---- files and processes ----
 
 func copyTree(from, into string) error {

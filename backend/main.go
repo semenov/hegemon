@@ -143,7 +143,7 @@ func main() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
 	default:
-		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Lunokod app
+		fmt.Println(`hegemon: the part of Lunokod that works on this ` + computer + `. It runs your coding agents, the app tells them what to do
 
   hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
   hegemon install    have hegemon serve run by itself, sign in, connect the first phone
@@ -285,8 +285,9 @@ func cmdPair(noWait bool) error {
 	for _, d := range loadDevices() {
 		before[d.ID] = true
 	}
-	// The code goes last, with only the digits under it: it's some 30 lines high, and a new window of macOS's Terminal has 24.
-	fmt.Println("\n  On the phone, open Lunokod and point it at the code below (the camera does too), or open a link there:")
+	// The code goes last, and what to do with it under it: it's some 30 lines high, and a new window of macOS's Terminal has 24, so
+	// what's above it is off the screen.
+	fmt.Println("\n  The code as a link, to open on the phone:")
 	fmt.Println("  " + p.Link)
 	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
 	fmt.Println()
@@ -296,15 +297,20 @@ func cmdPair(noWait bool) error {
 		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
 		BlackWhiteChar: qrterminal.BLACK_WHITE, WhiteBlackChar: qrterminal.WHITE_BLACK, QuietZone: 2,
 	})
-	fits := roomFor(strings.Count(code.String(), "\n") + 5)
+	fits := roomFor(strings.Count(code.String(), "\n") + 6)
 	fmt.Print(code.String())
+	digits := ""
 	if p.Digits != "" {
-		fmt.Println("\n  Or type these digits there:  " + inThrees(p.Digits))
+		digits = " Or type the digits there:  " + inThrees(p.Digits)
 	}
+	fmt.Println("\n  Open Lunokod on the phone and scan this code." + digits)
 	if !fits {
 		fmt.Println("  Is the top of the code cut off? Make the window taller, then again: " + calledHere() + " pair")
 	}
-	fmt.Println("  All of this works once, for 10 minutes.")
+	fmt.Println("  It works once, for 10 minutes.")
+	if len(before) == 0 && p.Digits != "" && strings.Contains(relayHTTP(), "lunokod.semenov.ai") {
+		fmt.Println("  No app? Open web.lunokod.app in a browser and type the digits there.")
+	}
 	if noWait {
 		return nil
 	}
@@ -462,7 +468,7 @@ func install() error {
 	for _, n := range notes {
 		fmt.Println("! " + n.text)
 	}
-	return firstSteps(self)
+	return firstSteps(self, notes)
 }
 
 // dedupPath drops empty and repeated entries, keeping the first of each, and Claude Code's own

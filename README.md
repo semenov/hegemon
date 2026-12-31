@@ -17,7 +17,7 @@ Tell it what you want from your phone. Lunokod turns the message into tasks, run
 ## Install
 
 > **The iPhone, iPad and Mac apps are in a closed beta, by invitation** (December 31, 2026). They aren't in the App Store or on TestFlight yet.
-> Without an invitation you can [build an app or the browser page from the sources](#without-an-invitation).
+> Without an invitation, use Lunokod [in a browser](#without-an-invitation).
 
 On the computer where your agents work:
 
@@ -25,7 +25,8 @@ On the computer where your agents work:
 curl -fsSL https://lunokod.semenov.ai/install | sh
 ```
 
-It installs the server, without root, and shows a code to scan with the app. From then on it updates itself.
+It installs the server, without root, and shows a code to scan with the app, and digits to type if you have no camera at hand. From then on it updates itself.
+Then the app, or the browser, helps to install an agent and sign in, if none is there yet.
 
 You need:
 
@@ -37,9 +38,11 @@ To remove it: `~/.local/bin/hegemon uninstall`. It asks whether to delete the ch
 
 ### Without an invitation
 
-All of this takes building, and is less finished than the iPhone app:
+**In a browser**, on any computer or phone: open [web.lunokod.app](https://web.lunokod.app) and type the nine digits the installation shows (`~/.local/bin/hegemon pair` gives new ones).
+It can't start a new project yet: make a folder in `~/Dev` first, and it's in the list. [What else is only in the apps](https://lunokod.app/docs/browser/).
 
-- **A page in the browser**, on the same computer only: with Go 1.27, `make install`, then `~/.local/bin/hegemon install` and `~/.local/bin/hegemon web`. The released version (0.1.1) doesn't have it yet.
+The rest takes building, and is less finished than the iPhone app:
+
 - **The iPhone app**, with Xcode, your own Apple team and app ids: [docs/from-source.md](docs/from-source.md). Such a build gets no notifications.
 - **The Android app** and **a window for Linux**: [docs/android.md](docs/android.md), [docs/linux-app.md](docs/linux-app.md). Neither has been released.
 

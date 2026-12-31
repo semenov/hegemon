@@ -145,7 +145,11 @@ func setup(say setupSay, replace bool) error {
 		say.step("running", "✓ Lunokod "+cmp.Or(installed, "built from the sources")+" runs in the background now, "+startsAt+". Log: "+logPath())
 	}
 	if !gitThere() {
-		notes = append(notes, serviceNote{"git", "git isn't installed. The agents keep their work in it, and without it a project's tasks go one at a time. To install it: " + gitInstall})
+		how := "To install it: " + gitInstall
+		if !say.json && term.IsTerminal(int(os.Stdin.Fd())) && offerGit() {
+			how = "macOS offers it in a window now: press Install there. It takes some minutes; begin the first project after that"
+		}
+		notes = append(notes, serviceNote{"git", "git isn't installed. The agents keep their work in it, and without it a project's tasks go one at a time. " + how})
 	}
 	if say.json {
 		out := []map[string]string{}
@@ -158,12 +162,12 @@ func setup(say setupSay, replace bool) error {
 	for _, n := range notes {
 		fmt.Println("! " + n.text)
 	}
-	return firstSteps(path)
+	return firstSteps(path, notes)
 }
 
 // firstSteps is for the first time: the first device. The email isn't asked for, everything works without it (the user, Dec 25:
 // "started it and off we go"): `hegemon login`, or Settings, Email.
-func firstSteps(path string) error {
+func firstSteps(path string, notes []serviceNote) error {
 	name := calledAs(path)
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		if len(loadDevices()) == 0 {
@@ -174,6 +178,10 @@ func firstSteps(path string) error {
 	if len(loadDevices()) == 0 {
 		if err := cmdPair(false); err != nil {
 			return fmt.Errorf("no device is connected yet; a new code: %s pair", name)
+		}
+		fmt.Println("  Go on there. This window can be closed: Lunokod works in the background.")
+		for _, n := range notes { // they were above the code, off the screen
+			fmt.Println("! " + n.text)
 		}
 	}
 	return nil
@@ -281,7 +289,7 @@ func uninstall(args []string) error {
 	}
 	if !*drop && !*keep && term.IsTerminal(int(os.Stdin.Fd())) {
 		chats, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json"))
-		fmt.Printf("Delete the chats too (%d), with the tasks, the settings, saved secrets and the connected devices? It can't be undone.\nThe projects stay in any case. Delete the chats? [y/N] ", len(chats))
+		fmt.Printf("Lunokod will be removed from this "+computer+". Your projects stay.\nDelete its chats too (%d), with the tasks, the settings, saved secrets and the connected devices? That can't be undone.\n[y: delete them, Enter: keep them, Ctrl-C: remove nothing] ", len(chats))
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if err != nil {
 			return errors.New("nothing was removed")

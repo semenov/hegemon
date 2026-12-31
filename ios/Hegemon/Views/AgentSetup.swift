@@ -183,18 +183,19 @@ struct ConnectAgent: View {
         case .elsewhere:
             head(signTitle, tr("\(engine.program) is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to \(engine.account).",
                                "\(engine.program) установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в \(engine.account) не вмешиваемся."))
-            if !Computer.shared.linux {
-                box(tr("On \(mac)", "На \(mac)"), renewing ? tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
-                    : tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
-            }
             VStack(alignment: .leading, spacing: 9) {
-                Text(Computer.shared.linux ? tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") : tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh"))
+                Text(tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh"))
                     .font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 CommandBox(command: engine.signInCommand(store))
                 Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."))
                     .font(.ui(13.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             .connectBox()
+            // After the terminal: who installed by the command has no app there.
+            if !Computer.shared.linux {
+                box(tr("If the Lunokod app is there", "Если там есть приложение Lunokod"), renewing ? tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
+                    : tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
+            }
             waiting(tr("I'll notice when you're signed in", "Замечу сам, когда вы войдёте"))
         case .ready:
             head(tr("\(engine.program) is connected", "\(engine.program) подключён"), tr("It's ready to work on \(mac).", "Готов работать на \(mac)."))

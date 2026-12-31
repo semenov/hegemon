@@ -110,12 +110,12 @@ import kotlinx.coroutines.flow.first
             Connecting.Now.Elsewhere -> {
                 Title(signing, tr("${e.program} is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to ${e.account}.",
                     "${e.program} установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в ${e.account} не вмешиваемся."))
-                if (!linux) Box(tr("On $mac", "На $mac"), if (c.renewing) tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
-                    else tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
-                Box(if (linux) tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") else tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh")) {
+                Box(tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh")) {
                     Command(by)
                     Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."), style = quiet(13.5))
                 }
+                if (!linux) Box(tr("If the Lunokod app is there", "Если там есть приложение Lunokod"), if (c.renewing) tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
+                    else tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
                 Goes(tr("I'll notice when you're signed in", "Замечу сам, когда вы войдёте")); Later(false)
             }
             Connecting.Now.Ready -> {

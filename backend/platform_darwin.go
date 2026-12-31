@@ -219,6 +219,16 @@ func gitThere() bool {
 	return err == nil && (p != "/usr/bin/git" || exec.Command("/usr/bin/xcode-select", "-p").Run() == nil)
 }
 
+// offerGit has macOS offer them in its own window, in front: begun by xcode-select alone it stays behind. False when nobody sits at this Mac.
+func offerGit() bool {
+	if os.Getenv("SSH_CONNECTION") != "" || exec.Command("/usr/bin/xcode-select", "--install").Run() != nil {
+		return false
+	}
+	time.Sleep(time.Second)
+	exec.Command("/usr/bin/open", "/System/Library/CoreServices/Install Command Line Developer Tools.app").Run()
+	return true
+}
+
 // ---- files and processes ----
 
 // copyTree copies a file or a folder into a folder, dates kept. An APFS clone takes no time and no room.
