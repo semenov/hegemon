@@ -73,8 +73,8 @@ def licences():
         if not names: unknown.append(f'{g}:{a}:{v}')
         lines.append(f"{g}:{a}:{v}\t{', '.join(names) or '?'}")
     if unknown: step('no licence found for ' + ', '.join(unknown))
-    apache = sorted(glob.glob(f'{store}/wrapper/dists/gradle-*/*/gradle-*/LICENSE'))[-1]
-    return '\n'.join(lines) + f'\n\nJava: Eclipse Temurin {JAVA}, GPL 2 with the Classpath Exception, the texts are in java/legal; its sources: https://github.com/adoptium/temurin21-binaries/releases\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n\n==== Apache License 2.0\n\n{open(apache).read()}\n'
+    texts = ''.join(f'\n==== {n}\n\n{open(root + p).read()}\n' for n, p in (('Lunokod', '/NOTICE'), ('Skia', '/android/desktop/licenses/skia.txt'), ('Bouncy Castle', '/android/desktop/licenses/bouncycastle.txt'), ('Icons', '/android/app/src/main/assets/licenses/icons.txt'), ('Apache License 2.0', '/LICENSE')))
+    return '\n'.join(lines) + f'\n\nJava: Eclipse Temurin {JAVA}, GPL 2 with the Classpath Exception, the texts are in java/legal; its sources: https://github.com/adoptium/temurin21-binaries/releases\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n' + texts
 
 def gradle(*a, show=False): return sh('tools/android.sh', 'gradle', *a, show=show) if sys.platform == 'darwin' else sh('android/gradlew', '-p', 'android', '--console=plain', *a, show=show)
 

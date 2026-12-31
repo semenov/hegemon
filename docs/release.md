@@ -6,6 +6,7 @@ Mac app. For the user's own Mac nothing changes: `make install`, as before.
 ```sh
 curl -fsSL https://lunokod.semenov.ai/install | sh                  # a Mac (13+, Apple or Intel) or Linux with systemd (amd64, arm64)
 curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --json     # asks nothing, for the app
+curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --window   # Linux: the window alone (docs/linux-app.md, The package); on a desktop it comes with the first command
 ~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
 ```
 
@@ -47,7 +48,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://lunokod.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
 the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
 
-The app for Android lies beside them, `android-v…`, never as GitHub's "latest": `docs/android-release.md`.
+The app for Android lies beside them, `android-v…`, and the window for Linux, `linux-v…`, never as GitHub's "latest": `docs/android-release.md`, `docs/linux-app.md`.
 
 ## Making a release
 
@@ -63,7 +64,7 @@ The app for Android lies beside them, `android-v…`, never as GitHub's "latest"
 6. The relay, if it changed (`git log <its last deploy>.. -- relay`): deployed before the servers and the apps (`docs/versions.md`). **Waiting for that since Dec 31: "Report a problem"** (hgm-kmntg4); set `REPORT_MAIL` with it (`docs/mine.md`), or the reports only wait on its disk.
 7. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
 
-- **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
+- **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. It signs the window's list for Linux too. Lost, no installed server or window takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
 - `THIRD-PARTY.txt` in the release: licenses of what's linked in, and `NOTICE`. HEIC on Linux: patents, `docs/linux.md`.
 
 ## The license (hgm-zmssu9, Dec 31)
@@ -71,7 +72,8 @@ The app for Android lies beside them, `android-v…`, never as GitHub's "latest"
 - **Apache 2.0**, the whole repository: the user's "Да, Apache 2.0" to opening the code to anybody, for paid products too. `LICENSE` is Apache's text untouched, or GitHub doesn't recognize it. The holder is "The Lunokod Authors", in `NOTICE`: no personal name or email anywhere.
 - The name and the sign aren't given with it (section 6 of the license; a line in `NOTICE` and `README.md`).
 - `THIRD-PARTY.md` lists what's others' in the repository and in the builds. **A new library, font, picture, sound or copied text: look at its license first.** MIT, BSD, ISC, Apache, OFL (fonts) fit; GPL, AGPL and "non-commercial" don't. Then a line there.
-- What has to go along with a build: the browser's page has `web/public/licenses.txt` (the build drops React's notice), the APK `assets/licenses/`, a release `THIRD-PARTY.txt`. A package of the Linux window needs one too.
+- What has to go along with a build: the browser's page has `web/public/licenses.txt` (the build drops React's notice), the APK `assets/licenses/`, a release `THIRD-PARTY.txt`.
+  The Linux window's package has `THIRD-PARTY.txt` (`NOTICE` in it) and Java's own texts in `java/legal`: its GPL 2 comes with the Classpath Exception, which lets a program lie beside it.
 - The repository is public with all its history: no keys, ids of devices, emails or other projects' matters in files or commit messages (`docs/mine.md` is for those). Looked through on Dec 31, no keys found.
 
 ## For TestFlight (hgm-mc88zf, Dec 31)

@@ -25,15 +25,56 @@ What there is: the list, chats (reading, writing, answers, questions), tasks, th
 
 ```sh
 tools/linux-app.sh arm64                  # or x64; prints the folder, android/desktop/build/window/linux-arm64 (85 MB)
-tools/linux-app.sh put me@machine         # builds and puts it there: ~/.local/share/lunokod/lunokod
+tools/linux-app.sh put me@machine         # builds and installs it there, as a package would be, over the one that's there
 tools/android.sh gradle :desktop:window   # for this Mac: only to look at something quickly
 ```
 
-- It wants Java 21 (`sudo apt install openjdk-21-jre`), a screen, `libEGL` and `libGL` (every desktop has them; a bare server doesn't). No package, no menu entry, no updating yet.
+- The folder wants Java 21 (`sudo apt install openjdk-21-jre`); the package has its own. Both want a screen, `libEGL` and `libGL` (every desktop has them; a bare server doesn't).
 - On Linux itself, with a JDK 21: `android/gradlew -p android :desktop:window`.
 - `HEGEMON_LOG=1` prints the log. For trials: `HEGEMON_WINDOW=<folder>` keeps its state elsewhere, `TOWER_STATE` is a scratch server's folder, `HEGEMON_RELAY=ws://…` (not in a released one) is where typed digits are asked about.
 - **On this Mac start it only with `HEGEMON_WINDOW` and a scratch `TOWER_STATE`**: else it ties itself to the real server.
 - `-Preleased`: the build for people, without the doors for trials.
+
+## The package (hgm-dvabbq, Dec 31)
+
+```sh
+curl -fsSL https://lunokod.semenov.ai/install | sh                  # the server, and on Linux with a desktop the window with it
+curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --window   # the window alone, for other computers
+~/.local/bin/lunokod --uninstall                                    # hegemon uninstall takes the window along too
+tools/linux-release.py --trial <folder> [--version 0.1.1] [arm64]   # packages for a trial, with a throwaway key
+```
+
+**Nothing is out yet**: till `appsOut` has "linux", `/dl/latest/linux.txt` is 404, and the one command installs the server only and says nothing.
+
+- **One `tar.gz` for each processor**, 90 MB (123 unpacked), into the home folder without root, as the server. Not a `.deb` or AppImage: a `.deb` wants root for each update and serves one family of systems; an AppImage puts nothing in the menu and wants FUSE.
+- **A Java of its own** (`java/`, `jlink` from Eclipse Temurin's parts for that Linux, on the Mac): a desktop has none. Pinned with its sums in `tools/linux-release.py`; before a release take the latest of 21. A class that isn't there at run time: a module to add to `MODULES`.
+- The library that draws comes for six systems in one jar, 43 MB: only this one's goes in, into `native/`.
+- `package/install` does all with files, at the first time and at an update: `~/.local/share/lunokod/<version>`, the link `current` changed in one step, `~/.local/bin/lunokod`, the entry in the menu, the icon, `hegemon://` links (`xdg-mime`).
+  Before that it starts the new one with `--check`: one that can't run here changes nothing.
+- A desktop is there if there's a session to log in to (`/usr/share/xsessions`, `wayland-sessions`), or we're in one. Root and `--json` get no window. If the window can't be installed, the server is all the same.
+- The window comes before the server, as that ends with the code for a phone and waits. The first start ties it to the server by itself (below).
+- The icon is `tools/Icon.swift`'s, with round corners: Linux masks nothing.
+- `hegemon uninstall --delete-chats` deletes what the window keeps too, its ties to other computers among them.
+
+## Updating itself
+
+Android's way (`model/AppUpdate.kt`, `docs/android-release.md`): "0.1.1 is out" in the settings, a button. The rest is `ThisInstaller.kt`:
+
+1. `linux.txt`, a line for each processor, and **`linux.txt.sig`: signed with the key of the server's releases** (Ed25519, its public half is taken by the build from `backend/release.go`). Not signed, or not later: nothing is loaded. Then the sum of the file.
+2. The new package's `install` puts it beside this one: the open window's files are never touched.
+3. The window closes; **`package/renew`, the old version's, starts the new one**. If that ends with an error within 20 s, the old one is put back and started, and says so in the settings. "Try again" does try again.
+4. The versions before are deleted once the new one has worked for a minute.
+
+The first installation has HTTPS and the sum only, as the server's.
+
+## A release
+
+Only with the user's yes, each time. In this order:
+
+1. Java: the latest Temurin 21 into `tools/linux-release.py` (`JAVA`, `SUMS`). `version` in `desktop/build.gradle.kts`, by hand. The privacy policy and the start page (`relay/pages.go`) speak of iPhone, iPad and Mac: add the window.
+2. `tools/linux-release.py`: builds into `dist/linux-<version>`, signed. With `--publish`, from main, pushed: `linux-v0.1.0` at GitHub, never as "latest".
+3. `"linux": "0.1.0"` into `appsOut` (`relay/about.go`), commit, deploy the relay (its new `/dl` and `install.sh` have to be there too). **That makes it public.**
+4. On a clean Linux with a desktop: the one command. The site says what it does: `hegemon task need hegemon-site`.
 
 ## The same computer
 
@@ -64,7 +105,6 @@ Java tells neither of another network nor of the computer's sleep: `Main.kt` loo
 | Sites and pages | `localhost` of this computer opens in the browser, others say "not yet" | `SitePage` in `NotYet.kt`; Android's proxy is `views/SitePage.kt` |
 | PDF | opens in another program | `PdfPages` |
 | A large screen, keys, the mouse | the phone's layout in the middle, Escape is back, Enter in a message is a new line | `Root.kt`, `HomePage.kt`, `ChatPage.kt`, `Composer.kt` |
-| A package, updating itself | a folder and a command | `desktop/build.gradle.kts`, `ThisInstaller` |
 
 ## Trying it
 
@@ -83,7 +123,15 @@ DISPLAY=:7 import -window root shot.png; DISPLAY=:7 xdotool mousemove 480 600 cl
 ```
 
 - **The server's settings are `~/.config/hegemon/config.json`**, not in the state folder: written elsewhere, the relay's address was passed over and only `/etc/hosts` kept it from the real one.
-- Not tried: x86_64, Wayland, a real graphics card (drawing was in software), a scaled screen.
+- Not tried: a real graphics card (drawing was in software), a scaled screen.
+
+**The package**, Dec 31, the same Ubuntu, with GNOME 46 on Wayland without a screen (the window goes through Xwayland there, Java has no Wayland of its own):
+the one command, the menu with the icon, the dock knows the window as ours, `hegemon://` opened by the system in the window that's there; a foreign signature refused, a version that dies at its start taken back, 0.1.1 in place and still tied; an odd home folder; removing. ![The menu](linux-menu.png)
+
+- GNOME: `gnome-shell --headless --wayland --virtual-monitor 1280x960 --unsafe-mode`; then `gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval '<js>'`: `Shell.AppSystem.get_default().lookup_app("lunokod.desktop").activate()`
+  starts it as the menu does, `Clutter…create_virtual_device` presses (`const Clutter = imports.gi.Clutter` first), `org.gnome.Shell.Screenshot` takes a picture. Its variables (`HEGEMON_RELAY`, `HEGEMON_UPDATES=1`, `LANG`) go to the window.
+- Releases for a trial: `tools/linux-release.py --trial`, twice with `--version`, in a folder as `download/linux-v0.1.0/`, served by `python3 -m http.server`; the relay with `RELEASES_URL` and `LINUX_OUT=0.1.1`;
+  `HEGEMON_FROM=http://127.0.0.1:… sh relay/install.sh`. The server's own files, with the same trial key: `docs/release.md`, Trying it.
 
 ## Windows
 
