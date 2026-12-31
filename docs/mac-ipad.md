@@ -55,6 +55,20 @@ sheet's window as it opens. Our panels aren't sheets of AppKit any more (quittin
 what a panel saves only there is lost by quitting (the model picked in `ModelSheet`). For a restart from ssh: `osascript -e 'tell application "loginwindow" to «event aevtrrst»'`,
 then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
 
+## Looking through all the screens
+
+`tools/stage-wide.sh` (its head says how): a server with tasks, questions, usage and answers of a stand-in for Claude, and the UI test `WideWalk`, which opens the main screens one after another
+and leaves pictures: the list, settings, usage, inbox, tasks, feed, a new project, a chat, a task, the panels, sending, a dictation out of a file. In landscape, upright and in a window of 700 and of 400 points (`half`, `slim`).
+It judges nothing but that each opens: look at the pictures, four on a sheet with ffmpeg's `hstack`.
+The Mac, by real clicks, on the same server: `tools/vm.sh up`, this copy's app put into `/Applications` there, the relay's port led there (`ssh -R`, as `tunnel` in `tools/vm/world.sh`), `open /Applications/Hegemon.app --args -relay ws://127.0.0.1:<port> -directAsked YES -pairLink <link>`.
+Escape where nothing is open leaves the full screen: the system's way.
+
+## Files dropped and pasted
+
+(hgm-aujn3y, Dec 31; points 3 to 5 of the audit below.) A file or a picture let go anywhere over a chat goes to its box, which has a mint edge meanwhile (`DropFiles.swift`; the iPad too). They're read as the system's copies, deleted once attached; a folder is refused in
+words, a link or a piece of text alone isn't taken as a file. ⌘V with files copied in the Finder attaches them: files before pictures, since a file has its icon on the clipboard too. The box opens as with the keyboard on the screen once there's more than a line in it
+(`long` in `Composer`), until it's sent.
+
 ## Pages and panels
 
 The user, Dec 28 (hgm-qpb65s): "on the desktop everything looks really crooked: these little windows open, and they look kind of shabby. And there's a Back button in the window, which is just out of place there: to close a window you have
@@ -104,11 +118,10 @@ Easy to break:
 - Until the chat has loaded the column stays as it was (`HasTasks`), or it would jump at each change of chat.
 - Tested by `WideChat/testColumn` and `testColumnWindow` (iPad; `TOWER_COLUMN=1`, `TOWER_SHOTS`, `TOWER_RU=1`): `python3 tools/stage-column.py <empty dir>`, the server with `<dir>/bin` first in PATH and `TOWER_AGENTS=staged`. XCUITest's own pictures of landscape are cut just where the column is: `simctl io screenshot` beside it.
 
-## Mac audit, Dec 23 (only point 1 fixed)
+## Mac audit, Dec 23 (what was broken is fixed, what is awkward isn't)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below
-was shown to them with the question whether to fix the six broken things first; **not answered yet: ask
-before changing the interface**.
+was shown to them with the question whether to fix the six broken things first; since Dec 25 a task decides such things itself.
 
 Broken (seen in a test copy, unless said otherwise):
 1. (Fixed Dec 24: the session panel and the limits with hgm-vs5vka, "About the project" from the list and from a draft with
@@ -117,11 +130,10 @@ Broken (seen in a test copy, unless said otherwise):
    `.panel` or `.fullScreenCover` that reads `@Environment(AppStore.self)`, itself or in a view inside, needs `.environment(store)`**.
    All of them were looked through on Dec 24: the others pass it or don't read it (attach, secret, background, rules, pictures).
 2. Done Dec 31 (hgm-7uhv3f; not looked at on the Mac): the model's name stands in the resting box (`docs/chat-ui.md`), which the Mac's always is: the composer opens (`Composer.expanded`) only with the on-screen keyboard and after dictation.
-3. The field stops at 3 lines, for the same reason.
-4. A pasted file does nothing; with an icon on the clipboard too (Finder probably adds one, not checked) the icon
-   is attached as a picture.
-5. No drop of files (from the code: nothing handles it).
-6. Pairing froze the window ~35 s, once: `ProcessInfo.hostName` in `AppStore.pair` does a reverse DNS lookup on the main thread.
+3. Done Dec 31 (Files dropped and pasted): the field stopped at 3 lines, for the same reason.
+4. Done Dec 31: a pasted file did nothing.
+5. Done Dec 31: no drop of files.
+6. Done: pairing froze the window ~35 s, `ProcessInfo.hostName` did a reverse DNS lookup on the main thread (`Store.swift` says what it asks now).
 
 Awkward, with what was suggested: right click on a row has Pin, Archive, About (add Rename, Delete, Show in Finder);
 none on tasks, pictures, message bubbles; Secret hides in the plus's right click (a small menu on a plain

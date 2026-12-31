@@ -155,11 +155,8 @@ private struct SchedulePage: View {
         .navigationBarTitleDisplayMode(.inline)
         .taskOver($over)
         .panel(isPresented: $editing, width: 560, height: 640, closes: false) { if let s = schedule { ScheduleEditor(store: store, schedule: s) } }
-        .confirmationDialog(tr("Delete this schedule?", "Удалить это расписание?"), isPresented: $deleting, titleVisibility: .visible) {
-            Button(tr("Delete", "Удалить"), role: .destructive) { run { await store.scheduleCall("DELETE", id) } }
-        } message: {
-            Text(tr("What it has done stays in the history.", "Всё, что по нему сделано, останется в истории."))
-        }
+        .asks(tr("Delete this schedule?", "Удалить это расписание?"), $deleting, yes: tr("Delete", "Удалить"),
+              note: tr("What it has done stays in the history.", "Всё, что по нему сделано, останется в истории.")) { run { await store.scheduleCall("DELETE", id) } }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {

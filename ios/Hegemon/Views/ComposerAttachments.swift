@@ -88,18 +88,19 @@ extension Composer {
         var added: [FileAttachment] = []
         var pictures: [Attachment] = []
         var tooBig: [String] = []
+        var folders: [String] = []
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            #if targetEnvironment(macCatalyst)
-            // The Mac has no photo panel: pictures picked as files are sent as pictures.
-            if (UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false),
+            var folder: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { folders.append(url.lastPathComponent); continue }
+            // The Mac has no photo panel, and what's dropped comes so too: pictures picked as files are sent as pictures.
+            if UIDevice.current.userInterfaceIdiom == .pad, (UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false),
                images.count + pictures.count < 4,
                let img = UIImage(contentsOfFile: url.path), let a = Attachment(image: img) {
                 pictures.append(a)
                 continue
             }
-            #endif
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             if size > FileAttachment.maxSize { tooBig.append(url.lastPathComponent); continue }
             if let data = try? Data(contentsOf: url) {
@@ -107,6 +108,9 @@ extension Composer {
             }
         }
         withAnimation(.snappy) { files += added; images += pictures }
+        if !folders.isEmpty {
+            fileError = tr("A folder can't be attached, only files: ", "Папку прикрепить нельзя, только файлы: ") + folders.joined(separator: ", ")
+        }
         if !tooBig.isEmpty {
             fileError = tr("Files up to \(FileAttachment.maxSize >> 20) MB: ", "Файлы до \(FileAttachment.maxSize >> 20) МБ: ") + tooBig.joined(separator: ", ")
         }

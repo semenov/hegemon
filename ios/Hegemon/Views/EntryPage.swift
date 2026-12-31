@@ -72,7 +72,7 @@ struct EntryPage: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let e = entry, e.kind != "stopped", e.item != nil {
+            if let e = entry, talks(e) {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { say(e, $0, Enclosed(images: $1, files: $2, secrets: $3)) },
                          draftID: "entry:" + id, placeholderText: tr("Write a comment", "Написать комментарий"))
                     .readable()
@@ -111,6 +111,9 @@ struct EntryPage: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("entry.page")
     }
+
+    /// There's an agent to ask about it: with a field, and only then the words that one can ask.
+    private func talks(_ e: InboxEntry) -> Bool { e.kind != "stopped" && e.kind != "signin" && e.item != nil }
 
     private struct Key: Equatable { let row: InboxEntry?, online: Bool }
 
@@ -153,7 +156,7 @@ struct EntryPage: View {
                     .accessibilityIdentifier("entry.ended")
             }
             if let item = e.item { toChat(item) }
-            if e.kind != "signin" { CommentsFeed(comments: comments, chat: chat, answering: answering ? e.by : nil, open: e.closed == nil && e.waits) }
+            if talks(e) || !comments.isEmpty { CommentsFeed(comments: comments, chat: chat, answering: answering ? e.by : nil, open: e.closed == nil && e.waits) }
         }
         .animation(.snappy, value: e)
     }

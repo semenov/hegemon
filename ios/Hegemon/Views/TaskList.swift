@@ -207,7 +207,8 @@ struct TaskList: View {
 
     private var list: some View {
         List {
-            VStack(alignment: .leading, spacing: 6) {
+            let asksToSwipe = chat.todos.contains { canStart($0) && ($0.auto == false || auto?.on != true) }
+            if beside == nil && !column || asksToSwipe { VStack(alignment: .leading, spacing: 6) { // empty, it was a row all the same
                 if beside == nil, !column { HStack {
                     Text(tr("Tasks", "Задачи")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                     Spacer()
@@ -219,14 +220,14 @@ struct TaskList: View {
                     .accessibilityLabel(tr("Close", "Закрыть"))
                     .accessibilityIdentifier("tasks.close")
                 } }
-                if chat.todos.contains(where: { canStart($0) && ($0.auto == false || auto?.on != true) }) {
-                    Text(tr("To start one yourself, swipe it right.", "Чтобы запустить самому, смахните вправо."))
+                if asksToSwipe {
+                    Text(Self.howToStart)
                         .font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.top, 8)
-            .plainRow()
+            .plainRow() }
             autoSwitch.plainRow()
             if auto?.atOnce != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
             if let store = chat.store, store.schedules.contains(where: { $0.chat == chat.id }) { SchedulesRow(store: store, chat: chat.id).plainRow() }
@@ -333,24 +334,40 @@ struct TaskList: View {
             .accessibilityIdentifier("tasks.section.\(name)")
     }
 
+    private static var howToStart: String {
+        #if targetEnvironment(macCatalyst)
+        tr("To start one yourself, right-click it.", "Чтобы запустить самому, щёлкните правой кнопкой.")
+        #else
+        tr("To start one yourself, swipe it right.", "Чтобы запустить самому, смахните вправо.")
+        #endif
+    }
+
     private func item(_ t: Todo) -> some View {
         row(t)
             .plainRow()
-            .swipeActions(edge: .leading) {
-                if canStart(t) {
-                    Button(tr("Start", "Начать"), systemImage: "play.fill") { start(t) }.tint(Theme.violet)
-                } else if t.status == .cancelled {
-                    Button(tr("Return to work", "Вернуть"), systemImage: "arrow.uturn.backward") { run { await chat.restoreTodo(t.id) } }.tint(Theme.violet)
-                }
-            }
-            .swipeActions(edge: .trailing) {
-                if t.running != true {
-                    Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
-                }
-                if chat.store?.cancelsTasks == true, t.canCancel {
-                    Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = Boxed(t) }.tint(Theme.faint)
-                }
-            }
+            .swipeActions(edge: .leading) { begins(t) }
+            .swipeActions(edge: .trailing) { ends(t) }
+            #if targetEnvironment(macCatalyst)
+            // A mouse can't swipe. Not on the iPad: a finger held there drags the task.
+            .contextMenu { begins(t); ends(t) }
+            #endif
+    }
+
+    @ViewBuilder private func begins(_ t: Todo) -> some View {
+        if canStart(t) {
+            Button(tr("Start", "Начать"), systemImage: "play.fill") { start(t) }.tint(Theme.violet)
+        } else if t.status == .cancelled {
+            Button(tr("Return to work", "Вернуть"), systemImage: "arrow.uturn.backward") { run { await chat.restoreTodo(t.id) } }.tint(Theme.violet)
+        }
+    }
+
+    @ViewBuilder private func ends(_ t: Todo) -> some View {
+        if t.running != true {
+            Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+        }
+        if chat.store?.cancelsTasks == true, t.canCancel {
+            Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = Boxed(t) }.tint(Theme.faint)
+        }
     }
 
     private func run(_ call: @escaping () async -> String?) {

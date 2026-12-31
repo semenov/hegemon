@@ -1288,11 +1288,14 @@ struct ChatRow: View {
 
     /// What it's over, beside its name.
     static var over: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
+        // In the Mac's narrow list the mark alone: with the words the chat was called "General…".
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                PlanningMark(size: 12.5 * k)
+                Text(ChatMeta.planningOf).font(.ui(13 * k, .medium)).foregroundStyle(Theme.violet).fixedSize()
+            }
             PlanningMark(size: 12.5 * k)
-            Text(ChatMeta.planningOf).font(.ui(13 * k, .medium)).foregroundStyle(Theme.violet)
         }
-        .fixedSize()
     }
 
     static var pin: some View {
@@ -1501,6 +1504,7 @@ struct DraftChatView: View {
         }
         .background(Theme.ground)
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .takesDrops("new:" + box)
         .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
         .task(id: store.wantsFirstTasks && info?.isEmpty == false) {
             guard store.wantsFirstTasks, info?.isEmpty == false, fitting.isEmpty else { return }

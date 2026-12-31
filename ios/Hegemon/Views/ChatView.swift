@@ -426,6 +426,7 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
+        .takesDrops(chat.id)
         .modifier(OverChat(chat: chat, tasks: $tasks))
         .modifier(ChatCalls(chat: chat, goTo: goTo) {
             follow = true

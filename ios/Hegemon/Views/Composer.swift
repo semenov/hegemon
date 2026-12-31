@@ -81,7 +81,10 @@ struct Composer: View {
     /// it's sent or the field is empty (the user asked).
     @State var spoken = false
     /// Two rows, as high as the text.
-    private var expanded: Bool { typing || spoken }
+    private var expanded: Bool { typing || spoken || long }
+    /// More than a line written with a real keyboard, on the Mac and the iPad: open, as with the one on the screen, else the text had three
+    /// lines beside the model's name. Until it's sent or the field is empty, so that it doesn't go to and fro at the limit.
+    @State private var long = false
     /// How far the keyboard reaches above the home indicator. The composer lifts itself by
     /// this (its screen ignores the keyboard), so it and the chat above move on our curves:
     /// the keyboard's own ease-out going up, the same curve reversed coming down.
@@ -423,6 +426,9 @@ struct Composer: View {
         .onChange(of: text) {
             Drafts.keep(text, for: draftKey)
             if text.isEmpty { spoken = false }
+            if text.isEmpty { long = false } else if !long, focused, !typing, UIDevice.current.userInterfaceIdiom == .pad, text.count > 60 || text.contains("\n") {
+                withAnimation(.snappy(duration: 0.25)) { long = true }
+            }
         }
         .onChange(of: enclosedIDs) { Drafts.keep(enclosed, for: draftKey) }
         .onChange(of: [enclosed.isEmpty, busy, focusShown, expanded], initial: true) {
@@ -433,10 +439,17 @@ struct Composer: View {
             text = Drafts.text(draftKey) ?? ""
             withAnimation(.snappy) { enclosed = Drafts.enclosed(draftKey) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: Drops.note)) { n in
+            guard draftID == nil, n.object as? String == dropKey, let urls = n.userInfo?["urls"] as? [URL] else { return }
+            addFiles(urls)
+            focused = true
+        }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
-            guard focused, let imgs = n.userInfo?["images"] as? [UIImage] else { return }
+            guard focused else { return }
+            if let urls = n.userInfo?["files"] as? [URL] { return addFiles(urls) }
+            guard let imgs = n.userInfo?["images"] as? [UIImage] else { return }
             guard room > 0 else { fileError = tr("Up to 4 pictures in a message.", "В сообщении до 4 картинок."); return }
             let added = imgs.prefix(room).compactMap { Attachment(image: $0) }
             Haptics.tap()
@@ -633,9 +646,12 @@ struct Composer: View {
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.
+    private var takesDrop: Bool { draftID == nil && Drops.shared.over == dropKey }
+    private var dropKey: String { chatID ?? "new:" + project }
+
     private var outline: some View {
         RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
-            .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
+            .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : takesDrop ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.line))
             .allowsHitTesting(false)
     }
 

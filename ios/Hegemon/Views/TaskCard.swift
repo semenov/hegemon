@@ -131,6 +131,9 @@ struct TaskMeta: View {
                     line("")
                 }
             }
+        } else if grip {
+            // Beside the chat (TasksColumn) the grip leaves too little for the time: none rather than "4…".
+            ViewThatFits(in: .horizontal) { line(rest); line("") }
         } else {
             line(rest)
         }

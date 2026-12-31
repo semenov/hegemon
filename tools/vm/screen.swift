@@ -230,7 +230,9 @@ case "key":
 case "drag":
     guard let (x, y) = point(arg(2)), let (x2, y2) = point(arg(3)) else { die("drag <x>,<y> <x>,<y>") }
     screen.pointer(x, y, 0); screen.pointer(x, y, 1)
-    for i in 1...10 { screen.pointer(x + (x2 - x) * i / 10, y + (y2 - y) * i / 10, 1) }
+    // As a hand does: a file let go the moment it comes is held over the window and never dropped.
+    for i in 1...10 { screen.pointer(x + (x2 - x) * i / 10, y + (y2 - y) * i / 10, 1); usleep(60_000) }
+    usleep(700_000)
     screen.pointer(x2, y2, 0)
 default: die("unknown \(a[1])")
 }

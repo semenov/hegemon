@@ -27,6 +27,16 @@ enum PasteImages {
         }
     }
 
+    /// Files copied in the Finder. They come before pictures: a file has its icon on the clipboard beside it, and that was attached instead.
+    static var files: [URL] {
+        #if targetEnvironment(macCatalyst)
+        guard UIPasteboard.general.hasURLs else { return [] }
+        return (UIPasteboard.general.urls ?? []).filter(\.isFileURL)
+        #else
+        return []
+        #endif
+    }
+
     /// The clipboard's pictures, if it has any (reading them is the paste the user asked for,
     /// so iOS doesn't ask).
     static var clipboard: [UIImage] {
@@ -38,6 +48,11 @@ enum PasteImages {
 
 extension UITextView {
     @objc func hegemonPaste(_ sender: Any?) {
+        let files = isEditable ? PasteImages.files : []
+        if !files.isEmpty {
+            NotificationCenter.default.post(name: PasteImages.note, object: self, userInfo: ["files": files])
+            return
+        }
         if isEditable, UIPasteboard.general.hasImages {
             let images = PasteImages.clipboard
             if !images.isEmpty {
@@ -49,7 +64,7 @@ extension UITextView {
     }
 
     @objc func hegemonCanPerform(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(UIResponder.paste(_:)), isEditable, UIPasteboard.general.hasImages { return true }
+        if action == #selector(UIResponder.paste(_:)), isEditable, UIPasteboard.general.hasImages || !PasteImages.files.isEmpty { return true }
         return hegemonCanPerform(action, withSender: sender) // the original
     }
 }
