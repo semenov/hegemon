@@ -305,6 +305,10 @@ hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run
 `ThingLineLook` (the line for a shared thing, `docs/computer-room.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testRoom` there (what waits for memory, and a new task an overloaded computer holds): `stage-long.py $S room`, the server also with `TOWER_MACHINE=$S/machine.json`, then `stage-line.py $S room`; `TOWER_ROOM=1`.
 
+**To walk through the app and shoot it** without writing a test: `tools/drive.sh` (hgm-8v6uwu, Dec 31). Started once in the background, it
+takes commands (`tap row.bakery`, `up`, `shot list`, `tree`) and answers each; the words are in its head. The example has nearly every screen without a server:
+`launch -startAtList|YES|-AppleLanguages|(ru)`, `to pair.example`, `tap pair.example`. Send the first commands only after `drive.log` says the test has started.
+
 **In a task**, `tools/test.sh` waits for room on the computer by itself; a whole `xcodebuild` of the app or its UI tests: `hegemon heavy --memory 3G -- xcodebuild -jobs 6 …`. Tests see an idle computer (`TOWER_MACHINE`, `main_test.go`), `setMachine` changes it.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.

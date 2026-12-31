@@ -115,6 +115,10 @@ hgm-2mp4pw, Dec 29. Three reviewers (Astra, Neon, DeepSeek) looked at the app as
 | Undo changes / Убрать изменения, Bring changes back / Вернуть изменения | | a finished task's; "Cancel" / «Отменить» is only for one that isn't finished |
 | Auto-start / Автозапуск | Auto / Авто | says what is automatic |
 | Other projects / Остальные проекты (the folded ones) | All projects | they weren't all, and beside a chat about all projects it confused |
+| Try again / Попробовать снова; Check again / Проверить снова | five ways: "Retry", «Повторить», «Ещё раз»… | one action, one name (hgm-8v6uwu, Dec 31, as the three below) |
+| Stop / Остановить; Copy / Копировать in a menu, «Скопировать» on a button | Прервать, Стоп | «Скопировать номер» took two lines in the task's menu |
+| subscription / подписка; account / аккаунт | plan, тариф; учётная запись | one thing had two names on neighboring screens |
+| New project / Новый проект, always in full | New / Новый beside a long list | «Новый» what? |
 
 - Where speech is recognized: "On this iPhone" / «На этом айфоне», "On the computer" / «На компьютере» (Dec 31).
 - **"Not started" has to be true**: `Todo.stage` puts there only what nobody has begun. Begun and stopped, answered, to be merged, waiting for others: "Waiting" / «В ожидании», which stays a section of its own (the user asked for it, Dec 27).
