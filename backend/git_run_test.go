@@ -316,12 +316,21 @@ func TestLoadBeside(t *testing.T) {
 	os.Unsetenv(machineEnv)
 	reset()
 	t.Cleanup(func() { os.Setenv(machineEnv, was); reset() })
+	// While one look is under way nothing is known, and no other begins. Set by hand: a real one may end at any moment.
+	overload.Lock()
+	overload.looking = true
+	overload.Unlock()
+	known := loadKnown(time.Now())
+	overload.Lock()
+	begun := !overload.at.IsZero()
+	overload.Unlock()
+	if known || begun {
+		t.Fatal("known before it was measured, or measured twice at once", known, begun)
+	}
+	reset()
 	began := time.Now()
 	if loadKnown(began) || time.Since(began) > 100*time.Millisecond {
 		t.Fatal("it waited, or made it up", time.Since(began))
-	}
-	if loadKnown(began) {
-		t.Fatal("known before it was measured")
 	}
 	for end := time.Now().Add(20 * time.Second); !loadKnown(time.Now()); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(end) {
