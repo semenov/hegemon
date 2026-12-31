@@ -82,6 +82,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
 | A bug found on the way becomes a task | yes | yes | yes | yes |
 | A project around clean repositories: work in one stays on the task's branch, the report says where (`docs/workshop.md`) | yes | yes | not checked | not checked |
+| Its branch sent for review, remarks passed back (`docs/workshop.md`, A request for the branch): the server does it, the agent only writes the title and text (`hegemon repos request`), without them they're made from the commits | not checked | not checked | not checked | not checked |
 | The line for a shared thing: what's urgent put first by word in the chat (37) | yes | yes | yes | yes |
 | Two at once in copies, a conflict merged, `hegemon parallel`, `hegemon use` | yes | yes | yes | yes |
 | One at a time in a copy too, the user's uncommitted change in the same line kept through the merge | yes | yes | yes | yes |

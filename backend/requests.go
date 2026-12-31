@@ -1225,3 +1225,23 @@ func (c *Chat) sendCommand(r localRequest, room *Chat) (string, error) {
 	}
 	return b.String() + "\nIf the user has asked for just this, or once they say yes: hegemon repos send " + x.Key + " --agreed. It sends all of the above.", nil
 }
+
+// mergedThere is the branches ("repository task") whose requests were accepted: here they look unmerged until the main branch is fetched, and
+// for good if the server made one commit of them.
+func mergedThere(project string) map[string]bool {
+	out := map[string]bool{}
+	c := chatOf(project)
+	if c == nil {
+		return out
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, t := range c.doneTodos {
+		for _, r := range t.Requests {
+			if r.State == reqMerged && !r.Unsent {
+				out[r.Repo+" "+t.Key] = true
+			}
+		}
+	}
+	return out
+}

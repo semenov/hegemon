@@ -1,6 +1,6 @@
 # Projects around clean repositories (hgm-kgkaz2, Dec 27)
 
-Called "workshop" (мастерская) while it was an idea; in the app it's **"Around repositories" / «Вокруг репозиториев»**. The first version: the base. Pull requests are a step of their own, below.
+Called "workshop" (мастерская) while it was an idea; in the app it's **"Around repositories" / «Вокруг репозиториев»**. The first version: the base. Sending the branch for review came on Dec 31, below.
 
 ## What for
 
@@ -44,7 +44,7 @@ for (`aroundHint`): a repository that has an address and in whose last 200 commi
 
 - A task's copy is a worktree of the project and, in the same places inside it, a worktree of each repository, all on the task's branch (`openInner`). What git doesn't have is brought into each as into the copy (`docs/projects-list.md`, In copies).
 - What a branch began from is kept in the repository's own config (`branch.<task>.hegemonBase`), whatever the user switches to there meanwhile.
-- **The end**: the project's own files are merged by themselves, as ever. What was done in a repository **stays on the task's branch there: not merged, not sent**. `hegemon task done` isn't taken until the report names each changed repository and its branch
+- **The end**: the project's own files are merged by themselves, as ever. What was done in a repository **stays on the task's branch there: not merged, not sent** (until the person sends it: A request for the branch). `hegemon task done` isn't taken until the report names each changed repository and its branch
   (`unnamed`); the task's page shows them too, as not merged. Branches with nothing on them are removed.
 - **Going on**: `hegemon task answer`, or a task continued in the same session, has the same branch, or begins from it. A new task begins without others' work; with `--after` it has it. The agent is told which branches wait.
 - **Merging**, only when the user has said so in so many words: the chat with git, or the task with `hegemon task land <repository>`; on this computer only.
@@ -75,15 +75,27 @@ Notes useful to all who work on the code belong in the repository; servers, plan
   turned into such a project after the plan and a yes. On GPT-6 Luna: a task in one repository, with `.git` closed. It reported the commit as merged, since `hegemon task land` had said "Everything of yours is in main already"; so `merge` and `land` now add what is NOT merged
   (`workplace.stays`). Tried again after that, its report said "not merged". OpenCode and Antigravity weren't tried: they get the same texts, and the copies are the server's.
 
-## Next: a request for the branch
+## A request for the branch (hgm-2ys2gu, Dec 31)
 
-Not built (the user, Dec 27: "pull requests are a separate topic; first the base").
+`backend/requests.go`; in the app `TaskReview.swift`: a card on a finished task's page and its panel.
 
-- **What's common to all servers is a branch sent by a plain `git push`.** Opening the request depends on the server: a pull request on GitHub, a merge request on GitLab, others have their own ways, some none. So first: push the task's branch after one yes, and show the
-  address the server answers with. Opening it from here, server by server, after that.
-- From a fresh main, one per repository that was changed, linked to each other, after one yes for all of them.
-- Then the task isn't done but in review: a new state that holds no copy; what the reviewers say goes on in the same task and branch.
-- Whose repository it is and whether its main is protected would matter only for merging by itself; until then the user says.
+**The way of it**: the task leaves a title and a text (`hegemon repos request <repository> --title …`, nothing is sent by it; without one they're made from the commits) → the page says that the work is only on this computer → the panel shows where to, the words, the commits, and
+warns of files that may have keys and commits that name Hegemon or the task → one button sends all the repositories → the task is in review → the reviewers' remarks come to the page, and by a tap to the task's own session, same branch → after its report "Send the new commits", a yes of its own.
+
+- **The yes is the person's**: that button, with the commit of each repository that was shown (`heads`; anything else has changed: 409), or their word in the project's chat, `hegemon repos send <task>` and then `--agreed`, refused in a turn without a word of theirs (`forAgents`). A task's session can't send.
+- **The server pushes, not an agent** (`farGit`): plain git with the computer's sign-in, asks nobody, 90 s at most. **None of the repository's hooks run**: agents could have written them, and this is outside their sandbox. Git LFS's own, which uploads the files, is done by hand.
+- **Never over somebody's work**: `--force-with-lease` with the commit seen there a moment before; a branch of that name that isn't ours stops it, and so do commits others added to ours. Never to the main branch (`branchFit`). A task that has rebased may write over its own.
+- **What stops it** (`trouble`), nothing is mended behind one's back: no address, no sign-in, no right to write, no connection; and what the task can put right (`agent`, the button "Have Claude do it"): commits of the local main branch that its server hasn't got and that would go along, a conflict with the main branch there, a name that's taken.
+  Being merely behind the main branch is no trouble. What a task took in from `origin/<main>` isn't counted as its work (`notTheirs`).
+- **Which server** is seen by its answer to the push first, then by its name (`serverKind`). *Any*: the address it answers with is the link. *GitHub*: opened by `gh api`, with the sign-in `gh` has. *GitLab*: by push options with the push itself, no program needed; state and remarks only with `glab`.
+  Without `gh` or `glab` the link opens the request's page, and the person ends the review themselves ("The review is over").
+- **Several repositories**: one request for each, the later ones name the earlier; both servers show that on the earlier ones too.
+- **A fork**: git's own word for it, `remote.pushDefault`: the branch goes there, the request from there into origin. Hegemon makes none: that's public, the chat asks first.
+- **In review** (`Todo.inReview`, `stage: "review"`): a finished task with a request that isn't over. It holds no copy, stays on the lists however old it is, and is counted as done. Older apps, and Android so far, show it as done.
+- **Remarks**: every ten minutes (`watchRequests`) and when the panel is opened; a notification for people's, not for bots'. They go to the task as strangers' words, in quotes: anybody can write under a public request. That's why they don't go by themselves.
+- Turned down: Hegemon rebasing by itself (untested work would go out), merging the request from here (whose repository it is, only the person knows).
+
+Trying it: `TestRequest*` (a bare repository as the server, a `gh` made up; `PATH` without the real one), `tools/stage-review.py` with the UI test `ReviewTask`. Never tried with a real GitHub or GitLab: nothing was to be sent to others' repositories.
 
 ## To mind
 

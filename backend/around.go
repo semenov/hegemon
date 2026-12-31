@@ -670,11 +670,12 @@ func projectRepos(name string) (int, any) {
 		out.Hint = aroundHint(dir)
 		return 200, out
 	}
+	merged := mergedThere(name)
 	for _, n := range reposIn(dir) {
 		at := repoAt(dir, n)
 		r := repo{Name: n, URL: cleanLink(originOf(at)), Branch: innerBase(at)}
 		if r.Branch != "" {
-			r.Branches = taskBranches(at, r.Branch)
+			r.Branches = slices.DeleteFunc(taskBranches(at, r.Branch), func(b string) bool { return merged[n+" "+b] })
 		}
 		out.Repos = append(out.Repos, r)
 	}
