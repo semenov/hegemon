@@ -275,7 +275,7 @@ struct Composer: View {
                         .frame(minWidth: Self.leastField)
                         // Collapsed, one line is exactly as tall as the buttons beside it, so
                         // the box's margin is the same above, below and around them.
-                        .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.ui(17).lineHeight) / 2))
+                        .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.control(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
                         .disabled(dictation.active) // what's dictated goes into its text (`splice`)
@@ -287,6 +287,7 @@ struct Composer: View {
                         .accessibilityHidden(dictation.active)
                         .accessibilityIdentifier("composer.field" + idSuffix)
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
+                        .id(typeSize) // it keeps the height it had with the other letters
                     if !rows, let model {
                         Color.clear.frame(width: modelAtRest(model).width, height: side)
                             .padding(.trailing, 4) // with the row's own gap: a finger for the microphone doesn't get here
@@ -342,6 +343,7 @@ struct Composer: View {
             .shadow(color: dictation.active ? Theme.violet.opacity(0.18) : .clear, radius: 18, y: 4)
             }
         }
+        .dynamicTypeSize(...Fonts.largestControls)
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 8)

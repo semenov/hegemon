@@ -48,6 +48,9 @@ enum Fonts {
     /// Code that isn't wrapped (or is a file) stops earlier: a line has to have more than a word on the screen.
     static let largestCode = DynamicTypeSize.accessibility1
     static func block(_ size: CGFloat) -> UIFont { code(size * min(1, TypeSize.most(largestCode) / grow)) }
+    /// Rows of buttons of a set height (the composer, the list's bar) stop before that: they'd come out of their shapes.
+    static let largestControls = DynamicTypeSize.xxxLarge
+    static func control(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont { ui(size * min(1, TypeSize.most(largestControls) / grow), w) }
 
     static func name(_ w: Font.Weight) -> String {
         switch w {
@@ -71,12 +74,12 @@ enum Fonts {
     private(set) var grow: CGFloat = 1
 
     func set(_ size: UIContentSizeCategory) {
-        let new = min(Self.times(size), Self.most(Fonts.largest))
-        if new != grow { grow = new }
+        set(times: min(Self.times(size), Self.most(Fonts.largest)))
     }
+    func set(times new: CGFloat) { if new != grow { grow = new } }
 
-    static func most(_ size: DynamicTypeSize) -> CGFloat { size == Fonts.largest ? largest : largestCode }
-    private static let largest = times(UIContentSizeCategory(Fonts.largest)), largestCode = times(UIContentSizeCategory(Fonts.largestCode))
+    static func most(_ size: DynamicTypeSize) -> CGFloat { limits[size] ?? times(UIContentSizeCategory(size)) }
+    private static let limits = Dictionary(uniqueKeysWithValues: [Fonts.largest, Fonts.largestCode, Fonts.largestControls].map { ($0, times(UIContentSizeCategory($0))) })
     /// As `Font.custom` grows: with the system's body text.
     private static func times(_ size: UIContentSizeCategory) -> CGFloat {
         UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: UITraitCollection(preferredContentSizeCategory: size)) / 17

@@ -27,14 +27,11 @@ import XCTest
         XCTAssertEqual(Fonts.ui(17).pointSize, 17 * Fonts.scale)
         XCTAssertEqual(Fonts.block(13).pointSize, Fonts.code(13).pointSize)
         let usual = sizes(), word = TableBlock.longestWord("Frankfurt", head: false)
-        TypeSize.shared.set(.accessibilityExtraLarge)
-        let grow = Fonts.grow
-        XCTAssertGreaterThan(grow, 1.7)
+        let grow: CGFloat = 2 // by hand: on the Mac, where this runs, the system's text doesn't grow
+        TypeSize.shared.set(times: grow)
         XCTAssertLessThan(Fonts.block(13).pointSize, Fonts.code(13).pointSize)
         for (a, b) in zip(usual, sizes()) where a > 0 && b > 0 { XCTAssertEqual(b, a * grow, accuracy: 0.01) }
         XCTAssertGreaterThan(TableBlock.longestWord("Frankfurt", head: false), word * 1.6)
-        TypeSize.shared.set(.accessibilityExtraExtraExtraLarge)
-        XCTAssertEqual(Fonts.grow, TypeSize.most(Fonts.largest))
         TypeSize.shared.set(.large)
         XCTAssertEqual(sizes(), usual)
     }

@@ -486,6 +486,7 @@ struct ChatListView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
                 Spacer(minLength: 0)
             }
+                .dynamicTypeSize(...Fonts.largestControls)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 8, trailing: 16))
@@ -695,6 +696,7 @@ struct ChatListView: View {
             hideKeyboard()
             over = TaskOver(store, chat: r.chat, task: r.todo.id)
         }
+        .dynamicTypeSize(...Fonts.largestControls)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
@@ -965,6 +967,7 @@ struct ListBar: View {
             }
             .frame(width: searching ? Self.h : nil)
         }
+        .dynamicTypeSize(...Fonts.largestControls)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 12)

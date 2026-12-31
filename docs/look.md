@@ -9,6 +9,12 @@
 - Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Hegemon/Fonts`, registered via
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
+- The phone's text size (hgm-da946d, Dec 31). `Font.ui` grows by itself; a `UIFont` by `Fonts.grow` (`TypeSize`, set in `AppDelegate`), which is in
+  `Fonts.ui/italic/code` already. Measures that go with letters take `Fonts.k` or `Fonts.grow`, not `Fonts.scale`; what's kept (`Written`, table
+  words, `DocumentRows`) has `grow` in its key. A view that reads any of it is drawn again when the size changes.
+  At the usual size `grow` is exactly 1. The limits: the app AX3 (`largest`), code that isn't wrapped AX1 (`largestCode`, `Fonts.block`), rows of
+  buttons xxxLarge (`largestControls`, `Fonts.control`); each `UIFont` limit goes with a `.dynamicTypeSize(...)` of the same name around it.
+  To look: `xcrun simctl ui <sim> content_size accessibility-extra-extra-extra-large`, `large` after. The Mac has no such setting: `grow` is 1.
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
   `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: a bold flat
   monogram, black on mint, an H whose bar is a diamond touching the posts, a mint facet in its

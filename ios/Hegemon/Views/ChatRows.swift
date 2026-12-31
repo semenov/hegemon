@@ -561,6 +561,7 @@ struct TurnFooter: View {
                     .padding(.leading, -6)
                 }
             }
+            .dynamicTypeSize(...Fonts.largestControls)
         }
     }
 
