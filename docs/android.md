@@ -113,6 +113,8 @@ The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames o
 - At a font of 200% on 320 dp: buttons side by side break words in the middle, a row pushes its last icon out. Buttons go into `Grid`, which puts them under each other; a text beside an icon has a `weight(1f, false)`.
 - A manifest given to a source set by `srcFile` replaces its own: the debug one has the demo's line in itself.
 
+**Not there yet**: when a chat goes on by itself after a limit (a turn's `goes_on`) and "Don't go on" (`/dontgoon`; the iPhone's `LimitWait`); it shows only when the limit resets.
+
 **Checked** on Android 16 and 10, both languages, turned in the middle of an answer, 200% on 320 dp. **Not yet**: TalkBack, a picture from the web, a real phone.
 
 **Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models; comments under questions and the last line of a task's card (step 5). A short chat is pushed up by a card nobody waited for.
