@@ -14,7 +14,7 @@ class ToolInfo(val glyph: Glyph, val title: String, val detail: String? = null, 
             return when (item.tool) {
                 "Bash" -> {
                     // Its description, which the agent may leave out; then a name the computer made of the command; then the command itself.
-                    val command = core(s("command")); val named = (if (Language.russian) item.titleRu ?: item.title else item.title).orEmpty()
+                    val command = core(s("command")); val named = ServerText.own(item.title.orEmpty(), item.titleRu)
                     val bare = s("description").isEmpty() && !streaming && named.isEmpty() && item.kind == "tool" && command.isNotEmpty()
                     val title = when {
                         s("description").isNotEmpty() -> s("description")

@@ -166,7 +166,7 @@ private val dimmed = Brush.linearGradient(listOf(Theme.accent.copy(alpha = 0.12f
 }
 
 @Composable private fun Permission(item: Item, chat: ChatModel, asks: Boolean, on: Boolean, answer: (Boolean) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    val info = remember(item, Language.russian) { ToolInfo.of(item) }; val claude = chat.meta.agent == Engine.Claude
+    val info = remember(item, Language.tongue) { ToolInfo.of(item) }; val claude = chat.meta.agent == Engine.Claude
     Text(chat.meta.agent.title + tr(" wants to: ", " просит разрешения: ") + info.title.replaceFirstChar { it.lowercase() }, style = ui(16, FontWeight.SemiBold, Theme.text).airy())
     (info.detail ?: if (claude) item.text else null)?.let { if (it.isNotEmpty()) Output(it, 10, Theme.codeText) }
     if (!claude && !item.text.isNullOrEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { Sign(Glyph.Shield, 14, Theme.muted, Modifier.padding(top = 1.dp)); Text(ServerText.show(item.text), style = ui(14, color = Theme.muted).airy()) }

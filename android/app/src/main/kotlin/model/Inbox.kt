@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
     val by: Author = Author("unknown"), val comments: Int = 0, /** A comment is being answered. */ val busy: Boolean = false,
     val closed: Double? = null, val how: String? = null, val answer: String? = null, val who: Author? = null, val why: String? = null, @SerialName("why_ru") val whyRu: String? = null,
 ) {
-    private fun own(en: String, ru: String?) = if (Language.russian) ru?.ifEmpty { null } ?: en else en
+    private fun own(en: String, ru: String?) = ServerText.own(en, ru)
     val asks get() = own(question, questionRu)
     /** The chat over all isn't a project. */
     val place get() = if (project.isEmpty()) General.name else own(project, projectRu)

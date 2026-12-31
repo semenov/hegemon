@@ -70,7 +70,7 @@ enum UsageFormat {
     private static func decimal(_ value: Double) -> String {
         var s = String(format: "%.1f", value)
         if s.hasSuffix(".0") { s.removeLast(2) }
-        return tr(s, s.replacingOccurrences(of: ".", with: ","))
+        return Language.shared.decimal(s)
     }
 
     private static var thousand: String { tr("K", "\u{00A0}тыс.") }

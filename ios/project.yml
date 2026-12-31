@@ -35,8 +35,10 @@ targets:
       - path: Hegemon
       - path: Shared
       - path: HegemonWidget/DictateIntent.swift
-      # The server's texts in Russian, one table for both (Language.swift, russian.go).
+      # The server's texts in Russian, one table for both (Language.swift, russian.go), and all the texts in the other languages (docs/language.md).
       - path: ../backend/russian.json
+        buildPhase: resources
+      - path: ../backend/words
         buildPhase: resources
     info:
       path: Hegemon/Info.plist
@@ -112,6 +114,8 @@ targets:
         excludes: [JetBrainsMono-*]
       - path: ../backend/russian.json
         buildPhase: resources
+      - path: ../backend/words
+        buildPhase: resources
       - path: Hegemon/Model/Attached.swift
       - path: Hegemon/Model/Consent.swift
       - path: Hegemon/Model/Language.swift
@@ -131,6 +135,7 @@ targets:
       - path: Hegemon/Views/Theme.swift
       - path: Shared/PushBox.swift
       - path: Shared/Glance.swift
+      - path: Shared/Phrase.swift
     info:
       path: HegemonShare/Info.plist
       properties:
@@ -170,6 +175,9 @@ targets:
     sources:
       - path: HegemonNotify
       - path: Shared
+      - path: ../backend/words
+        buildPhase: resources
+        includes: ["app-*"]
     info:
       path: HegemonNotify/Info.plist
       properties:
@@ -195,6 +203,9 @@ targets:
     sources:
       - path: HegemonWidget
       - path: Shared
+      - path: ../backend/words
+        buildPhase: resources
+        includes: ["app-*"]
       - path: Hegemon/Fonts
         excludes: [JetBrainsMono-*, Exo2-Italic.ttf, "*.txt"]
     info:

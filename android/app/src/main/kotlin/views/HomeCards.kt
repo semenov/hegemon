@@ -67,7 +67,7 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 // The agents
 
 @Composable fun AgentsCard(agents: List<Agent>, now: Long, open: () -> Unit) = HomeCard {
-    val c = remember(agents, now, Language.russian) { UsageCard(agents, now) }
+    val c = remember(agents, now, Language.tongue) { UsageCard(agents, now) }
     if (c.gauges.isEmpty()) return@HomeCard Row(Modifier.fillMaxWidth().press(open).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Text(tr("Connect an agent", "Подключите агента"), style = ui(15.5, FontWeight.SemiBold))

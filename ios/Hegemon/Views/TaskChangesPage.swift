@@ -124,7 +124,7 @@ struct TaskChangesPage: View {
             }
         }
         if let n = p.more { note(tr("And \(n) more, not shown", "И ещё \(n), здесь не показаны")) }
-        if let n = p.gone { note(tr("Git no longer has \(n == 1 ? "1 commit" : "\(n) commits") of this task: what was in them isn't shown.", "В git больше нет \(many(n, "коммита", "коммитов", "коммитов")) этой задачи: что в них было, не показано.")) }
+        if let n = p.gone { note(tr(n == 1 ? "Git no longer has 1 commit of this task: what was in it isn't shown." : "Git no longer has \(n) commits of this task: what was in them isn't shown.", "В git больше нет \(many(n, "коммита", "коммитов", "коммитов")) этой задачи: что в них было, не показано.")) }
         if p.cut == true { note(tr("The task has very many commits: only the last ones are counted.", "У задачи очень много коммитов: учтены только последние.")) }
     }
 

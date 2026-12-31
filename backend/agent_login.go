@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -91,11 +92,13 @@ func loginSoon(id string, end, now time.Time) titled {
 
 func loginGone(id string, tasks int) titled {
 	who := agentName(engineIn(id))
-	s := titled{who + " is signed out on the " + computer + ", its work has stopped. Sign in there again", who + " на " + ruComputer() + " вышел из аккаунта, его работа остановилась. Войдите там заново"}
 	if tasks == 0 {
-		return titled{s.en + ".", s.ru + "."}
+		return titled{who + " is signed out on the " + computer + ", its work has stopped. Sign in there again.",
+			who + " на " + ruComputer() + " вышел из аккаунта, его работа остановилась. Войдите там заново."}
 	}
-	return titled{s.en + fmt.Sprintf(". Tasks that wait for it: %d. They go on by themselves.", tasks), s.ru + fmt.Sprintf(". Ждут входа задач: %d. Они продолжатся сами.", tasks)}
+	n := strconv.Itoa(tasks)
+	return titled{who + " is signed out on the " + computer + ", its work has stopped. Sign in there again. Tasks that wait for it: " + n + ". They go on by themselves.",
+		who + " на " + ruComputer() + " вышел из аккаунта, его работа остановилась. Войдите там заново. Ждут входа задач: " + n + ". Они продолжатся сами."}
 }
 
 func ruComputer() string {

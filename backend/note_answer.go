@@ -259,12 +259,7 @@ const glanceRows = 3
 // glanceNow is in the phone's language. No lock held.
 func glanceNow(lang string) Glance {
 	g := Glance{At: time.Now().Unix(), Since: workSince()}
-	own := func(en, ru string) string {
-		if lang == "ru" && ru != "" {
-			return ru
-		}
-		return en
-	}
+	own := func(en, ru string) string { return ownIn(lang, en, ru) }
 	var talks []glanceTask
 	for _, c := range append(allChats(), allTopics()...) {
 		if !c.lockSoon() {

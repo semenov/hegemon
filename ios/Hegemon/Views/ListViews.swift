@@ -904,8 +904,8 @@ struct ChatListView: View {
         VStack(spacing: 14) {
             Beacon(mode: .idle, size: 14)
             Text(tr("Your first project", "Первый проект")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text(tr("Say what to build, research or try. An agent does it on \(store.mac?.name ?? "your computer"), and you follow along here.",
-                    "Скажите, что сделать, исследовать или попробовать. Агент сделает это на \(store.mac?.name ?? "вашем компьютере"), а вы следите за ним здесь."))
+            Text(tr("Say what to build, research or try. An agent does it on \(store.mac?.name ?? tr("your computer", "вашем компьютере")), and you follow along here.",
+                    "Скажите, что сделать, исследовать или попробовать. Агент сделает это на \(store.mac?.name ?? tr("your computer", "вашем компьютере")), а вы следите за ним здесь."))
                 .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -1362,7 +1362,7 @@ struct ChatRow: View {
         if busy, let a = chat.words { return a }
         if busy { return chat.status == "thinking" ? tr("Thinking…", "Думает…") : tr("Working…", "Работает…") }
         var p = (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
-        if Language.shared.russian, p.hasPrefix("You: ") { p = "Вы: " + p.dropFirst(5) } // the Mac's (summary, chat.go)
+        if p.hasPrefix("You: ") { p = tr("You: ", "Вы: ") + p.dropFirst(5) } // the Mac's (summary, chat.go)
         for m in ["- ", "* ", "• ", "# ", "## ", "### "] where p.hasPrefix(m) { p.removeFirst(m.count) }
         return p
     }

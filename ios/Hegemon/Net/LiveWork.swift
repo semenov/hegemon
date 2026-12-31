@@ -93,7 +93,7 @@ import WidgetKit
     }
 
     private func show(_ g: Glance, _ mac: String) async {
-        GlanceBoard.russian = Language.shared.russian
+        GlanceBoard.tongue = Language.shared.tongue
         if GlanceBoard.keep(g, of: mac) { WidgetCenter.shared.reloadAllTimelines() }
         guard let key = PushKeys.get(mac), let box = PushBox.seal(g, mac: mac, key: key) else { return }
         let state = ActivityContent(state: WorkAttributes.ContentState(box: box), staleDate: .now.addingTimeInterval(40 * 60))

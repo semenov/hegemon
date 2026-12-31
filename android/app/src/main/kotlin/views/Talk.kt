@@ -50,7 +50,7 @@ private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
         Column(inside, Arrangement.spacedBy(7.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (item.by != null) AuthorSign(item.by) else Sign(if (x == null) Glyph.Into else Glyph.Both, 11.5, Theme.violet)
-                Text(remember(item, chat.meta, Language.russian) { title(item, chat, 13.5f) }, Modifier.weight(1f), style = ui(13.5, FontWeight.Medium, Theme.text).airy(1.25f))
+                Text(remember(item, chat.meta, Language.tongue) { title(item, chat, 13.5f) }, Modifier.weight(1f), style = ui(13.5, FontWeight.Medium, Theme.text).airy(1.25f))
                 Sign(Glyph.Right, 10.5, Theme.faint)
             }
             Marked(remember(item.text) { Markdown.preview(item.text.orEmpty()) }, ui(14.5, color = Theme.muted).airy(), max = 2)

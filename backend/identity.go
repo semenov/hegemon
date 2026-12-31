@@ -47,7 +47,7 @@ type pairedDevice struct {
 	PushKind  string `json:"push_kind,omitempty"`
 	PushToken string `json:"push_token,omitempty"`
 	PushEnv   string `json:"push_env,omitempty"`
-	PushLang  string `json:"push_lang,omitempty"` // "ru", else English
+	PushLang  string `json:"push_lang,omitempty"` // the app's: "ru", "de"…; else English
 	Live      *live  `json:"live,omitempty"`      // how the work goes, on its lock screen (live.go)
 	// The app there, as it last said: its version, and its number (appRule). "": from before Dec 25, or not heard of since
 	App    string `json:"app,omitempty"`

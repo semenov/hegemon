@@ -22,7 +22,7 @@ struct ToolInfo {
                 title = d
             } else if item.state == "streaming" {
                 title = tr("Writing a command", "Пишет команду") // its name comes with its end
-            } else if let t = Language.shared.russian ? item.titleRu ?? item.title : item.title, !t.isEmpty {
+            } else if let t = item.title.map({ ServerText.own($0, item.titleRu) }), !t.isEmpty {
                 title = t
             } else if item.kind == "tool", !command.isEmpty {
                 title = String(command.prefix { $0 != "\n" }.prefix(90))

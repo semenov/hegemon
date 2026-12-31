@@ -20,7 +20,7 @@ if sys.argv[1:] not in ([], ['--publish']): sys.exit(__doc__)
 publish = '--publish' in sys.argv
 if not (os.path.exists(key) and os.path.exists(password)): stop(f'no key {key}. Not to be made anew: Android puts nothing signed with another key over an installed app')
 if publish:
-    if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Hegemon/Fonts', 'backend/russian.json', 'tools', 'relay/android.go'): stop("something isn't committed")
+    if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Hegemon/Fonts', 'backend/russian.json', 'backend/words', 'tools', 'relay/android.go'): stop("something isn't committed")
     sh('git', 'fetch', '-q', 'origin', 'main')
     if sh('git', 'rev-parse', 'HEAD') != sh('git', 'rev-parse', 'origin/main'): stop("HEAD isn't origin/main: publish what's in main and pushed")
     sh('tools/android.sh', 'test', show=True)

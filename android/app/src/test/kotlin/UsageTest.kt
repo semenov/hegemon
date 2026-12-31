@@ -17,8 +17,8 @@ import org.junit.Test
 class UsageTest {
     private val zone = TimeZone.getDefault()
     private val write = Language.write
-    @Before fun english() { Language.write = { t, at -> SimpleDateFormat(mapOf("dMMMM" to "MMMM d", "Hmm" to "HH:mm")[t] ?: t, Locale.ENGLISH).format(at) }; TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin")); Language.set(Language.Choice.English, system = false) }
-    @After fun back() { Language.write = write; TimeZone.setDefault(zone); Language.set(Language.Choice.System, system = false) }
+    @Before fun english() { Language.write = { t, at -> SimpleDateFormat(mapOf("dMMMM" to "MMMM d", "Hmm" to "HH:mm")[t] ?: t, Locale.ENGLISH).format(at) }; TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin")); Language.set(Tongue.English, system = Tongue.English) }
+    @After fun back() { Language.write = write; TimeZone.setDefault(zone); Language.set(null, system = Tongue.English) }
 
     private val now = System.currentTimeMillis(); private val s = now / 1000.0
     private fun week(state: String?, used: Double = 0.4, ends: Double? = null, lately: Double? = null, slower: Boolean = false, cap: Int? = null, pool: String = "Claude") =
@@ -30,7 +30,7 @@ class UsageTest {
         assertEquals("$0.00, < $0.0001, $0.0050, $12.35", listOf(0.0, 0.00001, 0.005, 12.349).joinToString(transform = Amount::usd))
         val r = UsageRow("x", 5, mapOf("total" to 1500.0, "usd" to 2.0), mapOf("total" to 4))
         assertEquals("≥ 1.5K", r.compact("total")); assertEquals("$2.00", r.compact("usd")); assertEquals("—", r.compact("input"))
-        Language.set(Language.Choice.Russian, system = false); assertEquals("1,2\u00A0млн", Amount.compact(1_240_000.0))
+        Language.set(Tongue.Russian, system = Tongue.English); assertEquals("1,2\u00A0млн", Amount.compact(1_240_000.0))
     }
 
     @Test fun forecast() {

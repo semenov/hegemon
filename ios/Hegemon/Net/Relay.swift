@@ -67,7 +67,7 @@ actor RelayConnection {
             case .offline: tr("The computer is offline: it's asleep, or Hegemon isn't running on it.", "Компьютер не в сети: он спит, или на нём не запущен Hegemon.")
             case .notPaired: tr("This device isn't connected to the computer any more. Connect it again from the settings, with a new code.", "Это устройство больше не подключено к компьютеру. Подключите его заново в настройках, по новому коду.")
             case .refused(let why): ServerText.show(why)
-            case .protocolError(let why): tr("Connection error: \(why)", "Ошибка соединения: \(ServerText.russian(why))")
+            case .protocolError(let why): tr("Connection error: \(ServerText.show(why))", "Ошибка соединения: \(ServerText.show(why))")
             case .timeout: tr("The computer didn't answer in time.", "Компьютер не ответил вовремя.")
             case .connectionLost: tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
             case .noInternet: tr("There's no internet on this device.", "На этом устройстве нет интернета.")

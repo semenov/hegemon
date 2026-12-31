@@ -97,7 +97,7 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
     }
     private fun size(n: Double?): String {
         val gb = (n ?: 0.0) / 1_073_741_824; val s = if (gb >= 10 || gb == gb.roundToInt().toDouble()) "${gb.roundToInt()}" else String.format(Locale.ROOT, "%.1f", gb)
-        return tr("$s GB", "${s.replace('.', ',')} ГБ")
+        return Language.decimal(s).let { tr("$it GB", "$it ГБ") }
     }
 }
 

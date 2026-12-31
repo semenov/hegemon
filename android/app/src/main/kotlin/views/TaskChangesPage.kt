@@ -102,7 +102,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
             } }
             itemsIndexed(p.files, { _, f -> "$i ${f.path}" }) { j, f -> PathRow(f.path, state = f.state, secret = f.secret, beside = { LineCounts(f.add, f.del) }) { go(Route.Change(r.chat, r.id, from + j)) } }
             if (p.more > 0) said(tr("And ${p.more} more, not shown", "И ещё ${p.more}, здесь не показаны"), "more $i")
-            if (p.gone > 0) said(tr("Git no longer has ${if (p.gone == 1) "1 commit" else "${p.gone} commits"} of this task: what was in them isn't shown.", "В git больше нет ${many(p.gone, "коммита", "коммитов", "коммитов")} этой задачи: что в них было, не показано."), "gone $i")
+            if (p.gone > 0) said(tr(if (p.gone == 1) "Git no longer has 1 commit of this task: what was in it isn't shown." else "Git no longer has ${p.gone} commits of this task: what was in them isn't shown.", "В git больше нет ${many(p.gone, "коммита", "коммитов", "коммитов")} этой задачи: что в них было, не показано."), "gone $i")
             if (p.cut) said(tr("The task has very many commits: only the last ones are counted.", "У задачи очень много коммитов: учтены только последние."), "cut $i")
         }
     }
@@ -210,7 +210,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
                     else tr("What it did outside the project stays: installed apps, what was deployed to a server, published or sent, and created things.", "Что она сделала вне проекта, останется: установленное, выложенное на сервер, опубликованное, отправленное и созданное."))
                 if (v.pushed) Line(Glyph.ArrowUp, Theme.muted, tr("It was pushed to a remote repository. Nothing changes there until the project is pushed again.", "Это уже отправлено в удалённый репозиторий. Там всё останется как есть, пока проект не отправят снова."))
                 if (v.left.isNotEmpty()) v.left.joinToString().let { Line(Glyph.Branch, Theme.muted, tr("Its work in $it stays there, on a branch.", "Её работа в $it останется там, на своей ветке.")) }
-                if (v.kept.isNotEmpty()) v.kept.size.let { n -> Line(Glyph.People, Theme.muted, tr("Later changes in ${if (n == 1) "1 of these files" else "$n of these files"} stay.", "Более поздние изменения в $n из этих файлов останутся.")) }
+                if (v.kept.isNotEmpty()) v.kept.size.let { n -> Line(Glyph.People, Theme.muted, tr("Later changes in $n of these files stay.", "Более поздние изменения в $n из этих файлов останутся.")) }
                 Line(Glyph.Back, Theme.muted, if (back) tr("You can undo it again.", "Потом их снова можно убрать.") else tr("You can bring the changes back later.", "Потом изменения можно вернуть."))
             }
             MainButton(if (back) tr("Bring back", "Вернуть в проект") else tr("Undo changes", "Убрать из проекта"), enabled = !busy) { act(false) }

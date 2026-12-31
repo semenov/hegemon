@@ -38,7 +38,7 @@ import kotlinx.serialization.json.Json
 
 /** A step of the agent's: one line, all of it on a tap. */
 @Composable fun ToolCard(box: ItemBox, chat: ChatModel) {
-    val item = box.item; val info = remember(item, Language.russian) { ToolInfo.of(item) }
+    val item = box.item; val info = remember(item, Language.tongue) { ToolInfo.of(item) }
     var open by rememberSaveable { mutableStateOf(false) }
     val running = item.state == "running" || item.bg?.running == true
     // Open by themselves: the plan, and an agent at work. A file being written isn't: its card counts the lines.
@@ -164,7 +164,7 @@ private val ground = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).bac
     Column(ground.padding(10.dp), Arrangement.spacedBy(5.dp)) {
         if (steps.size > 6) Text(tr("${steps.size - 6} earlier steps", "Шагов раньше: ${steps.size - 6}"), style = ui(12, color = Theme.faint))
         for (c in steps.takeLast(6)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val info = remember(c.item, Language.russian) { ToolInfo.of(c.item) }; val odd = c.item.isUnknown
+            val info = remember(c.item, Language.tongue) { ToolInfo.of(c.item) }; val odd = c.item.isUnknown
             Sign(if (odd) Glyph.Unknown else info.glyph, 11, Theme.muted, Modifier.padding(top = 2.dp))
             Text(if (odd) unknown(1) else info.title, Modifier.weight(1f), style = ui(13, color = Theme.text.copy(alpha = 0.85f)).airy(1.3f))
             if (c.item.state == "running") Beacon(Beacon.Working, 5.dp)

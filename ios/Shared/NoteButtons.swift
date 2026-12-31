@@ -9,8 +9,8 @@ enum NoteButtons {
     /// With so many, those no notification uses any more go.
     private static let most = 40
 
-    static func category(_ kind: String, _ picks: [String], russian: Bool) -> UNNotificationCategory? {
-        func tr(_ en: String, _ ru: String) -> String { russian ? ru : en }
+    static func category(_ kind: String, _ picks: [String], in tongue: Tongue) -> UNNotificationCategory? {
+        func tr(_ en: Phrase, _ ru: String) -> String { tongue == .english ? en.text : tongue == .russian ? ru : Wordbook.of(tongue).say(en) { ru } }
         // What gives an agent a free hand on the computer needs an unlocked phone. The answers it has made up itself don't, nor a no.
         let own = UNTextInputNotificationAction(identifier: say, title: kind == "pick" ? tr("Another answer…", "Свой ответ…") : tr("Answer…", "Ответить…"), options: [.authenticationRequired],
                                                 icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
@@ -25,7 +25,7 @@ enum NoteButtons {
         case "say": all = [own]
         default: return nil
         }
-        let words = ([kind, russian ? "ru" : "en"] + picks).joined(separator: "\n")
+        let words = ([kind, tongue.rawValue] + picks).joined(separator: "\n")
         let id = "h-" + SHA256.hash(data: Data(words.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
         return UNNotificationCategory(identifier: id, actions: all, intentIdentifiers: [])
     }

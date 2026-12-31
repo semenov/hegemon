@@ -159,8 +159,8 @@ struct ProjectSheet: View {
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
             Text(connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
-                 : tr("The folder in your projects gets the new name" + (chatID != nil ? ", and the conversation goes on there." : "."),
-                    "Папка среди ваших проектов получит новое имя" + (chatID != nil ? ", и разговор продолжится там." : ".")))
+                 : chatID != nil ? tr("The folder in your projects gets the new name, and the conversation goes on there.", "Папка среди ваших проектов получит новое имя, и разговор продолжится там.")
+                 : tr("The folder in your projects gets the new name.", "Папка среди ваших проектов получит новое имя."))
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}

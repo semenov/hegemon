@@ -216,7 +216,7 @@ struct UndoPanel: View {
             }
             if let k = v.kept, !k.isEmpty {
                 let n = k.count
-                row("person.2", Theme.muted, tr("Later changes in \(n == 1 ? "1 of these files" : "\(n) of these files") stay.", "Более поздние изменения в \(n) из этих файлов останутся."), "undo.kept")
+                row("person.2", Theme.muted, tr("Later changes in \(n) of these files stay.", "Более поздние изменения в \(n) из этих файлов останутся."), "undo.kept")
             }
             row("arrow.uturn.backward", Theme.muted, back ? tr("You can undo it again.", "Потом их снова можно убрать.") : tr("You can bring the changes back later.", "Потом изменения можно вернуть."), "undo.later")
         }

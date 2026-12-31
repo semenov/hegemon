@@ -68,13 +68,16 @@ struct SettingsSheet: View {
 
     private var app: some View {
         let device = UIDevice.current.userInterfaceIdiom == .phone ? tr("iPhone", "айфоне") : ProcessInfo.processInfo.isMacCatalystApp ? tr("Mac", "Маке") : tr("iPad", "айпаде")
-        let system = Language.systemRussian ? tr("Russian", "русский") : tr("English", "английский")
+        let l = Language.system, system = l == .russian ? tr("Russian", "русский") : l == .english ? tr("English", "английский") : l.name
+        let here = tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")
+        // The system's own is there as "System"; picked in the settings of iOS, any other is shown too.
+        let more = Language.shared.choice.flatMap { $0 == .english || $0 == .russian ? nil : [Option(Optional($0), $0.name, here)] } ?? []
         return section(tr("App", "Приложение")) {
             picker(tr("Language", "Язык"), id: "appLanguage", now: Language.shared.choice, [
-                Option(Language.Choice.system, tr("System", "Как в системе"), tr("As on this \(device), now \(system).", "Как на этом \(device), сейчас \(system).")),
-                Option(.english, "English", tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")),
-                Option(.russian, "Русский", tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")),
-            ]) { c in
+                Option(Tongue?.none, tr("System", "Как в системе"), tr("As on this \(device), now \(system).", "Как на этом \(device), сейчас \(system).")),
+                Option(.english, "English", here),
+                Option(.russian, "Русский", here),
+            ] + more) { c in
                 Haptics.tap()
                 Language.shared.pick(c)
                 store.sendPushToken() // the pushes' language too

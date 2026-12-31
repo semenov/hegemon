@@ -103,9 +103,9 @@ enum GlanceBoard {
     }
 
     /// The app's language: the extensions would go by the phone's.
-    static var russian: Bool {
-        get { get(language).map { $0 == Data("ru".utf8) } ?? (Locale.preferredLanguages.first?.hasPrefix("ru") == true) }
-        set { if get(language) != Data((newValue ? "ru" : "en").utf8) { set(Data((newValue ? "ru" : "en").utf8), for: language) } }
+    static var tongue: Tongue {
+        get { get(language).flatMap { Tongue(rawValue: String(decoding: $0, as: UTF8.self)) } ?? Tongue.first(of: Locale.preferredLanguages) }
+        set { let d = Data(newValue.rawValue.utf8); if get(language) != d { set(d, for: language) } }
     }
 }
 #endif

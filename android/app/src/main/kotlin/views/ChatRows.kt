@@ -267,7 +267,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
     if (n > 0) Text(tr("The conversation above: ", "Разговор выше: ") + (item.costUsd?.takeIf { it > 0 }?.let { dollars(it) + " · " } ?: "") + tr(if (n == 1) "1 answer" else "$n answers", many(n, "ответ", "ответа", "ответов")), style = center)
 }
 
-private val sizes = { item: Item -> item.text?.substringAfter(": ", "")?.ifEmpty { null }?.let { if (Language.russian) it.replace("tokens", "токенов") else it } }
+private val sizes = { item: Item -> item.text?.substringAfter(": ", "")?.ifEmpty { null }?.let { it.replace(" tokens", tr(" tokens", " токенов")) } }
 @Composable private fun Unfold(open: Boolean, turn: () -> Unit) = Text(if (open) tr("Hide", "Скрыть") else tr("Show the summary", "Показать пересказ"), Modifier.clip(CircleShape).clickable(onClick = turn).padding(horizontal = 12.dp, vertical = 10.dp), style = ui(13, FontWeight.Medium, Theme.violet))
 
 /** The chat compacted itself between two answers; the conversation above stays as it was. */

@@ -116,7 +116,7 @@ fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpoch
     val busy get() = status != "idle"
     /** It's at work for the person: only then the chat's end says so, and the chat goes along. */
     val works get() = busy && !own
-    val words get() = activity?.ifEmpty { null }?.let { if (Language.russian) activityRu ?: it else it }
+    val words get() = activity?.ifEmpty { null }?.let { ServerText.own(it, activityRu) }
     @Transient val turnAt: Long? = turnStart?.let(::moment)
 }
 

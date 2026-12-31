@@ -19,16 +19,16 @@ import kotlin.math.abs
  * The interface's language, as on the iPhone (Language.swift, docs/language.md): the system's unless another is picked in the app.
  * From Android 13 the choice is kept where the system has its own for each app (Settings, App languages), so the two never disagree; before, by us.
  *
- * Every text is `tr("Tasks", "Задачи")`, both languages side by side: read in a composable it's observed, so a switch redraws at once.
+ * Every text is `tr("Tasks", "Задачи")`, both languages side by side, the others by the English one (Wordbook.kt): read in a composable it's observed, so a switch redraws at once.
  * Don't keep one in a `val` that outlives the drawing.
  */
 object Language {
-    enum class Choice(val code: String) { System(""), English("en"), Russian("ru") }
-
-    var russian by mutableStateOf(false); private set
-    var choice by mutableStateOf(Choice.System); private set
+    var tongue by mutableStateOf(Tongue.English); private set
+    val russian get() = tongue == Tongue.Russian
+    /** What's picked for the app; null: as the system. */
+    var choice by mutableStateOf<Tongue?>(null); private set
     /** What the system's own language comes to here. */
-    var systemRussian by mutableStateOf(false); private set
+    var system by mutableStateOf(Tongue.English); private set
 
     /** The languages one has picked for the phone, by their codes: what one speaks, as far as is known. */
     var spoken by mutableStateOf(emptyList<String>()); internal set
@@ -42,19 +42,19 @@ object Language {
         val code = if (own) context.getSystemService(LocaleManager::class.java).applicationLocales.languages().firstOrNull().orEmpty() else kept(context)
         val system = if (own) context.getSystemService(LocaleManager::class.java).systemLocales else Resources.getSystem().configuration.locales
         spoken = system.languages().distinct()
-        set(Choice.entries.firstOrNull { it.code == code } ?: Choice.System, isRussian(system.languages()))
+        set(code.ifEmpty { null }?.let { Tongue.first(listOf(it)) }, Tongue.first(system.languages()))
     }
 
-    fun pick(context: Context, c: Choice) {
-        if (own) context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(c.code)
-        else prefs(context).edit().putString("language", c.code).apply()
-        set(c, systemRussian)
+    fun pick(context: Context, c: Tongue?) {
+        if (own) context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(c?.code.orEmpty())
+        else prefs(context).edit().putString("language", c?.code.orEmpty()).apply()
+        set(c, system)
     }
 
-    internal fun set(c: Choice, system: Boolean) {
-        systemRussian = system
+    internal fun set(c: Tongue?, system: Tongue) {
+        this.system = system
         choice = c
-        russian = if (c == Choice.System) system else c == Choice.Russian
+        tongue = c ?: system
     }
 
     /** Before Android 13 the system doesn't know of our choice: its own words in the app follow from the next start on. */
@@ -64,28 +64,32 @@ object Language {
         return base.createConfigurationContext(Configuration().apply { setLocales(LocaleList(regional(code))) })
     }
 
-    /** Of the languages one has picked, in their order, the first that we speak. */
-    fun isRussian(languages: List<String>) = languages.firstOrNull { it == "en" || it == "ru" } == "ru"
-
     private fun prefs(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private fun kept(context: Context) = prefs(context).getString("language", "").orEmpty()
     private fun LocaleList.languages() = List(size()) { get(it).language }
 
     // Dates
 
-    private fun regional(code: String) = Locale.Builder().setLanguage(code).setRegion(Resources.getSystem().configuration.locales[0].country.takeIf { it.length == 2 }.orEmpty()).build()
+    private fun regional(code: String) = Locale.Builder().setLanguage(code.substringBefore('-')).setRegion(Resources.getSystem().configuration.locales[0].country.takeIf { it.length == 2 }.orEmpty()).build()
 
     /** The user's region, in the interface's language. */
-    val locale: Locale get() = regional(if (russian) "ru" else "en")
+    val locale: Locale get() = regional(tongue.code)
 
     /** A date by a template: "EEE", "dMMM". */
     /** Android's own; a test has another. */
     var write: (template: String, at: Date) -> String = { template, at -> locale.let { SimpleDateFormat(DateFormat.getBestDateTimePattern(it, template), it).format(at) } }
     fun date(template: String, at: Date): String = write(template, at)
+
+    /** "1.5" as it's written in this language. */
+    fun decimal(s: String) = if (tongue.decimalComma) s.replace('.', ',') else s
 }
 
 /** A text of the interface, in its language now. */
-fun tr(english: String, russian: String) = if (Language.russian) russian else english
+fun tr(english: String, russian: String) = when (val t = Language.tongue) {
+    Tongue.English -> english
+    Tongue.Russian -> russian
+    else -> Wordbook.of(t).say(english, russian)
+}
 
 /** "3 задачи": the number with the noun in its form. */
 fun many(n: Int, one: String, few: String, many: String): String {
@@ -98,12 +102,24 @@ fun many(n: Int, one: String, few: String, many: String): String {
 object Computer {
     var linux by mutableStateOf(false)
 
-    private val words = listOf("Маке" to "компьютере", "Мака" to "компьютера", "Маку" to "компьютеру", "Мак" to "компьютер", "Mac" to "computer")
-        .map { (mac, any) -> Triple(mac, Regex("(?<![\\p{L}\\p{N}_])$mac(?![\\p{L}\\p{N}_])"), any) }
+    /** What stands for "Mac" there, with what goes before or after it and changes with it. As in Language.swift. */
+    private val words = mapOf(
+        Tongue.English to listOf("Mac" to "computer"),
+        Tongue.Russian to listOf("Маке" to "компьютере", "Мака" to "компьютера", "Маку" to "компьютеру", "Мак" to "компьютер"),
+        Tongue.German to listOf("Macs" to "Computers", "Mac" to "Computer"),
+        Tongue.French to listOf("le Mac" to "l’ordinateur", "Le Mac" to "L’ordinateur", "du Mac" to "de l’ordinateur", "au Mac" to "à l’ordinateur", "ce Mac" to "cet ordinateur", "Ce Mac" to "Cet ordinateur", "Mac" to "ordinateur"),
+        Tongue.Spanish to listOf("Mac" to "ordenador"),
+        Tongue.Portuguese to listOf("Mac" to "computador"),
+        Tongue.Japanese to listOf("Mac" to "コンピュータ"),
+        Tongue.Korean to listOf("Mac은" to "컴퓨터는", "Mac이" to "컴퓨터가", "Mac을" to "컴퓨터를", "Mac과" to "컴퓨터와", "Mac으로" to "컴퓨터로", "Mac" to "컴퓨터"),
+    ).mapValues { (t, all) ->
+        // Japanese and Korean write what follows a word right after it, so there's no end of it to look for.
+        all.map { (mac, any) -> Triple(mac, Regex(if (t == Tongue.Japanese || t == Tongue.Korean) mac else "(?<![\\p{L}\\p{N}_])$mac(?![\\p{L}\\p{N}_])"), any) }
+    }
 
-    fun word(s: String) = words.fold(s) { t, (mac, whole, any) ->
-        val r = whole.replace(t, any)
-        if (t.startsWith(mac)) r.replaceFirstChar { it.uppercase() } else r
+    fun word(s: String, t: Tongue = Language.tongue) = words.getValue(t).fold(s) { said, (mac, whole, any) ->
+        val r = whole.replace(said, any)
+        if (said.startsWith(mac)) r.replaceFirstChar { it.uppercase() } else r
     }
 }
 

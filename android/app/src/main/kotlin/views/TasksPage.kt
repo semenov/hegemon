@@ -133,7 +133,7 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
 @Composable fun TasksPage(store: Store, stage: String?, back: () -> Unit, go: (Route) -> Unit) {
     val list = store.list; val all = list?.tasks?.rows.orEmpty(); val now by minute()
     val query = rememberTextFieldState(); val q = query.text.toString().trim(); val found = store.fetched.found
-    val lines = remember(all, now, Language.russian) { TaskLine.everywhere(all, now) }; val hits = remember(found.open, found.rows, Language.russian) { TaskLine.found(found.open, found.rows) }
+    val lines = remember(all, now, Language.tongue) { TaskLine.everywhere(all, now) }; val hits = remember(found.open, found.rows, Language.tongue) { TaskLine.found(found.open, found.rows) }
     val state = rememberLazyListState(remember { maxOf(0, lines.indexOfFirst { it.key == " $stage" }) }); val seen = rememberLazyListState()
     LaunchedEffect(q, all) { if (q.isNotEmpty()) { delay(200); if (found.q != q) { found.fresh(q); seen.scrollToItem(0) } else if (seen.firstVisibleItemIndex == 0) found.fresh(q) } }
     var held by remember { mutableStateOf<Todo?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }
@@ -171,7 +171,7 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
 /** One project's tasks: the queue's switch, how many at once, the tasks in their order. */
 @Composable fun ProjectTasksPage(store: Store, id: String, back: () -> Unit, go: (Route) -> Unit) {
     val chat = watched(store, id); val m = chat.model; val todos = m.todos.rows; val auto = m.meta.auto; val name = store.list?.row(id)?.name.orEmpty()
-    val lines = remember(todos, m.done, Language.russian) { TaskLine.project(todos.map { it.copy(chat = id) }, m.done.rows.map { it.copy(chat = id) }) }
+    val lines = remember(todos, m.done, Language.tongue) { TaskLine.project(todos.map { it.copy(chat = id) }, m.done.rows.map { it.copy(chat = id) }) }
     var held by remember { mutableStateOf<Todo?>(null) }; val now by minute()
     ListPage(if (store.several && name.isNotEmpty()) tr("$name: tasks", "$name: задачи") else tr("Tasks", "Задачи"), back, right = { IconPress(Glyph.Plus, tr("New task", "Новая задача"), Theme.text) { go(Route.Chat(id, write = true)) } }) {
         if (!m.loaded) return@ListPage nothing(null, chat.refused, chat.refused == null)

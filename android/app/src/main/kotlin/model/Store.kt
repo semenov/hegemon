@@ -350,7 +350,7 @@ class Store(val computer: Paired, private val world: World) {
         val a = world.told.address() ?: return
         if (!again && a == addressTold) return
         try {
-            call("POST", "/api/push", buildJsonObject { put("kind", "google"); put("token", a.token); put("lang", if (a.russian) "ru" else "en") })
+            call("POST", "/api/push", buildJsonObject { put("kind", "google"); put("token", a.token); put("lang", a.lang) })
             addressTold = a
         } catch (_: RelayError) {} catch (_: ServerError) {}
     }

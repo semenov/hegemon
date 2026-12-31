@@ -94,19 +94,20 @@ import java.io.IOException
 @Composable private fun LanguageRow() {
     val context = LocalContext.current; var choosing by rememberSaveable { mutableStateOf(false) }
     val device = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) tr("tablet", "планшете") else tr("phone", "телефоне")
-    val system = if (Language.systemRussian) tr("Russian", "русский") else tr("English", "английский")
+    val system = when (val l = Language.system) { Tongue.Russian -> tr("Russian", "русский"); Tongue.English -> tr("English", "английский"); else -> l.label }
     val asSystem = tr("As on this $device, now $system.", "Как на этом $device, сейчас $system.")
-    fun name(c: Language.Choice) = when (c) { Language.Choice.System -> tr("System", "Как в системе"); Language.Choice.English -> "English"; Language.Choice.Russian -> "Русский" }
+    fun name(c: Tongue?) = c?.label ?: tr("System", "Как в системе")
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Language", "Язык"), Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
             Text(name(Language.choice), style = ui(14.5, FontWeight.Medium, Theme.accent)); Sign(Glyph.UpDown, 12, Theme.accent)
         }
-        Text(if (Language.choice == Language.Choice.System) asSystem else tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы."), style = quiet(13))
+        Text(if (Language.choice == null) asSystem else tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы."), style = quiet(13))
     }
     if (choosing) Panel({ choosing = false }) { leave ->
         Text(tr("Language", "Язык"), Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold))
-        for (c in Language.Choice.entries) Choice(if (c == Language.choice) Glyph.Check else Glyph.Circle, name(c), if (c == Language.choice) Theme.accent else Theme.text, asSystem.takeIf { c == Language.Choice.System }) { leave { Language.pick(context, c) } }
+        // The system's own is there as "System"; picked in the settings of Android, any other is shown too.
+        for (c in listOf(null, Tongue.English, Tongue.Russian, Language.choice).distinct()) Choice(if (c == Language.choice) Glyph.Check else Glyph.Circle, name(c), if (c == Language.choice) Theme.accent else Theme.text, asSystem.takeIf { c == null }) { leave { Language.pick(context, c) } }
     }
 }
 

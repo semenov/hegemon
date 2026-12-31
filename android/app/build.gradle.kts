@@ -58,10 +58,11 @@ android {
     }
 }
 
-/** What both apps share isn't copied into git: the fonts lie with the iPhone's app, the server's texts in Russian with the server. */
+/** What both apps share isn't copied into git: the fonts lie with the iPhone's app, the server's texts in Russian and all of them in the other languages with the server. */
 abstract class Shared : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val fonts: DirectoryProperty
     @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val texts: RegularFileProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val words: DirectoryProperty
     @get:OutputDirectory abstract val res: DirectoryProperty
     @get:OutputDirectory abstract val assets: DirectoryProperty
 
@@ -70,6 +71,7 @@ abstract class Shared : DefaultTask() {
         // A resource's name has only small letters: Exo2-SemiBold.ttf is R.font.exo2_semibold
         fonts.get().asFile.listFiles { f -> f.extension == "ttf" }!!.forEach { it.copyTo(font.resolve(it.name.lowercase().replace('-', '_'))) }
         texts.get().asFile.copyTo(assets.get().asFile.resolve("russian.json"), overwrite = true)
+        words.get().asFile.listFiles { f -> "-" in f.name }!!.forEach { it.copyTo(assets.get().asFile.resolve(it.name), overwrite = true) }
     }
 }
 
@@ -77,6 +79,7 @@ androidComponents.onVariants { variant ->
     val shared = tasks.register<Shared>("shared" + variant.name.replaceFirstChar { it.uppercase() }) {
         fonts = rootDir.resolve("../ios/Hegemon/Fonts")
         texts = rootDir.resolve("../backend/russian.json")
+        words = rootDir.resolve("../backend/words")
     }
     variant.sources.res?.addGeneratedSourceDirectory(shared, Shared::res)
     variant.sources.assets?.addGeneratedSourceDirectory(shared, Shared::assets)

@@ -59,7 +59,7 @@ fun Store.doer(chat: String, id: String, found: Todo? = null) = (list?.tasks?.ro
 /** What the card says. */
 object ConsentWords {
     /** The privacy policy, a page of the relay's (relay/privacy.go), in the app's language. */
-    val policy get() = "https://hegemon.semenov.ai/privacy?lang=" + if (Language.russian) "ru" else "en"
+    val policy get() = "https://hegemon.semenov.ai/privacy?lang=" + Language.tongue.code
 
     fun title(e: Engine) = tr("May ${e.title} get your data?", "Передавать данные ${e.title}?")
 

@@ -45,7 +45,8 @@ import androidx.compose.ui.unit.dp
     val f = folder; val connected = p?.connected != null || f?.connected == true
 
     if (asks == "rename") return Rename(name, if (connected) tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
-        else tr("The folder in your projects gets the new name" + (if (chat != null) ", and the conversation goes on there." else "."), "Папка среди ваших проектов получит новое имя" + (if (chat != null) ", и разговор продолжится там." else ".")),
+        else if (chat != null) tr("The folder in your projects gets the new name, and the conversation goes on there.", "Папка среди ваших проектов получит новое имя, и разговор продолжится там.")
+        else tr("The folder in your projects gets the new name.", "Папка среди ваших проектов получит новое имя."),
         plain = !connected, good = { if (connected) ProjectName.validFree(it) else ProjectName.valid(ProjectName.slug(it)) }) { to ->
         close(); if (to != null) store.renameProject(name, if (connected) to.trim() else ProjectName.slug(to))
     }
@@ -115,12 +116,12 @@ private fun deleteNote(f: FolderInfo?, chat: Boolean, context: Context): String 
         else -> tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ")
     } + leaves
     val lost = ArrayList<String>()
-    if (f.changed > 0) lost += tr("${f.changed} uncommitted " + (if (f.changed == 1) "change" else "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))
+    if (f.changed > 0) lost += tr(if (f.changed == 1) "1 uncommitted change" else "${f.changed} uncommitted changes", many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))
     if (f.noRemote) lost += tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")
-    else if (f.unpushed > 0) lost += tr("${f.unpushed} " + (if (f.unpushed == 1) "commit" else "commits") + " not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")
+    else if (f.unpushed > 0) lost += tr(if (f.unpushed == 1) "1 commit not pushed anywhere" else "${f.unpushed} commits not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")
     for (r in f.repos) {
         val only = listOfNotNull(if (r.changed > 0) tr("${r.changed} uncommitted", "не закоммичено ${r.changed}") else null,
-            if (r.unpushed > 0) tr("${r.unpushed} " + (if (r.unpushed == 1) "commit" else "commits") + " on no server", "нет на сервере: " + many(r.unpushed, "коммит", "коммита", "коммитов")) else null)
+            if (r.unpushed > 0) tr(if (r.unpushed == 1) "1 commit on no server" else "${r.unpushed} commits on no server", "нет на сервере: " + many(r.unpushed, "коммит", "коммита", "коммитов")) else null)
         if (only.isNotEmpty()) lost += tr("in ${r.name} ", "в ${r.name} ") + only.joinToString(tr(" and ", " и "))
     }
     return if (lost.isEmpty()) s else s + tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joinToString() + "."

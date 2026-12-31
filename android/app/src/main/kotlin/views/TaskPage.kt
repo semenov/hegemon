@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
     val taps = remember(store, go, link) { Taps(link, task = { store.openTask(it, go) }, chat = { go(Route.Chat(it)) }) }
     val name = store.list?.row(r.chat)?.takeIf { !it.general }?.name?.takeIf { (store.projects?.size ?: 2) > 1 }; val here = m.meta.name
 
-    val all = t?.let { remember(it, own.comments(it), Language.russian) { own.comments(it) } }.orEmpty(); val rows = remember(all) { Remark.rows(all) }
+    val all = t?.let { remember(it, own.comments(it), Language.tongue) { own.comments(it) } }.orEmpty(); val rows = remember(all) { Remark.rows(all) }
     val now = if (t != null && (t.status == Stage.NeedsYou || t.status == Stage.Done)) all.lastOrNull { it.reports } else null
     val answering = t?.takeIf { it.talking != null }?.let { Author("agent", engine = it.engine) }
     val last = all.lastOrNull { it.isTalk }
@@ -176,10 +176,10 @@ import kotlinx.coroutines.launch
     if (t.status == Stage.New) {
         if (t.isParked || t.asker != null) LinkedTasks(t)
         val auto = chat.model.meta.auto
-        if (t.isParked) {} else if (t.toMerge) Rich(remember(t, Language.russian) { Words.plain(t.mergeLine) }, quiet)
+        if (t.isParked) {} else if (t.toMerge) Rich(remember(t, Language.tongue) { Words.plain(t.mergeLine) }, quiet)
         else if (t.answered || t.go || t.goesOn || t.stands == "busy") Text(t.standsLine, style = quiet)
         else if (!apart) {
-            t.lost?.let { l -> Rich(remember(l, Language.russian) { Words.plain(tr("It was to continue ${l.key}, “${l.name}”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
+            t.lost?.let { l -> Rich(remember(l, Language.tongue) { Words.plain(tr("It was to continue ${l.key}, “${l.name}”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
                 "Она должна была продолжить ${l.key} «${l.name}», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.")) }, quiet) }
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(Theme.raised).padding(horizontal = 12.dp)) {
                 SwitchRow(tr("Auto-start", "Автозапуск"), t.auto, if (!t.auto) tr("You start it yourself.", "Запускаете её вы.")
@@ -253,7 +253,7 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
         var output by remember { mutableStateOf("") }
         Every(2_000, run.task) { store.output(room, run.task)?.let { output = it } }
         if (output.isBlank()) Text(tr("No output yet", "Вывода пока нет"), style = ui(13.5, color = Theme.faint)) else Output(output, 8, Theme.text.copy(alpha = 0.85f), tail = true)
-        run.then?.ifEmpty { null }?.let { Rich(remember(it, Language.russian) { Words.plain(Markdown.plain(it).let { s -> tr("Then: $s", "Потом: $s") }) }, quiet(15)) }
+        run.then?.ifEmpty { null }?.let { Rich(remember(it, Language.tongue) { Words.plain(Markdown.plain(it).let { s -> tr("Then: $s", "Потом: $s") }) }, quiet(15)) }
     } }
     if (t.waitsForRun) Text(t.keepsLine, style = ui(13.5, color = Theme.faint).airy())
 }

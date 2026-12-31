@@ -49,7 +49,7 @@ class DemoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
-        intent.getStringExtra("language")?.let { Language.pick(this, if (it == "ru") Language.Choice.Russian else Language.Choice.English) }
+        intent.getStringExtra("language")?.let { Language.pick(this, Tongue.first(listOf(it))) }
         Known.projects(listOf("garden"))
         val held = ViewModelProvider(this)[Held::class.java]; val show = intent.getStringExtra("show") ?: "chat"
         val chat = held.chat ?: ChatModel("demo").also { c -> held.chat = c; held.viewModelScope.launch { fill(c, show) } }

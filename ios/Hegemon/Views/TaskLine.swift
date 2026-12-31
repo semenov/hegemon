@@ -27,7 +27,7 @@ struct ThingLine: Codable, Equatable, Sendable, Identifiable {
         }
         static func size(_ n: Double?) -> String {
             let gb = (n ?? 0) / 1_073_741_824
-            let s = gb >= 10 || gb == gb.rounded() ? String(Int(gb.rounded())) : String(format: "%.1f", locale: Locale(identifier: tr("en_US", "ru_RU")), gb)
+            let s = gb >= 10 || gb == gb.rounded() ? String(Int(gb.rounded())) : Language.shared.decimal(String(format: "%.1f", gb))
             return s + tr(" GB", " ГБ")
         }
     }

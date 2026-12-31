@@ -23,7 +23,7 @@ import java.time.format.DateTimeParseException
 ) {
     /** A status that isn't known is busy too. */
     val busy get() = status != "idle"
-    val doing get() = if (Language.russian) activityRu ?: activity else activity
+    val doing get() = activity?.let { ServerText.own(it, activityRu) }
     /** The chat over all the projects. */
     val general get() = project.isEmpty()
     val topic get() = project.startsWith("topic/")

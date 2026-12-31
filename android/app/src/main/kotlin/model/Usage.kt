@@ -25,7 +25,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class UsageReport(val since: Double = 0.0, /** Some records were lost. */ val gap: Boolean = false, val more: Boolean = false, val total: UsageRow = UsageRow(), val service: UsageRow? = null, val rows: List<UsageRow> = emptyList())
 
 object Amount {
-    private fun decimal(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0").let { tr(it, it.replace('.', ',')) }
+    private fun decimal(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0").let(Language::decimal)
 
     /** 850, 1.2K, 317K, 1.2M, 125M, 1.2B. */
     fun compact(x: Double): String {

@@ -298,7 +298,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
     if (notSent) return tr("Your message wasn't sent", "Ваше сообщение не отправлено")
     if (own) return c.doing ?: if (c.status == "thinking") tr("Thinking…", "Думает…") else tr("Working…", "Работает…")
     var p = plainLine(c.preview.orEmpty())
-    if (Language.russian && p.startsWith("You: ")) p = "Вы: " + p.drop(5) // the computer's
+    if (p.startsWith("You: ")) p = tr("You: ", "Вы: ") + p.drop(5) // the computer's
     return p.replaceFirst(Regex("^(#{1,3}|[-*•]) "), "")
 }
 

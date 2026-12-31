@@ -24,7 +24,7 @@ final class NotificationService: UNNotificationServiceExtension {
         original = content // should the time run out: without the buttons then
         #if !targetEnvironment(macCatalyst)
         if let g = note.glance, GlanceBoard.keep(g, of: mac) { WidgetCenter.shared.reloadAllTimelines() }
-        guard let kind = note.do, let to = note.to, let c = NoteButtons.category(kind, note.picks ?? [], russian: GlanceBoard.russian) else {
+        guard let kind = note.do, let to = note.to, let c = NoteButtons.category(kind, note.picks ?? [], in: GlanceBoard.tongue) else {
             contentHandler(content)
             return
         }

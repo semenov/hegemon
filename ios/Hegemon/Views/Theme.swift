@@ -211,7 +211,7 @@ extension Date {
 
 func formatDuration(_ ms: Int) -> String {
     let s = Double(ms) / 1000
-    if s < 60 { return tr(s < 10 ? String(format: "%.1fs", s) : "\(Int(s))s", s < 10 ? String(format: "%.1f с", s).replacingOccurrences(of: ".", with: ",") : "\(Int(s)) с") }
+    if s < 60 { return tr("\(s < 10 ? Language.shared.decimal(String(format: "%.1f", s)) : String(Int(s)))s", "\(s < 10 ? Language.shared.decimal(String(format: "%.1f", s)) : String(Int(s))) с") }
     let m = Int(s) / 60
     return tr("\(m)m \(Int(s) % 60)s", "\(m) мин \(Int(s) % 60) с")
 }

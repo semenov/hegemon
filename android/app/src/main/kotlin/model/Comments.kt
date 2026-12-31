@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
     val id: String, val at: Double = 0.0, val by: Author = Author("unknown"), val kind: String = "say", val text: String? = null, @SerialName("text_ru") val textRu: String? = null, val was: String? = null,
     val with: Attached? = null, val state: String? = null, /** Handed on by a chat. */ val passed: Boolean = false, /** It decided the matter. */ val decided: Boolean = false, val event: Todo.Event? = null,
 ) {
-    val words get() = (if (Language.russian) textRu?.ifEmpty { null } ?: text else text).orEmpty()
+    val words get() = ServerText.own(text.orEmpty(), textRu)
     val isTalk get() = kind != "event" && kind != "step"
     /** The agent's report, question or trouble, one of which stands whole on top of a task's page. */
     val reports get() = kind == "ask" || kind == "report" || kind == "failed"

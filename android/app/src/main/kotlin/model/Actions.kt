@@ -94,7 +94,7 @@ class AddingDevice(private val store: Store) {
 }
 
 /** Sends the letter that signs the computer in; null signs it out. */
-suspend fun Store.account(mail: String?) { call(if (mail != null) "POST" else "DELETE", "/api/account", mail?.let { buildJsonObject { put("mail", it); put("lang", if (Language.russian) "ru" else "en") } }, 40_000) }
+suspend fun Store.account(mail: String?) { call(if (mail != null) "POST" else "DELETE", "/api/account", mail?.let { buildJsonObject { put("mail", it); put("lang", Language.tongue.code) } }, 40_000) }
 /** Asked anew of Hegemon's server: what the computer remembers may be an hour old. */
 suspend fun Store.freshAccount(): DeviceList.Account? = call("GET", "/api/account", timeout = 40_000).read(DeviceList.Account.serializer())
 /** Deletes the email from Hegemon's server, with all its computers. */

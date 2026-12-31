@@ -18,7 +18,9 @@ state() {
   tree=$(cd .. && export GIT_INDEX_FILE=$index && git add -A . 2>/dev/null && git write-tree 2>/dev/null)
   rm -f $index $index.lock
   [[ -n $tree ]] || return 1
-  { git ls-tree $tree | grep -vE $'\t(ios|android|docs|\\.github)$'
+  # The apps' words in the other languages (backend/words/app-*.json) are looked at by tools/words.py, not by these.
+  { git ls-tree $tree | grep -vE $'\t(ios|android|docs|backend|\\.github)$'
+    git ls-tree -r $tree -- backend | grep -v $'\tbackend/words/app-'
     git ls-tree -r $tree -- docs/protocol.md ios/Hegemon/Model/Versions.swift ios/Hegemon/Model/RowByRow.swift
     cat ../docs/mine.md 2>/dev/null; go version; sw_vers 2>/dev/null; } | git hash-object --stdin
 }

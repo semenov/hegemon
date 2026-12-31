@@ -66,7 +66,7 @@ What each holds in full: `docs/contents.md`.
 - `mac-permissions.md`: macOS's questions about folders
 - `credentials.md`: signing, app ids
 - `mine.md`: the user's own, not in git: device ids, servers, where keys lie; before installing, deploying or touching a key
-- `language.md`: every new text in English and Russian, the app's words
+- `language.md`: the interface's eight languages, a new text, the tone and the app's words
 - `first-launch.md`, `few-projects.md`: the first launch; the app with one project
 - `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the card; the privacy policy is `relay/privacy.*.md` (what the relay keeps or sends changes: so does it)
 - `linux.md`: the server on Linux
@@ -77,8 +77,9 @@ What each holds in full: `docs/contents.md`.
 
 ## Easy to break without knowing
 
-- Every text the user sees is in two languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's. A text in
-  Swift that Android has too is changed in both (`tools/words.py`, run by `tools/test.sh`).
+- Every text the user sees is in eight languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's, and the six
+  others at once by whoever adds it: `tools/words.py --missing`, then `--put` (`docs/language.md`, A new text; `tools/test.sh` fails without).
+  A text in Swift that Android has too is changed in both. Never a sentence glued with `+`, nor the app's name in a translation: `{app}`.
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs.
 - Never kill the real `hegemon serve`: this session is its child. Only test servers started with a scratch `TOWER_STATE`
   (`ps eww <pid> | grep scratch`).

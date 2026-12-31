@@ -202,9 +202,7 @@ func pushTo(d pairedDevice, n pushNote) {
 
 // in is the note in the phone's language.
 func (n pushNote) in(lang string) pushNote {
-	if lang == "ru" {
-		n.Title, n.Body = cmp.Or(n.TitleRu, n.Title), cmp.Or(n.BodyRu, n.Body)
-	}
+	n.Title, n.Body = ownIn(lang, n.Title, n.TitleRu), ownIn(lang, n.Body, n.BodyRu)
 	return n
 }
 

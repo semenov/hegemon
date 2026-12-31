@@ -580,9 +580,9 @@ What agents write is Markdown: paragraphs (a line break stays a break), headings
 
 # Languages
 
-- The server's own texts (errors, notices, reasons) are English on the wire. `backend/russian.json` has them in Russian, with `*` for what varies, and the app carries that file with it and translates as it shows (`ServerText` in `Language.swift`; `russian.go` is the same for notifications). An agent's words are never translated.
+- The server's own texts (errors, notices, reasons) are English on the wire. `backend/russian.json` has them in Russian, with `*` for what varies, and the app carries that file with it and translates as it shows (`ServerText` in `Language.swift`; `russian.go` is the same for notifications); `backend/words/server-<lang>.json` has the other languages, with `{1}` in the values, `languages.go`. An agent's words are never translated.
 - Where the text is made up on the spot, there's a second field: `activity_ru`, `title_ru`, `question_ru`, `why_ru`, `project_ru`, `text_ru`. "Empty project" as a description, and "New topic" as a title, are the server's words too.
-- `lang` is told only with the notifications' address.
+- `lang` (`en`, `ru`, `de`, `fr`, `es`, `pt-BR`, `ja`, `ko`; an unknown one is English) is told only with the notifications' address and the glance.
 
 # Versions
 

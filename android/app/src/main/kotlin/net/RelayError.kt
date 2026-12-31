@@ -20,7 +20,7 @@ sealed class RelayError(val logged: String) : IOException(logged) {
         is Offline -> tr("The computer is offline: it's asleep, or Hegemon isn't running on it.", "Компьютер не в сети: он спит, или на нём не запущен Hegemon.")
         is NotPaired -> tr("This device isn't connected to the computer any more. Connect it again from the settings, with a new code.", "Это устройство больше не подключено к компьютеру. Подключите его заново в настройках, по новому коду.")
         is Refused -> ServerText.show(why)
-        is Protocol -> tr("Connection error: $why", "Ошибка соединения: ${ServerText.russian(why)}")
+        is Protocol -> tr("Connection error: ${ServerText.show(why)}", "Ошибка соединения: ${ServerText.show(why)}")
         is Timeout -> tr("The computer didn't answer in time.", "Компьютер не ответил вовремя.")
         is Lost -> tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
         is NoInternet -> tr("There's no internet on this device.", "На этом устройстве нет интернета.")

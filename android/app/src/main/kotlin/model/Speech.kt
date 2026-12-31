@@ -21,7 +21,7 @@ import java.util.Locale
     /** absent, loading, preparing, ready, failed, cannot */ val state: String = "absent",
     val size: Long = 0, val done: Long = 0, val why: String? = null,
 ) {
-    val goodFor get() = if (Language.russian && aboutRu.isNotEmpty()) aboutRu else about
+    val goodFor get() = ServerText.own(about, aboutRu)
     val ready get() = state == "ready"
     val going get() = state == "loading" || state == "preparing"
     val progress get() = if (state == "preparing" || ready) 1f else if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else 0f
@@ -205,7 +205,7 @@ class Speech(private val world: World) {
         /** By the system's name for it. `alone`: with a capital, in a list of its own. */
         fun language(code: String, alone: Boolean = true): String {
             val l = Language.locale; val name = Locale.forLanguageTag(code).getDisplayLanguage(l).ifEmpty { code }
-            return if (alone) name.replaceFirstChar { it.titlecase(l) } else name.replaceFirstChar { it.lowercase(l) }.takeIf { Language.russian } ?: name
+            return if (alone) name.replaceFirstChar { it.titlecase(l) } else if (Language.tongue == Tongue.English || Language.tongue == Tongue.German) name else name.replaceFirstChar { it.lowercase(l) }
         }
     }
 }

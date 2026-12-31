@@ -95,7 +95,7 @@ struct AroundCard: View {
     }
 
     static func waiting(_ n: Int) -> String {
-        tr("\(n) task " + (n == 1 ? "branch" : "branches") + " not merged", "Не влито: " + many(n, "ветка задачи", "ветки задач", "веток задач"))
+        tr(n == 1 ? "1 task branch not merged" : "\(n) task branches not merged", "Не влито: " + many(n, "ветка задачи", "ветки задач", "веток задач"))
     }
 
     private func word(_ hint: String, _ say: @escaping (String) -> Void) -> some View {
@@ -219,8 +219,8 @@ struct AroundSheet: View {
                          : tr("The repository moves one folder down, into repos/, as it is, with everything uncommitted. The project keeps its name, chat and tasks. First the chat says what goes where, and asks.", "Репозиторий переедет на папку глубже, в repos/, как есть, со всем незакоммиченным. Имя, чат и задачи проекта останутся. Сначала чат расскажет, что куда ляжет, и спросит."))
                         .font(.ui(14)).foregroundStyle(Theme.muted)
                     button(tr("Prepare it in the chat", "Подготовить в чате")) {
-                        go(tr("Make this a private project around \(several ? "its repositories" : "this repository"). First tell me what goes where and what might break, and ask.",
-                              "Сделай этот проект личным вокруг \(several ? "его репозиториев" : "этого репозитория"). Сначала расскажи, что куда ляжет и что может сломаться, и спроси."), [])
+                        go(several ? tr("Make this a private project around its repositories. First tell me what goes where and what might break, and ask.", "Сделай этот проект личным вокруг его репозиториев. Сначала расскажи, что куда ляжет и что может сломаться, и спроси.")
+                            : tr("Make this a private project around this repository. First tell me what goes where and what might break, and ask.", "Сделай этот проект личным вокруг этого репозитория. Сначала расскажи, что куда ляжет и что может сломаться, и спроси."), [])
                     }
                 }
             }
@@ -246,7 +246,7 @@ struct AroundSheet: View {
                      "Адрес репозитория; если их несколько, каждый с новой строки. С любого сервера: GitHub, GitLab, сервер компании. Их склонирует git на Маке с тем входом, что у него есть."))
                 .font(.ui(13)).foregroundStyle(Theme.muted)
             button(tr("Create the project", "Создать проект")) {
-                go(tr("Make a project around " + (addresses.count == 1 ? "this repository:" : "these repositories:"), "Сделай проект вокруг " + (addresses.count == 1 ? "этого репозитория:" : "этих репозиториев:")) + "\n" + addresses.joined(separator: "\n"), addresses)
+                go((addresses.count == 1 ? tr("Make a project around this repository:", "Сделай проект вокруг этого репозитория:") : tr("Make a project around these repositories:", "Сделай проект вокруг этих репозиториев:")) + "\n" + addresses.joined(separator: "\n"), addresses)
             }
             .disabled(addresses.isEmpty || sending).opacity(addresses.isEmpty || sending ? 0.4 : 1)
             if let error {

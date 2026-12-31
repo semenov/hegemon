@@ -136,23 +136,23 @@ struct TaskList: View {
         if auto?.on == true, let p = auto?.pace, p.till == nil || (p.until ?? 0) / 1000 > Date().timeIntervalSince1970 { return p.words }
         if auto?.on == true, let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
             let d = Date(timeIntervalSince1970: u / 1000)
-            let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", "
-            if let cap = auto?.cap { return atCeiling(cap, nil, day + TimeStamp.clock(d)) }
+            let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", ", at = day + TimeStamp.clock(d)
+            if let cap = auto?.cap { return atCeiling(cap, nil, at) }
             if let left = auto?.spare {
-                return tr("\(left)% of the agent's limit is left, kept for your chats. They go on by themselves at \(day)\(TimeStamp.clock(d)).",
-                          "Осталось \(left)% лимита агента, они для ваших чатов. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
+                return tr("\(left)% of the agent's limit is left, kept for your chats. They go on by themselves at \(at).",
+                          "Осталось \(left)% лимита агента, они для ваших чатов. Пойдут дальше сами: \(at).")
             }
             if auto?.jobs != nil { // else it may be another wait
-                return tr("The agent's limit is used up. They go on by themselves at \(day)\(TimeStamp.clock(d)).", "Лимит агента исчерпан. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
+                return tr("The agent's limit is used up. They go on by themselves at \(at).", "Лимит агента исчерпан. Пойдут дальше сами: \(at).")
             }
-            return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
+            return tr("Waiting until \(at), then they go on.", "Ждут до \(at), потом пойдут дальше.")
         }
         if auto?.on == true, let t = chat.todos.first(where: { $0.pausedTill != nil }), let left = t.spare, let till = t.pausedTill { // it keeps its place, so no other is next
             if let cap = t.cap { return atCeiling(cap, t.agent, till) }
             return tr("\(left)% of the \(t.agent) limit is left, kept for your chats. Its tasks go on by themselves at \(till).",
                       "Осталось \(left)% лимита \(t.agent), они для ваших чатов. Его задачи пойдут дальше сами: \(till).")
         }
-        if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(b)", "Следующая ждёт того, что работает в чате: \(ServerText.russian(b))") }
+        if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(ServerText.show(b))", "Следующая ждёт того, что работает в чате: \(ServerText.show(b))") }
         if let h = auto?.held {
             return h.words + (h.for.isEmpty ? "" : tr(" To start one now, swipe it right.", " Чтобы начать задачу сейчас, смахните её вправо."))
         }
@@ -161,7 +161,7 @@ struct TaskList: View {
             return tr("They start by themselves, one after another.", "Запускаются сами, по одной.")
                 + (auto?.jobs == nil ? "" : tr(" Those that change no files go beside them.", " Те, что не меняют файлы, идут рядом."))
         }
-        if let w = auto?.why { return tr("Stopped: \(w)", "Остановлены: \(ServerText.russian(w))") }
+        if let w = auto?.why { return tr("Stopped: \(ServerText.show(w))", "Остановлены: \(ServerText.show(w))") }
         return tr("On hold. You start each one yourself.", "На паузе. Каждую запускаете вы.")
     }
 

@@ -27,7 +27,7 @@ STATE = HOME / "hegemon.json"
 APPS = Path(os.environ.get("HEGEMON_APPS", "/Applications"))
 SERVER = ["backend", "Makefile", "tools/sign.sh", "tools/go.sh"]
 # What the app is made of: not its tests, but the server's texts, which it has too (project.yml).
-APP = ["ios", "backend/russian.json", ":!ios/HegemonTests", ":!ios/HegemonUITests"]
+APP = ["ios", "backend/russian.json", "backend/words", ":!ios/HegemonTests", ":!ios/HegemonUITests"]
 PATHS = {"push": None, "phone": APP, "ipad": APP, "mac": APP, "server": SERVER}
 NAMES = {"push": "GitHub", "phone": "iPhone", "ipad": "iPad", "mac": "Mac app", "server": "server"}
 USUAL = ["push", "phone", "mac", "server"]

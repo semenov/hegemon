@@ -164,7 +164,7 @@ final class ComputerVoice {
         var why: String?
 
         enum CodingKeys: String, CodingKey { case id, name, about, languages, several, state, size, done, why, aboutRU = "about_ru" }
-        var goodFor: String { Language.shared.russian && !aboutRU.isEmpty ? aboutRU : about }
+        var goodFor: String { ServerText.own(about, aboutRU) }
         var going: Bool { state == "loading" || state == "preparing" }
         var progress: Double { state == "preparing" ? 1 : size > 0 ? min(1, Double(done ?? 0) / Double(size)) : 0 }
     }

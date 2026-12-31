@@ -45,14 +45,15 @@ enum TaskSpan {
     private static func hours(_ h: Double) -> String {
         var s = h < 9.95 ? String(format: "%.1f", h) : "\(Int(h.rounded()))"
         if s.hasSuffix(".0") { s.removeLast(2) }
-        return tr("\(s)h", "\(s.replacingOccurrences(of: ".", with: ",")) ч")
+        return tr("\(Language.shared.decimal(s))h", "\(Language.shared.decimal(s)) ч")
     }
 
     private static let dash = "\u{2060}–\u{2060}" // no line ends at it
 
     /// "5–20m", "30m–2h", of minutes.
     static func range(_ low: Int, _ high: Int) -> String {
-        if high < 90 { return tr("\(low)\(dash)\(high)m", "\(low)\(dash)\(high) мин") }
+        let span = "\(low)\(dash)\(high)"
+        if high < 90 { return tr("\(span)m", "\(span) мин") }
         let to = hours(Double(high) / 60)
         if low < 60 { return tr("\(low)m", "\(low) мин") + dash + to }
         return hours(Double(low) / 60).filter { !$0.isLetter && !$0.isWhitespace } + dash + to
@@ -190,7 +191,7 @@ struct DoneStats: View {
         let long = most >= 99.5 * 60000
         let value = { (ms: Double) in
             let s = long ? String(format: "%.1f", ms / 3600_000) : "\(max(1, Int((ms / 60000).rounded())))"
-            return tr(s, s.replacingOccurrences(of: ".", with: ","))
+            return Language.shared.decimal(s)
         }
         return VStack(alignment: .leading, spacing: 8) {
             Text(long ? tr("Request to done, by week, hours", "От просьбы до готового по неделям, ч")

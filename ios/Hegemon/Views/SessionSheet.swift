@@ -243,13 +243,13 @@ struct SessionSheet: View {
             s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
         }
         var lost: [String] = []
-        if f.changed > 0 { lost.append(tr("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
+        if f.changed > 0 { lost.append(tr(f.changed == 1 ? "1 uncommitted change" : "\(f.changed) uncommitted changes", many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
         if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }
-        else if f.unpushed > 0 { lost.append(tr("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
+        else if f.unpushed > 0 { lost.append(tr(f.unpushed == 1 ? "1 commit not pushed anywhere" : "\(f.unpushed) commits not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
         for r in f.repos ?? [] {
             var only: [String] = []
             if let n = r.changed, n > 0 { only.append(tr("\(n) uncommitted", "не закоммичено \(n)")) }
-            if let n = r.unpushed, n > 0 { only.append(tr("\(n) " + (n == 1 ? "commit" : "commits") + " on no server", "нет на сервере: " + many(n, "коммит", "коммита", "коммитов"))) }
+            if let n = r.unpushed, n > 0 { only.append(tr(n == 1 ? "1 commit on no server" : "\(n) commits on no server", "нет на сервере: " + many(n, "коммит", "коммита", "коммитов"))) }
             if !only.isEmpty { lost.append(tr("in \(r.name) ", "в \(r.name) ") + only.joined(separator: tr(" and ", " и "))) }
         }
         if !lost.isEmpty { s += tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joined(separator: ", ") + "." }
@@ -349,7 +349,7 @@ struct SessionCost: View {
             let d = Date(timeIntervalSince1970: s)
             let cal = Calendar.current
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
-            parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
+            parts.append(tr("since ", "начало: ") + ([.english, .german].contains(Language.shared.tongue) ? day : day.lowercasedFirst) + TimeStamp.clock(d))
         }
         parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в вашу подписку ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : openCode ? go : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")

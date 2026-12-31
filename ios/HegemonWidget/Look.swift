@@ -17,7 +17,13 @@ extension Font {
     }
 }
 
-func tr(_ english: @autoclosure () -> String, _ russian: @autoclosure () -> String) -> String { GlanceBoard.russian ? russian() : english() }
+func tr(_ english: Phrase, _ russian: @autoclosure () -> String) -> String {
+    switch GlanceBoard.tongue {
+    case .english: english.text
+    case .russian: russian()
+    case let t: Wordbook.of(t).say(english, russian)
+    }
+}
 
 private func many(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
     let d = n % 10, h = n % 100

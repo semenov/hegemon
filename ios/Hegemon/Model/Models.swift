@@ -558,7 +558,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
 
 private func spoken(_ english: String?, _ russian: String?) -> String? {
     guard let e = english, !e.isEmpty else { return nil }
-    return Language.shared.russian ? russian ?? e : e
+    return ServerText.own(e, russian)
 }
 
 struct ChatState: Decodable, Equatable, Sendable {

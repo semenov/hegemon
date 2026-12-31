@@ -37,7 +37,7 @@ import XCTest
 
     /// Rows that can't be read are left out without a word: so each is counted.
     func testAllIsRead() async throws {
-        for l in [Language.Choice.english, .russian] {
+        for l in [Tongue.english, .russian] {
             Language.shared.pick(l)
             try await call("POST", "/api/push", ["lang": Language.shared.code])
             came = []

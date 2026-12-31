@@ -1,7 +1,80 @@
-# The interface's language: English and Russian
+# The interface's languages
 
-The user asked, Dec 24: a Russian interface, switched in the settings, by default as the system. It's apart from the agents'
-language (`docs/settings.md`, Settings), which it doesn't touch.
+English and Russian in the code, side by side; German, French, Spanish, Brazilian Portuguese, Japanese and Korean in shared files by the English text
+(hgm-vss2c3, Dec 31). Chinese, Arabic and Hebrew are put off: Claude and ChatGPT aren't offered in China, the other two need a mirrored interface.
+It's apart from the agents' language (`docs/settings.md`, Settings), which it doesn't touch.
+
+## A new text
+
+1. In the code, as before: `tr("Tasks", "Задачи")` in the apps, English in the server and its Russian in `backend/russian.json`.
+2. `tools/words.py --missing` lists what has no translation yet, for each language, with the Russian and the place. `tools/test.sh` fails until it's empty.
+3. Translate into all six at once, by the tone and the words below, and put them in: `tools/words.py --put` takes JSON on its input,
+   `{"Tasks": {"de": "Aufgaben", "fr": "Tâches", "es": "Tareas", "pt-BR": "Tarefas", "ja": "タスク", "ko": "작업"}}`. It checks and sorts, no editing by hand.
+4. An English text changed or gone: put the new one, then `tools/words.py --tidy` takes out what nobody uses.
+
+- The files: `backend/words/app-<lang>.json` (both apps), `server-<lang>.json` (the server's texts: the server's pushes and the apps' `ServerText`).
+  Keys: `{1}`, `{2}` for what varies in the apps, `*` in the server's as in `russian.json`; in the values always `{1}`, `{2}`, in any order.
+- **Plural** by the number in a place: `{1} {1|Aufgabe|Aufgaben}`. French and Portuguese take the first for 0 and 1, German and Spanish for 1 only, Japanese and Korean have no need of it.
+- **The app's name** is `{app}` in the values and in the keys; it stands in one place for each: `appName` in `Phrase.swift`, `languages.go`, `APP_NAME` in `Wordbook.kt`.
+- The same English with two meanings: `Closed ‹Закрытые›` as the key takes the Russian along.
+- **No sentence glued of pieces**: other languages have another order. `tr("Moved to \(x), \(y)", …)` whole, not `tr("Moved to ") + x`. words.py refuses `+`.
+  A piece that is left with a space at its end ("Read ") is translated with a colon ("Gelesen: ") where the order would be another.
+- No translation: English is shown. A language is offered once `app-<lang>.json` is there.
+- `words/pieces.json`: what the server puts together in the code with its Russian beside it, not in `russian.json`: `texts`, and `names`, a command's
+  (key `▸ Edit *`), which the apps put together anew. `TestPieces` fails when one is missing.
+- Dates and numbers by the language: `Language.shared.dates("dMMM")`, `decimal()`. "Mac" becomes "computer" for a Linux machine by a table of forms
+  (`Computer.words`): in a `trc` text write only forms that are in it.
+- The language is the system's, or the one picked for the app in iOS/Android's settings. Our menu has System, English, Русский and the one in use; no more were added.
+- Kotlin's strings come filled in already, so `Wordbook.kt` finds the key by its shape: two texts that fit one string are refused by words.py.
+
+## Tone and words
+
+As good apps speak, not word by word: short, plain, no exclamation marks. If the English is a joke of words, say the sense.
+
+| | Address | Buttons | Marks |
+|---|---|---|---|
+| de | du, small | infinitive: „Löschen“ | „…“, compounds without English hyphens where possible |
+| fr | vous | infinitive: « Supprimer » | « … » and : ; ? ! with a no-break space before |
+| es | tú, neutral for Spain and America | infinitive: «Eliminar» | «…», ¿…? |
+| pt-BR | você | infinitive: “Excluir” | “…” |
+| ja | です・ます, no pronoun | noun or dictionary form: 削除, 開く | 「…」, 、。, a space between Latin and Japanese isn't put |
+| ko | 해요체 | noun: 삭제, 열기 | ‘…’, particles in both forms after a name: 을(를) |
+
+| English | de | fr | es | pt-BR | ja | ko |
+|---|---|---|---|---|---|---|
+| task | Aufgabe | tâche | tarea | tarefa | タスク | 작업 |
+| project | Projekt | projet | proyecto | projeto | プロジェクト | 프로젝트 |
+| project chat | Projektchat | chat du projet | chat del proyecto | chat do projeto | プロジェクトチャット | 프로젝트 채팅 |
+| general chat | Allgemeiner Chat | chat général | chat general | chat geral | 全体チャット | 전체 채팅 |
+| topic | Thema | sujet | tema | tópico | トピック | 주제 |
+| conversation | Gespräch | conversation | conversación | conversa | 会話 | 대화 |
+| Inbox | Eingang | Boîte de réception | Bandeja de entrada | Caixa de entrada | 受信箱 | 받은 편지함 |
+| Needs you | Braucht dich | À vous de jouer | Te necesita | Precisa de você | 要対応 | 확인 필요 |
+| In progress | In Arbeit | En cours | En curso | Em andamento | 進行中 | 진행 중 |
+| Waiting | Wartet | En attente | En espera | Em espera | 待機中 | 대기 중 |
+| Not started | Nicht begonnen | Non commencées | Sin empezar | Não iniciadas | 未着手 | 시작 전 |
+| Done | Fertig | Terminé | Hecho | Concluído | 完了 | 완료 |
+| queue | Warteschlange | file d'attente | cola | fila | キュー | 대기열 |
+| agent | Agent | agent | agente | agente | エージェント | 에이전트 |
+| sign in / out | anmelden / abmelden | se connecter / se déconnecter | iniciar / cerrar sesión | entrar / sair | サインイン / サインアウト | 로그인 / 로그아웃 |
+| limits, usage | Limits, Nutzung | limites, utilisation | límites, uso | limites, uso | 上限, 使用量 | 한도, 사용량 |
+| Auto-start | Autostart | Démarrage auto | Inicio automático | Início automático | 自動開始 | 자동 시작 |
+| copy of the project | Kopie | copie | copia | cópia | コピー | 사본 |
+| branch, commit, merge | Branch, Commit, mergen | branche, commit, fusionner | rama, commit, fusionar | branch, commit, fazer merge | ブランチ、コミット、マージ | 브랜치, 커밋, 병합 |
+| changes | Änderungen | modifications | cambios | alterações | 変更 | 변경 사항 |
+| permission, Allow, Deny | Erlaubnis, Erlauben, Ablehnen | autorisation, Autoriser, Refuser | permiso, Permitir, Denegar | permissão, Permitir, Negar | 許可, 許可, 拒否 | 권한, 허용, 거부 |
+| pair (a device) | koppeln | associer | vincular | parear | ペアリング | 연결 |
+| computer | Computer | ordinateur | ordenador | computador | コンピュータ | 컴퓨터 |
+| secret | Secret | secret | secreto | segredo | シークレット | 시크릿 |
+| dictation | Diktat | dictée | dictado | ditado | 音声入力 | 받아쓰기 |
+| draft | Entwurf | brouillon | borrador | rascunho | 下書き | 초안 |
+| archive | Archiv | archives | archivo | arquivo | アーカイブ | 보관함 |
+
+Relay, Mac, iPhone, Claude, Codex, git, GitHub, HQ and a command's name stay as they are.
+
+## English and Russian
+
+The user asked, Dec 24: a Russian interface, by default as the system.
 
 - **A new text in the app is `tr("Tasks", "Задачи")`**, both side by side (`Model/Language.swift`); no string catalog, so a missing
   translation doesn't compile. A bare `Text("...")` stays English. With a number: `many(n, "задача", "задачи", "задач")`. Never in a

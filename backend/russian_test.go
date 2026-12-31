@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -173,3 +175,97 @@ func TestPushLanguage(t *testing.T) {
 		t.Errorf("English: %+v", e)
 	}
 }
+
+// ---- the other languages (languages.go) ----
+
+func TestWords(t *testing.T) {
+	de := newWords(map[string]string{"No such chat": "Diesen Chat gibt es nicht", "Merged into *: * commits": "{2} {2|Commit|Commits} in {1} gemergt", "*: * has finished": "{1}: {2} ist fertig",
+		"The tasks stopped: *": "Aufgaben gestoppt: {1}", "two tasks in a row failed": "zwei Aufgaben nacheinander fehlgeschlagen", "Open {app}": "{app} öffnen", "▸ Edit *": "x", "Jan *, *": "{1}. Jan., {2}", "*. It resets *": "{1}. Neu ab {2}"})
+	for _, k := range [][2]string{
+		{"No such chat", "Diesen Chat gibt es nicht"},
+		{"Merged into main: 3 commits", "3 Commits in main gemergt"},
+		{"Merged into main: 1 commits", "1 Commit in main gemergt"},
+		{"The tasks stopped: two tasks in a row failed", "Aufgaben gestoppt: zwei Aufgaben nacheinander fehlgeschlagen"},
+		{"Used up. It resets Jan 2, 15:04", "Used up. Neu ab 2. Jan., 15:04"},
+		{"Open Hegemon", appName + " öffnen"},
+		{"Edit a.go", "Edit a.go"}, // only a command's name, the apps' business
+		{"something else", "something else"},
+		{"", ""},
+	} {
+		if got := de.say("de", k[0]); got != k[1] {
+			t.Errorf("%q: %q, want %q", k[0], got, k[1])
+		}
+	}
+	for _, k := range [][3]string{{"fr", "0", "a"}, {"pt-BR", "1", "a"}, {"es", "0", "b"}, {"de", "shop", "b"}} {
+		if got := fillWords(k[0], "{1|a|b}", []string{k[1]}); got != k[2] {
+			t.Errorf("%v: %q", k, got)
+		}
+	}
+	if got := sayIn("../x", "No such chat"); got != "No such chat" {
+		t.Error(got)
+	}
+	// An agent's words are the same in both, and stay so.
+	if got := ownIn("xx", "No such chat\nClaude's words", "Такого чата нет\nClaude's words"); got != "No such chat\nClaude's words" {
+		t.Error(got)
+	}
+}
+
+// What the server puts together in the code with its Russian beside it, instead of in russian.json, is in words/pieces.json, for the translators.
+func TestPieces(t *testing.T) {
+	var p struct{ Texts, Names []string }
+	b, _ := wordFiles.ReadFile("words/pieces.json")
+	if err := json.Unmarshal(b, &p); err != nil {
+		t.Fatal(err)
+	}
+	for en := range ruVerbs {
+		if !slices.Contains(p.Names, wordPiece+en) {
+			t.Errorf("not in words/pieces.json, names: %q", wordPiece+en)
+		}
+	}
+	all := map[string]string{}
+	if err := json.Unmarshal(russianJSON, &all); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range p.Texts {
+		all[s] = "~"
+	}
+	known := newWords(all)
+	files, _ := os.ReadDir(".")
+	fset := token.NewFileSet()
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".go") || strings.HasSuffix(f.Name(), "_test.go") || f.Name() == "command_title.go" {
+			continue
+		}
+		tree, err := parser.ParseFile(fset, f.Name(), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check := func(en, ru ast.Expr) {
+			s, r := skeleton(en), skeleton(ru)
+			if !hasCyrillic(r) || !hasLatin(s) {
+				return
+			}
+			if filled := strings.ReplaceAll(s, "*", "Xx7"); known.say("xx", filled) == filled {
+				t.Errorf("%s: not in words/pieces.json: %q", fset.Position(en.Pos()), s)
+			}
+		}
+		ast.Inspect(tree, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CompositeLit:
+				if id, ok := n.Type.(*ast.Ident); ok && id.Name == "titled" && len(n.Elts) == 2 {
+					check(n.Elts[0], n.Elts[1])
+				}
+			case *ast.AssignStmt: // n.Title, n.TitleRu = …
+				if len(n.Lhs) >= 2 && len(n.Rhs) == len(n.Lhs) {
+					if l, ok := n.Lhs[1].(*ast.SelectorExpr); ok && strings.HasSuffix(l.Sel.Name, "Ru") {
+						check(n.Rhs[0], n.Rhs[1])
+					}
+				}
+			}
+			return true
+		})
+	}
+}
+
+func hasCyrillic(s string) bool { return regexp.MustCompile(`\p{Cyrillic}`).MatchString(s) }
+func hasLatin(s string) bool    { return regexp.MustCompile(`[A-Za-z]{2}`).MatchString(s) }

@@ -644,8 +644,8 @@ private struct AgentRow: View {
             }
             .lineLimit(1)
             if let e = line.agent.endsSoon {
-                words(tr("Sign in again soon: this one ends by \(e.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "en_US"))))",
-                         "Скоро нужен новый вход: этот закончится не позже \(e.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "ru_RU"))))"), Theme.attention)
+                words(tr("Sign in again soon: this one ends by \(e.formatted(.dateTime.day().month(.wide).locale(Language.shared.locale)))",
+                         "Скоро нужен новый вход: этот закончится не позже \(e.formatted(.dateTime.day().month(.wide).locale(Language.shared.locale)))"), Theme.attention)
             }
             if line.agent.metered {
                 words(tr("Paid by use, with an API key", "Оплата по расходу, по ключу API"))

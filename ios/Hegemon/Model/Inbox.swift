@@ -65,7 +65,7 @@ struct InboxEntry: Codable, Equatable, Sendable, Identifiable {
         case projectRu = "project_ru", questionRu = "question_ru", whyRu = "why_ru"
     }
 
-    private func own(_ s: String, _ ru: String?) -> String { Language.shared.russian ? ru.flatMap { $0.isEmpty ? nil : $0 } ?? s : s }
+    private func own(_ s: String, _ ru: String?) -> String { ServerText.own(s, ru) }
     /// Its row under Closed is another than the one that waited.
     var closedRow: String { "closed/" + id }
     var asks: String { own(question, questionRu) }
@@ -151,7 +151,7 @@ struct Comment: Decodable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey { case id, at, by, kind, text, was, with, state, passed, decided, event, textRu = "text_ru" }
 
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
-    var words: String { Language.shared.russian ? textRu.flatMap { $0.isEmpty ? nil : $0 } ?? text ?? "" : text ?? "" }
+    var words: String { ServerText.own(text ?? "", textRu) }
     var isTalk: Bool { !["event", "step"].contains(kind) }
 }
 

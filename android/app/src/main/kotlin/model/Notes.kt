@@ -43,7 +43,7 @@ data class Place(val chat: String? = null, val task: String? = null, val entry: 
 }
 
 /** Where this device's notifications go; an empty token, nowhere: they aren't allowed here. */
-data class PushAddress(val token: String, val russian: Boolean)
+data class PushAddress(val token: String, val lang: String)
 
 /** What a computer's store needs of the notifications; the tests have none. */
 interface Told {
@@ -107,7 +107,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         addressChanged()
     }
 
-    override fun address(): PushAddress? = if (!allowed) PushAddress("", Language.russian) else token?.let { PushAddress(it, Language.russian) }
+    override fun address(): PushAddress? = if (!allowed) PushAddress("", Language.tongue.code) else token?.let { PushAddress(it, Language.tongue.code) }
 
     // The question, and what goes wrong
 

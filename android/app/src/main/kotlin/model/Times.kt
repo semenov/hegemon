@@ -46,7 +46,7 @@ object Times {
     /** How long an answer or a step took: "3.4s", "2m 5s". */
     fun duration(ms: Long): String {
         val s = ms / 1000
-        if (ms < 10_000) { val t = String.format(Locale.ROOT, "%.1f", ms / 1000.0); return tr("${t}s", "${t.replace('.', ',')} с") }
+        if (ms < 10_000) { val t = String.format(Locale.ROOT, "%.1f", ms / 1000.0); return Language.decimal(t).let { tr("${it}s", "$it с") } }
         if (s < 60) return tr("${s}s", "$s с")
         return tr("${s / 60}m ${s % 60}s", "${s / 60} мин ${s % 60} с")
     }
@@ -65,13 +65,14 @@ object Times {
         return if (m < 99.5) tr("${m.roundToInt()}m", "${m.roundToInt()} мин") else hours(m / 60)
     }
     private fun count(h: Double) = if (h < 9.95) String.format(Locale.ROOT, "%.1f", h).removeSuffix(".0") else "${h.roundToInt()}"
-    private fun hours(h: Double) = count(h).let { tr("${it}h", "${it.replace('.', ',')} ч") }
+    private fun hours(h: Double) = Language.decimal(count(h)).let { tr("${it}h", "$it ч") }
 
     private const val DASH = "\u2060–\u2060" // no line ends at it
     /** "5–20m", "30m–2h", of minutes. */
     fun range(low: Int, high: Int): String {
-        if (high < 90) return tr("$low$DASH${high}m", "$low$DASH$high мин")
-        val from = if (low < 60) tr("${low}m", "$low мин") else count(low / 60.0).let { if (Language.russian) it.replace('.', ',') else it }
+        val span = "$low$DASH$high"
+        if (high < 90) return tr("${span}m", "$span мин")
+        val from = if (low < 60) tr("${low}m", "$low мин") else Language.decimal(count(low / 60.0))
         return from + DASH + hours(high / 60.0)
     }
 
