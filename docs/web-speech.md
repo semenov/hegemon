@@ -1,6 +1,6 @@
 # Recognizing speech in the browser itself: a trial, not built
 
-hgm-gvzrg8, Dec 31. The user asked whether the page can do without the computer for this; "yes, through the Mac and a trial in the browser". What the page has: `docs/web-app.md`, Dictation.
+hgm-gvzrg8, Dec 31. The user asked whether the page can do without the computer for this; "yes, through the Mac and a trial in the browser". What the page has: `docs/web-dictation.md`.
 
 **Advice: don't build it.** It works, but the page is of no use without the computer anyway, and that recognizes the same words faster, with nothing to download. For a phone there are the apps with a model of their own.
 What would change this: a page that has to dictate with the computer away, or a wish that the voice never leave the device. Then for computers only, by choice, never by itself.
@@ -45,7 +45,7 @@ Tried in all three browsers with the headers of `nginx.conf`:
   It would break pictures and frames from strangers' addresses, which we have none of.
 - **The danger**: a hole in the library stays in a worker that sees sound and no chats; but it runs at our origin, so it can reach what's stored there, the keys in IndexedDB too (they can be used, not taken out).
   And 15 MB of a program that nobody reads through come to a page whose worth is that it's small.
-- The page for other devices also has the microphone closed (`docs/web-app.md`, Dictation).
+- The page for other devices has the microphone since hgm-bmyzds, through the computer too (`docs/web-dictation.md`).
 
 ## The model's 252 MB
 
