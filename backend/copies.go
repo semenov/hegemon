@@ -747,12 +747,14 @@ func put(src, dst string) error {
 	return copyFile(src, dst, st)
 }
 
-// copiesLoop looks for them once an hour, and for what builds left in the others more often (builds.go).
+// copiesLoop looks for them once an hour, and for what builds left in the others, and their simulators, more often (builds.go,
+// copy_devices.go).
 func copiesLoop() {
 	for n := 1; ; n++ {
 		time.Sleep(buildsLook)
 		for _, c := range allChats() {
 			c.dropBuilds(time.Now())
+			c.dropDevices(time.Now())
 		}
 		if n%int(time.Hour/buildsLook) != 0 {
 			continue

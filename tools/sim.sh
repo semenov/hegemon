@@ -1,7 +1,8 @@
 #!/bin/sh
 # Prints the id of the simulator to use here, started: tools/sim.sh, or tools/sim.sh ipad. In the project's folder it's the "iPhone 17"
 # (and an "iPad Pro 13-inch (M4)"), in a copy of it (HEGEMON_COPY is its number, backend/copies.go) one of its own, made the first time.
-# These stay for the next task: make no others, each takes 3 to 5 GB. Those of copies that are gone are deleted here.
+# These stay for the next task, for some hours (backend/copy_devices.go): make no others, each takes 3 to 5 GB. Those of copies that are gone
+# are deleted here.
 # A copy's is shut down once nobody has used it for five minutes, or for 20 s to a minute while something waits for memory (tools/sim-idle.py).
 # Its apps and data stay, and this script starts it again in seconds: so build first, and run it anew before each piece of work, not once for all.
 # Three at most are on together, Android's emulators too: the next waits here.
@@ -9,7 +10,7 @@ kind=${1:-iphone}
 case $kind in
   iphone) name="iPhone 17" of="" type=iPhone-17 ;;
   ipad) name="iPad Pro 13-inch (M4)" of=" iPad" type=iPad-Pro-13-inch-M4-8GB ;;
-  *) sed -n 2,6p "$0" >&2; exit 2 ;;
+  *) sed -n 2,7p "$0" >&2; exit 2 ;;
 esac
 here=$(cd "$(dirname "$0")" && pwd)
 [ -n "$HEGEMON_COPY" ] && name="Hegemon copy $HEGEMON_COPY$of"

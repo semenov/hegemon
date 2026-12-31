@@ -225,10 +225,11 @@ func thingsNow(tools []string, host string) map[string]map[string]MadeThing {
 var madeTools = []string{"docker", "xcrun", "multipass", "tart", "limactl"}
 
 type simulator struct {
-	UDID string    `json:"udid"`
-	Name string    `json:"name"`
-	Data string    `json:"dataPath"`
-	Used time.Time `json:"lastUsedAt"`
+	UDID  string    `json:"udid"`
+	Name  string    `json:"name"`
+	State string    `json:"state"`
+	Data  string    `json:"dataPath"`
+	Used  time.Time `json:"lastUsedAt"`
 }
 
 func simulators() ([]simulator, error) {

@@ -50,6 +50,14 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
       (Docker's holds nearly every build by its shared folders; `lsof` cuts its name to 31 letters), and the folder of Xcode's `DTServiceHub`, which stays for days.
     - Moved under `autoMu` to `.kept/<project>/gone`, which is instant, so no task meets it; deleted from there after. The log: `grep "builds removed"`, or `a build stays` with the program.
     - `TestBuilds*`. What would go from the real copies, nothing deleted: `TOWER_BUILDS_OF=~/.hegemon/copies ../tools/go.sh test -run TestBuildsDry -v .`
+  - **A free copy's simulators and emulators go by the same rule**: 3 hours after its last task, 30 minutes with less than 60 GiB free, looked every 10 minutes (`backend/copy_devices.go`; hgm-cgbek5, the user's yes, Dec 31: 17 simulators and 14 emulators took up to 90 GB in a night).
+    - Only of this project, by the exact names `Hegemon copy <n>`, `Hegemon copy <n> iPad`, `hegemon-<n>-29`, `hegemon-<n>-36` (in `~/.hegemon/android/avd`). Not agreed to, so never: the virtual Mac's image, Go's cache, others' simulators, `~/.android/avd`.
+    - Right before each one goes, with `autoMu` held, all is looked at anew: the copy is free, no program works in it (`copyNeeded`), none names the device or has its files open, the simulator is off,
+      its script wasn't asked for it within the same time (`~/.hegemon/sims/<id>`, `~/.hegemon/android/emulator-<port>`).
+    - A scratch server never does it (`realCopies`): its copies have the same numbers, and simctl is one for all.
+    - The scripts make it anew. `simctl delete` answers in 0.1 s, the room comes back seconds later, about as much as `du` says (11.4 GB of 11.5, tried on four).
+    - The log: `grep -E "device removed|devices removed" ~/Library/Logs/hegemon.log`: each with its size, then all together with the disk's free room before and after; one that stays, with why: `grep "copy .* stays"`.
+    - `TestDevices*`. What would go now, nothing deleted: `TOWER_DEVICES_DRY=1 ../tools/go.sh test -run TestDevicesDry -v .`
   - **What a copy doesn't have is told** (`workplace.note`). Ignored files up to 1 MB are brought (`bring`; not logs; `.claude`'s, and what `.worktreeinclude` names); changed in the copy: kept, and the agent is told. Ignored folders and larger files are only named
     (`Lacks`), with how to copy a folder at once (`cloneHint`: a clone, takes no room). So is what isn't committed in the project's folder (`Open`): not the task's, unless it's about that. The chat is told that what it leaves uncommitted a task won't see (`inCopies`).
   - **A copy that doesn't open** (hgm-zwdgqy): a git killed in the middle of a commit leaves `index.lock` (or `HEAD.lock`), and nothing can be added or switched there.

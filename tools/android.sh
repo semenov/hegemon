@@ -54,7 +54,7 @@ emulator() { # an API level
   local avd=hegemon-$n-$1
   if running >/dev/null && [[ $(on) != $avd ]]; then stop || return 1; fi # one at a time, each takes gigabytes
   if ! running >/dev/null; then
-    [ -f $ANDROID_AVD_HOME/$avd.ini ] || echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n $avd -k $image -d pixel_6 >/dev/null || return 1
+    [ -f $ANDROID_AVD_HOME/$avd.ini ] || echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd --force -n $avd -k $image -d pixel_6 >/dev/null || return 1
     local make=(); in_line && make=(hegemon make --memory 4G --disk 5G --)
     if [[ $n != 0 ]] && in_line; then # three at most together, simulators too
       trap 'rm -f $HOME/.hegemon/sims/start-$$' EXIT

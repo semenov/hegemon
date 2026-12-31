@@ -284,14 +284,23 @@ type takenBuilds struct {
 	names, at []string // where they were in the copy, and are now
 }
 
-// takeBuilds moves them out of the copies. While it does, no task gets one.
-func (c *Chat) takeBuilds(now time.Time) (main string, taken []takenBuilds) {
-	if !serving.TryRLock() {
-		return "", nil
+// idleNow is how long nobody has been in a copy before what tools made for it goes.
+func idleNow() time.Duration {
+	if diskFree(homeDir) < buildRoom {
+		return buildShort
 	}
-	defer serving.RUnlock()
-	c.autoMu.Lock()
-	defer c.autoMu.Unlock()
+	return buildIdle
+}
+
+type freeCopy struct {
+	n    int
+	dir  string
+	used time.Time // last
+}
+
+// freeCopies is those that no task is in or waits to go on in, for as long as idleNow; main is "" if there's nothing to look at.
+// Caller holds c.autoMu, so no task gets one meanwhile, and not c.mu.
+func (c *Chat) freeCopies(now time.Time) (main string, free []freeCopy) {
 	main, used, ok := c.copiesInUse()
 	if !ok {
 		return "", nil
@@ -302,16 +311,7 @@ func (c *Chat) takeBuilds(now time.Time) (main string, taken []takenBuilds) {
 		waiting = append(waiting, t.branch())
 	}
 	c.mu.Unlock()
-	idle := buildIdle
-	if diskFree(homeDir) < buildRoom {
-		idle = buildShort
-	}
-	type due struct {
-		dir    string
-		used   time.Time
-		builds []build
-	}
-	var dues []due
+	idle := idleNow()
 	for _, n := range copiesOf(main) {
 		dir := copyDir(main, n)
 		if slices.Contains(used, n) {
@@ -320,16 +320,50 @@ func (c *Chat) takeBuilds(now time.Time) (main string, taken []takenBuilds) {
 		}
 		p := copyUsed(dir)
 		st, err := os.Stat(p)
-		if p == "" || err != nil || now.Sub(st.ModTime()) < idle || buildsGone[dir].Equal(st.ModTime()) {
+		if p == "" || err != nil || now.Sub(st.ModTime()) < idle {
 			continue
 		}
 		if b := gitBranch(dir); b != "" && slices.Contains(waiting, b) {
 			continue
 		}
-		if builds := append(buildsIn(dir), innerBuilds(dir)...); len(builds) > 0 {
-			dues = append(dues, due{dir, st.ModTime(), builds})
+		free = append(free, freeCopy{n, dir, st.ModTime()})
+	}
+	return main, free
+}
+
+// freeCopiesNow is the same for who holds no lock: by the time it's used a task may be in one.
+func (c *Chat) freeCopiesNow(now time.Time) (string, []freeCopy) {
+	if !serving.TryRLock() {
+		return "", nil
+	}
+	defer serving.RUnlock()
+	c.autoMu.Lock()
+	defer c.autoMu.Unlock()
+	return c.freeCopies(now)
+}
+
+// takeBuilds moves them out of the copies. While it does, no task gets one.
+func (c *Chat) takeBuilds(now time.Time) (main string, taken []takenBuilds) {
+	if !serving.TryRLock() {
+		return "", nil
+	}
+	defer serving.RUnlock()
+	c.autoMu.Lock()
+	defer c.autoMu.Unlock()
+	main, free := c.freeCopies(now)
+	type due struct {
+		freeCopy
+		builds []build
+	}
+	var dues []due
+	for _, f := range free {
+		if buildsGone[f.dir].Equal(f.used) {
+			continue
+		}
+		if builds := append(buildsIn(f.dir), innerBuilds(f.dir)...); len(builds) > 0 {
+			dues = append(dues, due{f, builds})
 		} else {
-			buildsGone[dir] = st.ModTime()
+			buildsGone[f.dir] = f.used
 		}
 	}
 	if len(dues) == 0 {

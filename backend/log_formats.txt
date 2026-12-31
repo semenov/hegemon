@@ -186,12 +186,16 @@ codex: stopping a subagent: %v
 copied for %s: %d files
 copies of %s: %v
 copies: builds stay, the running programs can't be seen: %v
+copies: devices removed: %d, %d MB by their files; free on the disk: %d MB before, %d MB after
+copies: the simulators can't be seen: %v
 copy %s made
 copy %s removed: not needed for %v
 copy %s set aside, another is taken: %v
 copy %s stays: %s
+copy %s: %s can't be deleted: %v
 copy %s: %s is there already
 copy %s: %s kept in %s, %d MB
+copy %s: %s stays: %s
 copy %s: %s/%s moved to %s
 copy %s: %s: %v
 copy %s: %v
@@ -199,6 +203,7 @@ copy %s: a build stays: %s
 copy %s: a lock left by git removed: %s
 copy %s: a lock of git's stays: %s
 copy %s: builds removed, %d MB, not used for %v: %s
+copy %s: device removed, %s, %d MB, not used for %v
 copy %s: merged, and something git ran after that was stopped
 copy %s: unfinished work committed to %s
 copying: %v

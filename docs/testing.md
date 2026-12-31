@@ -410,7 +410,7 @@ hgm-qtajz6, Dec 28: 142 programs of `tools/test.sh` (40 MB each, 5 GB), some 400
 
 - `tools/test.sh` removes its folder; when tests fail it stays without the program, for reading.
 - All that a test process makes lies in one `hegemon-tests-<pid>-…` (`TestMain` sets `TMPDIR` to it), removed at its end; what a killed one left the next run removes (`dropLeft`).
-- Simulators: only by `tools/sim.sh`, for an iPad `tools/sim.sh ipad`. A copy's two stay for its next tasks; those of a copy that's gone the script deletes. Never `simctl create` by hand.
+- Simulators: only by `tools/sim.sh`, for an iPad `tools/sim.sh ipad`. A copy's two stay for its next tasks, for 3 hours (`docs/task-copies.md`, A free copy's simulators); those of a copy that's gone the script deletes. Never `simctl create` by hand.
   - **A copy's is shut down when unused** (`tools/sim-idle.py`, one for all copies and for Android's emulators too; hgm-6jwgga, hgm-y4f7xx, Dec 31: eight simulators held 45 GB, some of tasks long done; later that day 13 commands waited for memory that two simulators and three emulators held, most of them idle, their own tasks among those that waited).
     After five minutes while there's room for all. **While something waits for memory** (`hegemon heavy`'s line, or a fourth that is to start): after a minute, and after 20 s if a command of its own copy waits. One at a time, those first whose own task waits; then it looks again whether that was enough.
     Used: a running program has its id or name in its command line (not what only waits for its turn, nor the shell around it), or `sim.sh` / `android.sh` was asked for it. Never those of the project's folder before the five minutes, and never the user's or other projects'.
