@@ -6,7 +6,8 @@ id = "done"
 text = "И вот оно, готово! Агент собрал приложение и сам поставил его мне на айфон. С тем самым значком."
 big = "Готово. *Уже на телефоне*"
 at = "right"
-view = [{ take = "city", from = "done", to = "launch+0.6" }]
+zoom = [0.36, 1.3]
+view = [{ take = "city", from = "done", to = "launch+0.3" }]
 note = "Чтобы ставить свои приложения на iPhone, нужен Mac с Xcode"
 pause = 0.1
 
@@ -15,7 +16,7 @@ id = "run"
 text = "Запускаю. Город встал в полный рост! Круг по улицам, и квартал мой."
 big = "Круг, и *квартал мой*"
 at = "right"
-view = [{ take = "city", from = "launch+0.6", to = "play2", fastest = 1.5 }]
+view = [{ take = "city", from = "play-2.2", to = "play2", fastest = 1.5 }]
 pause = 0.1
 
 [[piece]]
@@ -38,9 +39,9 @@ pause = 0.1
 [[piece]]
 id = "kept"
 text = "И ничего не пропало: каждая задача, каждый отчёт, каждая правка в коде. Вернёшься через месяц и продолжишь."
-big = "Всё *сохранилось*"
+big = "Всё *на месте*"
 at = "mac"
-view = [{ take = "kept", from = "begin", to = "end", look = [0.225, 0.03, 1.0, 0.91] }]
+view = [{ take = "kept", from = "begin", to = "end", look = [0.2, 0.03, 1.0, 0.83] }]
 pause = 0.1
 
 [[piece]]

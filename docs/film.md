@@ -36,7 +36,7 @@ minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon
 - **The voice**: `[voice]` in film.toml. Another program, ElevenLabs say: one more function in `tools/film/voices.py`. To try one:
   `FILM_VOICE=silero/eugene tools/film.py hear`.
 - **The big words** beside a picture: `big`, `*so*` in the piece's color, `tone` = mint, pink, violet, amber; a title card: `card`; small print: `note`.
-- **Where the picture stands**: `at` = right, left, mac, watch, full, card. A close-up of the Mac: `look` = left, top, right, bottom in shares of the screen; of the phone: `zoom`.
+- **Where the picture stands**: `at` = right, left, mac, watch, full, card. A close-up of the Mac: `look` = left, top, right, bottom in shares of the screen; the camera nearer to the phone: `zoom` = [where, in shares of its height; times].
 - **A drawn picture** instead of a shot: `draw` = wait, mess, life (`remotion/src/Drawn.tsx`). The look of it all, colors, ground, wipes: `Look.tsx`, from the app's icon (`docs/look.md`).
 - **Music**: reckoned by `tools/film/music.mjs`, nobody's and free. `music` = full, calm, none, for a scene or a piece; how loud: `[look]` in film.toml, 0 for none. After a quiet the beat begins at that moment.
 - **What's pressed**: `tools/film/takes/<take>.toml`. A `mark` names a moment; a piece's `view` says from which mark to which (`"sent+1.5"`).

@@ -55,16 +55,15 @@ const Pointer: React.FC<{shot: Shot; w: number; h: number}> = ({shot, w, h}) => 
 };
 
 const metal = 'linear-gradient(105deg, #6d6d78, #2a2a31 18%, #3b3b44 50%, #202027 82%, #777783)';
-const Phone: React.FC<{shot: Shot; h: number; glow: string; zoom?: number[]}> = ({shot, h, glow, zoom}) => {
-  const f = useCurrentFrame(), w = Math.round((h * shot.size[0]) / shot.size[1]), r = w * 0.155;
-  const z = zoom ? interpolate(f, [8, 34], [1, zoom[2]], {...clamp, easing: inout}) : 1;
+const Phone: React.FC<{shot: Shot; h: number; glow: string}> = ({shot, h, glow}) => {
+  const w = Math.round((h * shot.size[0]) / shot.size[1]), r = w * 0.155;
   return (
     <div style={{position: 'relative', width: w + 30, height: h + 30, borderRadius: r + 15, background: metal, padding: 4, boxShadow: `0 60px 120px #000d, 0 0 130px ${glow}30`}}>
       {[[-4, 150, 34], [-4, 215, 62], [-4, 292, 62]].map(([x, y, l], i) => <i key={i} style={{position: 'absolute', left: x, top: y, width: 5, height: l, borderRadius: 2, background: '#4b4b55'}} />)}
       <i style={{position: 'absolute', right: -4, top: 235, width: 5, height: 98, borderRadius: 2, background: '#4b4b55'}} />
       <div style={{width: '100%', height: '100%', borderRadius: r + 11, background: '#000', padding: 11, boxSizing: 'border-box'}}>
         <div style={{position: 'relative', width: w, height: h, borderRadius: r, overflow: 'hidden'}}>
-          <div style={{width: w, height: h, transform: `scale(${z})`, transformOrigin: zoom ? `${zoom[0] * 100}% ${zoom[1] * 100}%` : undefined}}><OffthreadVideo muted src={staticFile(shot.src)} style={{width: w, height: h}} /><Finger shot={shot} w={w} h={h} /></div>
+          <div style={{width: w, height: h}}><OffthreadVideo muted src={staticFile(shot.src)} style={{width: w, height: h}} /><Finger shot={shot} w={w} h={h} /></div>
         </div>
       </div>
     </div>
@@ -129,7 +128,7 @@ const Shown: React.FC<{text: string; frames: number; full: boolean}> = ({text, f
   const f = useCurrentFrame(), o = interpolate(f, [0, 4, frames - 3, frames], [0, 1, 1, 0], {...clamp});
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: 36, display: 'flex', justifyContent: 'center', opacity: o}}>
-      <div style={{maxWidth: 1640, padding: '12px 32px 14px', borderRadius: 24, background: full ? '#09090dd9' : '#09090de6', color: C.text, fontSize: 44, fontWeight: 600, lineHeight: 1.22, textAlign: 'center'}}>{text}</div>
+      <div style={{maxWidth: 1640, padding: '12px 32px 14px', borderRadius: 24, background: full ? '#09090dd9' : '#09090de6', color: C.text, fontSize: 44, fontWeight: 600, lineHeight: 1.22, textAlign: 'center', textWrap: 'balance'}}>{text}</div>
     </div>
   );
 };
@@ -137,12 +136,20 @@ const Shown: React.FC<{text: string; frames: number; full: boolean}> = ({text, f
 /** What's said in a piece, a sentence or two at a time, each for its share of the letters. */
 const parts = (text: string): string[] => {
   const all = text.match(/[^.!?]+[.!?]+\s*/g) ?? [text], out: string[] = [];
-  for (const s of all) (out.length && (out[out.length - 1] + s).length < 78 ? (out[out.length - 1] += s) : out.push(s));
+  // One line at a time: a long sentence is cut at the comma or colon nearest to its middle.
+  const cut = (s: string): string[] => {
+    if (s.length <= 68) return [s];
+    const at = [...s.matchAll(/[,:] /g)].map((m) => m.index! + 2).sort((a, b) => Math.abs(a - s.length / 2) - Math.abs(b - s.length / 2))[0];
+    return at ? [...cut(s.slice(0, at)), ...cut(s.slice(at))] : [s];
+  };
+  for (const s of all.flatMap(cut)) (out.length && /[.!?]\s*$/.test(out[out.length - 1]) && (out[out.length - 1] + s).length < 68 ? (out[out.length - 1] += s) : out.push(s));
   return out.map((s) => s.trim());
 };
 
 type Place = {x: number; turn: number; lean: number};
 const places: Record<string, Place> = {right: {x: 1410, turn: -15, lean: 1.5}, left: {x: 510, turn: 15, lean: -1.5}};
+/** The camera on the phone: how near, and how far it's moved so that the place it looks at stands in the middle. zoom: [the place, in shares of its height; times]. */
+const near = (p?: Piece) => { const z = p?.look.zoom; return z ? {by: z[1], dy: -34 - (z[0] - 0.5) * 880 * z[1]} : {by: 1, dy: 0}; };
 const isPhone = (p?: Piece) => !!p && p.shots[0]?.kind === 'phone' && !!places[p.look.at ?? 'right'];
 
 const PieceView: React.FC<{p: Piece; before?: Piece; scene: SceneProps; from: number}> = ({p, before, scene, from}) => {
@@ -153,6 +160,7 @@ const PieceView: React.FC<{p: Piece; before?: Piece; scene: SceneProps; from: nu
   const goal = places[at] ?? places.right, was = isPhone(before) ? places[before!.look.at ?? 'right'] : undefined;
   const go = spring({frame: f, fps: 30, config: {damping: 22, stiffness: 90}}), x = was ? mix(was.x, goal.x, go) : goal.x;
   const turn = (was ? mix(was.turn, goal.turn, go) : goal.turn + (1 - go) * 40) + Math.sin(now / 45) * 2.5, rise = was ? 0 : (1 - go) * 900;
+  const cam = near(p), cam0 = was ? near(before) : near(), k = interpolate(f, [6, 36], [0, 1], {...clamp, easing: inout}), by = mix(cam0.by, cam.by, k) * (was ? push + 0.035 * (1 - go) : push), dy = mix(cam0.dy, cam.dy, k);
   const left = at === 'left', head = {position: 'absolute', left: left ? 860 : 130, width: 930, top: 0, height: 930, display: 'flex', flexDirection: 'column', justifyContent: 'center'} as const;
   const texts = parts(p.text), total = texts.reduce((n, s) => n + s.length, 0);
   let begins = 0;
@@ -175,7 +183,7 @@ const PieceView: React.FC<{p: Piece; before?: Piece; scene: SceneProps; from: nu
       ) : null}
       {phone ? (
         <AbsoluteFill style={{perspective: 2400}}>
-          <div style={{position: 'absolute', left: x - 215 - (watch ? 130 : 0), top: 34, transform: `translateY(${rise}px) rotateY(${turn}deg) rotateZ(${goal.lean * 0.6}deg) scale(${push})`}}><Phone shot={phone} h={850} glow={color} zoom={p.look.zoom} /></div>
+          <div style={{position: 'absolute', left: x - 215 - (watch ? 130 : 0), top: 34, transform: `translateY(${rise + dy}px) rotateY(${turn}deg) rotateZ(${goal.lean * 0.6}deg) scale(${by})`}}><Phone shot={phone} h={850} glow={color} /></div>
         </AbsoluteFill>
       ) : null}
       {watch ? (

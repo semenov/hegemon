@@ -99,9 +99,12 @@ def flash(video):
     raise SystemExit(f'no flash in {video}')
 
 
+class Lost(Exception): """The simulator didn't record all of it: once more."""
+
+
 def astray(video, touches):
     """How far the notes are from the recording, in seconds. Right after the simulator's start it may lose whole seconds after the flash (13.9 once):
-    a touch is followed at once by a change on the screen, so that shift is right at which most of them are."""
+    a touch is followed at once by a change on the screen, so that shift is right at which most of them are. Lost seconds: the take is done again."""
     n = 24 * 52; raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', video, '-vf', 'fps=20,scale=24:52,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
     much = [sum(abs(a - b) for a, b in zip(raw[i - n:i], raw[i:i + n])) / n > 1.2 for i in range(n, len(raw), n)]
     begins = {i for i, x in enumerate(much) if x and not any(much[max(0, i - 4):i])}
@@ -142,7 +145,10 @@ def finish(tmp, F, name, starts, all, key):
         os.replace(f'{tmp}/{of}.even.mp4', f'{tmp}/{of}.mp4')
         w, h = run('ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f'{tmp}/{of}.mp4').strip().split(',')[:2]; size[of] = [int(w), int(h)]
         if os.path.exists(f'{tmp}/{of}.flash'): starts[of] = float(open(f'{tmp}/{of}.flash').read()) - flash(f'{tmp}/{of}.mp4')
-        if hits := [n['t'] - starts[of] for n in all if n['do'] == 'tap' and n.get('of', 'screen') == of] if os.path.exists(f'{tmp}/{of}.flash') else []: starts[of] -= astray(f'{tmp}/{of}.mp4', hits)
+        if hits := [n['t'] - starts[of] for n in all if n['do'] == 'tap' and n.get('of', 'screen') == of] if os.path.exists(f'{tmp}/{of}.flash') else []:
+            by = astray(f'{tmp}/{of}.mp4', hits)
+            if abs(by) > 1: raise Lost(f'{name}: the recording lost {-by:.0f} s')
+            starts[of] -= by
     marks, touches = {}, []
     for n in all:
         of = n.get('of', 'screen'); t = round(n['t'] - starts[of], 3)
@@ -212,7 +218,13 @@ def shoot(names, F, port, key):
         for n, t in takes.items():
             if t['on'] == 'page': say(f'drawing {n}'); page_take(n, t, F, key(n))
             if t['on'] == 'watch': say(f'shooting {n}, on the watch'); watch_take(n, t, F, key(n))
-            if t['on'] == 'phone': say(f'shooting {n}, on the phone'); phone_take(n, t, F, port, key(n))
+            if t['on'] == 'phone':
+                for again in (2, 1, 0):
+                    say(f'shooting {n}, on the phone')
+                    try: phone_take(n, t, F, port, key(n)); break
+                    except Lost as e:
+                        say(f'  {e}')
+                        if not again: raise SystemExit(f'take {n}: three times seconds are lost')
     # Both at once, each with a stage of its own; what needs the two together goes last.
     with ThreadPoolExecutor(1) as one:
       try:
