@@ -2,7 +2,7 @@ package main
 
 // What Antigravity's session does, as our items in Claude Code's shapes, so the app draws them as it draws
 // Claude's. The protocol: https://agentclientprotocol.com, and what's Antigravity's own in it was seen with
-// agy 1.6.4 (docs/engines.md).
+// agy 1.6.4 (docs/antigravity.md).
 
 import (
 	"cmp"

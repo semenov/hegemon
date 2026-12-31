@@ -46,7 +46,9 @@ What each holds in full: `docs/contents.md`.
 - `places.md`: projects from other folders (`hegemon add`); a project's path is `dirOf(name)`, not `~/Dev` + name
 - `workshop.md`: projects around repositories in `repos/`
 - `tasks-plan.md`: where tasks are going
-- `engines.md`: Codex, OpenCode, Antigravity, models, switching, compaction, token usage, the gate
+- `engines.md`: the agents: models, compaction, queued messages, switching, who does a task
+- `opencode.md`, `codex.md`, `antigravity.md`: each agent's own: chats, tasks, sandbox, trying it
+- `token-usage.md`: tokens, limits, the forecast; `step-checks.md`: the gate, the agents' reviewers
 - `parity.md`: what works with which agent; a new feature gets a line there
 - `agent-setup.md`: installing an agent and signing in from the app
 - `instructions.md`: what the agents are told, and what never

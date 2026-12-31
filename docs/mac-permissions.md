@@ -23,13 +23,13 @@ each time they allowed it, and the search that caused it hung meanwhile.
   or something above it (`find`, `fd`, `rg`, `grep -r`, `du`, `tree`, `ls -R`) is refused with the reason, and Claude picks
   folders by name. It goes by the shell's words (`shellCommands`), so quoted text, here-documents and `ssh host 'find /'`
   pass; what it can't read passes too (a script's or Python's own walk, for one). `TestHomeSearch` has the cases.
-  OpenCode chats are told the same in their instructions (docs/engines.md), and have this check in `ocPermission`, before the gate.
+  OpenCode chats are told the same in their instructions (docs/opencode.md), and have this check in `ocPermission`, before the gate.
 - Not done: a sandbox closing those folders to all sessions. Nested sandboxes don't work, so
   `xcodebuild`, `swift build` and browsers could fail, and a file from Downloads couldn't be read when asked for.
 - To see the questions (reading the log asks nothing):
   `/usr/bin/log show --last 6h --info --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "hegemon"' | grep -E "PROMPTING|Failed to match"`.
   Never touch the TCC database or allow things for the user, and don't suggest Full Disk Access as the only way: every agent would get everything.
-- Codex chats have the same hook, given to `codex app-server` on its command line (`docs/engines.md`, Codex).
-- Antigravity has the same check since hgm-srqprw (Dec 24), through its own hooks: `docs/engines.md`, "The hook against searches of `~`". Its sandbox closes `~`, `/Volumes`, `~/Dev`
+- Codex chats have the same hook, given to `codex app-server` on its command line (`docs/codex.md`, Codex).
+- Antigravity has the same check since hgm-srqprw (Dec 24), through its own hooks: `docs/antigravity.md`, "The hook against searches of `~`". Its sandbox closes `~`, `/Volumes`, `~/Dev`
   and Documents for reading by itself (`ls ~`: "Operation not permitted"; the opposite stood here before: `find ~ -prune` had got through, which only looks at the folder's own entry).
   What did get through was a command outside the sandbox: once its review allows it, it never comes to us.

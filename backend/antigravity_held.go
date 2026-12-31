@@ -3,7 +3,7 @@ package main
 // What Antigravity would run by itself from the project's folder, outside of its sandbox and past its review (hgm-ctg3pz): hooks, plugins and
 // MCP servers in .agents and its other names. Its sandbox lets a command write there, and with the next message that runs (tried on 1.6.7,
 // Dec 31). It has no setting against it, so before each message what isn't in the project's last commit, to the letter, is put aside: a commit
-// goes past the review, .git is closed in the sandbox. docs/engines.md, Antigravity.
+// goes past the review, .git is closed in the sandbox. docs/antigravity.md, Antigravity.
 
 import (
 	"crypto/sha1"

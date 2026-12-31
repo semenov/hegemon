@@ -100,7 +100,7 @@ a read-only task's agent included. `backend/keys_closed.go`; what's closed now:
 - **An answer by mail stays in the mail folder** (`mailbox`, by `os.Root`): the agent can write there too, and a link put under the answer's name led our write out of its sandbox, to any file of the user's. In Linux's shared /tmp the folder is taken only if it's this user's own, else another with a random name.
 
 - **The server's git and Antigravity's own hooks** (hgm-ctg3pz, Dec 31): both ran outside of the sandbox what a command inside had written into the project. In Codex's (0.180.0) and Antigravity's (1.6.7) only the project's own `.git` is closed: a repository deeper in it can be made with any settings (tried in both).
-  Where the server only looks, git doesn't read those settings (`docs/files.md`, The server); what Antigravity would run by itself is put aside before each message (`docs/engines.md`, Antigravity).
+  Where the server only looks, git doesn't read those settings (`docs/files.md`, The server); what Antigravity would run by itself is put aside before each message (`docs/antigravity.md`, Antigravity).
 
 What's **not** closed, and can't be by such means:
 
@@ -111,7 +111,7 @@ What's **not** closed, and can't be by such means:
 - A sandboxed task's command that runs while the user makes a code: on Linux Codex's sandbox covers `pairing.json` as it was when the command began. `identity.json` stays covered, it isn't written anew.
 - **Docker goes round every sandbox** (tried Dec 26, on a file of our own): with `docker run -v <folder>:/m` a closed file was read and a closed folder written, from Codex's sandbox, from its "changes no files" and from ours, with no approval. Antigravity's has no sockets, so not from there.
   Left open on purpose, it's needed for work (the user, Dec 26). What could be done: Docker Desktop's own list of folders it may share (Settings, Resources, File sharing) without `~/Library`; or Docker only by approval.
-- An approved command of Codex's stays in its sandbox, the keys closed, unless it's run by `hegemon outside` (`docs/engines.md`): then it's outside.
+- An approved command of Codex's stays in its sandbox, the keys closed, unless it's run by `hegemon outside` (`docs/codex.md`): then it's outside.
 - Claude's sandbox for everything was not taken: a sandbox can't start inside another, so xcodebuild, swift build and browsers would fail.
 
 ## Links and errors that anybody can write (hgm-jbhfj2, Dec 25)

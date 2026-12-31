@@ -39,8 +39,12 @@
 - `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, the warning that a sign-in ends soon, why Claude and Antigravity don't sign in from a phone.
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.
-- `docs/engines.md`: OpenCode chats (models paid through OpenRouter), the gate (our check of steps, its judges and tokens), Codex chats and tasks, trying them without a login, Antigravity (Google:
-  what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
+- `docs/engines.md`: what's the same for all agents: models, effort, compaction, queued messages, background tasks, going on after a limit, what's installed and signed in, a program that dies, switching to another agent (with the tasks, after a limit), who does a task, subagents.
+- `docs/opencode.md`: OpenCode chats and tasks, the Go subscription, models paid through OpenRouter, tasks for money, trying it without money.
+- `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login.
+- `docs/antigravity.md`: Antigravity (Google: what its terms allow, what it must not be shown), instructions, the sandbox, how it went.
+- `docs/token-usage.md`: tokens and limits counted, the forecast, the screen "Agents and usage".
+- `docs/step-checks.md`: the gate (our check of steps, its judges and tokens), what the agents' own reviewers are told.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
 - `docs/dictation.md`: GigaAM on the device itself, iPhone, iPad and Mac (how it's loaded, kept, what happens in the background), on the person's computer for a device that doesn't manage (`voice/`, `hearing*.go`, what's measured), the models to choose from and how one is added,
   the old way through the computer (steno, Whisper), which recordings are kept, the voice gate, how the text is typed in, answers read aloud, voice ideas.

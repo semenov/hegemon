@@ -4,7 +4,7 @@ package main
 // `:codex-file-citation{path="…" purpose="output"}` (the skills it brings for documents, tables, slides and
 // PDFs demand that), an action of the app `::git-commit{…}`. Here each becomes ordinary Markdown as the
 // text comes in, so the chat, the previews, the notifications, Copy and another engine all get a link to
-// the file, as Claude writes one. The names are from the desktop app's own code (docs/engines.md).
+// the file, as Claude writes one. The names are from the desktop app's own code (docs/codex.md).
 
 import (
 	"net/url"

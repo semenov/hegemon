@@ -3,7 +3,7 @@ package main
 // Where the person has worked with an agent already, from the agents' own records: what the app offers to connect at the first
 // launch. Nothing is searched for on the disk. Claude Code: ~/.claude.json has every folder it was started in. Codex: the
 // folders it trusts (config.toml) and the first line of its newest sessions. OpenCode: its database, asked by the system's
-// sqlite3. Antigravity: nothing, its terms allow only its own interfaces, which don't tell (docs/engines.md).
+// sqlite3. Antigravity: nothing, its terms allow only its own interfaces, which don't tell (docs/antigravity.md).
 
 import (
 	"bufio"

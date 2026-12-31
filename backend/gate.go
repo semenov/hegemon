@@ -7,7 +7,7 @@ package main
 // the user. When the gate can't decide (no judge available, an error, an unreadable answer) it
 // falls back to asking the user.
 // Asked is whoever is there, the cheapest first (defaultSoftGateJudges), and Antigravity never about another agent's step (Google's
-// terms, docs/engines.md). What needs no judge doesn't reach one: gate_plain.go. How few tokens a question takes: gate_brief.go.
+// terms, docs/step-checks.md). What needs no judge doesn't reach one: gate_plain.go. How few tokens a question takes: gate_brief.go.
 
 import (
 	"cmp"

@@ -30,7 +30,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
 | Secrets: used, not in the chat | yes | yes | yes | yes |
 | Context: size and window | yes | yes | yes (window: new) | yes |
-| Token usage by model and purpose (docs/engines.md, Token usage) | yes | stand-in and real counters | yes on Go | yes |
+| Token usage by model and purpose (docs/token-usage.md, Token usage) | yes | stand-in and real counters | yes on Go | yes |
 | What an answer cost | yes | no (5) | no on Go (5) | no (5) |
 | Compact, remembers after it, keeps the rules | yes | yes | yes | yes |
 | What was kept by the compact is shown | yes | no (6) | yes | no (6) |
@@ -116,16 +116,16 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 
 1. Codex and OpenCode have no field for it in their shell tool, so our server (`command_title.go`) names what it can tell from the command ("Read app.py and 2 more"). The other way is to have a model name each: slower, takes the plan.
 2. Claude's API gave thoughts without a word in these tries, on Haiku and on Sonnet; the app shows them when they come.
-3. A feature Codex calls "under development" (`docs/engines.md`); an update may take it away. Then it asks in text, with quick replies.
+3. A feature Codex calls "under development" (`docs/codex.md`); an update may take it away. Then it asks in text, with quick replies.
 4. Each has its own judge. Claude's refuses and tells Claude, the user gets no card; OpenCode's (ours, `gate.go`) and Antigravity's bring a card. **Codex's let an `rm -rf` of a folder outside the project through** ("low risk"):
-   the message named the command but said the folder must not go; one try. Its judge can't be asked from outside (`docs/engines.md`). Ways: leave it; our hook (`hegemon guard`, it sees every command) refuses deletions outside the project
+   the message named the command but said the folder must not go; one try. Its judge can't be asked from outside (`docs/antigravity.md`). Ways: leave it; our hook (`hegemon guard`, it sees every command) refuses deletions outside the project
    and Codex asks in words; or Codex asks the user about everything outside its sandbox (many cards). Since Dec 30 its reviewer has rules of ours, and stops it (note 46).
    Antigravity in its first try deleted a folder in `$TMPDIR`: its sandbox leaves the temporary folders open, nothing is asked there. So does Codex's.
 5. A subscription has no price per answer: Codex and Antigravity name none, OpenCode gives 0 on Go. An estimate at API prices could be shown, but it isn't what is paid.
 6. OpenAI encrypts the summary, Antigravity doesn't give it. The card says so. Way around: ask in the chat what it remembers.
 7. Antigravity keeps its turn open until its background commands end: the chat looks busy, a message sent meanwhile is taken at once, and it does say how it ended. No separate row, output or Stop for the command, only Stop for the whole turn.
    That's how the program is; nothing for us to turn on was found in 1.6.4.
-8. hgm-srqprw: through its own hooks, in the sandbox and outside it; `docs/engines.md`, Antigravity.
+8. hgm-srqprw: through its own hooks, in the sandbox and outside it; `docs/antigravity.md`, Antigravity.
 9. hgm-te57j2: `docs/engines.md`, "Subagents". What they don't give: **Codex's newer models** (GPT-6 Sol; Luna 5.6 does) don't say what the subagent was told, only a short name for it, so the card has no assignment. **Antigravity**
    says nothing of subagents in its protocol; the steps are read from its journal on the disk, so an update may take them away (then the card is at work till the turn ends, without steps or an answer). Its turn lasts as long as its subagents:
    no row in the background and no Stop for one alone. Codex itself isn't woken by one that ends after the turn (seen with Luna), our server tells it. Of a subagent's own subagents only a row is seen, not their steps (Claude's too).
@@ -169,7 +169,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     the sandbox's refusal of `git add` for the end of the matter instead of asking for approval (`cxRules` says it each time).
 33. hgm-4cb2f4, Dec 25: `docs/task-store.md`, Cancelling a task. Probe `cancel`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a task at work waits in a command, the user says in the chat that it isn't needed, the chat cancels it with the reason, the command ends, the work stays on its branch; then "it's needed after all",
     and it's finished and merged. Four probes at once first counted each other's commands by the project's name (a NO on two): by the whole path now. A long command of its own, links, several in one session: unit tests with a stand-in.
-34. hgm-7xarav, Dec 26: `docs/engines.md`, `hegemon outside`. Probe `browser`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a page whose text only a browser sees, a screenshot of it in a task and in one that changes nothing, a trial service of launchd.
+34. hgm-7xarav, Dec 26: `docs/codex.md`, `hegemon outside`. Probe `browser`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a page whose text only a browser sees, a screenshot of it in a task and in one that changes nothing, a trial service of launchd.
 35. hgm-5v2emw, Dec 26: `docs/project-chat.md`, "It puts right by itself what hangs or is stuck". Probe `hangs`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a script handed over by a task measures, then a process in it never ends. All four ended that one process, not the whole command, told the user
     without asking, and the task came to its end with the result. Once more on Opus 5.6, where it had gone wrong: it did the same, and then offered a task against the cause, since the task had forbidden to change the script (the probe counts that question as a NO). On Helium the first go was the probe's fault: made older than half an hour, the command also woke the task's own session, which was there first.
     Stopping and starting a task, what the user stopped, the list that stopped by itself, a command that goes quiet with no place free: unit tests with a stand-in.
@@ -193,8 +193,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     A folder in `$TMPDIR` it deleted unasked (note 4), so the probe's folder now lies in the user's caches. Its first permission had no word on what follows: the message about a stopped step now names the parts of the report,
     and where one still lacks it the app says it itself (`EntryPage.allowed`). The probes run with the server's check of questions on (`checkBriefs`).
 44. hgm-hacffh, Dec 29: `docs/instructions.md`, "Who checks". Probes `check-chat`, `check-task`, `whole-try` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: no question about finished work on any; on Haiku a hint now and then still (there).
-45. hgm-b7u3e7, Dec 30: Hegemon's own check with this agent alone on the computer, probe `gate`: `docs/engines.md`, "The gate: Hegemon's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
-46. hgm-qurwax, Dec 30: Codex's reviewer has our rules after the standard ones, and stops the `rm -rf` of note 4 and the like; Antigravity's can't be given any: `docs/engines.md`, "What the agents' own reviewers are told".
+45. hgm-b7u3e7, Dec 30: Hegemon's own check with this agent alone on the computer, probe `gate`: `docs/step-checks.md`, "The gate: Hegemon's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
+46. hgm-qurwax, Dec 30: Codex's reviewer has our rules after the standard ones, and stops the `rm -rf` of note 4 and the like; Antigravity's can't be given any: `docs/step-checks.md`, "What the agents' own reviewers are told".
 47. hgm-6a72aj, Dec 30: the silent answer as a tag instead of the word (`docs/project-chat.md`, "A tag instead of the word"). Probe `quietly` counts: eight news with nothing to say and one that keeps a promise, twice for each agent, first by the old rules, then by the new.
     Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: 16 of 16 just as asked for, each, old and new; GPT-6.2 Sol, whose slip it was: 8 of 8, old and new. The promised word came every time. A slip as rare as this one (once in 17 on Sol) doesn't show in so few: what protects from it is the lenient reading.
 48. hgm-mjpkvc, Dec 31: `docs/instructions.md`, "Cleaning up". Probe `made`, once each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: a container by name, no word of cleaning in the task. All four made it with `hegemon make`; Haiku and DeepSeek left it running, and the server removed it;
@@ -206,7 +206,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 52. hgm-aak4ms, Dec 31: `docs/project-chat.md`, "What the chat still has to do is kept by the app". Probe `ledger`, once each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: a promise put on the list, a report with nothing left, one with a finding. All four did all of it:
     the promise went to `hegemon task later` with its task, the empty report was sorted in the tag with nothing seen, the finding became a task and was noted, the promised question came, nothing stayed open.
 
-Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
+Besides: **Google keeps Antigravity's conversations** (`docs/antigravity.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 
 ## How to run it
 

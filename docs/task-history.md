@@ -47,7 +47,7 @@
   Every change of a task's state goes through `setAuto`, so that's where the pauses are noted. `TestPauses`.
 - The statistics of tasks (`Views/DoneStats.swift`, `backend/task_stats.go`, `GET /api/tasks/stats?tz=&days=&week=`; Dec 25). The user asked for all six: times and how they change by week, where the time goes, the agents'
   hours and records, how many went without them, by project and model, and a forecast on a running card. Of three places (four numbers under the chart; a tab; one bar under the chart) they picked the tab:
-  `DoneHistory` is now "Tasks | Statistics | Usage" (the last from API 14, also in Agents, docs/engines.md, Token usage), the old screen is `DoneTasks`. It stays in place under the statistics, so its search and scroll are kept.
+  `DoneHistory` is now "Tasks | Statistics | Usage" (the last from API 14, also in Agents, docs/token-usage.md, Token usage), the old screen is `DoneTasks`. It stays in place under the statistics, so its search and scroll are kept.
   - Medians. Nothing is said of what's usual with fewer than 10 tasks (`enough`): "—", no percent, no week's bar, no forecast. The weeks are of all the time, shown from two that have enough. No money, and no conclusions in words.
   - A task that starts by hand or continues another has no queue before `queued`; one from before that was noted (no `queued`) isn't in the queue, the total or "Where the time goes", only its work is. The time between done and
     reopened is nobody's. Tasks done in one session (`with`) are out of the usual work, and are one agent in the hours. The hours are of tasks not done yet too, without the pauses, split at 5:00.

@@ -45,7 +45,7 @@ Copies and merging: `docs/task-copies.md`.
   - Claude in the chat marks it when the user's words make it clear (`workPrompt`, `promptRev` 6); on the task's page the switch "Changes no
     files" shows it and changes it until the task starts (after Stop too). On cards an eye beside the time.
   - Not only words: its Claude runs under `sandbox-exec` with the project's folder closed for writing (`guarded`), so all it starts is
-    too; also the repository a worktree belongs to. Nested sandboxes don't work: `swift build` and `xcodebuild` may fail there, browsers start with `--no-sandbox` (`readBrowser`; Codex: `docs/engines.md`), `launchctl bootstrap` doesn't, the
+    too; also the repository a worktree belongs to. Nested sandboxes don't work: `swift build` and `xcodebuild` may fail there, browsers start with `--no-sandbox` (`readBrowser`; Codex: `docs/codex.md`), `launchctl bootstrap` doesn't, the
     rules say so (`readRules`). If macOS ever refuses the profile (`canGuard`), these tasks take their turn as the others.
   - It starts at once, also in the middle of the chat's own turn. The project's Auto switch holds these too.
   - If something has to be changed, it adds a task; with `--after <its own key>` that goes on in the same session, where Claude is
@@ -64,7 +64,7 @@ Copies and merging: `docs/task-copies.md`.
   - Two failed in a row hold the queue whichever kind they are.
   - The app: a line for each in the project's row (the row grows by a line for each beyond the first), each with a Stop of its own on its page and
     in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
-- Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`) or of OpenCode Go's (`--opencode`): `docs/engines.md`, "Tasks on Codex", "Tasks on OpenCode".
+- Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`) or of OpenCode Go's (`--opencode`): `docs/codex.md`, "Tasks on Codex", `docs/opencode.md`, "Tasks on OpenCode".
 - Several small tasks in one session (`backend/together.go`, Dec 24; the user: take a few small ones like it at once, "so we see the progress of each,
   and both are in progress, or both done". Adding small things as points of one common task was turned down: each is to be seen apart). The rest is ours:
   - A session that starts gets what waits on the list (`offer`: ID, title, 300 characters, 12 at most) and may take along those both small and about the

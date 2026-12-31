@@ -1163,7 +1163,7 @@ enum Engine: CaseIterable, Identifiable {
     var program: String { self == .claude ? "Claude Code" : name }
 
     /// Said wherever Antigravity can be picked: its terms let Google keep the conversations and use them
-    /// (docs/engines.md).
+    /// (docs/antigravity.md).
     static var googleKeeps: String {
         tr("Google keeps these conversations, its people may read them, and they're used to improve its products. Better not for private code.",
            "Google хранит эти разговоры, их могут читать его сотрудники, и по ним улучшают его продукты. Для закрытого кода лучше не брать.")

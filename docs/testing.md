@@ -208,7 +208,7 @@ If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means m
 
 What the backend's tests start and don't wait for (long commands' runners, stand-ins for agents) is ended once, after the last of them: `endLeft` in `main_test.go`; a runner also ends by itself when the tests broke off (`endWithTests`). So a test needn't wait for its end. Not with `TOWER_STATE`. To look: `pgrep -fl "test runner"`.
 
-How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/engines.md`, "Tasks on OpenCode"), run from `backend/`.
+How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/opencode.md`, "Tasks on OpenCode"), run from `backend/`.
 
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
 waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
@@ -335,7 +335,7 @@ or the stage's chat `aaaaaaaa-1111-4222-8333-444444444444` for `testChat`), `TOW
 
 `DefaultAgent` (UI; hgm-ez4vnk): `testPick` goes through the agents in the settings' "Agent and model" and puts Claude back, wants all four staged (`TOWER_AGENTS=staged`, the real `models.json`, `codex-models` and
 the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures; `testPaid` goes through a paid chat's tasks (`TOWER_TASKS`).
-Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".
+Tasks for money without money: `docs/opencode.md`, "OpenRouter, trying it".
 `ContinueElsewhere` (UI; a used-up limit, hgm-g4z6fd): `testLook` (the buttons under the error, Antigravity's question, the question before a switch; both come only on a state without `switched.json` where no chat has switched), `testTasks` (the list and the task's page), `testGo` (really goes on, with OpenCode Go; run it last).
 Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100% and the last turn of the chat with `"error": "You've hit your session limit · resets 3pm", "limit": true, "until": <ms>`; `TOWER_CHAT`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `testLook` goes on the iPad too, and opens the question with the keyboard up (composer) and without (session panel).

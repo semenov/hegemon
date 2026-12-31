@@ -9,7 +9,7 @@ import (
 )
 
 // Will a subscription's limit last until it resets? Reckoned from the provider's own percent, which counts what's
-// spent outside Hegemon too, never from tokens (docs/engines.md, The forecast).
+// spent outside Hegemon too, never from tokens (docs/token-usage.md, The forecast).
 
 const (
 	windowSlack = 120 // seconds: the same window's reset comes a little different each time

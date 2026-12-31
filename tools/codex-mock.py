@@ -1,5 +1,5 @@
 """A stand-in for OpenAI, to try Codex chats without a login or the plan's limits: the real `codex app-server`
-runs, only its model is this. How to use it: docs/engines.md, "Codex, trying it".
+runs, only its model is this. How to use it: docs/codex.md, "Codex, trying it".
 
 usage: codex-mock.py [port] [requests.jsonl]
 

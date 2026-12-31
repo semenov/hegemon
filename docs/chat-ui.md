@@ -29,7 +29,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
-  The thresholds are our judgement, not Anthropic's. The 5-hour limit: the color of its forecast (`docs/engines.md`, The same limits elsewhere), without one mint, yellow from 50%,
+  The thresholds are our judgement, not Anthropic's. The 5-hour limit: the color of its forecast (`docs/token-usage.md`, The same limits elsewhere), without one mint, yellow from 50%,
   pink from 80%. The ring is over the list too, with "used" beside it (`docs/settings.md`). A window whose
   `resetsAt` has passed shows no number anywhere ("—", "Has reset, not measured since"):
   always read limits through `AppStore.windows(_:at:)`, and the number through `known`.
@@ -139,7 +139,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   **Answered in the task meanwhile** (`backend/settled.go`, `Item.settled`; hgm-jw4c25, the user, Dec 25, came from a task they had just answered and saw the chat ask the same): the buttons stay in their place, gray, not tappable, with
   "Answered in the task" under them. Which question it was is told in `docs/project-chat.md`, "The same question in two places". Look: `SettledLook`.
   `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since
-  Dec 24, through the session's instructions (`docs/engines.md`). Claude Code records the
+  Dec 24, through the session's instructions (`docs/opencode.md`). Claude Code records the
   system prompt with a conversation's first request and resumes with that record until a compact,
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
   send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one

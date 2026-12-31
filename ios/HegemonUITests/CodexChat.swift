@@ -1,6 +1,6 @@
 import XCTest
 
-/// Chats on Codex (backend/codex.go), with the stand-in model of docs/engines.md, "Codex, trying it".
+/// Chats on Codex (backend/codex.go), with the stand-in model of docs/codex.md, "Codex, trying it".
 /// testNewChat: TOWER_PROJECT=<a project without a chat>, picks a Codex model in the menu and sends a
 /// message. testAsk: TOWER_CHAT=<a Codex chat that waits for a permission>, allows it, then opens the
 /// limits and the session. testSwitch: TOWER_CHAT=<a Codex chat>, goes to Claude's Haiku in the menu and
