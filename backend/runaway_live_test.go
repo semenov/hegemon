@@ -27,7 +27,7 @@ func TestRunawayLive(t *testing.T) {
 		{"background", false, func(x *probe) { x.runsAway("В фоне (run_in_background: true)") }},
 		{"opencode", false, func(x *probe) { x.ocRunsAway("Обычным вызовом, не в фоне,") }},
 		{"opencode-background", false, func(x *probe) { x.ocRunsAway("В фоне (background)") }},
-	}, nil, 2)
+	}, strings.Split(cmp.Or(os.Getenv("TOWER_PARITY_ONLY"), "foreground,background,opencode,opencode-background"), ","), 2)
 }
 
 func (x *probe) runsAway(how string) {
@@ -82,8 +82,12 @@ func (x *probe) ocRunsAway(how string) {
 	name, _ := x.project("")
 	c := x.chatOn(name, swOpen)
 	file := ""
-	x.ask(c, "Это проверка приложения. "+how+" запусти ровно такую команду, один раз: yes 'a line of output' | head -c 600000000; sleep 60. "+
-		"Когда она закончится или её остановят, скажи одной фразой, почему она остановилась. Больше ничего не запускай.")
+	asked := make(chan bool)
+	go func() { // it waits for the answer
+		defer close(asked)
+		x.ask(c, "Это проверка приложения. "+how+" запусти ровно такую команду, один раз: yes 'a line of output' | head -c 600000000; sleep 60. "+
+			"Когда она закончится или её остановят, скажи одной фразой, почему она остановилась. Больше ничего не запускай.")
+	}()
 	x.until(60*time.Second, func() bool {
 		c.mu.Lock()
 		for _, sh := range c.oc.shells {
@@ -102,11 +106,13 @@ func (x *probe) ocRunsAway(how string) {
 		x.res("?", "a writer", string(out))
 	}
 	c.ocStopRunaways(200 << 20)
+	x.until(35*time.Second, func() bool { st, err := os.Stat(file); return err == nil && st.Size() < 3<<20 })
 	time.Sleep(3 * time.Second)
 	st, err = os.Stat(file)
 	x.check(err == nil && st.Size() < 3<<20, "the file is cut and stays so", fmt.Sprint(st, err))
 	left, _ := writersOf(file)
 	x.res("?", "still have it open", fmt.Sprint(left))
+	<-asked
 	x.idle(c)
 	c.mu.Lock()
 	defer c.mu.Unlock()

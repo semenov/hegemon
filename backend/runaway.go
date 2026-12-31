@@ -70,29 +70,43 @@ func (c *Chat) stopRunaways(most int64) {
 	}
 }
 
-// ocStopRunaways: OpenCode's commands write each into a file too, with no limit. OpenCode ends the command, and all that it started.
+// ocStopRunaways: OpenCode's commands write into files too, with no limit. What writes there is its one helper for all commands (opencode-pty),
+// so nobody is killed here: OpenCode is asked to end the command.
 func (c *Chat) ocStopRunaways(most int64) {
 	c.mu.Lock()
-	srv, files := c.oc.srv, map[string]string{}
+	defer c.mu.Unlock()
 	for id, sh := range c.oc.shells {
-		if sh.exit == nil && sh.file != "" {
-			files[id] = sh.file
+		if c.oc.srv == nil || sh.exit != nil || sh.file == "" || sh.ending {
+			continue
 		}
-	}
-	c.mu.Unlock()
-	if srv == nil {
-		return
-	}
-	for id, f := range files {
-		st, err := os.Lstat(f)
+		st, err := os.Lstat(sh.file)
 		if err != nil || !st.Mode().IsRegular() || st.Size() <= most {
 			continue
 		}
-		ocCancel(srv, []string{id})
-		if err := cutOutput(f, outputEnds, runawayNote(st.Size())); err != nil {
-			log.Printf("chat %s: a command's output can't be cut: %v", c.meta.ID[:8], err)
-		}
+		sh.ending = true
+		c.oc.shells[id] = sh
 		log.Printf("chat %s: a command of OpenCode's is stopped, its output had grown to %d MB", c.meta.ID[:8], st.Size()>>20)
+		go ocEndRunaway(c.oc.srv, c.meta.ID, id, sh.file)
+	}
+}
+
+// ocEndRunaway cuts the file once the helper has written the rest: before, it would go on at its old place.
+func ocEndRunaway(srv *ocServer, chat, id, file string) {
+	ocCancel(srv, []string{id})
+	size := int64(-1)
+	for range 30 {
+		st, err := os.Stat(file)
+		if err != nil {
+			return
+		}
+		if st.Size() == size {
+			break
+		}
+		size = st.Size()
+		time.Sleep(time.Second)
+	}
+	if err := cutOutput(file, outputEnds, runawayNote(size)); err != nil {
+		log.Printf("chat %s: a command's output can't be cut: %v", chat[:8], err)
 	}
 }
 

@@ -42,6 +42,7 @@ type ocOwn struct {
 type ocShell struct {
 	call, file string
 	exit       *int
+	ending     bool // its output ran away (runaway.go)
 }
 
 const engineOpenCode = "opencode"

@@ -76,12 +76,10 @@ func TestLateTasks(t *testing.T) {
 	r.c.todos = append(r.c.todos[:i:i], r.c.todos[i+1:]...)
 	r.c.doneTodos = append([]Todo{d}, r.c.doneTodos...)
 	r.c.todosChanged()
-	r.c.mu.Unlock()
 	if _, err := r.c.cancelTask("off", "no use", ""); err != nil {
-		t.Fatal(err)
+		t.Error(err)
 	}
 	dropTask("gone")
-	r.c.mu.Lock()
 	r.c.removeTodo("gone")
 	r.c.mu.Unlock()
 
