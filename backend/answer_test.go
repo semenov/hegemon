@@ -93,6 +93,7 @@ func TestAnswerAttached(t *testing.T) {
 
 	// Being done: at once. The same request twice is one message, and one line of the history.
 	body := map[string]any{"id": "A", "text": "look", "client_id": "m1", "images": pic("one"), "files": []fileIn{put("notes.txt", "first")}, "secrets": []string{"value-one-111"}}
+	waitFor(t, "its session has begun", func() bool { return r.call("POST", "answerwith", body) == 200 }) // 409 until then
 	for range 2 {
 		if s := r.call("POST", "answerwith", body); s != 200 {
 			t.Fatal(s)

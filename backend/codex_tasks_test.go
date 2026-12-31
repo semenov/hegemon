@@ -92,8 +92,8 @@ func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 	home, _ = os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
 	t.Cleanup(func() { os.RemoveAll(home); os.Remove(filepath.Join(homeDir, ".hegemon-test")) })
 	hegemon = filepath.Join(home, "hegemon")
-	if out, err := exec.Command("go", "build", "-o", hegemon, ".").CombinedOutput(); err != nil {
-		t.Fatalf("%s", out)
+	if err := buildServer(hegemon); err != nil {
+		t.Fatal(err)
 	}
 	project := filepath.Join(home, "p")
 	os.MkdirAll(project, 0o755)

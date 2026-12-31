@@ -17,8 +17,8 @@ func realUse(t *testing.T) (bin, name string) {
 	t.Helper()
 	dir := t.TempDir()
 	bin = filepath.Join(dir, "hegemon")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Skipf("no go here: %v %s", err, out)
+	if err := buildServer(bin); err != nil {
+		t.Skip("no go here: ", err)
 	}
 	t.Setenv("HEGEMON_LOCKS", filepath.Join(dir, "locks"))
 	was := usesKept

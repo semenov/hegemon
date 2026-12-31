@@ -75,7 +75,7 @@ type muxRig struct {
 
 func newMuxRig(t *testing.T) *muxRig {
 	emptyState(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // with -race on a loaded computer big chats take over 20 s
 	t.Cleanup(cancel)
 	ends := make(chan *websocket.Conn, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

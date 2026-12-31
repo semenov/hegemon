@@ -863,8 +863,8 @@ func TestCopiesFollow(t *testing.T) {
 
 func TestUse(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "hegemon")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Skipf("no go here: %v %s", err, out)
+	if err := buildServer(bin); err != nil {
+		t.Skip("no go here: ", err)
 	}
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")

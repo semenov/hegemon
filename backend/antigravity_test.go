@@ -136,8 +136,8 @@ func agRig(t *testing.T) (c *Chat, project, sent string) {
 	os.MkdirAll(bin, 0o755)
 	mock, _ := filepath.Abs("../tools/agy-mock.py")
 	os.Symlink(mock, filepath.Join(bin, "agy"))
-	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
-		t.Fatalf("%s", out)
+	if err := buildServer(filepath.Join(bin, "hegemon")); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	sent = filepath.Join(dir, "sent.jsonl")

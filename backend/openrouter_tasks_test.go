@@ -165,8 +165,8 @@ func openrouterRig(t *testing.T, port string) (c *Chat, reqs string, credits fun
 	t.Cleanup(func() { softGateJudge = nil })
 	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"baseURL":"http://127.0.0.1:`+port+`/v1"}}}}`)
 	bin := filepath.Join(home, "bin", "hegemon")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("%s", out)
+	if err := buildServer(bin); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("PATH", filepath.Dir(bin)+":"+os.Getenv("PATH"))
 	os.MkdirAll(filepath.Join(home, "p"), 0o755)

@@ -17,6 +17,8 @@ settings:
     # The app's version, the one place: the app, its extension, Settings, and what the server is told (docs/versions.md).
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Without it -destination 'generic/platform=iOS Simulator' builds everything twice, for Intel's Macs too (docs/testing.md, What loads the Mac).
+    "ARCHS[sdk=iphonesimulator*]": arm64
   configs:
     Debug:
       # What goes onto the devices is optimized, with DEBUG's logs still in it: without that each function of a screen takes three to four times the

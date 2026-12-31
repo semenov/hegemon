@@ -246,7 +246,7 @@ func TestStenoDrop(t *testing.T) {
 
 // Nobody has asked for the recordings to be kept: it's recognized and forgotten.
 func TestDictationNotKept(t *testing.T) {
-	startFakeSteno(t)
+	f := startFakeSteno(t)
 	cfg.KeepDictations = false
 	id, _ := beginDictation(t)
 	piece(t, id, 0, tone(bytesPerSec/2, 3000), false)
@@ -254,6 +254,11 @@ func TestDictationNotKept(t *testing.T) {
 	piece(t, id, bytesPerSec/2, nil, true)
 	id, _ = beginDictation(t)
 	piece(t, id, 0, tone(bytesPerSec/2, 3000), false)
+	stenoWait(t, "the second one is under way", func() bool { // else it reads the settings while the test's end puts them back
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return len(f.hellos) == 2
+	})
 	stopDictation(id) // dropped
 	if _, err := os.Stat(dictationsDir()); err == nil {
 		t.Fatal("something was written down")

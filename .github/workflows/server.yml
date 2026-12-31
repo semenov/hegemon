@@ -37,6 +37,7 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: |
+          git config --global user.name test; git config --global user.email test@example.com
           /tmp/heg.test -test.list . | grep '^Test' | awk -v p=$PART 'NR%3==p' | awk '{print > ("/tmp/part." (NR%4))}'
           pids=; bad=0
           for p in /tmp/part.?; do

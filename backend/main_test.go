@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -103,6 +104,36 @@ func endWithTests(parent int) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	syscall.Kill(os.Getpid(), syscall.SIGTERM)
+}
+
+// The program itself, built once for a whole run: each linking is more than a second of a processor, and macOS looks each new program over.
+var builtServer = sync.OnceValues(func() (string, error) {
+	dir, err := os.MkdirTemp("", "hegemon-built") // TestMain's folder, which goes at the end
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "hegemon")
+	if out, err := exec.Command("go", "build", "-o", path, ".").CombinedOutput(); err != nil {
+		return "", fmt.Errorf("%v %s", err, out)
+	}
+	return path, nil
+})
+
+// buildServer puts it at path.
+func buildServer(path string) error {
+	built, err := builtServer()
+	if err != nil {
+		return err
+	}
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if os.Link(built, path) == nil {
+		return nil
+	}
+	data, err := os.ReadFile(built) // another disk
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o755)
 }
 
 // ownCache gives the servers that tests build the cache of tools/go.sh, which is kept under a limit, and turns away an agent that

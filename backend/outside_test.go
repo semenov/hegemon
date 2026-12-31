@@ -15,8 +15,8 @@ func TestOutside(t *testing.T) {
 	emptyState(t)
 	dir := realPath(t.TempDir())
 	bin := filepath.Join(dir, "hegemon")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("%s", out)
+	if err := buildServer(bin); err != nil {
+		t.Fatal(err)
 	}
 	was := testCommand
 	testCommand = bin
