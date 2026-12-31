@@ -172,7 +172,9 @@ func TestMadeNeeded(t *testing.T) {
 	r.over()
 	room := r.anyTodo("a").Room
 	r.c.mu.Lock()
-	r.c.anyTask("a").Made[0].Copy = 2
+	m := r.c.anyTask("a").Made[0]
+	m.Copy = 2
+	r.c.setMade("a", m) // never in place: tidyMade, begun by the report, reads the same list without the lock
 	r.c.todos = append(r.c.todos, Todo{ID: "next", Room: room, Skipped: "which?"})
 	r.c.mu.Unlock()
 	due := time.Now().Add(scratchIdle + time.Hour)
