@@ -111,6 +111,7 @@ type RequestDraft struct {
 type sendPlan struct {
 	repo    string // its folder
 	remote  string // where the branch goes
+	address string // the same, as git takes it: maybe with a key in it, so never shown
 	from    string // and where the base is: origin
 	head    string
 	now     string // the commit the branch is at on the server, "" if it isn't there
@@ -147,6 +148,7 @@ const (
 	noRights    = "There's no right to write to this repository. A copy of your own on the server (a fork) is needed: ask the chat"
 	noServer    = "The server can't be reached: there's no connection, or it needs the company's network (a VPN)"
 	noSuchRepo  = "There's no such repository on the server, or it isn't shown to this " + computer
+	onlyFolder  = "This repository's address is a folder on this " + computer + ": there's nobody there to review the branch"
 	slowServer  = "The server didn't answer in time"
 	branchMoved = "Somebody has added commits to this branch on the server. The task has to take them in first"
 )
@@ -161,6 +163,8 @@ func farTrouble(said string, err error) error {
 		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(low, w) })
 	}
 	switch {
+	case has("transport 'file' not allowed"):
+		return &sendTrouble{text: onlyFolder}
 	case has("stale info", "non-fast-forward", "fetch first"):
 		return &sendTrouble{branchMoved, true}
 	case has("host key verification failed", "remote host identification", "permission denied (", "could not read username", "could not read password", "terminal prompts disabled", "authentication failed", "invalid credentials", "http basic", "returned error: 401"):
@@ -185,17 +189,30 @@ func farTrouble(said string, err error) error {
 // farTime is how long git or a server's own command may take.
 var farTime = 90 * time.Second
 
-// farGit is git with the server: it asks nobody, and none of the repository's hooks run, since agents could have written them and this is
-// outside their sandbox. out has what it said on both.
+// farWays: not to a folder on this computer, whose own hooks a push would run; there's nobody there to review it either. Tests and staged
+// servers have nothing else.
+var farWays = "https:http:ssh:git" + map[bool]string{true: ":file"}[os.Getenv("TOWER_AGENTS") == "staged"]
+
+// farGit is git with the server: it asks nobody, and nothing runs that the repository itself names (git_view.go: hooks, credential.helper, a
+// remote's programs), since agents could have written it and this is outside their sandbox. So it doesn't know the remotes either: it's given
+// their addresses. The person's own ~/.gitconfig holds, the sign-in in it too. out has what it said on both.
 func farGit(repo string, args ...string) (out string, err error) {
-	return farRun(append([]string{"git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "core.askPass="}, args...)...)
+	view, err := gitViewEnv(repo)
+	if err != nil {
+		return "", err
+	}
+	return farRunIn(append(view, "GIT_ALLOW_PROTOCOL="+farWays),
+		append([]string{"git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "core.askPass=", "-c", "core.fsmonitor=false"}, args...)...)
 }
 
-func farRun(args ...string) (string, error) {
+func farRun(args ...string) (string, error) { return farRunIn(nil, args...) }
+
+func farRunIn(env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), farTime)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Env = append(quietGit(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "NO_PROMPT=1")
+	cmd.Env = append(cmd.Env, env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
@@ -289,13 +306,17 @@ func (p *sendPlan) look(t Todo) error {
 	if err != nil {
 		return &sendTrouble{text: noAddress}
 	}
-	p.To = cleanLink(to)
+	p.address, p.To = to, cleanLink(to)
+	origin, err := git(p.repo, "remote", "get-url", "origin")
+	if err != nil {
+		return &sendTrouble{text: noAddress}
+	}
 
 	base := cmp.Or(strings.TrimPrefix(cfg("branch."+p.Base+".merge"), "refs/heads/"), p.Base)
 	local := p.Base
 	p.Base = base
 	far := "refs/remotes/origin/" + base
-	if said, err := farGit(p.repo, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin", "+refs/heads/"+base+":"+far); err != nil {
+	if said, err := farGit(p.repo, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--", origin, "+refs/heads/"+base+":"+far); err != nil {
 		if strings.Contains(said, "couldn't find remote ref") {
 			return &sendTrouble{text: fmt.Sprintf("There's no branch %s on the server", base)}
 		}
@@ -310,7 +331,7 @@ func (p *sendPlan) look(t Todo) error {
 		return &sendTrouble{err.Error(), true}
 	}
 	ref := "refs/heads/" + p.Branch
-	said, err := farGit(p.repo, "ls-remote", p.remote, ref)
+	said, err := farGit(p.repo, "ls-remote", "--", p.address, ref)
 	if err != nil {
 		return farTrouble(said, err)
 	}
@@ -349,8 +370,8 @@ func (p *sendPlan) look(t Todo) error {
 			return &sendTrouble{fmt.Sprintf("Commits of %s that aren't on the server would go along: %s", local, strings.Join(say, "; ")), true}
 		}
 	}
-	var exit *exec.ExitError
-	if err := exec.Command("git", "-C", p.repo, "merge-tree", "--write-tree", "--name-only", far, p.head).Run(); errors.As(err, &exit) && exit.ExitCode() == 1 {
+	// The tree alone if they go together, else the files too. No merge driver of the repository's runs.
+	if tree, ok := asksGitFor(30*time.Second, p.repo, "", "merge-tree", "--write-tree", "--name-only", far, p.head); ok && len(lines(tree)) > 1 {
 		return &sendTrouble{fmt.Sprintf("The branch conflicts with %s on the server", base), true}
 	}
 	p.Title, p.Text = d.Title, d.Text
@@ -436,8 +457,8 @@ func (p sendPlan) send(t Todo, before []string) (r Request, err error) {
 		text = strings.TrimSpace(text + "\n\nTogether with " + strings.Join(before, ", "))
 	}
 	if p.now != p.head {
-		if hook, _ := git(p.repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-push"); hook != "" && strings.Contains(readText(hook), "git lfs pre-push") {
-			if said, err := farGit(p.repo, "lfs", "push", p.remote, p.head); err != nil { // the hook would have
+		if hook, _ := git(p.repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-push"); hook != "" && namesLFS(hook) {
+			if said, err := farGit(p.repo, "lfs", "push", p.address, p.head); err != nil { // the hook would have
 				return Request{}, farTrouble(said, err)
 			}
 		}
@@ -446,7 +467,7 @@ func (p sendPlan) send(t Todo, before []string) (r Request, err error) {
 		if r.Kind == onGitLab && !p.Update {
 			ask = []string{"-o", "merge_request.create", "-o", "merge_request.target=" + p.Base, "-o", "merge_request.title=" + oneLine(p.Title), "-o", "merge_request.description=" + strings.ReplaceAll(text, "\n", `\n`)}
 		}
-		where := []string{"--", p.remote, p.head + ":refs/heads/" + p.Branch}
+		where := []string{"--", p.address, p.head + ":refs/heads/" + p.Branch}
 		said, err := farGit(p.repo, slices.Concat(args, ask, where)...)
 		if err != nil && ask != nil && strings.Contains(said, "does not support push options") {
 			said, err = farGit(p.repo, slices.Concat(args, where)...)
@@ -481,9 +502,9 @@ func (p sendPlan) send(t Todo, before []string) (r Request, err error) {
 	return r, nil
 }
 
-func readText(path string) string {
-	b, _ := os.ReadFile(path)
-	return string(b)
+func namesLFS(hook string) bool {
+	b, _ := plainFile(hook)
+	return strings.Contains(string(b), "git lfs pre-push")
 }
 
 var (

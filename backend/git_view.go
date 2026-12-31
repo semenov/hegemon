@@ -191,6 +191,19 @@ func gitView(own, common string) (string, error) {
 	return view, nil
 }
 
+// gitViewEnv is what makes git see the repository so. What a partial clone lacks isn't fetched: that would run the remote's program.
+func gitViewEnv(dir string) ([]string, error) {
+	top, own, common, err := gitFolders(dir)
+	if err != nil {
+		return nil, err
+	}
+	view, err := gitView(own, common)
+	if err != nil {
+		return nil, err
+	}
+	return []string{"GIT_DIR=" + own, "GIT_COMMON_DIR=" + view, "GIT_OBJECT_DIRECTORY=" + filepath.Join(common, "objects"), "GIT_WORK_TREE=" + top, "GIT_NO_LAZY_FETCH=1"}, nil
+}
+
 // asksGit is git's output there; it only reads, runs nothing of the repository's, and isn't waited for long.
 func asksGit(dir, stdin string, args ...string) (string, bool) {
 	return asksGitFor(8*time.Second, dir, stdin, args...)
@@ -200,20 +213,14 @@ func asksGitFor(long time.Duration, dir, stdin string, args ...string) (string, 
 	if !gitThere() {
 		return "", false
 	}
-	top, own, common, err := gitFolders(dir)
-	if err != nil {
-		return "", false
-	}
-	view, err := gitView(own, common)
+	view, err := gitViewEnv(dir)
 	if err != nil {
 		return "", false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), long)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false"}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_DIR="+own, "GIT_COMMON_DIR="+view, "GIT_OBJECT_DIRECTORY="+filepath.Join(common, "objects"), "GIT_WORK_TREE="+top,
-		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C",
-		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none") // what a partial clone lacks isn't fetched: that would run the remote's program
+	cmd.Env = append(append(os.Environ(), view...), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C", "GIT_ALLOW_PROTOCOL=none")
 	cmd.Stdin = strings.NewReader(stdin)
 	out, err := cmd.Output()
 	var code *exec.ExitError

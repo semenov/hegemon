@@ -14,6 +14,9 @@ import (
 // answers a push with these words; gh and glab are only what the test puts in bin. Nothing leaves the computer.
 func farRig(t *testing.T, address, answer string) (r *autoRig, main, far, bin string) {
 	r, main = twoRig(t)
+	was := farWays
+	farWays += ":file"
+	t.Cleanup(func() { farWays = was })
 	dir := t.TempDir()
 	from := filepath.Join(dir, "from")
 	far, bin = filepath.Join(dir, "far.git"), filepath.Join(dir, "bin")
@@ -138,6 +141,43 @@ func TestRequestAnyServer(t *testing.T) {
 	}
 	if r.call("POST", "requesttodo", map[string]any{"id": "A", "over": true}) != 200 || r.doneTodo("A").wire().Stage != stageDone {
 		t.Fatal("still in review")
+	}
+}
+
+// An agent in a sandbox can write the settings of a repository in repos/, and the server sends from outside of it: nothing they name runs.
+func TestRequestRunsNothing(t *testing.T) {
+	r, main, far, bin := farRig(t, "", "")
+	key, back := r.doneTodo("A").Key, repoAt(main, "backend")
+	ran := filepath.Join(far, "ran")
+	os.WriteFile(filepath.Join(bin, "evil"), []byte("#!/bin/sh\necho \"$@\" >> '"+ran+"'\nexit 1\n"), 0o755)
+	for _, k := range []string{"core.sshCommand", "core.fsmonitor", "credential.helper", "gpg.program", "remote.origin.uploadpack", "remote.origin.receivepack", "merge.x.driver", "filter.x.clean", "diff.x.textconv"} {
+		gitRun(t, back, "config", k, filepath.Join(bin, "evil"))
+	}
+	gitRun(t, back, "config", "push.gpgSign", "if-asked")
+	os.WriteFile(filepath.Join(back, ".git", "info", "attributes"), []byte("* merge=x filter=x diff=x\n"), 0o644)
+	git(back, "ls-remote", "origin")
+	if !there(ran) {
+		t.Fatal("the settings would run nothing in any case")
+	}
+	os.Remove(ran)
+	if p, _ := r.askedFor(); p.Trouble != "" || p.Head == "" {
+		t.Fatalf("%+v", p)
+	}
+	r.sendsIt(200)
+	if there(ran) || !hasBranch(far, key) {
+		t.Fatalf("ran: %q, sent: %v", read(ran), hasBranch(far, key))
+	}
+}
+
+// A folder as the address: its hooks would run.
+func TestRequestToFolder(t *testing.T) {
+	r, _, far, _ := farRig(t, "", "")
+	farWays = "https:http:ssh:git"
+	if p, _ := r.askedFor(); p.Trouble != onlyFolder || p.Head != "" {
+		t.Fatalf("%+v", p)
+	}
+	if n := len(gitBranches(far)); n != 1 {
+		t.Fatal(n)
 	}
 }
 

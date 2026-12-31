@@ -5,6 +5,7 @@
  "There's no right to write to this repository. A copy of your own on the server (a fork) is needed: ask the chat": "Нет права писать в этот репозиторий. Нужна своя копия на сервере (форк): попросите об этом чат",
  "The server can't be reached: there's no connection, or it needs the company's network (a VPN)": "Сервер недоступен: нет связи или нужна сеть компании (VPN)",
  "There's no such repository on the server, or it isn't shown to this *": "На сервере нет такого репозитория, или этому компьютеру он не виден",
+ "This repository's address is a folder on this *: there's nobody there to review the branch": "Адрес этого репозитория — папка на этом же компьютере: проверять ветку там некому",
  "The server didn't answer in time": "Сервер не ответил вовремя",
  "Somebody has added commits to this branch on the server. The task has to take them in first": "В эту ветку на сервере кто-то добавил коммиты. Сначала задача должна забрать их к себе",
  "The server didn't take it: *": "Сервер не принял ветку: *",
