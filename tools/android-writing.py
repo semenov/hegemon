@@ -51,20 +51,20 @@ def main():
     does({'ask': 'ExitPlanMode', 'input': {'plan': 'Paint the frame.'}}); fits('a permission', lambda: seen('Allow', "Don't allow")); shot('permission')
     off('relay'); fits('no connection', lambda: seen('ffline') or seen('Connecting') or seen("can't") or seen('No '), 40); tap('Allow')
     fits("not said to be allowed when nobody heard it", lambda: seen("wasn't sent") and not seen('Allowed'), 60); shot('unsent-answer')
-    write('Paint it green'); tap('Send'); fits('a message without a connection', lambda: seen('Send again', 'Remove'), 60); shot('not-sent')
+    write('Paint it green'); tap('Send'); fits('a message without a connection waits', lambda: seen('It will go by itself', 'Remove'), 60); shot('waits')
     assert 'Paint it green' in files('outbox')
     write('A draft of more'); time.sleep(0.5); away(); start(*DEBUG)
-    fits('both are there after the app was ended', lambda: seen('Paint it green', 'Send again', 'A draft of more'), 30); shot('after')
-    n = connected(); on('relay'); fits('connected again', lambda: connected() > n, 90) # the server too waits between two tries; fits('nothing goes by itself', lambda: seen('Send again') and not said('Paint it green'))
+    fits('both are there after the app was ended', lambda: seen('Paint it green', 'It will go by itself', 'A draft of more'), 30); shot('after')
+    n = connected(); on('relay'); fits('connected again', lambda: connected() > n, 90) # the server too waits between two tries
+    fits('it went by itself, once', lambda: len(said('Paint it green')) == 1 and not files('outbox'), 40)
     tap('Allow'); fits('allowed now', lambda: seen('You said: allow'), 30)
-    tap('Send again'); fits('sent again, once', lambda: seen('Heard: Paint it green') and len(said('Paint it green')) == 1, 40); assert not files('outbox')
     assert seen('A draft of more')
 
     shell('settings put system user_rotation 1'); fits('turned: the draft is there', lambda: seen('A draft of more')); shot('turned'); shell('settings put system user_rotation 0'); time.sleep(1)
     shell('settings put system font_scale 2.0; wm density 540'); time.sleep(2); shot('large'); fits('the largest letters on a narrow phone', lambda: seen('A draft of more', 'Send')); shell('settings put system font_scale 1.0; wm density reset'); time.sleep(1.5)
     # Ended while the message is on its way
     tap('Send'); shell(f'am force-stop {APP}'); time.sleep(1); start(*DEBUG); tap('city-bike') if not seen('Message') else None
-    fits('either there or not sent, never gone', lambda: seen('A draft of more'), 30); print('   on the computer:', len(said('A draft of more')), flush=True)
+    fits('it goes on, and gets there once', lambda: seen('A draft of more') and len(said('A draft of more')) == 1, 30)
     shell('input keyevent BACK'); time.sleep(1); beginning()
 
 def beginning():

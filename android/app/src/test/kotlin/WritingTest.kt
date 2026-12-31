@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -29,6 +30,7 @@ class WritingTest {
     private val pocket = Pocket().also { it.all[far.id] = ByteArray(32) { 3 }; far.devices += Crypto.publicKey(ByteArray(32) { 3 }).base64() }
     /** The card before the first words to an agent (Consent). */
     private var asksConsent = false
+    private lateinit var world: World
     private var engine = "claude"
     /** What the computer has of the chat. */
     private var items = """{"id":"t1","kind":"text","state":"done","text":"Now?\n\n- → Yes\n- → No","question":"Now?","replies":["Yes","No"],"tail":"Now?\n\n- → Yes\n- → No"},{"id":"a1","kind":"ask","state":"pending","request_id":"r1","tool":"Bash","input":{"command":"ls"}}"""
@@ -49,7 +51,8 @@ class WritingTest {
     /** The app from its start to its end, which comes without a word. */
     private suspend fun TestScope.app(body: suspend TestScope.(Store) -> Unit) {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()); val d = StandardTestDispatcher(testScheduler)
-        val all = Computers(World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent)) { "Anna's phone" }
+        world = World(far, pocket, Disk(folder.root), scope, { currentTime }, d, d, line = { d }, asksConsent = asksConsent, now = { currentTime })
+        val all = Computers(world) { "Anna's phone" }
         try { all.start(); wait(); body(all.current!!) } finally { scope.cancel(); runCurrent() }
     }
     private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
@@ -104,12 +107,63 @@ class WritingTest {
         val id = messages.single().text("client_id")
         app { s2 ->
             val again = s2.chat("a")
-            assertEquals("failed", again.last.state)
+            assertEquals("sending", again.last.state)
             items += ""","x":0},{"id":"u-$id","kind":"user","state":"sent","text":"Paint it"}""".removePrefix(""","x":0}""")
             s2.enter(again); wait()
             assertEquals(listOf("t1", "a1", "u-$id"), again.model.boxes.map { it.id })
             assertTrue(files("outbox").isEmpty())
         }
+    }
+
+    /** No connection: they wait and say so, and go by themselves once it's back, each once and in their order; also after a new start. */
+    @Test fun theyGoByThemselves() = test { s ->
+        val c = opened(s)
+        fun words() = messages.map { it.text("text") }
+        takes = { m -> if (m.text("path")!!.endsWith("messages")) null.also { far.wires.last().breaks(); far.refuses = { it.breaks() } } else 200 to "{}" }
+        far.answer = { w, m -> if (m.text("path")!!.endsWith("messages")) takes?.invoke(m) else serve(w, m) }
+        c.type("One"); c.send(); wait(); c.type("Two"); c.send(); wait(9_000)
+        assertEquals(listOf("sending", "sending"), c.model.boxes.takeLast(2).map { it.item.state }); assertTrue(c.model.boxes.takeLast(2).all { c.waits(it.item) })
+        assertEquals("one at a time", listOf("One"), words()); assertFalse(s.notSent("a"))
+        val back = { far.refuses = null; far.answer = { w, m -> serve(w, m) }; takes = null }
+        back(); wait(4_000)
+        assertEquals(listOf("One", "One", "Two"), words()); assertEquals(2, messages.map { it.text("client_id") }.distinct().size); assertTrue(files("outbox").isEmpty())
+        // And with the app ended while they wait
+        far.wires.last().breaks(); far.refuses = { it.breaks() }
+        c.type("Three"); c.send(); wait(1); c.type("Four"); c.send(); wait(5_000); assertEquals(3, messages.size)
+        app { s2 ->
+            val again = opened(s2); assertTrue(again.model.boxes.takeLast(2).all { again.waits(it.item) }); wait(60_000)
+            back(); wait(4_000)
+            assertEquals("the first app is still there too, unlike on a phone", listOf("Three", "Four"), words().drop(3).distinct()); assertTrue(files("outbox").isEmpty())
+        }
+    }
+
+    /** After ten minutes the words may be out of date: then it's for the person to say. */
+    @Test fun oldOnesDoNotGo() = test { s ->
+        val c = opened(s)
+        far.wires.last().breaks(); far.refuses = { it.breaks() }
+        c.type("Paint it"); c.send(); wait(590_000); assertEquals("sending", c.last.state)
+        wait(15_000); assertEquals("failed", c.last.state); assertTrue(s.notSent("a"))
+        far.refuses = null; wait(20_000); assertTrue(messages.isEmpty())
+        c.sendAgain(c.last); wait(); assertEquals(1, messages.size); assertTrue(files("outbox").isEmpty())
+    }
+
+    /** A secret's value isn't on the disk: after a new start it's for the person to attach it again. While the app lives, it goes with the message. */
+    @Test fun aSecretDoesNotGoAfterANewStart() = test { s ->
+        val c = opened(s)
+        far.wires.last().breaks(); far.refuses = { it.breaks() }
+        s.sayIn("a", c.field.also { it.type("Use it"); it.addSecret("abc") }) {}; wait(9_000); assertTrue(c.waits(c.last))
+        app { s2 -> val again = opened(s2); assertEquals("failed", again.last.state); assertTrue(again.lost(again.last) != null) }
+        far.refuses = null; wait(4_000); assertEquals(1, messages.size); assertTrue(messages.single().toString().contains("abc"))
+    }
+    private fun Field.type(s: String) { state.setTextAndPlaceCursorAtEnd(s); typed() }
+
+    /** The system wakes us: each is tried, though nobody looks and there's no subscription. */
+    @Test fun theyGoWhenWoken() = test { s ->
+        val c = opened(s); var asked = 0; world.outbox.waits = { asked++ }
+        far.wires.last().breaks(); far.refuses = { it.breaks() }
+        c.type("Paint it"); c.send(); wait(9_000); assertTrue(asked > 0)
+        s.pause(); far.refuses = null; wait(120_000); assertTrue(messages.isEmpty())
+        world.scope.launch { world.outbox.resume(s) }; wait(); assertEquals(1, messages.size); assertTrue(files("outbox").isEmpty())
     }
 
     @Test fun aRemovedOneStaysAway() = test { s ->

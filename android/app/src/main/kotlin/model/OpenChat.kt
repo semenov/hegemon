@@ -147,7 +147,7 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
     private val computer get() = store.computer.id
 
     /** There may be no connection, and what couldn't be sent is seen all the same. */
-    init { world.outbox.of(computer, id).forEach { model.add(it.item) } }
+    init { world.outbox.of(computer, id).forEach { model.add(it.item); if (it.tapped && it.error == null && it.question != null) model.answered(it.question) } }
 
     // What comes
 
@@ -185,7 +185,7 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
     private fun say(text: String, answers: OpenQuestion? = null, enclosed: List<Enclosure> = emptyList(), secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
         // Words right under a question may answer it: whether they do, the agent sees
         val q = if (text.startsWith("/")) null else answers ?: asks.firstOrNull(::inSight)
-        val m = Unsent(UUID.randomUUID().toString(), computer, id, text, System.currentTimeMillis(), q?.id, answers != null, answers?.takeUnless(::inSight)?.text, enclosed = enclosed, secrets = secrets.size)
+        val m = Unsent(UUID.randomUUID().toString(), computer, id, text, world.now(), q?.id, answers != null, answers?.takeUnless(::inSight)?.text, enclosed = enclosed, secrets = secrets.size)
         if (answers != null) model.answered(answers.id)
         model.add(m.item)
         world.outbox.send(m, store, secrets, kept)
@@ -201,6 +201,9 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
 
     /** Only the person's own words that didn't go; whether they're still here, or the computer has them and its agent doesn't. */
     fun canSendAgain(it: Item) = it.kind == "user" && it.state == "failed" && it.from == null && (it.id.startsWith("u-") || isHere(it))
+    /** It's here, and the computer can't be reached now; it goes by itself. */
+    fun waits(it: Item) = it.state == "sending" && it.id.startsWith(LOCAL) && world.outbox[it.id.removePrefix(LOCAL)]?.let { m -> m.waits || store.connection is Connection.Offline } == true
+    override val busy get() = model.state.works
     fun isHere(it: Item) = it.id.startsWith(LOCAL) && world.outbox[it.id.removePrefix(LOCAL)] != null
 
     /** Why it can't go as it is: something of it isn't on this device any more. */

@@ -19,7 +19,20 @@ hgm-zr24p8, Dec 31. What must hold on any network: a message is never lost and n
 - **The server** noticed a dead connection after 25 + 15 s and tried anew after up to 30. Now a ping every 10 s, answered within 10; pauses of 5 s at most; and at once when its addresses change or it has slept (`stir`, told by `watchDirect` every 3 s:
   more time has passed on the wall than on the clock that stands still in sleep).
 - The relay wasn't changed: its limits (4 MB a frame, 30 s a write, a ping answered in 15 s) hold for parts.
-- Android has none of the app's side yet; it talks to the server as before.
+- Android has the same since hgm-pjvdrb: Android, below.
+
+## Android
+
+hgm-pjvdrb, Dec 31: the same behavior and numbers (`RelayConnection.kt`, `Outbox.kt`, `Store.kt`). What differs:
+
+- **A chat's messages go strictly one after another** (`Outbox.line`): the next one starts once the computer has the one before. On the iPhone those written while there's a connection go at once, and a short one can pass a picture.
+- **The app out of sight**: Android's own job (`ShareJob`, made for "Share") wakes us once there's a network, 20 s later at the earliest, and tries each message once. So one may go without the app being opened; ten minutes still hold.
+- There's no ping: the check is `GET /api/version`, answered by the computer itself, some 2 KB. So a silent answer in the middle of work is checked after 8 s, not 4.
+- A waiting message whose agent's consent was taken back meanwhile is "Not sent" with the reason.
+- `waits` isn't on the disk: at the start whatever has no `error` waits, if it's all there. The ten minutes go by the clock on the wall (`World.now`), and `Store`'s look every 2 s ends them: `delay` stands still in the phone's sleep.
+- A file's upload gets 30 s without an answer, not 20: OkHttp counts from when the socket's buffer swallowed the end.
+
+To try it: `ConnectionTest`, `WritingTest`; on the emulator `tools/android-bad-net.py <dir with relayd and hegemon> [port] [case ...]`, with the stand below.
 
 ## The stand
 

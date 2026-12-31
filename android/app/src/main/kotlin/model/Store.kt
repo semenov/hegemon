@@ -49,6 +49,8 @@ class World(
     /** Not on the emulator and in tests of other things (Consent). */
     asksConsent: Boolean = true,
     installer: Installer = object : Installer {},
+    /** The clock on the wall, for what outlives the app and a new start of the phone. */
+    val now: () -> Long = System::currentTimeMillis,
 ) {
     /** What's written goes to the disk in its order: what's gone must not come back. */
     val writing = io.limitedParallelism(1)
@@ -80,6 +82,8 @@ interface ChatFeed {
     suspend fun take(message: JsonObject)
     /** The computer has no such chat, or doesn't give it. */
     fun refused(e: ServerError)
+    /** Something is being done in it, so more is to come. */
+    val busy: Boolean get() = false
 }
 
 /** One computer as the app knows it: the connection, held while it's on the screen, and what came over it (AppStore in Store.swift). */
@@ -140,6 +144,8 @@ class Store(val computer: Paired, private val world: World) {
     private val conn = RelayConnection(computer, world.keys, world.net, world.timing, world.clock, world.line(), world.io, place)
     private val feeds = LinkedHashMap<String, ChatFeed>()
     private var active = false
+    /** Tied anew or forgotten: nothing goes by this one any more. */
+    var over = false; private set
     private var connecting: Job? = null
     private var health: Job? = null
     private var lettingGo: Job? = null
@@ -205,9 +211,14 @@ class Store(val computer: Paired, private val world: World) {
         reconnect()
         health?.cancel()
         health = scope.launch {
+            var n = 0
             while (true) {
-                delay(15_000)
-                if (connection == Connection.Online) { loadServer(); conn.tryDirect(); world.scope.launch { world.outbox.resume(this@Store) } } // a dead connection turns out so
+                world.outbox.expire(this@Store)
+                delay(2_000)
+                if (connection != Connection.Online) continue
+                // An answer that has stopped in the middle: the agent thinks, or the way is dead
+                if (feeds.values.any { it.busy }) conn.check(quiet = 8_000)
+                if (++n % 7 == 0 && connection == Connection.Online) { loadServer(); conn.tryDirect(); world.outbox.goOn(this@Store) } // a dead connection turns out so
             }
         }
     }
@@ -223,6 +234,7 @@ class Store(val computer: Paired, private val world: World) {
         stopConnecting()
         tellPage()
         save(now = true)
+        if (world.outbox.waiting) world.outbox.waits() // Android may end us before it's through
         letGo()
     }
 
@@ -283,7 +295,7 @@ class Store(val computer: Paired, private val world: World) {
     }
 
     /** Ends without a word: tied anew, there's another store for it. */
-    fun end() { active = false; conn.close(); scope.cancel() }
+    fun end() { over = true; active = false; conn.close(); scope.cancel() }
 
     // Connecting
 
@@ -292,8 +304,9 @@ class Store(val computer: Paired, private val world: World) {
         if (connecting?.isActive == true) return
         if (lostAt == null) lostAt = world.clock()
         connecting = scope.launch {
-            var pause = 500L
+            var pause = 0L
             while (true) {
+                var silent = false
                 try {
                     subscribeAll()
                     lostAt = null
@@ -302,12 +315,14 @@ class Store(val computer: Paired, private val world: World) {
                     afterwards()
                     return@launch
                 } catch (e: RelayError) {
-                    val trouble = Trouble.of(e)
+                    val trouble = Trouble.of(e); silent = trouble == Trouble.Silent
                     if (trouble == Trouble.Removed || trouble == Trouble.OldApp || world.clock() - (lostAt ?: 0) >= hope) connection = Connection.Offline(trouble) // it stays while it goes on trying
                     if (trouble == Trouble.Removed) { connecting = null; return@launch }
                 } catch (e: ServerError) { connection = Connection.Offline(Trouble.Other(RelayError.Refused(e.text))) }
+                // The first time at once if it only broke. No longer than this: they may be looking, and the network comes back without a word
+                if (pause == 0L && !silent) pause = 500
                 delay(pause)
-                pause = (pause * 2).coerceAtMost(8_000)
+                pause = (pause * 2).coerceIn(500, 3_000)
             }
         }
     }
@@ -338,7 +353,7 @@ class Store(val computer: Paired, private val world: World) {
         scope.launch { loadServer() }
         loadProjects()
         if (modelsJson == null) loadModels()
-        world.scope.launch { world.outbox.resume(this@Store) }
+        world.outbox.goOn(this)
         world.speech.own.goOn(this)
         tellPage()
         scope.launch { tellAddress(again = true) }
@@ -491,7 +506,7 @@ class Store(val computer: Paired, private val world: World) {
     /** As any message of that chat, from another page: one that doesn't go through waits in the chat, with "Send again". `after`: it's on its way. */
     fun sayIn(chat: String, field: Field, after: () -> Unit) {
         if (!field.nothing) agreed(opened(chat)?.hears ?: hears(chat)) { field.take()?.let { t ->
-            val m = Unsent(UUID.randomUUID().toString(), computer.id, chat, t.text, System.currentTimeMillis(), enclosed = t.enclosed, secrets = t.secrets.size)
+            val m = Unsent(UUID.randomUUID().toString(), computer.id, chat, t.text, world.now(), enclosed = t.enclosed, secrets = t.secrets.size)
             opened(chat)?.model?.add(m.item)
             world.outbox.send(m, this, t.secrets) { field.sent() }
             after()

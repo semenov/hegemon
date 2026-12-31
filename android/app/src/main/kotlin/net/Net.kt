@@ -108,9 +108,9 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
     private fun home(near: Any?) = (near as? Network)?.let { direct.newBuilder().socketFactory(Within(it)).dns(names(it)).build() } ?: direct
 
     /** Without TLS only to an address at home, and what goes there is sealed already. */
-    private fun where(url: String): Pair<HttpUrl, OkHttpClient> {
+    private fun where(url: String, wait: Long = 60): Pair<HttpUrl, OkHttpClient> {
         val to = url.toHttpUrlOrNull() ?: throw RelayError.Protocol("no address for a file")
-        return to to (if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client).newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+        return to to (if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client).newBuilder().readTimeout(wait, TimeUnit.SECONDS).build()
     }
     override suspend fun fetch(url: String, token: String, to: File): Int {
         val (at, by) = where(url)
@@ -123,7 +123,7 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
         try { runInterruptible(Dispatchers.IO) { by.newCall(Request.Builder().url(at).header("Authorization", "Bearer $token").delete().build()).execute().close() } } catch (_: IOException) {}
     }
     override suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> {
-        val (to, by) = where(url)
+        val (to, by) = where(url, 30) // with nothing going: a dead way isn't waited on for long, it's tried again
         val body = object : RequestBody() {
             override fun contentType(): MediaType? = null
             override fun contentLength() = length

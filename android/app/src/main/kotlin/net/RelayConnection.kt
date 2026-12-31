@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -19,10 +20,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.put
+import java.io.ByteArrayOutputStream
 import java.security.GeneralSecurityException
 import java.util.UUID
 
@@ -31,17 +35,17 @@ class Opened(
     val socket: RelaySocket, val keys: Crypto.Keys, val deflate: Boolean, /** Which start of the server this is. */ val run: String?,
     /** The number of the next message each way. */
     val sent: Long = 0, val received: Long = 0,
+    /** Long messages may go in parts, both ways. */ val parts: Boolean = false,
 ) {
-    fun seal(message: JsonObject, number: Long): ByteArray {
-        val plain = message.toString().toByteArray() // what an app sends is small: as it is
-        return Crypto.seal(if (deflate) byteArrayOf(0) + plain else plain, keys.send, Crypto.nonce(number))
-    }
-    /** Throws if the computer didn't seal it, or it has come before. */
-    fun open(frame: ByteArray, atLeast: Long): JsonObject? {
+    /** A message as it goes, not packed: what an app sends is small, or pictures. */
+    fun plain(message: JsonObject) = message.toString().toByteArray().let { if (deflate) byteArrayOf(0) + it else it }
+    fun seal(plain: ByteArray, number: Long): ByteArray = Crypto.seal(plain, keys.send, Crypto.nonce(number))
+    /** What's in a frame: a message as it was packed, or a part of one. Throws if the computer didn't seal it, or it has come before. */
+    fun open(frame: ByteArray, atLeast: Long): ByteArray {
         if (frame.size < 28 || Crypto.number(frame) < atLeast) throw GeneralSecurityException("an old number")
-        val plain = Crypto.open(frame, keys.receive)
-        return (if (deflate) Crypto.unpack(plain) else plain).json()
+        return Crypto.open(frame, keys.receive)
     }
+    fun read(plain: ByteArray): JsonObject? = (if (deflate) Crypto.unpack(plain) else plain).json()
 }
 
 object Handshake {
@@ -55,7 +59,7 @@ object Handshake {
             socket.sendText(buildJsonObject {
                 put("t", if (pairing == null) "hello" else "pair")
                 put("key", key.base64()); put("eph", ephKey.base64())
-                put("compress", buildJsonArray { add("deflate") })
+                put("compress", buildJsonArray { add("deflate") }); put("parts", true)
                 put("client", AppVersion.client); put("app", AppVersion.number); put("api", AppVersion.api)
                 if (direct != null) put("to", Crypto.to(direct, ephKey).base64())
                 if (pairing != null) {
@@ -66,7 +70,7 @@ object Handshake {
             val said = within(patience) { socket.next() }.json() ?: throw RelayError.Protocol("unexpected reply")
             said.refusal()?.let { throw it }
             val theirs = said.bytes("eph")?.takeIf { said.text("t") == "welcome" } ?: throw RelayError.Protocol("unexpected reply")
-            val o = Opened(socket, Crypto.keys(own, eph, computer, theirs), said.text("compress") == "deflate", said.text("run"))
+            val o = Opened(socket, Crypto.keys(own, eph, computer, theirs), said.text("compress") == "deflate", said.text("run"), parts = said.text("compress") == "deflate" && (said["parts"] as? JsonPrimitive)?.booleanOrNull == true)
             return if (direct == null) o else prove(o, patience)
         } catch (e: Exception) {
             val code = socket.closeCode
@@ -80,11 +84,11 @@ object Handshake {
      * Only the computer can seal an answer.
      */
     private suspend fun prove(o: Opened, patience: Long): Opened {
-        if (!o.socket.send(o.seal(buildJsonObject { put("id", 0); put("method", "GET"); put("path", "/api/version") }, 0))) throw RelayError.Lost()
+        if (!o.socket.send(o.seal(o.plain(buildJsonObject { put("id", 0); put("method", "GET"); put("path", "/api/version") }), 0))) throw RelayError.Lost()
         val frame = within(patience) { o.socket.next() }
-        val said = o.open(frame, 0)
+        val said = o.read(o.open(frame, 0))
         if (said?.text("t") == "error") throw said.refusal() ?: RelayError.Lost()
-        return Opened(o.socket, o.keys, o.deflate, o.run, 1, Crypto.number(frame) + 1)
+        return Opened(o.socket, o.keys, o.deflate, o.run, 1, Crypto.number(frame) + 1, o.parts)
     }
 }
 
@@ -108,6 +112,10 @@ class RelayConnection(
         val probe: Long = 4_000,
         /** Quiet for so long, a connection is checked before the next request: a phone holds on to dead sockets for minutes. */
         val idle: Long = 12_000,
+        /** A connection being opened that says nothing for so long gets another beside it: one begun in a lift comes to life late, a new one at once. */
+        val another: Long = 4_000,
+        /** A request unanswered for so long, with not a word from the computer since: is it there at all? And so long its word on that may take. */
+        val doubt: Long = 8_000, val word: Long = 6_000,
         /** Before the second try when the relay says that the computer is offline: it may be connecting anew. */
         val offlinePause: Long = 2_000,
         /** So long the direct way is tried alone, where it worked the last time and where it didn't. */
@@ -138,6 +146,21 @@ class RelayConnection(
     private var nextID = 1
     private val waiting = HashMap<Int, CompletableDeferred<Answer>>()
     private var lastHeard = 0L
+    /** How many frames the computer has sent; the relay's own word isn't one. */
+    private var words = 0L
+    /** How long a word may take here, by how long connecting took. */
+    private var patience = 0L
+
+    // A long message goes in parts, each a frame, if the computer takes that: over a slow network a picture took the whole way for minutes, nothing
+    // got past it, and the connection was given up as dead, time and again (docs/bad-network.md)
+    private class Big(var rest: ByteArray, val gone: CompletableDeferred<Unit> = CompletableDeferred())
+    /** Those on their way, one after another, and how many parts of them the computer hasn't told of yet. */
+    private val going = ArrayDeque<Big>()
+    private var untold = 0
+    private var toldAt = 0L
+    private var watching: Job? = null
+    /** The parts of a message that have come. */
+    private var coming = ByteArrayOutputStream()
     /** Counts the connections: what was subscribed to on one isn't on the next. */
     private var session = 0
     private var connecting: Deferred<Unit>? = null
@@ -230,14 +253,49 @@ class RelayConnection(
         val id = nextID++
         val answer = CompletableDeferred<Answer>()
         waiting[id] = answer
+        var doubts: Job? = null
         try {
-            say(o, buildJsonObject { put("id", id); put("method", method); put("path", path); if (body != null) put("body", body); if (key != null) put("key", key) })
-            return withTimeoutOrNull(timeout) { answer.await() } ?: throw RelayError.Timeout()
-        } finally { waiting.remove(id) }
+            val m = o.plain(buildJsonObject { put("id", id); put("method", method); put("path", path); if (body != null) put("body", body); if (key != null) put("key", key) })
+            if (o.parts && m.size > PART) { val l = Big(m); going += l; sendParts(o); l.gone.await() } else say(o, m)
+            // Its time begins once it has gone. The relay may be fine while the computer behind it went to sleep, or lost its network, without a word
+            val heard = words
+            if (timeout > timing.doubt) doubts = scope.launch { delay(timing.doubt); if (heard == words && o === open && !alive(timing.word)) Log.add("the computer doesn't say a word") }
+            var got = withTimeoutOrNull(timeout) { answer.await() }
+            // What's coming in parts goes before its answer: that isn't silence
+            while (got == null && coming.size() > 0 && clock() - lastHeard < PAUSE) got = withTimeoutOrNull(1_000) { answer.await() }
+            return got ?: throw RelayError.Timeout()
+        } finally { doubts?.cancel(); waiting.remove(id) }
     }
 
-    private fun say(o: Opened, message: JsonObject) {
-        if (!o.socket.send(o.seal(message, sent++))) { reset(RelayError.Lost(), o); throw RelayError.Lost() }
+    private fun say(o: Opened, message: JsonObject) = say(o, o.plain(message))
+    private fun say(o: Opened, plain: ByteArray) {
+        if (!o.socket.send(o.seal(plain, sent++))) { reset(RelayError.Lost(), o); throw RelayError.Lost() }
+    }
+
+    /** As many parts as may be on the way at once, so that short messages get through between them. */
+    private fun sendParts(o: Opened) {
+        while (untold < AHEAD) {
+            val l = going.firstOrNull() ?: break; val last = l.rest.size <= PART
+            val part = byteArrayOf(if (last) 3 else 2) + l.rest.copyOf(minOf(PART, l.rest.size))
+            l.rest = if (last) ByteArray(0) else l.rest.copyOfRange(PART, l.rest.size)
+            if (untold++ == 0) toldAt = clock()
+            if (last) { going.removeFirst(); l.gone.complete(Unit) }
+            try { say(o, part) } catch (_: RelayError) { return } // whoever waits has heard it
+        }
+        if (watching == null && untold > 0) watching = scope.launch {
+            // Nothing told of them for long: the way is dead, or the computer's
+            while (untold > 0) {
+                delay(2_000)
+                val still = clock() - toldAt
+                if (still > 24_000) { Log.add("a long message doesn't go through"); reset(RelayError.Lost(), o) } else if (still > 7_000) alive()
+            }
+            watching = null
+        }
+    }
+    private fun noParts(e: RelayError = RelayError.Lost()) {
+        watching?.cancel(); watching = null
+        coming = ByteArrayOutputStream(); untold = 0
+        going.toList().also { going.clear() }.forEach { it.gone.completeExceptionally(e) }
     }
 
     // The connection
@@ -250,13 +308,13 @@ class RelayConnection(
     }
 
     /** Whether anything at all still comes over this connection when something is asked. One that's silent is dropped, and what waited on it fails as lost. */
-    private suspend fun alive(): Boolean {
+    private suspend fun alive(atLeast: Long = 0): Boolean {
         val o = open ?: return false
         val p = probing ?: scope.async(start = CoroutineStart.LAZY) {
             try {
                 val heard = CompletableDeferred<Unit>().also { sign = it }
                 val id = nextID++ // its answer has nobody waiting: it's the sign that counts
-                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); heard(o, heard) } catch (_: RelayError) { false }
+                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); heard(o, heard, maxOf(timing.probe, patience, atLeast)) } catch (_: RelayError) { false }
                 if (!ok && o === open) { Log.add("the connection is dead"); reset(RelayError.Lost(), o) }
                 ok && o === open
             } finally { probing = null; sign = null }
@@ -265,9 +323,12 @@ class RelayConnection(
     }
 
     /** A message with pictures takes its time on a slow network, and nothing is answered before it's through. A dead socket ends by itself then (OkHttp: 10 s without a byte taken). */
-    private suspend fun heard(o: Opened, sign: CompletableDeferred<Unit>): Boolean {
-        while (true) { val going = o.socket.queued > 0; if (withTimeoutOrNull(timing.probe) { sign.await() } != null) return true; if (!going || o !== open) return false }
+    private suspend fun heard(o: Opened, sign: CompletableDeferred<Unit>, patience: Long): Boolean {
+        while (true) { val going = o.socket.queued > 0; if (withTimeoutOrNull(patience) { sign.await() } != null) return true; if (!going || o !== open) return false }
     }
+
+    /** Asks whether it's still there, if nothing was heard for so long: an answer that has stopped in its middle may mean a dead way. */
+    suspend fun check(quiet: Long) { withContext(line) { if (open != null && clock() - lastHeard >= quiet) alive() } }
 
     private suspend fun dial() {
         val began = clock()
@@ -276,6 +337,7 @@ class RelayConnection(
             val near = net.near
             val info = if (near != null) withContext(io) { place?.direct } else null
             if (near != null && info != null) both(own, near, info) else take(byRelay(own), null)
+            patience = (clock() - began).coerceAtMost(10_000) // a word is one way there and back, opening took three or four
             Log.add("connected in ${clock() - began} ms${if (here != null) ", directly" else ""}")
         } catch (e: Exception) {
             Log.add("couldn't connect: ${e.brief}")
@@ -283,10 +345,31 @@ class RelayConnection(
         } finally { shaking.closeBut(open?.socket) }
     }
 
-    private suspend fun byRelay(own: ByteArray) =
+    /** Through the relay, tried anew every few seconds beside the ones that hang: the first that comes through is taken, `dial` closes the others. */
+    private suspend fun byRelay(own: ByteArray): Opened {
+        val came = Channel<Result<Opened>?>(Channel.UNLIMITED); val tries = ArrayList<Job>(); var left = 0 // null: time for another
+        fun begin() { left++; tries += scope.launch { came.send(attempt { once(own) }) } }
+        begin()
+        tries += scope.launch { while (true) { delay(timing.another); came.send(null) } }
+        var why: Throwable? = null
+        return try { withTimeoutOrNull(timing.handshake) {
+            var o: Opened? = null
+            while (o == null) {
+                val r = came.receive()
+                if (r == null) begin() else r.onSuccess { o = it }.onFailure { e ->
+                    why = e; left--
+                    // Somebody has said why not: the others know no better
+                    if (left == 0 || e is RelayError.Offline || e is RelayError && !e.passes) throw e
+                }
+            }
+            o
+        } ?: throw why ?: RelayError.Timeout() } finally { tries.forEach { it.cancel() } }
+    }
+    private suspend fun once(own: ByteArray) =
         Handshake.shake(net.connect(Relay.socket(computer.relay, computer.id)).also { shaking += it }, computer.key.base64(), own, patience = timing.handshake)
 
     private fun take(o: Opened, near: Any?, moved: Boolean = false) {
+        noParts()
         open = o
         sent = o.sent; received = o.received; session++
         here = near
@@ -350,14 +433,22 @@ class RelayConnection(
     private fun deliver(o: Opened, frame: ByteArray) {
         if (o !== open) return
         val m = try {
-            o.open(frame, received).also { received = Crypto.number(frame) + 1 }
+            var plain = o.open(frame, received).also { received = Crypto.number(frame) + 1 }
+            lastHeard = clock(); words++
+            sign?.complete(Unit)
+            val flag = if (o.parts) plain.firstOrNull()?.toInt() else null
+            if (flag == 2 || flag == 3) {
+                coming.write(plain, 1, plain.size - 1)
+                if (coming.size() > MOST) return reset(RelayError.Lost(), o)
+                if (flag == 2) return
+                plain = coming.toByteArray(); coming = ByteArrayOutputStream()
+            }
+            o.read(plain)
         } catch (e: GeneralSecurityException) {
             // Not sealed by the computer: the word before closing for old apps, which the relay could have written too. No more than a lost connection.
             Log.add("a message can't be opened: ${e.brief}")
             return reset(RelayError.Lost(), o)
         }
-        lastHeard = clock()
-        sign?.complete(Unit)
         if (m == null) return Log.add("a message isn't JSON")
         val id = m.int("id")
         if (id != null) {
@@ -365,6 +456,9 @@ class RelayConnection(
         } else if (m.text("t") == "error") {
             Log.add("the computer closed the connection: ${m.text("code")}")
             reset(m.refusal() ?: RelayError.Lost(), o)
+        } else if (m.text("t") == "got") {
+            untold = maxOf(0, untold - 1); toldAt = clock()
+            sendParts(o)
         } else sink.trySend(Event.Push(m))
     }
 
@@ -376,9 +470,17 @@ class RelayConnection(
         open = null
         here = null
         o.socket.close()
+        noParts(e)
         val failed = waiting.values.toList()
         waiting.clear()
         failed.forEach { it.completeExceptionally(e) }
         sink.trySend(Event.Lost(session))
+    }
+
+    companion object {
+        /** A part of a long message, how many of them may be on the way untold of, and the most that may come in parts (docs/protocol.md, Parts). */
+        const val PART = 16 shl 10; const val AHEAD = 4; private const val MOST = 64 shl 20
+        /** Parts that have stopped coming for so long aren't coming. */
+        private const val PAUSE = 6_000L
     }
 }

@@ -178,13 +178,13 @@ fun Context.web(url: String) {
 
 /** Under a message that didn't go: once more, or away with it. */
 @Composable fun NotSent(item: Item) {
-    val chat = LocalOpenChat.current?.takeIf { it.canSendAgain(item) } ?: return; var asking by rememberSaveable { mutableStateOf(false) }
+    val chat = LocalOpenChat.current?.takeIf { it.canSendAgain(item) || it.waits(item) } ?: return; var asking by rememberSaveable { mutableStateOf(false) }
     @Composable fun One(words: String, main: Boolean, does: () -> Unit) = Box(Modifier.clip(CircleShape).background(Theme.raised).clickable(role = Role.Button, onClick = does).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) { Text(words, style = ui(14, FontWeight.Medium, if (main) Theme.link else Theme.muted)) }
     val lost = remember(item) { chat.lost(item) }
     if (lost != null) Text(lost, style = ui(13, color = Theme.muted).airy())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (chat.isHere(item)) One(tr("Remove", "Убрать"), false) { asking = true }
-        if (lost != null) One(tr("Back to the field", "Вернуть в поле"), true) { chat.toField(item) } else One(tr("Send again", "Отправить ещё раз"), true) { chat.sendAgain(item) }
+        if (lost != null) One(tr("Back to the field", "Вернуть в поле"), true) { chat.toField(item) } else if (item.state == "failed") One(tr("Send again", "Отправить ещё раз"), true) { chat.sendAgain(item) }
     }
     if (asking) Ask(tr("Remove this message?", "Убрать это сообщение?"), tr("It wasn't sent, and it's only on this device.", "Оно не отправлено и есть только на этом устройстве."), tr("Remove", "Убрать"), true) { yes -> asking = false; if (yes) chat.remove(item) }
 }

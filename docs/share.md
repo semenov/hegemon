@@ -12,7 +12,7 @@ Hegemon in the iPhone's share sheet: text, a link, pictures, files; a few words 
 - **On the disk first**, `shared/<client_id>/` in that folder (`ShareQueue`): message.json, the pictures, the files. It goes away when the computer has said it has it.
 - **Not sent**: the extension says "Will be sent later" and why, and the app sends it (`ShareInbox`): as it opens, as the computer answers, every half a minute while it's open. In the background iOS starts the app for it (`ShareWake`): when there's a network again (a background
   download of the relay's `/healthz`, left by the extension) and now and then (`BGAppRefreshTask`, for a computer that was asleep). When is up to iOS, and never if the user has swiped the app away; then it goes when they open it.
-- **By itself, unlike a message written in a chat** (`docs/chat-ui.md`, Not sent, waits for a tap): the user has gone on in another app, and the words are about what was shared, not about where a chat stood.
+- **By itself, unlike a message written in a chat** (`docs/chat-ui.md`, Not sent, for ten minutes at most): the user has gone on in another app, and the words are about what was shared, not about where a chat stood.
 - **Not twice**: always the same `client_id`; and whoever sends writes `until` into message.json, so the other keeps off meanwhile. A process that was killed is over by then.
 - **Refused** (the topic was deleted, the device removed): in the extension the words stay on the screen with the reason. In the app it waits over the list (`SharedWaiting`) with the reason: send again, to a new topic, remove. A project whose chat was deleted gets a new chat.
 - Dictation from outside the app goes the same way (`ShareInbox.send`, `docs/dictation.md`).

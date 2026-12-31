@@ -41,6 +41,10 @@ internal class Pretend : Net {
     var refuses: ((Wire) -> Unit)? = null
     /** Null: it says nothing. */
     var answer: (Wire, JsonObject) -> Pair<Int, String>? = { _, _ -> 200 to """{"ok":true}""" }
+    /** Whether it takes long messages in parts, tells of those that came, and how many did. */
+    var parts = false
+    var tells = true
+    var partsCame = 0
     val wires = ArrayList<Wire>()
     val asked get() = wires.flatMap { it.asked }
     fun asked(path: String) = asked.filter { it.text("path") == path }
@@ -93,6 +97,7 @@ internal class Pretend : Net {
         val asked = ArrayList<JsonObject>()
         private var keys: Crypto.Keys? = null
         private var sent = 0L
+        private val coming = ArrayList<Byte>()
 
         override fun send(data: ByteArray): Boolean {
             if (!open) return false
@@ -100,7 +105,14 @@ internal class Pretend : Net {
             val k = keys
             if (impostor) { if (k == null) plain("""{"t":"welcome","eph":"${Crypto.publicKey(Crypto.bytes(32)).base64()}","api":16}""") }
             else if (k == null) hello(data.json()!!) else {
-                val m = Crypto.unpack(Crypto.open(data, k.receive)).json()!!
+                var plain = Crypto.open(data, k.receive)
+                if (plain[0] > 1) {
+                    assertTrue("not asked for", parts)
+                    partsCame++; coming += plain.drop(1); if (tells) say("""{"t":"got"}""")
+                    if (plain[0].toInt() == 2) return true
+                    plain = coming.toByteArray(); coming.clear()
+                } else assertTrue("too long for one frame", !parts || plain.size <= RelayConnection.PART)
+                val m = Crypto.unpack(plain).json()!!
                 asked += m
                 answer(this, m)?.let { (status, body) -> say("""{"id":${m.int("id")},"status":$status,"body":$body}""") }
             }
@@ -117,11 +129,13 @@ internal class Pretend : Net {
             // The computer's side of the same three secrets
             val material = Crypto.agree(key, theirs) + Crypto.agree(eph, m.bytes("eph")!!) + Crypto.agree(key, m.bytes("eph")!!)
             val salt = Crypto.sha("hangar-v1".toByteArray(), theirs, m.bytes("eph")!!, Crypto.publicKey(eph))
-            plain("""{"t":"welcome","eph":"${Crypto.publicKey(eph).base64()}","api":16,"run":"$run","compress":"deflate"}""")
+            plain("""{"t":"welcome","eph":"${Crypto.publicKey(eph).base64()}","api":16,"run":"$run","compress":"deflate"${if (parts) ""","parts":true""" else ""}}""")
             keys = Crypto.Keys(send = Crypto.hkdf(material, salt, "mac→phone"), receive = Crypto.hkdf(material, salt, "phone→mac"))
         }
         fun plain(s: String) { out.trySend(s.toByteArray()) }
         fun say(s: String) { out.trySend(Crypto.seal(byteArrayOf(0) + s.toByteArray(), keys!!.send, Crypto.nonce(sent++))) }
+        /** One part of a long message; the first one begins it with a 0. */
+        fun part(s: String, first: Boolean, last: Boolean) { out.trySend(Crypto.seal(byteArrayOf(if (last) 3 else 2) + (if (first) byteArrayOf(0) else byteArrayOf()) + s.toByteArray(), keys!!.send, Crypto.nonce(sent++))) }
         fun breaks(code: Int = 0) { closeCode = code; open = false; out.close(if (code == 0) IOException("reset") else null) }
         override fun close() { open = false; out.close() }
     }
@@ -255,6 +269,58 @@ class ConnectionTest {
         c.drop("another network")
         assertEquals(200, asked.await().status)
         assertEquals("at once", 0, currentTime)
+    }
+
+    // A bad network (docs/bad-network.md)
+
+    /** The first one hangs, as one begun in a lift: another beside it comes through long before the first one's time is over. */
+    @Test fun anotherBesideOneThatHangs() = test { c ->
+        far.refuses = { if (far.wires.size == 1) it.dead = true }
+        c.connect()
+        assertEquals(4_000, currentTime); assertEquals(2, far.wires.size)
+        runCurrent(); assertFalse("the one that hung is closed", far.wires[0].open)
+        advanceTimeBy(30_000); assertEquals("and no more of them", 2, far.wires.size)
+    }
+
+    /** The relay is fine, the computer behind it says nothing: the connection is given up long before the request's time is over. */
+    @Test fun theComputerSaysNothing() = test { c ->
+        c.connect()
+        far.answer = { _, _ -> if (far.wires.size == 1) null else 200 to "1" }
+        assertEquals(200, c.request("POST", "/api/x", timeout = 40_000).status)
+        assertEquals(14_000, currentTime); assertEquals(2, far.wires.size)
+    }
+
+    private fun long(n: Int) = buildJsonObject { put("text", "Paint the gate. ".repeat(n)) }
+
+    @Test fun longOnesGoInParts() = test { c ->
+        far.parts = true
+        far.answer = { _, m -> 200 to "${m.obj("body")!!.text("text")!!.length}" }
+        val all = listOf("/x" to long(20_000), "/y" to long(10_000), "/z" to long(1)).map { (p, b) -> async { c.post(p, b).body.toString() } }.map { it.await() }
+        assertEquals(listOf("320000", "160000", "16"), all)
+        assertTrue(far.partsCame > 480_000 / RelayConnection.PART); assertEquals(3, far.asked.size)
+    }
+
+    /** No more of them than so many without the computer's word, and what's short doesn't wait behind. Without a word for long the way is dead. */
+    @Test fun partsWaitForWord() = test { c ->
+        far.parts = true; far.tells = false
+        val big = async { fails { c.post("/x", long(20_000)) } }
+        runCurrent()
+        assertEquals(RelayConnection.AHEAD, far.partsCame)
+        assertEquals(200, c.request("GET", "/y").status); assertEquals(0, currentTime)
+        far.wires[0].dead = true
+        assertTrue(big.await() is RelayError.Lost)
+        assertTrue("$currentTime", currentTime in 10_000..40_000)
+    }
+
+    /** A long answer comes slowly: neither its own time nor a check that can't get past it ends the connection. */
+    @Test fun slowPartsAreNotSilence() = test { c ->
+        far.parts = true; far.answer = { _, _ -> null }
+        val asked = async { c.request("GET", "/x", timeout = 5_000) }
+        runCurrent()
+        val w = far.wires[0]; val whole = """{"id":${far.asked("/x").single().int("id")},"status":200,"body":"${"a".repeat(90)}"}""".chunked(10)
+        for ((n, s) in whole.withIndex()) { w.part(s, n == 0, n == whole.lastIndex); advanceTimeBy(3_000); async { c.check(0) }; runCurrent() }
+        assertEquals(200, asked.await().status)
+        assertEquals(1, far.wires.size)
     }
 }
 

@@ -107,7 +107,10 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
             else SaidWords(known)
         }
         when (item.state) {
-            "sending" -> Text(tr("Sending…", "Отправляется…"), style = small)
+            "sending" -> if (LocalOpenChat.current?.waits(item) == true) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Sign(Glyph.Clock, 12, Theme.muted, Modifier.padding(top = 1.dp))
+                Text(tr("No connection. It will go by itself.", "Нет связи. Отправится само."), style = small)
+            }.also { NotSent(item) } else Text(tr("Sending…", "Отправляется…"), style = small)
             "queued" -> {
                 val open = LocalOpenChat.current; val back = open != null && open.canTakeBack(item); val going = open != null && item.id in open.taking
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.put
     val question: String? = null, val tapped: Boolean = false, val re: String? = null, val error: String? = null,
     val enclosed: List<Enclosure> = emptyList(), /** How many went with it; their values are never written here. */ val secrets: Int = 0,
     /** It was shared from another app, and goes by itself until the computer has it or says no. The chat may not be there yet. */ val place: SharePlace? = null,
+    /** There was no connection for it: it goes by itself once there is. */ @Transient val waits: Boolean = false,
 ) {
     val local get() = LOCAL + id
     val item get() = Item(local, "user", text, if (error == null) "sending" else "failed", Instant.ofEpochMilli(at).toString(), re = re, error = error,
@@ -36,12 +38,18 @@ import kotlinx.serialization.json.put
 
 /**
  * What was written and isn't there yet, of all the chats (Outbox.swift; docs/chat-ui.md, Not sent). On the disk before it's sent: Android ends an app
- * without a word. Nothing is sent again by itself: hours later the words may be out of date. But for what was shared from another app: the person has gone
- * on there, and the words are about what was shared, not about where a chat stood (docs/share.md).
+ * without a word. What failed only for want of a connection goes by itself for ten minutes, also after a new start (docs/bad-network.md); later the words may
+ * be out of date, and it's "Not sent". But for what was shared from another app, which waits for as long as it takes: the person has gone on there, and the
+ * words are about what was shared, not about where a chat stood (docs/share.md).
  */
 class Outbox(private val world: World) {
-    /** What was on its way when the app was ended may have got there: the chat says so when it comes. */
-    var all by mutableStateOf(world.disk.unsent().sortedBy { it.at }.map { if (it.error == null && it.place == null) it.copy(error = tr("Not sent", "Не отправлено")) else it }); private set
+    /**
+     * What was on its way or waited when the app was ended goes on, if it's all here and not too long ago. It may have got there: the chat says so when it
+     * comes, and the computer takes it once.
+     */
+    var all by mutableStateOf(world.disk.unsent().sortedBy { it.at }.map { if (it.error != null) it else if (it.place != null || it.secrets == 0 && !old(it) && !lostFiles(it)) it.copy(waits = true) else it.copy(error = notSent) }); private set
+    private val notSent get() = tr("Not sent", "Не отправлено")
+    private fun old(m: Unsent) = world.now() - m.at >= FRESH
     /** The secrets' values, by the message, while the app lives. */
     private val values = HashMap<String, List<String>>()
     /** The same of what the computer has, until its agent has read it: taken back without them, a message would be poorer. */
@@ -51,7 +59,11 @@ class Outbox(private val world: World) {
     fun wasRead(id: String) { lately -= id }
     /** Those being sent now. */
     private val going = HashSet<String>()
-    /** Something shared has to wait: the system is asked to wake us once there's a network. */
+    /** The chats whose messages are being sent. */
+    private val lines = HashSet<Pair<String, String>>()
+    /** What to do once a message is safe on the disk. */
+    private val keeps = HashMap<String, () -> Unit>()
+    /** Something has to wait: the system is asked to wake us once there's a network. */
     var waits: () -> Unit = {}
 
     operator fun get(id: String) = all.firstOrNull { it.id == id }
@@ -66,15 +78,48 @@ class Outbox(private val world: World) {
     fun send(m: Unsent, store: Store, secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
         all = all + m
         if (secrets.isNotEmpty()) values[m.id] = secrets
-        world.scope.launch { go(m, store, false, kept) }
+        keeps[m.id] = kept
+        world.scope.launch { keep(m); line(m.chat, store) }
     }
+    private suspend fun keep(m: Unsent) { if (withContext(world.writing) { world.disk.keep(m) }) keeps.remove(m.id)?.invoke() }
+
+    /** A chat's messages go one after another, in the order they were written. `anyway`: each is tried once, whether or not there's a connection. */
+    private suspend fun line(chat: String, store: Store, anyway: Boolean = false) {
+        val which = store.computer.id to chat
+        if (!lines.add(which)) return
+        try { while (!store.over) {
+            val m = all.firstOrNull { it.mine(which) } ?: break
+            if (m.waits) {
+                if (old(m)) { refuse(m, notSent, store); continue }
+                if (!anyway && store.connection != Connection.Online) { all = all.map { if (it.mine(which)) it.copy(waits = true) else it }; break }
+                val e = store.opened(chat)?.hears ?: store.hears(chat)
+                if (!world.consent.has(e)) { refuse(m, ConsentWords.no(e), store); continue } // taken back since; "Send again" asks
+            }
+            go(m, store, m.waits || m.id in repeated)
+            // No answer though there's a connection: not at once again
+            if (this[m.id]?.waits == true) { if (anyway) break; delay(2_000) }
+        } } finally { lines -= which }
+    }
+    private fun Unsent.mine(which: Pair<String, String>) = place == null && error == null && chat == which.second && computer == which.first
+    /** Those the person sent once more. */
+    private val repeated = HashSet<String>()
+
+    /** There's a connection: what waited for it goes. */
+    fun goOn(store: Store) {
+        world.scope.launch { shared(store) }
+        for (chat in chats(store)) world.scope.launch { line(chat, store) }
+    }
+    private fun chats(store: Store) = all.filter { it.place == null && it.error == null && it.computer == store.computer.id }.map { it.chat }.distinct()
+    /** One that has waited too long says so, though there's still no connection. */
+    fun expire(store: Store) { for (m in all) if (m.waits && m.place == null && m.computer == store.computer.id && m.id !in going && old(m)) world.scope.launch { if (this@Outbox[m.id]?.error == null && m.id !in going) refuse(m, notSent, store) } }
 
     /** The same one once more; it goes to the end, where the computer puts it too. `to`: what was shared goes elsewhere. */
     fun again(id: String, store: Store, to: SharePlace? = null): Unsent? {
         val was = this[id]?.takeIf { it.error != null && !lostSecrets(it) && !lostFiles(it) } ?: return null; val place = to ?: was.place
-        val m = was.copy(error = null, at = System.currentTimeMillis(), place = place, chat = if (to == null) was.chat else to.chat.orEmpty())
+        val m = was.copy(error = null, at = world.now(), place = place, chat = if (to == null) was.chat else to.chat.orEmpty())
         all = all.filter { it.id != id } + m
-        world.scope.launch { go(m, store, true) {} }
+        repeated += id
+        world.scope.launch { keep(m); if (m.place == null) line(m.chat, store) else go(m, store, true) }
         return m
     }
 
@@ -82,21 +127,20 @@ class Outbox(private val world: World) {
 
     /** How a try ended. */
     sealed interface End { data object Sent : End; class Later(val why: RelayError) : End; class Refused(val why: String) : End }
-    suspend fun share(m: Unsent, store: Store): End { all = all + m; return go(m, store, false) {} }
-    /** What still waits for this computer goes. */
-    suspend fun resume(store: Store) { for (m in all.filter { it.place != null && it.error == null && it.computer == store.computer.id }) if (m.id !in going && this[m.id] != null) {
+    suspend fun share(m: Unsent, store: Store): End { all = all + m; keep(m); return go(m, store, false) }
+    /** What still waits for this computer is tried once: the system has woken us for it. */
+    suspend fun resume(store: Store) { shared(store); for (chat in chats(store)) line(chat, store, true) }
+    private suspend fun shared(store: Store) { for (m in all.filter { it.place != null && it.error == null && it.computer == store.computer.id }) if (m.id !in going && this[m.id] != null) {
         val e = store.hears(m.place!!)
-        if (world.consent.has(e)) go(m, store, true) {} else refuse(m, ConsentWords.no(e), store) // taken back since; "Send again" asks
+        if (world.consent.has(e)) go(m, store, true) else refuse(m, ConsentWords.no(e), store) // taken back since; "Send again" asks
     } }
-    val waiting get() = all.any { it.place != null && it.error == null }
+    val waiting get() = all.any { it.error == null }
 
-    private suspend fun go(m: Unsent, store: Store, again: Boolean, kept: () -> Unit): End {
+    private suspend fun go(m: Unsent, store: Store, again: Boolean): End {
         going += m.id
         try {
-            val safe = withContext(world.writing) { world.disk.keep(m) }
-            if (safe) kept()
             store.holding { post(m, store) }
-            if (!safe) kept()
+            keeps.remove(m.id)?.invoke() // it couldn't be written
             secrets(m).let { if (it.isNotEmpty()) lately[m.id] = it }
             got(m.id)
             store.opened(m.chat)?.taken(m)
@@ -125,11 +169,16 @@ class Outbox(private val world: World) {
 
     private suspend fun failed(m: Unsent, e: IOException, store: Store): End {
         if (this[m.id] == null) return End.Sent // only the answer was lost: the chat has it
-        if (m.place != null && e is RelayError && e.passes) { waits(); return End.Later(e) }
+        if (e is RelayError && e.passes && (m.place != null || !old(m))) {
+            if (!m.waits) Log.add("a message waits for the connection")
+            all = all.map { if (it.id == m.id) it.copy(waits = true) else it }
+            waits()
+            return End.Later(e)
+        }
         return refuse(m, e.shown, store)
     }
     private suspend fun refuse(m: Unsent, why: String, store: Store): End {
-        val now = m.copy(error = why)
+        val now = m.copy(error = why, waits = false)
         all = all.map { if (it.id == m.id) now else it }
         store.opened(m.chat)?.notSent(now)
         withContext(world.writing) { world.disk.keep(now) }
@@ -144,9 +193,11 @@ class Outbox(private val world: World) {
     private fun drop(all: Boolean = true, which: (Unsent) -> Boolean) {
         val gone = this.all.filter(which).ifEmpty { return }
         this.all = this.all - gone.toSet()
-        gone.forEach { values.remove(it.id) }
+        gone.forEach { values.remove(it.id); keeps.remove(it.id); repeated -= it.id }
         world.scope.launch(world.writing) { gone.forEach { world.disk.dropUnsent(it.id); if (all) world.disk.dropEnclosed(it.enclosed) } }
     }
+
+    companion object { /** How old a message may be and still go by itself. */ const val FRESH = 600_000L }
 }
 
 /** What's typed and not sent. `tried`: it was sent from a page that makes a chat, under this `client_id`; the same words go under it again, so that a chat whose making only the computer heard of isn't made twice. */
