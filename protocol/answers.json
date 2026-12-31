@@ -23,7 +23,8 @@
           "worked_out",
           "hearing",
           "log",
-          "hearing_models"
+          "hearing_models",
+          "requests"
         ],
         "name": "Workbench",
         "unread": 1,

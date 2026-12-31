@@ -465,6 +465,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// Done, and its changes taken out of the project again: since when (unix ms); and one asked for and not done yet (TaskUndo.swift).
     var undone: Double?
     var undoing: Undoing?
+    /// Its branches sent for review (TaskReview.swift).
+    var requests: [ReviewRequest]?
     /// What it was to continue, which was cancelled: it doesn't start by itself any more.
     var lost: Lost?
     struct Lost: Codable, Equatable, Sendable { var key: String; var name: String }
@@ -509,7 +511,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
 
     /// How it stands, as the computer says it: where it is in the lists and what it's counted as. What was begun and waits (for a long process, for
     /// others, for its merge) isn't among those not begun yet (the user, Dec 27: "why does it fall into Open").
-    enum Stage: String { case new, running, waiting, needsYou = "needs_you", done, cancelled }
+    enum Stage: String { case new, running, waiting, needsYou = "needs_you", done, review, cancelled }
     var stage: String?
     /// A stage from after this app is told by what's simpler.
     var standing: Stage {
@@ -524,7 +526,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
         case .running: .running
         case .waiting: running == true ? .running : .new
         case .needsYou: .needsYou
-        case .done: .done
+        case .done, .review: .done // done, and its branch is with the reviewers
         case .cancelled: .cancelled
         }
     }

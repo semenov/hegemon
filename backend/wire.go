@@ -267,71 +267,72 @@ func (c *Chat) turnAround(id string) (turn []*Item) {
 // ---- tasks ----
 
 type wireTodo struct {
-	ID         string      `json:"id"`
-	Key        string      `json:"key,omitempty"`
-	Text       string      `json:"text"`
-	Title      string      `json:"title,omitempty"`
-	Created    int64       `json:"created"`
-	Thumb      string      `json:"thumb,omitempty"`
-	Pictures   int         `json:"pictures,omitempty"`
-	Files      []FileRef   `json:"files,omitempty"`
-	Secrets    int         `json:"secrets,omitempty"`
-	Auto       bool        `json:"auto"`
-	Go         bool        `json:"go,omitempty"`
-	ReadOnly   bool        `json:"readonly"`
-	Alone      bool        `json:"alone"`
-	Model      string      `json:"model"`
-	Effort     string      `json:"effort,omitempty"`
-	Chosen     bool        `json:"chosen,omitempty"`
-	Cost       float64     `json:"cost,omitempty"`
-	Room       string      `json:"room,omitempty"`
-	Sent       bool        `json:"sent,omitempty"`
-	With       []string    `json:"with,omitempty"`
-	Running    bool        `json:"running,omitempty"`
-	Skipped    string      `json:"skipped,omitempty"`
-	Failed     bool        `json:"failed,omitempty"`
-	SignIn     string      `json:"signin,omitempty"`
-	Follows    bool        `json:"follows,omitempty"`
-	Ready      bool        `json:"ready,omitempty"`
-	Place      *wirePlace  `json:"place,omitempty"`
-	Continues  *Continued  `json:"continues,omitempty"`
-	Steps      []TaskStep  `json:"steps,omitempty"`
-	Events     []TaskEvent `json:"events,omitempty"`
-	Until      int64       `json:"until,omitempty"`
-	Limit      bool        `json:"limit,omitempty"`
-	Spare      int         `json:"spare,omitempty"`
-	Merge      string      `json:"merge,omitempty"`
-	Background []BgTask    `json:"background,omitempty"`
-	Work       *TaskWork   `json:"work,omitempty"`
-	Replies    []string    `json:"replies,omitempty"`
-	Answer     string      `json:"answer,omitempty"`
-	AnswerWith *Attached   `json:"enclosed,omitempty"`
-	Waits      string      `json:"waits,omitempty"`
-	Result     string      `json:"result,omitempty"`
-	Done       int64       `json:"done,omitempty"`
-	By         string      `json:"by,omitempty"`
-	Talk       bool        `json:"talk,omitempty"`
-	Began      int64       `json:"began,omitempty"`
-	Usual      []int       `json:"usual,omitempty"`
-	Talking    *wireSince  `json:"talking,omitempty"`
-	Thread     []TalkLine  `json:"thread,omitempty"`
-	Parked     bool        `json:"parked,omitempty"`
-	Relay      string      `json:"relay,omitempty"`
-	Long       []LongTask  `json:"long,omitempty"`
-	Keeps      string      `json:"keeps,omitempty"`
-	Lines      []LineView  `json:"things,omitempty"`
-	MergeAt    int64       `json:"finished,omitempty"`
-	Cancelled  bool        `json:"cancelled,omitempty"`
-	Left       string      `json:"left,omitempty"`
-	Lost       *Named      `json:"lost,omitempty"`
-	Undoing    *Undoing    `json:"undoing,omitempty"`
-	Undone     int64       `json:"undone,omitempty"`
-	MergeAfter *Named      `json:"behind,omitempty"`
-	Answering  *wireSince  `json:"answering,omitempty"`
-	Stands     string      `json:"stands,omitempty"`
-	Made       []wireMade  `json:"made,omitempty"`
-	Awaits     []Linked    `json:"awaits,omitempty"`
-	Next       []Linked    `json:"next,omitempty"`
+	ID         string         `json:"id"`
+	Key        string         `json:"key,omitempty"`
+	Text       string         `json:"text"`
+	Title      string         `json:"title,omitempty"`
+	Created    int64          `json:"created"`
+	Thumb      string         `json:"thumb,omitempty"`
+	Pictures   int            `json:"pictures,omitempty"`
+	Files      []FileRef      `json:"files,omitempty"`
+	Secrets    int            `json:"secrets,omitempty"`
+	Auto       bool           `json:"auto"`
+	Go         bool           `json:"go,omitempty"`
+	ReadOnly   bool           `json:"readonly"`
+	Alone      bool           `json:"alone"`
+	Model      string         `json:"model"`
+	Effort     string         `json:"effort,omitempty"`
+	Chosen     bool           `json:"chosen,omitempty"`
+	Cost       float64        `json:"cost,omitempty"`
+	Room       string         `json:"room,omitempty"`
+	Sent       bool           `json:"sent,omitempty"`
+	With       []string       `json:"with,omitempty"`
+	Running    bool           `json:"running,omitempty"`
+	Skipped    string         `json:"skipped,omitempty"`
+	Failed     bool           `json:"failed,omitempty"`
+	SignIn     string         `json:"signin,omitempty"`
+	Follows    bool           `json:"follows,omitempty"`
+	Ready      bool           `json:"ready,omitempty"`
+	Place      *wirePlace     `json:"place,omitempty"`
+	Continues  *Continued     `json:"continues,omitempty"`
+	Steps      []TaskStep     `json:"steps,omitempty"`
+	Events     []TaskEvent    `json:"events,omitempty"`
+	Until      int64          `json:"until,omitempty"`
+	Limit      bool           `json:"limit,omitempty"`
+	Spare      int            `json:"spare,omitempty"`
+	Merge      string         `json:"merge,omitempty"`
+	Background []BgTask       `json:"background,omitempty"`
+	Work       *TaskWork      `json:"work,omitempty"`
+	Replies    []string       `json:"replies,omitempty"`
+	Answer     string         `json:"answer,omitempty"`
+	AnswerWith *Attached      `json:"enclosed,omitempty"`
+	Waits      string         `json:"waits,omitempty"`
+	Result     string         `json:"result,omitempty"`
+	Done       int64          `json:"done,omitempty"`
+	By         string         `json:"by,omitempty"`
+	Talk       bool           `json:"talk,omitempty"`
+	Began      int64          `json:"began,omitempty"`
+	Usual      []int          `json:"usual,omitempty"`
+	Talking    *wireSince     `json:"talking,omitempty"`
+	Thread     []TalkLine     `json:"thread,omitempty"`
+	Parked     bool           `json:"parked,omitempty"`
+	Relay      string         `json:"relay,omitempty"`
+	Long       []LongTask     `json:"long,omitempty"`
+	Keeps      string         `json:"keeps,omitempty"`
+	Lines      []LineView     `json:"things,omitempty"`
+	MergeAt    int64          `json:"finished,omitempty"`
+	Cancelled  bool           `json:"cancelled,omitempty"`
+	Left       string         `json:"left,omitempty"`
+	Lost       *Named         `json:"lost,omitempty"`
+	Undoing    *Undoing       `json:"undoing,omitempty"`
+	Undone     int64          `json:"undone,omitempty"`
+	MergeAfter *Named         `json:"behind,omitempty"`
+	Answering  *wireSince     `json:"answering,omitempty"`
+	Stands     string         `json:"stands,omitempty"`
+	Made       []wireMade     `json:"made,omitempty"`
+	Awaits     []Linked       `json:"awaits,omitempty"`
+	Next       []Linked       `json:"next,omitempty"`
+	Requests   []*wireRequest `json:"requests,omitempty"`
 
 	// Worked out here.
 	Stage    string `json:"stage"`              // how it stands (stage)
@@ -368,6 +369,7 @@ const (
 	stageWaiting   = "waiting"   // begun, and waits for a long command, for others' work, for its merge
 	stageNeedsYou  = "needs_you" // for the person
 	stageDone      = "done"
+	stageReview    = "review" // done, and its branch is with the reviewers (requests.go)
 	stageCancelled = "cancelled"
 )
 
@@ -377,6 +379,8 @@ func (t *Todo) stage() string {
 	switch {
 	case t.Done != 0 && t.Cancelled:
 		return stageCancelled
+	case t.inReview():
+		return stageReview
 	case t.Done != 0:
 		return stageDone
 	case t.Skipped != "":
@@ -423,6 +427,9 @@ func (t Todo) wire() wireTodo {
 	}
 	if t.Lost != nil {
 		w.Lost = &Named{t.Lost.Key, t.Lost.Name}
+	}
+	for _, r := range t.Requests {
+		w.Requests = append(w.Requests, r.wire())
 	}
 	for _, m := range t.Made {
 		w.Made = append(w.Made, wireMade{m.Kind, m.ID, m.Name, m.State, m.Why, m.Trouble, m.At, m.Ended})

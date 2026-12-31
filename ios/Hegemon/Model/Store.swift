@@ -1590,10 +1590,10 @@ final class ChatModel: Identifiable {
     }
     #endif
 
-    private func todoCall(_ method: String, _ path: String, _ body: [String: Any]? = nil) async -> String? {
+    func todoCall(_ method: String, _ path: String, _ body: [String: Any]? = nil, timeout: TimeInterval = 40) async -> String? {
         guard let store else { return tr("Not connected", "Нет соединения") }
         do {
-            try await store.call(method, "/api/chats/\(id)/" + path, body: body, timeout: 40)
+            try await store.call(method, "/api/chats/\(id)/" + path, body: body, timeout: timeout)
             return nil
         } catch {
             if let macTodos { (todos, doneTodos) = (macTodos.open.rows, macTodos.done.rows) } // what was changed here at once isn't so
@@ -1739,7 +1739,7 @@ final class ChatModel: Identifiable {
     }
 
     /// One finished long ago isn't in the lists, so nothing of it comes by itself.
-    private func refind(_ todo: String) async {
+    func refind(_ todo: String) async {
         guard let key = found[todo]?.key, let t = try? await store?.findTask(key) else { return }
         found[todo] = t.todo
     }

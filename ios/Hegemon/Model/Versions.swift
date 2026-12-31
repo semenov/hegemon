@@ -13,7 +13,7 @@ enum AppVersion {
     /// What this app can show, a number for "too old", said in the hello. The server says which it wants.
     static let api = 1
     /// What this app shows and does, by name, told to the server on each connection: things that it has to know of before it sends them.
-    static let can = ["unknown_items", "inbox", "agent_setup", "task_talk", "cancel", "topics", "repos", "files", "task_changes", "usage", "sites", "undo"]
+    static let can = ["unknown_items", "inbox", "agent_setup", "task_talk", "cancel", "topics", "repos", "files", "task_changes", "usage", "sites", "undo", "requests"]
     /// The server everything here works with (`apiVersion` there). One with less: "Update the computer", in the settings.
     static let server = 3
     /// The oldest one this app is made for: with one from before it chats, tasks and answers still go, and a line over the list says what's wrong

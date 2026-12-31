@@ -247,6 +247,7 @@ func serve() {
 	go watchSites()
 	go watchLine()
 	go watchHeld()
+	go watchRequests()
 	go modelsLoop()
 	go agentsLoop()
 	go goLoop()

@@ -159,6 +159,9 @@ type Todo struct {
 	Stands string `json:"stands,omitempty"`
 	// What it made outside the project: what was removed, what stays and why (made.go).
 	Made []MadeThing `json:"made,omitempty"`
+	// What of it was sent to the repositories' servers for review, and what its agent wrote for that (requests.go).
+	Requests []Request      `json:"requests,omitempty"`
+	Drafts   []RequestDraft `json:"drafts,omitempty"`
 	// For the app, never saved: what it waits for, and what goes on after it.
 	Awaits []Linked `json:"awaits,omitempty"`
 	Next   []Linked `json:"next,omitempty"`
@@ -241,7 +244,10 @@ func (c *Chat) todoList() []Todo {
 // doneList is the finished tasks as the app gets them: the latest (the store has them all).
 func (c *Chat) doneList() []Todo {
 	out := []Todo{}
-	for _, t := range c.doneTodos[:min(len(c.doneTodos), keepDone)] {
+	for i, t := range c.doneTodos {
+		if i >= keepDone && !t.inReview() {
+			continue
+		}
 		out = append(out, c.withContinued(t).forApp())
 	}
 	return out

@@ -317,13 +317,15 @@ extension Todo.Stage {
     static var waitingName: String { tr("Waiting", "В ожидании") }
     /// Only those nobody has begun (`Todo.stage`): what was begun and stopped is in Waiting.
     static var newName: String { tr("Not started", "Не начаты") }
+    /// Done, and its branch is with the reviewers.
+    static var reviewName: String { tr("In review", "На проверке") }
 
     /// One color for a state everywhere: the badge, the card, its section's title, the count in Today.
     var color: Color {
         switch self {
         case .needsYou: Theme.attention
         case .running, .done: Theme.accent
-        case .waiting: Theme.violet
+        case .waiting, .review: Theme.violet
         case .new: Theme.link
         case .cancelled: Theme.muted
         }
@@ -334,6 +336,7 @@ extension Todo.Stage {
         case .needsYou: "exclamationmark.circle.fill"
         case .running: "circle.dotted.circle"
         case .done: "checkmark"
+        case .review: "arrow.triangle.pull"
         case .waiting: "hourglass"
         case .new: "circle"
         case .cancelled: "xmark"
@@ -434,7 +437,7 @@ extension Todo {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
         case .running: later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
-        case .done: isUndone ? tr("Undone", "Изменения убраны") : tr("Done", "Готово")
+        case .done: isUndone ? tr("Undone", "Изменения убраны") : standing == .review ? Stage.reviewName : tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")
         case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди")
             : sent != true ? tr("Not started", "Не начата") : waits != nil ? tr("Waits", "Ждёт") : tr("Stopped", "Остановлена")
@@ -609,6 +612,7 @@ extension Todo {
         case "cancelled": return [cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": ") // evCancelled
         case "restored": return restoredBy(e.who)
         case "undone", "returned": return Todo.undoneWords(back: e.kind == "returned", by: who, user: e.who == nil) + (words.isEmpty ? "" : " · " + words) // evUndone, with the commit
+        case "review": return Todo.reviewed(e.who) + (words.isEmpty ? "" : " · " + words) // evReview, with the repository
         case "chat": return tr("Started in the chat", "Начата в чате")
         case "stopped" where e.who != nil: return Todo.stopped(by: e.who, words) // backend/manage.go
         case "stopped": return tr("You stopped it", "Вы остановили")

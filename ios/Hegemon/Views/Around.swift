@@ -134,7 +134,7 @@ struct AroundCard: View {
 }
 
 /// The project's repositories: where each is from, what tasks begin from, which of their branches wait.
-private struct ReposSheet: View {
+struct ReposSheet: View {
     let list: [ProjectRepos.Repo]
 
     var body: some View {

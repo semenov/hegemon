@@ -58,6 +58,7 @@ const (
 	newsRestored  = "restored"
 	newsUndone    = "undone"   // its changes are out of the project again (undo.go): Text, the commits and who counted on it
 	newsReturned  = "returned" // and back
+	newsReview    = "review"   // its branch was sent for review, or what came of that (requests.go)
 	newsWaits     = "waits"    // for another task
 	newsOthers    = "others"   // what it asks of other projects, and hears from them
 	newsHeld      = "held"     // the list, by the user
@@ -576,6 +577,8 @@ func (n TaskNews) label() string {
 		return "A task's changes were undone"
 	case newsReturned:
 		return "A task's changes are back"
+	case newsReview:
+		return "A task's review"
 	case newsWaits:
 		return "A task waits"
 	case newsSaid, newsRefused:
@@ -658,6 +661,8 @@ func (n TaskNews) words() string {
 		return who + " was done, and the user has had what it changed taken out of the project again: it isn't there any more, so don't count it as done, and don't put it back without their word. What it had installed, deployed, sent out or made outside the project is as it was: if that has to go back too, offer it. The commits that did it: " + n.Text + "."
 	case newsReturned:
 		return who + " had its changes taken out of the project, and the user has had them put back: they're there again. The commits that did it: " + n.Text + "."
+	case newsReview:
+		return who + ". " + n.Text
 	case newsWaits:
 		return who + " was put aside: it waits for " + n.Text + ", and goes on by itself."
 	case newsOthers:

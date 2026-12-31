@@ -24,7 +24,10 @@ const reposUsage = `usage: hegemon repos                                the repo
        hegemon repos add <address or folder>...     bring repositories in, into repos/ (--name <name>: under that name, for one)
        hegemon repos clone                          bring in those that hegemon.json names and that aren't here
        hegemon repos around                         what would be done to make this project one around repositories; changes nothing
-       hegemon repos around --agreed                do it, once the user has said yes`
+       hegemon repos around --agreed                do it, once the user has said yes
+       hegemon repos send <task> [--agreed]         what of a finished task would be sent to its repositories' servers for review; --agreed sends it, once the user has said yes
+       ` + requestUsage + `
+                                                    in a task's session: what the request for its branch is to say; sends nothing`
 
 // aroundPrompt is for the chats: it leads to `hegemon repos`, which says the rest.
 const aroundPrompt = `A project around clean repositories. Hegemon can keep a private project (notes, tools, rules for the agents, with a git of its own) around one or several repositories in which nothing of the user's own may lie: a company's, a public one's, somebody else's; on any server, or on none. Offer it, in a sentence, when it's plainly the case: the user wants private notes, plans or tools kept, or you're about to write them, in a repository that others see; or the project's folder holds several repositories and no git of its own. Once is enough: if they don't want it, leave it. How it works and what to run: hegemon repos. A project that's there already is made into one only after the user's yes.`
@@ -54,6 +57,16 @@ func cmdRepos(args []string) error {
 		switch a := args[i]; {
 		case r.To == "around" && a == "--agreed":
 			r.Agreed = "yes"
+		case r.To == "send" && a == "--agreed":
+			r.Agreed = "yes"
+		case (r.To == "send" || r.To == "request") && !strings.HasPrefix(a, "-") && r.Key == "":
+			r.Key = a
+		case r.To == "request" && a == "--title" && i+1 < len(args):
+			i++
+			r.Title = args[i]
+		case r.To == "request" && a == "--branch" && i+1 < len(args):
+			i++
+			r.Part = args[i]
 		case r.To == "add" && a == "--name" && i+1 < len(args):
 			i++
 			r.Key = args[i]
@@ -66,7 +79,8 @@ func cmdRepos(args []string) error {
 			return errors.New(reposUsage)
 		}
 	}
-	if !slices.Contains([]string{"", "add", "clone", "around"}, r.To) || (r.To == "add") != (len(links) > 0) || r.Key != "" && len(links) != 1 {
+	sends := r.To == "send" || r.To == "request"
+	if !slices.Contains([]string{"", "add", "clone", "around", "send", "request"}, r.To) || (r.To == "add") != (len(links) > 0) || !sends && r.Key != "" && len(links) != 1 || sends && r.Key == "" || r.To == "request" && r.Title == "" {
 		fmt.Println(reposUsage)
 		return nil
 	}
@@ -74,6 +88,12 @@ func cmdRepos(args []string) error {
 		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
 	}
 	r.Text = strings.Join(links, "\n")
+	if r.To == "request" {
+		var err error
+		if r.Text, err = taskFromStdin(); err != nil {
+			return err
+		}
+	}
 	said := ""
 	for {
 		a, err := askLocal(r)
@@ -118,6 +138,10 @@ func (c *Chat) reposCommand(r localRequest, room *Chat) (string, error) {
 			return "", errors.New("the project's chat does that, with the user: say in your report that it may be worth it")
 		}
 		return c.makeAround(main, r.Agreed != "")
+	case "send":
+		return c.sendCommand(r, room)
+	case "request":
+		return c.draftRequest(r, room)
 	}
 	var want []wantedRepo
 	list, made := readAround(main)

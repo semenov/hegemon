@@ -89,7 +89,7 @@ struct AllTasksView: View {
     }
 
     private var now: some View {
-        let done = of(.done)
+        let done = store.allTasks.filter { $0.todo.status == .done } // those in review too: they were done that day
         return ScrollViewReader { scroll in
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
@@ -122,6 +122,7 @@ struct AllTasksView: View {
                         ForEach(p.tasks) { card($0, project: false) }
                     }
                 }
+                section(Todo.Stage.reviewName, .review, of(.review))
                 if !done.isEmpty {
                     // By the minute: left open over 5:00, the day starts anew here as in the main screen's count.
                     TimelineView(.everyMinute) { ctx in

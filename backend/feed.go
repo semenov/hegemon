@@ -136,6 +136,8 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 		case evReopened, evRestored:
 		case evUndone, evReturned:
 			r.Who = e.Who
+		case evReview:
+			r.Text, r.Who = e.Text, e.Who
 		default:
 			continue
 		}

@@ -111,6 +111,7 @@ func (c *Chat) finishTask(id, result string) {
 	t.event(evDone, result)
 	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
 	c.undoneByAgent(&t)
+	t.noteUnsent(c.mainDir())
 	next := c.chain(i)
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
 		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
@@ -831,6 +832,9 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	case "undo": // it waited for its turn, and then didn't go (undo.go)
 		n.Title, n.TitleRu = c.name()+": not undone", c.nameRu()+": не получилось"
 		n.Body, n.BodyRu = t.name()+"\n"+text, t.nameRu()+"\n"+textRu
+	case "review": // the reviewers have written, or decided (requests.go)
+		n.Title, n.TitleRu = c.name()+": review", c.nameRu()+": проверка"
+		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "wait":
 		n.Title, n.TitleRu = c.name()+": the tasks wait", c.nameRu()+": задачи ждут"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
@@ -1136,8 +1140,10 @@ func allTasks() []TaskRow {
 		for _, t := range c.todoList() {
 			out = append(out, TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name})
 		}
-		for _, t := range c.doneTodos[:min(len(c.doneTodos), 200)] {
-			if t.Done > week {
+		for i, t := range c.doneTodos {
+			if t.inReview() {
+				out = append(out, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+			} else if i < 200 && t.Done > week {
 				done = append(done, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
 			}
 		}
@@ -1179,6 +1185,6 @@ func (t Todo) short() Todo {
 	if t.Awaits == nil && t.Next == nil {
 		t.Awaits, t.Next = t.linked()
 	}
-	t.For, t.Agreed = nil, ""
+	t.For, t.Agreed, t.Drafts = nil, "", nil
 	return t
 }

@@ -198,7 +198,7 @@ struct FeedMark: View {
         switch row.kind {
         case "asked", "failed": Theme.attention
         case "added", "answered": Theme.link
-        case "project": Theme.violet
+        case "project", "review": Theme.violet
         case "cancelled", "undone": Theme.muted
         default: Theme.accent
         }
@@ -251,7 +251,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
     var name: String { kind == "project" ? project : MD.plain(title ?? "") }
     /// Everyday things, beside those that ended or need the user.
-    var isQuiet: Bool { ["added", "started", "answered", "reopened", "cancelled", "restored", "undone", "returned"].contains(kind) }
+    var isQuiet: Bool { ["added", "started", "answered", "reopened", "cancelled", "restored", "undone", "returned", "review"].contains(kind) }
 
     var icon: String {
         switch kind {
@@ -265,6 +265,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         case "cancelled": "xmark"
         case "restored", "undone": "arrow.uturn.backward"
         case "returned": "arrow.uturn.forward"
+        case "review": "arrow.triangle.pull"
         case "project": "folder.fill"
         default: "circle.fill"
         }
@@ -285,6 +286,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         case "cancelled": return Todo.cancelled(by: who)
         case "restored": return tr("Returned to work", "Возвращена в работу")
         case "undone", "returned": return Todo.undoneWords(back: kind == "returned", by: tr("The agent", "Агент"), user: who == nil)
+        case "review": return Todo.reviewed(who)
         case "project": return tr("New project in Hegemon", "Новый проект в Hegemon")
         default: return ""
         }

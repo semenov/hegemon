@@ -257,6 +257,7 @@ struct TaskList: View {
             }
             queue(Todo.Stage.waitingName, .waiting)
             queue(Todo.Stage.newName, .new)
+            finished(Todo.Stage.reviewName, .review)
             finished(tr("Done", "Готово"), .done)
             finished(tr("Cancelled", "Отменены"), .cancelled)
         }
@@ -434,6 +435,7 @@ private struct TaskDetails: View {
     @State private var ways = false
     /// The panel of taking its changes out of the project, or back.
     @State private var undoing = false
+    @State private var inReview = false
     @State private var connecting: Engine?
     /// Why there's nothing to show.
     @State private var missing: String?
@@ -487,6 +489,7 @@ private struct TaskDetails: View {
         Part { titled(scroll) }
         .panel(isPresented: $ways, width: 560) { TaskWays(chat: chat, id: id, canFollow: canFollow) }
         .panel(isPresented: $undoing, width: 560) { UndoPanel(chat: chat, id: id) }
+        .panel(isPresented: $inReview, width: 560) { ReviewPanel(chat: chat, id: id) }
         .cancelsTask($cancelling.unboxed()) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
         .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
@@ -835,6 +838,7 @@ private struct TaskDetails: View {
                 ChangesRow(changes: changes, commits: parts.reduce(0) { $0 + $1.commits.count + ($1.more ?? 0) }) { inChanges = true }
             } }
             Part { if t.status == .done { UndoneCard(task: t, open: { hideKeyboard(); undoing = true }, drop: { run { await chat.dropUndo(id) } }) } }
+            Part { ReviewCard(task: t, project: chat.meta.project) { hideKeyboard(); inReview = true } }
             Part { if t.status == .running { going(t) } }
             Part { if t.runsLong { LongRuns(task: t, chat: chat) } }
             Part { if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) } }

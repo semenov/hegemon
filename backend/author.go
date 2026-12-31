@@ -160,6 +160,11 @@ func (e TaskEvent) author(t *Todo, engine string) Author {
 			return agentAuthor(engine)
 		}
 		return Author{Kind: auUser}
+	case evReview:
+		if slices.Contains([]string{reqSent, reqOpen, "update", reqOver}, e.Who) {
+			return Author{Kind: auUser}
+		}
+		return Author{Kind: auApp}
 	case evStopped, evMoved, evCancelled, evRestored, evFreed, evLine:
 		return who(e.Who)
 	case evPassed:

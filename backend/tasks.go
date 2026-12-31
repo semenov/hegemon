@@ -62,6 +62,7 @@ const (
 	evRestored  = "restored"  // to be done after all; Who
 	evUndone    = "undone"    // its changes were taken out of the project: the commits; Who: byAgent, or the user in the app (undo.go)
 	evReturned  = "returned"  // and put back
+	evReview    = "review"    // its branch was sent for review, or what came of that: Who, "sent", "open", "update", "remarks", "merged", "closed", "over" (requests.go)
 	evNeeds     = "needs"     // it asked for a task in another project (links.go)
 	evInquired  = "inquired"  // it asked another project's agent something, or answered one
 	evHeard     = "heard"     // what came from there
@@ -446,6 +447,7 @@ func (t Todo) steps() []TaskStep {
 func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost, t.Undone, t.Undos = t.work(), t.withKeys(), t.cost(), t.undoneAt(), nil
 	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was, t.Permits = t.steps(), nil, nil, nil, nil, nil
+	t.Drafts = nil
 	t.Awaits, t.Next = t.linked()
 	t.SignIn = signedOutAgent(t.Skipped)
 	if t.Place != nil && t.Place.To == "" { // not the manager's doing
@@ -708,8 +710,9 @@ func commitsSince(dir, head string) []Commit {
 	return commitsIn(dir, head+"..HEAD")
 }
 
-func commitsIn(dir, revs string) []Commit {
-	out, err := git(dir, "log", "-n", "100", "--format=%h%x09%s", revs, "--")
+// more: revisions besides, "^x" to leave out what x has.
+func commitsIn(dir, revs string, more ...string) []Commit {
+	out, err := git(dir, append(append([]string{"log", "-n", "100", "--format=%h%x09%s", revs}, more...), "--")...)
 	if err != nil {
 		return nil
 	}
@@ -763,7 +766,11 @@ func (t *Todo) runEnd(dir, how, session string) {
 		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
 			if p.Unfinished = nil; how != "done" || p.Path != "." { // in a repository inside, the work stays on the branch
 				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
-				if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
+				var not []string
+				if p.Path != "." {
+					not = notTheirs(full, p.Branch)
+				}
+				if cs := ofTask(commitsIn(full, revs, not...), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
 					p.Unfinished = []BranchWork{{Name: t.branch(), Commits: cs}}
 				}
 			}

@@ -40,6 +40,7 @@ var serverCan = []string{
 	"hearing",        // Dec 31, dictation is recognized here for a device that leaves it to the computer (hearing.go)
 	"log",            // Dec 31, the log without names and words, for a report of a problem (sharelog.go)
 	"hearing_models", // the same day, by one of several models, and in a language (hearing_files.go)
+	"requests",       // the same day, a task's branch is sent for review (requests.go)
 }
 
 // appRule is what this server wants of an app, by the number it says in its hello (0: from before Dec 25). Each app has a ladder of its own:
