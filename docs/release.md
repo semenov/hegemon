@@ -62,6 +62,33 @@ the files can be moved without anybody's server noticing. Some 4-5 MB each. `REL
 - **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
 - `THIRD-PARTY.txt` in the release: licenses of what's linked in. The project itself has no license yet. HEIC on Linux: patents, `docs/linux.md`.
 
+## For TestFlight (hgm-mc88zf, Dec 31)
+
+**`tools/archive.py`**, in the background: archives the Release build for iPhone and iPad into `ios/build/archive/Hegemon.xcarchive` and checks that all App Store Connect asks for is in it, a line for each.
+It sends nothing and changes nothing at Apple. `--check <archive>`: only the check. What it looks at, and why it's so:
+
+- **The build's number** has to be higher with each upload, the same in the app and its three extensions. It's the time, UTC: `20261231.1405`, given to `xcodebuild` for all targets at once, so nothing in git changes and no copy or
+  branch can make a lower one. The builds for our own devices stay at 1. The version (`MARKETING_VERSION`) is raised by hand.
+- **The privacy manifests**, `PrivacyInfo.xcprivacy`: the app's and one of "Share", as each bundle answers for its own calls. The script looks into each finished program for the calls Apple wants a reason for, and fails when one isn't
+  declared, or is declared and not used: a new call (a file's date, free space, the time since the start) needs its line there. HegemonNotify and HegemonWidget call none, so they have none.
+  One thing Apple's reasons don't name: `Model/Language.swift` reads the system's languages from the global domain of UserDefaults, and CA92.1 is for the app's own values only. No reason fits, an upload's scan can't see it, `Locale.preferredLanguages` would give the app's own choice instead. Left so.
+- **What's collected** is told from the relay (`relay/accounts.go`, `reports.go`): the email, the numbers of computers and devices, their names; a report of a problem and the logs with it. Chats go through sealed, so they aren't
+  collected in Apple's sense. The answers in App Store Connect (App Privacy) have to be the same. When the relay begins to keep something else, change both.
+- **Encryption**: `ITSAppUsesNonExemptEncryption: false`, so App Store Connect doesn't ask at each build. We do encrypt end to end, but every algorithm is CryptoKit's, a part of Apple's system (X25519, P-256, ChaCha20-Poly1305,
+  HKDF, SHA-256): that kind is exempt. Apple's pages say it of "encryption that's built into the operating system", without naming CryptoKit, and mention that the exempt may owe the US a self-classification report at the year's end (not looked into). The code's exchange (CPace, `Net/PairCode.swift`) is made of the same. A library with encryption of its own, or an algorithm written by us, would change the answer; the script fails on
+  any library that isn't the system's.
+- **The icon** has no alpha channel, though it was opaque with one too: `tools/Icon.swift` writes it so.
+
+**Sending it, only with the user's yes**, each time. Not tried yet: it needs the app made in App Store Connect and a distribution certificate, which Xcode makes in the account by itself at the export (a change there, so part of the same yes).
+`options.plist`: a dict with `method` = `app-store-connect`, `destination` = `upload`, `teamID` = the team (`docs/mine.md`), `manageAppVersionAndBuildNumber` = false (or Xcode puts a number of its own).
+
+```sh
+xcodebuild -exportArchive -archivePath ios/build/archive/Hegemon.xcarchive -exportOptionsPlist options.plist -exportPath <a folder> -allowProvisioningUpdates
+```
+
+Until then the archive is signed for development; the export signs it anew, and only then `aps-environment` becomes `production`, which `Push.env` of a Release build already counts on.
+What Apple itself says to an upload (its own scan, the name, the agreements) can be seen only there. What else its reviewers will want: `hegemon task show hgm-rucv7r`.
+
 ## Apple's signature for others' Macs
 
 Downloaded by `curl` the program runs without it (no quarantine mark, so Gatekeeper isn't asked), but then every update is a new program to macOS: it asks about Documents, Photos and so on again (`docs/mac-permissions.md`),

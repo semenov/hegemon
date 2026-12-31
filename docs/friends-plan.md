@@ -157,8 +157,8 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 
 ### For TestFlight, when it comes
 
-A build number that grows, a privacy manifest (`PrivacyInfo.xcprivacy`; none now), the answer on encryption (`ITSAppUsesNonExemptEncryption`), the production Apple server for notifications (`Push.env` already goes by the build), a privacy
-policy, and for outside testers something to look at without a computer.
+~~A build number that grows, a privacy manifest, the answer on encryption, the production Apple server for notifications.~~ Done Dec 31: `tools/archive.py` (`docs/release.md`, For TestFlight). Left: a privacy policy, and for outside
+testers something to look at without a computer.
 
 ## Linux: what's left
 

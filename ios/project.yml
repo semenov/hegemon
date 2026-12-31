@@ -16,6 +16,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     # The app's version, the one place: the app, its extension, Settings, and what the server is told (docs/versions.md).
     MARKETING_VERSION: "0.1.0"
+    # Always 1 here. What goes to TestFlight gets a number that grows from tools/archive.py, all the targets the same one.
     CURRENT_PROJECT_VERSION: "1"
     # Without it -destination 'generic/platform=iOS Simulator' builds everything twice, for Intel's Macs too (docs/testing.md, What loads the Mac).
     "ARCHS[sdk=iphonesimulator*]": arm64
@@ -48,6 +49,7 @@ targets:
         # The computer in the same network, past the relay (Net/Direct.swift): files go there by plain http, encrypted by us.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        ITSAppUsesNonExemptEncryption: false  # all of it is CryptoKit's, Apple's own (docs/release.md, For TestFlight)
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         # What was shared and couldn't go at once (Model/ShareWake.swift).
@@ -233,7 +235,7 @@ targets:
     sources:
       - path: HegemonTests
       - path: Hegemon
-        excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, "*.entitlements"]
+        excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, PrivacyInfo.xcprivacy, "*.entitlements"]
       - path: Shared
       - path: HegemonShare/Shared.swift
       # What the server sends, recorded: its tests hold the same files (protocol/README.md).

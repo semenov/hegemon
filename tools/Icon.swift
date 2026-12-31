@@ -60,7 +60,11 @@ MainActor.assumeIsolated {
     let r = ImageRenderer(content: Icon())
     r.scale = 1
     guard let cg = r.cgImage else { fatalError("render failed") }
-    let rep = NSBitmapImageRep(cgImage: cg)
+    // Drawn once more without an alpha channel: App Store Connect turns down an icon that has one, opaque or not (docs/release.md).
+    let c = CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    c.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+    let rep = NSBitmapImageRep(cgImage: c.makeImage()!)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
     print("wrote", out)
 }
