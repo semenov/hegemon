@@ -78,6 +78,7 @@ func TestUnfinishedMessages(t *testing.T) {
 		}
 	}
 	// And a long message of ours gets through, though no network holds as much as it takes.
+	time.Sleep(time.Second) // theirs have been held for longer than ours will be, on a slow machine too
 	p, _, err := websocket.Dial(ctx, ws+"/v1/phone?id="+mine.id, nil)
 	if err != nil {
 		t.Fatal(err)
