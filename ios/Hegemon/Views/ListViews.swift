@@ -706,6 +706,7 @@ struct ChatListView: View {
     @ViewBuilder private var agents: some View {
         if store.agentsKnown {
             AgentsPanel { Haptics.tap(); hideKeyboard(); go(.usage) }
+                .dynamicTypeSize(...Fonts.largestControls)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 6, trailing: 16))
@@ -1298,14 +1299,23 @@ struct ChatRow: View {
     }
 
     /// What it's over, beside its name.
-    static var over: some View {
-        // In the Mac's narrow list the mark alone: with the words the chat was called "General…".
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
+    static var over: some View { Over() }
+
+    private struct Over: View {
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        var body: some View {
+            // In the Mac's narrow list the mark alone: with the words the chat was called "General…". With large letters too,
+            // where they pushed its name out altogether.
+            ViewThatFits(in: .horizontal) {
+                if typeSize <= .xLarge {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        PlanningMark(size: 12.5 * k)
+                        Text(ChatMeta.planningOf).font(.ui(13 * k, .medium)).foregroundStyle(Theme.violet).fixedSize()
+                    }
+                }
                 PlanningMark(size: 12.5 * k)
-                Text(ChatMeta.planningOf).font(.ui(13 * k, .medium)).foregroundStyle(Theme.violet).fixedSize()
             }
-            PlanningMark(size: 12.5 * k)
         }
     }
 

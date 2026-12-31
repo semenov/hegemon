@@ -50,7 +50,12 @@ enum Fonts {
     static func block(_ size: CGFloat) -> UIFont { code(size * min(1, TypeSize.most(largestCode) / grow)) }
     /// Rows of buttons of a set height (the composer, the list's bar) stop before that: they'd come out of their shapes.
     static let largestControls = DynamicTypeSize.xxxLarge
-    static func control(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont { ui(size * min(1, TypeSize.most(largestControls) / grow), w) }
+    /// Through the system's metrics: `Font.ui` is drawn so, and a name measured without them comes out a point narrower at the usual size.
+    static func control(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont {
+        let usual = ui(size / grow, w)
+        return grow == 1 ? UIFontMetrics.default.scaledFont(for: usual, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+            : ui(size * min(1, TypeSize.most(largestControls) / grow), w)
+    }
 
     static func name(_ w: Font.Weight) -> String {
         switch w {
