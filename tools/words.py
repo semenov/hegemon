@@ -92,9 +92,9 @@ def glued(s, swift, path):
             if (j := comment(s, i, swift)): i = j; continue
             deep += (s[i] in '([{') - (s[i] in ')]}'); i += 1
 
-def app(folder, ending, swift):
+def app(folders, ending, swift):
     out = defaultdict(lambda: defaultdict(list))
-    for top, _, files in os.walk(os.path.join(root, folder)):
+    for top, _, files in (w for folder in folders.split() for w in os.walk(os.path.join(root, folder))):
         for f in sorted(files):
             if f.endswith(ending):
                 path = os.path.join(top, f); s = open(path, encoding='utf-8').read()
@@ -153,7 +153,7 @@ def wrong(kind, en, said, known):
             if (f(base) != base) != (f(said) != said) and not said.endswith(('\u3000', '：', '、', '。')) and not (side == 'begins' and said[0] in '、。（') : return f'it {side} with a space in one language only'
 
 def main():
-    iphone, android = app('ios/Hegemon', '.swift', True), app('android/app/src/main', '.kt', False)
+    iphone, android = app('ios/Hegemon', '.swift', True), app('android/shared android/app/src/main android/desktop/src/main', '.kt', False)
     if len(iphone) < 1000 or not android: sys.exit(f'only {len(iphone)} and {len(android)} texts found: the search is broken')
     want = wanted(iphone, android, *(app('ios/' + f, '.swift', True) for f in ('Shared', 'HegemonWidget', 'HegemonShare', 'HegemonNotify')))
     if '--put' in sys.argv:

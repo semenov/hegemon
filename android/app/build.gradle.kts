@@ -28,6 +28,8 @@ android {
             "GOOGLE_APP" to (client?.get("client_info") as Map<*, *>?)?.get("mobilesdk_app_id"), "GOOGLE_KEY" to ((client?.get("api_key") as List<*>?)?.first() as Map<*, *>?)?.get("current_key")))
             buildConfigField("String", name, "\"${value ?: ""}\"")
     }
+    // The code that has nothing of Android in it, the window on a computer is built of it too (docs/linux-app.md)
+    sourceSets.getByName("main").kotlin.directories.add("../shared/kotlin")
     buildTypes {
         release {
             isMinifyEnabled = true
