@@ -41,6 +41,8 @@ api: %s %s panicked: %v
 api: %s %s → %d (%s)
 chat %s (%s): NOT SAVED: %v
 chat %s can't be read, and stays where it is: %v
+chat %s is back from the deleted ones: %s
+chat %s stays deleted: %v
 chat %s: %d queued message(s) never echoed by Claude; marked sent
 chat %s: %d reports left unsorted
 chat %s: %d saves in its tail were cut off or are damaged
@@ -185,6 +187,7 @@ copy %s: a build stays: %s
 copy %s: builds removed, %d MB, not used for %v: %s
 copy %s: unfinished work committed to %s
 copying: %v
+deleted chat %s can't be read, and stays where it is: %v
 describe %s: %s
 describe %s: %v
 descriptions: took the older program's
@@ -260,6 +263,7 @@ project %s forgotten, its folder stays: %s
 project %s is around %s now
 project %s moved to the Trash
 project %s renamed to %s
+project %s: its copy %s stays in the Trash: %v
 project %s: its folder was %s, now %s
 project %s: no git: %v
 project name: %s (%.1f s)
