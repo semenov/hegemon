@@ -530,7 +530,7 @@ func wireSchedules() []wireSchedule {
 		w := wireSchedule{ID: s.ID, Title: s.Title, Text: s.Text, At: s.At, Days: s.Days, Dates: s.Dates, Once: s.Once, Next: s.Next, Paused: s.Paused,
 			ReadOnly: s.ReadOnly, Runs: []wireScheduleRun{}}
 		c.mu.Lock()
-		w.Chat, w.Project = c.meta.ID, c.name()
+		w.Chat, w.Project = c.meta.ID, s.Project // none: the chat over all projects, which the app names itself
 		for _, r := range s.Runs[:min(len(s.Runs), shownRuns)] {
 			x := wireScheduleRun{Due: r.Due, At: r.At, Task: r.Task, Key: r.Key, Over: r.Over}
 			if t := c.anyTask(r.Task); r.Task != "" && t != nil {

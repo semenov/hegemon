@@ -286,7 +286,7 @@ Tasks by the clock (`backend/schedules.go`). All come with the list, whole, unde
 | `DELETE /api/schedules/:id` | its tasks stay |
 | `POST /api/schedules/:id/run` | now, out of turn → `{ok, task?}`; 409 while its last run isn't over |
 
-A schedule: `{id, chat, project, title, text, at?, days?, dates?, once?, next?, paused?, readonly?, runs}`. `at`: `["09:00"]`, by the computer's clock; `days`: 1 is Monday, 7 Sunday; `dates`: of the month, 31 is the last day of a shorter one; neither: every day. `once` (unix ms) instead of these three: it's gone after its time. `next`: unix ms, none while `paused`.
+A schedule: `{id, chat, project, title, text, at?, days?, dates?, once?, next?, paused?, readonly?, runs}`. `project` is empty for the chat over all projects. `at`: `["09:00"]`, by the computer's clock; `days`: 1 is Monday, 7 Sunday; `dates`: of the month, 31 is the last day of a shorter one; neither: every day. `once` (unix ms) instead of these three: it's gone after its time. `next`: unix ms, none while `paused`.
 `runs`, the latest first: `{due, at, task?, key?, stage?, over?}`: when it was to be and when it was (later, if the computer slept), its task and how that stands now; `over`: passed over, since the task with this key wasn't finished. In the chat over all projects a run is a message `from` "On schedule" and has no `task`.
 
 ## Sites

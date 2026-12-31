@@ -19,6 +19,7 @@ struct Schedule: Decodable, Identifiable, Equatable, Sendable {
     var paused: Bool?
     var readonly: Bool?
     @RowByRow var runs: [Run] = []
+    var place: String { project.isEmpty ? ChatMeta.planning : project }
 
     struct Run: Decodable, Equatable, Sendable, Identifiable {
         var due: Double

@@ -87,7 +87,7 @@ private struct SchedulesPanel: View {
     private func card(_ s: Schedule) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                if chat == nil { Text(s.project).font(.ui(13, .medium)).foregroundStyle(Theme.violet) }
+                if chat == nil { Text(s.place).font(.ui(13, .medium)).foregroundStyle(Theme.violet) }
                 Text(s.title).font(.ui(16.5, .medium)).foregroundStyle(Theme.text)
                 Text(s.rule).font(.ui(14)).foregroundStyle(Theme.muted)
                 if s.once == nil || s.isPaused {
@@ -257,8 +257,8 @@ private struct ScheduleEditor: View {
     private func name(_ k: Schedule.When.Kind) -> String {
         switch k {
         case .daily: tr("Daily", "Каждый день")
-        case .weekly: tr("Weekly", "По дням")
-        case .monthly: tr("Monthly", "По числам")
+        case .weekly: tr("Weekly", "Дни")
+        case .monthly: tr("Monthly", "Числа")
         case .once: tr("Once", "Один раз")
         }
     }
