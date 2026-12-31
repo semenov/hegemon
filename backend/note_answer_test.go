@@ -88,7 +88,7 @@ func TestNoteAnswer(t *testing.T) {
 
 	// The agent's own card.
 	r.lineIn(r.c, `{"type":"control_request","request_id":"p2","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which size?","options":[{"label":"Small"},{"label":"Large"}]}]}}}`)
-	if n = last(); n.Do != doPick || !slices.Equal(n.Picks, []string{"Small", "Large"}) {
+	if n = last(); n.Do != doPick || !slices.Equal(n.Picks, []string{"Small", "Large"}) || n.Body != "Which size?" {
 		t.Fatalf("%+v", n)
 	}
 	send(map[string]any{"to": n.To, "client_id": "n6", "pick": 1, "text": "Large"}, 200)

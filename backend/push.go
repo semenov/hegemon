@@ -388,6 +388,9 @@ func notifyWaiting(c *Chat, it *Item) {
 		n.asks(doAllow, n.Entry, nil)
 	} else if q, picks := askPicks(it); q != "" {
 		n.asks(doPick, n.Entry, picks)
+		if text == "" {
+			n.Body, n.BodyRu = q, q
+		}
 	}
 	notifyIf(true, n)
 }
