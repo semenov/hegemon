@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -239,7 +240,7 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 			}
 		}
 	}
-	go c.autoStep()
+	c.stepSoon()
 	return 200, map[string]bool{"ok": true}
 }
 
@@ -355,15 +356,24 @@ func limitHit() (time.Time, bool) {
 	return until, (l.Status == "rejected" || l.Overage) && until.After(time.Now())
 }
 
+// stepSoon has autoStep done beside; not again while one waits for its turn, which will see all there is.
+func (c *Chat) stepSoon() {
+	if c.stepDue.CompareAndSwap(false, true) {
+		go c.autoStep()
+	}
+}
+
 // autoStep does the next thing for each task being done, then starts what can start. With no chat's
 // lock held.
 func (c *Chat) autoStep() {
 	if !serving.TryRLock() { // the server is stopping: after the start (update.go)
+		c.stepDue.Store(false)
 		return
 	}
 	defer serving.RUnlock()
 	c.autoMu.Lock() // one at a time: it lets go of c.mu to send
 	defer c.autoMu.Unlock()
+	c.stepDue.Store(false) // what changes from here on needs another one
 	c.mu.Lock()
 	jobs := c.auto().Jobs
 	c.mu.Unlock()
@@ -506,7 +516,7 @@ func (c *Chat) stepJob(id string) {
 	case j.Until > time.Now().UnixMilli() && j.Spare && (j.Own || lowOf(now.Model) == nil): // it's back already, or the user has said so
 		c.setJob(id, func(j *Job) { j.Until = 0 })
 		c.emitTodos()
-		go c.autoStep()
+		c.stepSoon()
 	case j.Until > time.Now().UnixMilli():
 		if !(j.Spare && left) && c.givesWay(j) { // its command in the background is let end // it's taken up again when its limit is back
 			log.Printf("chat %s: task %s waits for its limit, another engine's goes first", c.meta.ID[:8], now.Key)
@@ -1285,31 +1295,49 @@ func (c *Chat) autoAnswer(ask *Item) {
 
 // ---- for all chats ----
 
+var linksLooked, schedulesLooked atomic.Bool
+
+// besides runs f on its own, unless the last time isn't over yet: whoever hangs holds up nobody else, and doesn't pile up.
+func besides(under *atomic.Bool, f func()) {
+	if under.CompareAndSwap(false, true) {
+		go func() {
+			defer under.Store(false)
+			f()
+		}()
+	}
+}
+
 // autoLoop looks at every chat now and then: a wait that's over, a turn that ended without a
 // report, a server that started again in the middle of a task.
 func autoLoop() {
 	for {
 		time.Sleep(10 * time.Second)
 		for _, c := range allChats() {
-			c.mu.Lock()
+			if !c.lockSoon() {
+				continue
+			}
 			on := c.taskWork()
 			c.mu.Unlock()
 			if on {
-				go c.autoStep()
+				c.stepSoon()
 			}
-			c.compactIfDue()
-			c.tellNews()
-			c.watchTalks()
-			c.askContexts()
-			c.recheck()
+			besides(&c.looking, func() {
+				c.compactIfDue()
+				c.tellNews()
+				c.watchTalks()
+				c.askContexts()
+				c.recheck()
+			})
 		}
 		for _, c := range allTopics() {
-			c.compactIfDue()
-			c.askContexts()
-			c.recheck()
+			besides(&c.looking, func() {
+				c.compactIfDue()
+				c.askContexts()
+				c.recheck()
+			})
 		}
-		go stepLinks()
-		go stepSchedules(time.Now())
+		besides(&linksLooked, stepLinks)
+		besides(&schedulesLooked, func() { stepSchedules(time.Now()) })
 		inboxNow() // what has ended is noted also with no app there
 		keepAwake()
 		stayOnPower()
@@ -1329,7 +1357,9 @@ func keepAwake() {
 	defer awakeMu.Unlock()
 	want := false
 	for _, c := range append(allChats(), allTopics()...) {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if !c.deleted && c.workSoon() || c.waitsNotLong() {
 			want = true
 		}

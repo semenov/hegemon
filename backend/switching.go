@@ -229,7 +229,7 @@ func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
 		c.meta.Cut = cut
 		go c.goOn()
 	}
-	go c.autoStep()
+	c.stepSoon()
 	return 200, c.summary().wire()
 }
 
@@ -431,7 +431,7 @@ func (c *Chat) moveRunning(id, model, effort string) error {
 		}
 		if j.Until > 0 && other { // on another limit, maybe
 			c.setJob(id, func(j *Job) { j.Until, j.Tries, j.Own = 0, 0, false })
-			go c.autoStep()
+			c.stepSoon()
 		}
 		return nil
 	}

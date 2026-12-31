@@ -54,7 +54,7 @@ type cxServer struct {
 	leash *tether
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
-	wmu   sync.Mutex
+	in    agentInput
 	out   *tailBuffer // stderr
 	gone  chan struct{}
 
@@ -208,10 +208,11 @@ func (s *cxServer) write(m any) error {
 	if err != nil {
 		return err
 	}
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
-	_, err = s.stdin.Write(append(data, '\n'))
-	return err
+	return s.in.put(s.stdin, append(data, '\n'), func(error) {
+		if s.in.gaveUp() {
+			s.stop()
+		}
+	})
 }
 
 // call asks and waits. A chat's lock may be held: answers come past the queue of events, whose
@@ -323,11 +324,11 @@ func (s *cxServer) stop() {
 	s.stopped = true
 	s.more.Signal()
 	s.mu.Unlock()
-	s.stdin.Close()
+	s.in.close(s.stdin)
 	go func() {
 		select {
 		case <-s.gone:
-		case <-time.After(5 * time.Second):
+		case <-time.After(s.in.patience()):
 			endAgent(s.leash, s.cmd, s.gone)
 		}
 	}()
@@ -341,6 +342,10 @@ func (s *cxServer) lost() {
 		list[c] = true
 	}
 	s.mu.Unlock()
+	why := "Codex stopped unexpectedly"
+	if s.in.gaveUp() {
+		why = "Codex didn't answer and was ended"
+	}
 	for c := range list {
 		c.mu.Lock()
 		if c.cx.srv == s && !c.down {
@@ -348,12 +353,12 @@ func (s *cxServer) lost() {
 			if c.busy() {
 				c.finishOpenItems("interrupted")
 				c.markSent(len(c.queued))
-				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Codex stopped unexpectedly", State: "error"})
-				c.notifyStopped("Codex stopped unexpectedly")
+				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: why, State: "error"})
+				c.notifyStopped(why)
 				c.state.TurnStart = nil
 				c.setStatus("idle", "")
 				c.emitState()
-				c.roomBroke("Codex stopped unexpectedly")
+				c.roomBroke(why)
 			}
 		}
 		c.mu.Unlock()

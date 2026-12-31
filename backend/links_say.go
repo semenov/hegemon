@@ -178,7 +178,7 @@ func (c *Chat) needTask(t Todo, me LinkSide, req localRequest, by string) (strin
 	side.goesAhead()
 	l.show()
 	c.linkEvent(t.ID, evNeeds, side.Name, made.Key+" "+title)
-	go to.autoStep()
+	to.stepSoon()
 	out := "It's " + made.Key + " in " + side.Name + ". What comes of it comes here as a message, also if it fails or has a question. Go on with what doesn't depend on it. When only waiting is left, commit your work and run hegemon task wait: this session closes and goes on by itself once there's news."
 	if paused {
 		out += " The tasks of " + side.Name + " are on hold now: you'll be told so when you wait, and it's for the user to let them go."

@@ -666,7 +666,9 @@ func loadText(m machine, given []grant, list []ticket) string {
 func madeNowText() string {
 	var lines []string
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		name := c.name()
 		for _, list := range [][]Todo{c.todos, c.doneTodos} {
 			for _, t := range list {

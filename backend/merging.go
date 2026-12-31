@@ -987,7 +987,7 @@ func (t *Todo) hasLanded() bool {
 func (c *Chat) passTurn(id string) {
 	c.setJob(id, func(j *Job) { j.Merge, j.MergeAt = "", 0 })
 	c.todosChanged()
-	go c.autoStep()
+	c.stepSoon()
 }
 
 // landTask: `hegemon task land`; hold: it keeps the turn to merge until it reports. No lock held.

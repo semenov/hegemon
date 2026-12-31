@@ -212,7 +212,9 @@ func liveLoop() {
 func liveStep(now time.Time) {
 	working := false
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		working = working || !c.deleted && slices.ContainsFunc(c.todos, func(t Todo) bool { return t.Running })
 		c.mu.Unlock()
 	}

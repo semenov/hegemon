@@ -166,7 +166,9 @@ func goOnAfterLimits() {
 	var first *Chat
 	var at int64
 	for _, c := range append(allChats(), allTopics()...) {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if t := c.waitOver(); t > 0 && (first == nil || t < at) {
 			first, at = c, t
 		}

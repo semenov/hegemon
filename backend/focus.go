@@ -484,5 +484,5 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	if c.meta.Becomes != "" {
 		go c.becomeProject()
 	}
-	go c.autoStep()
+	c.stepSoon()
 }

@@ -215,7 +215,7 @@ func (c *Chat) wake(id string) {
 	c.unblock(i)
 	c.todos[i].Go = true
 	c.todosChanged()
-	go c.autoStep()
+	c.stepSoon()
 }
 
 // answeringCommand is what the session says while it's at another task's question. false: it's about something else.

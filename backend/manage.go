@@ -222,7 +222,7 @@ func (c *Chat) letAllGo() (string, error) {
 		return "", errors.New("the user has put the project's tasks on hold themselves: only they let them go")
 	}
 	c.unhold()
-	go c.autoStep()
+	c.stepSoon()
 	return "The project's tasks go on, those that had failed too.", nil
 }
 

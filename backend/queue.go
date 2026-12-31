@@ -204,7 +204,9 @@ func watchHeld() {
 
 func somebodyWorks() bool {
 	for _, c := range everyChat() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		works := c.busy() || len(c.state.Background) > 0
 		c.mu.Unlock()
 		if works {

@@ -267,7 +267,9 @@ func glanceNow(lang string) Glance {
 	}
 	var talks []glanceTask
 	for _, c := range append(allChats(), allTopics()...) {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if c.deleted || c.meta.Archived || c.isRoom() {
 			c.mu.Unlock()
 			continue

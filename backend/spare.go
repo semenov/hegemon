@@ -445,7 +445,9 @@ func askEvery(model string, working bool) time.Duration {
 func limitsDue() map[string]time.Duration {
 	due := map[string]time.Duration{}
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		a := c.auto()
 		for _, t := range c.todos {
 			waits := !t.Running && t.Skipped == "" && t.Waits == "" && (t.Auto && !a.Paused || t.asked())

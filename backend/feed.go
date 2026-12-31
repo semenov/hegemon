@@ -48,11 +48,18 @@ type shownProject struct {
 func shownProjects() map[string]shownProject {
 	out := map[string]shownProject{}
 	for _, c := range allChats() {
-		c.mu.Lock()
 		if !c.isRoom() {
-			out[c.folderKey()] = shownProject{c.name(), c.meta.ID, c.meta.Created.UnixMilli(), c.isPlanning()}
+			at := seen(c, "project", func() (p struct {
+				key string
+				shownProject
+			}) {
+				p.key, p.shownProject = c.folderKey(), shownProject{c.name(), c.meta.ID, c.meta.Created.UnixMilli(), c.isPlanning()}
+				return p
+			})
+			if at.chat != "" {
+				out[at.key] = at.shownProject
+			}
 		}
-		c.mu.Unlock()
 	}
 	return out
 }

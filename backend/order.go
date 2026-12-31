@@ -289,7 +289,7 @@ func (c *Chat) moveTask(key, place, why, by string) (string, error) {
 	log.Printf("chat %s: task %s: moved from %s: %s", c.meta.ID[:8], t.Key, by, t.Place.To)
 	out := c.orderText(*c.findTask(key))
 	c.todosChanged()
-	go c.autoStep()
+	c.stepSoon()
 	return out, nil
 }
 

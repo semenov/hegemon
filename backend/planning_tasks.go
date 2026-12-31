@@ -31,7 +31,9 @@ func everyProject() []*Chat {
 	names := map[*Chat]string{}
 	var out []*Chat
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if !c.isRoom() && !c.isPlanning() && !c.deleted {
 			names[c] = strings.ToLower(c.name())
 			out = append(out, c)

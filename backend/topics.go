@@ -174,14 +174,19 @@ func (c *Chat) topicWords() string {
 func topicList() (rows []Summary, older int) {
 	rows = []Summary{}
 	for _, c := range allTopics() {
-		c.mu.Lock()
-		if c.deleted || !c.isTopic() {
-		} else if c.topicFresh() {
-			rows = append(rows, c.summary())
-		} else {
+		s := seen(c, "topic", func() (s Summary) {
+			if s.ID = "old"; c.deleted || !c.isTopic() {
+				s.ID = ""
+			} else if c.topicFresh() {
+				s = c.summary()
+			}
+			return s
+		})
+		if s.ID == "old" {
 			older++
+		} else if s.ID != "" {
+			rows = append(rows, s)
 		}
-		c.mu.Unlock()
 	}
 	chatsMu.Lock()
 	older += len(topicRows)

@@ -725,7 +725,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 		return "Added to the task list as " + t.Key + ". Go on with your own work." + hint, nil
 	}
-	go c.autoStep()
+	c.stepSoon()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
 	if req.above != nil {
 		c.tell(newsAdded, t, givenTo+". Its text: "+clip(t.Text, 1500))
@@ -1174,19 +1174,21 @@ func allTasks() []TaskRow {
 	var done []TaskRow
 	week := time.Now().Add(-7 * 24 * time.Hour).UnixMilli()
 	for _, c := range allChats() {
-		c.mu.Lock()
-		name := c.name()
-		for _, t := range c.todoList() {
-			out = append(out, TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name})
-		}
-		for i, t := range c.doneTodos {
-			if t.inReview() {
-				out = append(out, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
-			} else if i < 200 && t.Done > week {
-				done = append(done, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+		rows := seen(c, "tasks", func() (rows [2][]TaskRow) {
+			name := c.name()
+			for _, t := range c.todoList() {
+				rows[0] = append(rows[0], TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name})
 			}
-		}
-		c.mu.Unlock()
+			for i, t := range c.doneTodos {
+				if t.inReview() {
+					rows[0] = append(rows[0], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+				} else if i < 200 && t.Done > week {
+					rows[1] = append(rows[1], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+				}
+			}
+			return rows
+		})
+		out, done = append(out, rows[0]...), append(done, rows[1]...)
 	}
 	slices.SortStableFunc(out, byProject)
 	slices.SortStableFunc(done, func(a, b TaskRow) int { return cmp.Or(cmp.Compare(b.Done, a.Done), byProject(a, b)) })

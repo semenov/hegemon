@@ -104,6 +104,8 @@ chat %s: idle, stopping claude
 chat %s: images: %v
 chat %s: interrupt: %v
 chat %s: its costs can't be saved: %v
+chat %s: its lock has been held for %s, where all goroutines stand follows
+chat %s: its lock is free again, after %s
 chat %s: its news weren't saved: %v
 chat %s: its old part stays where it is for now: %v
 chat %s: its pages are taken back from the deleted ones: %v
@@ -339,6 +341,7 @@ sketches: they stay, no copy of the chats could be made: %v
 spare: %v
 stopped
 stopping (%s): saving chats
+stopping: chat %s hangs, going without it
 stopping: some request doesn't end, not waiting for it
 switched.json can't be saved: %v
 switched.json can't be used, a switch is explained once more: %v

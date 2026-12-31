@@ -344,7 +344,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 			return 500, errBody(err.Error())
 		}
 		c.todosChanged()
-		go c.autoStep()
+		c.stepSoon()
 	}
 	return 200, ok
 }
@@ -458,7 +458,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		}
 		c.todos[i].Model, c.todos[i].Effort = m, effort
 	}
-	go c.autoStep()
+	c.stepSoon()
 	if in.Text == nil {
 		c.todosChanged()
 		return 200, map[string]bool{"ok": true}
@@ -625,7 +625,7 @@ func startFrom(id, todo string, byAgent bool) (int, any) {
 		if !byAgent {
 			c.ownWord(todo)
 		}
-		go c.autoStep()
+		c.stepSoon()
 		return 200, map[string]bool{"ok": true}
 	case c.todos[i].Skipped != "":
 		if !c.todos[i].Failed {
@@ -649,7 +649,7 @@ func startFrom(id, todo string, byAgent bool) (int, any) {
 		c.todos[i].Go, c.todos[i].Auto = false, true
 	}
 	c.todosChanged()
-	go c.autoStep()
+	c.stepSoon()
 	return 200, map[string]bool{"ok": true}
 }
 

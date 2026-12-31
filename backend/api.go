@@ -814,7 +814,16 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 	}
 	c.putMessage(it, in.again)
 	c.queued = append(c.queued, itemID)
-	if err := c.proc.write(message); err != nil {
+	was := c.meta
+	if err := c.proc.tell(message, func(error) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.meta.Engine == "" && c.session() == was.session() { // what went with it goes with the next one
+			c.meta.Handoff, c.meta.AfterCompact = cmp.Or(c.meta.Handoff, was.Handoff), cmp.Or(c.meta.AfterCompact, was.AfterCompact)
+			c.meta.MovedFrom, c.meta.Told, c.meta.TasksTold = cmp.Or(c.meta.MovedFrom, was.MovedFrom), was.Told, was.TasksTold
+			c.meta.Heard, c.meta.PromptRev, c.meta.RulesTold, c.meta.RulesIn = was.Heard, was.PromptRev, was.RulesTold, was.RulesIn
+		}
+	}); err != nil {
 		// It has died, or is about to: the message isn't left waiting for it, and what's left of it goes.
 		c.queued = c.queued[:len(c.queued)-1]
 		cp := *it
@@ -896,6 +905,8 @@ func (c *Chat) stopTurn() {
 		c.agInterrupt()
 	case c.proc == nil:
 		return
+	case c.proc.in.stuck(): // it wouldn't hear of it
+		c.proc.stop()
 	default:
 		c.proc.control(map[string]any{"subtype": "interrupt"})
 	}

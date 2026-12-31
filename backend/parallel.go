@@ -58,7 +58,7 @@ func (c *Chat) setAtOnce(n int, why string) error {
 		return errors.New(why)
 	}
 	c.setAuto(func(a *Auto) { a.AtOnce = n })
-	go c.autoStep()
+	c.stepSoon()
 	return nil
 }
 

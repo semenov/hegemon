@@ -232,7 +232,7 @@ func sendCommand(r localRequest) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		go c.autoStep()
+		c.stepSoon()
 	} else {
 		if out, err = c.tellSaid(n, text, again, project); err != nil {
 			return "", err

@@ -259,9 +259,7 @@ func inboxNow() []Entry {
 	defer inbox.run.Unlock()
 	open := []Entry{}
 	for _, c := range append(allChats(), allTopics()...) {
-		c.mu.Lock()
-		open = append(open, c.entries()...)
-		c.mu.Unlock()
+		open = append(open, seen(c, "entries", c.entries)...)
 	}
 	open = append(open, loginEntries()...)
 	slices.SortFunc(open, func(a, b Entry) int { return cmp.Or(cmp.Compare(b.At, a.At), strings.Compare(a.ID, b.ID)) })

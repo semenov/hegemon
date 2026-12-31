@@ -89,30 +89,11 @@ var stopping sync.Mutex // the first to stop the server does it
 func shutdown(why string) {
 	stopping.Lock()
 	log.Printf("stopping (%s): saving chats", why)
-	var procs []*claudeProc
-	var ags []*agProc
-	for _, c := range everyChat() {
-		c.mu.Lock()
-		if c.saveTimer != nil {
-			c.saveTimer.Stop()
-			c.saveTimer = nil
-		}
-		c.noteCut()
-		c.writeNow(true) // whole, for an older server too
-		c.down = true    // what its engine says as it ends isn't the chat's any more
-		if c.proc != nil {
-			c.proc.stopped = true
-			procs = append(procs, c.proc)
-		}
-		if c.ag.p != nil {
-			ags = append(ags, c.ag.p)
-		}
-		c.mu.Unlock()
-	}
+	procs, ags := saveAll()
 	lastTry()
 	// Whoever isn't gone when we are is ended by its leash, with its commands, and the next server waits for that (leash.go).
 	for _, p := range procs {
-		p.stdin.Close()
+		p.in.close(p.stdin)
 		endAgent(p.leash, p.cmd, p.done)
 	}
 	for _, p := range ags {
@@ -168,6 +149,45 @@ func shutdown(why string) {
 	lastTry() // what came meanwhile
 	log.Printf("stopped")
 	os.Exit(0)
+}
+
+// saveAll saves every chat for the last time, and returns the agents they have running.
+func saveAll() (procs []*claudeProc, ags []*agProc) {
+	save := func(c *Chat) {
+		if c.saveTimer != nil {
+			c.saveTimer.Stop()
+			c.saveTimer = nil
+		}
+		c.noteCut()
+		c.writeNow(true) // whole, for an older server too
+		c.down = true    // what its engine says as it ends isn't the chat's any more
+		if c.proc != nil {
+			c.proc.stopped = true
+			procs = append(procs, c.proc)
+		}
+		if c.ag.p != nil {
+			ags = append(ags, c.ag.p)
+		}
+		c.mu.Unlock()
+	}
+	var held []*Chat
+	for _, c := range everyChat() {
+		if c.mu.TryLock() {
+			save(c)
+		} else {
+			held = append(held, c)
+		}
+	}
+	// Those somebody has at the moment, once the others are safe. One that hangs stays as it was last saved, a second or so before it began to;
+	// its agent is ended by its leash.
+	for end := time.Now().Add(saveWait); len(held) > 0; held = held[1:] {
+		if c := held[0]; c.lockWithin(time.Until(end)) {
+			save(c)
+		} else {
+			log.Printf("stopping: chat %s hangs, going without it", c.file.id[:8])
+		}
+	}
+	return procs, ags
 }
 
 // lastTry: what the disk hasn't taken yet of the tasks, the links and the inbox, once more.

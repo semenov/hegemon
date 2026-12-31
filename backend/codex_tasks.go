@@ -45,9 +45,8 @@ func (c *Chat) modelFor(t Todo) string {
 func (c *Chat) doer(t Todo) (model, effort string) {
 	if t.Running { // on what it began with, whatever the chat is on by now
 		if r := getChat(t.Room); r != nil {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			return r.meta.Model, r.meta.Effort
+			does := seen(r, "doer", func() [2]string { return [2]string{r.meta.Model, r.meta.Effort} })
+			return does[0], does[1]
 		}
 	}
 	switch {

@@ -269,7 +269,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	}
 	c.unblock(c.todoAt(todo))
 	c.todosChanged()
-	go c.autoStep()
+	c.stepSoon()
 	return 200, ok
 }
 

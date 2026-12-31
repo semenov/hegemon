@@ -245,6 +245,7 @@ func serve() {
 	go describeLoop()
 	go watchProjects()
 	go autoLoop()
+	go watchLocks()
 	go liveLoop()
 	go limitLoop()
 	go spareLoop()

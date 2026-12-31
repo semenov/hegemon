@@ -118,7 +118,9 @@ func usedProjects() map[string]bool {
 	}
 	foldersMu.Unlock()
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if !c.meta.Idea {
 			used[c.meta.Project] = true
 		}

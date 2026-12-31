@@ -407,7 +407,7 @@ func (c *Chat) runSchedule(s Schedule, due int64, now time.Time) (ScheduleRun, b
 	c.todos = append(c.todos, t)
 	c.todosChanged() // saves it, and gives it its key
 	run.Task, run.Key = id, c.todos[c.todoAt(id)].Key
-	go c.autoStep()
+	c.stepSoon()
 	return run, true, nil
 }
 
@@ -519,7 +519,9 @@ func wireSchedules() []wireSchedule {
 	}
 	of := map[string]*Chat{}
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if !c.meta.Idea && !c.deleted {
 			of[c.meta.Project] = c
 		}

@@ -162,7 +162,9 @@ func TestCloseWhileWriting(t *testing.T) {
 	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{})}
 	defer close(p.done) // or end would look for its group
 	wrote := make(chan error, 1)
-	go func() { wrote <- p.write(strings.Repeat("x", 4<<20)) }()
+	if err := p.tell(strings.Repeat("x", 4<<20), func(err error) { wrote <- err }); err != nil {
+		t.Fatal(err)
+	}
 	time.Sleep(200 * time.Millisecond)
 	start := time.Now()
 	p.end()

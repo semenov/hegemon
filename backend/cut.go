@@ -407,7 +407,10 @@ func (c *Chat) commandRuns() bool {
 func lullNow() (idle, lull bool) {
 	idle, lull = true, true
 	for _, c := range everyChat() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			idle = false
+			continue
+		}
 		if c.busy() || len(c.queued) > 0 {
 			idle = false
 			if c.commandRuns() || !c.isRoom() && c.state.Status == "writing" {

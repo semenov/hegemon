@@ -207,14 +207,13 @@ func roomBackground(room string) []BgTask {
 	if r == nil {
 		return nil
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var out []BgTask
-	for _, b := range r.state.Background {
-		b.Last, b.Wrote = "", 0 // these change all the time; the conversation has them
-		out = append(out, b)
-	}
-	return out
+	return seen(r, "background", func() (out []BgTask) {
+		for _, b := range r.state.Background {
+			b.Last, b.Wrote = "", 0 // these change all the time; the conversation has them
+			out = append(out, b)
+		}
+		return out
+	})
 }
 
 // backgroundChanged: something started or ended there. A task's card shows it. Under

@@ -126,15 +126,16 @@ func (t *Todo) waitsForSignIn() string {
 func waitSignIn() map[string]int {
 	n := map[string]int{}
 	for _, c := range allChats() {
-		c.mu.Lock()
-		if !c.deleted && !c.meta.Archived {
+		for _, id := range seen(c, "signin", func() (ids []string) {
 			for i := range c.todos {
-				if id := c.todos[i].waitsForSignIn(); id != "" {
-					n[id]++
+				if id := c.todos[i].waitsForSignIn(); id != "" && !c.deleted && !c.meta.Archived {
+					ids = append(ids, id)
 				}
 			}
+			return ids
+		}) {
+			n[id]++
 		}
-		c.mu.Unlock()
 	}
 	return n
 }
@@ -157,9 +158,7 @@ func loginEntries() (out []Entry) {
 		if c == nil {
 			return nil
 		}
-		c.mu.Lock()
-		at := c.entry()
-		c.mu.Unlock()
+		at := seen(c, "entry", c.entry)
 		e.Chat, e.Project, e.ProjectRu = at.Chat, at.Project, at.ProjectRu
 		e.Kind, e.Need, e.SignIn, e.By = "signin", needDo, a.ID, Author{Kind: auApp}
 		e.Question, e.Ru, e.Command = says.en, says.ru, signInLine(a)
@@ -172,7 +171,9 @@ func loginEntries() (out []Entry) {
 func loginChat() (best *Chat) {
 	id := ""
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if !c.isRoom() && !c.deleted && !c.meta.Archived {
 			if c.isPlanning() {
 				c.mu.Unlock()

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -234,11 +235,13 @@ type ChatMeta struct {
 }
 
 // session is the Claude session this chat talks to.
-func (c *Chat) session() string {
-	if c.meta.Session != "" {
-		return c.meta.Session
+func (c *Chat) session() string { return c.meta.session() }
+
+func (m *ChatMeta) session() string {
+	if m.Session != "" {
+		return m.Session
 	}
-	return c.meta.ID
+	return m.ID
 }
 
 // Summary is a chat's row in the list.
@@ -337,7 +340,11 @@ type Chat struct {
 	gitWork     []func()   // that work, the first one under way
 	placeAgain  time.Time  // git didn't say where a task could work: not tried before then
 	placeTries  int
-	clearing    int        // cancelled tasks whose session and copy aren't free yet (cancel.go)
+	clearing    int         // cancelled tasks whose session and copy aren't free yet (cancel.go)
+	stepDue     atomic.Bool // one waits for its turn (stepSoon)
+	looking     atomic.Bool // autoLoop is at it
+	lockHeld    atomic.Bool // its lock has been held for a while: whoever goes over all the chats passes it by (chat_lock.go)
+	last        sync.Map    // what it was last seen as (seen)
 }
 
 const ringSize = 5000
@@ -878,9 +885,9 @@ func (c *Chat) summary() Summary {
 func summaries() []Summary {
 	out := []Summary{}
 	for _, c := range allChats() {
-		c.mu.Lock()
-		out = append(out, c.summary())
-		c.mu.Unlock()
+		if s := seen(c, "row", c.summary); s.ID != "" {
+			out = append(out, s)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].Updated.Equal(out[j].Updated) {

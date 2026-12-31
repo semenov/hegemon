@@ -803,7 +803,7 @@ func undoTodo(id string, body json.RawMessage) (int, any) {
 		t.Undoing = nil
 		c.todosChanged()
 		c.mu.Unlock()
-		go c.autoStep() // one may have waited behind it to merge
+		c.stepSoon() // one may have waited behind it to merge
 		return state("dropped")
 	case t.undone() != in.Back:
 		t.Undoing = nil

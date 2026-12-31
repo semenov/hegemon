@@ -498,7 +498,9 @@ func showLines() {
 		return
 	}
 	for _, c := range allChats() {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			continue
+		}
 		if slices.ContainsFunc(c.todos, func(t Todo) bool { return changed[t.ID] }) {
 			c.emitTodos()
 		}

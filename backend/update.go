@@ -102,7 +102,10 @@ func atWork() []work {
 	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
 	for _, c := range append(openRooms(), append(allTopics(), allChats()...)...) {
-		c.mu.Lock()
+		if !c.lockSoon() {
+			add(false, "a chat that doesn't answer")
+			continue
+		}
 		name := "the chat of " + c.name()
 		if c.isRoom() {
 			name = "the task " + c.meta.Title
@@ -141,7 +144,9 @@ func losing() string {
 		return "a dictation"
 	}
 	for _, c := range append(openRooms(), append(allTopics(), allChats()...)...) {
-		c.mu.Lock()
+		if !c.lockSoon() { // there's no use in waiting for it
+			continue
+		}
 		fails, name := c.saveFails != nil, c.name()
 		c.mu.Unlock()
 		if fails {

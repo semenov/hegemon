@@ -51,7 +51,7 @@ type agProc struct {
 	leash   *tether
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
-	wmu     sync.Mutex
+	in      agentInput
 	out     *tailBuffer // stderr
 	logPath string      // its own log: the only place that says it waits for Google (agWatch)
 	gone    chan struct{}
@@ -251,10 +251,11 @@ func (p *agProc) write(m map[string]any) error {
 	if err != nil {
 		return err
 	}
-	p.wmu.Lock()
-	defer p.wmu.Unlock()
-	_, err = p.stdin.Write(append(data, '\n'))
-	return err
+	return p.in.put(p.stdin, append(data, '\n'), func(error) {
+		if p.in.gaveUp() {
+			p.stop()
+		}
+	})
 }
 
 func (p *agProc) number() int {
@@ -366,7 +367,11 @@ func (p *agProc) handle(c *Chat) {
 	if c.busy() {
 		c.finishOpenItems("interrupted")
 		c.markSent(len(c.queued))
-		c.agOver(agDied, false)
+		why := agDied
+		if p.in.gaveUp() {
+			why = "Antigravity didn't answer and was ended"
+		}
+		c.agOver(why, false)
 	}
 }
 
@@ -378,11 +383,11 @@ func (p *agProc) stop() {
 	p.stopped = true
 	p.more.Signal()
 	p.mu.Unlock()
-	p.stdin.Close()
+	p.in.close(p.stdin)
 	go func() {
 		select {
 		case <-p.gone:
-		case <-time.After(5 * time.Second):
+		case <-time.After(p.in.patience()):
 			endAgent(p.leash, p.cmd, p.gone)
 		}
 	}()

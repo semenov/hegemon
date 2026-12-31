@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -22,11 +23,11 @@ type claudeProc struct {
 	cmd     *exec.Cmd
 	leash   *tether
 	stdin   io.WriteCloser
-	wmu     sync.Mutex
+	in      agentInput
 	done    chan struct{}
 	stopped bool // we ended it (idle, model change, delete): not an error
 	stderr  *tailBuffer
-	nextReq int
+	nextReq atomic.Int64
 	// What Claude has spent so far: its results carry this running total, not the turn's own.
 	spent    float64
 	readOnly bool    // started so that it can't write to the project (lanes.go)
@@ -34,22 +35,25 @@ type claudeProc struct {
 	heard    *having // what its system prompt speaks of (has.go): what a session begun or compacted in it knows
 }
 
-func (p *claudeProc) write(v any) error {
+func (p *claudeProc) write(v any) error { return p.tell(v, nil) }
+
+// tell writes it after what was written before, beside the chat's lock. late (or nil) hears of an error that didn't come at once; Claude is
+// ended by then.
+func (p *claudeProc) tell(v any, late func(error)) error {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	p.wmu.Lock()
-	defer p.wmu.Unlock()
-	_, err = p.stdin.Write(append(data, '\n'))
-	return err
+	return p.in.put(p.stdin, append(data, '\n'), func(err error) {
+		if late != nil {
+			late(err)
+		}
+		p.end()
+	})
 }
 
 func (p *claudeProc) control(req map[string]any) (string, error) {
-	p.wmu.Lock()
-	p.nextReq++
-	id := fmt.Sprintf("tower-%d", p.nextReq)
-	p.wmu.Unlock()
+	id := fmt.Sprintf("tower-%d", p.nextReq.Add(1))
 	return id, p.write(map[string]any{"type": "control_request", "request_id": id, "request": req})
 }
 
@@ -59,14 +63,14 @@ func (p *claudeProc) stop() {
 	p.end()
 }
 
-// end closes stdin (Claude exits when its input ends) and ends it with its commands if it lingers. Without wmu: a pipe may be closed during a
-// write, which then fails; waiting for one that hangs on a Claude that doesn't read would hold the chat.
+// end closes stdin (Claude exits when its input ends) and ends it with its commands if it lingers. Without waiting for a write that
+// hangs on a Claude that doesn't read.
 func (p *claudeProc) end() {
-	p.stdin.Close()
+	p.in.close(p.stdin)
 	go func() {
 		select {
 		case <-p.done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(p.in.patience()):
 			endAgent(p.leash, p.cmd, p.done)
 		}
 	}()
@@ -212,7 +216,9 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 	c.finishOpenItems("interrupted")
 	if !p.stopped {
 		msg := "Claude stopped unexpectedly"
-		if tail := p.stderr.String(); tail != "" {
+		if p.in.gaveUp() {
+			msg = "Claude didn't answer and was ended. What it hasn't taken is kept: send it again"
+		} else if tail := p.stderr.String(); tail != "" {
 			msg += ": " + clip(lastLines(tail, 6), 600)
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
