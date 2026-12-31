@@ -259,9 +259,11 @@ class Written {
     companion object {
         private val scheme = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):.*", RegexOption.DOT_MATCHES_ALL)
         private val local = Regex("^https?://(?:[^/@]*@)?(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1])(?=[:/?#]|$)", RegexOption.IGNORE_CASE)
+        /** "main.go:12", "main.go:12-20": a line of a file, not an address with the scheme main.go. */
+        private val line = Regex("[^/:]+\\.[^/:]+(?::\\d+(?:-\\d+)?){1,2}")
         fun of(src: String): Link {
             val s = scheme.matchEntire(src)?.groupValues?.get(1)?.lowercase()
-            if (s == null || s == "file") return File(src)
+            if (s == null || s == "file" || line.matches(src)) return File(src)
             val m = local.find(src) ?: return Web(src)
             return Site(src.substringBefore(':').lowercase() + "://localhost" + src.substring(m.range.last + 1))
         }

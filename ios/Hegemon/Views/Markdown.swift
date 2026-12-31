@@ -834,7 +834,7 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
 
     static func isMacFile(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return true }
-        return scheme == "file" || SiteLink.of(url.absoluteString) != nil // a site on the computer opens from there too
+        return scheme == "file" || LinkTarget.isLine(url.absoluteString) || SiteLink.of(url.absoluteString) != nil // a site on the computer opens from there too
     }
 }
 

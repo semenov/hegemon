@@ -142,7 +142,7 @@ enum LinkTarget {
                 guard next < s.endIndex, s[next] == "(" else { break }
                 let from = s.index(after: next)
                 guard let t = read(text[from...]) else { break }
-                if t.asIs {
+                if t.asIs || isLine(t.src) && !t.src.utf8.allSatisfy({ $0 < 128 }) { // "отчёт.md:3" bare is no address to the system, and no link
                     out += text[done..<from] + coded(t.src) + ")"
                     done = t.end
                 }
@@ -164,6 +164,9 @@ enum LinkTarget {
         let path = line.map { plain[..<$0.lowerBound] } ?? plain[...]
         return (path.addingPercentEncoding(withAllowedCharacters: ok) ?? String(path)) + (line.map { String(plain[$0]) } ?? "")
     }
+
+    /// "main.go:12", "main.go:12:3", "main.go:12-20": a line of a file, not an address with the scheme main.go.
+    static func isLine(_ src: String) -> Bool { src.wholeMatch(of: /[^\/:]+\.[^\/:]+(?::\d+(?:-\d+)?){1,2}/) != nil }
 
     /// Inline Markdown as the system reads it: bold, italic, code, links.
     static func inline(_ s: String) -> AttributedString {

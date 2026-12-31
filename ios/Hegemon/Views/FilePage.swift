@@ -259,6 +259,7 @@ struct FilePage: View {
     private func near(_ src: String) -> String {
         var s = src.removingPercentEncoding ?? src
         if let i = s.firstIndex(where: { $0 == "#" || $0 == "?" }) { s = String(s[..<i]) }
+        s = s.replacing(/:\d+(?:-\d+)?(?::\d+)?$/, with: "") // a line, main.go:12
         var parts = s.hasPrefix("/") ? [] : splitPath(path).folder.split(separator: "/").map(String.init)
         for p in s.split(separator: "/") where p != "." { if p == ".." { if !parts.isEmpty { parts.removeLast() } } else { parts.append(String(p)) } }
         return parts.joined(separator: "/")

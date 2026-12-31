@@ -55,6 +55,7 @@ test("addresses and paths", () => {
   for (const r of [{ at: "files", project: "a b", path: "x/ы?#.ts", was: true }, { at: "files", project: "p", path: "changed", was: false }, { at: "files", project: "p", only: true }, { at: "changes", chat: "c", task: "t", n: 3 }] as const)
     assert.deepEqual({ ...routeOf(hrefOf(r)) }, { ...r })
   assert.equal(near("notes/a.md", "./img/a%20b.png#x"), "notes/img/a b.png"); assert.equal(near("notes/a.md", "../x.md"), "x.md"); assert.equal(near("notes/a.md", "/top.md"), "top.md")
+  assert.equal(near("notes/a.md", "b.go:12"), "notes/b.go"); assert.equal(near("a.md", "src/b.go:12-20"), "src/b.go")
   assert.equal(near("notes/a.md", "#x"), "")
 })
 

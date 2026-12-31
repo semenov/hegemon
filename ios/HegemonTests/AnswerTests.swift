@@ -139,6 +139,8 @@ import XCTest
             if src != nil { XCTAssertEqual(shown.string, "See it and (that)", written) }
             if let url = links.first, src?.hasPrefix("http") == false { XCTAssertTrue(LinkHandler.isMacFile(url), written) }
         }
+        XCTAssertFalse(try XCTUnwrap(MD.inline("[a](отчёт.md:3)").runs.compactMap(\.link).first).absoluteString.contains("%3A"), "the server looks for the line by its colon")
+        for web in ["mailto:a@b.co", "tel:123", "x.y:z", "https://example.org/a.go:12"] { XCTAssertFalse(LinkHandler.isMacFile(try XCTUnwrap(URL(string: web))), web) }
         let code = "`[a](b c/d.md)` and ``[a](b ` c/d.md)`` \\[a](b c/d.md)"
         XCTAssertEqual(LinkTarget.mended(code), code)
         XCTAssertEqual(LinkTarget.mended("[a](b c/d.md), [e](f g.md)"), "[a](b%20c/d.md), [e](f%20g.md)")

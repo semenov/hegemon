@@ -81,8 +81,10 @@ class MarkdownTest {
             assertEquals(written, listOf(if (src != null) Block.Picture("it", src) else p("![it]($written)")), Markdown.parse("![it]($written)"))
             val runs = Inline.plain("See [it]($written) and (that)")
             assertEquals(written, listOfNotNull(src?.let { Link.of(it) }), runs.mapNotNull { it.link })
+            if (src != null && !src.startsWith("http")) assertEquals(written, Link.File(src), Link.of(src))
             if (src != null) assertEquals(written, "See it and (that)", runs.joinToString("") { it.text })
         }
+        for (web in listOf("mailto:a@b.co", "tel:123", "x.y:z", "https://example.org/a.go:12")) assertEquals(Link.Web(web), Link.of(web))
         assertEquals("See [i](/a b/c (1).md)", ItemBox.wholeLink("See [it](/a b/c (1).md) now", 5))
     }
     @Test fun aLinkComesWhole() {

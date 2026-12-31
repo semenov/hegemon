@@ -234,7 +234,7 @@ class OpenedFile(private val store: Store, val project: String, val path: String
 
     /** A path written in this file, as one in the project. */
     fun near(src: String): String {
-        val s = (if ('%' in src) try { java.net.URLDecoder.decode(src.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { src } else src).substringBefore('#').substringBefore('?')
+        val s = (if ('%' in src) try { java.net.URLDecoder.decode(src.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { src } else src).substringBefore('#').substringBefore('?').replace(Regex(":\\d+(?:-\\d+)?(?::\\d+)?$"), "") // a line, main.go:12
         val parts = if (s.startsWith("/")) ArrayList() else ArrayList(splitPath(path).first.split('/').filter { it.isNotEmpty() })
         for (p in s.split('/')) when (p) { "", "." -> {}; ".." -> parts.removeLastOrNull(); else -> parts += p }
         return parts.joinToString("/")

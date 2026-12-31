@@ -93,6 +93,7 @@ export const seenOf = (open: Set<string>) => ["", ...[...open].filter(p => above
 export function near(path: string, src: string): string {
   let s = src.replace(/[?#].*$/s, "")
   try { s = decodeURIComponent(s) } catch { /* as it's written then */ }
+  s = s.replace(/:\d+(?:-\d+)?(?::\d+)?$/, "") // a line, main.go:12
   if (!s || /^(?:file:|~)/.test(s)) return ""
   const parts = s.startsWith("/") ? [] : splitPath(path)[0].split("/").filter(Boolean)
   for (const p of s.split("/")) if (p === "..") parts.pop(); else if (p && p !== ".") parts.push(p)
