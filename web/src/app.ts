@@ -6,6 +6,8 @@ import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
 import type { Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
+import type { ModelInfo } from "./model/models.ts"
+import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
 import { Watched } from "./model/watched.ts"
 import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
@@ -16,6 +18,9 @@ export type Route = { at: "home" } | { at: "tasks" } | { at: "new"; project: str
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
   | { at: "files"; project: string; path?: string; was?: boolean; only?: boolean }
+  | { at: "usage" | "settings" | "devices" } | UsageOf
+/** What one subscription, project, task or model has used; with the axis "" all there is. */
+export type UsageOf = { at: "usageOf"; axis: Axis; name: string; days: number }
 
 export function routeOf(hash: string): Route {
   let p: string[]
@@ -25,6 +30,8 @@ export function routeOf(hash: string): Route {
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
   if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
+  if (p[0] === "settings") return { at: p[1] === "devices" ? "devices" : "settings" }
+  if (p[0] === "usage") { const axis = axes.find(a => a === (p[1] === "all" ? "" : p[1])); return axis === undefined || axis && !p[2] ? { at: "usage" } : { at: "usageOf", axis, name: axis ? p[2] : "", days: Number(p[3]) || 0 } }
   return { at: "home" }
 }
 export function hrefOf(r: Route): string {
@@ -32,6 +39,10 @@ export function hrefOf(r: Route): string {
   switch (r.at) {
     case "home": return "#/"
     case "tasks": return "#/tasks"
+    case "settings": return "#/settings"
+    case "devices": return "#/settings/devices"
+    case "usage": return "#/usage"
+    case "usageOf": return `#/usage/${r.axis || "all"}/${e(r.name || "all")}/${r.days}`
     case "new": return `#/new/${e(r.project)}`
     case "chat": return `#/chat/${e(r.chat)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
@@ -151,8 +162,14 @@ export class App extends Watched {
   /** Something to say for a moment: what didn't go. */
   notice = ""
   private noticeOver: ReturnType<typeof setTimeout> | undefined
+  /** Those to choose from; undefined until they have come. */
+  models: ModelInfo[] | undefined
+  /** By their paths, as they last came: a page opened again has its numbers at once. */
+  readonly reports = new Map<string, UsageReport>()
+  /** The agents are being looked for on the computer. */
+  looking = false
   private chats = new Map<string, OpenChat>()
-  private asked: unknown
+  private asked = new Map<string, unknown>()
 
   constructor(dial: Dial) {
     super()
@@ -179,7 +196,8 @@ export class App extends Watched {
         if (!next) return sub.anew()
         this.list = next
       }
-      this.look()
+      this.look("projects", b => { this.projects = Array.isArray(b) ? b : b?.projects ?? []; knowProjects(this.projects!.map(p => p.name)) })
+      this.look("models", b => { this.models = (Array.isArray(b) ? b : b?.models ?? []).filter((m: any) => typeof m?.value === "string") })
       this.changed()
     })
     this.link.start()
@@ -189,18 +207,50 @@ export class App extends Watched {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })
   }
 
-  /** The projects are apart from the list, which only says that they have changed. */
-  private async look() {
-    const now = this.list?.rest.projects ?? ""
-    if (this.asked === now) return
-    this.asked = now
+  /** The projects and the models are apart from the list, which only says that they have changed. */
+  private async look(what: "projects" | "models", took: (b: any) => void) {
+    const now = this.list?.rest[what] ?? ""
+    if (this.asked.has(what) && this.asked.get(what) === now) return
+    this.asked.set(what, now)
     try {
-      const b = await this.link.call("GET", "/api/projects")
-      this.projects = Array.isArray(b) ? b : b?.projects ?? []
-      knowProjects(this.projects!.map(p => p.name))
+      took(await this.link.call("GET", `/api/${what}`))
       this.changed()
-    } catch { this.asked = undefined; setTimeout(() => this.look(), 5000) }
+    } catch { this.asked.delete(what); setTimeout(() => this.look(what, took), 5000) }
   }
+
+  /** Some limits are measured only every few hours by themselves, and one may be back from signing in. What's found comes with the list. */
+  async lookForAgents() {
+    if (this.looking) return
+    this.looking = true; this.changed()
+    try { await this.link.call("POST", "/api/agents", {}, { timeout: 60_000 }) } catch (e) { this.tell(why(e)) }
+    this.looking = false; this.changed()
+  }
+  /** Undefined: it didn't come, which is said. */
+  async report(path: string): Promise<UsageReport | undefined> {
+    try {
+      const r = reportOf(await this.link.call("GET", path))
+      if (this.reports.size > 60) this.reports.clear()
+      this.reports.set(path, r); this.changed()
+      return r
+    } catch (e) { this.tell(why(e)) }
+  }
+
+  /** The computer's settings, with what was changed here just now on top. */
+  get settings(): Record<string, any> | undefined {
+    const s = this.list?.rest.settings
+    return s && this.changing.reduce((s, c) => ({ ...s, ...c, ...(c.pace ? { pace: { ...s.pace, ...c.pace } } : {}) }), s)
+  }
+  private changing: Record<string, any>[] = []
+  async set(patch: Record<string, any>) {
+    this.changing = [...this.changing, patch]; this.changed()
+    try {
+      const s = await this.link.call("PATCH", "/api/settings", patch)
+      if (s?.pace && this.list) this.list = this.list.with({ settings: s })
+    } catch (e) { this.tell(why(e)) }
+    this.changing = this.changing.filter(c => c !== patch); this.changed()
+  }
+  /** Not this browser's any more: the door is shut then, as before its first link. */
+  async leave() { try { await this.link.call("POST", "/api/unpair", {}, { repeat: false }) } catch (e) { return this.tell(why(e)) } this.link.retry() }
 
   chat(id: string): OpenChat {
     let c = this.chats.get(id)

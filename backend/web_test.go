@@ -194,8 +194,8 @@ func TestWebLogin(t *testing.T) {
 	if m := b.read(t); m["t"] != "list" {
 		t.Fatal(m)
 	}
-	for _, c := range [][2]string{{"GET", "/api/devices"}, {"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/settings"},
-		{"DELETE", "/api/chats/x"}, {"PATCH", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"POST", "/api/unpair"}, {"SUB", "/other"},
+	for _, c := range [][2]string{{"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/devices/x"}, {"POST", "/api/agents/codex/install"},
+		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/history"}, {"SUB", "/other"},
 		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/file?item=1&src=a"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffile"},
 		// Files are only looked at, and those with keys aren't
 		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}} {
@@ -208,6 +208,18 @@ func TestWebLogin(t *testing.T) {
 		if m := b.call(t, "GET", c, nil); m["status"] == float64(403) {
 			t.Errorf("%s: %v", c, m)
 		}
+	}
+	for _, c := range [][2]any{{"/api/settings", map[string]any{"push_done": true, "secret": 1}}, {"/api/settings", map[string]any{"Pace": nil}}, {"/api/chats/x", map[string]any{"title": "a"}}} {
+		if m := b.call(t, "PATCH", c[0].(string), c[1].(map[string]any)); m["status"] != float64(403) {
+			t.Errorf("%v: %v", c, m)
+		}
+	}
+	if m := b.call(t, "PATCH", "/api/chats/x", map[string]any{"model": "haiku"}); m["status"] != float64(404) {
+		t.Error("let through, there's only no such chat:", m)
+	}
+	m := b.call(t, "GET", "/api/devices", nil)["body"].(map[string]any)
+	if d := m["devices"].([]any); len(d) != 1 || d[0].(map[string]any)["me"] != true || m["account"] != nil {
+		t.Errorf("%v", m)
 	}
 
 	// In the apps' list, and off it: the connection ends at once.
@@ -224,6 +236,27 @@ func TestWebLogin(t *testing.T) {
 	}
 	if m := b.come(t, d, "", d.origin); m["why"] != "unknown" {
 		t.Fatal("removed:", m)
+	}
+
+	// Leaving by itself takes off only the one that asks.
+	other := newBrowser(t)
+	for _, x := range []*testBrowser{b, other} {
+		word, err := newWebTicket()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := x.come(t, d, word, d.origin); m["t"] != "welcome" {
+			t.Fatal(m)
+		}
+	}
+	if m := b.call(t, "POST", "/api/unpair", nil); m["status"] != float64(200) {
+		t.Fatal(m)
+	}
+	if m := b.read(t); m["t"] != "gone" {
+		t.Fatal("still there:", m)
+	}
+	if len(webRows()) != 1 || other.call(t, "GET", "/api/models", nil)["status"] != float64(200) {
+		t.Fatal("the other one went too")
 	}
 }
 

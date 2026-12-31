@@ -411,6 +411,7 @@ update: the time is up, cutting in; it goes on after the start: %s
 update: version %s doesn't stay up; the old one is back
 update: version %s is downloaded
 update: waiting for %s (%d at work)
+web: %s (%s) left by itself
 web: %s is let in (%s)
 web: %v
 web: listening on 127.0.0.1, port %d

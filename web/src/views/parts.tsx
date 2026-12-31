@@ -56,12 +56,26 @@ export function Press({ children, main, onClick, off, small, danger }: { childre
 export const IconPress = ({ of, label, onClick, size = 18 }: { of: Sign; label: string; onClick(): void; size?: number }) =>
   <button className="icon-press" aria-label={label} title={label} onClick={onClick}><Icon of={of} size={size} /></button>
 
-/** Asks once more before what's hard to take back. The browser's own: focus, Esc and what's behind it are its care. */
-export function Sure({ title, words, yes, no, onYes, onNo }: { title: string; words?: string; yes: string; no: string; onYes(): void; onNo(): void }) {
+/** A window over the page. The browser's own: focus, Esc and what's behind it are its care. */
+export function Panel({ close, wide, label, children }: { close(): void; wide?: boolean; label?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} onCancel={e => { e.preventDefault(); onNo() }} onClick={e => { if (e.target === ref.current) onNo() }}>
+  return <dialog ref={ref} aria-label={label} className={wide ? "wide" : undefined} onCancel={e => { e.preventDefault(); close() }} onMouseDown={e => { if (e.target === ref.current) close() }}>{children}</dialog>
+}
+
+/** Asks once more before what's hard to take back. */
+export function Sure({ title, words, yes, no, onYes, onNo }: { title: string; words?: string; yes: string; no: string; onYes(): void; onNo(): void }) {
+  return <Panel close={onNo}>
     <div className="sure"><h2>{title}</h2>{words && <p>{words}</p>}<div className="presses"><Press onClick={onNo}>{no}</Press><Press danger onClick={onYes}>{yes}</Press></div></div>
-  </dialog>
+  </Panel>
+}
+
+/** A few choices in a row, one picked. */
+export function Choices<T extends string | number | boolean>({ all, picked, name, pick, label, small }: { all: T[]; picked?: T; name(x: T): string; pick(x: T): void; label?: string; small?: boolean }) {
+  return <div className={"choices" + (small ? " small" : "")} role="radiogroup" aria-label={label}>{all.map(x => <button key={`${x}`} role="radio" aria-checked={x === picked} onClick={() => pick(x)}>{name(x)}</button>)}</div>
+}
+/** What's picked, as a word that opens the others. */
+export function Pick<T extends string | number>({ all, picked, name, pick, label }: { all: T[]; picked: T; name(x: T): string; pick(x: T): void; label: string }) {
+  return <span className="pick"><select aria-label={label} value={picked} onChange={e => pick(all.find(x => `${x}` === e.target.value)!)}>{all.map(x => <option key={x} value={x}>{name(x)}</option>)}</select><Icon of="down" size={11} /></span>
 }
 export const Empty = ({ title, words }: { title: string; words?: string }) => <div className="empty"><h2>{title}</h2>{words && <p>{words}</p>}</div>

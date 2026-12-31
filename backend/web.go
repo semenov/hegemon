@@ -35,7 +35,7 @@ import (
 //   - A browser shows itself by a key it can't give out (WebCrypto, not extractable, kept for this origin alone) and signs our random number with
 //     it. No cookie: those are shared by all the ports of a host, so any project's site on localhost would get it; and nothing that is sent can
 //     be used again by a program that has taken the port while the server was off.
-//   - What a browser may ask for is a list (webCalls): what the page needs. It can't tie devices, take them off or see the account.
+//   - What a browser may ask for is a list (webCalls): what the page needs. It can't tie devices, take others off or see the account.
 const (
 	webPort     = 47434 // always this one: a browser's key belongs to the address with its port
 	webCtx      = "hegemon-web-v1"
@@ -436,7 +436,7 @@ func (d *webDoor) session(w http.ResponseWriter, r *http.Request) {
 		webOn.Unlock()
 	}()
 	// The same words as the relay's welcome, so that the page may once come through it too.
-	if s.send(mustJSON(map[string]any{"t": "welcome", "name": conf().MacName, "api": apiVersion, "run": serverRun, "system": computerKind, "page": d.page})) != nil {
+	if s.send(mustJSON(map[string]any{"t": "welcome", "name": conf().MacName, "api": apiVersion, "run": serverRun, "system": computerKind, "version": version, "page": d.page})) != nil {
 		return
 	}
 	conn.SetReadLimit(4 << 20)
@@ -486,8 +486,19 @@ func (s *webSession) serve(msg []byte) {
 	reply := func(status int, body any) {
 		s.send(mustJSON(rpcResponse{ID: req.ID, Status: status, Body: mustJSON(body)}))
 	}
-	if !webMay(req.Method, req.Path) {
+	if !webMay(req.Method, req.Path) || !webBodyFits(req) {
 		reply(403, errBody("not from a browser"))
+		return
+	}
+	switch req.Method + " " + req.Path {
+	case "GET /api/devices":
+		reply(200, webDevices(s.browser.ID))
+		return
+	case "POST /api/unpair": // this browser alone, whatever else is on the list
+		reply(200, map[string]bool{"ok": true})
+		if _, err := removeBrowser(s.browser.ID); err == nil {
+			log.Printf("web: %s (%s) left by itself", s.browser.Name, s.browser.ID)
+		}
 		return
 	}
 	req.from, req.packs, req.here = s.pc.phoneKey, true, ""
@@ -500,7 +511,17 @@ func (s *webSession) serve(msg []byte) {
 	reply(answerLogged(req))
 }
 
-// webCalls is all that the page asks for; ":id" is one part of the path. Nothing that ties a device or removes one. Of files only what's inside a
+// webDevices: only what they're called and when they were here. The account's email and anything to change about another device stay with the apps.
+func webDevices(me string) any {
+	_, body := listDevices(nil)
+	rows := body.(map[string]any)["devices"].([]deviceRow)
+	for i := range rows {
+		rows[i].Me = rows[i].ID == me
+	}
+	return map[string]any{"computer": conf().MacName, "devices": rows}
+}
+
+// webCalls is all that the page asks for; ":id" is one part of the path. Nothing that ties a device or removes another. Of files only what's inside a
 // project's own folder or what a task changed there, to look at, and never one that may hold keys (webMay).
 var webCalls = map[string]bool{
 	"SUB chats": true, "SUB chats :id": true, "UNSUB chats": true, "UNSUB chats :id": true,
@@ -511,6 +532,35 @@ var webCalls = map[string]bool{
 	"POST chats :id restoretodo": true, "POST chats :id auto": true,
 	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
+	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
+	"GET devices": true, "POST unpair": true, // serve answers these two itself
+}
+
+// webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself.
+var webFields = map[string][]string{
+	"/api/settings": {"model", "effort", "push_done", "stay_awake", "pace"},
+	"/api/chats/":   {"model", "effort", "go_on"},
+}
+
+func webBodyFits(req rpcRequest) bool {
+	if req.Method != "PATCH" {
+		return true
+	}
+	var body map[string]json.RawMessage
+	if json.Unmarshal(req.Body, &body) != nil {
+		return false
+	}
+	for path, may := range webFields {
+		if req.Path == path || strings.HasSuffix(path, "/") && strings.HasPrefix(req.Path, path) {
+			for k := range body {
+				if !slices.Contains(may, k) {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	return false
 }
 
 func webMay(method, path string) bool {

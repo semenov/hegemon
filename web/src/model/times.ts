@@ -39,6 +39,11 @@ export function dayLabel(at: Ms, now = Date.now()): string {
 /** A time that may be days ago: "14:05", "Yesterday, 14:05". */
 export const dated = (at: Ms, now = Date.now()) => sameDay(at, now) ? clock(at) : `${dayLabel(at, now)}, ${clock(at)}`
 
+/** "3 Dec", and with a long month "3 December". */
+export const dayMonth = (at: Ms, long = false) => format({ day: "numeric", month: long ? "long" : "short" }, at)
+/** "14:05", "3 Dec, 14:05". */
+export const dayTime = (at: Ms, now = Date.now()) => sameDay(at, now) ? clock(at) : `${dayMonth(at)}, ${clock(at)}`
+
 /** "now", "5m", "3h", then the day. */
 export function ago(at: Ms, now = Date.now()): string {
   const s = Math.floor((now - at) / 1000)
@@ -77,11 +82,11 @@ export function range(low: number, high: number): string {
   return (low < 60 ? tr(`${low}m`, `${low} мин`) : decimal(count(low / 60))) + dash + hours(high / 60)
 }
 
-function inTime(at: Ms, now: Ms): string {
+export function inTime(at: Ms, now: Ms): string {
   const m = Math.floor((at - now) / 60000), h = Math.floor(m / 60), r = m % 60
   return m < 1 ? "" : m < 60 ? tr(` · in ${m} min`, ` · через ${m} мин`) : tr(` · in ${h} h ${r} min`, ` · через ${h} ч ${r} мин`)
 }
-const far = (at: Ms, now: Ms) => format(at - now < 6 * 86400_000 ? { weekday: "long", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }, at)
+export const far = (at: Ms, now: Ms) => format(at - now < 6 * 86400_000 ? { weekday: "long", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }, at)
 
 /** When a used-up limit is back. */
 export function back(at: Ms, now: Ms): string {

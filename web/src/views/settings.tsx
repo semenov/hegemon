@@ -1,0 +1,84 @@
+import { type ReactNode, useEffect, useState } from "react"
+import { hrefOf, why } from "../app.ts"
+import { agentsOf, engineName, googleKeeps, isReady, running } from "../model/agents.ts"
+import { chooseTongue, chosenTongue, firstOf, fullStop, said, tongueName, tr, trc } from "../model/language.ts"
+import { effortName, levelOf, modelLabel, modelNote, modelOf, type ModelPick } from "../model/models.ts"
+import { dayMonth, moment } from "../model/times.ts"
+import { tongues } from "../model/words.ts"
+import { Icon, type Sign } from "./icons.tsx"
+import { ModelPanel } from "./model.tsx"
+import { connectionWords, Pick, Press, Sure } from "./parts.tsx"
+import { useApp, useNow, useWatched } from "./use.ts"
+
+const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="group"><h2>{title}</h2><div className="plate">{children}</div></section>
+const Says = ({ name, children }: { name: string; children: ReactNode }) => <div className="plate-row"><b className="grow">{name}</b><span className="muted">{children}</span></div>
+const Opens = ({ name, value, to }: { name: string; value: string; to: string }) => <a className="plate-row" href={to}><b className="grow">{name}</b><span className="muted cut">{value}</span><Icon of="right" size={12} color="var(--faint)" /></a>
+function Switch({ name, words, note, on, set }: { name: string; words: string; note?: string; on: boolean; set(on: boolean): void }) {
+  return <label className="plate-row switch"><span className="grow"><b>{name}</b><small>{words}</small>{note && <small className="bright">{note}</small>}</span><input type="checkbox" role="switch" checked={on} onChange={e => set(e.target.checked)} /></label>
+}
+
+/** What SettingsSheet.swift has, without what a browser isn't let do: tying devices, the email, installing agents (docs/web-app.md). */
+export function SettingsPage() {
+  const app = useWatched(useApp()), s = app.settings, rest = app.list?.rest, now = useNow(60_000), [leaving, leave] = useState(false)
+  if (!s || !rest) return <div className="wait"><span className="spinner big" /></div>
+  const version = app.link.welcome?.version || tr("From the sources", "Из исходников"), ready = agentsOf(rest, now).filter(isReady).map(a => engineName[a.engine]), sleep = rest.sleep, name = app.link.welcome?.name ?? ""
+  return <>
+    <Section title={tr("App", "Приложение")}>
+      <div className="plate-row"><span className="grow"><b>{tr("Language", "Язык")}</b><small>{tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")}</small></span>
+        <Pick all={["", ...tongues]} picked={chosenTongue() ?? ""} name={t => t ? tongueName[t as keyof typeof tongueName] : tr(`As in the browser: ${tongueName[firstOf(navigator.languages)]}`, `Как в браузере: ${tongueName[firstOf(navigator.languages)]}`)} label={tr("Language", "Язык")} pick={t => chooseTongue(tongues.find(x => x === t))} /></div>
+    </Section>
+    <NewChats />
+    <Section title={tr("Notifications", "Уведомления")}>
+      <Switch name={tr("When it's done", "Когда готово")} words={tr("An answer is ready, a task is done. Off: only when an agent waits for you or the work stopped.", "Ответ готов, задача сделана. Если выключить: только когда агент ждёт вас или работа остановилась.")} on={!!s.push_done} set={push_done => app.set({ push_done })} />
+    </Section>
+    <Section title={trc("Mac", "Мак")}>
+      <div className="plate-row"><b className="grow cut">{name}</b><span style={{ color: app.link.state === "online" ? "var(--green)" : "var(--muted)" }}>{connectionWords(app.link.state)}</span></div>
+      <Says name={tr("Lunokod's version", "Версия Lunokod")}>{version}</Says>
+      {sleep && <Switch name={sleep.laptop ? tr("Don't sleep while plugged in", "Не засыпать на зарядке") : tr("Don't fall asleep", "Не засыпать")}
+        words={trc("The Mac can always be reached from your phone; its display still goes off.", "Мак всегда доступен с телефона, экран при этом гаснет.") + (sleep.laptop ? tr(" On battery or with the lid closed it sleeps as usual.", " От батареи и с закрытой крышкой он засыпает как обычно.") : "")}
+        note={sleep.off ? trc("Sleep on the Mac is already off right now, without Lunokod: it stays awake whatever is chosen here.", "Сейчас сон на Маке уже отключён без Lunokod: он не заснёт, что бы здесь ни было выбрано.") : undefined} on={!!s.stay_awake} set={stay_awake => app.set({ stay_awake })} />}
+      <Opens name={tr("Agents and usage", "Агенты и расход")} value={ready.join(", ")} to={hrefOf({ at: "usage" })} />
+      <Opens name={tr("Devices", "Устройства")} value="" to={hrefOf({ at: "devices" })} />
+    </Section>
+    <div className="leave"><Press danger onClick={() => leave(true)}>{tr("Disconnect this browser", "Отключить этот браузер")}</Press></div>
+    {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “hegemon web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «hegemon web» в его Терминале.")}
+      yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onYes={() => { leave(false); app.leave() }} onNo={() => leave(false)} />}
+  </>
+}
+
+/** The agent and the model of new chats, one choice: every model belongs to an agent. */
+function NewChats() {
+  const app = useWatched(useApp()), s = app.settings!, start = app.list!.rest.start, all = app.models ?? [], [choosing, choose] = useState(false)
+  // Nothing chosen: what the computer takes then, Claude where there is one
+  const chosen = s.model && s.model !== "default" ? s.model : "", now: ModelPick = { model: chosen || (start?.model ?? ""), effort: s.effort || (chosen ? "" : start?.effort ?? "") }, engine = running(now.model), level = levelOf(all, now)
+  const none = modelOf(all, ""), about = none && modelNote(none)
+  const name = [now.model ? modelLabel(all, now.model) : tr("Default", "По умолчанию") + (about ? tr(`, now ${about}`, `, сейчас ${about}`) : ""), level && effortName(level)].filter(Boolean).join(" · ")
+  return <Section title={tr("New chats", "Новые чаты")}>
+    <button className="plate-row" disabled={!app.models} onClick={() => choose(true)}><span className="grow"><b>{tr("Agent and model", "Агент и модель")}</b><span>{name}</span>
+      {start?.why && <small className="attention">{said(start.why) + fullStop() + (start.model === now.model ? "" : tr(" New chats start on ", " Новые чаты пока начинаются на ") + (running(start.model) === engine ? modelLabel(all, start.model) : engineName[running(start.model)]) + fullStop())}</small>}
+      <small>{tr("New projects start with it. In a chat already begun, change it at the top of the chat.", "С ней начинаются новые проекты. В начатом чате она меняется вверху чата.")}</small>
+      {engine === "antigravity" && <small>{googleKeeps()}</small>}</span>
+      <span className="accent strong">{engineName[engine]}</span><Icon of="right" size={12} color="var(--faint)" /></button>
+    {choosing && <ModelPanel now={now} close={() => choose(false)} set={p => app.set({ model: p.model || "default", effort: p.effort })} />}
+  </Section>
+}
+
+type Device = { id: string; name: string; kind?: string; added?: string; last_seen?: string; online?: boolean; me?: boolean; app?: string; old?: boolean }
+const signs: Record<string, Sign> = { ipad: "tablet", tablet: "tablet", mac: "laptop", linux: "laptop", browser: "globe" }
+function here(d: Device): string {
+  if (d.me) return tr("This device", "Это устройство")
+  if (d.online) return tr("Connected now", "Сейчас на связи")
+  const day = (s?: string) => { const at = moment(s); return at && at > 0 ? dayMonth(at) : "" }, seen = day(d.last_seen), added = tr(`added ${day(d.added)}`, `добавлено ${day(d.added)}`)
+  return seen ? tr(`Last here ${seen}, ${added}`, `Последний раз ${seen}, ${added}`) : added
+}
+
+/** Only to be looked at: who comes in is decided in the apps, which are tied with a code, and by `hegemon web` on the computer. */
+export function DevicesPage() {
+  const app = useWatched(useApp()), [got, set] = useState<{ computer: string; devices: Device[] }>(), [error, fail] = useState(""), beat = useNow(10_000), online = app.link.state === "online"
+  useEffect(() => { if (online) app.link.call("GET", "/api/devices").then(b => { set(b); fail("") }, e => fail(why(e))) }, [app, online, beat])
+  if (!got) return error ? <p className="muted">{error}</p> : <div className="wait"><span className="spinner big" /></div>
+  return <><p className="muted">{tr(`Connected to ${got.computer}. Each sees all the chats and can give the agents work.`, `Подключены к компьютеру ${got.computer}. Каждое видит все чаты и может давать агентам работу.`)}</p>
+    <div className="plate">{got.devices.map(d => <div className="plate-row" key={d.id}><Icon of={signs[d.kind ?? ""] ?? "phone"} size={22} color="var(--muted)" /><span className="grow"><b className="cut">{d.name}</b><small style={{ color: d.me || d.online ? "var(--green)" : undefined }}>{here(d)}</small>
+      {d.old && d.app && <small>{tr(`Lunokod ${d.app}: update the app there`, `Lunokod ${d.app}: обновите там приложение`)}</small>}</span></div>)}</div>
+    <p className="fine">{tr("Devices are added, renamed and removed in the app on a phone or a computer, not in a browser.", "Добавить, переименовать или убрать устройство можно в приложении на телефоне или компьютере, но не в браузере.")}</p></>
+}

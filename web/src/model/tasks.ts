@@ -17,7 +17,7 @@ export type Thing = { name?: string; rows?: ThingRow[]; room?: boolean; lacks?: 
 
 export type Todo = {
   id: string; key?: string; title?: string; text?: string; created?: Ms; stage?: string; auto?: boolean; go?: boolean; running?: boolean; sent?: boolean; readonly?: boolean
-  model?: string; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
+  model?: string; /** The model was named for it. */ chosen?: boolean; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
   until?: Ms; spare?: number; cap?: number; pace?: { until?: Ms }; merge?: string; long?: BgTask[]; background?: BgTask[]; keeps?: string
   skipped?: string; failed?: boolean; signin?: string; question?: string; answer?: string; enclosed?: Attached
   steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }

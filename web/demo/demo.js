@@ -22,7 +22,7 @@
     c3: { project: "recipes", items: [] },
   }
   let rev = 1, seq = 1, n = 0
-  const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: "claude", model: "haiku", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
+  const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: c.model?.startsWith("cx:") ? "codex" : "claude", model: c.model ?? "opus", effort: c.effort ?? "", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
   // The project's files, the same in each, and what the task with commits changed
   const files = {
     "README.md": L("# Medicine\n\nReminds you to take it. The code is in [Reminders.swift](Sources/Reminders.swift).\n\n- a repeat after **10 minutes**\n- quiet hours\n", "# Лекарства\n\nНапоминает их принять. Код в [Reminders.swift](Sources/Reminders.swift).\n\n- повтор через **10 минут**\n- тихие часы\n"),
@@ -48,13 +48,31 @@
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const inbox = () => tasks.filter(t => t.stage === "needs_you").map(t => ({ id: "q-" + t.id, kind: "task", need: "decide", question: t.question, replies: t.replies, at: now - 16 * min, chat: t.chat, project: t.project, task: t.id, key: t.key, title: t.title, by: { kind: "agent", engine: "claude" } }))
   const said2 = { t1: [{ id: "k1", at: now - 95 * min, by: { kind: "user" }, kind: "event", event: { at: now - 95 * min, kind: "added" } }, { id: "k2", at: now - 60 * min, by: { kind: "agent", engine: "claude" }, kind: "step", text: L("The watch shows the reminder", "Часы показывают напоминание") }] }
+  const day = 86400, unix = Math.round(now / 1000), limit = (pool, minutes, used, left, state, more = {}) => ({ pool, minutes, used, resets: unix + left, at: unix - 60, state, ...more })
+  const settings = { model: "opus", effort: "", push_done: true, stay_awake: true, pace: { claude: { even: true, cap: 80 } } }
+  const more = {
+    agents: [{ id: "claude", state: "ready", plan: "max" }, { id: "codex", state: "ready", plan: "plus" }, { id: "opencode", state: "signed_out" }, { id: "antigravity", state: "absent" }], settings, models: "m", start: { model: "opus", effort: "high" }, sleep: { laptop: true }, switched: {},
+    forecast: [limit("Claude", 300, 0.38, 2.4 * 3600, "lasts"), limit("Claude", 10080, 0.61, 3.2 * day, "paced", { cap: 80 }), limit("Codex", 300, 0.12, 4 * 3600, "lasts"), limit("Codex", 10080, 0.82, 2.5 * day, "short", { ends: unix + 1.1 * day })],
+  }
+  const levels = (...a) => a.map(id => ({ id })), models = [
+    { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default", description: "Opus 5.5 · Most capable", levels: levels("low", "medium", "high", "xhigh", "max"), level: "high" }, { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", levels: levels("low", "medium", "high", "xhigh", "max"), level: "high" },
+    { value: "sonnet", resolvedModel: "claude-sonnet-5-5", displayName: "Sonnet 5.5", levels: levels("low", "medium", "high", "max"), level: "high" }, { value: "haiku", resolvedModel: "claude-haiku-5-5", displayName: "Haiku 5.5" }, { value: "cx:gpt-6", displayName: "GPT-6", levels: levels("low", "medium", "high", "xhigh"), level: "medium" }, { value: "cx:gpt-6-luna", displayName: "GPT-6 Luna", levels: levels("low", "medium", "high"), level: "medium" }]
+  const devices = [{ id: "d1", name: L("This browser", "Этот браузер"), kind: "browser", added: iso(now - 2 * 864e5), last_seen: iso(now), online: true, me: true }, { id: "d2", name: "iPhone", kind: "iphone", added: iso(now - 60 * 864e5), last_seen: iso(now), online: true }, { id: "d3", name: "iPad", kind: "ipad", added: iso(now - 40 * 864e5), last_seen: iso(now - 6 * 864e5) }]
+  /** Shares of all that was used, by what it's asked for. */
+  const usage = q => {
+    const by = q.get("by"), days = +q.get("days") || 90, part = ["pool", "project", "task", "model"].some(k => q.has(k)) ? 0.4 : 1, whole = 41e6 * days * part
+    const row = (name, x) => ({ name, n: Math.ceil(x * 900), values: { total: whole * x, input: whole * x * 0.985, read: whole * x * 0.93, write: whole * x * 0.04, output: whole * x * 0.015, estimate: whole * x * 7e-7 }, known: { total: Math.ceil(x * 900) } })
+    const names = { project: ["meds", "garden", "recipes", "@hq"], task: ["hgm-7hd2mx", "hgm-k3w9pa", "hgm-b4t6zc", "@none"], model: ["claude-opus-5-5", "gpt-6", "claude-haiku-5-5"], pool: ["Claude", "Codex"], purpose: ["chat", "task", "compact"], chat: ["c1", "c2"] }[by] ?? []
+    const shares = [0.52, 0.27, 0.14, 0.07], sum = names.reduce((s, _, i) => s + shares[i], 0)
+    return { since: now - 90 * 864e5, total: row("", 1), service: row("", 0.02), rows: names.map((n, i) => row(n, shares[i] / sum)) }
+  }
   const has = { list: false, chats: new Set() }
 
   window.WebSocket = class {
-    constructor() { setTimeout(() => this.say({ t: "welcome", name: L("Made-up computer", "Пример"), api: 16, run: "demo", system: "mac", page: "demo" }), 60) }
+    constructor() { setTimeout(() => this.say({ t: "welcome", name: L("Made-up computer", "Пример"), api: 16, run: "demo", system: "mac", version: "1.9", page: "demo" }), 60) }
     say(m) { this.onmessage?.({ data: JSON.stringify(m) }) }
     close() { setTimeout(() => this.onclose?.(), 0) }
-    list() { if (has.list) this.say({ t: "list", rev: ++rev, chats: Object.keys(chats).map(row), topics: [], tasks: tasks.filter(t => t.stage !== "done"), inbox: { open: inbox(), history: 0 }, projects: "p", system: "mac" }) }
+    list() { if (has.list) this.say({ t: "list", rev: ++rev, chats: Object.keys(chats).map(row), topics: [], tasks: tasks.filter(t => t.stage !== "done"), inbox: { open: inbox(), history: 0 }, projects: "p", system: "mac", ...more }) }
     whole(id) { const c = chats[id], of = f => tasks.filter(t => t.chat === id && f(t)); if (has.chats.has(id)) this.say({ t: "snap", chat: id, seq, items: c.items, meta: row(id), state: this.state(c), todos: of(t => t.stage !== "done"), done_todos: of(t => t.stage === "done"), earlier: 0 }) }
     state(c) { return { status: c.busy ? "thinking" : "idle", running: true, since: iso(Date.now()) } }
     events(id, ...all) { if (has.chats.has(id)) this.say({ t: "evs", chat: id, events: all.map(e => ({ ...e, seq: ++seq })) }) }
@@ -74,6 +92,12 @@
       const ok = (body = { ok: true }) => this.say({ id: m.id, status: 200, body }), [, id, what] = /^(?:\/api)?\/chats\/([^/?]+)\/?([a-z]*)/.exec(m.path) ?? [], b = m.body ?? {}
       if (m.method === "SUB") { ok(); if (id) { has.chats.add(id); chats[id] ? this.whole(id) : 0 } else { has.list = true; this.list() } return }
       if (m.method === "UNSUB") { has.chats.delete(id); return ok() }
+      if (m.path === "/api/models") return ok(models)
+      if (m.path === "/api/devices") return ok({ computer: L("Made-up computer", "Пример"), devices })
+      if (m.path === "/api/settings") { Object.assign(settings, b, { pace: { ...settings.pace, ...b.pace } }); ok(settings); return this.list() }
+      if (m.path === "/api/agents") { await wait(600); return ok() }
+      if (m.path.startsWith("/api/tasks/usage")) return ok(usage(new URL(m.path, "http://x").searchParams))
+      if (m.method === "PATCH" && id) { const c = chats[id]; c.model = b.model || "opus"; c.effort = b.effort; ok(row(id)); this.whole(id); return this.list() }
       if (m.path === "/api/projects") return ok(Object.values(chats).map(c => ({ name: c.project, chats: 1, git: true })))
       if (m.path.startsWith("/api/tasks")) { const k = new URL(m.path, "http://x").searchParams.get("key"); return ok({ tasks: tasks.filter(t => !k || t.key === k || t.id === k) }) }
       if (/^\/api\/projects\/[^/]+\/(files|changes|find|file)\?/.test(m.path) || /^task(changes|file)$/.test(what)) { const a = looked(m.path); return a ? ok(a) : this.say({ id: m.id, status: 404, body: { error: "No such file" } }) }

@@ -35,6 +35,9 @@ export class List {
     return chats && topics && tasks && new List(m.rev, chats, topics, tasks, { ...this.rest, ...m }) // a null in it says that it's gone
   }
 
+  /** With something known before the computer sends it. */
+  with(rest: Record<string, any>) { return new List(this.rev, this.chats, this.topics, this.tasks, { ...this.rest, ...rest }) }
+
   get inbox(): InboxEntry[] { return (this.rest.inbox?.open ?? []).filter((e: any) => typeof e?.id === "string") }
   get general() { return this.chats.rows.find(c => !c.project) }
   row(id: string) { return this.chats.rows.find(c => c.id === id) ?? this.topics.rows.find(c => c.id === id) }

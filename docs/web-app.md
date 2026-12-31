@@ -2,6 +2,7 @@
 
 The page is given by the server on the person's own computer, at `http://127.0.0.1:47434/`, and works in a browser on that computer. The user: "let's do a web version in parallel", and "if we
 don't need it later, we'll drop it": so it's **kept apart** (Taking it out, below). First step: projects, a chat, questions, tasks; then files and what a task changed (hgm-wtnusy).
+Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/web-usage.png`).
 
 ## What it's made of
 
@@ -27,6 +28,17 @@ of a comparison, after the Kotlin ones; `views/files.tsx`, `views/changes.tsx`, 
 - Markdown opens as a document, with a button for its source; a link in it to another file of the project opens that. Pictures come as `data:`, which the CSP allows.
 - Left out: "Write about it" on lines, undoing a task's changes, PDFs and saving a file (that's `raw`), a file's name in an answer as a link.
 
+## Settings, devices, usage
+
+As the iPhone's (`docs/settings.md`, `docs/token-usage.md`, `docs/pace.md`), ported from Android's `Usage.kt`, `Agents.kt`, `Models.kt`: a rule changed there is changed in `web/src/model/usage.ts`, `agents.ts`, `models.ts` too; `web/test/usage.test.ts` has the cases of `UsageTest.kt`.
+
+- Addresses: `#/settings`, `#/settings/devices`, `#/usage`, `#/usage/<axis>/<name>/<days>` (axis `all` for everything). The gear is over the list, the usage card with the rings above the tasks, as on the iPhone.
+- The language is the browser's or the one picked, in `localStorage`: this browser's alone; the page loads itself again with it. The look isn't a setting: Lunokod is dark everywhere (`docs/look.md`).
+- A chat's model and level are in its head, under the name, not at the message box as on the phone. Another agent only by the button, with the same question first (`switchAsks`).
+- Settings change at once, over what the computer last sent (`App.settings`), and go back if it refuses.
+- **Devices are only shown.** Tying, renaming and removing stay with the apps: a page a stranger got into mustn't let others in. A browser may take off itself alone (`POST /api/unpair`).
+- Agents aren't installed or signed in from here: the command to copy, as on Android at first. No email, no deleted chats either.
+
 ## Trying it
 
 - With made-up chats and no server: `tools/web-demo.py`, http://localhost:47435. The built page with `web/demo/demo.js` before it, which stands in for the connection. What the page asks anew, it has to answer.
@@ -34,6 +46,7 @@ of a comparison, after the Kotlin ones; `views/files.tsx`, `views/changes.tsx`, 
   Its port is any free one, kept in `<state>/web-port`. `hegemon web --link` with the same two gives the link; in an agent's session also `HEGEMON_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.
 - Seen in Chromium only, Dec 31: 1440, 1000 and 390 wide; an answer as it's written, ready answers, a permission, a question with options, tasks and comments, a new project, a break (what was sent meanwhile went by
   itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read. Not in Safari or Firefox.
+  Settings, devices and usage the same way, with `tools/stage-usage.py` and `TOWER_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
 
 ## Who may come in
 
@@ -44,7 +57,8 @@ The door (`backend/web.go`) is on 127.0.0.1 alone, always, with no setting for t
 - **`hegemon web`** lets a browser in: a link with a word after `#` (it's in no log), once, for 10 minutes, kept as a hash. An agent's session can't get one for the real server (`pairAllowed`).
 - Then a browser is known by a **key it can't give out** (WebCrypto, ECDSA P-256, not extractable, in IndexedDB): it signs the server's random number with the origin. No cookie: one goes to every port of a host, so any project's site on localhost would get it.
   Nothing secret is sent, so a program that has taken the port while the server is off gets nothing to use later.
-- It may ask only for what's in `webCalls`: chats, tasks, the inbox, files to look at. Not devices, account, secrets, settings, nor `raw`, a file as it is. A new feature of the page adds its call there, with thought.
+- It may ask only for what's in `webCalls`: chats, tasks, the inbox, files to look at, models, usage, the list of devices without the email. Not account, secrets, tying or removing devices, nor `raw`, a file as it is.
+  Of a PATCH only the fields in `webFields`: a new setting isn't the page's by itself. A new feature of the page adds its call there, with thought.
 - **A file with keys never goes to a browser**: the apps show one after "Show anyway", which is `open` in the request, and `webMay` refuses any request with `open`. The page only says that it's for the app.
 - 90 days unseen and it's forgotten; it's in the list of devices as a browser, and taking it off there ends its connection at once.
 - The page: a strict CSP with Trusted Types, no `dangerouslySetInnerHTML`; an address from a text becomes a link only through `safeHref`; pictures from the net aren't loaded, only named.

@@ -146,8 +146,9 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/web-app.md`) has a door of its own, `ws://127.0.0.1:47434/door`, for that page alone: `Host` and `Origin` must be its. No relay, no handshake, nothing leaves the computer. Text messages, JSON.
 
 - The computer: `{"t":"who","nonce":"<hex>"}`. The browser within 10 s: `{"t":"me","key":"<P-256 point, 65 bytes, base64>","sign":"<ECDSA with SHA-256, r‖s, base64>","ticket"?}`, signed over `hegemon-web-v1\n<nonce>\n<origin>`. `ticket` is the word from the link of `hegemon web`, needed once.
-- `{"t":"welcome","name","api","run","system","page"}` (another `page` than before: load the page again), or `{"t":"no","why":"unknown"|"ticket"}` and the end.
-- Then requests and subscriptions as below, unpacked. Only what's in `webCalls`; the rest is 403.
+- `{"t":"welcome","name","api","run","system","version","page"}` (`version`: of Lunokod there, empty when built from the sources; another `page` than before: load the page again), or `{"t":"no","why":"unknown"|"ticket"}` and the end.
+- Then requests and subscriptions as below, unpacked. Only what's in `webCalls`; the rest is 403. `PATCH /api/settings` takes only `model`, `effort`, `push_done`, `stay_awake`, `pace`, and `PATCH /api/chats/:id` only `model`, `effort`, `go_on`.
+- `GET /api/devices` → `{computer, devices}`, without the account. `POST /api/unpair` takes off the browser that asks, no other; its connection ends.
 
 ## Staying connected
 

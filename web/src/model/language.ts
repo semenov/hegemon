@@ -1,6 +1,6 @@
 import { ServerBook, type Table, type Tongue, tongues, Wordbook } from "./words.ts"
 
-// The interface's language is the browser's. Every text is tr("Tasks", "Задачи"), both languages side by side; the others by the English one, from
+// The interface's language is the browser's, or the one picked in the settings. Every text is tr("Tasks", "Задачи"), both languages side by side; the others by the English one, from
 // the files all the apps share (docs/language.md). A text with something in it is one template, never glued with +, or tools/words.py can't find it.
 
 export let tongue: Tongue = "en"
@@ -20,8 +20,21 @@ export function speak(t: Tongue, words: { app?: Table; server?: Table }) {
   server = words.server && new ServerBook(t, words.server)
 }
 
+/** Each language's own word for itself. */
+export const tongueName: Record<Tongue, string> = { en: "English", ru: "Русский", de: "Deutsch", fr: "Français", es: "Español", "pt-BR": "Português (Brasil)", ja: "日本語", ko: "한국어" }
+/** The one picked for this browser; none: the browser's own. */
+export function chosenTongue(): Tongue | undefined {
+  try { return tongues.find(t => t === localStorage.getItem("language")) } catch { return }
+}
+/** The words come with the page, so it's opened anew. */
+export function chooseTongue(t?: Tongue) {
+  try { t ? localStorage.setItem("language", t) : localStorage.removeItem("language") } catch { return }
+  location.reload()
+}
+export const isLinux = () => linux
+
 export async function startLanguage() {
-  const t = firstOf(navigator.languages)
+  const t = chosenTongue() ?? firstOf(navigator.languages)
   if (t !== "en") try {
     const r = await fetch(`/words/${t}.json`)
     if (r.ok) speak(t, await r.json())

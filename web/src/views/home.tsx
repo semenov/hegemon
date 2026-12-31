@@ -12,6 +12,7 @@ import { FilesPill } from "./files.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { Beacon, connectionWords, Empty, IconPress } from "./parts.tsx"
 import { stageColor, tasksWords } from "./tasks.tsx"
+import { AgentsCard } from "./usage.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
 
 /** Everything there is: what waits, the tasks, the projects, the topics. Beside a chat, or a page of its own where it's narrow. */
@@ -19,16 +20,17 @@ export function Home({ route }: { route: Route }) {
   const app = useWatched(useApp()), now = useNow(30_000), list = app.list, state = app.link.state
   const at = "chat" in route ? route.chat : "", waiting = app.waiting
   const [rest, showRest] = useState(false), [archived, showArchived] = useState(false), [all, showAll] = useState(false)
-  if (!list) return <nav className="pane home"><Top /><div className="wait"><span className="spinner big" /></div></nav>
+  if (!list) return <nav className="pane home"><Top on={route.at === "settings" || route.at === "devices"} /><div className="wait"><span className="spinner big" /></div></nav>
   const home = homeOf(list.chats.rows.filter(c => c.project), app.projects ?? [], now), general = list.general, topics = list.topics.rows
   const line = (e: Entry) => e.chat ? <ChatLine key={e.id} c={e.chat} name={e.name} on={at === e.chat.id} tasks={list.tasks.rows} asked={asks(waiting, e.chat.id)} now={now} />
     : <Line key={e.id} href={hrefOf({ at: "new", project: e.name })} on={route.at === "new" && route.project === e.name} light={<span className="hollow" />} name={e.name} pinned={e.pinned} when={e.active} now={now} words={projectAbout(e.project)} />
-  return <nav className="pane home" aria-label={tr("Projects", "Проекты")}><Top />
+  return <nav className="pane home" aria-label={tr("Projects", "Проекты")}><Top on={route.at === "settings" || route.at === "devices"} />
     <div className="home-in">
       {state !== "online" && <div className="off">{connectionWords(state)}</div>}
       {waiting.length > 0 && <section className="waits"><h2 className="attention"><Icon of="tray" size={15} />{tr("Waiting for you", "Ждут вас")} <span>{waiting.length}</span></h2>
         {(all || waiting.length < 5 ? waiting : waiting.slice(0, 3)).map(e => <WaitRow key={e.id} e={e} now={now} />)}
         {waiting.length > 4 && <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? tr("Show less", "Свернуть") : tr(`${waiting.length - 3} more`, `и ещё ${waiting.length - 3}`)}</button>}</section>}
+      <AgentsCard on={route.at === "usage" || route.at === "usageOf"} now={now} />
       <TaskCounts all={list.tasks.rows} on={route.at === "tasks"} />
       {general ? <ChatLine c={general} name={chatName(general)} on={at === general.id} tasks={list.tasks.rows} asked={asks(waiting, general.id)} now={now} sign="hall" /> : null}
       <h2 className="home-head">{tr("Projects", "Проекты")}</h2>
@@ -42,10 +44,11 @@ export function Home({ route }: { route: Route }) {
 }
 const asks = (all: InboxEntry[], chat: string) => { const e = all.find(e => e.chat === chat && !e.task); return e && plain(entryAsks(e)) }
 
-function Top() {
+function Top({ on }: { on: boolean }) {
   const app = useWatched(useApp()), s = app.link.state
   return <header className="top"><img src="/icon.svg" width={26} height={26} alt="" /><b>Lunokod</b><span className="grow" />
-    <span className="small muted line where"><span className={"dot " + s} /><span className="cut">{s === "online" ? app.link.welcome?.name : connectionWords(s)}</span></span></header>
+    <span className="small muted line where"><span className={"dot " + s} /><span className="cut">{s === "online" ? app.link.welcome?.name : connectionWords(s)}</span></span>
+    <a className={"icon-press" + (on ? " on" : "")} href={hrefOf({ at: "settings" })} aria-label={tr("Settings", "Настройки")} title={tr("Settings", "Настройки")}><Icon of="gear" size={18} /></a></header>
 }
 
 function WaitRow({ e, now }: { e: InboxEntry; now: Ms }) {

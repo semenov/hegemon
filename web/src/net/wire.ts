@@ -4,7 +4,7 @@
 
 export type Obj = Record<string, any>
 
-export type Welcome = { name: string; api: number; run: string; system?: string; page?: string }
+export type Welcome = { name: string; api: number; run: string; system?: string; page?: string; /** Of Lunokod there; none: built from the sources. */ version?: string }
 
 export type Ears = {
   welcome(w: Welcome): void

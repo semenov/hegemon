@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react"
-import { type App, go, type Route } from "../app.ts"
+import { type App, go, hrefOf, type Route } from "../app.ts"
 import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { ChangesPage } from "./changes.tsx"
@@ -7,8 +7,10 @@ import { ChatPane } from "./chat.tsx"
 import { FilesPage } from "./files.tsx"
 import { Home, NewChat } from "./home.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
+import { DevicesPage, SettingsPage } from "./settings.tsx"
 import { TaskPage } from "./task.tsx"
 import { AllTasks, ProjectTasks } from "./tasks.tsx"
+import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
 import { AppContext, ChatContext, useApp, useOpenChat, useWatched, useWide } from "./use.ts"
 
 /** One pane, two or three, by the room there is. */
@@ -31,12 +33,17 @@ function Panes({ route }: { route: Route }) {
 }
 
 function Main({ route, back }: { route: Route; back: boolean }) {
+  const app = useApp()
   switch (route.at) {
     case "home": return <main className="pane empty-pane"><Empty title={tr("Choose a project", "Выберите проект")} words={tr("Its chat opens here.", "Здесь откроется его чат.")} /></main>
-    case "tasks": return <Side title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined} main><div className="page"><div className="page-in"><AllTasks /></div></div></Side>
+    case "tasks": return <Alone title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined}><AllTasks /></Alone>
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />
     case "new": return <NewChat project={route.project} back={back} />
+    case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
+    case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
+    case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? { at: "home" } : undefined}><UsagePage /></Alone>
+    case "usageOf": return <Alone key={hrefOf(route)} title={usageOfTitle(app, route)} back={{ at: "usage" }}><UsageOfPage of={route} /></Alone>
     default: return <ChatPanes route={route} back={back} />
   }
 }
@@ -49,6 +56,8 @@ function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "t
     : route.at === "todos" || three && !topic ? <Side title={three || !name ? tr("Tasks", "Задачи") : tr(`${name}: tasks`, `${name}: задачи`)} back={three ? undefined : here}><div className="page"><div className="page-in"><ProjectTasks /></div></div></Side> : null
   return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} />}{side}</ChatContext>
 }
+/** A page that has no chat beside it. */
+const Alone = ({ title, back, children }: { title: string; back?: Route; children: ReactNode }) => <Side title={title} back={back} main><div className="page"><div className="page-in">{children}</div></div></Side>
 function Side({ title, back, main, children }: { title: string; back?: Route; main?: boolean; children: ReactNode }) {
   return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
 }
