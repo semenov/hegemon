@@ -41,6 +41,7 @@ struct NewsLine: Codable, Equatable, Sendable {
         case "halted": tr("The tasks stopped", "Задачи остановились")
         case "limit": tr("The tasks wait for a limit", "Задачи ждут лимита")
         case "apart": tr("nothing yet", "пока нет вестей")
+        case "due": tr("was put off till now", "отложено до этого времени")
         case "given":
             switch how {
             case "done": tr("done", "готова")
@@ -66,7 +67,7 @@ struct NewsLine: Codable, Equatable, Sendable {
         case "undone": ("arrow.uturn.backward", Theme.muted)
         case "returned": ("arrow.uturn.forward", Theme.accent)
         case "review": ("arrow.triangle.pull", Theme.violet)
-        case "waits", "limit", "apart", "late", "quiet", "holds": ("hourglass", Theme.muted)
+        case "waits", "limit", "apart", "late", "quiet", "holds", "due": ("hourglass", Theme.muted)
         case "said", "refused": ("terminal", Theme.muted)
         default: ("circle.fill", Theme.muted)
         }

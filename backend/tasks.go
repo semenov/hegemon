@@ -74,6 +74,7 @@ const (
 	evRuns      = "runs"      // it has left a long command running: its title (long.go)
 	evRan       = "ran"       // that has ended, or was looked at: its title; Who is how (LongRun.How, or quiet)
 	evReady     = "ready"     // finished, put aside to be merged after another task: which (merging.go)
+	evSorted    = "sorted"    // the project's chat has read its report: Who says what came of it, sortedNothing and the rest (ledger.go)
 	evPassed    = "passed"    // another agent's word on it, not the user's
 	evAgreed    = "agreed"    // what the user said yes to for the whole matter
 	evChat      = "chat"      // it left the list for the conversation, with no report expected
@@ -573,6 +574,7 @@ func (t Todo) forApp() Todo {
 	}
 	var events []TaskEvent
 	t.Thread, events = t.thread()
+	t.Result, t.Skipped = cutReport(t.Result, shownReport, "[…]"), cutReport(t.Skipped, shownReport, "[…]") // the page has it whole in its comments
 	ev := make([]TaskEvent, len(events))
 	for i, e := range events {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once

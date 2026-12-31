@@ -24,6 +24,9 @@ func newsLines(news []TaskNews) (lines []NewsLine) {
 	at := map[string]int{}
 	for _, n := range news {
 		l := NewsLine{What: n.What, Key: n.Key, Title: n.Title, Project: n.Project, How: n.How}
+		if n.What == newsRemind {
+			l.What = n.Text
+		}
 		if n.kept() {
 			l.Title, l.Text = n.By, headTail(n.Text, 1500)
 		}

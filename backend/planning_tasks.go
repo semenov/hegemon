@@ -269,7 +269,7 @@ const (
 func (n TaskNews) ofProjects() bool { return n.What == newsGiven || n.What == newsApart }
 
 // lasts: nobody else would tell it, so it isn't dropped with what the list of tasks says anyway.
-func (n TaskNews) lasts() bool { return n.kept() || n.ofProjects() }
+func (n TaskNews) lasts() bool { return n.kept() || n.ofProjects() || n.What == newsDue }
 
 // hearsOf notes what has come of a link for this chat's agent, and tellNews takes it there; false: not saved, to be
 // tried again. No lock held.
@@ -290,7 +290,8 @@ func (c *Chat) hearsOf(l Link) bool {
 	}
 	for _, k := range order {
 		r := last[k]
-		n := TaskNews{At: r.At, What: newsGiven, How: r.How, ID: cmp.Or(k, l.ID), Key: k, Title: r.Title, Project: l.To.Name, Text: clipReport(strings.TrimSpace(r.Text), newsReport)}
+		n := TaskNews{At: r.At, What: newsGiven, How: r.How, ID: cmp.Or(k, l.ID), Key: k, Title: r.Title, Project: l.To.Name, Text: strings.TrimSpace(r.Text)}
+		n.cut(newsReport)
 		if k == "" {
 			n.Title = clip(oneLine(l.Text), 60)
 		}
@@ -339,11 +340,7 @@ func (n TaskNews) givenWords() string {
 		if n.Key == "" {
 			return who + " was answered there, and the user sees the answer in that chat:" + body
 		}
-		more := ""
-		if strings.HasSuffix(n.Text, "…") || len([]rune(n.Text)) >= newsReport-1 {
-			more = " (shortened: hegemon task show " + n.Key + " has it whole)"
-		}
-		return who + " is done. The user has got a notification and sees the report in the app" + more + ":" + body
+		return who + " is done. The user has got a notification and sees the report in the app" + n.shortened() + ":" + body
 	case "asks", "blocked":
 		return who + " needs the user, who has been asked by a notification and may have answered there by now; if you write to them about it, name it by its ID:" + body
 	case "failed":

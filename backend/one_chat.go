@@ -163,6 +163,12 @@ func (c *Chat) takeOver(x *Chat) {
 		})
 	}
 	c.meta.News = append(append(slices.Clone(c.meta.News), x.meta.Telling...), x.meta.News...)
+	c.meta.Unsorted = append(slices.Clone(c.meta.Unsorted), x.meta.Unsorted...)
+	for _, l := range x.meta.Later {
+		c.meta.LaterN++
+		l.N = c.meta.LaterN
+		c.meta.Later = append(slices.Clone(c.meta.Later), l)
+	}
 	if c.meta.TaskRules == "" {
 		c.meta.TaskRules = x.meta.TaskRules
 	}
@@ -174,6 +180,7 @@ func (c *Chat) takeOver(x *Chat) {
 	x.todos, x.doneTodos = nil, nil
 	x.setAuto(func(a *Auto) { *a = Auto{} })
 	x.meta.TaskRules, x.meta.TasksTold, x.meta.News, x.meta.Telling, x.meta.TellingID, x.meta.Cut = "", "", nil, nil, "", nil
+	x.meta.Unsorted, x.meta.Later = nil, nil
 	x.writeLocked()
 }
 

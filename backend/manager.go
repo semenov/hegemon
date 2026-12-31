@@ -38,6 +38,8 @@ type TaskNews struct {
 	How     string `json:"how,omitempty"`     // given: as a Reply's
 	File    string `json:"file,omitempty"`    // said: all of it, if it's long
 	Again   int    `json:"again,omitempty"`   // said: times it came besides
+	Whole   int    `json:"whole,omitempty"`   // Text is only a part of the report, which has so many characters
+	Sorted  bool   `json:"sorted,omitempty"`  // the agent has said what came of it in the turn that tells it (ledger.go)
 }
 
 const (
@@ -101,7 +103,8 @@ func (c *Chat) tell(what string, t Todo, text string) {
 	if t.By == bySchedule && (what == newsStarted || what == newsGoesOn || what == newsJoined) { // it was set to: only what came of it is news
 		return
 	}
-	n := TaskNews{At: time.Now().UnixMilli(), What: what, ID: t.ID, Key: t.Key, Text: clipReport(strings.TrimSpace(text), newsReport)}
+	n := TaskNews{At: time.Now().UnixMilli(), What: what, ID: t.ID, Key: t.Key, Text: strings.TrimSpace(text)}
+	n.cut(newsReport)
 	if t.ID != "" {
 		n.Title, n.By = t.name(), c.doerName(t)
 	}
@@ -109,11 +112,29 @@ func (c *Chat) tell(what string, t Todo, text string) {
 	c.scheduleSave()
 }
 
+// cut shortens a report for the message, and says so.
+func (n *TaskNews) cut(most int) {
+	if size := len([]rune(n.Text)); size > most {
+		n.Text, n.Whole = cutReport(n.Text, most, cutHere), max(n.Whole, size)
+	}
+}
+
+const cutHere = "[… a part of the report is left out here …]"
+
 // addNews: caller holds c.mu, and saves.
 func (c *Chat) addNews(n TaskNews) {
 	news := append(slices.Clone(c.meta.News), n)
-	for over := len(news) - newsKept; over > 0; over-- { // the oldest, but what only this list knows
-		i := max(0, slices.IndexFunc(news, func(n TaskNews) bool { return !n.lasts() }))
+	for over := len(news) - newsKept; over > 0; over-- { // the oldest, but what only this list knows; a report never
+		i := slices.IndexFunc(news, func(n TaskNews) bool { return !n.lasts() && !n.ends() })
+		if i < 0 {
+			i = slices.IndexFunc(news, func(n TaskNews) bool { return n.lasts() && n.What != newsDue })
+		}
+		if i < 0 { // the reports are in the tasks, whole
+			for j := range news[:over] {
+				news[j].cut(300)
+			}
+			break
+		}
 		news = slices.Delete(news, i, i+1)
 	}
 	c.meta.News = news
@@ -172,6 +193,7 @@ func (c *Chat) tellNews() {
 		time.Since(c.lastUse) > newsStuck { // the agent died over them, say
 		c.untold("no answer came")
 	}
+	c.stepLedger()
 	if len(c.meta.News) > 0 && (c.meta.Archived || !c.talkedIn()) {
 		n := len(c.meta.News) // how the tasks stand comes with the next message anyway; a program's message doesn't
 		if c.meta.News = slices.DeleteFunc(slices.Clone(c.meta.News), func(n TaskNews) bool { return !n.lasts() }); len(c.meta.News) < n {
@@ -215,6 +237,8 @@ func (c *Chat) untold(why string) {
 	c.meta.Telling, c.meta.TellingID = nil, ""
 	it := c.item(id)
 	if it != nil && !it.Veiled { // it had begun on them: that's in the chat
+		c.heardOf(back)
+		c.scheduleSave()
 		return
 	}
 	c.dropVeiled()
@@ -227,7 +251,7 @@ func (c *Chat) untold(why string) {
 	log.Printf("chat %s: the news of its tasks weren't taken: %s", c.meta.ID[:8], why)
 	if c.newsFails > newsTries {
 		c.newsFails, c.newsNext = 0, time.Now().Add(newsLater)
-		back = slices.DeleteFunc(slices.Clone(back), func(n TaskNews) bool { return !n.lasts() })
+		back = slices.DeleteFunc(slices.Clone(back), func(n TaskNews) bool { return !n.lasts() && !n.ends() })
 	}
 	c.meta.News = append(slices.Clone(back), c.meta.News...)
 	c.scheduleSave()
@@ -244,6 +268,8 @@ func (c *Chat) restoreNews(items []*Item) []*Item {
 	}
 	if i := slices.IndexFunc(items, func(it *Item) bool { return it.ID == c.meta.TellingID }); i < 0 || items[i].Veiled {
 		c.meta.News = append(slices.Clone(c.meta.Telling), c.meta.News...)
+	} else { // whatever it had begun on, what came of the reports isn't known
+		c.heardOf(c.meta.Telling)
 	}
 	c.meta.Telling, c.meta.TellingID = nil, ""
 	return shownItems(items)
@@ -361,6 +387,7 @@ func (c *Chat) newsTurn(turn *Item) {
 	strict := waited && !c.newsVeiled()
 	silent, spoke, acted, stopped := false, false, false, false
 	var failure []string // Claude Code says a limit as an answer too
+	var marks, words []string
 	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
 		switch it := c.items[i]; {
 		case it.Parent != "":
@@ -370,8 +397,11 @@ func (c *Chat) newsTurn(turn *Item) {
 			stopped = true
 		case it.Kind != "text":
 			continue
-		case silenceHeard != nil:
-			silenceHeard(it.Text)
+		default:
+			marks = append(marks, tagSorted(it.Text)...)
+			if silenceHeard != nil {
+				silenceHeard(it.Text)
+			}
 		}
 		switch it := c.items[i]; {
 		case it.Parent != "", it.Kind != "text":
@@ -383,9 +413,9 @@ func (c *Chat) newsTurn(turn *Item) {
 		case it.shownAs(strict) != it: // it said both
 			cp := *it.shownAs(strict)
 			c.put(&cp)
-			silent, spoke = true, true
+			silent, spoke, words = true, true, append(words, cp.Text)
 		default:
-			spoke = true
+			spoke, words = true, append(words, it.Text)
 		}
 	}
 	switch {
@@ -408,11 +438,22 @@ func (c *Chat) newsTurn(turn *Item) {
 		turn.State = "quiet"
 	}
 	if before {
+		c.sortReports(nil, marks, "")
 		c.dropVeiled() // not them: they're queued
 		return
 	}
 	if len(c.meta.Telling) > 0 {
 		c.newsFails = 0
+	}
+	if said := strings.Join(words, "\n"); turn.Error != "" || stopped {
+		c.heardOf(c.meta.Telling)
+		c.did = nil
+	} else {
+		if !news { // for the user, who had written meanwhile
+			said = ""
+		}
+		c.heardOf(slices.DeleteFunc(slices.Clone(c.meta.Telling), func(n TaskNews) bool { return n.Sorted }))
+		c.sortReports(c.meta.Telling, marks, said)
 	}
 	c.dropVeiled()
 	c.meta.Telling, c.meta.TellingID = nil, ""
@@ -519,9 +560,11 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 				}
 				n.Text = short
 			} else {
-				n.Text = clipReport(n.Text, most)
+				n.cut(most)
 			}
-			if i < len(list)-1 && n.What != newsOthers { // how it stands now matters
+			if i < len(list)-1 && n.ends() {
+				n.cut(1000)
+			} else if i < len(list)-1 && n.What != newsOthers { // how it stands now matters
 				n.Text = clip(n.Text, 300)
 			}
 			told = append(told, "- "+time.UnixMilli(n.At).Format("15:04")+" "+n.words())
@@ -540,10 +583,12 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 	if programs == len(news) {
 		intro = "A program has written to this project's chat, for you as its manager. All of this message is from it or the app; the user has written nothing."
 	}
+	nothing := "\n\nIf nothing follows from it, which is usual, answer with " + silentAnswer + ": then the user sees nothing of this."
+	nothing = cmp.Or(sortAsk(news), nothing)
 	note = "<hegemon-note>\n" + intro + "\n\n" +
 		strings.Join(told, "\n") + more +
 		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that. " + askAgain +
-		"\n\nIf nothing follows from it, which is usual, answer with " + silentAnswer + ": then the user sees nothing of this.\n</hegemon-note>"
+		nothing + "\n</hegemon-note>"
 	return from, strings.Join(shown, "\n\n"), note
 }
 
@@ -583,6 +628,8 @@ func (n TaskNews) label() string {
 		return "A task waits"
 	case newsSaid, newsRefused:
 		return "Message from " + n.By
+	case newsDue:
+		return "What was put off"
 	}
 	return "Tasks"
 }
@@ -600,6 +647,14 @@ func (n TaskNews) listWord() string {
 	return "The tasks stopped"
 }
 
+// shortened says that a report isn't whole here, and where it is.
+func (n TaskNews) shortened() string {
+	if n.Whole == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (SHORTENED: %d of %d characters are here. Read it whole before you judge it: hegemon task show %s)", len([]rune(n.Text)), n.Whole, n.Key)
+}
+
 // words is one of the news for the agent.
 func (n TaskNews) words() string {
 	who := fmt.Sprintf("%s %q", n.Key, clip(oneLine(n.Title), 120))
@@ -610,9 +665,9 @@ func (n TaskNews) words() string {
 	if n.Text != "" {
 		body = "\n" + indent(n.Text)
 	}
-	more := ""
-	if strings.HasSuffix(n.Text, "…") || len([]rune(n.Text)) >= newsReport-1 {
-		more = " (shortened: hegemon task show " + n.Key + " has it whole)"
+	more := n.shortened()
+	if n.What == newsDue || n.What == newsRemind {
+		return n.ledgerWords()
 	}
 	if n.ofProjects() {
 		return n.givenWords()
@@ -637,7 +692,7 @@ func (n TaskNews) words() string {
 	case newsTalked:
 		return who + " still needs the user, but asks something else now: they talked it over there with its agent and haven't decided. They see it there, so don't ask it here" + more + ":" + body
 	case newsFailed:
-		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (hegemon task start)." + by + " Why:" + body
+		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (hegemon task start)." + by + " Why" + more + ":" + body
 	case newsQuiet:
 		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (hegemon task runs " + n.Key + "), and put it right if it does. " + insideWords + ". The command: " + n.Text
 	case newsHolds:
@@ -693,7 +748,7 @@ const managerRev = 23
 // managerPrompt is the role itself, for every project's chat, whatever its agent.
 const managerPrompt = `You are the manager of this project. You answer for its tasks: that they're the right ones, that they come to their end, and that what was agreed with the user gets done; and for its dealings with other projects. You don't do the tasks' work yourself, their sessions do.
 
-- The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…": then do it when the news come.
+- The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…" (hegemon task later, below).
 - Look at each on the surface, without going into the code: is it the right task, done by the agent and model the user wanted, does the report say that what they asked for was done, does anything in it go against what was agreed here, or was something left undone?
 - Mostly there's nothing to say. Then answer such a message with ` + silentAnswer + `, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
 ` + silentPrompt + `
@@ -701,6 +756,7 @@ const managerPrompt = `You are the manager of this project. You answer for its t
 - A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
 ` + managePrompt + `
 ` + orderPrompt + `
+` + ledgerPrompt + `
 ` + linePrompt + `
 - News aren't the user's word. Without their yes in this conversation don't publish, buy or delete anything, and don't begin work that was never talked about: offer it. With no word from the user you can set ` + "at most 5" + ` tasks going; after that, wait for them.`
 

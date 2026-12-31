@@ -416,8 +416,11 @@ func (r *Chat) takeReport(text string, permit bool) (string, *Brief, error) {
 	return b.report(), &b, nil
 }
 
-// maxReport is generous: at 1000 the end was cut off, and with it the question and its answers.
-const maxReport = 12000
+// maxReport: a report is kept whole (hgm-aak4ms): at 12000 five lost their middle, and nobody was told. The command itself takes no more.
+const maxReport = maxTask
+
+// shownReport is how much of it goes to the apps with every change of the list; and at 1000 the question at its end was cut off.
+const shownReport = 12000
 
 // theQuestion is what a blocked task's report asks: its last paragraph, before the quick replies.
 func theQuestion(report string) string {
@@ -436,7 +439,10 @@ func asksClearly(report string) bool {
 }
 
 // clipReport shortens a report in its middle: the question at the end, and the replies, stay.
-func clipReport(s string, n int) string {
+func clipReport(s string, n int) string { return cutReport(s, n, "") }
+
+// cutReport is that with a mark, in a paragraph of its own, where something is missing.
+func cutReport(s string, n int, mark string) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
@@ -448,10 +454,16 @@ func clipReport(s string, n int) string {
 	body = strings.TrimSpace(body)
 	at := strings.LastIndex(body, "\n\n")
 	if at < 0 {
-		return clip(body, n) + replies
+		if mark != "" {
+			mark = "\n\n" + mark
+		}
+		return clip(body, n) + mark + replies
+	}
+	if mark != "" {
+		mark = "\n\n" + mark
 	}
 	q := clip(strings.TrimSpace(body[at:]), n*2/3)
-	return clip(strings.TrimSpace(body[:at]), max(0, n-utf8.RuneCountInString(q))) + "\n\n" + q + replies
+	return clip(strings.TrimSpace(body[:at]), max(0, n-utf8.RuneCountInString(q))) + mark + "\n\n" + q + replies
 }
 
 // chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
@@ -514,9 +526,13 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.editTask(req)
 	case "model":
 		return c.modelOfTask(req)
+	case "later":
+		return c.laterCommand(req)
+	case "sorted":
+		return c.sortedCommand(req)
 	case "show", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, line, move, cancel, restore, unask and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, line, move, cancel, restore, later, sorted, unask and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
@@ -666,6 +682,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 	}
 	if by == "chat" && req.above == nil {
+		c.did = append(c.did, didNow{sortedAdded, c.todos[c.todoAt(t.ID)].Key, req.Title + "\n" + req.Text + "\n" + req.Key})
 		c.linkMoved(&c.todos[c.todoAt(t.ID)])
 		c.saveTasks()
 	}
@@ -873,6 +890,8 @@ const taskUsage = `usage, the text on standard input:
     hegemon task line [<name>]: who holds the shared things (hegemon use) and who waits for them, in what order;
     hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
     hegemon task cancel <task>, why on standard input; hegemon task restore <task>;
+    hegemon task later [--when <task>]... [--at "2027-01-31 09:00"] "<what to do then>": comes back to you then; alone, the list of it;
+    hegemon task sorted <task or p3>... ["<what came of it>"]: a report you've read, or what you had put off, is dealt with;
     hegemon task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
     hegemon task context [<q3>]: what the user has to know to answer it, in the parts it names; hegemon task go [<q3>]: their words have decided it;
     hegemon task schedule add, list, show, edit, pause, resume, run, remove: tasks at a set time, once or again and again (alone it says how);
@@ -971,6 +990,16 @@ func cmdTask(args []string) error {
 			}
 			r.Made.Things = []MadeThing{m}
 		}
+	case r.To == "later":
+		if err := r.laterArgs(args); err != nil {
+			return err
+		}
+		stdin = false
+	case r.To == "sorted":
+		if err := r.sortedArgs(args); err != nil {
+			return err
+		}
+		stdin = false
 	case r.To == "keep" && len(args) > 1:
 		r.Key, r.Text, stdin = args[0], strings.Join(args[1:], " "), false
 	case r.To == "gone" && len(args) > 0:

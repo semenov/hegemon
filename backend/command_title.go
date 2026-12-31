@@ -682,6 +682,13 @@ func (n *namer) hegemon(args []string) *step {
 			return one(91, "Tell the user something important")
 		case "model":
 			return one(70, "Choose who does the task")
+		case "later":
+			if len(args) == 2 {
+				return one(21, "Look at what was put off")
+			}
+			return one(60, "Put something off")
+		case "sorted":
+			return one(60, "Note what came of a report")
 		case "agreed":
 			return one(60, "Note what was agreed")
 		case "list", "help", "--help", "-h":

@@ -38,10 +38,10 @@ const (
 )
 
 var (
-	// The tag as the models may write it: closed or not, a pair, in any case, with something inside.
-	tagMark = regexp.MustCompile(`(?i)` + tagOpen + tagName + `(?:[^<>&\n]{0,40}(?:>|&gt;)|\b[ \t]*/?)`)
+	// With what the agent has sorted in it (ledger.go), so it may be long. The tag as the models may write it: closed or not, a pair, in any case, with something inside.
+	tagMark = regexp.MustCompile(`(?i)` + tagOpen + tagName + `(?:[^<>&\n]{0,600}(?:>|&gt;)|\b[ \t]*/?)`)
 	// Alone on its line its name may be short.
-	tagLine = regexp.MustCompile(`(?i)^` + tagOpen + `(?:` + tagName + `|silent)[ \t]*/?[ \t]*(?:>|&gt;)?(?:` + tagOpen + `(?:` + tagName + `|silent)[ \t]*(?:>|&gt;)?)?$`)
+	tagLine = regexp.MustCompile(`(?i)^` + tagOpen + `(?:` + tagName + `|silent)(?:[ \t]+sorted[^<>&\n]{0,600})?[ \t]*/?[ \t]*(?:>|&gt;)?(?:` + tagOpen + `(?:` + tagName + `|silent)[ \t]*(?:>|&gt;)?)?$`)
 	// One being written, at the end.
 	tagBegun = regexp.MustCompile(`(?i)(?:<|&lt;)[ \t]*/?[ \t]*([a-z_ -]*)([^<>\n]*)$`)
 	oneFence = regexp.MustCompile("^\\s*```[a-z]*(?:\\s|$)")
@@ -161,7 +161,7 @@ func mayWord(s string) bool {
 
 // mayTag: so for the tag, from its first character.
 func mayTag(s string) bool {
-	if len(s) > 64 || !strings.HasPrefix(s, "<") && !strings.HasPrefix(s, "&") { // a long answer comes by here with each piece of it
+	if len(s) > 640 || !strings.HasPrefix(s, "<") && !strings.HasPrefix(s, "&") { // a long answer comes by here with each piece of it
 		return false
 	}
 	m := tagBegun.FindStringSubmatchIndex(s)
@@ -172,7 +172,7 @@ func mayTag(s string) bool {
 	if m[4] == m[5] && (strings.HasPrefix("hegemonsilent", name) || strings.HasPrefix("silent", name)) {
 		return true
 	}
-	return strings.HasPrefix(name, "hegemonsilent") && len(s) <= 48
+	return strings.HasPrefix(name, "hegemonsilent") && (len(s) <= 48 || strings.HasPrefix(name, "hegemonsilentsorted"))
 }
 
 // forApp is the item as the apps get it: itself, or a copy.

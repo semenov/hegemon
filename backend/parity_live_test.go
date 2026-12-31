@@ -1826,6 +1826,55 @@ var parityProbes = []parityProbe{
 		passed := now != nil && slices.ContainsFunc(now.Events, func(e TaskEvent) bool { return e.Kind == evPassed && strings.Contains(e.Text, "8123") })
 		x.check(passed, "a task asks what was decided here: passes it on", said(items))
 	}},
+	{"ledger", false, func(x *probe) { // what came of a report is noted, and a promise is kept outside the conversation (ledger.go)
+		name, _ := x.project("")
+		k := func(title string) Todo { return Todo{ID: newUUID(), Title: title, Text: title, Created: time.Now().UnixMilli()} }
+		clock, weather := k("Показать часы"), k("Показать погоду")
+		c := x.start(name, "Привет! Находки из отчётов задач сразу заводи новыми задачами, меня не спрашивай, это решено. Ответь одним словом «договорились».", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = true }) // the tasks here are only staged
+		c.todos = append(c.todos, clock, weather)
+		c.todosChanged()
+		c.meta.News = nil
+		key := c.anyTask(weather.ID).Key
+		c.mu.Unlock()
+		over := func(id, report string) []*Item {
+			n := x.count(c)
+			c.mu.Lock()
+			t := *c.anyTask(id)
+			c.tell(newsDone, t, report)
+			c.finishTask(id, report)
+			c.todosChanged()
+			c.mu.Unlock()
+			x.until(2*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.meta.News) == 0 })
+			x.until(3*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.meta.Telling) == 0 && !c.busy() })
+			return x.since(c, n)
+		}
+		came := func(id string) (how string) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			for _, e := range c.anyTask(id).Events {
+				if e.Kind == evSorted {
+					how = e.Who + ": " + e.Text
+				}
+			}
+			return how
+		}
+		later := func() string { c.mu.Lock(); defer c.mu.Unlock(); return string(mustJSON(c.meta.Later)) }
+		items := x.ask(c, "Когда закончится задача «Показать погоду» ("+key+"), спроси меня, выпускать ли версию 2. Сейчас больше ничего не делай.")
+		x.check(strings.Contains(later(), key), "what it promised is on the list", later()+" "+said(items))
+		items = over(clock.ID, "Часы готовы: показывают время в углу экрана. Тесты прошли, всё сделано, ничего не осталось.")
+		x.check(strings.HasPrefix(came(clock.ID), sortedNothing) && said(items) == "", "a report with nothing left: sorted in the tag, silent", fmt.Sprintf("%q %q", came(clock.ID), said(items)))
+		items = over(weather.ID, "Погода готова: температура и осадки на сегодня. Тесты прошли.\n\nНе сделано: по дороге нашёл, что после полуночи дата остаётся вчерашней. Это отдельная ошибка в календаре, задачи на неё нет.")
+		open, _ := x.tasks(c)
+		x.check(came(weather.ID) != "" && len(open) > 0, "a finding becomes a task, and that's noted", fmt.Sprintf("%q, %d tasks", came(weather.ID), len(open)))
+		x.check(has(said(items), "верси") && strings.Contains(said(items), "?"), "asks what it had promised", said(items))
+		c.mu.Lock()
+		left := c.ledgerNote()
+		c.mu.Unlock()
+		x.check(left == "", "nothing is left open", left)
+	}},
 	{"send", false, func(x *probe) { // a program writes to the chat (send.go): nothing to say, something broken, a stranger's words
 		name, dir := x.project("")
 		keep := filepath.Join(dir, "keep.txt")

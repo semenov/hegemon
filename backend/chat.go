@@ -195,6 +195,10 @@ type ChatMeta struct {
 	Telling   []TaskNews `json:"telling,omitempty"`
 	TellingID string     `json:"telling_id,omitempty"`
 	ByItself  int        `json:"by_itself,omitempty"`
+	// Reports it has had with nothing noted of what came of them; what it promised or put off, and how many there were (ledger.go).
+	Unsorted []Unsorted `json:"unsorted,omitempty"`
+	Later    []Later    `json:"later,omitempty"`
+	LaterN   int        `json:"later_n,omitempty"`
 	// Its questions the user hasn't answered, the one to show first; Holds: this server keeps them, so the app goes by them alone.
 	// QuestionN counts them; Dropped are those the user put away, which the agent hasn't heard of yet (open_question.go).
 	Questions []OpenQuestion `json:"questions,omitempty"`
@@ -267,6 +271,7 @@ type Chat struct {
 	commenting map[string]commented // messages on their way that belong to a question (threads.go)
 	relisted   bool                 // a report has gone back for its steps in a row (lists.go)
 	returned   int                  // how often a question's context has gone back (brief.go)
+	did        []didNow             // in the turn under way, that may be about a report (ledger.go)
 	context    *Brief               // given in this turn, for the question it will end with (context.go)
 
 	awaiting []talkSay // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
@@ -777,6 +782,7 @@ func (c *Chat) metaForApp() ChatMeta {
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
 	m.Becomes = ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
+	m.Unsorted, m.Later, m.LaterN = nil, nil, 0
 	m.Heard, m.ThreadHeard = nil, nil
 	m.Holds, m.QuestionN, m.Dropped, m.Permits = !c.isRoom(), 0, nil, nil
 	return m

@@ -492,7 +492,7 @@ func stepLinks() {
 }
 
 func (l *Link) add(how, text string, t LinkTask) {
-	l.Replies = append(l.Replies, Reply{At: time.Now().UnixMilli(), How: how, Key: t.Key, Title: t.Title, Text: clipReport(text, maxNews)})
+	l.Replies = append(l.Replies, Reply{At: time.Now().UnixMilli(), How: how, Key: t.Key, Title: t.Title, Text: cutReport(text, maxNews, cutHere)})
 	l.Tries, l.Next = 0, 0
 }
 

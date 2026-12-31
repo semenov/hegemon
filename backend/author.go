@@ -165,6 +165,8 @@ func (e TaskEvent) author(t *Todo, engine string) Author {
 			return Author{Kind: auUser}
 		}
 		return Author{Kind: auApp}
+	case evSorted:
+		return Author{Kind: auChat}
 	case evStopped, evMoved, evCancelled, evRestored, evFreed, evLine:
 		return who(e.Who)
 	case evPassed:

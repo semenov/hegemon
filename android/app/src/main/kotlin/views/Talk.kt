@@ -166,7 +166,7 @@ private fun look(l: NewsLine): Pair<Glyph, Color> = when (if (l.what == "given")
     "cancelled" -> Glyph.Cross to Theme.muted
     "undone" -> Glyph.Back to Theme.muted
     "returned" -> Glyph.Forth to Theme.accent
-    "waits", "limit", "apart", "late", "quiet", "holds" -> Glyph.Hourglass to Theme.muted
+    "waits", "limit", "apart", "late", "quiet", "holds", "due" -> Glyph.Hourglass to Theme.muted
     "said", "refused" -> Glyph.Terminal to Theme.muted
     else -> Glyph.Dot to Theme.muted
 }
@@ -196,6 +196,7 @@ private fun happened(l: NewsLine): String? = when (l.what) {
     "halted" -> tr("The tasks stopped", "Задачи остановились")
     "limit" -> tr("The tasks wait for a limit", "Задачи ждут лимита")
     "apart" -> tr("nothing yet", "пока нет вестей")
+    "due" -> tr("was put off till now", "отложено до этого времени")
     "given" -> when (l.how) {
         "done" -> tr("done", "готова")
         "asks" -> tr("asks something", "спрашивает")

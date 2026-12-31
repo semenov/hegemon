@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -354,6 +355,9 @@ const inCopies = `Each task that changes files works in a copy of the project (a
 
 const severalAtOnce = `Up to %d of them go at once here, and are merged one at a time. As you add a task, think whether it can go beside those on the list. If it will change the same places as most other work here (a rename all over, a big rework, an upgrade), add it with --alone: it waits till the others are done, and none starts beside it. If it touches the same places as one task only, it's best added with --after and that one's ID. Otherwise add it as it is: small overlaps are sorted out when merging.`
 
+// nothingTold is TasksTold where there were no tasks to tell of, but something else was told.
+const nothingTold = "-"
+
 // tasksNote goes with a message to a project's chat when its tasks have changed since the last one:
 // they're done in sessions of their own, and Claude in the chat hears of them only here. "" for
 // nothing to say. Caller holds c.mu.
@@ -374,6 +378,15 @@ func (c *Chat) tasksNote() (note, text string) {
 		about += "\nThe project's rules for tasks, which each of them gets (hegemon parallel):\n" + c.meta.TaskRules
 	}
 	text = list + about
+	open := "" // an agent that begins, or has lost the conversation, gets what's open too
+	if c.meta.TasksTold == "" {
+		if open = c.ledgerNote(); open != "" {
+			open = "\n" + open
+			text = cmp.Or(text, nothingTold)
+		}
+	} else if text == "" && c.meta.TasksTold == nothingTold {
+		text = nothingTold
+	}
 	if text == c.meta.TasksTold {
 		return "", text
 	}
@@ -394,7 +407,7 @@ func (c *Chat) tasksNote() (note, text string) {
 		}
 		note = "<hegemon-note>" + note
 	}
-	note += about
+	note += about + open
 	if f := c.inFolder(); f != nil {
 		note += "\nWhile " + f.Key + " is being done, change nothing in this folder yourself: its session works there."
 	}

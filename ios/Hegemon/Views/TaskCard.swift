@@ -618,7 +618,18 @@ extension Todo {
         case "stopped": return tr("You stopped it", "Вы остановили")
         case "moved": return [Todo.moved(by: e.who, to: e.place, whole: true), words].filter { !$0.isEmpty }.joined(separator: ": ") // evMoved
         case "freed": return tr("The project chat ended a hung process: \(words)", "Чат проекта завершил зависший процесс: \(words)") // evFreed
+        case "sorted": return Self.sorted(e.who, words) // evSorted
         default: return words // merged, joined
+        }
+    }
+
+    /// What the project's chat made of its report (backend/ledger.go).
+    private static func sorted(_ how: String?, _ words: String) -> String {
+        switch how {
+        case "added": tr("The project chat read the report and added \(words)", "Чат проекта разобрал отчёт, завёл \(words)")
+        case "later": tr("The project chat read the report and put off: \(words)", "Чат проекта разобрал отчёт, отложил: \(words)")
+        case "said": tr("The project chat read the report: \(words)", "Чат проекта разобрал отчёт: \(words)")
+        default: tr("The project chat read the report", "Чат проекта разобрал отчёт")
         }
     }
 
@@ -655,6 +666,7 @@ extension Todo {
             case "edited": ("edit", Author(kind: "unknown"))
             case "added": ("event", e.text == "chat" ? Author(kind: "chat") : e.text == "hq" ? Author(kind: "hq") : e.text == "script" ? Author(kind: "program", name: e.who) : e.text == "schedule" ? .app : e.text?.isEmpty == false ? doer : .user)
             case "moved", "line", "freed", "stopped", "cancelled", "restored": ("event", e.who == nil ? .user : manager)
+            case "sorted": ("event", Author(kind: "chat"))
             case "undone", "returned": ("event", e.who == nil ? .user : doer)
             case "started", "needs", "inquired", "waits", "runs": ("event", doer)
             default: ("event", .app)

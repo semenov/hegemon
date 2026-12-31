@@ -505,7 +505,7 @@ A role the app doesn't know: as `letter`.
 - **Outside its chat** (the list, `/api/tasks…`) also `chat` and `project`, whose it is; in the history `found?`, the words around what was searched for; by its key `status` and `updated` (unix ms), as it's stored.
 
 **Task's event**: `at`, `kind`, `text?`, `with?`, `who?`, `place?`, `by?`, `was?` (an edited text before). `kind`: `added`, `edited`, `started`, `step`, `asked`, `failed`, `answered`, `said`, `replied`, `silent`, `merged`, `joined`, `done`, `reopened`, `cancelled`, `restored`,
-`needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `passed`, `agreed`, `chat`, `undone` and `returned` (its changes taken out of the project and put back; `text` is the commit, `who` is `agent` or nobody: the person), `review` (its branch: `who` is `sent`, `open`, `update`, `remarks`, `merged`, `closed` or `over`, `text` the repository and the address). An unknown one: its text, if there's any.
+`needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `sorted` (the project's chat has read its report; `who` is what came of it: `nothing`, `added` with the new tasks' keys in `text`, `later` with what was put off, `told`, `said` with its words), `passed`, `agreed`, `chat`, `undone` and `returned` (its changes taken out of the project and put back; `text` is the commit, `who` is `agent` or nobody: the person), `review` (its branch: `who` is `sent`, `open`, `update`, `remarks`, `merged`, `closed` or `over`, `text` the repository and the address). An unknown one: its text, if there's any.
 
 ## Queue
 
