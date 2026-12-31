@@ -15,7 +15,7 @@ def fits(what, check, within=20):
     end = time.time() + within; last = None
     while time.time() < end:
         try: last = check()
-        except (subprocess.SubprocessError, json.JSONDecodeError): last = None
+        except (subprocess.SubprocessError, json.JSONDecodeError, FileNotFoundError): last = None
         if last: step += 1; print(f'{step:2}  {time.time() - began:4.0f} s  {what}', flush=True); return last
         time.sleep(0.4)
     shot('failed'); print(log()[-3000:]); sys.exit(f'NOT SO: {what}')

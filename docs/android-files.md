@@ -27,5 +27,6 @@ Not there: "Show a place" on a site and writing about lines of a file (hgm-4uzh4
 
 ## Trying it
 
-`tools/android.sh run && tools/android-more.py <dir> [port]`, `<dir>` with `relayd`, `hegemon` and `client.test` (built as `docs/android.md` has it): all of this and `docs/android-usage.md` on the emulator, some three minutes.
+`tools/android.sh run && tools/android-more.py <dir> [port]`, `<dir>` with `relayd`, `hegemon` and `client.test` (built as `docs/android.md` has it): all of this and `docs/android-usage.md` on the emulator, some five minutes.
+After the port, names of its parts (`usage`, `history`, `files`, `undo`, `site`, `waits`) run only those; one that fails doesn't stop the others.
 With `hold` after the port it only stages all that and waits for `<dir>/stop`, to look around by hand. A pairing code lives ten minutes: a new one is `hegemon pair --no-wait` with the server's `TOWER_STATE` and `TOWER_CONFIG`.
