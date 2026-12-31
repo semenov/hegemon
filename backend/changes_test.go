@@ -269,3 +269,32 @@ func TestTrafficLine(t *testing.T) {
 		t.Fatal(l)
 	}
 }
+
+// A change wakes all the apps: the list is made once for them, and anew after the next change.
+func TestListOnceForAll(t *testing.T) {
+	c := testChat(t, newUUID())
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	defer func() { chatsMu.Lock(); delete(chats, c.meta.ID); chatsMu.Unlock() }()
+	made := func() int { listMade.Lock(); defer listMade.Unlock(); return listMade.n }
+	apps := []*subscriber{{changes: true, list: listNow()}, {changes: true, list: listNow()}, {changes: true, list: listNow()}}
+	for i := range 3 {
+		title := fmt.Sprint("title ", i)
+		c.mu.Lock()
+		c.meta.Title = title
+		c.todos = []Todo{{ID: "a", Text: title}}
+		listChanged()
+		c.mu.Unlock()
+		before, revs := made(), map[int64]bool{}
+		for _, s := range apps {
+			if msg := s.listNews(); !strings.Contains(string(msg), title) {
+				t.Fatalf("%d: %s", i, msg)
+			}
+			revs[s.list.rev] = true
+		}
+		if n := made() - before; n != 1 || len(revs) != 3 {
+			t.Fatalf("made %d times, revs %v", n, revs)
+		}
+	}
+}

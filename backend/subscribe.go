@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -137,7 +138,7 @@ func (s *subscriber) run() {
 
 // listNews is the list for this app: what changed in it, or all of it if the app is from before; nil if nothing did.
 func (s *subscriber) listNews() []byte {
-	was, now := s.list, listNow()
+	was, now := s.list, listForAll()
 	msg := now.since(was)
 	s.list = now
 	if msg != nil && !s.changes {
@@ -248,9 +249,33 @@ func subscribeList(changes bool, send func([]byte) error) *subscriber {
 	return s
 }
 
+// The list costs some 12 ms (350 tasks, Dec 31), and a change wakes all the apps at once: it's made once for them.
+var listMade struct {
+	sync.Mutex
+	at   int64 // listChanges before it was made
+	list *listState
+	n    int // how many were made, for the test
+}
+
+var listChanges atomic.Int64
+
+// listForAll is the list as it is since the last listChanged, a listState of the app's own (its rev is), with shared rows.
+// Its lock comes before the chats'.
+func listForAll() *listState {
+	listMade.Lock()
+	defer listMade.Unlock()
+	if at := listChanges.Load(); listMade.list == nil || listMade.at != at {
+		listMade.list, listMade.at = listNow(), at
+		listMade.n++
+	}
+	l := *listMade.list
+	return &l
+}
+
 // listChanged tells list subscribers to look what changed in the list, and send that (at most every listEvery).
 // Safe to call with a chat's lock held: the list is built later, in the subscriber's goroutine.
 func listChanged() {
+	listChanges.Add(1)
 	listMu.Lock()
 	defer listMu.Unlock()
 	for s := range listSubs {

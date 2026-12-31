@@ -22,6 +22,7 @@ So it was the list: any change anywhere (each tool of each task) sent all of it,
 - `from` is the `rev` a change follows. The app: older than what it has, it's from a subscription since replaced, dropped; anything else that doesn't fit (or a count that's off), it subscribes again and gets the whole. After a lost connection it always gets the whole list.
 - The app puts changes on top of what the Mac last sent (`macList`, `macTodos`), not of what it shows: that has the user's own changes, made at once.
 - The list goes at once, then at most every 0.5 s (`listEvery`) while it keeps changing. Answers' text goes every 40 ms as before.
+- The server makes the list once for all the apps a change wakes (`listForAll`): 12 ms with 350 tasks, before that for each app (Dec 31). `devices.json` is read from the disk at every request on purpose: 0.03 ms, and a device removed from a terminal is out at once.
 - A chat's `todos` event (the project's whole tasks) goes as `todos+` to such an app. Several on their way are one: a catch-up after a lost connection sent each of them.
 - After a lost connection the app asks for a chat's events after the last number it has (`after`). They're counted anew in each run of the server, from the time it started (`firstSeq`, `chat.go`; from 0 until Dec 29, hgm-pduhd2: an app
   that had slept through a restart silently lacked the first events of the new run, or all of them). So a number from before a restart never fits, and the chat comes whole. `seq_test.go`
