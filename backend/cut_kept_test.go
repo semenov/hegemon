@@ -211,15 +211,17 @@ func TestUnanswered(t *testing.T) {
 		items []*Item
 		want  string
 	}{
-		"answered":                         {[]*Item{u("1"), text, end}, ""},
-		"written into an answer":           {[]*Item{sent, text, u("1"), text, end}, "1"},
-		"and then answered":                {[]*Item{sent, text, u("1"), end, text, end}, ""},
-		"after the answer":                 {[]*Item{sent, text, end, u("1")}, "1"},
-		"the answer broke off":             {[]*Item{u("1"), broke}, "1"},
-		"during a compact":                 {[]*Item{sent, text, end, u("1"), quiet}, "1"},
-		"the second, into the first's":     {[]*Item{u("1"), u("2"), text, end}, "2"},
-		"a step of an agent in between":    {[]*Item{sent, end, {ID: "x", Kind: "tool", Parent: "p"}, u("1"), text, end}, ""},
-		"an old one, others came after it": {[]*Item{sent, text, u("1"), end, sent, text, end}, ""},
+		"answered":                           {[]*Item{u("1"), text, end}, ""},
+		"written into an answer":             {[]*Item{sent, text, u("1"), text, end}, "1"},
+		"and then answered":                  {[]*Item{sent, text, u("1"), end, text, end}, ""},
+		"after the answer":                   {[]*Item{sent, text, end, u("1")}, "1"},
+		"the answer broke off":               {[]*Item{u("1"), broke}, "1"},
+		"during a compact":                   {[]*Item{sent, text, end, u("1"), quiet}, "1"},
+		"the second, into the first's":       {[]*Item{u("1"), u("2"), text, end}, "2"},
+		"a step of an agent in between":      {[]*Item{sent, end, {ID: "x", Kind: "tool", Parent: "p"}, u("1"), text, end}, ""},
+		"an old one, others came after it":   {[]*Item{sent, text, u("1"), end, sent, text, end}, ""},
+		"three waited, the second's is over": {[]*Item{sent, sent, u("1"), text, end, text, end}, "1"},
+		"it came after the first's end":      {[]*Item{sent, sent, sent, end, u("1"), u("2"), text, end}, "12"},
 	} {
 		got := ""
 		for _, it := range k.items {

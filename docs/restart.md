@@ -62,6 +62,8 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - Refused (the folder gone or closed, no program, no server, no sign-in): "failed", with "Not answered: the agent couldn't take it. Send it again", pictures and files still there. It isn't tried twice by itself.
     One whose picture can't be read isn't sent without it, and says so. The note on the cut goes with the first message that is taken; in a task's session it waits for the next one (`takeCut`).
   - A crash in between: the next server finds it "queued" and says "Not answered: the server stopped".
+    Several that waited are answered one after another and stand above the ends of all those answers, so `unanswered` counts the ends against the messages known to be taken; in doubt it's "not answered".
+    `TestShuffled`: random orders of messages, ends, limits, taking back, restarts and crashes; none lost, none twice (`SHUFFLES=200`, or `SHUFFLE=<seed>` for one).
   - The same for a switch to another agent and going on after a sign-in (both by `goOn`), what was held during a compact (`sayHeldNow`), and words to a task (`resumeTalks`).
   - A link's message (`linkNotTaken`): the task that asked hears that it didn't go through; news is marked untold and comes again in a minute, under the same ID. After a crash too (`linksLeft`). A question that wasn't taken is no longer "answered" by the chat's next turn.
   - Tests: `TestCutKept*` (all four agents, a lost picture, a crash between the save and the sending, a task, links).

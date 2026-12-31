@@ -318,34 +318,47 @@ func (c *Chat) putMessage(it *Item, again bool) {
 // unanswered are the messages still "queued" on the disk that no answer came to: the server ended without noting anything
 // (a crash). An answer that ends after a message is one to it only if it began after it: what's written into an
 // answer under way is taken after that, or its echo is still to come. An answer that broke off, or a turn that said nothing, is none.
+// Nor is one that answers a message known to be taken: several that waited are answered one after another, and stand above the ends of
+// all those answers. In doubt it has none: the user can send it again, while one shown as taken that no agent had is lost unseen.
 func unanswered(items []*Item) map[string]bool {
-	into := map[string]bool{} // waiting; true: written into an answer that goes on
-	going := false
+	type waiting struct {
+		id     string
+		inside bool // written into an answer that goes on
+	}
+	var ws []waiting // in their order, which is that of the answers
+	going, taken := false, 0
 	for _, it := range items {
 		switch it.Kind {
 		case "user":
-			if it.State == "queued" {
-				into[it.ID] = going
+			switch {
+			case it.State == "queued":
+				ws = append(ws, waiting{it.ID, going})
+			case it.State == "sent" && !strings.HasPrefix(strings.TrimSpace(it.Text), "/"):
+				taken++
+				ws = nil // the agent takes them in their order, so those before it too (onUser)
 			}
 			going = going || it.State != "failed"
 		case "text", "thinking", "tool", "ask":
 			going = going || it.Parent == ""
 		case "fresh":
-			going = false
+			going, taken = false, 0
 		case "turn":
-			for id, inside := range into {
-				if inside {
-					into[id] = false
-				} else if it.State != "quiet" && it.Error == "" {
-					delete(into, id)
-				}
+			its := taken > 0
+			if its {
+				taken--
+			}
+			if len(ws) > 0 && !ws[0].inside && !its && it.State != "quiet" && it.Error == "" {
+				ws = ws[1:]
+			}
+			for i := range ws {
+				ws[i].inside = false
 			}
 			going = false
 		}
 	}
 	out := map[string]bool{}
-	for id := range into {
-		out[id] = true
+	for _, w := range ws {
+		out[w.id] = true
 	}
 	return out
 }
