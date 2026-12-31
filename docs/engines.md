@@ -69,7 +69,7 @@
   - **What the user sends meanwhile is held by our server** (`heldBack`, `hold`, `sayHeld`) and goes to the agent after it, in order.
     A restart or a switch of the agent in the middle takes the held ones along (`underWay`); the compact itself isn't taken up. One that lasts over 10 minutes is ended.
   - **So that nothing is lost**: Claude's `/compact` goes with what to keep (`compactPrompt`); for all four the next message brings `compactNote` (`meta.after_compact`): the user's words, the last answer whole, since
-    the next message is often a reply to its question, and the path of `conversation.md` with everything.
+    the next message is often a reply to its question, and the path of `conversation.md` with everything. What a project's chat promised, and reports nothing came of yet, are no part of the conversation at all (`ledger.go`; `docs/projects-list.md`, What the chat still has to do).
   - In the app the chat isn't folded there (`Item.auto`): a line "Compacted" with the summary on a tap; the question above keeps its buttons, during it too (`state.compacting`). `snapshotFrom`: a phone
     gets 150 items above the last such compact, the rest by "Earlier conversation". Its turn is "quiet": no footer, push, unread mark or move up the list; an error goes to the log only.
   - `TestCompact*`, `TestNoFreshTold`; `TestCompactLive` (`docs/testing.md`) with the real agents.

@@ -295,6 +295,19 @@
     - Tests: `TestNewsShown`, `TestNewsLines`, `TestOldNews`; the look: `tools/stage-news.py`, `NewsLook`; on the Mac `-demoNews YES` opens the sheet.
   - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
+    The end of a task (`ends`: done, failed) isn't dropped after several errors, nor when over 200 have gathered (`newsKept`).
+  - **What the chat still has to do is kept by the app, not by the conversation** (`backend/ledger.go`; hgm-aak4ms, the user, Dec 31: "couldn't something get lost, because of a compact say… should we make some confirmation of delivery, or keep them
+    persistently"). Told isn't sorted: after a silent answer nobody could tell "read, nothing to do" from "passed over a finding", and promises lived in the conversation alone. In the chat's meta, the apps don't get it:
+    - `Unsorted`: a report of a finished or failed task, from the turn that told of it till it's known what came of it. Known from the tag, `<hegemon-silent sorted="hgm-… hgm-…"/>` (so with no step more of the model's: the note brings the tag ready with
+      the IDs, after the question what in the report isn't a task yet); from what the agent did or said in that turn (`sortReports`: a task added, something put off, words to the user; with several reports at once only for those it named, by ID or title);
+      or from `hegemon task sorted <ID>... "<what came of it>"`. **The bare tag doesn't count**: that's the very case nothing was known about.
+    - `Later`: `hegemon task later [--when <task>]... [--at <time>] "<what>"`, p1, p2… Comes as news (`due`) when all those tasks are over, in whatever project (done, cancelled, deleted; failed isn't over), or at the time; crossed out by `sorted p1` or in the tag.
+    - What's open comes back: with other news (three times at most), once by itself 3 minutes after (`remindAfter`: within the 5 minutes the provider keeps the conversation cached), and with the first message to an agent that has lost the conversation
+      (`ledgerNote`, by `TasksTold` being empty: any compact, also the agent's own or the user's, a switch, a new session). A report whose task goes on again drops out: the next one comes.
+    - The user sees one line in the task's history, "The project chat read the report", and what came of it (event `sorted`). No notification, nothing in the feed or the inbox. HQ has none of this: the project's chat answers for its tasks.
+    - Reports are kept whole (`maxReport` is what the command takes, 64 KB; at 12000 characters five had lost their middle and nobody was told). Cut only for showing: 4000 for the chat, with "SHORTENED" and the command that has it whole (`TaskNews.cut`), 12000 in the
+      app's lists (`shownReport`; the page has it whole in its comments).
+    - Tests: `ledger_test.go`; live `TOWER_PARITY_ONLY=ledger` (`docs/parity.md`, note 52).
   - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.
   - The role is in `managerPrompt`, for every project's chat and agent, not HQ, which has its own; chats going already get it by `promptRev` 23. It changes nothing in "one owner of a matter" (below): tasks still ask other projects directly, the chat only hears of it.
   - **The same question in two places** (`backend/settled.go`; hgm-jw4c25, from hgm-cphcum: the user answered in the task while the chat was writing them the same question).
@@ -672,7 +685,7 @@
   - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server refuses `blocked` while the folder is on another
     branch than the task began on (`offBranch`): the next one would be built on it.
   - The question has to be seen (the user, Dec 24: three tasks waited and it wasn't clear for what, nor how to answer). The report was
-    cut at 1000 characters, and the question with its answers is at its end. Now `maxReport` is 12000 and `clipReport` cuts the middle;
+    cut at 1000 characters, and the question with its answers is at its end. Now a report is kept whole, and `clipReport` cuts the middle where it's shown;
     cards, the history, the push and the note to the project's chat take `theQuestion` (the last paragraph). `hegemon task blocked` without
     a clear question at the end is refused, with why (`asksClearly`). On the page the report is read from top to bottom,
     the question with its answers last (until hgm-x46w4m they came first: "I read it and don't understand what it's about"). Reports cut before this stay cut: the whole one is in the task's session.
