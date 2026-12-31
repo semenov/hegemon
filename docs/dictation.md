@@ -185,6 +185,13 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
 - More words for steno's `baseTerms`, seen in the Dec 22 recordings: "апи" (API), "ВПН" (VPN), "левен лапс" (Eleven Labs).
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.
+- **Other languages than Russian and English** (looked up Dec 31; the user: put it off, keep it in the ideas; proposed for when the first friend with another language comes, who can also judge it by ear).
+  Nothing was tried by us, the numbers are the makers' own, word errors on the go (pieces of 640 ms).
+  - Russian and English stay on GigaAM v4: no language setting on its card, it takes both at once. Russian IT terms 5.1% (Whisper large-v3 9.6; whole recordings), English 8.5% (Nemotron 3.5 at 1120 ms 9.5). English technical terms: measured by nobody.
+  - 19 more: `ai-sage/GigaAM-Multilingual-v2` (MIT, 776M parameters against 238M; about 1.5 GB in FP16, 811 MB INT8, 519 MB INT4 as ONNX): de, es, fr, it, nl, pl, pt, ro, az, ba, be, hy, ka, ky, kk, tg, tk, tt, uz. Streams too; takes a language, several (`ru-en`) or `auto`.
+    First to find out: a Core ML version that streams, its speed and memory on an iPhone.
+  - Chinese, Japanese, Korean, Arabic, Hindi, Ukrainian, Turkish and others: `nvidia/nemotron-3.5-asr-streaming-0.6b` (OpenMDW 1.1, commercial use allowed, 40 locales, Core ML versions by others).
+  - In the app, as proposed: one model on a device, by the phone's language, which can be changed before the download; a language without a model is told so, the keyboard's own microphone works there.
 - Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own
   voices first (free). OpenAI's read-aloud models (`gpt-4o-mini-tts`, `tts-1`) shut down on
   Jan 6, 2027; `gpt-realtime-2.1-mini`, their replacement, converses and may reword.
