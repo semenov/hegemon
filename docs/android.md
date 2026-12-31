@@ -129,7 +129,7 @@ What `docs/protocol-review.md`, 4, assumed, against Google's documents:
 **New, not known then: a second version is coming.** Google's [`android_v2`](https://firebase.google.com/docs/cloud-messaging/send/v2-api) has `remote_notification` with `mutable_content`: Google's part wakes ours, which has 20 s to decrypt and give the text back; if it doesn't, a general text is shown. That is exactly Apple's way, and surer than a data message.
 It's a preview with a client library for trying only, and may change. The old way is called deprecated in places, but Google promises it [for years after the new one is final](https://firebase.google.com/docs/cloud-messaging/troubleshooting). So: the old way now, what's sent made in one function on the relay and what's shown in one on the phone, and go over when it's final.
 
-What there is to do (step 6): the relay takes `kind:"google"`, checks the address, signs in to Google with a service account (a JWT signed with the key, like Apple's, no library) and sends; `UNREGISTERED` (404) means the address is gone, as Apple's 410. [An address dies after 270 days](https://firebase.google.com/docs/cloud-messaging/manage-tokens) without the app; it's told on each connection anyway.
+What there is to do (step 6): the relay takes `kind:"google"` and says so in its `can` (`docs/versions.md`), checks the address, signs in to Google with a service account (a JWT signed with the key, like Apple's, no library) and sends; `UNREGISTERED` (404) means the address is gone, as Apple's 410. [An address dies after 270 days](https://firebase.google.com/docs/cloud-messaging/manage-tokens) without the app; it's told on each connection anyway.
 The server passes `kind` on already. The key's role is to be the narrowest, "Firebase Cloud Messaging API Admin", and it lies where Apple's does (`docs/credentials.md`). Notifications don't depend on whether the chat goes through the relay (the user: they stay free for all).
 
 ## Dictation
@@ -189,7 +189,7 @@ if the relay is ever paid for (`docs/friends-plan.md`), not through Play there. 
 
 - **The name** is `ai.semenov.hegemon`, as on the iPhone. It can never change.
 - **The signing key**: one, made by us once (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
-- **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`hgm-8yyjwe`), loads it and hands it to the system, which asks once whether Hegemon may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
+- **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`appsOut` in the relay, `docs/versions.md`), loads it and hands it to the system, which asks once whether Hegemon may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
 - A release is public: only with the user's yes, as with the server.
 
 ## Steps
@@ -198,7 +198,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 
 | | Step | What works at its end | After |
 |---|---|---|---|
-| 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app, error codes, ready fields, vectors and recorded messages | being done |
+| 0 | The protocol: `hgm-8yyjwe`, then `hgm-3z9ay6` | versions by app and error codes (done Dec 31: the app says `client:"android"`, its `api` begins at 1, and `can` names only what it has: `docs/versions.md`); ready fields, vectors and recorded messages | the second is on the list |
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | tied to a real server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone | 1; the recorded messages of 0 |

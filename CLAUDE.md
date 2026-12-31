@@ -186,7 +186,7 @@ If the deploy's build stops at "exec format error", Docker on this Mac has lost 
 
 Voice and dictation: `docs/dictation.md`.
 
-The protocol, versions of several apps, what to do before Android: `docs/protocol-review.md` (the user, Dec 29: not now, keep it in the list).
+The protocol, versions of several apps, what to do before Android: `docs/protocol-review.md` (taken up Dec 31); Android itself: `docs/android.md`.
 
 Importing hangar/terminal sessions. A warning when Claude's login on the Mac runs out: the
 result event's `credential_expires_at` doesn't predict it (it said 2026-12-10T17:38Z on Dec 5, the
