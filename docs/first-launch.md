@@ -71,3 +71,12 @@ Mended, each a place where one stopped or lost something without a word:
 - **On the Mac the field lost the cursor** when a draft became a chat (`Composer.begun`).
 
 Seen and left: the note about bubblewrap at the installation on Linux sends one to the docs. Not tried: a real sign-in to its end and a real agent's first answer there; the camera; Gatekeeper with an app that's downloaded.
+
+**Walked again the same evening** (hgm-w2pnyj), from https://lunokod.app and the README, with 0.1.1 and then this code put over it as a release does. The command to the code: 8 s. Mended:
+
+- **In macOS's Terminal only the code was seen**: "open Lunokod on the phone" and the word about git stood above it, off the screen. What to do is under the code now (`cmdPair`); after the phone is connected it says that the window can be closed, and git once more.
+- **git, begun from the terminal**: macOS's own window is opened by the installation (`offerGit`), not over ssh and not with `--json`; nobody has to copy `xcode-select --install`.
+- **No app**: the terminal and the README name web.lunokod.app, where the same digits work, with 0.1.1 too. A first project can't be begun there: hgm-z9ddzw.
+- **"Open Lunokod there and press Sign in"** came first, to people who had installed by the command and have no app on that Mac. The terminal is first now, on Android too.
+- **The digits on the phone**: spaces were put into the field between keys, and one typed right then was lost (`PairView.type`). Now what's typed is never rewritten.
+- **"Delete the chats? [y/N]"** at the removal read as "remove at all?". It says now what each key does.
