@@ -95,11 +95,34 @@ One window at a time (`window.lock`): a second start brings the first to the fro
 
 Java tells neither of another network nor of the computer's sleep: `Main.kt` looks every 3 s.
 
+## Notifications (hgm-fjah54, Dec 31)
+
+![A question as a notification](linux-notes.png)
+
+No Google, no Apple: the window has its own connection to each tied computer (`system/Listening.kt`) and there `SUB /notes` (`docs/protocol.md`, Over the connection). **What's told is decided by the server, by the same
+code as a phone's push** (`backend/notes_open.go`); what came during a break is sent afterwards, ten at most, without questions that are over.
+
+- `system/Notes.kt` shows them by the desktop's own service, `org.freedesktop.Notifications` on the session bus (`system/Bus.kt`; dbus-java, all in Java). None while that very chat or task is before the person's eyes: the window has the focus and that page.
+- A later one about the same chat or task takes the last one's place. It goes away once the page is seen, or the question answered elsewhere (the phone, say).
+- A press opens the chat, also on another computer. **Buttons** where the desktop has them: the ready answers, Allow and Don't allow, Go on; a field for one's own words only in KDE (`inline-reply`). GNOME has room for three: with more answers than that there are none, a part of them would mislead.
+  Answers with words only once the person has agreed to that agent (`docs/android-consent.md`); a permission is none.
+- An answer lies in `answers.json` till the computer has it, sent again under the same ID, as on the iPhone (`docs/lock-screen.md`).
+- **A press is believed only from the one that shows notifications**: another program of the session could otherwise allow an agent something.
+- XFCE takes one away after ten seconds, a question too; the dot at the icon stays. GNOME and KDE keep them in their list.
+
+## Without the window
+
+- **Closed by its cross it goes on**, where there's an icon in the panel or a service for notifications; said once, in a notification. With neither it quits, and so it does on a Mac. Quit: the icon's menu, Settings, "This computer", or Ctrl+Q.
+- Back: the icon, a notification, or starting it again (the menu): that's what GNOME has, which has no place for icons.
+- `system/PanelIcon.kt`: StatusNotifierItem, with its menu, as KDE, XFCE, Cinnamon and Ubuntu's GNOME have it. A dot while something waits for the person. Java's `SystemTray` knows only the way before it. A panel that begins later, or anew, gets it too.
+- **With the system** (`system/AtLogin.kt`): `~/.config/autostart/lunokod.desktop`, `lunokod --hidden`, written once, when the first computer is tied. Switched off in Settings, in the icon's menu or in the desktop's own
+  list, it stays off. It starts `…/lunokod/current/lunokod`, so an update changes nothing in it; `install --remove` takes it away. Not for a window with `HEGEMON_WINDOW`.
+- The package's own Java needs `jdk.security.auth` for the session bus: without it there's neither.
+
 ## What isn't there yet
 
 | What | Now | Where it goes |
 |---|---|---|
-| Notifications, an icon in the panel | none | `Told` in `Main.kt`, `system/` |
 | Attachments, files dropped, pictures pasted | "plus" has Secret only | `AttachPanel`, `Taking` in `NotYet.kt`, `views/Composer.kt` |
 | Dictation | no microphone (`HEARS = false`) | `Ears`, `Mic` in `model/`, `system/` |
 | Sites and pages | `localhost` of this computer opens in the browser, others say "not yet" | `SitePage` in `NotYet.kt`; Android's proxy is `views/SitePage.kt` |
@@ -135,6 +158,13 @@ the one command, the menu with the icon, the dock knows the window as ours, `heg
   starts it as the menu does, `Clutter…create_virtual_device` presses (`const Clutter = imports.gi.Clutter` first), `org.gnome.Shell.Screenshot` takes a picture. Its variables (`HEGEMON_RELAY`, `HEGEMON_UPDATES=1`, `LANG`) go to the window.
 - Releases for a trial: `tools/linux-release.py --trial`, twice with `--version`, in a folder as `download/linux-v0.1.0/`, served by `python3 -m http.server`; the relay with `RELEASES_URL` and `LINUX_OUT=0.1.1`;
   `HEGEMON_FROM=http://127.0.0.1:… sh relay/install.sh`. The server's own files, with the same trial key: `docs/release.md`, Trying it.
+
+**Notifications and the icon**, Dec 31, the same Ubuntu, the window from the folder and from the package: XFCE (panel, `xfce4-notifyd`) and GNOME 46 without a panel for icons, each in an Xvfb with a bus of its own
+(`dbus-daemon --session --fork --print-address`, its address into `DBUS_SESSION_BUS_ADDRESS`; `gnome-shell --x11`).
+Tried: a question answered by a button, a permission too, a press that opens the chat, nothing while the chat is open, the menu, `--hidden`, the server restarted. Not tried: KDE and its field for an answer, Cinnamon, a login for real.
+
+- GNOME shows notifications by a program of its own that wants `gjs`; and with `xfce4-notifyd` installed beside it that one may take its place.
+- `~/Dev/<project>/claude-mock-now.json` makes the mock begin a turn by itself; it needs its process alive, so write to the chat once first. `pkill -f` of a word in the same `ssh` line kills the line itself: write `[h]egemon`.
 
 ## Windows
 

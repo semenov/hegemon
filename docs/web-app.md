@@ -148,3 +148,4 @@ The address is an A record in Cloudflare, "DNS only". Tried on the real address 
 | Chrome's [permission for the local network](https://developer.chrome.com/blog/local-network-access) | no: Chrome on computers and Android | a question to the user; a plain `ws://` to the home address, which `backend/direct.go` has already |
 
 Advice: not to begin with it. If it's wanted, WebRTC, as the only one that works on iPhones of all versions; tried on a real iPhone first, a day's work, before anything is built.
+- Notifications for the page: the server has them ready, `SUB /notes` (`docs/protocol.md`, Over the connection; `backend/notes_open.go`), as the window for Linux takes them; not in `webCalls` yet, and the answers go by `POST /api/inbox/answer`.

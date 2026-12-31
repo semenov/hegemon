@@ -11,7 +11,7 @@ root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.p
 JAVA = '21.0.13.1_2'
 SUMS = {'x64': 'bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e', 'arm64': '8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1'}
 # What the window and its libraries call (jdeps), then what no program names: TLS's curves, dates in our languages
-MODULES = 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.localedata'
+MODULES = 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.localedata,jdk.security.auth' # the last for the session bus: whose it is
 LOCALES = 'en,ru,de,fr,es,pt,ja,ko'
 cache = f'{home}/Library/Caches/hegemon-jdk' if sys.platform == 'darwin' else f'{home}/.cache/hegemon-jdk'
 
