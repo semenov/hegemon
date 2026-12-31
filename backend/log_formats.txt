@@ -44,6 +44,8 @@ chat %s: %d queued message(s) never echoed by Claude; marked sent
 chat %s: %d saves in its tail were cut off or are damaged
 chat %s: %s has another chat, %s, and it can't become a topic: %v
 chat %s: %s is in a page already, and stays as it is there
+chat %s: %s of %s sent to %s as %s, %s
+chat %s: %s of %s wasn't sent: %v
 chat %s: %s renamed to %s
 chat %s: %s stays: %v
 chat %s: %v
@@ -106,6 +108,7 @@ chat %s: opencode: the task's rules after a compact: %v
 chat %s: permission reply: %v
 chat %s: pictures: %v
 chat %s: read with its tail, after a stop that wasn't orderly
+chat %s: request %s: %v
 chat %s: saved again, after %s
 chat %s: signed in to %s again: %d tasks go on
 chat %s: task %s answers a question of another project, out of turn
@@ -273,6 +276,7 @@ relay: paired %s (%s)
 relay: what it can isn't known: %v
 reply %s %s: %v
 req %d %s %s
+request for %s of %s: %v
 restart: cutting in between two commands, after %s
 restart: not waiting any longer
 restart: waiting for the chats to be idle, %s at most
