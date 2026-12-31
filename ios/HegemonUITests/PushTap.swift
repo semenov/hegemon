@@ -104,7 +104,7 @@ final class PushTap: XCTestCase {
             if let only, !only.contains(n) { return }
             name = n
             launch(list ? [] : ["-openChat", Self.atlas])
-            XCTAssertTrue(app.descendants(matching: .any)[list ? "row.atlas" : "composer.plus"].firstMatch.waitForExistence(timeout: 20), n)
+            XCTAssertTrue(app.descendants(matching: .any)[list ? "list.settings" : "composer.plus"].firstMatch.waitForExistence(timeout: 20), n)
             sleep(2)
             body()
         }
@@ -113,9 +113,10 @@ final class PushTap: XCTestCase {
         with("plain") { push(garden).tap(); on("garden"); push(["chat": Self.steno]).tap(); on("steno") }
         with("keyboard") {
             tap("composer.field"); app.typeText("not sent yet")
+            let typed = app.descendants(matching: .any)["composer.field"].firstMatch.value as? String // with what an earlier run left
             push(garden).tap(); on("garden")
             push(["chat": Self.atlas]).tap(); on("atlas")
-            XCTAssertEqual(app.descendants(matching: .any)["composer.field"].firstMatch.value as? String, "not sent yet", "what was typed is gone")
+            XCTAssertEqual(app.descendants(matching: .any)["composer.field"].firstMatch.value as? String, typed, "what was typed is gone")
         }
         with("picture") { tap("answer.picture"); push(garden).tap(); on("garden") }
         with("document") { app.links["the notes"].firstMatch.tap(); _ = app.buttons["doc.close"].waitForExistence(timeout: 10); push(garden).tap(); on("garden") }
@@ -137,7 +138,7 @@ final class PushTap: XCTestCase {
         with("settings", list: true) {
             tap("list.settings"); push(garden).tap(); on("garden")
             app.navigationBars.buttons.firstMatch.tap(); sleep(2); shot("settings-back")
-            XCTAssertTrue(app.buttons["row.atlas"].firstMatch.isHittable, "the settings came again")
+            XCTAssertTrue(app.descendants(matching: .any)["list.settings"].firstMatch.isHittable, "the settings came again")
             tap("list.settings")
             XCTAssertTrue(app.descendants(matching: .any)["settings.agents"].firstMatch.waitForExistence(timeout: 5), "the settings don't open any more")
         }
@@ -155,6 +156,7 @@ final class PushTap: XCTestCase {
             }
         }
         with("moving", list: true) { // the list is still going away as the banner is tapped
+            app.swipeUp()
             let b = push(garden).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             app.buttons["row.steno"].firstMatch.tap(); b.tap(); on("garden")
         }
