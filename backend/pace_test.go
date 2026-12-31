@@ -45,7 +45,9 @@ func TestPaceLine(t *testing.T) {
 		if p, ok := at(week(x.used, x.passed)); !ok || p.Until.IsZero() == x.held || p.Turns != x.turns {
 			t.Errorf("%s: %+v", x.name, p)
 		}
+		paceMu.Lock()
 		delete(paceState().Holds, "claude//10080")
+		paceMu.Unlock()
 	}
 	// Stopped at ten points ahead, it goes on at six, about when it said.
 	w := week(.61, .5)
@@ -233,7 +235,11 @@ func TestPaceTurns(t *testing.T) {
 	may := func(chat string, after time.Duration, take bool) bool {
 		return paceTurn("", chat, now.Add(after), take)
 	}
-	wait := func(chat string, after time.Duration) { paceWaits[""] = map[string]time.Time{chat: now.Add(after)} }
+	wait := func(chat string, after time.Duration) {
+		paceMu.Lock()
+		defer paceMu.Unlock()
+		paceWaits[""] = map[string]time.Time{chat: now.Add(after)}
+	}
 	if !may("long", 0, true) || may("other", 5*time.Minute, true) {
 		t.Fatal("one, and then a gap")
 	}
@@ -250,7 +256,9 @@ func TestPaceTurns(t *testing.T) {
 		t.Fatal("one that no longer waits holds nobody")
 	}
 
+	paceMu.Lock()
 	paceNow, paceWaits = &pacer{Holds: map[string]paceHold{}, Begun: map[string]map[string]int64{}}, map[string]map[string]time.Time{}
+	paceMu.Unlock()
 	patch(t, `{"pace":{"claude":{"even":true}}}`)
 	weekUsed(.55, .5)
 	other := addChat("bbbbbbbb-2222-4333-8444-555555555555", "two")
@@ -265,7 +273,9 @@ func TestPaceTurns(t *testing.T) {
 	if jobs != 0 || p == nil || !p.Turn {
 		t.Errorf("%d being done, %+v", jobs, p)
 	}
+	paceMu.Lock() // the step the new task began may still be looking
 	paceState().Begun[""][r.c.meta.ID] -= paceGap.Milliseconds()
+	paceMu.Unlock()
 	other.autoStep()
 	other.mu.Lock()
 	defer other.mu.Unlock()
