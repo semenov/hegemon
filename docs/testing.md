@@ -155,8 +155,9 @@ over 100 ms as it happens ("slow frame: 763 ms; chat 5, events 4, measured 756, 
 `chat`, `row`, `card`, `prose` are bodies drawn again, `measured` a text measured anew (all the chat's at once is the sign of trouble), `updated` a text view
 updated, `events`, `tasks came`, `list came` what the Mac sent. `Frames.note("...")` counts another thing. `-demoScroll YES` (iPhone's simulator too) scrolls by itself after 6 s for 8 s
 (`-demoScrollAfter`, `-demoScrollFor <s>`), its line begins with "probe:"; while an answer streams the chat's own scrolls end it early, so read the "frames:" lines too. `sample <pid>` alongside for a profile (it stops the app for 0.3 s as it starts).
-On the user's own chat: `tools/stage-real-chat.py $S <chat id> [--to <time>] [--no-cards]` makes a scratch state of a copy with its project's tasks made harmless and one that
-writes a step each second; start the server with `$S/bin` first in PATH. An answer that streams: `TestSend` with `<<<[{"say": "..."}]>>>` (`tools/claude-mock.py`).
+On the user's own chat: `tools/stage-real-chat.py $S <chat id> [--to <time>] [--no-cards]` makes a scratch state of a copy with its project's tasks made harmless and three that
+write their steps; start the server with `$S/bin` first in PATH, pair the app. Then `tools/scroll-check.py <sim> $S <chat id>` starts a counter in the chat, scrolls it for 6 s and fails if a frame took over 250 ms (hgm-sewyq8; some 20 s).
+An answer that streams: `TestSend` with `<<<[{"say": "..."}]>>>` (`tools/claude-mock.py`).
 One run says little: that lag came and went by the minute with the times on the cards. Shift the clock (`Date.short`) and compare several minutes, or a "fix" is luck.
 **How smoothly the chat follows an answer** (hgm-ktk8y3): `python3 -u tools/follow-check.py <sim> [text|list|code|table|mixed ...]`, no server: `-demoAnswer` writes an answer into a chat of its own as the server sends it, and the place of the scroll at each frame goes
 into `Documents/follow.csv` (`Net/AnswerProbe.swift` has the arguments; `--before 40` is a long chat). What the numbers mean is at the script's top; a line of 4500 characters takes some 20 s. Before and after: frames over 25 ms 35% → 0.2 to 6%, in a long chat 75% → 2%; main thread's

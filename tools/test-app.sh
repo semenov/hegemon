@@ -3,6 +3,7 @@
 # or two the first time in a copy. After every change of the app. tools/test-app.sh [LostTests | LostTests/testAway ...]: only these.
 me=${0:A} # before the cd: after it a relative $0 leads elsewhere
 cd "${me:h}/../ios" || exit 1
+../tools/inset-check.py || exit 1 # what makes a chat's scroll lag, no time at all
 # What it compiles, all but the first time: only what has changed, so it's no heavy command then.
 if [[ ! -d build/tests/Build/Products && -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; then
   exec hegemon heavy --memory 3G --disk 3G -- "$me" "$@"

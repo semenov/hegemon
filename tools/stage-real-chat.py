@@ -27,7 +27,7 @@ m = d["meta"]
 for k in "session", "resumed_costs", "turn_costs", "next_compact", "tasks_told", "model", "model_id":
     m.pop(k, None)
 m["context_tokens"] = 20000
-m["auto"] = {}
+m["auto"] = {"on": True, "at_once": 3, "two": True}
 if to: d["items"] = [i for i in d["items"] if i.get("ts", "") <= to]
 if not cards: d["items"] = [i for i in d["items"] if i["kind"] != "task"]
 json.dump(d, open(f"{S}/state/chats/{chat}.json", "w"), ensure_ascii=False)
@@ -47,9 +47,17 @@ for f in os.listdir(real + "/tasks"):
     if t.get("status") == "running": t["status"] = "new"
     json.dump(t, open(f"{S}/state/tasks/{f}", "w"), ensure_ascii=False); n += 1
 
-# One that's being done: its session writes a step now and then, as a real one does.
-json.dump({"id": "T-lag", "key": "hgm-aaaaaa", "project": project, "title": "A task that goes on", "text": "Steps, for a load.", "created": 1798157669960, "auto": True,
-           "go": True, "readonly": False, "by": "chat", "status": "new", "order": 0, "events": []}, open(f"{S}/state/tasks/hgm-aaaaaa.json", "w"))
-json.dump([{"cmd": "sleep 5; for i in $(seq 1 4000); do hegemon task step \"Step $i of the load\"; sleep 1; done"}], open(f"{S}/projects/{project}/claude-mock.json", "w"))
+# Three that are being done, in copies of the project: each session writes a step now and then, as a real one does. The chat itself is free:
+# while it answers, the box under it is another one, and the lag of Dec 31 didn't show.
+p = f"{S}/projects/{project}"
+json.dump([{"cmd": "sleep 5; for i in $(seq 1 4000); do hegemon task step \"Step $i of the load\"; sleep 3; done"}], open(p + "/claude-mock.json", "w"))
+git = ["git", "-C", p, "-c", "user.name=t", "-c", "user.email=t@t"]
+subprocess.run(git + ["add", "-A"], check=True)
+subprocess.run(git + ["commit", "-q", "-m", "steps"], check=True)
+json.dump([], open(p + "/claude-mock.json", "w"))
+for i in range(3):
+    key = "hgm-aaaaa" + "abc"[i]
+    json.dump({"id": f"T-lag{i}", "key": key, "project": project, "title": "A task that goes on", "text": "Steps, for a load.", "created": 1798157669960, "auto": True,
+               "go": True, "readonly": False, "by": "chat", "status": "new", "order": i, "events": []}, open(f"{S}/state/tasks/{key}.json", "w"))
 json.dump({"projects_dir": S + "/projects", "mac_name": "Scratch"}, open(S + "/config.json", "w"))
 print(len(d["items"]), "items,", n, "tasks")

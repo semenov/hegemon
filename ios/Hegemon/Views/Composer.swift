@@ -254,7 +254,6 @@ struct Composer: View {
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows, let model {
                         Color.clear.frame(width: modelAtRest(model).width, height: side)
-                            .anchorPreference(key: ModelSlots.self, value: .bounds) { [.rest: $0] }
                             .padding(.trailing, 4) // with the row's own gap: a finger for the microphone doesn't get here
                     }
                     if !rows {
@@ -274,7 +273,6 @@ struct Composer: View {
                     }
                     if let model, !dictation.active {
                         Color.clear.frame(maxWidth: ModelFace.open(model.label, level(model))).frame(height: 36)
-                            .anchorPreference(key: ModelSlots.self, value: .bounds) { [.row: $0] }
                             .layoutPriority(1)
                     }
                     Spacer(minLength: 0)
@@ -288,13 +286,13 @@ struct Composer: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { inside = $0 }
             // One button for both its places, over the empty ones left for it there: it goes from one to the other with the box.
-            .overlayPreferenceValue(ModelSlots.self) { slots in
-                GeometryReader { g in
-                    if let model, !dictation.active, let slot = slots[rows ? .row : .rest] {
-                        modelButton(model, in: g[slot])
-                            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
-                                                    removal: .opacity.animation(.easeOut(duration: 0.1))))
-                    }
+            // Where they are is counted (`modelPlace`), never asked for: with anchors and a GeometryReader here each second of a counter
+            // in the chat took 0.75 s (hgm-sewyq8, docs/chat-ui.md; tools/inset-check.py).
+            .overlay(alignment: rows ? .bottomLeading : .bottomTrailing) {
+                if let model, !dictation.active {
+                    modelButton(model)
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
             }
             .padding(6)
@@ -583,8 +581,20 @@ struct Composer: View {
         return (short, wordings.last!, max(ModelFace.closed(""), min(ModelFace.closed(short), room - 8 - Self.leastField)))
     }
 
-    private func modelButton(_ m: ComposerModel, in place: CGRect) -> some View {
-        Button {
+    /// The model's button in its place: how large it is, and how far from the box's edges the row's other buttons put it.
+    private func modelPlace(_ m: ComposerModel) -> (size: CGSize, edges: EdgeInsets) {
+        let step = side + 8 // a round button and the row's gap
+        if rows {
+            let room = (inside > 0 ? inside : 360) - 3 * step - 8
+            return (CGSize(width: max(0, min(ModelFace.open(m.label, level(m)), room)), height: 36),
+                    EdgeInsets(top: 0, leading: step, bottom: (side - 36) / 2, trailing: 0))
+        }
+        return (CGSize(width: modelAtRest(m).width, height: side), EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: step * (showSend || micLast ? 2 : 1) + 4))
+    }
+
+    private func modelButton(_ m: ComposerModel) -> some View {
+        let place = modelPlace(m)
+        return Button {
             Haptics.tap()
             choosing = true
         } label: {
@@ -596,7 +606,7 @@ struct Composer: View {
         .accessibilityLabel(m.label + (level(m).map { " · " + $0 } ?? ""))
         .accessibilityIdentifier("composer.model")
         .geometryGroup() // moves as one: without it the name left its plate on the way
-        .position(x: place.midX, y: place.midY)
+        .padding(place.edges)
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.

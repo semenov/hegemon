@@ -20,13 +20,6 @@ struct ComposerModel {
     var set: (ModelPick) -> Void
 }
 
-/// The places left for the model's button in the box: at rest before the microphone, with the keyboard in the row of buttons.
-struct ModelSlots: PreferenceKey {
-    enum Place { case rest, row }
-    static let defaultValue: [Place: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [Place: Anchor<CGRect>], nextValue: () -> [Place: Anchor<CGRect>]) { value.merge(nextValue()) { $1 } }
-}
-
 /// The face of the model's button. At rest a quiet name with a small arrow; open, "Opus 5.6 · High" on a plate. One view for both, its
 /// name as wide in either, so that nothing is cut or jumps on the way between them.
 struct ModelFace: View {

@@ -163,7 +163,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - **The model is picked without the keyboard** (the user, Dec 31, hgm-7uhv3f: they hardly type, and it took a tap into the field first): at rest its name stands before the mic, `+  Message        Opus 5.6 ⌄   (mic)`; a tap opens `ModelSheet`,
   the box stays closed. Against tightness the agent's name went out of the placeholder (it was "Message Claude"). Not on a line above the box: the user was against it. No level here, it's in the panel; no plate.
   What fits is measured (`modelAtRest`): first the words give way ("Queue a message" → "Queue"), then the name (`Models.short`: "DeepSeek Flash" → "Flash"), the button never goes. The field keeps 72 pt; the mic is 12 pt away from the button's area.
-  One button for both places, over the box: the rows hold only empty places for it (`ModelSlots`), and it goes between them with the box; its name has the same width in both (`ModelFace`), so nothing is cut on the way.
+  One button for both places, over the box: the rows hold only empty places for it, where they are is counted (`modelPlace`; why not asked: The box under the chat, below), and it goes between them with the box; its name has the same width in both (`ModelFace`), so nothing is cut on the way.
   Without `geometryGroup` its name flew out of its plate, down and sideways, while the keyboard moved (seen frame by frame).
   A task's page and comments have no model of their own in the box, so no button. `ModelAtRest` checks it.
 - A new project opens on the phone with the keyboard closed, so that mic can be hit at once (the user
@@ -332,6 +332,16 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   doesn't cut (Dec 24) this chat always has all 120. `RichText` also keeps the sizes it measured, by width. A new stack of rows: put them in `ColumnRow`.
 - The chat lays out its last 120 items, so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
   until you're back at the end (`ChatView.holdTop`), and then what's on screen is kept in place (`keep`). `ScrollStays`.
+
+## The box under the chat
+
+**Nothing there may ask for its own layout**: no `ViewThatFits`, no `GeometryReader`, no anchors in preferences, in the composer, the buttons over it, a question's card. With such a view each change of a text anywhere in the chat, each
+second of a counter too, goes through the layout of all the chat's rows inside SwiftUI: 240 to 780 ms of the main thread, with none of our rows drawn or measured. Count the places, or write a `Layout`. It has come three times:
+- hgm-cwsswm (Dec 26) and hgm-gc4zcs (Dec 29): `ViewThatFits`, above.
+- hgm-sewyq8 (Dec 31, the user: "the scroll in this chat has begun to lag again"): the model's name in the resting box (5327935, on the phone at 4:15; the first slow frame came at 4:16) took its place from `anchorPreference` in an `overlayPreferenceValue` with a
+  `GeometryReader`. An anchor alone or a reader alone was harmless (52 and 49 ms); a view placed by an anchor inside a reader wasn't. On a copy of the chat: 760 to 836 ms once a second before, 48 to 84 at the most after, the same as without the button.
+- It shows only while the chat is free, its end is out of sight and something counts seconds in it: with an answer going the box is another one, and it was smooth. So a stand where the chat works all the time finds nothing.
+- `tools/inset-check.py` (in `tools/test-app.sh`) stops these words there; a new file that stands under the chat goes into its list. `tools/scroll-check.py` measures on the screen (`docs/testing.md`).
 
 ## Going along with a long answer
 

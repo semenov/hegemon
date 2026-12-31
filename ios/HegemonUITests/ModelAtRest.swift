@@ -25,7 +25,8 @@ final class ModelAtRest: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came with the panel")
         sleep(1)
         Tasks.shot(app, "panel")
-        ModelPanel.pick(app, nil, model.label.hasPrefix("Haiku") ? "Sonnet" : "Haiku")
+        if app.buttons["model.row"].firstMatch.exists { ModelPanel.pick(app, nil, model.label.hasPrefix("Haiku") ? "Sonnet" : "Haiku") }
+        else { app.buttons["model.done"].tap() } // the stand-in for Claude (tools/claude-mock.py) names no models
         XCTAssertTrue(app.buttons["model.done"].waitForNonExistence(timeout: 5))
         sleep(2)
         XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard came after the panel")
