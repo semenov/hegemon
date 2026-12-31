@@ -67,7 +67,11 @@ def menu(word):
     """In the menu over what's selected: a window of its own, which the plain look at the screen doesn't have."""
     def there(): return re.search(rf'text="{word}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', shell('timeout 20 uiautomator dump --windows /sdcard/w.xml >/dev/null 2>&1; cat /sdcard/w.xml; rm -f /sdcard/w.xml', quiet=True))
     b = list(map(int, fits(f'«{word}» is in the menu', there).groups())); shell(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}')
-def items(root, id): return got(f'{root}/state/chats/{id}.json')['items']
+def items(root, id):
+    """As the server has them on disk: the chat's file and what has changed since, its .tail."""
+    at = f'{root}/state/chats/{id}'; all = {i['id']: i for i in got(at + '.json')['items']}
+    for l in open(at + '.tail') if os.path.exists(at + '.tail') else []: all |= {i['id']: i for i in json.loads(l.split(' ', 1)[1]).get('put') or []}
+    return list(all.values())
 
 def limit():
     to('orchard'); fits('when it goes on by itself', lambda: seen('Goes on by itself at', "Don't go on", 'Go on from here with', 'OpenCode')); time.sleep(1); shot('limit')
@@ -76,7 +80,7 @@ def quote():
     to('orchard'); fits('the chat', lambda: seen('The plums died')); hold_on('The plums died'); tap('Select text'); time.sleep(1); hold_on('The plums died', 200); shot('selected'); menu('Reply')
     fits('the quote is in the field', lambda: seen('Remove the quote')); time.sleep(0.8); shot('quote'); tap('Remove the quote'); fits('and out of it', lambda: not seen('Remove the quote')); home()
 def lines():
-    to('orchard'); tap('Files'); tap('Trees.swift'); fits('the file', lambda: seen('let tree3')); hold_on('let tree3 ', 200); shot('lines-selected'); menu('Write about it')
+    to('orchard'); tap('Files'); tap('Trees.swift'); fits('the file', lambda: seen('let tree3')); time.sleep(1); hold_on('let tree3 ', 130); shot('lines-selected'); menu('Write about it')
     fits('its lines in the field', lambda: seen('Trees.swift:3', 'Remove the quote')); time.sleep(0.8); shot('lines'); types('Why three'); tap('Send'); fits('it went to the chat', lambda: any('`Trees.swift:3`' in (i.get('text') or '') and 'Why three' in i['text'] for i in items(A, ORCHARD)))
     shot('lines-sent'); home(); to('orchard'); fits('there with its quote', lambda: seen('Trees.swift:3', 'Why three')); time.sleep(0.6); shot('quoted'); home()
 def queue():
@@ -100,7 +104,7 @@ def site():
     tap("What's wrong here"); types('Make it red'); time.sleep(0.6); shot('place-words'); tap('Send'); fits('it went, with its picture', lambda: any('`dist/index.html` · `' in (i.get('text') or '') and 'Make it red' in i['text'] and i.get('files') or i.get('images') for i in items(A, 'aaaaaaa9-1111-4222-8333-444444444444'))); shot('place-sent'); home()
 def signin():
     opens(link('b')); tap('Connect'); fits('the other computer', lambda: seen('garden')); time.sleep(1); shot('b-home'); to('Water the garden')
-    fits('Codex is signed out', lambda: seen('signed out', 'Sign in to ChatGPT')); shot('signed-out'); tap('Sign in to ChatGPT'); fits('the code', lambda: seen('Open')); time.sleep(1); shot('code')
+    fits('Codex is signed out', lambda: seen('signed out', 'Sign in to ChatGPT')); shot('signed-out'); tap('Sign in'); fits('the code', lambda: seen('Open')); time.sleep(1); shot('code')
     put(B + '/in/codex.in', ''); fits('connected', lambda: seen('Codex is connected')); time.sleep(0.5); shot('connected')
 PARTS = [limit, quote, lines, queue, search, another, sorted_, deleted, site, signin]
 def hold():
