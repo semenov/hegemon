@@ -184,7 +184,8 @@ func TestDirectStrangers(t *testing.T) {
 		}
 		resp.Body.Close()
 	}
-	// Those who say nothing leave room for others.
+	// Those who say nothing leave room for others. The ones above have to be gone first: their ends come a little after ours.
+	waitFor(t, "their places free", func() bool { d.mu.Lock(); defer d.mu.Unlock(); return d.all == 0 })
 	for range directFrom {
 		c, _, err := websocket.Dial(context.Background(), way+"/v1/phone", nil)
 		if err != nil {
