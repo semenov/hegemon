@@ -157,11 +157,17 @@ extension Push: UNUserNotificationCenterDelegate {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = Push.shared
+        #if !targetEnvironment(macCatalyst)
+        ShareWake.register()
+        #endif
         return true
     }
 
     /// Pieces of the speech model came while the app was away.
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        #if !targetEnvironment(macCatalyst)
+        if identifier == ShareWake.session { ShareWake.woken(completionHandler); return } // something shared waits, and there's a network
+        #endif
         VoiceModel.shared.wokenDone = completionHandler
         VoiceModel.shared.connect()
     }

@@ -48,6 +48,8 @@ final class Computers {
         active = true
         Direct.shared.changed = { Computers.shared.current.tryDirect() }
         current.start()
+        ShareInbox.shared.learn()
+        ShareInbox.shared.start()
         ask()
         #if targetEnvironment(macCatalyst)
         if !all.isEmpty { ThisMac.learn() } // the way to the server here goes by this Mac's own address (Direct.isHere)
@@ -58,6 +60,8 @@ final class Computers {
         active = false
         watching?.cancel()
         current.pause()
+        ShareInbox.shared.learn(current)
+        ShareInbox.shared.pause()
     }
 
     /// Goes over to another computer; false if this device isn't tied to it.
@@ -76,6 +80,7 @@ final class Computers {
     /// Newly tied, or again: goes to its chats.
     func paired(_ mac: PairedMac) {
         all = Macs.all
+        ShareInbox.shared.learn()
         stores[mac.id]?.reattach(mac)
         if mac.id == current.mac?.id { current.start() } else { show(mac.id) }
     }
@@ -91,7 +96,9 @@ final class Computers {
         stores[id] = nil
         Macs.remove(id)
         Outbox.shared.forget(computer: id)
+        ShareInbox.shared.forget(computer: id)
         all = Macs.all
+        ShareInbox.shared.learn()
         guard current.mac?.id == id else { return }
         if let next = all.first {
             Macs.select(next.id)

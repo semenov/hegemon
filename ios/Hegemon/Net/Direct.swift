@@ -125,6 +125,7 @@ final class Direct {
 
     // MARK: The permission
 
+    #if !SHARE_EXTENSION // it has no application of its own, and asks for nothing
     /// Whether to say why, and then ask: this computer can be reached directly, and we haven't yet.
     func offers(_ mac: PairedMac?, _ d: DirectInfo?) -> Bool {
         guard !asked, near, let mac, let d, !d.at.isEmpty else { return false }
@@ -148,11 +149,13 @@ final class Direct {
         trying.cancel()
         probe.close()
     }
+    #endif
 
     fileprivate nonisolated static func permitted(_ allowed: Bool) {
         Task { @MainActor in if shared.denied == allowed { withAnimation(.snappy) { shared.denied = !allowed } } }
     }
 
+    #if !SHARE_EXTENSION
     static func openSettings() {
         #if targetEnvironment(macCatalyst)
         let s = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork"
@@ -161,6 +164,7 @@ final class Direct {
         #endif
         if let u = URL(string: s) { UIApplication.shared.open(u) }
     }
+    #endif
 }
 
 /// A WebSocket straight to the computer. Apple's Network, not URLSession: it says at once when the network has gone and whether the system lets us in.

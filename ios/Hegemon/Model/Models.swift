@@ -541,14 +541,6 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var answered: Bool { answer != nil || enclosed != nil }
 }
 
-/// A file attached to a message: saved on the Mac beside the chat.
-struct FileRef: Codable, Equatable, Sendable, Hashable {
-    var name: String
-    var size: Int
-
-    var sizeText: String { Int64(size).formatted(.byteCount(style: .file).locale(Language.shared.locale)) }
-}
-
 private func spoken(_ english: String?, _ russian: String?) -> String? {
     guard let e = english, !e.isEmpty else { return nil }
     return Language.shared.russian ? russian ?? e : e

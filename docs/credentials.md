@@ -3,7 +3,7 @@
 Where each key lies on the user's Mac, the team, the key ids, the commands to put a key in its place: `docs/mine.md` (not in git). Here is what holds for anybody who builds Hegemon.
 
 - Signing is automatic (`-allowProvisioningUpdates`, the team in `ios/Local.xcconfig`) through the Apple ID signed in to Xcode. With "No Accounts" xcodebuild falls back to the wildcard profile, which has no push.
-- App ids: `ai.semenov.hegemon` (push), `ai.semenov.hegemon.notify` (the extension that decrypts notifications), `ai.semenov.hegemon.uitests`.
+- App ids: `ai.semenov.hegemon` (push), `ai.semenov.hegemon.notify` (the extension that decrypts notifications), `ai.semenov.hegemon.share` ("Share", `docs/share.md`), `ai.semenov.hegemon.uitests`. The app and "Share" have a folder in common, the App Group `group.ai.semenov.hegemon`.
 - The `hegemon` command is signed with the same team's "Apple Development" certificate, as `ai.semenov.hegemon.server` (`tools/sign.sh`, `docs/mac-permissions.md`); what others install, with "Developer ID Application" (`docs/release.md`).
 - The relay's environment: `APNS_KEY` (the .p8 in base64), `APNS_KEY_ID`, `APNS_TEAM` for notifications; `RESEND_KEY` and `MAIL_FROM` for the sign-in letters; `OPENROUTER_KEY` for the names of new projects, which only servers up to 0.1.1 still ask for.
   Without one of them its part is off, and the relay says so at its start.

@@ -50,6 +50,9 @@ targets:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        # What was shared and couldn't go at once (Model/ShareWake.swift).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
         UIAppFonts:
           - Exo2-Regular.ttf
           - Exo2-Italic.ttf
@@ -60,6 +63,8 @@ targets:
           - JetBrainsMono-Medium.ttf
     dependencies:
       - target: HegemonNotify
+        platformFilter: iOS
+      - target: HegemonShare
         platformFilter: iOS
     settings:
       base:
@@ -86,6 +91,65 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         # the iPad turns every way (the phone stays upright)
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+  # Hegemon in other apps' "Share" (docs/share.md). It sends by itself, so it has the app's connection and reads the phone's key: that's why it's
+  # in the app's own keychain group.
+  HegemonShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HegemonShare
+      - path: Shared/AppGroup.swift
+      - path: Hegemon/Fonts
+        excludes: [JetBrainsMono-*]
+      - path: ../backend/russian.json
+        buildPhase: resources
+      - path: Hegemon/Model/Attached.swift
+      - path: Hegemon/Model/Language.swift
+      - path: Hegemon/Model/ShareQueue.swift
+      - path: Hegemon/Model/ShareWake.swift
+      - path: Hegemon/Model/Versions.swift
+      - path: Hegemon/Net/Direct.swift
+      - path: Hegemon/Net/Keychain.swift
+      - path: Hegemon/Net/Log.swift
+      - path: Hegemon/Net/Macs.swift
+      - path: Hegemon/Net/Relay.swift
+      - path: Hegemon/Views/Buttons.swift
+      - path: Hegemon/Views/PasteImages.swift
+      - path: Hegemon/Views/PlainTyping.swift
+      - path: Hegemon/Views/Theme.swift
+      - path: Shared/PushBox.swift
+    info:
+      path: HegemonShare/Info.plist
+      properties:
+        CFBundleDisplayName: Hegemon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIAppFonts: [Exo2-Regular.ttf, Exo2-Italic.ttf, Exo2-Medium.ttf, Exo2-SemiBold.ttf, Exo2-Bold.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.share
+        CODE_SIGN_ENTITLEMENTS: HegemonShare/HegemonShare.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SHARE_EXTENSION
 
   # Decrypts the notifications (docs/secrets-push.md).
   HegemonNotify:
@@ -137,6 +201,7 @@ targets:
       - path: Hegemon
         excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, "*.entitlements"]
       - path: Shared
+      - path: HegemonShare/Shared.swift
       # What the server sends, recorded: its tests hold the same files (protocol/README.md).
       - path: ../protocol
         type: folder
