@@ -81,7 +81,11 @@ type pusher struct {
 func signedBody(w http.ResponseWriter, r *http.Request, context, op string, most int64) (mac string, body []byte, ok bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
 	if err != nil {
-		fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
+		if big := new(http.MaxBytesError); errors.As(err, &big) {
+			fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
+		} else {
+			fail(w, http.StatusRequestTimeout, errors.New("the request didn't come whole"))
+		}
 		return
 	}
 	var t pushToken

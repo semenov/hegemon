@@ -16,7 +16,7 @@ import (
 func TestSlowPhone(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_, ws := newTestRelay(t)
+	srv, ws := newTestRelay(t)
 	key := newKey()
 	m, _ := signIn(t, ctx, ws, key, key)
 	channel := func() (*websocket.Conn, uint32) {
@@ -36,6 +36,7 @@ func TestSlowPhone(t *testing.T) {
 	fast, fastCh := channel()
 	big := make([]byte, 1<<20)
 	rand.Read(big)
+	idle := relayOf(srv).memory.size()
 	for i := range 40 {
 		if err := m.conn.Write(ctx, websocket.MessageBinary, frame(slowCh, frameData, big)); err != nil {
 			t.Fatal(err)
@@ -55,9 +56,9 @@ func TestSlowPhone(t *testing.T) {
 	if _, f, err := m.conn.Read(ctx); err != nil || binary.BigEndian.Uint32(f) != slowCh || f[4] != frameClose {
 		t.Fatalf("the slow one stays: %v %v", f, err)
 	}
-	for end := time.Now().Add(3 * time.Second); waiting.Load() != 0; time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(3 * time.Second); relayOf(srv).memory.size() > idle; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
-			t.Fatalf("%d bytes are still kept for it", waiting.Load())
+			t.Fatalf("%d bytes are still kept for it", relayOf(srv).memory.size()-idle)
 		}
 	}
 }
@@ -101,9 +102,9 @@ func TestLastWords(t *testing.T) {
 
 // With all the queues together past the limit, only those far behind go.
 func TestAllBehind(t *testing.T) {
-	was := allBehind
-	allBehind = 4 << 20
-	defer func() { allBehind = was }()
+	was := roomForAll
+	roomForAll = 6 << 20
+	defer func() { roomForAll = was }()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_, ws := newTestRelay(t)

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"sync"
-	"sync/atomic"
 
 	"github.com/coder/websocket"
 )
@@ -15,14 +14,8 @@ import (
 // Frames can't be left out, the encryption counts them. So a phone too far behind is disconnected: it comes back
 // by itself and asks for what's new, as after any break.
 
-// Variables for the tests.
-var (
-	phoneBehind = 16 << 20 // for one phone: a long chat and a few pictures at once are several MB
-	allBehind   = 48 << 20 // for all of them, of the container's 128 MB: past it those with more than fairShare waiting go
-	fairShare   = 1 << 20
-)
-
-var waiting atomic.Int64 // bytes in all the queues
+// What all the queues hold together is in the count of the memory (memory.go), under the network of the Mac that sends.
+const phoneBehind = 16 << 20 // for one phone: a long chat and a few pictures at once are several MB
 
 type phone struct {
 	conn *websocket.Conn
@@ -37,12 +30,22 @@ type phone struct {
 	mu    sync.Mutex
 	queue [][]byte
 	size  int
+	hold  *hold         // the queue's part of the memory
 	bye   func()        // after the last frame
 	over  bool          // nothing more is taken
 	news  chan struct{} // something in the queue, or bye
 }
 
-func newPhone(c *websocket.Conn) *phone { return &phone{conn: c, news: make(chan struct{}, 1)} }
+func newPhone(c *websocket.Conn, r *memory, macNet string) *phone {
+	p := &phone{conn: c, news: make(chan struct{}, 1)}
+	p.hold = r.open(macNet, func() {
+		c.CloseNow()
+		p.mu.Lock()
+		p.drop()
+		p.mu.Unlock()
+	})
+	return p
+}
 
 // send queues a frame; it never waits for the phone.
 func (p *phone) send(data []byte) {
@@ -51,14 +54,14 @@ func (p *phone) send(data []byte) {
 	if p.over {
 		return
 	}
-	if behind := p.size + len(data); p.size > 0 && (behind > phoneBehind || behind > fairShare && int(waiting.Load())+len(data) > allBehind) {
+	costs := len(data) + frameCosts
+	if p.size > 0 && p.size+costs > phoneBehind || !p.hold.take(costs) {
 		p.drop()
 		go p.conn.CloseNow()
 		return
 	}
 	p.queue = append(p.queue, data)
-	p.size += len(data)
-	waiting.Add(int64(len(data)))
+	p.size += costs
 	p.poke()
 }
 
@@ -83,7 +86,7 @@ func (p *phone) poke() {
 
 // drop forgets what's waiting. Caller holds p.mu.
 func (p *phone) drop() {
-	waiting.Add(-int64(p.size))
+	p.hold.done()
 	p.queue, p.size, p.over = nil, 0, true
 }
 
@@ -112,8 +115,8 @@ func (p *phone) run(ctx context.Context) {
 			if len(p.queue) > 0 { // else dropped meanwhile
 				p.queue[0] = nil
 				p.queue = p.queue[1:]
-				p.size -= len(next)
-				waiting.Add(-int64(len(next)))
+				p.size -= len(next) + frameCosts
+				p.hold.give(len(next) + frameCosts)
 			}
 			p.mu.Unlock()
 		case bye != nil:

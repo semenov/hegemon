@@ -95,6 +95,7 @@ type relay struct {
 	macs   map[string]*mac
 	guests map[string]*guest // the computers that were here lately (guests.go)
 	open   map[string]int    // open connections by network
+	memory *memory           // what they hold (memory.go)
 
 	began, cleared time.Time
 
@@ -153,19 +154,16 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, who)
 		return
 	}
-	if !rl.enter(net) {
-		tooMany(w, "this network")
-		return
-	}
-	defer rl.exit(net)
 	c, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
 	}
 	defer c.CloseNow()
-	c.SetReadLimit(maxFrame + 5)
+	c.SetReadLimit(authSays) // until it has signed
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	in := &reader{c: c, hold: holdOf(r)}
+	in.hold.endsBy(func() { c.CloseNow() })
 
 	// Sign in: an Ed25519 signature over the challenge, by the key whose hash is the ID.
 	nonce := make([]byte, 32)
@@ -175,7 +173,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actx, acancel := context.WithTimeout(ctx, authTimeout)
-	_, data, err := c.Read(actx)
+	data, err := in.next(actx, 0)
 	acancel()
 	if err != nil {
 		return
@@ -195,6 +193,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		c.Close(websocket.StatusPolicyViolation, "sign in")
 		return
 	}
+	c.SetReadLimit(maxFrame + 5)
 	if c.Write(ctx, websocket.MessageText, []byte(`{"ok":true}`)) != nil {
 		return
 	}
@@ -232,7 +231,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 	go keepalive(ctx, c)
 
 	for {
-		_, data, err := c.Read(ctx)
+		data, err := in.next(ctx, 0)
 		if err != nil {
 			return
 		}
@@ -275,11 +274,6 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, who)
 		return
 	}
-	if !rl.enter(net) {
-		tooMany(w, "this network")
-		return
-	}
-	defer rl.exit(net)
 	c, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -288,6 +282,8 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 	c.SetReadLimit(strangerSays) // until it's welcomed (door.go)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	in := &reader{c: c, hold: holdOf(r)}
+	in.hold.endsBy(func() { c.CloseNow() })
 	came := time.Now()
 
 	online := func() *mac {
@@ -299,7 +295,7 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		c.Close(codeOffline, "mac offline")
 		return
 	}
-	data, err := firstWords(ctx, c)
+	data, err := firstWords(ctx, in)
 	if err != nil {
 		return
 	}
@@ -308,8 +304,8 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		c.Close(codeOffline, "mac offline")
 		return
 	}
-	p := newPhone(c)
-	p.net, p.mark = neighbours(net), deviceMark(readOpening(data).Key)
+	p := newPhone(c, rl.memory, m.net)
+	p.net, p.mark = neighbours(net), deviceMark(readOpening(data[5:]).Key)
 	p.known = rl.isDevice(id, p.mark)
 	if !m.letIn(p) {
 		c.Close(codeTooMany, "too many connections")
@@ -340,18 +336,20 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 	for said := 1; ; said++ {
 		here, welcomed := m.has(p)
 		if !here { // said goodbye to: it's closed once it has read that, or in a few seconds
-			c.Read(ctx)
+			in.next(ctx, 0)
 			return
 		}
 		if !welcomed && said > strangerMsgs {
 			c.Close(websocket.StatusPolicyViolation, "no introduction")
 			return
 		}
-		if write(m.ctx, m.conn, frame(p.ch, frameData, data)) != nil {
+		binary.BigEndian.PutUint32(data, p.ch)
+		data[4] = frameData
+		if write(m.ctx, m.conn, data) != nil {
 			c.Close(codeOffline, "mac went offline")
 			return
 		}
-		if _, data, err = c.Read(ctx); err != nil {
+		if data, err = in.next(ctx, 5); err != nil {
 			return
 		}
 	}
@@ -392,8 +390,10 @@ func main() {
 	go rl.report()
 	go rl.accounts.keepSeen()
 	mux := rl.routes()
+	limitGo()
 
-	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout: 5 * time.Minute, ConnContext: smallBuffers}
 	go func() {
 		log.Printf("tower-relay on :%s, files in %s", port, rl.blobs.dir)
 		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
@@ -418,13 +418,13 @@ func newRelay(dataDir string) (*relay, error) {
 	if err != nil {
 		return nil, err
 	}
-	rl := &relay{macs: map[string]*mac{}, guests: map[string]*guest{}, open: map[string]int{}, began: time.Now(),
+	rl := &relay{macs: map[string]*mac{}, guests: map[string]*guest{}, open: map[string]int{}, memory: newMemory(), began: time.Now(),
 		blobs: blobs, accounts: acc, models: filepath.Join(dataDir, "models")}
 	blobs.standing, acc.knows = rl.standing, rl.knows
 	return rl, nil
 }
 
-func (rl *relay) routes() *http.ServeMux {
+func (rl *relay) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/mac", rl.serveMac)
 	mux.HandleFunc("GET /v1/phone", rl.servePhone)
@@ -446,7 +446,7 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("GET /signin", page(signInHTML))
 	mux.HandleFunc("GET /install", serveInstall)
 	mux.HandleFunc("GET /dl/{version}/{file}", serveRelease)
-	return mux
+	return rl.countIn(mux)
 }
 
 func page(html string) http.HandlerFunc {

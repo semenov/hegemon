@@ -25,7 +25,7 @@ const (
 	newFor     = 24 * time.Hour
 	comingBack = 10 * time.Minute
 	maxGuests  = 20000
-	// Open connections of one network, computers and devices together: each takes some 30 KB of the container's 128 MB.
+	// Open connections and requests of one network, computers and devices together (memory.go counts what they hold).
 	maxOpen = 400
 )
 

@@ -9,8 +9,6 @@ import (
 	"net/netip"
 	"slices"
 	"time"
-
-	"github.com/coder/websocket"
 )
 
 // Who gets one of a computer's places. Anybody who knows a computer's ID can connect here, and only the computer can tell its own
@@ -199,10 +197,9 @@ func (m *mac) has(p *phone) (here, welcomed bool) {
 	return m.phones[p.ch] == p && !p.out, p.welcomed
 }
 
-// firstWords waits for what a new connection says first.
-func firstWords(ctx context.Context, c *websocket.Conn) ([]byte, error) {
+// firstWords waits for what a new connection says first; five bytes before it are for the channel.
+func firstWords(ctx context.Context, in *reader) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, introduction)
 	defer cancel()
-	_, data, err := c.Read(ctx)
-	return data, err
+	return in.next(ctx, 5)
 }

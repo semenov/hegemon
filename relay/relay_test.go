@@ -49,9 +49,22 @@ type testMac struct {
 
 // signIn connects as a Mac, signing the challenge with key (or with `signer` to forge).
 func signIn(t *testing.T, ctx context.Context, ws string, key, signer ed25519.PrivateKey) (*testMac, string) {
+	return signInWith(t, ctx, ws, key, signer, nil)
+}
+
+// signInFrom connects as a Mac at this address.
+func signInFrom(t *testing.T, ctx context.Context, ws string, key ed25519.PrivateKey, address string) *testMac {
+	m, reply := signInWith(t, ctx, ws, key, key, http.Header{"X-Forwarded-For": {address}})
+	if m == nil || reply != `{"ok":true}` {
+		t.Fatalf("connecting: %q", reply)
+	}
+	return m
+}
+
+func signInWith(t *testing.T, ctx context.Context, ws string, key, signer ed25519.PrivateKey, h http.Header) (*testMac, string) {
 	pub := key.Public().(ed25519.PublicKey)
 	id := macID(pub)
-	c, _, err := websocket.Dial(ctx, ws+"/v1/mac?id="+id, nil)
+	c, _, err := websocket.Dial(ctx, ws+"/v1/mac?id="+id, &websocket.DialOptions{HTTPHeader: h})
 	if err != nil {
 		t.Fatal(err)
 	}
