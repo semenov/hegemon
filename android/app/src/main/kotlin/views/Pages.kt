@@ -30,6 +30,11 @@ import kotlinx.serialization.Serializable
     @Serializable data class Pair(val again: Boolean = false) : Route
 }
 
+/** What the page shows, for the notifications: the computer sends none about it. */
+val Route.place get() = when (this) { is Route.Chat -> Place(chat = id); is Route.Task -> Place(task = id); is Route.Waiting -> Place(entry = entry); else -> Place() }
+/** Where a tapped notification leads, in the order the iPhone has (Push.swift). */
+val Place.route: Route? get() = if (task != null && chat != null) Route.Task(chat, task) else if (entry != null) Route.Waiting(entry) else chat?.let(Route::Chat)
+
 /** What's open on each computer, by its ID, and which half of its main screen is on. */
 class Pages private constructor(was: Kept) {
     @Serializable private data class Kept(val open: Map<String, List<Route>> = emptyMap(), val topics: Set<String> = emptySet())
@@ -42,6 +47,8 @@ class Pages private constructor(was: Kept) {
     fun go(computer: String, r: Route) { val now = of(computer); if (now.last() != r) open[computer] = now + r }
     fun back(computer: String) { val now = of(computer); if (now.size > 1) open[computer] = now.dropLast(1) }
     fun home(computer: String) { open.remove(computer) }
+    /** From a notification: over the main screen, whatever was open before, so that back leads to the list. */
+    fun lead(computer: String, r: Route) { if (of(computer).last() != r) open[computer] = home + r }
     /** A computer was tied: the page that did it goes, and the settings it was opened from. */
     fun tied() { for ((c, all) in open.toMap()) if (all.any { it is Route.Pair }) home(c) }
 

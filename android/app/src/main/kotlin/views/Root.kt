@@ -29,6 +29,10 @@ import androidx.navigation3.ui.NavDisplay
     LaunchedEffect(tied) { if (tied != seen) { seen = tied; pages.tied() } }
     SideEffect { Computer.linux = store?.linux == true }
 
+    val top = store?.let { pages.of(it.computer.id).last() }
+    LaunchedEffect(store, top) { if (top != null) store.page = top.place }
+    LaunchedEffect(store, computers.arrived) { if (store != null) computers.arrived?.let { to -> to.route?.let { pages.lead(store.computer.id, it) }; computers.arrived = null } }
+
     if (store == null) PairPage(tying) else key(store.computer.id) {
         val id = store.computer.id
         // NavDisplay keeps a page as it was first given while what's open doesn't change; tied again, the computer has another store

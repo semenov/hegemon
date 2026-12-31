@@ -73,6 +73,15 @@ def main():
 def rest(run):
     tap('The disk is nearly full'); fits('a tap goes over to the computer it came from', lambda: seen('base', 'backups')); shot('tapped')
     fits('and the tapped one is gone', lambda: not has('Hegemon', 'disk is nearly', 'questions'))
+    # To the page, and nothing about it while it's on the screen
+    shell('input keyevent HOME'); time.sleep(1); answer('Взял гибрид.'); fits('an answer again', lambda: has('city-bike', 'Взял гибрид', 'done'))
+    shell('cmd statusbar expand-notifications'); time.sleep(1.5); tap('Взял гибрид.')
+    fits("a tap opens the chat's page, on its computer", lambda: seen('city-bike') and not seen('Projects') and not seen('backups')); shot('page'); time.sleep(1)
+    answer('Доставят в среду.'); time.sleep(4); assert not has('city-bike', 'Доставят', 'done'), 'a note about the chat on the screen'
+    fits('about the chat on the screen nothing comes', lambda: True)
+    shell('input keyevent HOME'); time.sleep(1.5); answer('Или в четверг.'); fits('off the screen it does again', lambda: has('city-bike', 'в четверг', 'done'))
+    run(); shell('input keyevent BACK'); fits('back from the page leads to the list', lambda: seen('MacBook Pro', 'Projects'))
+    shell('input keyevent HOME')
     # Not for this phone's key
     was = open(f'{S}/a/state/devices.json').read()
     state('a', lambda d: d.update(key=base64.b64encode(b'\x09' + os.urandom(31)).decode()))

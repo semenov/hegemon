@@ -51,4 +51,13 @@ class NotesTest {
         assertFalse(Place().shows(PushNote("a", "b")))
         assertFalse(Place(task = "t1").shows(PushNote("a", "b", chat = "c1")))
     }
+
+    @Test fun aTapLeadsToThePage() {
+        assertEquals(Route.Task("c", "t"), Place("c", "t", "e").route)
+        assertEquals(Route.Waiting("e"), Place("c", null, "e").route)
+        assertEquals(Route.Chat("c"), Place("c").route)
+        assertEquals(null, Place().route)
+        for (r in listOf(Route.Task("c", "t"), Route.Waiting("e"), Route.Chat("c"))) assertTrue(r.place.shows(PushNote("", "", "c", "t", "e")))
+        assertFalse(Route.Home.place.shows(PushNote("", "")))
+    }
 }
