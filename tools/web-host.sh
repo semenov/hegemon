@@ -1,6 +1,6 @@
 #!/bin/sh
 # The page for other devices (docs/web-app.md, From other devices): tools/web-host.sh [folder] puts together what stands at its address, dist/web-host by
-# default: the built page, the words, web/host. It publishes nothing: `homebase deploy` from that folder does, with the user's yes.
+# default: the built page, the words, web/host. It publishes nothing: `homebase deploy` from that folder does (docs/web-app.md, A new version of the page).
 # VITE_RELAY=ws://127.0.0.1:<port> makes one for a scratch relay (tools/web-remote.py).
 set -e
 cd "$(dirname "$0")/.."

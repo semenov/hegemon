@@ -176,14 +176,14 @@ What lessens it: nothing else on that host, no scripts from outside, the CSP wit
 Seen so, Dec 31, in Chromium, Playwright's WebKit and Firefox: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
   the computer gone and back, taken off from either side. Not on a real iPhone.
 
-**A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user's yes was for this address and this page.
-Search, quotes, the queue and keys (hgm-zrqf7f) aren't there yet: that task was to publish nothing.
+**A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user agreed (Dec 31, hgm-t4yc6f) to this page and its documentation being updated from now on without a question:
+so a task that changes `web/` does it itself. Nothing else goes to this address. The relay only if the page needs it, by its own rules.
 
 1. `tools/web-host.sh`, then `hegemon use hegemon-web -- homebase deploy dist/web-host` (the app `lunokod-web` on base, where lunokod.app is).
 2. `tools/web-remote.py check https://web.lunokod.app`, from the same commit.
 3. What the page needs of the relay goes out before it, `docs/how-we-work.md`. `WEB_ORIGIN` is in the relay's environment (`homebase env --prod` from `relay/`): without it no page is let in.
 
-The address is an A record in Cloudflare, "DNS only". Tried on the real address with a scratch server on the real relay: digits, a chat with a file, a reload, taken off from the page. The risk is told in `relay/privacy.*.md` and `manual/en/browser.md`.
+The address is an A record in Cloudflare, "DNS only". Tried on the real address with a scratch server on the real relay, in WebKit and Firefox: digits, a chat with a file, search, a notification (a stand-in), a reload, taken off from the page. The risk is told in `relay/privacy.*.md` and `manual/en/browser.md`.
 
 **Second step, only if the relay turns out slow or dear: directly, in one network, without a certificate.** The two find each other through the relay, and our sealed protocol goes inside.
 
