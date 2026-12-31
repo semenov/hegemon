@@ -85,7 +85,8 @@ Since API 3 `backend/repeat.go` does it once and gives the first one's answer to
 `curl -fsSL https://hegemon.semenov.ai/dl/0.1.0/hegemon-darwin-arm64.gz | gunzip`, with `TOWER_OLD=1`. An app from before: `git archive <commit>` into a folder, build there. In `serve.log` the change is once, then "came again: the same answer".
 A release build has to compile: `xcodebuild -configuration Release` now and then; `Log.probe` does nothing in it.
 
-**What was tried, Dec 31** (hgm-8yyjwe): TRIED
+**What was tried, Dec 31** (hgm-8yyjwe), in the simulator and with a Go client: today's app with the released server 0.1.0 (the line over the list, the settings), with today's, and with today's server behind the relay from before; the apps of Dec 24 and of that night
+with today's server and relay; the server from before behind today's relay. For an app that's too old, a wished one and a released one: a server with other `appRules`, a relay with an `appsOut`, `TOWER_LOOK=1`.
 
 **The numbers until 16**; since then new things have names only.
 

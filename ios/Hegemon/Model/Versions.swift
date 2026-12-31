@@ -131,12 +131,13 @@ struct OldComputerNote: View {
                 Haptics.tap()
                 withAnimation(.snappy) { open.toggle() }
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Text(tr("The computer has an old Hegemon", "На компьютере старый Hegemon")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    if !open { Text(tr("Update", "Обновить")).font(.ui(14, .medium)).foregroundStyle(Theme.link) }
-                    Image(systemName: "chevron.down").font(.ui(11, .semibold)).foregroundStyle(Theme.faint).rotationEffect(.degrees(open ? 180 : 0))
+                    Spacer(minLength: 0)
+                    if open { Image(systemName: "chevron.up").font(.ui(11, .semibold)).foregroundStyle(Theme.faint) } else {
+                        Text(tr("Update", "Обновить")).font(.ui(14, .medium)).foregroundStyle(Theme.link).fixedSize()
+                    }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 13)
                 .contentShape(Rectangle())

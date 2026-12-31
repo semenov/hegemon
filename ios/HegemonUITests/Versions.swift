@@ -18,6 +18,8 @@ final class Versions: XCTestCase {
         func see(_ e: XCUIElement) { for _ in 0..<8 where !e.isHittable { app.swipeUp(velocity: 600) } }
         let gear = app.buttons["list.settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 20))
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"] // a new app's question about notifications
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
         sleep(6) // the list, and the version
         shot("0-list")
         // One from before what the app is made for: a line over the list, a tap shows how, and the chats are there all the same.
@@ -43,17 +45,20 @@ final class Versions: XCTestCase {
             return
         }
 
-        // The change is made, its answer is lost, the connection breaks.
-        let text = app.switches["settings.pushDone"]
-        see(text)
-        let was = text.value as? String
-        FileManager.default.createFile(atPath: dir.appendingPathComponent("ask-lose").path, contents: nil)
-        text.switches.firstMatch.tap()
-        sleep(5)
-        shot("2-lost")
-        let ok = app.alerts.buttons["OK"]
-        XCTAssertEqual(ok.exists, old, "an old server isn't asked twice, a new one answers the second time")
-        if ok.exists { ok.tap() } else { XCTAssertNotEqual(text.value as? String, was) }
+        // 0.1.0 has no such setting yet: there's nothing to change there.
+        if app.switches["settings.pushDone"].exists {
+            // The change is made, its answer is lost, the connection breaks.
+            let text = app.switches["settings.pushDone"]
+            see(text)
+            let was = text.value as? String
+            FileManager.default.createFile(atPath: dir.appendingPathComponent("ask-lose").path, contents: nil)
+            text.switches.firstMatch.tap()
+            sleep(5)
+            shot("2-lost")
+            let ok = app.alerts.buttons["OK"]
+            XCTAssertEqual(ok.exists, old, "an old server isn't asked twice, a new one answers the second time")
+            if ok.exists { ok.tap() } else { XCTAssertNotEqual(text.value as? String, was) }
+        } else { XCTAssertTrue(old) }
 
         let forget = app.buttons["settings.forget"]
         see(forget)
