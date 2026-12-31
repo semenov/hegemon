@@ -2,7 +2,7 @@
 """Tasks and the inbox on Android, tried on this copy's emulator against a relay and a server of its own with the chats and tasks of stage-inbox.py
 (docs/android.md, Tasks and the inbox): what waits, answered from there; a task's page with its comments, started, cancelled, returned; search and history.
   tools/android.sh run && tools/android-tasks.py <dir with relayd, hegemon and client.test> [port]      (hegemon also as backend/hegemon)
-Three and a half minutes. Its screenshots are in <dir>/shots."""
+Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half. Its screenshots are in <dir>/shots."""
 import json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True
 from android_check import *
@@ -20,6 +20,27 @@ def write(text):
     out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml', quiet=True)
     x0, y0, x1, y1 = map(int, re.findall(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out)[-1])
     shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}'); time.sleep(0.6); shell("input text '" + text.replace(' ', '%s') + "'"); time.sleep(0.4)
+
+def lying(): return len(shell(f'run-as {APP} ls no_backup/enclosed 2>/dev/null', quiet=True).split())
+def attach():
+    """A file and a secret go into the field."""
+    tap('Attach'); time.sleep(0.5); tap('Files'); fits("the system's files", lambda: seen('Plan.txt') or seen('Downloads', 'Recent'), 30)
+    if not seen('Plan.txt'): tap('Show roots'); tap('Downloads')
+    tap('Plan.txt'); fits('the file is there', lambda: seen('Plan.txt', 'Remove') and lying() == 1)
+    tap('Attach'); time.sleep(0.5); tap('Secret'); fits('the page of a secret', lambda: seen('Token, key or password')); time.sleep(1); shell("input text 's3cret-value'"); time.sleep(0.5)
+    tap('Add'); fits('a secret, without its value', lambda: seen('12 characters') and not seen('s3cret'))
+
+def attached():
+    """What goes with a comment, under a question and under a task."""
+    links = stage('a', fill=fill)
+    open(S + '/Plan.txt', 'w').write('the plan\n' * 2000); adb('push', S + '/Plan.txt', '/sdcard/Download/Plan.txt'); shell('content call --uri content://media --method scan_volume --arg external_primary', quiet=True)
+    start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('Inbox: 4')); shell(f'am start -W -n {APP}/.TestClip')
+    tap('Inbox: 4'); tap(fits('the inbox', lambda: next((t for t, _ in screen() if t.startswith('Buy atlas-maps.com')), None))); fits('a question', lambda: seen('What happened', 'Attach'))
+    attach(); write('And after the first year'); shell('input keyevent 279'); fits('a pasted picture', lambda: lying() == 2); time.sleep(0.5); shot('question-attached')
+    tap('Send'); fits('the agent answers under it', lambda: seen('it costs 14 dollars a year'), 60); fits('what came with it is under the words', lambda: seen('1 picture · Plan.txt · a secret') and lying() == 0); shot('question-said')
+    back(); back(); tap('Tasks'); tap('Water the garden without us'); fits("a task's page", lambda: seen('Set by:', 'Attach'))
+    attach(); shot('task-attached'); tap('Send'); fits('a comment without words', lambda: lying() == 0 and seen('Plan.txt · a secret') and not seen('Remove'), 60); time.sleep(1); shot('task-said')
+    e = [e for e in lies('b3wait')['events'] if e.get('with')][-1]['with']; assert e['files'][0]['name'] == 'Plan.txt' and e['secrets'] == 1, e
 
 def main():
     links = stage('a', fill=fill)
@@ -67,4 +88,4 @@ def main():
     tap('The drip hose, 80 euros'); fits('answered: the task goes on', lambda: lies('b3wait')['status'] != 'needs_you')
 
 shell('settings put secure show_ime_with_hard_keyboard 1')
-run(main)
+run(attached if 'attached' in sys.argv else main)

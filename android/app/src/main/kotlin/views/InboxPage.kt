@@ -117,7 +117,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
 
     Written({ Column(Modifier.background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         PageBar("", back) { if (e != null && e.closed == null && e.kind == "question") IconPress(Glyph.Dots, tr("More", "Ещё"), Theme.text) { menu = true } }
-    } }, { if (e != null && e.kind != "stopped" && e.kind != "signin" && e.item != null) Composer(own.field, listOf(tr("Write a comment", "Написать комментарий")), { said = true; own.say() }, sending = own.sending, plain = true) }) { room -> CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides pictures, LocalItem provides e?.item.orEmpty()) {
+    } }, { if (e != null && e.kind != "stopped" && e.kind != "signin" && e.item != null) Composer(own.field, listOf(tr("Write a comment", "Написать комментарий")), { said = true; own.say() }, sending = own.sending) }) { room -> CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides pictures, LocalItem provides e?.item.orEmpty()) {
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(20.dp, room.calculateTopPadding() + 4.dp, 20.dp, room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (e == null) return@LazyColumn item(" wait") { Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) { own.problem?.let { Text(it, style = quiet(15)) } ?: Waiting() } }
             item(" entry") { Column(readable.fillMaxWidth().padding(bottom = 10.dp), Arrangement.spacedBy(18.dp)) { Entry(e, whole?.item, chat, store, ::decide) { go(Route.Chat(e.chat, at = e.item)) } } }

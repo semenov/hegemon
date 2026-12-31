@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
         t.status == Stage.Cancelled -> Below(Glyph.Back, tr("Return to work", "Вернуть в работу")) { store.restoreTask(r.chat, r.id) }
         // Its text is changed by the project's chat, not by hand: its number is there already
         t.status == Stage.New && !t.runsLong && !t.running && t.key != null && t.thread == null -> Below(Glyph.Pencil, tr("Change", "Изменить")) { chat.field.mention(t.key); go(Route.Chat(r.chat, write = true)) }
-        else -> Composer(own.field, listOf(tr("Write a comment", "Написать комментарий")), own::say, sending = own.sending, plain = true)
+        else -> Composer(own.field, listOf(tr("Write a comment", "Написать комментарий")), own::say, sending = own.sending)
     } }) { room -> CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides own) {
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(20.dp, room.calculateTopPadding() + 4.dp, 20.dp, room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             fun part(key: String, content: @Composable () -> Unit) = item(" $key") { Column(readable.fillMaxWidth().padding(bottom = 18.dp), Arrangement.spacedBy(14.dp)) { content() } }

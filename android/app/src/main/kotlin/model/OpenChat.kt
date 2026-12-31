@@ -92,6 +92,8 @@ class Field(private val world: World, val store: Store, private val box: String)
     fun mention(words: String) { if (words !in text) { state.setTextAndPlaceCursorAtEnd(if (text.isBlank()) "$words " else text.trimEnd() + "\n\n$words "); typed() } }
     /** What was taken is safe elsewhere. */
     fun sent() { leaving = false; typed() }
+    /** The computer has all that's in it: nothing of it is needed here any more. */
+    fun done() { val t = take(); sent(); if (t != null) world.dropEnclosed(t.enclosed) }
     /** Comes back, before what's typed here. */
     fun putBack(t: Taken) {
         state.setTextAndPlaceCursorAtEnd(listOf(t.text, text).filter { it.isNotBlank() }.joinToString("\n\n"))
@@ -299,7 +301,7 @@ class Beginning(val what: Route, private val store: Store, private val world: Wo
                     if (what != Route.NewTopic) { put("project", project); put("create", what is Route.Draft && what.create); put("idea", what is Route.Draft && project.isEmpty()) }
                 }), Store.patience(with)) }
                 val id = (row as? JsonObject)?.text("id") ?: throw RelayError.Protocol("no chat")
-                field.take(); field.sent(); world.dropEnclosed(with)
+                field.done()
                 made = id
             } catch (e: IOException) { error = e.shown } finally { sending = false }
         }

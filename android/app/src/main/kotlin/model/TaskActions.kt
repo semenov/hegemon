@@ -151,16 +151,19 @@ class Fetched(private val store: Store, private val field: (box: String) -> Fiel
     fun entry(id: String) = entries.getOrPut(id) { OpenEntry(store, id, field("entry:$id")) }
 }
 
-/** Words that go by one call: they stay in the field, and on the disk, till the computer has them, and go under the same number until then. */
+/** Words that go by one call, with what's attached: they stay in the field, and on the disk (but for secrets), till the computer has them, and go under the same number until then. */
 open class Saying(protected val store: Store, val field: Field) {
     var sending by mutableStateOf(false); private set
     protected fun send(path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) {
-        val words = field.text.trim().ifEmpty { return }
-        if (sending) return
+        if (sending || field.nothing) return
+        val words = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList()
         sending = true
         val number = field.number()
         store.act {
-            try { call("POST", path, buildJsonObject { body(); put("text", words); put("client_id", number) }, 40_000); field.take(); field.sent() } finally { sending = false }
+            try {
+                holding { call("POST", path, JsonObject(enclosed(with, secrets) + buildJsonObject { body(); put("text", words); put("client_id", number) }), Store.patience(with)) }
+                field.done()
+            } finally { sending = false }
             after()
         }
     }

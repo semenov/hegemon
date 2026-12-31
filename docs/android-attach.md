@@ -11,6 +11,7 @@ Android's.
 - **A secret's value is never on the disk**, not in the draft either. A message with one that wasn't sent, after the app was ended, has "Back to the field" in place of "Send again".
 - **Files are sealed piece by piece** (`Crypto.seal` with streams, Bouncy Castle): Android's own ChaCha20 holds the whole file in memory until its end. They go to the address the computer names, by http only to one at home. While a file is on its way
   the connection isn't taken for dead for being quiet.
+- **In a comment**, under a task or a question, the same goes the same way (`Saying`, as `Beginning`): it stays in the field until the computer has it, then `Field.done` clears it with its files. Under the comment is a line of what came with it, as on the iPhone (`Attached.words`).
 - **The model** (`ModelPanel`) is by its name in the composer, also at rest, without the keyboard. What's picked goes once, when the panel closes; another agent only by the button. Where there's little room the field's words give way first, then the
   model's name is cut to its one telling word (`Models.short`). `Composer` is one `Layout` with the same children in both states: a field put elsewhere in the tree loses its keyboard. The buttons are counted there: plus, the microphone, and Send or
   Stop only when there's something for them; while one dictates, the dictation's box is in its place, with what's attached above it. The same panel is in the settings, New chats. The task's own model ("as the chat") isn't there yet: `ModelPanel` can

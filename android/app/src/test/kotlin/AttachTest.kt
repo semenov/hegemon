@@ -82,6 +82,25 @@ class AttachTest {
         assertTrue(c.field.nothing); assertEquals("nothing stays here", 0, lying)
     }
 
+    /** Under a task and under a question: until the computer has it, all of it stays in the field. */
+    @Test fun aCommentWithThem() = test { s ->
+        val t = s.fetched.task("a", "T1"); wait(); val said = "/api/chats/a/saytodo"
+        t.field.add(picture()); t.field.add(file()); t.field.addSecret("s3cret-value"); wait()
+        takes = { m -> if (m.text("path") == said) 500 to """{"error":"broken"}""" else null }
+        t.say(); wait()
+        assertEquals(2, t.field.enclosed.size); assertEquals(1, t.field.secrets.size); assertEquals(2, lying); assertFalse(t.sending); assertFalse(t.said)
+        assertTrue(written().none { "s3cret-value" in it })
+        takes = null; t.say(); wait()
+        val (first, m) = bodies(said); assertEquals("the same number", first.text("client_id"), m.text("client_id"))
+        assertEquals("T1", m.text("id")); assertEquals("", m.text("text")); assertEquals("jpeg", String(m.rows("images").single().bytes("data")!!))
+        assertEquals("Plan.pdf", m.rows("files").single().text("name")); assertTrue(m["secrets"].toString().contains("s3cret-value"))
+        assertTrue(t.field.nothing); assertTrue(t.said); assertEquals("nothing stays here", 0, lying)
+
+        takes = { m -> if (m.text("path")!!.startsWith("/api/inbox/entry")) 200 to """{"entry":{"id":"q/a/i1","chat":"a","item":"i1","kind":"question"},"comments":[]}""" else null }
+        val e = s.fetched.entry("q/a/i1"); e.load(); e.field.add(picture()); wait(); e.say(); wait()
+        val q = bodies("/api/chats/a/comment").single(); assertEquals("i1", q.text("question")); assertEquals(1, q.rows("images").size); assertTrue(e.field.nothing); assertEquals(0, lying)
+    }
+
     @Test fun noMoreThanFour() = test { s ->
         val c = opened(s); repeat(5) { c.field.add(picture()) }; wait()
         assertEquals(4, c.field.enclosed.size); assertEquals(Enclosure.tooMany, c.field.trouble); assertEquals(4, lying)

@@ -153,17 +153,18 @@ The rest of step 5 (hgm-cdxwxf, Dec 31). The words, the order of a page's parts 
 - **`Pager`, `Fetched`** (`store.fetched`): lists that come by pages belong to the store, since a page under another loses all it only remembers. `fresh()` takes the first page anew and keeps what was
   read further down.
 - **Inside `act { }` the store is `this`**: a `problem` of one's own there is written to the store's, which opens a dialog. Name it (`this@Pager.problem`).
-- **A comment** is a `Saying`: the words stay in the field and on the disk until the computer has them, and go under the same `client_id` until then. A decision (a ready answer, Allow) closes the page
+- **A comment** is a `Saying`: the words and what's attached (a secret never on the disk) stay in the field and on the disk until the computer has them, and go under the same `client_id` until then. A decision (a ready answer, Allow) closes the page
   and takes the entry off the lists at once (`store.closedHere`; use `store.inbox` and `store.waiting`, not those of `store.list`); it's back, with the reason, if the computer didn't take it. A tap in
   the first 0.6 s after buttons came doesn't count (`settled`).
 - **Otherwise than on the iPhone**: order is changed in the menu of a long press (first, up, down), not by dragging; switches show at once what was asked, for a second and a half, then what the
   computer says.
-- **To try it**: `tools/android-tasks.py <dir>` on the emulator, three and a half minutes, 53 checks, with the data of `tools/stage-inbox.py`.
+- **To try it**: `tools/android-tasks.py <dir>` on the emulator, three and a half minutes, 53 checks, with the data of `tools/stage-inbox.py`;
+  `attached` after the port: only attachments in comments, two and a half minutes.
   All passed on Android 16 (Dec 31), looked at with the largest font and on its side too. Not tried: a real phone, TalkBack, Android 10.
   With the keyboard open the first back only puts it away, the second leaves the page: a script has to press twice.
 
 **Not there yet**, each says so or isn't shown: undoing what a task changed and its files (hgm-mbdpae; that it was undone is seen, and one that waits can be dropped); who does it, another agent after
-a limit, attachments in comments (the field there is `plain`, without the plus: `Saying` sends words only); signing an agent in; charts in the history; the talk of a task from before rooms; links to files in a report.
+a limit; signing an agent in; charts in the history; the talk of a task from before rooms; links to files in a report.
 
 ## The main screen and the settings
 
