@@ -60,6 +60,7 @@ Nothing in git: no card. With a server below API 13 neither. From three reviews;
 - **Only the task's own work, by its commits** (`commitsOf`, the same as the page lists), never by the folder: `main` may have gone on, others' commits may lie between. Each commit says what content of a file it found and what it left; where one found what
   the task's one before had left, they're one change (`joinPieces`). Else another's work lies between: the file has two pieces, one after the other, under "Later, after other work on this file". So nothing of others is ever shown, and nothing is guessed.
   A file that's back as it was isn't there. Merge commits aren't looked at (what was settled by hand in one isn't shown). A renamed file is one deleted and one new, as in Files.
+- The same pieces, turned round, are how a task's changes are taken out of the project again: `docs/projects-list.md`, Undoing what a task changed. The card goes on showing them after that.
 - Work left on a branch is a part of its own, with the repository and the branch at its head ("Not merged"), as in the page's commits.
 - Commits git no longer has (a deleted branch, after months) are counted: "Git no longer has…"; if none is left, there's no card.
 - `GET /api/chats/:id/taskchanges?todo=`, `.../taskfile?todo=&repo=&branch=&path=` (`&from=&rev=` the next 256 KB, `&open=1` one with keys, `&side=old|new` a picture). The path is looked up among the task's files, never opened on the disk. Files with keys: as in Files, not sent until asked for.

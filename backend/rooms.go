@@ -323,7 +323,11 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 			line("cancelled"+onDay(t.Done, since), t, clip(oneLine(t.Result), result))
 			continue
 		}
-		line("done"+onDay(t.Done, since), t, clip(oneLine(t.Result), result))
+		out := ""
+		if t.undone() {
+			out = ", but the user has had its changes taken out of the project again"
+		}
+		line("done"+onDay(t.Done, since)+out, t, clip(oneLine(t.Result), result))
 	}
 	return strings.TrimSpace(b.String())
 }

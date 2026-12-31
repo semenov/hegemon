@@ -225,9 +225,9 @@ struct TaskMeta: View {
     }
 
     private var badge: some View {
-        let color = gone == nil ? task.stage.color : Theme.muted
+        let color = gone == nil && !task.isUndone ? task.stage.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.stage.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.isUndone ? "arrow.uturn.backward" : task.stage.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -432,7 +432,7 @@ extension Todo {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
         case .running: starting == true ? tr("Starting", "Запускается") : later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
-        case .done: tr("Done", "Готово")
+        case .done: isUndone ? tr("Undone", "Изменения убраны") : tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")
         case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди")
             : sent != true ? tr("Not started", "Не начата") : waits != nil ? tr("Waits", "Ждёт") : tr("Stopped", "Остановлена")
@@ -606,6 +606,7 @@ extension Todo {
         case "reopened": return tr("Taken up again", "Снова в работе")
         case "cancelled": return [cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": ") // evCancelled
         case "restored": return restoredBy(e.who)
+        case "undone", "returned": return Todo.undoneWords(back: e.kind == "returned", by: who, user: e.who == nil) + (words.isEmpty ? "" : " · " + words) // evUndone, with the commit
         case "chat": return tr("Started in the chat", "Начата в чате")
         case "stopped" where e.who != nil: return Todo.stopped(by: e.who, words) // backend/manage.go
         case "stopped": return tr("You stopped it", "Вы остановили")
@@ -648,6 +649,7 @@ extension Todo {
             case "edited": ("edit", Author(kind: "unknown"))
             case "added": ("event", e.text == "chat" ? Author(kind: "chat") : e.text == "hq" ? Author(kind: "hq") : e.text == "script" ? Author(kind: "program", name: e.who) : e.text?.isEmpty == false ? doer : .user)
             case "moved", "line", "freed", "stopped", "cancelled", "restored": ("event", e.who == nil ? .user : manager)
+            case "undone", "returned": ("event", e.who == nil ? .user : doer)
             case "started", "needs", "inquired", "waits", "runs": ("event", doer)
             default: ("event", .app)
             }

@@ -140,6 +140,11 @@ type Todo struct {
 	Was       *Todo  `json:"was,omitempty"`
 	Left      string `json:"left,omitempty"`
 	Lost      *Lost  `json:"lost,omitempty"`
+	// Its changes taken out of the project again once it was done, and put back (undo.go); one asked for and not done yet; for the app, never
+	// saved: since when they're out.
+	Undos   []UndoMark `json:"undos,omitempty"`
+	Undoing *Undoing   `json:"undoing,omitempty"`
+	Undone  int64      `json:"undone,omitempty"`
 	// Why no copy of the project could be made for it: it's done in the project's folder itself, once that's free (noPlace).
 	NoCopy string `json:"no_copy,omitempty"`
 	// For the app, never saved: the task it's merged after.

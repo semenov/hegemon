@@ -113,6 +113,7 @@ chat %s: task %s: %v
 chat %s: task %s: a step is for the user to allow
 chat %s: task %s: cancelled (%s)
 chat %s: task %s: finished, to be merged after %s
+chat %s: task %s: its changes are %s
 chat %s: task %s: its copy isn't free: %v
 chat %s: task %s: its new text: %v
 chat %s: task %s: moved from %s: %s
@@ -134,6 +135,7 @@ chat %s: the session of %s wasn't told: %v
 chat %s: the sketch %s is now %s
 chat %s: the user's words have decided its question
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
+chat %s: undo of %s: %v
 claude: limits: %v
 clone of %s: %v
 clone of %s: in %s
@@ -302,6 +304,7 @@ topic %s: no project %s: %v
 topic %s: no title: %v
 topic %s: passed on to %s
 traffic, last hour: %s
+undo of %s: %v
 update: %s didn't start the new version; registering it again
 update: %v
 update: %v; it won't restart by itself

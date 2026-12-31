@@ -65,3 +65,5 @@ API 13 (Dec 29): what a task changed (`GET /api/chats/:id/taskchanges`, `taskfil
 API 14 (Dec 30). Token usage in Agents and the history of tasks. Hidden on older servers. The forecast of the limits came later the same day without a number of its own: with a server before it `state` is absent, and the app shows only when each limit resets.
 
 API 15 (Dec 31): sites (`GET`, `POST /api/site`, `tun` messages; `docs/site.md`). With an older server a link to localhost says that the computer has to be updated; a link to a page opens as a file, as before.
+
+API 16 (Dec 31): what a finished task changed can be undone, and brought back (`GET /api/chats/:id/undo`, `POST /api/chats/:id/undotodo`; `docs/projects-list.md`, Undoing). With an older one the app has no such button; an older app shows such a task as done. Nobody is asked to update.

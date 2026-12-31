@@ -1,7 +1,7 @@
 # The protocol between an app, the relay and the computer (hgm-3mjprm, Dec 29)
 
 What an app has to do to work with a Hegemon server, told so that one can be written without reading ours. The next one is to be Android (the user, Dec 29: Windows and Linux
-perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 15. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
+perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 16. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
 
 `TestProtocolDoc` (`backend/protocol_doc_test.go`) fails when a path, an event, a field of the main types or a relay's address isn't named here. It can't tell whether what's written is true: change this file with the code.
 
@@ -207,6 +207,8 @@ They belong to a project's chat; `:id` is that chat's.
 | `POST /api/chats/:id/ordertodos` | `{ids}`: those not begun, in their order |
 | `POST /api/chats/:id/starttodo` | `{id}`: now, or next |
 | `POST /api/chats/:id/canceltodo`, `POST /api/chats/:id/restoretodo` | `{id, reason?}`; `{id}` |
+| `GET /api/chats/:id/undo?todo=` | API 16. What would happen if a finished task's changes were taken out of the project, or, once they're out, put back: `{back?, why?, files?, add?, del?, kept?, clash?, pushed?, after?, next?, left?}` (Undoing, below the table) |
+| `POST /api/chats/:id/undotodo` | `{id, back?}`: do it. `{id, back?, agent: true, text, client_id}`: its agent does it, `text` is the person's word to it. `{id, drop: true}`: not after all, while it waits. → `{state: done | waits | agent | dropped}`; 409: it can't be done as it was shown, nothing was touched |
 | `POST /api/chats/:id/answertodo` | a message's fields and `{id}`: the answer it waits for. `POST /api/chats/:id/answerwith` is the same |
 | `POST /api/chats/:id/saytodo` | the same fields: a word about it that decides nothing by itself |
 | `POST /api/chats/:id/auto` | `{on, at_once?}`: the queue goes or stands, how many at once, 1 to 3 (`two`: before there was a number) |
@@ -219,6 +221,10 @@ They belong to a project's chat; `:id` is that chat's.
 | `GET /api/tasks/usage?days=&tz=&by=&offset=` | API 14. Token usage grouped by `pool`, `model`, `project`, `task`, `chat` or `purpose`. Each is also an exact filter (`@none` for absent). Days start at 05:00 like stats. 0 takes all. |
 | `GET /api/tasks/feed?after=` | → `{rows, next}`: what happened, the latest first |
 | `GET /api/tasks/:id/file?src=`, `GET /api/tasks/:id/picture?src=` | as a chat's, for a link in a task's result |
+
+**Undoing** (`GET …/undo`): `back`: the changes are out, so it's about putting them back. `files`, `add`, `del`: how many files change, and lines; `kept`: files where others' later work stays; `pushed`: it was sent to another repository, where nothing changes by itself;
+`after` `{key, name}`: it's done once this one is merged; `next` `[{key, name}]`: tasks that go on from it; `left`: repositories where its work stays on a branch. With `why` it can't be done by the computer: `nothing` (none of it is there), `busy` (a merge or rebase in the folder), and those its agent can sort out:
+`changed` and `open` (the same places changed since; not committed), `shared` (one commit with other tasks), `mixed`, `gone`, `many`; `clash`: the files in the way, or the tasks' numbers. Say before the button that what was installed, deployed, sent or made outside the project stays.
 
 Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at `since` (ms), `gap` marks a storage failure. Total, its service subtotal and each of up to 100 rows are `{name,n,values,known}`. Of n observations, known[k] reported values[k] (their sum). Token counts are total, input including read and write (write5m and write1h are subsets), output including reason. search counts web searches. estimate is Claude at API rates, usd what OpenRouter reported. Missing means unknown. Limits are the account's windows now, whatever the period and the filters, each `{pool,plan?,group?,minutes?,used,resets?,at,state,ends?,lately?,slower?,old?}`, used a fraction and times seconds, `at` when it was measured. `state` is the forecast (since Dec 30, absent before): `lasts`, `tight` or `short` at the window's average pace (short has `ends`, when it runs out), `full`, `unused`, `early` (too little of the window has passed), `stale` (measured too long ago), `over` (has reset, not measured since), `unknown`. `lately`: when it runs out at the pace of the last day, though the average says it lasts; `slower`: the average says short, the last day's pace would do.
 
@@ -386,13 +392,14 @@ The server's own, not for an app: `idea`, `effort_said`, `started`, `titled`, `t
 - **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for; with `room?` it's room on the computer for something heavy, and `lacks?` `{what: memory | disk | cpu, need?, free}` what there isn't enough of, in bytes, for `cpu` the load in percent), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
 - **Order and ties**: `go?` (Start was pressed), `follows?`, `ready?`, `continues?` `{id, key, name, gone?}`, `waits?`, `with?` (keys of those done in one session), `place?` `{by?, to?, why?}`, `stands?` (why it doesn't start: `place`, `alone`, `one`, `hold`, `folder`, `merging`, `busy`: the computer is overloaded, ten minutes at most), `behind?` `{key, name}`, `lost?`,
   `awaits?`, `next?` `[{kind, project, key?, title?, now?, asks?}]` (other projects' tasks), `answering?`, `relay?`, `left?` (`folder`: a cancelled one's changes stayed).
+- **Its changes undone** (API 16), of a finished one: `undone?` since when they're out of the project; `undoing?` `{at, back?, agent?, why?}`: asked for and not done yet, it waits for its turn; with `agent` the agent is at it; with `why` it didn't go.
 - **What was said**: `answer?`, `enclosed?` `{pictures?, files?, secrets?}` (the person's answer, not passed on yet), `talking?`, `thread?` `[{at, kind, text?, with?, who?}]`, `events?` (Task's event), `work?` `{parts?: [{repo?, branch?, commits: [{hash, subject}], more?}], spent?, session?}`.
 - **What it made outside the project**, on its page only: `made?` `[{kind, id, name?, state?, why?, trouble?, at, ended?}]`. `kind`: `container`, `image`, `volume`, `network`, `simulator`, `vm`, `process`, `elsewhere` (in a cloud, `name` says what and where; the server never removes it).
   `state`: none, it's there; `gone`; `removed` by the server; `kept` on purpose, with `why`; `used` by somebody since, or `other` (something else has its name now): both stay. `trouble`: why removing it didn't work. `tool`, `host`, `born`, `mark`, `copy` in it are the server's own.
-- The server's own: `queued`, `group`, `changed`, `after`, `brief`, `tries`, `session`, `runs`, `answer_id`, `answer_from`, `asked`, `talk`, `reopened`, `ran`, `talked`, `for`, `agreed`, `answer_by`, `permits`, `need`, `checked`, `holds`, `was`, `no_copy`.
+- The server's own: `queued`, `group`, `changed`, `after`, `brief`, `tries`, `session`, `runs`, `answer_id`, `answer_from`, `asked`, `talk`, `reopened`, `ran`, `talked`, `for`, `agreed`, `answer_by`, `permits`, `need`, `checked`, `holds`, `was`, `no_copy`, `undos`.
 
 **Task's event**: `at`, `kind`, `text?`, `with?`, `who?`, `place?`, `by?`, `was?` (an edited text before). `kind`: `added`, `edited`, `started`, `step`, `asked`, `failed`, `answered`, `said`, `replied`, `silent`, `merged`, `joined`, `done`, `reopened`, `cancelled`, `restored`,
-`needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `passed`, `agreed`, `chat`. An unknown one: its text, if there's any.
+`needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `passed`, `agreed`, `chat`, `undone` and `returned` (its changes taken out of the project and put back; `text` is the commit, `who` is `agent` or nobody: the person). An unknown one: its text, if there's any.
 
 ## Queue
 
@@ -457,7 +464,7 @@ What agents write is Markdown: paragraphs (a line break stays a break), headings
 
 Today two whole numbers: `api` in the welcome (what the server can do) and `api` in the hello (what the app can show). How they're compared, and what each means: `docs/versions.md`. For another app:
 
-- Hide what the server is too old for. The numbers that matter: 6 `saytodo`, 7 cancelling, 8 topics, 9 the speech model, 10 projects around repositories, 11 a project's files, 13 what a task changed.
+- Hide what the server is too old for. The numbers that matter: 6 `saytodo`, 7 cancelling, 8 topics, 9 the speech model, 10 projects around repositories, 11 a project's files, 13 what a task changed, 15 sites, 16 what a task changed is undone.
 - `app_api` in `GET /api/version` greater than the app's own `api`: say "Update the app". It's one number for all apps today, so for a second one it means nothing yet (`docs/protocol-review.md`, Versions).
 - `newer`, `newer_why`: a new server couldn't install itself; `ready`: it's there and starts within ten minutes.
 

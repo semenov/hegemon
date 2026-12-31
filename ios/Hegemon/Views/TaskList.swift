@@ -437,6 +437,8 @@ private struct TaskDetails: View {
     @State private var choosing = false
     /// The panel of how it's done.
     @State private var ways = false
+    /// The panel of taking its changes out of the project, or back.
+    @State private var undoing = false
     @State private var connecting: Engine?
     /// Why there's nothing to show.
     @State private var missing: String?
@@ -489,6 +491,7 @@ private struct TaskDetails: View {
     private func page(_ scroll: ScrollViewProxy) -> some View {
         Part { titled(scroll) }
         .panel(isPresented: $ways, width: 560) { TaskWays(chat: chat, id: id, canFollow: canFollow) }
+        .panel(isPresented: $undoing, width: 560) { UndoPanel(chat: chat, id: id) }
         .cancelsTask($cancelling.unboxed()) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
         .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
@@ -835,6 +838,7 @@ private struct TaskDetails: View {
             Part { if let parts = t.work?.parts, !parts.isEmpty, let changes, changes.parts == nil || changes.count > 0 {
                 ChangesRow(changes: changes, commits: parts.reduce(0) { $0 + $1.commits.count + ($1.more ?? 0) }) { inChanges = true }
             } }
+            Part { if t.status == .done { UndoneCard(task: t, open: { hideKeyboard(); undoing = true }, drop: { run { await chat.dropUndo(id) } }) } }
             Part { if t.status == .running { going(t) } }
             Part { if t.runsLong { LongRuns(task: t, chat: chat) } }
             Part { if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) } }
@@ -968,6 +972,10 @@ private struct TaskDetails: View {
             }
             if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
                 Button(tr("Copy text", "Копировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
+            }
+            if chat.store?.undoesTasks == true, t.canUndo {
+                Divider()
+                Button(Todo.undoName(back: t.isUndone), systemImage: t.isUndone ? "arrow.uturn.forward" : "arrow.uturn.backward") { hideKeyboard(); undoing = true }
             }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel || !locked { Divider() }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel {

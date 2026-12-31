@@ -447,6 +447,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// changed stays in the project's folder.
     var cancelled: Bool?
     var left: String?
+    /// Done, and its changes taken out of the project again: since when (unix ms); and one asked for and not done yet (TaskUndo.swift).
+    var undone: Double?
+    var undoing: Undoing?
     /// What it was to continue, which was cancelled: it doesn't start by itself any more.
     var lost: Lost?
     struct Lost: Codable, Equatable, Sendable { var key: String; var name: String }

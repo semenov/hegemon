@@ -1666,6 +1666,33 @@ final class ChatModel: Identifiable {
         return e
     }
 
+    /// What it changed goes out of the project, or back into it (backend/undo.go); `agent`: its agent does it, in the task's own chat.
+    func undoTodo(_ todo: String, back: Bool, agent: Bool) async -> String? {
+        var body: [String: Any] = ["id": todo, "back": back]
+        if agent {
+            body["agent"] = true
+            body["client_id"] = UUID().uuidString
+            body["text"] = back ? tr("Bring back into the project what this task changed.", "Верни в проект то, что изменила эта задача.")
+                : tr("Undo what this task changed: take it out of the project, and only that.", "Убери из проекта то, что изменила эта задача, и только это.")
+        }
+        let e = await todoCall("POST", "undotodo", body)
+        await refind(todo)
+        return e
+    }
+
+    /// It waits for its turn, and isn't wanted any more.
+    func dropUndo(_ todo: String) async -> String? {
+        let e = await todoCall("POST", "undotodo", ["id": todo, "drop": true])
+        await refind(todo)
+        return e
+    }
+
+    /// One finished long ago isn't in the lists, so nothing of it comes by itself.
+    private func refind(_ todo: String) async {
+        guard let key = found[todo]?.key, let t = try? await store?.findTask(key) else { return }
+        found[todo] = t.todo
+    }
+
     /// The user's word on a task that needs them, or something more on a finished one: it goes on
     /// in its own session, first in the queue.
     /// `talk`: the user's words from the task's page. One that isn't being done stays as it is: its agent answers, and tells itself

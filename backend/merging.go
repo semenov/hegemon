@@ -191,7 +191,7 @@ func (w workplace) move(l *landing) error {
 	if len(over) > 0 {
 		os.Remove(filepath.Join(l.Was, cutFile))
 	}
-	os.RemoveAll(filepath.Join(w.Dir, joinFolder))
+	os.RemoveAll(w.joinDir())
 	return nil
 }
 
@@ -199,6 +199,14 @@ func (w workplace) move(l *landing) error {
 
 // joinFolder is in the copy: there its session settles what can't be joined by itself. It has a .gitignore that hides it whole.
 const joinFolder = ".hegemon-join"
+
+func (w workplace) joinDir() string { return cmp.Or(w.Join, filepath.Join(w.Dir, joinFolder)) }
+
+// meetsOpen: files with changes not committed in the project's folder that meet the task's in the same places.
+type meetsOpen struct {
+	files []string
+	error
+}
 
 const joinMark = "<<<<<<< in the project's folder"
 
@@ -242,7 +250,7 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 	}
 	staged, apart := lists[1], lists[2]
 	theirs := append(lists[0], staged...)
-	dir := filepath.Join(w.Dir, joinFolder)
+	dir := w.joinDir()
 	var ask, askStaged []string
 	for _, f := range nulls(mine) {
 		path := filepath.Join(w.Main, f)
@@ -318,7 +326,7 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 		if len(askStaged) > 0 {
 			where += both + fmt.Sprintf("what's staged there (git add) as a version of its own, other than the file in the folder: %s (git -C %s diff --cached), to be made right in %s, and it will be staged again", strings.Join(askStaged, ", "), w.Main, filepath.Join(dir, stagedFolder, "files"))
 		}
-		return nil, fmt.Errorf("nothing has moved yet. In the project's folder there are changes of the user's, or the chat's, that aren't committed, in the same places as yours: %s. They're to stay there, not committed, on top of your work. Each of these files is in the folder named for it as it's going to be, marked as in a git conflict where the two meet (one that can't be marked is as it is there now, one that's gone there is as yours; remove it if it should be gone). Make them right there, so that what both changes were for holds, with no marks left; don't touch the project's folder, and don't commit that as yours. Then land again, and name these files in the report", where)
+		return nil, &meetsOpen{append(ask, askStaged...), fmt.Errorf("nothing has moved yet. In the project's folder there are changes of the user's, or the chat's, that aren't committed, in the same places as yours: %s. They're to stay there, not committed, on top of your work. Each of these files is in the folder named for it as it's going to be, marked as in a git conflict where the two meet (one that can't be marked is as it is there now, one that's gone there is as yours; remove it if it should be gone). Make them right there, so that what both changes were for holds, with no marks left; don't touch the project's folder, and don't commit that as yours. Then land again, and name these files in the report", where)}
 	}
 	return over, nil
 }
@@ -649,7 +657,7 @@ const (
 
 // mergeFree: nobody has the turn, and nobody asked for it before this task. Caller holds c.mu.
 func (c *Chat) mergeFree(id string) bool {
-	if c.inFolder() != nil {
+	if c.inFolder() != nil || c.undoAhead() {
 		return false
 	}
 	jobs := c.auto().Jobs

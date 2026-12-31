@@ -136,6 +136,8 @@ func showTaskBy(t *Todo, by string) string {
 	switch {
 	case t.Cancelled:
 		how = "cancelled, it won't be done; if it's wanted after all: hegemon task restore"
+	case t.undone():
+		how = "done, but the user has had its changes taken out of the project again; it goes on with hegemon task answer"
 	case t.Done > 0:
 		how = "done: it goes on with hegemon task answer"
 	case t.Running:

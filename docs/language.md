@@ -38,6 +38,7 @@ hgm-2mp4pw, Dec 29. Three reviewers (Astra, Neon, DeepSeek) looked at the app as
 | Limits / Лимиты; 5-hour limit / Лимит на 5 часов | Session limits, Current session | "session" was both the limit and the conversation |
 | conversation / разговор: "Start a new conversation?" | session / сессия | what an agent remembers |
 | (task's) chat / чат задачи; "Done together, in one chat" | Session, "In the same session" | the page's card is called so already |
+| Undo changes / Убрать изменения, Bring changes back / Вернуть изменения | | a finished task's; "Cancel" / «Отменить» is only for one that isn't finished |
 | Auto-start / Автозапуск | Auto / Авто | says what is automatic |
 | Other projects / Остальные проекты (the folded ones) | All projects | they weren't all, and beside a chat about all projects it confused |
 

@@ -110,6 +110,7 @@ func (c *Chat) finishTask(id, result string) {
 	t.Group = ""
 	t.event(evDone, result)
 	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
+	c.undoneByAgent(&t)
 	next := c.chain(i)
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
 		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
@@ -809,6 +810,9 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	case "reply": // the agent's own words, not "needs you" once more
 		n.Title, n.TitleRu, n.Quiet = c.name()+": "+who+" answers", c.nameRu()+": отвечает "+who, true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
+	case "undo": // it waited for its turn, and then didn't go (undo.go)
+		n.Title, n.TitleRu = c.name()+": not undone", c.nameRu()+": не получилось"
+		n.Body, n.BodyRu = t.name()+"\n"+text, t.nameRu()+"\n"+textRu
 	case "wait":
 		n.Title, n.TitleRu = c.name()+": the tasks wait", c.nameRu()+": задачи ждут"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
@@ -1133,7 +1137,7 @@ func byProject(a, b TaskRow) int {
 func (t Todo) short() Todo {
 	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clipReport(t.Skipped, 600), clip(t.Result, 400)
 	if t.Runs != nil { // else forApp has done it
-		t.With = t.withKeys()
+		t.With, t.Undone, t.Undos = t.withKeys(), t.undoneAt(), nil
 	}
 	if t.Runs != nil {
 		t.Cost = t.cost()

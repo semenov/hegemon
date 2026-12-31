@@ -134,6 +134,8 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 		case evCancelled:
 			r.Text, r.Who = clip(e.Text, 300), e.Who
 		case evReopened, evRestored:
+		case evUndone, evReturned:
+			r.Who = e.Who
 		default:
 			continue
 		}

@@ -55,7 +55,7 @@ func init() {
 
 // what a task's event was as news.
 var eventNews = map[string]string{evStarted: newsStarted, evDone: newsDone, evAsked: newsAsks, evFailed: newsFailed, evAnswered: newsAnswered, evWaits: newsWaits,
-	evStopped: newsStopped, evCancelled: newsCancelled, evRestored: newsRestored, evJoined: newsJoined, evAdded: newsAdded, evNeeds: newsOthers, evInquired: newsOthers, evHeard: newsOthers}
+	evStopped: newsStopped, evCancelled: newsCancelled, evRestored: newsRestored, evUndone: newsUndone, evReturned: newsReturned, evJoined: newsJoined, evAdded: newsAdded, evNeeds: newsOthers, evInquired: newsOthers, evHeard: newsOthers}
 
 // oldNews makes the lines of such a message.
 func oldNews(it *Item) (lines []NewsLine) {

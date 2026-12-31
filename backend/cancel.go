@@ -142,7 +142,7 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 	t.Was, t.Cancelled, t.Result, t.Done = was, true, reason, time.Now().UnixMilli()
 	t.Running, t.Go, t.Skipped, t.Failed, t.Replies, t.Asked = false, false, "", false, nil, ""
 	t.Parked, t.Relay, t.MergeAt, t.Holds, t.NoCopy, t.Waits, t.After, t.Changed, t.Lost = false, "", 0, 0, "", "", "", false, nil
-	t.Talking, t.Answering = nil, nil
+	t.Talking, t.Answering, t.Undoing = nil, nil, nil
 	t.Answer, t.AnswerWith, t.AnswerBy, t.Talked = "", nil, "", false // what came with it stays in its file
 
 	i = c.todoAt(id)
@@ -613,7 +613,7 @@ func (c *Chat) cancelCommand(t *Todo, req localRequest) (string, error) {
 	case t.Cancelled:
 		return "", fmt.Errorf("%s is cancelled already", key)
 	case t.Done > 0:
-		return "", fmt.Errorf("%s is done already, there's nothing to cancel. If what it did is to be undone, that's a new task", key)
+		return "", fmt.Errorf("%s is done already, there's nothing to cancel. If the user wants what it changed out of the project, they can do that on its page (••• > Undo changes), or it's a new task", key)
 	}
 	note, err := c.cancelTask(id, clip(req.Text, maxEntry), by)
 	if err != nil {

@@ -153,6 +153,11 @@ func (e TaskEvent) author(t *Todo, engine string) Author {
 		return agentAuthor(engine)
 	case evSaid:
 		return Author{Kind: auUser} // only the app's own page brings these
+	case evUndone, evReturned:
+		if e.Who == byAgent {
+			return agentAuthor(engine)
+		}
+		return Author{Kind: auUser}
 	case evStopped, evMoved, evCancelled, evRestored, evFreed, evLine:
 		return who(e.Who)
 	case evPassed:

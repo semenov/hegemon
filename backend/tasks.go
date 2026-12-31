@@ -60,6 +60,8 @@ const (
 	evReopened  = "reopened"  // more after it was done
 	evCancelled = "cancelled" // why; Who: by whom (cancel.go)
 	evRestored  = "restored"  // to be done after all; Who
+	evUndone    = "undone"    // its changes were taken out of the project: the commits; Who: byAgent, or the user in the app (undo.go)
+	evReturned  = "returned"  // and put back
 	evNeeds     = "needs"     // it asked for a task in another project (links.go)
 	evInquired  = "inquired"  // it asked another project's agent something, or answered one
 	evHeard     = "heard"     // what came from there
@@ -432,7 +434,7 @@ func (t Todo) steps() []TaskStep {
 
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
-	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
+	t.Work, t.With, t.Cost, t.Undone, t.Undos = t.work(), t.withKeys(), t.cost(), t.undoneAt(), nil
 	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was, t.Permits = t.steps(), nil, nil, nil, nil, nil
 	t.Awaits, t.Next = t.linked()
 	if t.Place != nil && t.Place.To == "" { // not the manager's doing

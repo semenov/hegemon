@@ -645,6 +645,16 @@
   - "Return to work" (the page, a swipe right, `hegemon task restore`): in its own session from where it stopped, told that it had been cancelled and why. One that waited for the user asks the same again. What was to continue it does so again,
     unless it was started meanwhile. Until then it's closed: no box to write to its agent.
   - `TestCancel*`; `CancelTask` (UI tests), staged by `tools/stage-cancel.py`; probe `cancel` (`docs/parity.md`).
+- **Undoing what a task changed** (`backend/undo.go`, `Views/TaskUndo.swift`; hgm-n65yh2, Dec 31: tasks merge by themselves, and there was no way back in the app). On a finished task's page, ••• › "Undo changes" («Убрать изменения»; never "cancel", which is for one that isn't finished): a panel says what goes and what doesn't, then one button.
+  - **One new commit** that reverses the task's own commits, history is never rewritten. Made from the pieces of `task_changes.go`, file by file, three ways (`reverse`, `takeBack`), in git's store alone: no working folder, so the panel's look is the real thing done and thrown away. Others' later work in the same files stays (`kept`).
+    Last line of the commit: `Undoes: hgm-…` or `Returns: hgm-…`, deliberately not `Task:`, or it would count as the task's own work.
+  - It moves main and the project's folder by the tasks' own way (`workplace.move`), so what isn't committed stays on top. It waits while a task has the turn to merge or works in the folder itself (`Undoing`, done by `stepUndos` before the next one gets the turn); it can be called off. If it then doesn't go: a card on the page and a notification.
+  - **Can't be done cleanly: nothing is touched**, the panel says why and offers the task's agent, which takes the task up again in its own chat (`undoNote`). The app knows it was done by the commit's last line (`undoneByAgent`). Why: the same lines changed since, or not committed there; a commit shared with another task; done in the folder itself with commits that don't name it; commits git lost; over 100.
+  - **Not promised**: what was installed, deployed, sent or made outside stays, and the panel says so. Nothing is pushed or installed by it; if the commits were pushed, the panel says the remote stays as it is till the next push. Checks aren't run on the result either.
+  - It can be brought back, and undone again, any number of times (`Todo.Undos`). A task gone on with after its undoing has its new work in the project: then that is what can be undone (`toReverse`).
+  - The project's chat is told (`newsUndone`, `newsReturned`), with the tasks that go on from it and the project that had asked for it; its list of tasks says so too, and so does the note of a session that goes on from there (`undoneBefore`). The panel warns of tasks that go on from it (`builtOn`), it doesn't touch them.
+  - No button: no commits of its own in the project itself (no git, nothing changed, work left on a branch in `repos/`). The commits are there but not in main any more: the panel says there's nothing to undo.
+  - `TestUndo*`; `UndoTask` (UI tests), staged by `tools/stage-undo.py`.
 
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
   even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts
@@ -870,7 +880,7 @@
   - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), on the card's last line, copied from the page's menu; Claude is told it with the task
     and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
   - On the task's page a tap on its number copies it, with "Copied" over it as for `inline code` (the user, Dec 24; `CopiedKey`, `TaskScreen/testKey`).
-  - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, cancelled, restored, chat.
+  - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, cancelled, restored, undone, returned, chat.
     Entries are kept and sent whole, up to `maxEntry` (2000 characters; steps were cut at 300 until Dec 25, and older ones stay cut); cards get the last step
     at 300. The page shows them whole (the user: "it's interesting to read"), a long one folded (`Folded`, the rule is at "The page"). `TestLongStep`, `TaskScreen/testHistory`.
   - Every text of the history begins at the same place (the user, Dec 27: the date before the time pushed the first entry of a day to the right). The day is a line of its own over its entries (`TimeStamp.dated`, from midnight,

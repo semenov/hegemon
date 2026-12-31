@@ -368,6 +368,7 @@ func (c *Chat) autoStep() {
 	for _, j := range jobs {
 		c.stepJob(j.Task)
 	}
+	c.stepUndos()            // before the next one gets the turn
 	for _, j := range jobs { // one of them may have given up its turn to merge just now
 		if j.Merge == mergeWaits {
 			c.stepJob(j.Task)
@@ -774,6 +775,9 @@ func (c *Chat) startTask(id string) {
 	if more = c.togetherNote(id, most); more == "" && !back {
 		more = c.offer(now)
 	}
+	if s := c.undoneBefore(now); s != "" {
+		more = strings.TrimSpace(more + "\n\n" + s)
+	}
 	own := c.ownRules()
 	c.opening = id // nobody writes in its conversation until it's where it should be
 	c.todosChanged()
@@ -1100,7 +1104,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	if t.Sent {
 		s += t.stoppedNote()
 	}
-	s += t.restoredNote()
+	s += t.restoredNote() + t.undoNote()
 	if back && t.Changed {
 		if t.answered() {
 			s += " The user has also changed the task's text since you got it. It's now, whole:\n\n" + t.Text + "\n\n"

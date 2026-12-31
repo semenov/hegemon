@@ -204,6 +204,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return cancelTodo(id, req.Body)
 	case "POST chats :id restoretodo":
 		return restoreTodo(id, req.Body)
+	case "GET chats :id undo":
+		return undoView(id, u.Query())
+	case "POST chats :id undotodo":
+		return undoTodo(id, req.Body)
 	case "POST chats :id starttodo":
 		return startTodo(id, req.Body)
 	case "POST chats :id answertodo", "POST chats :id answerwith":

@@ -56,9 +56,11 @@ const (
 	newsQuiet     = "quiet"     // a long command of its, and its session can't look (manage.go)
 	newsCancelled = "cancelled" // not by the chat itself (cancel.go)
 	newsRestored  = "restored"
-	newsWaits     = "waits"  // for another task
-	newsOthers    = "others" // what it asks of other projects, and hears from them
-	newsHeld      = "held"   // the list, by the user
+	newsUndone    = "undone"   // its changes are out of the project again (undo.go): Text, the commits and who counted on it
+	newsReturned  = "returned" // and back
+	newsWaits     = "waits"    // for another task
+	newsOthers    = "others"   // what it asks of other projects, and hears from them
+	newsHeld      = "held"     // the list, by the user
 	newsLetGo     = "let go"
 	newsHalted    = "halted" // the list, by itself
 	newsLimit     = "limit"
@@ -567,6 +569,10 @@ func (n TaskNews) label() string {
 		return "A task was cancelled"
 	case newsRestored:
 		return "A task is to be done after all"
+	case newsUndone:
+		return "A task's changes were undone"
+	case newsReturned:
+		return "A task's changes are back"
 	case newsWaits:
 		return "A task waits"
 	case newsSaid, newsRefused:
@@ -645,6 +651,10 @@ func (n TaskNews) words() string {
 		return who + " was cancelled " + n.Text + " It won't be done; nothing more is needed about it, unless something here counted on it."
 	case newsRestored:
 		return who + " had been cancelled, and is to be done after all: returned to work " + cmp.Or(n.Text, "by the user, in the app") + "."
+	case newsUndone:
+		return who + " was done, and the user has had what it changed taken out of the project again: it isn't there any more, so don't count it as done, and don't put it back without their word. What it had installed, deployed, sent out or made outside the project is as it was: if that has to go back too, offer it. The commits that did it: " + n.Text + "."
+	case newsReturned:
+		return who + " had its changes taken out of the project, and the user has had them put back: they're there again. The commits that did it: " + n.Text + "."
 	case newsWaits:
 		return who + " was put aside: it waits for " + n.Text + ", and goes on by itself."
 	case newsOthers:

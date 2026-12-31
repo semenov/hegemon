@@ -56,6 +56,7 @@ type workplace struct {
 	Repo  string
 	From  string   // the branch of the task it continues, which this one began from
 	Left  []string // branches of other tasks with work that isn't in Base
+	Join  string   // instead of joinFolder in Dir, where that is no copy (undo.go)
 }
 
 func placeAt(main string, n int, branch, base string) workplace {
