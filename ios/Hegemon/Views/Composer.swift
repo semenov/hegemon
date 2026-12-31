@@ -288,9 +288,14 @@ struct Composer: View {
             // One button for both its places, over the empty ones left for it there: it goes from one to the other with the box.
             // Where they are is counted (`modelPlace`), never asked for: with anchors and a GeometryReader here each second of a counter
             // in the chat took 0.75 s (hgm-sewyq8, docs/chat-ui.md; tools/inset-check.py).
-            .overlay(alignment: rows ? .bottomLeading : .bottomTrailing) {
+            .overlay(alignment: .bottom) {
                 if let model, !dictation.active {
                     modelButton(model)
+                        // A strip at the box's lower edge, as wide and always as high, that moves as one: in the corner of the box itself the name was
+                        // at its new place at once, out of the box that still moved there, and unseen for 0.4 s.
+                        .frame(maxWidth: .infinity, alignment: rows ? .leading : .trailing)
+                        .frame(height: 44, alignment: .bottom)
+                        .geometryGroup()
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
                                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }

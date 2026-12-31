@@ -340,6 +340,8 @@ second of a counter too, goes through the layout of all the chat's rows inside S
 - hgm-cwsswm (Dec 26) and hgm-gc4zcs (Dec 29): `ViewThatFits`, above.
 - hgm-sewyq8 (Dec 31, the user: "the scroll in this chat has begun to lag again"): the model's name in the resting box (5327935, on the phone at 4:15; the first slow frame came at 4:16) took its place from `anchorPreference` in an `overlayPreferenceValue` with a
   `GeometryReader`. An anchor alone or a reader alone was harmless (52 and 49 ms); a view placed by an anchor inside a reader wasn't. On a copy of the chat: 760 to 836 ms once a second before, 48 to 84 at the most after, the same as without the button.
+- The button lies in a strip of a constant height at the box's lower edge, a `geometryGroup`. Without the strip the name was unseen for 0.4 s while the keyboard went down (it was at its new place at once), in one as high as the box it jumped to the top first.
+- The phone's own log: 284 to 297 ms once a second before, 41 ms at the most after.
 - It shows only while the chat is free, its end is out of sight and something counts seconds in it: with an answer going the box is another one, and it was smooth. So a stand where the chat works all the time finds nothing.
 - `tools/inset-check.py` (in `tools/test-app.sh`) stops these words there; a new file that stands under the chat goes into its list. `tools/scroll-check.py` measures on the screen (`docs/testing.md`).
 
