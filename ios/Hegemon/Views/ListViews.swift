@@ -17,6 +17,8 @@ struct RootView: View {
     /// What's open on each computer, by its ID.
     @State private var paths = FewProjects.start
     @State private var pairLink: PairLink?
+    /// On the way to a tapped notification's place (`go`).
+    @State private var going: Task<Void, Never>?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -65,21 +67,26 @@ struct RootView: View {
         .onChange(of: Push.shared.opened, initial: true) {
             guard let id = Push.shared.opened else { return }
             Push.shared.opened = nil
-            Push.shared.clearPages()
-            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
-            guard arrive(.chat(id)), !elsewhere else { return }
-            if path.last != .chat(id) { path = [.chat(id)] }
+            go { from in
+                await Push.shared.clearPages()
+                let elsewhere = from.map { $0 != store.mac?.id } ?? false
+                guard !Task.isCancelled, arrive(.chat(id), from), !elsewhere else { return }
+                if path.last != .chat(id) { path = [.chat(id)] }
+            }
         }
         .onChange(of: Push.shared.aside) { _, a in
             guard let a else { return }
             Push.shared.aside = nil
-            Push.shared.clearPages()
-            if wide { path = [.topic(a)] } else { path.append(.topic(a)) } // on the phone Back leads to the chat it's from
+            go { _ in
+                await Push.shared.clearPages()
+                guard !Task.isCancelled else { return }
+                if wide { path = [.topic(a)] } else { path.append(.topic(a)) } // on the phone Back leads to the chat it's from
+            }
         }
         .onChange(of: Push.shared.openedProject) { _, name in
             guard let name else { return }
             Push.shared.openedProject = nil
-            openProject(name)
+            go { _ in await openProject(name) }
         }
         .environment(\.openURL, OpenURLAction { url in
             if let project = ProjectLink.of(url) {
@@ -91,22 +98,16 @@ struct RootView: View {
         .onChange(of: Push.shared.openedTask?.task, initial: true) {
             guard let t = Push.shared.openedTask else { return }
             Push.shared.openedTask = nil
-            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
-            if elsewhere { Push.shared.clearPages() }
-            guard arrive(nil), store.mac != nil else { return }
-            Task {
-                if elsewhere { try? await Task.sleep(for: .seconds(0.4)) } // what was open on the last computer goes first
+            go { from in
+                guard await arriveOver(from) else { return }
                 TaskOver.show(Computers.shared.current, chat: t.chat, task: t.task)
             }
         }
         .onChange(of: Push.shared.openedEntry?.entry, initial: true) {
             guard let t = Push.shared.openedEntry else { return }
             Push.shared.openedEntry = nil
-            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
-            if elsewhere { Push.shared.clearPages() }
-            guard arrive(nil), store.mac != nil else { return }
-            Task {
-                if elsewhere { try? await Task.sleep(for: .seconds(0.4)) }
+            go { from in
+                guard await arriveOver(from) else { return }
                 TaskOver.show(Computers.shared.current, chat: t.chat, entry: t.entry)
             }
         }
@@ -191,7 +192,7 @@ extension RootView {
 
     /// Opens a project tapped as a link in a message: its chat if it has one, else its draft.
     /// On the phone pushes onto the stack so Back returns where the tap was; in split view replaces the right pane.
-    private func openProject(_ name: String) {
+    private func openProject(_ name: String) async {
         let target: Route
         if let c = store.chats.first(where: { !$0.isPlanning && !$0.isTopic && $0.project.caseInsensitiveCompare(name) == .orderedSame }) {
             target = .chat(c.id)
@@ -205,10 +206,8 @@ extension RootView {
             MacFiles.topController()?.present(a, animated: true)
             return
         }
-        Push.shared.clearPages()
-        if let root = MacFiles.root, root.presentedViewController != nil {
-            root.dismiss(animated: true)
-        }
+        await Push.shared.clearPages()
+        guard !Task.isCancelled else { return }
         if case .draft = target { store.showsTopics = false }
         if wide {
             if path != [target] { path = [target] }
@@ -222,10 +221,26 @@ extension RootView {
         }
     }
 
+    /// Leads to what was tapped, by `from`'s computer; the last tap counts, one still on its way gives up.
+    private func go(_ there: @escaping (_ from: String?) async -> Void) {
+        let from = Push.shared.from
+        Push.shared.from = nil
+        going?.cancel()
+        going = Task { await there(from) }
+    }
+
+    /// The same for a page that opens over whatever is there; on another computer that goes first.
+    private func arriveOver(_ from: String?) async -> Bool {
+        let elsewhere = from.map { $0 != store.mac?.id } ?? false
+        if elsewhere { await Push.shared.clearPages() }
+        guard !Task.isCancelled, arrive(nil, from), store.mac != nil else { return false }
+        if elsewhere { try? await Task.sleep(for: .seconds(0.4)) }
+        return !Task.isCancelled
+    }
+
     /// Goes over to the computer a tapped notification came from, to that place on it; false if this device isn't tied to it any more.
-    private func arrive(_ r: Route?) -> Bool {
-        defer { Push.shared.from = nil }
-        guard let mac = Push.shared.from, let was = store.mac?.id, mac != was else { return true }
+    private func arrive(_ r: Route?, _ from: String?) -> Bool {
+        guard let mac = from, let was = store.mac?.id, mac != was else { return true }
         guard Macs.all.contains(where: { $0.id == mac }) else { return false }
         if let r { paths[mac] = [r] }
         if !wide { paths[was] = [] } // on the phone the way back is by the list; beside it, the chat stays where it was

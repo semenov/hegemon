@@ -100,7 +100,7 @@ enum MacFiles {
     static var root: UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive } ?? UIApplication.shared.connectedScenes.first as? UIWindowScene
-        return scene?.windows.first { $0.isKeyWindow }?.rootViewController
+        return (scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first)?.rootViewController // none is key for a moment as a banner is tapped
     }
 
     static func topController() -> UIViewController? {

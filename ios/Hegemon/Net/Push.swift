@@ -30,14 +30,23 @@ final class Push: NSObject {
     private(set) var chatsOpened = 0
     /// The task pages on screen, the top one last: their notifications don't show either.
     @ObservationIgnored var visibleTasks: [String] = []
-    /// The page a notification opened.
-    @ObservationIgnored weak var page: UIViewController?
+    /// What the last of them was in as it opened: something over it since hides it.
+    @ObservationIgnored weak var pageTop: UIViewController?
 
-    /// A chat is about to open: what's over the list goes.
-    func clearPages() {
+    /// A chat is about to open: what's over the list goes, whoever opened it. Pages, panels, a picture, a file, a menu: any of them stayed over the
+    /// chat a notification led to, and the tap seemed to do nothing (hgm-zhsffg). Waits until they're gone and no screen is on its way: UIKit
+    /// drops a dismissal in the middle of another change without a word. Two seconds at most.
+    func clearPages() async {
         SidePages.shared.closeAll()
-        page?.presentingViewController?.dismiss(animated: false)
         chatsOpened += 1
+        guard let root = MacFiles.root, root.presentedViewController != nil else { return }
+        hideKeyboard()
+        for _ in 0..<40 {
+            guard let over = root.presentedViewController else { return }
+            if !over.isBeingPresented, !over.isBeingDismissed { root.dismiss(animated: false) }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        Log.add("push: something stays over the chat")
     }
 
     /// The chat on screen: its notifications don't show while the app is in front.

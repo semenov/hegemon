@@ -44,8 +44,12 @@ struct TaskOver: Identifiable {
 
     /// What a notification is about, a task or a line of the inbox, over whatever is open: by UIKit, as SwiftUI presents only from a screen
     /// with nothing over it yet.
-    @MainActor static func show(_ store: AppStore, chat: String, task: String? = nil, entry: String? = nil) {
-        if let id = task ?? entry, Push.shared.visibleTasks.last == id { return }
+    @MainActor static func show(_ store: AppStore, chat: String, task: String? = nil, entry: String? = nil, tries: Int = 40) {
+        if let id = task ?? entry, Push.shared.visibleTasks.last == id {
+            // It's there already; a picture or a panel over it goes.
+            if let page = Push.shared.pageTop, page.presentedViewController != nil { page.dismiss(animated: true) }
+            return
+        }
         if SidePages.shared.on {
             var over = TaskOver(store, chat: chat, task: task)
             over.entry = entry
@@ -54,6 +58,14 @@ struct TaskOver: Identifiable {
         }
         hideKeyboard()
         guard let top = MacFiles.topController() else { return }
+        // Something is just coming or going: nothing can be presented on it, and UIKit wouldn't say so.
+        if top.isBeingPresented || top.isBeingDismissed, tries > 0 {
+            Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                show(store, chat: chat, task: task, entry: entry, tries: tries - 1)
+            }
+            return
+        }
         // An alert or a menu can't hold it: it goes, as it would by a tap beside it.
         if let from = top.presentingViewController, top is UIAlertController {
             from.dismiss(animated: false) { show(store, chat: chat, task: task, entry: entry) }
@@ -75,7 +87,6 @@ struct TaskOver: Identifiable {
         page.modalPresentationStyle = .overFullScreen // .fullScreen takes what's below away, and a chat closes then
         page.modalPresentationCapturesStatusBarAppearance = true
         top.present(page, animated: true)
-        Push.shared.page = page
     }
 }
 
@@ -162,7 +173,11 @@ struct TaskOverPage: View {
     var body: some View {
         screen
             .environment(store)
-            .onAppear { if let t = over.task ?? over.entry { Push.shared.visibleTasks.append(t) } }
+            .onAppear {
+                guard let t = over.task ?? over.entry else { return }
+                Push.shared.visibleTasks.append(t)
+                Push.shared.pageTop = MacFiles.topController()
+            }
             .onDisappear {
                 if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task ?? over.entry }) { Push.shared.visibleTasks.remove(at: i) }
                 // Closed from the task's page, the session under it had already gone off the screen.

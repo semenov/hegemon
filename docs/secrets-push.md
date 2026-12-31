@@ -48,3 +48,7 @@
   - Sent when an answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly. The open chat's own pushes don't show while the app is in
     front; a tap opens the chat, or, if it's about something that waits for the user, that very entry of the inbox (`entry` in the encrypted note). The title names who writes: "shop: Claude asks", not "shop: answer" (hgm-bhm8v2). A note names its computer too (`mac` in `userInfo`), and a tap goes over to it. The delegate uses the
     completion-handler methods: the async ones crashed on a tap. Not on the Mac app, which has no extension either.
+  - **A tap always leads there** (hgm-zhsffg, Dec 31; the user: a tap on a banner in the open app didn't go over to that chat). The chat did change, under what was open over it: a document or a file from the computer, opened by UIKit, stayed, and so did a
+    picture when the notification was about the very chat under it. Now `Push.clearPages` takes away everything over the window's own screen, whoever opened it, and waits until it's gone before the path changes; so do project links and
+    topics begun from a message. A task's or an inbox entry's page opens over what's there, as before, once nothing is coming or going (UIKit drops a presentation in the middle of another without a word); if it's open already, what's over it goes.
+    The last tap counts (`RootView.go`). UI test `PushTap/testOver`, with `tools/push-tap.sh`.
