@@ -12,6 +12,8 @@ struct Composer: View {
     var chatID: String? = nil
     let busy: Bool
     var autofocus = false
+    /// The chat a draft has just become: on the Mac one goes on typing there, as after any other message.
+    static var begun: String?
     let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
     var onStop: () -> Void = {}
     /// A sheet of the chat with a field of its own is up.
@@ -373,6 +375,9 @@ struct Composer: View {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }
             if autofocus { focused = true }
+            #if targetEnvironment(macCatalyst)
+            if let chatID, chatID == Self.begun { Self.begun = nil; focused = true }
+            #endif
         }
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
         .onChange(of: text) {

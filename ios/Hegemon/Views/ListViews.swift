@@ -1565,6 +1565,7 @@ struct DraftChatView: View {
                 }
                 Haptics.send()
                 self.repos = false
+                Composer.begun = s.id
                 var p = path
                 p.removeLast()
                 p.append(.chat(s.id))

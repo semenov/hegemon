@@ -175,8 +175,11 @@ part_app() {
   need "a new app offers to install the server" screen wait "Install on this Mac" 60 || return
   shot first
   screen click "Install on this Mac" 5
-  need "Install puts the server on this Mac, connects to it and asks for an agent, with a word about git" screen wait "no git on this Mac" 60 || return
+  need "Install puts the server on this Mac, connects to it and asks for an agent, with a word about git" screen wait "This Mac has no git" 60 || return
   shot agents
+  screen click "Install git" 5
+  is "the button for git: Apple's window comes, before ours" screen wait "Would you like to install the tools" 20
+  shot git; screen click "Cancel @ Install" 5
   # The real Claude Code by its own installer, and its own sign-in as far as its page: nobody signs in.
   screen click "Claude Code, Anthropic" 5
   is "Claude is installed from the page and its sign-in begins" screen wait "Signing in to Claude" 180

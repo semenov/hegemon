@@ -87,13 +87,9 @@ private struct AgentsPage: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                if noGit {
-                    Text(LocalizedStringKey(tr("There's no git on this Mac, and the agents work with it. To install it run `xcode-select --install` in Terminal.",
-                                               "На этом Маке нет git, а агенты работают с ним. Чтобы его поставить, выполните в Терминале `xcode-select --install`.")))
-                        .font(.ui(15)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
-                }
+                #if targetEnvironment(macCatalyst)
+                if noGit { GitCard() }
+                #endif
                 // By what one pays for, not by the agents' names (the user, Dec 25). A server from before can't set them up: only how.
                 if !ready { if store.setsUpAgents { PickSubscription(chosen: $connecting) } else { AgentsList(connecting: $connecting) } }
                 Group {
@@ -116,6 +112,50 @@ private struct AgentsPage: View {
 }
 
 #if targetEnvironment(macCatalyst)
+/// No git on this Mac: Apple's own window installs it, the card goes by itself once it's there.
+private struct GitCard: View {
+    @State private var asked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("This Mac has no git, and the agents keep their work in it: without it a project's tasks can't go side by side. It comes with Apple's free developer tools.",
+                    "На этом Маке нет git, а агенты хранят в нём работу: без него задачи проекта не смогут идти одновременно. Он входит в бесплатные инструменты Apple."))
+                .font(.ui(15)).foregroundStyle(Theme.text)
+            if asked {
+                Text(tr("Go on in the macOS window. It takes some minutes; begin the first project after that, one begun without git stays without it.",
+                        "Продолжите в окне macOS. Это займёт несколько минут. Первый проект лучше начать после: начатый без git так без него и останется."))
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
+            } else {
+                Button {
+                    asked = true
+                    Task.detached {
+                        _ = RunHere.run(["/usr/bin/xcode-select", "--install"]) { _ in }
+                        try? await Task.sleep(for: .seconds(1))
+                        // It begins behind our window, where nobody sees it.
+                        _ = RunHere.run(["/usr/bin/open", "/System/Library/CoreServices/Install Command Line Developer Tools.app"]) { _ in }
+                    }
+                } label: {
+                    Text(tr("Install git", "Установить git")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(QuietButton(ground: Theme.accent.opacity(0.14), ink: Theme.accent))
+                .accessibilityIdentifier("launch.git")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if await Task.detached(operation: { RunHere.run(["/usr/bin/xcode-select", "-p"]) { _ in }.code == 0 }).value {
+                    withAnimation(.snappy) { FirstLaunch.shared.gitCame() }
+                    return
+                }
+            }
+        }
+    }
+}
+
 /// One button puts the server on this Mac; under it, a way to another computer. Nothing is started before the press. A server that's here already ties the app by itself.
 private struct ChoosePage: View {
     @Environment(AppStore.self) private var store

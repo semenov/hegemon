@@ -22,6 +22,7 @@ final class FirstLaunch {
     private(set) var step = "" // InstallHere's, or "link"
     private(set) var failed: InstallHere.Failed?
     private(set) var noGit = false
+    func gitCame() { noGit = false }
     @ObservationIgnored private var working = false
 
     /// From the settings: the server goes onto this Mac too, beside the computers there are.
