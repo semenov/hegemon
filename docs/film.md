@@ -28,6 +28,15 @@ tools/film.py web                 # the finished film for the site, 29 MB of 59:
 A new text or stress takes from a quarter of a minute to a minute and a half (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
 minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon/film`, never in git.
 
+## On the site
+
+It stands on https://lunokod.app/ru/, right under the first screen (hgm-cbatrs, Dec 31; the user: "yes, but without the caption" that the game was made for the film).
+Russian only; no note about the game in it or beside it. The file isn't in git but in the volume `/media` of our server. A new film goes there so, publishing with the user's yes:
+
+1. `tools/film.py web` here, after choosing `film.jpg` (looks for the user's words in the pictures again).
+2. `python3 build.py film` in `~/Dev/hegemon-site`, commit, onto its main. By a task: `hegemon task need hegemon-site`.
+3. There, `cd site && homebase volume push ~/.hegemon/film/film-web.mp4 /media/film-ru.mp4 && homebase deploy`. The deploy fails, and the old site stays, if the file is missing or another one.
+
 ## What to change where
 
 - **A phrase**: `tools/film/scenes/<n>-<scene>.toml`, `text` of its `[[piece]]`: said, and shown under the picture.
