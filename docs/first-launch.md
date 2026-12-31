@@ -29,7 +29,7 @@ comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its com
 - **Where no card can be**: from a notification words aren't sent, they go into the box of that question, and a notification says so (`NoteAnswers.take`; whose they'd be is `agent` in the note; from an older server without it any one consent is enough). In "Share" the card is a page of the extension's; what waits there from before a
   consent was taken back stays with that reason, and "Send again" asks.
 - **What the server sends by itself** (`describe.go`, the gate's judges, names of chats) is named in the card: another agent signed in there may get a small part. Projects are described only once there's a chat or a task (`anyTalk`). The server doesn't know the consents. A new use of that kind: change `ConsentWords.others`.
-- The privacy policy's link shows once `ConsentWords.policy` is set.
+- The card has a link to the privacy policy (`ConsentWords.policy`, the same as in the settings): the relay's page, there once the relay is deployed.
 - The example (`isExample`) never asks: nothing leaves the device there.
 - The simulator and the unit tests never ask (`Consent.make`); `-demoConsent YES` is a new device, `-demoConsent` forgets at each start. UI test: `ConsentAsk`.
 

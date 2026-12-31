@@ -22,9 +22,7 @@ struct ConsentCard: View {
             ForEach(ConsentWords.more(agent), id: \.self) { Text($0).font(.ui(14)).foregroundStyle(Theme.muted) }
             Text(tr("Asked once. You can take it back in Settings, “Data for agents”.", "Спрашиваем один раз. Отозвать можно в настройках, «Данные для агентов»."))
                 .font(.ui(14)).foregroundStyle(Theme.muted)
-            if let policy = ConsentWords.policy {
-                Link(tr("Privacy policy", "Политика конфиденциальности"), destination: policy).font(.ui(14)).foregroundStyle(Theme.link)
-            }
+            Link(tr("Privacy policy", "Политика конфиденциальности"), destination: ConsentWords.policy).font(.ui(14)).foregroundStyle(Theme.link)
             VStack(spacing: 4) {
                 Button { answer(true) } label: { Text(tr("Agree", "Согласен")).frame(maxWidth: .infinity) }
                     .buttonStyle(AmberButton())

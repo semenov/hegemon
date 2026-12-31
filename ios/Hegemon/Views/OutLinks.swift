@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The privacy policy, a page of the relay's (relay/privacy.go), in the app's language. It opens with no computer connected.
 enum Privacy {
     static var title: String { tr("Privacy", "Конфиденциальность") }
-    static var url: URL { URL(string: "https://hegemon.semenov.ai/privacy?lang=" + Language.shared.code)! }
+    @MainActor static var url: URL { ConsentWords.policy }
 }
 
 /// Paying the agents' makers. Apple lets an app of its store name no price and lead to no shop but its own (rules 3.1.1, 3.1.3), so on an iPhone

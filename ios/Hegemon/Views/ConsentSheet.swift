@@ -153,7 +153,7 @@ struct ConsentSheet: View {
         switch e {
         case .claude: "Anthropic"
         case .codex: "OpenAI"
-        case .openCode: tr("OpenCode or OpenRouter, and the model's company", "OpenCode или OpenRouter и компания модели")
+        case .openCode: tr("OpenCode and the model's company", "OpenCode и компания модели")
         case .antigravity: "Google"
         }
     }

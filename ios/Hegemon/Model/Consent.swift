@@ -62,8 +62,8 @@ import Observation
 
 /// What the card says, by the agent's tag: "Share" doesn't know `Engine`.
 enum ConsentWords {
-    /// The privacy policy's page, once there is one.
-    static let policy: URL? = nil
+    /// The privacy policy, a page of the relay's (relay/privacy.go), in the app's language. It opens with no computer connected.
+    @MainActor static var policy: URL { URL(string: "https://hegemon.semenov.ai/privacy?lang=" + Language.shared.code)! }
 
     static func name(_ agent: String) -> String {
         switch agent {
@@ -79,8 +79,8 @@ enum ConsentWords {
     static func whose(_ agent: String) -> String {
         switch agent {
         case "codex": tr("Codex runs on your computer, but the model behind it is on OpenAI's servers. OpenAI gets:", "Codex работает на вашем компьютере, но сама модель находится на серверах OpenAI. OpenAI получит:")
-        case "opencode": tr("OpenCode runs on your computer, but the models are on other companies' servers. OpenCode, or OpenRouter if you pay through it, and the company whose model you've chosen get:",
-                            "OpenCode работает на вашем компьютере, но сами модели находятся на чужих серверах. OpenCode, или OpenRouter, если вы платите через него, и компания, чью модель вы выбрали, получат:")
+        case "opencode": tr("OpenCode runs on your computer, but the models are on other companies' servers. OpenCode and the company whose model you've chosen get:",
+                            "OpenCode работает на вашем компьютере, но сами модели находятся на чужих серверах. OpenCode и компания, чью модель вы выбрали, получат:")
         case "antigravity": tr("Antigravity runs on your computer, but the model behind it is on Google's servers. Google gets:", "Antigravity работает на вашем компьютере, но сама модель находится на серверах Google. Google получит:")
         default: tr("Claude runs on your computer, but the model behind it is on Anthropic's servers. Anthropic gets:", "Claude работает на вашем компьютере, но сама модель находится на серверах Anthropic. Anthropic получит:")
         }
