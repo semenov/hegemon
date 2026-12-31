@@ -66,6 +66,8 @@ struct InboxEntry: Codable, Equatable, Sendable, Identifiable {
     }
 
     private func own(_ s: String, _ ru: String?) -> String { Language.shared.russian ? ru.flatMap { $0.isEmpty ? nil : $0 } ?? s : s }
+    /// Its row under Closed is another than the one that waited.
+    var closedRow: String { "closed/" + id }
     var asks: String { own(question, questionRu) }
     /// The project's name as the app says it: HQ isn't a project.
     var place: String { project.isEmpty ? ChatMeta.planning : own(project, projectRu) }

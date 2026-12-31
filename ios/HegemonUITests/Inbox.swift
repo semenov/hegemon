@@ -85,6 +85,29 @@ final class Inbox: XCTestCase {
         sleep(1); shot("8-decided")
     }
 
+    /// Answered from the inbox, a question and a task's: each lies under Closed as answered, with the words. A row that only moved there stood as it was, still asking (hgm-j3byf6).
+    func testClosed() throws {
+        try open()
+        XCTAssertTrue(app.buttons["list.inbox"].waitForExistence(timeout: 20))
+        app.buttons["list.inbox"].tap()
+        XCTAssertTrue(app.buttons["inbox.past"].waitForExistence(timeout: 10))
+        for (n, (place, reply)) in [("atlas-maps", "Да, купи и перенеси"), ("шланг", "Капельный шланг за 80 евро"), ("помидоры", "Да, у южной стены")].enumerated() {
+            let row = app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS %@", place)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            row.tap()
+            let b = app.buttons["reply." + reply]
+            XCTAssertTrue(b.waitForExistence(timeout: 10))
+            for _ in 0..<8 where !b.isHittable || b.frame.maxY > app.frame.height * 0.75 { app.swipeUp(velocity: .slow); sleep(1) } // clear of the field
+            b.tap()
+            sleep(2)
+            if app.buttons["task.back"].exists { app.buttons["task.back"].tap() }
+            let past = app.buttons.matching(identifier: "inbox.past").matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", place, "Вы: " + reply)).firstMatch
+            let there = past.waitForExistence(timeout: 8)
+            sleep(1); shot("closed-\(n + 1)")
+            XCTAssertTrue(there, "\(place) isn't shown as answered")
+        }
+    }
+
     /// A request that holds: Allow from the inbox, and it's gone everywhere.
     func testAllow() throws {
         try open(chat: 3)

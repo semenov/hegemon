@@ -58,7 +58,8 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
 @Composable fun InboxPage(store: Store, of: String?, back: () -> Unit, go: (Route) -> Unit) {
     val open = store.inbox.filter { it.closed == null && (of == null || it.chat == of) }; val (wait, read) = open.partition { it.waits }
     val closed = store.fetched.closed(of); val state = rememberLazyListState()
-    LaunchedEffect(open.map { it.id }, store.connection) { if (!closed.loaded || state.firstVisibleItemIndex == 0 || closed.rows.isEmpty()) closed.fresh() }
+    // Not by what's open: an answer takes it off here before the computer has it, and Closed came without it
+    LaunchedEffect(store.list?.closedAt, store.connection) { closed.fresh() }
     val past = closed.rows.filter { p -> open.none { it.id == p.id } }
     ListPage(if (of == null) tr("Inbox", "Входящие") else tr("Questions", "Вопросы"), back, state) {
         fun rows(title: String, color: Color, all: List<InboxEntry>) { if (all.isNotEmpty()) { item(" $title", "title") { ListTitle(title, color) }; items(all, { it.id }, { "row" }) { e -> EntryCard(e, of == null) { go(e.route) } } } }

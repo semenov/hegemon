@@ -26,7 +26,8 @@ struct InboxView: View {
                 }
                 if !past.isEmpty {
                     title(tr("Closed", "Закрытые"), Theme.muted)
-                    ForEach(past) { e in
+                    // An id of its own: under the one it had above, the lazy stack moves the row here as it was drawn, still asking (hgm-j3byf6).
+                    ForEach(past, id: \.closedRow) { e in
                         row(e).onAppear { if more, e.id == past.last?.id { Task { await older() } } }
                     }
                 }

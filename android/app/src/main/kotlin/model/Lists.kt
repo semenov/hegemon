@@ -134,6 +134,8 @@ class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val
     // Read here, off the main thread: a new list is only made there
     val inbox: List<InboxEntry> = (rest["inbox"] as? JsonObject)?.get("open").readRows(InboxEntry.serializer())
     val waiting = inbox.filter { it.waits }
+    /** When something was last closed in it, as the computer says. */
+    val closedAt: JsonElement? = (rest["inbox"] as? JsonObject)?.get("history")
     val latest = rest["feed"]?.read(FeedRow.serializer())
     val start = rest["start"]?.read(StartsOn.serializer())
     val settings = rest["settings"]?.read(ServerSettings.serializer())

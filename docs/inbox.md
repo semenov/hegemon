@@ -28,6 +28,11 @@ The user, the same day: from each question it has to be clear what happened, wha
 - The rest only the agent that asked can tell: it's told to look a day after, then after three days, then a week (`recheck`), and takes it back with `hegemon task unask`, the reason a must. **What it can't tell stays.**
 - Over news of something else a cheap model takes back live questions ("the page is ready, so the color isn't needed"). So the first try in a turn the user didn't begin is turned back with the question and its answers (`OpenQuestion.Doubted`); only a second one counts.
 
+## Closed, in the app
+
+- **A row under Closed has an id of its own** (`closedRow`). With the same id in both `ForEach` of one `LazyVStack` SwiftUI moved the row as it was drawn: under Closed, but pink, "To decide", with the question's time (hgm-j3byf6). UI test: `Inbox/testClosed`.
+- Closed is loaded anew by the history's time from the computer (`history`, on Android `closedAt`), not by what's open: an answer leaves the open ones here before the computer has it.
+
 ## Comments
 
 "Let's do it like comments… so that it's what one is used to": the question or the task on top, a feed with who and when, the field "Write a comment" below. The same view under both (`CommentsFeed`).

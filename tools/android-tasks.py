@@ -56,7 +56,8 @@ def main():
     for _ in range(3):
         if seen('Yes, buy and move'): break
         down()
-    tap('Yes, buy and move'); fits('decided: the page is closed', lambda: seen('Waiting for you · 2')); back()
+    tap('Yes, buy and move'); fits('decided: the page is closed', lambda: seen('Waiting for you · 2')); time.sleep(1); down(); down()
+    fits('both lie under Closed with how they ended', lambda: seen('You: Yes, buy and move', "You didn't allow it")); shot('closed'); back()
 
     fits('the main screen says so', lambda: seen('Inbox: 2')); tap('Tasks'); fits('all tasks', lambda: seen('Needs you · 1', 'Not started · 2', 'Water the garden without us')); time.sleep(0.8); shot('tasks')
     tap('Water the garden without us'); fits("a task's page", lambda: seen('Set by:', 'Question')); time.sleep(0.8); shot('task')
