@@ -80,3 +80,6 @@ Seen and left: the note about bubblewrap at the installation on Linux sends one 
 - **"Open Lunokod there and press Sign in"** came first, to people who had installed by the command and have no app on that Mac. The terminal is first now, on Android too.
 - **The digits on the phone**: spaces were put into the field between keys, and one typed right then was lost (`PairView.type`). Now what's typed is never rewritten.
 - **"Delete the chats? [y/N]"** at the removal read as "remove at all?". It says now what each key does.
+
+From the Mac app, the same evening: Install on this Mac (under 6 s), git, Claude Code by its own installer (its sign-in opens in Safari by itself), a stand-in in its place, the consent card, a first project, its report: nothing to mend.
+Trying the git window again in the same VM: `pkill -f "Install Command Line"` first, or it shows its old "The software was installed".
