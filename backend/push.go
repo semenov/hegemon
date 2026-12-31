@@ -435,13 +435,21 @@ func pushPreview(md string) string {
 	return strings.Join(out, "\n")
 }
 
-// pushTest: `hegemon push-test [text]` sends one notification to each phone and says what came of it.
-func pushTest(text string) error {
-	if text == "" {
-		text = "A test from " + conf().MacName
+// pushTest: `hegemon push-test [--to <device>] [text]` sends one notification to each phone, or to that one, and says what came of it.
+func pushTest(args []string) error {
+	to := ""
+	if len(args) > 0 && strings.HasPrefix(args[0], "-") { // a mistyped option isn't a text for everybody
+		if args[0] != "--to" || len(args) < 2 {
+			return errors.New("hegemon push-test [--to <device>] [text]")
+		}
+		to, args = args[1], args[2:]
 	}
+	text := cmp.Or(strings.Join(args, " "), "A test from "+conf().MacName)
 	sent := 0
 	for _, d := range loadDevices() {
+		if to != "" && to != d.Name && to != d.ID {
+			continue
+		}
 		if d.PushToken == "" {
 			fmt.Printf("%s: no address yet (open Hegemon on it and allow notifications)\n", d.Name)
 			continue

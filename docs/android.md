@@ -312,6 +312,19 @@ It's a preview with a client library for trying only, and may change. The old wa
 
 On the computer, and on the phone itself, both there since Dec 31: `docs/android-dictation.md`.
 
+## On a real phone
+
+The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how to connect: `docs/mine.md`. It has a PIN: once its screen is off, nothing more can be tapped, so what needs the screen goes first.
+
+- **Two apps.** The signed one is the user's, tied to the real computer: only installed over, never cleared. Everything tried goes into a build of its own beside it: `tools/android.sh gradle :app:assembleDebug -Ptrial` is `ai.semenov.hegemon.trial`, with data of its own.
+- **`tools/android-phone.py <dir>`** with `ANDROID_PHONE=<serial>` and `ANDROID_ADB_SERVER_PORT=5039`, some two and a half minutes: a chat, the model's loading with the app away and ended, a dictation from a file, memory. With `ANDROID_PHONE` set the scripts touch only the trial build and none of the system's settings (`tools/android_check.py`).
+- **A note to one device**: `hegemon push-test --to "<its name>" [text]`; `TOWER_PUSH_CHAT=<chat>` for where a tap leads. Without `--to` it goes to all of them, the user's iPhone too.
+- **A release build's log**: `adb shell setprop log.tag.hegemon DEBUG`, then the app started anew; gone with the phone's restart, or by an empty value.
+- `run-as <app> kill` can't see the app's process there, and `am kill` leaves one alone that has a job at work: `am crash`.
+- **Notes** came in under a second: with the app away, ended by the system, and swiped out of the recent ones (HiOS doesn't end it by that). A tap on one opened its chat from an app that wasn't running.
+- **Asleep**: the screen off for 80 minutes, not charging, adb gone too, the last 17 of them in Doze's deep idle: notes with a sound took 0.7 to 0.9 s, HiOS held none back. Quiet ones wait for Android's next window, up to nine minutes: as meant (normal priority). Not tried: a night.
+- HiOS has its own switch for apps that start by themselves, Phone Master, Auto-start Management; the advice under "came late" names it.
+
 ## Building and checking
 
 **On this Mac already** (`~/Library/Android/sdk`, 17 GB, another project uses it too: add to it, change and remove nothing): platforms 36, 37.0, 37.2; build tools 36; NDK 29; emulator 37.3.10; images of Android 8.0 without Google, 12 and 16 with it. JDK 21 and Gradle 9 from Homebrew. Another project's emulator is `allo31`: not ours.

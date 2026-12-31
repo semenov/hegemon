@@ -11,6 +11,8 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } } // the libraries want it
     defaultConfig {
         applicationId = "ai.semenov.hegemon" // as on the iPhone; it can never change
+        // -Ptrial: one that stands beside the real app on somebody's own phone, with nothing of its data (docs/android.md, On a real phone)
+        if (providers.gradleProperty("trial").isPresent) applicationIdSuffix = ".trial"
         minSdk = 29 // Android 10
         targetSdk = 36 // 37 has to ask before it touches the home network: then ACCESS_LOCAL_NETWORK goes into the manifest, the rest is there (docs/android.md, Directly)
         versionName = providers.gradleProperty("appVersion").getOrElse("0.1.0") // here for each release by hand; the property is for trials (tools/android-update.py)

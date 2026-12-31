@@ -131,3 +131,12 @@ func TestPushAgent(t *testing.T) {
 		}
 	}
 }
+
+// A mistyped option must not go out as a text to every phone.
+func TestPushTestOptions(t *testing.T) {
+	for _, a := range [][]string{{"--help"}, {"--to"}, {"-to", "x"}} {
+		if err := pushTest(a); err == nil || !strings.Contains(err.Error(), "--to <device>") {
+			t.Errorf("%v: %v", a, err)
+		}
+	}
+}

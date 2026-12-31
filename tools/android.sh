@@ -19,6 +19,8 @@ export ANDROID_AVD_HOME=$ours/avd
 n=${HEGEMON_COPY:-0}
 port=$((5600 + 2 * n)) serial=emulator-$((5600 + 2 * n))
 adb=$ANDROID_HOME/platform-tools/adb
+# A real phone instead, for "adb" and "shot" only: docs/android.md, On a real phone
+[[ -n $ANDROID_PHONE ]] && serial=$ANDROID_PHONE
 
 # In an agent's session what is heavy waits for room (backend/load.go).
 in_line() { [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; }

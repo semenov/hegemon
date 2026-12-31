@@ -94,7 +94,6 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
     val said = field.dictation; var refocus by rememberSaveable { mutableStateOf(false) }
     val speak = rememberSpeaker(field) { val at = field.state.selection.takeIf { writing }; refocus = writing; focus.clearFocus(); said.start(at?.min, at?.max) }
     LaunchedEffect(said.active) { if (!said.active && refocus) { refocus = false; me.requestFocus() } }
-    val open by animateFloatAsState(if (writing) 1f else 0f, tween(220))
 
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to Theme.ground)).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), Alignment.Center) {
         val shape = RoundedCornerShape(28.dp)
@@ -109,6 +108,8 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             // At rest with nothing to send the microphone is the main button, and alone but for Stop
             val main = stop != null && empty || !empty || writing || sending; val mic = !sending; val buttons = 1 + (if (mic) 1 else 0) + (if (main) 1 else 0)
             val fit = fitting(field, words, model, buttons, with(LocalDensity.current) { maxWidth.toPx() })
+            // A draft longer than the one row stays open, as after dictation: beside the buttons it would be a column a word wide
+            val wide = writing || !fit.third; val open by animateFloatAsState(if (wide) 1f else 0f, tween(220))
             // The same children in both, so that the field keeps its keyboard; only their places change
             Layout({
                 if (with || field.quotes.isNotEmpty()) Column(Modifier.layoutId("with")) { if (field.quotes.isNotEmpty()) QuotesOver(field, sending); if (with) Attached(field, sending) }
@@ -121,12 +122,12 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                         rest
                     }, enabled = !sending, textStyle = ui(17, color = if (sending) Theme.muted else Theme.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 10), cursorBrush = SolidColor(Theme.accent),
-                    decorator = { inner -> Box(Modifier.padding(start = if (writing) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
+                    decorator = { inner -> Box(Modifier.padding(start = if (wide) 14.dp else 6.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Alignment.CenterStart) {
                         if (field.state.text.isEmpty()) Text(if (writing) words[0] else fit.second, style = ui(17, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     } })
                 Box(Modifier.layoutId("plus").alpha(if (sending) 0.4f else 1f)) { val name = tr("Attach", "Прикрепить"); Box(Modifier.size(48.dp).clip(CircleShape).background(Theme.raised).clickable(!sending, role = Role.Button) { attaching = true }.semantics { contentDescription = name }, Alignment.Center) { Sign(Glyph.Plus, 18, Theme.muted) } }
-                if (model != null) Face(model, if (writing) model.name else fit.first, writing, { open }, Modifier.layoutId("model"), !sending)
+                if (model != null) Face(model, if (wide) model.name else fit.first, wide, { open }, Modifier.layoutId("model"), !sending)
                 if (mic) Box(Modifier.layoutId("mic")) { MicButton(field, bright = empty && !writing, speak) }
                 if (main) Box(Modifier.layoutId("send")) {
                     if (stop != null && empty) {
@@ -145,10 +146,10 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
                 val w = limits.maxWidth; val side = 48.dp.roundToPx(); val gap = 4.dp.roundToPx()
                 fun of(id: String) = all.firstOrNull { it.layoutId == id }
                 val free = Constraints()
-                val name = of("model")?.measure(Constraints(maxWidth = max(0, w - buttons * (side + gap) - if (writing) 0 else least.roundToPx())))
+                val name = of("model")?.measure(Constraints(maxWidth = max(0, w - buttons * (side + gap) - if (wide) 0 else least.roundToPx())))
                 val with = of("with")?.measure(Constraints(maxWidth = w)); val plus = of("plus")!!.measure(free); val spoken = of("mic")?.measure(free); val button = of("send")?.measure(free)
                 val aside = buttons * (side + gap) + (name?.let { it.width + gap } ?: 0)
-                val box = (if (writing) w else max(0, w - aside)).let { of("field")!!.measure(Constraints(it, it, 0, limits.maxHeight)) }
+                val box = (if (wide) w else max(0, w - aside)).let { of("field")!!.measure(Constraints(it, it, 0, limits.maxHeight)) }
                 val top = with?.height ?: 0; val t = open
                 val row = top + lerp(max(side, box.height) - side, box.height, t) // where the buttons are: beside the words, or under them
                 layout(w, row + side) {
@@ -167,15 +168,17 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
 /** The field is never narrower: what's left of it opens the keyboard. */
 private val least = 72.dp
 
-/** What of the model's name and of the field's words fits into the one row. The words give way first, then the name ("DeepSeek Flash" → "Flash"); the button always stays. */
-@Composable private fun fitting(field: Field, words: List<String>, model: ModelFace?, buttons: Int, width: Float): Pair<String, String> {
-    if (model == null) return "" to words[0]
-    val m = rememberTextMeasurer(); val d = LocalDensity.current; val typed by remember(field) { derivedStateOf { field.state.text.take(60).toString() } }; val short = Models.short(model.name)
-    return remember(model.name, words, buttons, width, d, typed) { with(d) {
+/** What of the model's name and of the field's words fits into the one row. The words give way first, then the name ("DeepSeek Flash" → "Flash"); the button always stays.
+ *  Last: whether what's written fits there too. */
+@Composable private fun fitting(field: Field, words: List<String>, model: ModelFace?, buttons: Int, width: Float): Triple<String, String, Boolean> {
+    val m = rememberTextMeasurer(); val d = LocalDensity.current; val typed by remember(field) { derivedStateOf { field.state.text.take(60).toString() } }; val full = model?.name.orEmpty(); val short = if (model == null) "" else Models.short(full)
+    return remember(full, words, buttons, width, d, typed) { with(d) {
         val room = width - (buttons * 52 + 32).dp.toPx() // the buttons, the gaps, and what's around the name
-        for (name in listOf(model.name, short)) for (w in if (typed.isEmpty()) words else listOf(typed))
-            if (maxOf(least.toPx(), m.measure(w, ui(17), maxLines = 1).size.width + 12.dp.toPx()) + m.measure(name, face, maxLines = 1).size.width + 14.dp.toPx() <= room) return@with name to if (typed.isEmpty()) w else words[0]
-        short to words.last()
+        val one = '\n' !in typed
+        if (model == null) return@with Triple("", words[0], one && m.measure(typed, ui(17), maxLines = 1).size.width + 12.dp.toPx() <= room)
+        if (one) for (name in listOf(full, short)) for (w in if (typed.isEmpty()) words else listOf(typed))
+            if (maxOf(least.toPx(), m.measure(w, ui(17), maxLines = 1).size.width + 12.dp.toPx()) + m.measure(name, face, maxLines = 1).size.width + 14.dp.toPx() <= room) return@with Triple(name, if (typed.isEmpty()) w else words[0], true)
+        Triple(short, words.last(), typed.isEmpty())
     } }
 }
 private val face = ui(15, FontWeight.Medium)

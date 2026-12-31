@@ -1,7 +1,9 @@
 """What the checks of the Android app on the emulator share: a relay and servers of their own in <dir>, the screen read and tapped (android-connection.py, android-writing.py, android-tasks.py)."""
 import html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
 S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('HEGEMON_COPY', 0))
-here = os.path.dirname(os.path.realpath(__file__)); APP = 'ai.semenov.hegemon'
+here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'ai.semenov.hegemon'
+# On a real phone (docs/android.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
+PHONE = os.environ.get('ANDROID_PHONE'); APP = NAMES + ('.trial' if PHONE else '')
 began = time.time(); running = {}; step = 0
 
 def sh(*a, env=None, quiet=False):
@@ -9,7 +11,9 @@ def sh(*a, env=None, quiet=False):
     if r.returncode and not quiet: sys.exit(f"{' '.join(a)[:200]}: {r.stdout[-800:]}{r.stderr[-800:]}")
     return r.stdout
 def adb(*a, **k): return sh(here + '/android.sh', 'adb', *a, **k)
-def shell(cmd, **k): return adb('shell', cmd, **k)
+def shell(cmd, **k):
+    if PHONE and re.search(r'\b(settings put|svc|wm (size|density)|locksettings|set_dnd|reboot)\b', cmd): return ''
+    return adb('shell', cmd, **k)
 def fits(what, check, within=20):
     global step
     end = time.time() + within; last = None
@@ -43,8 +47,8 @@ CHAT = dict(a='a2000000-1111-4222-8333-444444444444', b='b2000000-1111-4222-8333
 # The app
 DEBUG = ('--ez checkList true', '--ez byRelay true', f'--es relay ws://127.0.0.1:{PORT}') # with every new start: the last is where digits are looked up
 def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
-def start(*extra): shell(f'am start -W -n {APP}/.MainActivity ' + ' '.join(extra))
-def opens(l): shell(f"am start -W -a android.intent.action.VIEW -d '{l}'")
+def start(*extra): shell(f'am start -W -n {APP}/{NAMES}.MainActivity ' + ' '.join(extra))
+def opens(l): shell(f"am start -W -a android.intent.action.VIEW -p {APP} -d '{l}'")
 def screen():
     out = shell('timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
     # What's written, and what a reader for the blind would say: buttons with an icon have only that
@@ -78,7 +82,9 @@ def stage(*boxes, fill=None):
     links = {b: link(b) for b in boxes}
     ID.update({b: urllib.parse.parse_qs(l.split('?')[1])['mac'][0] for b, l in links.items()})
     return links
-def whole(): assert not re.search(r'FATAL|AndroidRuntime.*' + APP, adb('logcat', '-d', '-s', 'AndroidRuntime:E')), 'it crashed'
+def whole():
+    l = adb('logcat', '-d', '-s', 'AndroidRuntime:E')
+    assert l.count('FATAL') <= l.count('shell-induced crash'), 'it crashed' # those are ours: am crash (android-phone.py)
 def run(main):
     try: main(); whole(); print('all is well')
     finally:

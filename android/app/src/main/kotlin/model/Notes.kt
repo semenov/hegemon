@@ -257,6 +257,9 @@ data class Late(private val took: List<Long> = emptyList(), private val times: L
                 "В настройках телефона, в разделе «Батарея», откройте «Запуск приложений», переведите Hegemon на ручное управление и оставьте включёнными все три переключателя.")
             "oneplus", "oppo", "realme", "vivo", "iqoo" -> tr("In the app's settings open the battery usage and allow it to work in the background and to start by itself.",
                 "В настройках приложения откройте расход батареи и разрешите ему работать в фоне и запускаться самому.")
+            // HiOS and XOS; the names as Phone Master itself has them
+            "tecno", "infinix", "itel", "tecno mobile limited", "infinix mobility limited" -> tr("Open Phone Master, then Auto-start Management, and allow it for Hegemon.",
+                "Откройте «Phone Master», в нём «Управление автозапуском» и разрешите его для Hegemon.")
             else -> tr("In the app's settings open Battery and choose Unrestricted.", "В настройках приложения откройте «Батарея» и выберите режим без ограничений.")
         }
     }

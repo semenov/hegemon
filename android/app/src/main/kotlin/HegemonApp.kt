@@ -43,7 +43,8 @@ class HegemonApp : Application() {
         Language.start(this)
         Times.is24 = { DateFormat.is24HourFormat(this) }
         ServerText.source = { assets.open("russian.json").bufferedReader().use { it.readText() } }
-        if (BuildConfig.DEBUG) Log.also = { android.util.Log.i("hegemon", it) }
+        // In a release too, once asked for over the cable: adb shell setprop log.tag.hegemon DEBUG; nothing private is in it
+        if (BuildConfig.DEBUG || android.util.Log.isLoggable("hegemon", android.util.Log.DEBUG)) Log.also = { android.util.Log.i("hegemon", it) }
         val network = getSystemService(ConnectivityManager::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val keys = SealedKeys(noBackupFilesDir.resolve("keys"))

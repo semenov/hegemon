@@ -125,7 +125,7 @@ func main() {
 	case "runner": // long_runner.go; hegemon task run starts it
 		err = cmdRunner(os.Args[2:])
 	case "push-test":
-		err = pushTest(strings.Join(os.Args[2:], " "))
+		err = pushTest(os.Args[2:])
 	case "backup":
 		err = cmdBackup(os.Args[2:])
 	case "chats":
@@ -180,7 +180,7 @@ func main() {
   hegemon make       -- <command>: in a task, runs it and notes what it makes outside the project, for the app to clean up
   hegemon site       --port <port> -- <command>: in a chat or a task, how the project's site is started, so that it opens on the phone
   hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
-  hegemon push-test  send a test notification to the paired phones`)
+  hegemon push-test  send a test notification to the paired phones; --to <device>: to that one`)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hegemon:", err)

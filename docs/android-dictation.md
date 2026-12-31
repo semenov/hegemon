@@ -45,7 +45,10 @@ Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` an
 counts on that.
 
 **Measured** on the emulator (this Mac's cores, 4 threads), also in a build shrunk as a release is: a step takes 31 to 34 ms, the app with the model in memory 372 MB, the text is word for word the computer's. The release APK is 14.5 MB, 7 of them the library.
-Not tried: a real phone's speed and memory, a real microphone.
+**On the Tecno** (Helio G99, 8 GB, Dec 31, a debug build): a step takes 160 to 170 ms of the 640 it may; the app has 560 to 580 MB with the model, some 200 without, and gives it back out of sight. The first words come some 4 s after the tap if the model isn't in memory; what's said meanwhile isn't lost.
+The loading went on with the app out of sight, and some 45 s after its process was ended Android started it for that by itself, to the end. Not tried: a real microphone with a voice, a long dictation on a warm phone.
+
+**After Stop** the text stands across the whole field: a draft that doesn't fit into the one row beside the buttons keeps the box open (`fitting`, `wide` in `Composer.kt`). Before, any dictation left a column one word wide.
 
 ## What the probe showed
 
