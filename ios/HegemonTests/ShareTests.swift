@@ -148,4 +148,31 @@ import XCTest
         XCTAssertEqual(ShareText.join(caption: "A page", texts: ["A page"], links: ["https://example.com/", "https://example.com/"]), "A page\nhttps://example.com/")
         XCTAssertEqual(ShareText.join(caption: "See https://example.com/", texts: [], links: ["https://example.com/"]), "See https://example.com/")
     }
+
+    /// Dictated from outside the app: gone, waiting by itself, or given back with the reason.
+    func testLeftBehind() async throws {
+        let box = inbox(await computer.connection())
+        var end = await box.send(message())
+        XCTAssertEqual(end, .sent)
+        XCTAssertEqual(computer.requests("POST", "/api/chats/a/messages").count, 1)
+        computer.fate = { _ in .answer(409, ["error": "No"]) }
+        end = await box.send(message())
+        guard case .refused = end else { return XCTFail("\(end)") }
+        XCTAssertEqual(box.messages, [], "it's in the page's box again, not in both")
+        computer.fate = { _ in .lost }
+        end = await box.send(message(), patience: 0.3)
+        XCTAssertEqual(end, .later)
+        XCTAssertEqual(box.messages.count, 1)
+        box.pause()
+    }
+
+    func testLastPlace() {
+        let a = SharePlace(kind: .project, chat: "a", project: "Garden"), b = SharePlace(kind: .project, project: "Shop"), t = SharePlace(kind: .topic, chat: "t")
+        let all = [SharePlace.newTopic, t, a, b]
+        XCTAssertEqual(LastPlace.pick("t", among: all), t)
+        XCTAssertEqual(LastPlace.pick(b.id, among: all), b)
+        XCTAssertEqual(LastPlace.pick("gone", among: all), a, "a project rather than a new topic")
+        XCTAssertEqual(LastPlace.pick(nil, among: [.newTopic]), .newTopic)
+        XCTAssertNil(LastPlace.pick(nil, among: []))
+    }
 }

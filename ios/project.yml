@@ -34,6 +34,7 @@ targets:
     sources:
       - path: Hegemon
       - path: Shared
+      - path: HegemonWidget/DictateIntent.swift
       # The server's texts in Russian, one table for both (Language.swift, russian.go).
       - path: ../backend/russian.json
         buildPhase: resources
@@ -125,6 +126,7 @@ targets:
       - path: Hegemon/Views/Buttons.swift
       - path: Hegemon/Views/ConsentCard.swift
       - path: Hegemon/Views/PasteImages.swift
+      - path: Hegemon/Views/PlaceRow.swift
       - path: Hegemon/Views/PlainTyping.swift
       - path: Hegemon/Views/Theme.swift
       - path: Shared/PushBox.swift
@@ -240,6 +242,7 @@ targets:
         excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, PrivacyInfo.xcprivacy, "*.entitlements"]
       - path: Shared
       - path: HegemonShare/Shared.swift
+      - path: HegemonWidget/DictateIntent.swift
       # What the server sends, recorded: its tests hold the same files (protocol/README.md).
       - path: ../protocol
         type: folder

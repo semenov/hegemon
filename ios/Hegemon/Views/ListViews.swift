@@ -87,6 +87,9 @@ struct RootView: View {
                 if wide { path = [.topic(a)] } else { path.append(.topic(a)) } // on the phone Back leads to the chat it's from
             }
         }
+        #if !targetEnvironment(macCatalyst)
+        .onChange(of: DictateAsk.shared.times, initial: true) { _, n in if n > 0 { QuickDictation.show() } }
+        #endif
         .onChange(of: Push.shared.openedProject) { _, name in
             guard let name else { return }
             Push.shared.openedProject = nil
@@ -147,6 +150,7 @@ struct RootView: View {
                 try? await store.pair(l)
                 if UserDefaults.standard.string(forKey: "demoLaunch") == "agents" { FirstLaunch.shared.tied() } // as after a code typed at the first launch
             }
+            if UserDefaults.standard.bool(forKey: "demoQuick") { DictateAsk.shared.times += 1 } // as from the Action button
             if let id = UserDefaults.standard.string(forKey: "openChat") {
                 path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
             }

@@ -86,6 +86,11 @@ struct SpeechModelsSheet: View {
                         : tr("What the other models are doing shows once there's a connection to the computer.", "Что с остальными моделями, будет видно, когда появится связь с компьютером."))
                         .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 }
+                #if !targetEnvironment(macCatalyst)
+                Text(tr("Dictation can begin without opening Hegemon first: choose “Dictate” in the system's Settings, Action Button, Controls, or add it to the Control Center.",
+                        "Диктовку можно начать, не заходя в Hegemon: выберите «Диктовать» в «Настройки → Кнопка действия → Элементы управления» или добавьте её в Пункт управления."))
+                    .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                #endif
             }
             .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 24)
         }

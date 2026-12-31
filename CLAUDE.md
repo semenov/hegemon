@@ -61,7 +61,7 @@ What each holds in full: `docs/contents.md`.
 - `restart.md`: how the server goes over to a new version
 - `control.md`: the server run from the Mac app, "Report a problem"
 - `secrets-push.md`: secrets, push notifications; `lock-screen.md`: answers from a notification, Dynamic Island, widget
-- `dictation.md`: speech on the device, reading aloud
+- `dictation.md`: speech on the device, begun from the Action button, reading aloud
 - `mac-permissions.md`: macOS's questions about folders
 - `credentials.md`: signing, app ids
 - `mine.md`: the user's own, not in git: device ids, servers, where keys lie; before installing, deploying or touching a key

@@ -82,7 +82,7 @@ struct TaskOver: Identifiable {
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             MacFiles.topController()?.present(alert, animated: true)
             return true
-        })
+        }.followingApp())
         shown = page
         page.overrideUserInterfaceStyle = .dark
         page.view.backgroundColor = UIColor(Theme.surface)

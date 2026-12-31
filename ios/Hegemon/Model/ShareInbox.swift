@@ -78,6 +78,28 @@ import SwiftUI
         }
     }
 
+    // MARK: One written here and left behind (Views/QuickDictation.swift)
+
+    enum End: Equatable { case sent, later, refused(String) }
+
+    /// Keeps it and sends it. `later`: no answer in `patience`; it goes by itself like the shared ones. Refused, it isn't kept.
+    func send(_ m: SharedMessage, patience: TimeInterval = 4) async -> End {
+        guard let queue else { return .refused("") }
+        do { try queue.add(m) } catch { return .refused(error.localizedDescription) }
+        look()
+        Task {
+            await drain() // perhaps one that was under way and didn't know of it
+            if queue[m.id]?.error == nil, queue[m.id] != nil { start() }
+        }
+        let until = Date.now.addingTimeInterval(patience)
+        while true {
+            guard let now = queue[m.id] else { return .sent }
+            if let why = now.error { remove(m); return .refused(why) }
+            if .now > until { return .later }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     // MARK: What the user does with one the computer refused
 
     func again(_ m: SharedMessage, to place: SharePlace? = nil) {
@@ -146,7 +168,7 @@ struct SharedWaiting: View {
             Image(systemName: m.error == nil ? "clock" : "exclamationmark.circle").font(.ui(16, .medium))
                 .foregroundStyle(m.error == nil ? Theme.muted : Theme.red).frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 3) {
-                Text(m.error == nil ? tr("Shared, not sent yet", "Из «Поделиться», ещё не отправлено") : tr("Shared, not sent", "Из «Поделиться», не отправлено"))
+                Text(m.error == nil ? tr("Not sent yet", "Ещё не отправлено") : tr("Not sent", "Не отправлено"))
                     .font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 Text(what(m)).font(.ui(14)).foregroundStyle(Theme.text).lineLimit(2)
                 Text(m.error ?? tr("To: \(m.place.name). It will go by itself once the computer answers.", "Куда: \(m.place.name). Уйдёт само, когда компьютер ответит."))

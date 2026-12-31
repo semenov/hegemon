@@ -48,6 +48,19 @@ The way through the computer (steno, Whisper; most of the rest of this file) is 
 - **To compare texts**: `open -g -n -W <Hegemon.app> --args -demoHear <folder of wavs> -demoHearOut <file> [-demoHearModel ~/.hegemon/speech-model/<version>] [-demoHearOn processor]` (Debug; `Recognizer.trial`): hears each file as a dictation does, before any window or
   connection, writes a line for each and the memory, and quits. `xcrun simctl launch` takes the same arguments. The user's recordings stay on this Mac.
 
+## From outside the app: the Action button, the Control Center, the lock screen, Siri (hgm-gzkgjd, Dec 31)
+
+One press and the microphone is on, without looking for a chat. iPhone and iPad.
+
+- **It opens the app**, on a page of its own (`Views/QuickDictation.swift`) over whatever is there; from a locked phone iOS asks for the face first. Not in the background without the app (`AudioRecordingIntent`): the graphics chip isn't given to an app there, one wouldn't see what was heard nor where it goes.
+- **Where it goes**: the chat last on the screen, or the place the last such dictation went to (`LastPlace`), chosen and first in the list; a tap on another one changes it while one speaks. No question before or after. The list is what the app last knew (`ShareBook`), so a cold start doesn't wait for the computer.
+- **The page is the chat's own box** (`Composer` with `draftID: "quick"`, `voice`, no plus): the model chosen in the settings, its questions, calls in the middle, the draft. Gone to another app: the dictation ends, the text stays; Cancel drops it.
+- **Pressed again while it listens: what was said goes.** Not listening: the microphone goes on and adds to the text. With a dictation going in a chat's own box nothing happens.
+- **Sending** goes the way of "Share" (`ShareInbox.send`, `docs/share.md`), not of a chat's Outbox: the user walks away, so it goes by itself later if the computer is away. Sent, the chat is under the page. Refused, the words are in the box again with the reason. Before the first words to an agent its consent card comes, as in a chat (`docs/first-launch.md`).
+- **The system's side**: `HegemonWidget/DictateIntent.swift`, in the app and in the widget's extension both (iOS runs it in the app, `DictateAsk` tells RootView), `DictateControl` (the control), `Model/DictateShortcut.swift` (Siri's phrases, Shortcuts). Their texts are read at the build, so not `tr` but `Localizable.strings` and `AppShortcuts.strings` in `en.lproj`, `ru.lproj`.
+- A page shown by UIKit isn't told `scenePhase`: `followingApp()` gives it, `TaskOver.show` too, so that leaving the app ends a dictation there.
+- Trying it: `-demoQuick YES` is the press; UI test `QuickDictate` (`docs/testing.md`), `ShareTests/testLeftBehind`, `testLastPlace`.
+
 ## On the computer, for a device that doesn't manage (Dec 31, hgm-xdr5m9)
 
 The user: "not every phone will run this model properly… my 16 Pro Max does, some older iPhone won't. Then we'll have Androids too". They agreed: the app chooses by measuring; the settings can change it; the sound goes sealed and isn't kept;

@@ -33,6 +33,10 @@ struct Composer: View {
     var examples: [String] = []
     /// The last quote was taken away and there's nothing else in the box.
     var onEmpty: (() -> Void)? = nil
+    /// Nothing can be attached here: no plus, and pictures aren't pasted.
+    var attaches = true
+    /// Grows with each wish from outside to dictate (`DictateAsk`): the microphone goes on, and with it on already, what's said is sent.
+    var voice = 0
 
     @State var text = ""
     /// The places it answers, over the text (Quotes.swift). In the draft and in the message they're a part of the text.
@@ -249,7 +253,7 @@ struct Composer: View {
                                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    if !rows {
+                    if !rows, attaches {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     TextField(placeholder, text: $text, axis: .vertical)
@@ -304,7 +308,7 @@ struct Composer: View {
                     if dictation.active {
                         discardButton
                         DictationStatus(dictation: dictation).padding(.leading, 4)
-                    } else if expanded {
+                    } else if expanded, attaches {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     if let model, !dictation.active {
@@ -439,6 +443,10 @@ struct Composer: View {
             if let chatID, chatID == Self.begun { Self.begun = nil; focused = true }
             #endif
         }
+        .task(id: voice) {
+            guard voice > 0 else { return }
+            if dictation.phase == .recording { sendTapped() } else if dictation.phase == .idle { micTapped() }
+        }
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
         .onChange(of: covered, uncovered)
         .onChange(of: quotes, keepDraft)
@@ -458,7 +466,7 @@ struct Composer: View {
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
-            guard focused else { return }
+            guard focused, attaches else { return }
             if let urls = n.userInfo?["files"] as? [URL] { return addFiles(urls) }
             guard let imgs = n.userInfo?["images"] as? [UIImage] else { return }
             guard room > 0 else { fileError = tr("Up to 4 pictures in a message.", "В сообщении до 4 картинок."); return }

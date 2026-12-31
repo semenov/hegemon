@@ -57,7 +57,13 @@ final class Push: NSObject {
 
     /// The chat on screen: its notifications don't show while the app is in front.
     @ObservationIgnored var visibleChat: String? {
-        didSet { if let visibleChat { clearDelivered(visibleChat) } }
+        didSet {
+            guard let visibleChat else { return }
+            clearDelivered(visibleChat)
+            #if !targetEnvironment(macCatalyst)
+            LastPlace.keep(visibleChat, on: Computers.shared.current.mac?.id)
+            #endif
+        }
     }
     @ObservationIgnored private(set) var token: String?
     /// Called with a new token (the store sends it to the Mac).

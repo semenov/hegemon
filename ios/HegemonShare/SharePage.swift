@@ -97,7 +97,7 @@ struct SharePage: View {
                         .font(.ui(15)).foregroundStyle(Theme.muted).padding(.vertical, 12)
                 }
                 ForEach(places) { p in
-                    row(p)
+                    PlaceRow(place: p, on: place?.id == p.id) { place = p; writing = false }
                     Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 34)
                 }
             }
@@ -202,27 +202,6 @@ struct SharePage: View {
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(Theme.surface, in: .rect(cornerRadius: 14, style: .continuous))
         .padding(.bottom, 4)
-    }
-
-    private func row(_ p: SharePlace) -> some View {
-        let on = place?.id == p.id
-        return Button {
-            UISelectionFeedbackGenerator().selectionChanged()
-            place = p
-            writing = false
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: p.kind == .newTopic ? "plus.bubble" : p.kind == .topic ? "bubble.left" : p.kind == .general ? "square.grid.2x2" : "folder")
-                    .font(.ui(15)).foregroundStyle(p.kind == .newTopic ? Theme.accent : Theme.muted).frame(width: 22)
-                Text(p.name).font(.ui(16, on ? .semibold : .regular)).foregroundStyle(p.kind == .project ? Theme.violet : Theme.text).lineLimit(1)
-                Spacer(minLength: 8)
-                if on { Image(systemName: "checkmark").font(.ui(15, .semibold)).foregroundStyle(Theme.accent) }
-            }
-            .frame(minHeight: 48).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("share.place." + p.id)
     }
 
     // MARK: Sending
