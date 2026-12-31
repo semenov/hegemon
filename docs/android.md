@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"). The tasks, the inbox and the usage open a page that says it isn't there yet.
+The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read and to write in, the first message of a project, a new one, a topic and the general chat ("Reading a chat", "Writing in a chat"), with pictures, files, secrets and the model, and "Share" in other apps (`docs/android-attach.md`). The tasks, the inbox and the usage open a page that says it isn't there yet.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -138,7 +138,7 @@ Step 4, its first part (hgm-caftcf, Dec 31): the composer, sending, the queue, S
 
 **Checked** on Android 16: all of it, turned, 200% on a narrow phone, the app ended with a draft, with a message that wasn't sent and in the middle of sending; on Android 10 a project's first message with the keyboard. **Not yet**: a real phone, other makers' keyboards (the emulator has Google's), TalkBack.
 
-**Not there yet**: attachments, pictures, secrets, the model and the agent, sharing into the app (hgm-v8ecsu); the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; links to files and sites, which say so; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
+**Not there yet**: the list of slash commands; task numbers in violet in the field; the card of an agent that can't work; the chat's panel and the ring of the limits; stopping what runs in the background; links to files and sites, which say so; time in the background to finish sending: the app has the ten seconds or more that Android gives a process left a moment ago, and what didn't make it is "Not sent".
 
 ## The main screen and the settings
 
@@ -152,7 +152,7 @@ hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, 
 - **Not there yet**: "Delete the email from the server" (`GET /api/account`, `POST /api/account/erase`; the iPhone's `AccountForm`, `docs/devices.md`, Deleting the email). Google Play asks for it too.
 - **An action** is a function on `Store` in `model/Actions.kt`: `act { call(...) }` shows what went wrong by itself (`store.problem`). Nothing is changed in the list by the app itself: the change comes from the computer half a second later.
 - **The logic is without Compose** and tested so (`HomeTest`): `model/Home.kt` (order, search, "few projects"), `model/Agents.kt` (the card of limits). The usage page takes its windows and colors from there.
-- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): not begun; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6).
+- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): not begun; "When it's done" in the settings: with the notifications (step 6).
 
 ## Which technology
 
@@ -340,7 +340,7 @@ Each is a task or two, ends with something that works, and is checked on the emu
 | 1 | **The ground**: `android/`, `tools/android.sh`, colors, fonts, `tr`, `tools/words.py`, an emulator for each copy, the plain tests, the icon | an empty app in our look, in two languages, built by one command | |
 | 2 | **Connection**: keys, tying (QR, link, digits), handshake, requests, subscriptions with changes, network and background, several computers, what's kept on disk | done Dec 31: tied to a scratch server; the list of projects comes and stays right through breaks | 1, 0 |
 | 3 | **The chat, reading**: all kinds of messages, Markdown by blocks, code, tables, pictures, the growing answer, following the end | an answer grows evenly on a weak phone; recorded chats look as on the iPhone. Done Dec 31 (hgm-5523uj): Reading a chat, above; a weak phone itself wasn't at hand | 1; the recorded messages of 0 |
-| 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions (done Dec 31, hgm-caftcf: Writing in a chat, above), model, attachments, secrets, sharing into the app (hgm-v8ecsu) | a whole day's work with one project | 2, 3 |
+| 4 | **The chat, writing**: composer, sending again, stopping, quick replies, questions, permissions (done Dec 31, hgm-caftcf: Writing in a chat, above), model, attachments, secrets, sharing into the app (done Dec 31, hgm-v8ecsu: `docs/android-attach.md`) | a whole day's work with one project | 2, 3 |
 | 5 | **Lists**: projects, topics, tasks with their card and page, the inbox, comments, settings, devices | everything of the first version but notifications and voice. Projects, topics, settings, devices: done Dec 31 (hgm-xm7pns); a new project and topic: with step 4; left: the tasks, the inbox, comments | 2; the card's Markdown from 3 |
 | 6 | **Notifications**: the relay and the app, channels, taps, "came late" | a note comes to a locked phone, encrypted | 2; **Firebase from the user** |
 | 7 | **Dictation through the computer** | the microphone in the composer. Done Dec 31 (hgm-3wp42z): `docs/android-dictation.md`; a real microphone wasn't at hand | 4, `hgm-xdr5m9` |

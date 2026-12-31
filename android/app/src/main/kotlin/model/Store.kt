@@ -3,6 +3,7 @@ package ai.semenov.hegemon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,11 @@ class World(
     val speech = Speech(this)
     /** The one that has the microphone, or waits for its last words. */
     var dictating: Dictation? = null
+    init { scope.launch(writing) { disk.sweepEnclosed(System.currentTimeMillis()) } }
+
+    fun dropEnclosed(all: List<Enclosure>) { if (all.isNotEmpty()) scope.launch(writing) { disk.dropEnclosed(all) } }
+    /** A picture, whole. */
+    suspend fun enclosed(e: Enclosure): ByteArray = withContext(io) { try { disk.enclosed(e.id).readBytes() } catch (_: IOException) { throw PictureTrouble(Enclosure.gone) } }
 }
 
 sealed interface Connection {
@@ -71,6 +77,7 @@ class Store(val computer: Paired, private val world: World) {
     /** Null until it came, or was read from the disk. */
     var list by mutableStateOf<ListState?>(null); private set
     var projects by mutableStateOf<List<Project>?>(null); private set
+    var models by mutableStateOf(Models(null)); private set
     /** What the server said of itself; null until it has. */
     var server by mutableStateOf<ServerInfo?>(null); private set
     /** Straight to the computer, past the relay: how it's connected now, or was the last time. */
@@ -109,6 +116,9 @@ class Store(val computer: Paired, private val world: World) {
     private var projectsAsked = 0
     private var projectsShown = 0
     private var projectsJson: JsonElement? = null
+    private var modelsJson: JsonElement? = null
+    /** How much of the person's is on its way outside the connection. */
+    private var held = 0
     private var checking = false
     private var addressTold: PushAddress? = null
     private var telling: Job? = null
@@ -124,6 +134,8 @@ class Store(val computer: Paired, private val world: World) {
             val (l, p) = withContext(world.work) { kept.obj("list")?.let(ListState::of) to kept.list("projects")?.readRows(Project.serializer()) }
             if (list == null) list = l
             if (projects == null && p != null) { projects = p; projectsJson = kept["projects"] }
+            val m = withContext(world.work) { kept.list("models")?.readRows(ModelInfo.serializer()) }
+            if (modelsJson == null && m != null) { models = Models(m); modelsJson = kept["models"] }
             if (server == null) server = kept["server"]?.read(ServerInfo.serializer())
         }
         scope.launch { for (e in conn.events) when (e) {
@@ -158,7 +170,7 @@ class Store(val computer: Paired, private val world: World) {
         health = scope.launch {
             while (true) {
                 delay(15_000)
-                if (connection == Connection.Online) { loadServer(); conn.tryDirect() } // a dead connection turns out so
+                if (connection == Connection.Online) { loadServer(); conn.tryDirect(); world.scope.launch { world.outbox.resume(this@Store) } } // a dead connection turns out so
             }
         }
     }
@@ -181,7 +193,7 @@ class Store(val computer: Paired, private val world: World) {
         lettingGo?.cancel()
         lettingGo = scope.launch {
             delay(linger)
-            while (conn.busy()) delay(1_000)
+            while (conn.busy() || held > 0) delay(1_000)
             conn.drop("nobody looks")
         }
     }
@@ -254,7 +266,7 @@ class Store(val computer: Paired, private val world: World) {
                     return@launch
                 } catch (e: RelayError) {
                     val trouble = Trouble.of(e)
-                    if (trouble == Trouble.Removed || trouble == Trouble.OldApp || world.clock() - (lostAt ?: 0) >= patience) connection = Connection.Offline(trouble) // it stays while it goes on trying
+                    if (trouble == Trouble.Removed || trouble == Trouble.OldApp || world.clock() - (lostAt ?: 0) >= hope) connection = Connection.Offline(trouble) // it stays while it goes on trying
                     if (trouble == Trouble.Removed) { connecting = null; return@launch }
                 } catch (e: ServerError) { connection = Connection.Offline(Trouble.Other(RelayError.Refused(e.text))) }
                 delay(pause)
@@ -288,6 +300,8 @@ class Store(val computer: Paired, private val world: World) {
         }
         scope.launch { loadServer() }
         loadProjects()
+        if (modelsJson == null) loadModels()
+        world.scope.launch { world.outbox.resume(this@Store) }
         tellPage()
         scope.launch { tellAddress(again = true) }
     }
@@ -354,6 +368,54 @@ class Store(val computer: Paired, private val world: World) {
         }
     }
 
+    private fun loadModels() { scope.launch {
+        val came = try { call("GET", "/api/models") } catch (_: RelayError) { return@launch } catch (_: ServerError) { return@launch }
+        val read = withContext(world.work) { came.readRows(ModelInfo.serializer()) }.ifEmpty { return@launch }
+        modelsJson = came; models = Models(read)
+        save()
+    } }
+    /** An agent's models that can be picked: none of one that isn't on the computer. */
+    fun offered(e: Engine): List<ModelInfo> {
+        val a = list?.agents?.find { it.engine == e }
+        if (a?.state == "absent") return emptyList()
+        return models.all.filter { it.on == e && !it.overflow }
+    }
+
+    // What goes with a message
+
+    /** The connection stays while this is under way, also off the screen. */
+    suspend fun <T> holding(work: suspend () -> T): T { held++; try { return work() } finally { held--; if (!active) letGo() } }
+
+    /** Pictures inside the message, files around the connection, secrets as they are (docs/protocol.md, Files): the message's fields. */
+    suspend fun enclosed(all: List<Enclosure>, secrets: List<String>): Map<String, JsonElement> {
+        val (pictures, files) = all.partition { it.picture }
+        return buildMap {
+            if (pictures.isNotEmpty()) put("images", JsonArray(pictures.map { p ->
+                val data = try { world.enclosed(p) } catch (e: PictureTrouble) { throw RelayError.Refused(e.words) }
+                withContext(world.work) { buildJsonObject { put("data", data.base64()); put("media_type", "image/jpeg"); put("thumb", p.thumb) } }
+            }))
+            if (files.isNotEmpty()) put("files", JsonArray(files.map { upload(it) }))
+            if (secrets.isNotEmpty()) put("secrets", JsonArray(secrets.map(::JsonPrimitive)))
+        }
+    }
+
+    private suspend fun upload(f: Enclosure): JsonObject {
+        val at = world.disk.enclosed(f.id)
+        if (withContext(world.io) { !at.exists() || at.length() != f.size }) throw RelayError.Refused(Enclosure.gone)
+        suspend fun once(): JsonObject {
+            val to = call("POST", "/api/uploads", buildJsonObject { put("size", f.size) }) as? JsonObject
+            val id = to?.text("id"); val url = to?.text("url"); val token = to?.text("token")
+            if (id == null || url == null || token == null) throw RelayError.Protocol("no place for a file")
+            val key = Crypto.bytes(32)
+            val (status, said) = world.net.put(url, token, f.size + Crypto.sealing) { out -> at.inputStream().use { Crypto.seal(it, out, key) } }
+            if (status == 503) throw RelayError.Offline()
+            if (status !in 200..299) throw RelayError.Refused(tr("Couldn't upload ${f.name}", "Не удалось загрузить ${f.name}") + (said?.text("error")?.let { ": " + ServerText.show(it) } ?: ""))
+            return buildJsonObject { put("blob", id); put("key", key.base64()); put("name", f.name); put("size", f.size) }
+        }
+        // Another place the second time: the way may have changed meanwhile, home or out of it
+        return try { once() } catch (e: RelayError) { if (e.passes) once() else throw e }
+    }
+
     // Open chats
 
     fun open(id: String, feed: ChatFeed) {
@@ -400,12 +462,17 @@ class Store(val computer: Paired, private val world: World) {
     /** A chat before its first message; one that has become a chat is over. */
     fun beginning(what: Route) = beginnings[what]?.takeIf { it.made == null } ?: Beginning(what, this, world).also { beginnings[what] = it }
 
-    /** Something nobody asked for by a tap: if it doesn't work, there's nothing to say. */
     /** Whether something written to this chat didn't go. */
     fun notSent(chat: String) = world.outbox.failed(computer.id, chat)
     /** The chat isn't there any more. */
     fun forgetUnsent(chat: String) = world.outbox.forget(computer.id, chat)
 
+    /** What was shared from other apps and isn't there yet. */
+    val shared get() = world.outbox.all.filter { it.place != null && it.computer == computer.id }
+    fun shareAgain(m: Unsent, to: SharePlace? = null) { if (m.error != null) world.outbox.again(m.id, this, to) else world.scope.launch { world.outbox.resume(this@Store) } }
+    fun dropShared(m: Unsent) { opened(m.chat)?.let { it.model.taken(m.local); it.model.remove(m.local) }; world.outbox.got(m.id) }
+
+    /** Something nobody asked for by a tap: if it doesn't work, there's nothing to say. */
     fun quietly(work: suspend Store.() -> Unit) { scope.launch { try { work() } catch (_: RelayError) {} catch (_: ServerError) {} } }
 
     // What the computer sends
@@ -434,6 +501,7 @@ class Store(val computer: Paired, private val world: World) {
         val was = list
         list = l
         if (was?.waits != l.waits) l.waits?.let { world.told.waits(computer.id, it) }
+        if (modelsJson == null || was?.rest?.get("models") != l.rest["models"]) loadModels()
         // A folder came, went or was renamed there; or a chat did, or was pinned
         if (was == null || was.rest["projects"] != l.rest["projects"] || shape(was) != shape(l)) loadProjects()
         save()
@@ -467,11 +535,12 @@ class Store(val computer: Paired, private val world: World) {
         if (list == null && projectsJson == null) return
         saving = scope.launch {
             if (!now) delay(2_000)
-            val (l, p, s) = Triple(list, projectsJson, server) // the latest, when it's written
+            val (l, p, s) = Triple(list, projectsJson, server); val m = modelsJson // the latest, when it's written
             withContext(world.io) {
                 world.disk.saveList(computer.id, buildJsonObject {
                     if (l != null) put("list", l.json)
                     if (p != null) put("projects", p)
+                    if (m != null) put("models", m)
                     if (s != null) put("server", wire.encodeToJsonElement(ServerInfo.serializer(), s))
                 })
             }
@@ -481,7 +550,9 @@ class Store(val computer: Paired, private val world: World) {
     companion object {
         private val changes = buildJsonObject { put("changes", true) }
         /** Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting". */
-        private const val patience = 7_000L
+        private const val hope = 7_000L
+        /** How long a message with these may take: the computer fetches the files before it answers. */
+        fun patience(with: List<Enclosure>) = if (with.any { !it.picture }) 300_000L else if (with.isNotEmpty()) 120_000L else 40_000L
         /** So long the connection is held off the screen. */
         val linger get() = if (checks) 10_000L else 60_000L
         /** A debug build started with `--ez checkList true`. */

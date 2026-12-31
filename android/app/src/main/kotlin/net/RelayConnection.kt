@@ -253,12 +253,17 @@ class RelayConnection(
             try {
                 val heard = CompletableDeferred<Unit>().also { sign = it }
                 val id = nextID++ // its answer has nobody waiting: it's the sign that counts
-                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); withTimeoutOrNull(timing.probe) { heard.await() } != null } catch (_: RelayError) { false }
+                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); heard(o, heard) } catch (_: RelayError) { false }
                 if (!ok && o === open) { Log.add("the connection is dead"); reset(RelayError.Lost(), o) }
                 ok && o === open
             } finally { probing = null; sign = null }
         }.also { probing = it }
         return p.await()
+    }
+
+    /** A message with pictures takes its time on a slow network, and nothing is answered before it's through. A dead socket ends by itself then (OkHttp: 10 s without a byte taken). */
+    private suspend fun heard(o: Opened, sign: CompletableDeferred<Unit>): Boolean {
+        while (true) { val going = o.socket.queued > 0; if (withTimeoutOrNull(timing.probe) { sign.await() } != null) return true; if (!going || o !== open) return false }
     }
 
     private suspend fun dial() {

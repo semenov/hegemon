@@ -70,7 +70,9 @@ object General {
 }
 
 /** What a new chat starts on. */
-@Serializable data class StartsOn(val model: String = "", val engine: String? = null)
+@Serializable data class StartsOn(val model: String = "", val engine: String? = null, val effort: String? = null, /** What's wrong with the settings' choice. */ val why: String? = null)
+/** Kept on the computer, the same for every device. `model` "": nothing was chosen. */
+@Serializable data class ServerSettings(val model: String = "", val effort: String? = null)
 
 @Serializable data class Project(
     val name: String, val description: String? = null, val modified: String? = null, @SerialName("last_chat") val lastChat: String? = null,
@@ -136,6 +138,8 @@ class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val
     val waiting = inbox.filter { it.waits }
     val latest = rest["feed"]?.read(FeedRow.serializer())
     val start = rest["start"]?.read(StartsOn.serializer())
+    val settings = rest["settings"]?.read(ServerSettings.serializer())
+    val switched = rest["switched"]?.read(Switched.serializer()) ?: Switched()
     val olderTopics = (rest["older_topics"] as? JsonPrimitive)?.intOrNull ?: 0
     val agents = Agent.all(rest)
     val general = chats.rows.find { it.general }

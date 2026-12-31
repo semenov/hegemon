@@ -36,6 +36,9 @@ suspend fun Store.devices(): DeviceList? = call("GET", "/api/devices").read(Devi
 fun Store.renameDevice(id: String, to: String) = act { call("PATCH", "/api/devices/$id", buildJsonObject { put("name", to) }) }
 fun Store.removeDevice(id: String) = act { call("DELETE", "/api/devices/$id") }
 
+/** What new chats start on. */
+fun Store.setStart(p: ModelPick) = act { call("PATCH", "/api/settings", buildJsonObject { put("model", p.model); put("effort", p.effort) }) }
+
 /** A code of this computer for one more device, and whether somebody has come by it. It lives as long as its page, also while the phone is turned. */
 class AddingDevice(private val store: Store) {
     var code by mutableStateOf<NewCode?>(null); private set

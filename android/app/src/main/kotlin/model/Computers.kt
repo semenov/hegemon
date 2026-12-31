@@ -31,7 +31,10 @@ class Computers(private val world: World, /** What this phone is called, for the
     fun store(c: Paired) = stores.getOrPut(c.id) { Store(c, world) }
     private val others get() = all.filter { it.id != current?.computer?.id }.map(::store)
 
-    fun start() { active = true; current?.start(); others.forEach { it.askAttention() } }
+    /** What was shared and still waits goes, to whichever computer: when the app opens, and when the system wakes it for that. False: some of it still waits. */
+    suspend fun sendShared(): Boolean { for (c in all) if (world.outbox.all.any { it.computer == c.id }) world.outbox.resume(store(c)); return !world.outbox.waiting }
+
+    fun start() { active = true; world.scope.launch { sendShared() }; current?.start(); others.forEach { it.askAttention() } }
     fun pause() { active = false; watching?.cancel(); current?.pause() }
     /** The others are told as they're asked how they are. */
     fun addressChanged() { if (active) { current?.addressChanged(); others.forEach { it.askAttention() } } }

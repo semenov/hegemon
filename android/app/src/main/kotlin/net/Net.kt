@@ -1,6 +1,16 @@
 package ai.semenov.hegemon
 
 import android.net.Network
+import java.io.IOException
+import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.Socket
+import java.net.UnknownHostException
+import java.security.GeneralSecurityException
+import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -11,22 +21,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ConnectionSpec
 import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.BufferedSink
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
-import java.io.IOException
-import java.net.Inet4Address
-import java.net.InetAddress
-import java.net.Proxy
-import java.net.Socket
-import java.net.UnknownHostException
-import java.security.GeneralSecurityException
-import java.util.concurrent.TimeUnit
-import javax.net.SocketFactory
 
 /** The WebSocket under a connection; the tests put a pretend computer behind it. */
 interface RelaySocket {
@@ -34,6 +39,8 @@ interface RelaySocket {
     fun send(data: ByteArray): Boolean
     /** Returns once it's open. */
     suspend fun ready() {}
+    /** Bytes that haven't left yet: while there are any it's at work, however quiet the other end is. */
+    val queued: Long get() = 0
     /** The messages in their order; it ends when the socket has closed, whoever closed it. */
     val incoming: ReceiveChannel<ByteArray>
     fun close()
@@ -57,6 +64,8 @@ interface Net {
     fun connect(host: String, port: Int, near: Any): RelaySocket = throw RelayError.Lost()
     /** Status and the body, if it's a JSON object. */
     suspend fun get(url: String): Pair<Int, JsonObject?>
+    /** A file to where the computer said, by the relay or in the network at home. `write` gives its `length` bytes. Status and the body. */
+    suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> = throw RelayError.Lost()
     /** Whether the system says that there's a network at all. */
     val online: Boolean
 
@@ -86,7 +95,22 @@ class OkNet(private val local: LocalNetwork = LocalNetwork(), private val isOnli
 
     override val near get() = local.open
     override fun connect(host: String, port: Int, near: Any): RelaySocket =
-        OkSocket((near as? Network)?.let { direct.newBuilder().socketFactory(Within(it)).dns(names(it)).build() } ?: direct, "ws://$host:$port/v1/phone")
+        OkSocket(home(near), "ws://$host:$port/v1/phone")
+    private fun home(near: Any?) = (near as? Network)?.let { direct.newBuilder().socketFactory(Within(it)).dns(names(it)).build() } ?: direct
+
+    /** Without TLS only to an address at home, and what goes there is sealed already. */
+    override suspend fun put(url: String, token: String, length: Long, write: (OutputStream) -> Unit): Pair<Int, JsonObject?> {
+        val to = url.toHttpUrlOrNull() ?: throw RelayError.Protocol("no address for a file")
+        val by = if (!to.isHttps && DirectInfo.isNear(to.host)) home(near) else client
+        val body = object : RequestBody() {
+            override fun contentType(): MediaType? = null
+            override fun contentLength() = length
+            override fun writeTo(sink: BufferedSink) = write(sink.outputStream())
+        }
+        return try { runInterruptible(Dispatchers.IO) {
+            by.newBuilder().readTimeout(60, TimeUnit.SECONDS).build().newCall(Request.Builder().url(to).header("Authorization", "Bearer $token").put(body).build()).execute().use { it.code to it.body.bytes().json() }
+        } } catch (e: IOException) { throw plain(e) }
+    }
 
     /** Its sockets go by this network, also where the phone has gone over to mobile because the Wi-Fi has no internet. */
     private class Within(private val network: Network) : SocketFactory() {
@@ -127,6 +151,7 @@ private class OkSocket(client: OkHttpClient, url: String) : RelaySocket {
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { got.close(t); opened.completeExceptionally(t) }
     })
 
+    override val queued get() = socket.queueSize()
     override fun send(data: ByteArray) = socket.send(data.toByteString())
     override fun close() {
         // At once: a dead network would keep a polite goodbye waiting for a minute. The one before it goes out if it still can.

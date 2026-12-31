@@ -61,7 +61,8 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     DisposableEffect(chat) { store.enter(chat); onDispose { store.leave(chat) } }
     LifecycleStartEffect(chat) { chat.front = true; onStopOrDispose { chat.front = false } }
     remember(projects) { Known.projects(projects.orEmpty().map { it.name }) }
-    var later by rememberSaveable { mutableStateOf(false) }
+    var later by rememberSaveable { mutableStateOf(false) }; var choosing by rememberSaveable { mutableStateOf(false) }
+    val message = listOf(tr("Message", "Сообщение")); val queue = listOf(tr("Queue a message", "Сообщение в очередь"), tr("Queue", "В очередь"))
     val taps = remember(chat, go) { Taps(
         link = { _, l -> when (l) {
             is Link.Web -> context.web(l.url)
@@ -71,13 +72,20 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
         } },
         task = { go(Route.Task(id, it.id)) }, chat = { go(Route.Chat(it)) }, reply = chat::reply, drop = chat::putAway, answer = chat::answer, entry = { go(Route.Inbox) }, earlier = chat::earlier) }
 
-    Written({ ChatBar(store, chat, back) }, { Composer(chat.field, if (chat.model.state.works) tr("Queue a message", "Сообщение в очередь") else tr("Message", "Сообщение"), chat::send, if (chat.model.state.works) chat::stop else null) }) { room ->
+    Written({ ChatBar(store, chat, back) }, { Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
         val why = chat.refused; val trouble = (store.connection as? Connection.Offline)?.trouble
         if (!chat.model.loaded && chat.model.boxes.isEmpty() && (why != null || trouble != null)) Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(16.dp), Alignment.Center) {
             if (why != null) Text(why, style = quiet(16)) else trouble?.let { Note(it.title(store.computer.name), it.advice) }
         } else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalOpenChat provides chat) { ChatLines(chat.model, room = room) }
     }
+    if (choosing) ModelPanel(store, chat.pick, true, { SwitchAsk.of(chat.model, it, store.models, store.list?.switched ?: Switched()) }, { choosing = false }, chat::setModel)
     if (later) Said(tr("Not on Android yet", "На Android пока нет"), tr("This can't be opened in the app for Android yet. On an iPhone, an iPad or a Mac it can.", "В приложении для Android это пока не открыть. На айфоне, айпаде и Маке можно.")) { later = false }
+}
+
+/** What answers in this chat, for its composer. */
+private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
+    val p = chat.pick; val m = store.models
+    return ModelFace(m.label(p.model, chat.model.meta.modelId.takeIf { chat.comingModel == null || p.model == chat.model.meta.model.orEmpty() }), m.level(p)?.let(ModelInfo::effortName), chat.comingModel != null, press)
 }
 
 /** A page with a field below that goes up with the keyboard. What's between lies under both, `room` says how far. */
@@ -114,9 +122,11 @@ private fun Context.web(url: String) {
 @Composable fun NotSent(item: Item) {
     val chat = LocalOpenChat.current?.takeIf { it.canSendAgain(item) } ?: return; var asking by rememberSaveable { mutableStateOf(false) }
     @Composable fun One(words: String, main: Boolean, does: () -> Unit) = Box(Modifier.clip(CircleShape).background(Theme.raised).clickable(role = Role.Button, onClick = does).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) { Text(words, style = ui(14, FontWeight.Medium, if (main) Theme.link else Theme.muted)) }
+    val lost = remember(item) { chat.lost(item) }
+    if (lost != null) Text(lost, style = ui(13, color = Theme.muted).airy())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (chat.isHere(item)) One(tr("Remove", "Убрать"), false) { asking = true }
-        One(tr("Send again", "Отправить ещё раз"), true) { chat.sendAgain(item) }
+        if (lost != null) One(tr("Back to the field", "Вернуть в поле"), true) { chat.toField(item) } else One(tr("Send again", "Отправить ещё раз"), true) { chat.sendAgain(item) }
     }
     if (asking) Ask(tr("Remove this message?", "Убрать это сообщение?"), tr("It wasn't sent, and it's only on this device.", "Оно не отправлено и есть только на этом устройстве."), tr("Remove", "Убрать"), true) { yes -> asking = false; if (yes) chat.remove(item) }
 }
@@ -126,8 +136,10 @@ private fun Context.web(url: String) {
     val b = remember(store, what) { store.beginning(what) }; val made = b.made
     LaunchedEffect(made) { if (made != null) begun(made) }
     val project = (what as? Route.Draft)?.project.orEmpty(); val info = store.projects?.firstOrNull { it.name == project }
-    val agent = (Engine.of(store.list?.start?.engine) ?: Engine.Claude).title
-    Written({ Bar(back, null) }, { Composer(b.field, tr("Message", "Сообщение"), b::send, sending = b.sending, focused = project.isNotEmpty()) }) { room ->
+    val agent = (b.field.pick?.let { Engine.running(it.model) } ?: Engine.of(store.list?.start?.engine) ?: Engine.Claude).title; var choosing by rememberSaveable { mutableStateOf(false) }
+    val face = store.models.let { m -> ModelFace(m.label(b.pick.model), m.level(b.pick)?.let(ModelInfo::effortName)) { choosing = true } }
+    if (choosing) ModelPanel(store, b.pick, false, { null }, { choosing = false }, b.field::choose)
+    Written({ Bar(back, null) }, { Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
         Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), Alignment.Center) {
             Column(readable.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 Beacon(if (b.sending) Beacon.Working else Beacon.Idle, 12.dp)

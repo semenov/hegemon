@@ -5,5 +5,6 @@
     <application>
         <!-- The chat with recorded messages, as in src/demo -->
         <activity android:name=".DemoActivity" android:exported="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".TestClip" android:exported="true" android:taskAffinity="" android:excludeFromRecents="true" />
     </application>
 </manifest>

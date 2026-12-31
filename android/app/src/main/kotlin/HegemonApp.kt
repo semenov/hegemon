@@ -29,7 +29,12 @@ class HegemonApp : Application() {
     /** All that isn't a screen: it outlives them, so a phone that's turned loses nothing. */
     lateinit var computers: Computers; private set
     lateinit var notes: Notes; private set
-    private lateinit var world: World
+    lateinit var world: World; private set
+    lateinit var taking: Taking; private set
+
+    /** How many pages of ours are on the screen: "Share" has one of its own, and going over from it the next comes before the last has gone. */
+    private var pages = 0
+    fun front(on: Boolean) { pages += if (on) 1 else -1; if (on && pages == 1) { computers.local.look(); computers.start(); notes.look() } else if (pages == 0) computers.pause() }
 
     override fun onCreate() {
         super.onCreate()
@@ -43,7 +48,10 @@ class HegemonApp : Application() {
         val disk = Disk(noBackupFilesDir)
         val local = LocalNetwork(disk) { nearPermission()?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } }
         notes = Notes(this, disk, keys)
-        computers = Computers(World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) }).also { world = it }) {
+        world = World(OkNet(local) { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes, local = local, mic = { Microphone(this) })
+        world.outbox.waits = { ShareJob.ask(this) }
+        taking = Taking(this, world)
+        computers = Computers(world) {
             (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null } ?: Build.MODEL).take(40)
         }
         notes.onScreen = { computers.onScreen }
@@ -123,6 +131,6 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(PairLink::of)?.let(computers.tying::opened)
     }
 
-    override fun onStart() { super.onStart(); computers.local.look(); computers.start(); notes.look() }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as HegemonApp).leaves(); computers.pause() }
+    override fun onStart() { super.onStart(); (application as HegemonApp).front(true) }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as HegemonApp).leaves(); (application as HegemonApp).front(false) }
 }

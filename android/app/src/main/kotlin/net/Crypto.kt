@@ -1,10 +1,8 @@
 package ai.semenov.hegemon
 
-import org.bouncycastle.crypto.digests.SHA256Digest
-import org.bouncycastle.crypto.generators.HKDFBytesGenerator
-import org.bouncycastle.crypto.params.HKDFParameters
-import org.bouncycastle.math.ec.rfc7748.X25519
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
@@ -16,6 +14,13 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.generators.HKDFBytesGenerator
+import org.bouncycastle.crypto.modes.ChaCha20Poly1305
+import org.bouncycastle.crypto.params.AEADParameters
+import org.bouncycastle.crypto.params.HKDFParameters
+import org.bouncycastle.crypto.params.KeyParameter
+import org.bouncycastle.math.ec.rfc7748.X25519
 
 /**
  * What the protocol's encryption is made of, and what both sides work out for themselves (docs/protocol.md, The handshake). protocol/crypto.json
@@ -40,7 +45,7 @@ object Crypto {
 
     // ChaCha20-Poly1305: nonce ‖ ciphertext ‖ tag
 
-    private const val nonceSize = 12
+    private const val nonceSize = 12 // and a tag of 16
     /** Android's own and Java's (the tests) go by different names. */
     private val chacha by lazy { listOf("ChaCha20/Poly1305/NoPadding", "ChaCha20-Poly1305").first { runCatching { Cipher.getInstance(it) }.isSuccess } }
 
@@ -50,6 +55,16 @@ object Crypto {
         val n = c.doFinal(plain, 0, plain.size, out, nonceSize)
         return if (nonceSize + n == out.size) out else out.copyOf(nonceSize + n)
     }
+
+    /** The same for a file of any size, piece by piece: Android's own holds all of it in memory till the end. */
+    fun seal(from: InputStream, to: OutputStream, key: ByteArray) {
+        val nonce = bytes(nonceSize); to.write(nonce)
+        val c = ChaCha20Poly1305().apply { init(true, AEADParameters(KeyParameter(key), 128, nonce)) }
+        val part = ByteArray(64 shl 10); val out = ByteArray(part.size + 128)
+        while (true) { val n = from.read(part); if (n < 0) break; to.write(out, 0, c.processBytes(part, 0, n, out, 0)) }
+        to.write(out, 0, c.doFinal(out, 0))
+    }
+    const val sealing = nonceSize + 16
 
     /** Throws if anybody touched it, or the key is another. */
     fun open(box: ByteArray, key: ByteArray, about: ByteArray? = null): ByteArray {

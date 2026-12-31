@@ -232,6 +232,7 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, now: Long,
     if (notes && store.connection == Connection.Online) store.server?.takeIf { it.old }?.let { s -> Update.computerHow(s).let { (how, command) -> Note(Update.computerTitle, how) { command?.let { Command(it) } } } }
     if (notes) notesCard(store)?.let { NotesCard(it) }
     if (notes) NearCard(store)
+    if (notes) SharedWaiting(store)
 }
 
 @Composable fun Trouble(store: Store, again: () -> Unit) {

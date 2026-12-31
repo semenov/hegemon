@@ -57,12 +57,32 @@ import androidx.compose.ui.unit.dp
         Between(); Opens(tr("Email", "Почта"), tied?.let { it.account.mail ?: tr("Not signed in", "Не введена") }.orEmpty()) { go(Route.Account) }
         Between(); Opens(trc("Forget this Mac", "Забыть этот Мак"), null, Theme.red) { forgetting = true }
     }
+    store.list?.settings?.let { Section(tr("New chats", "Новые чаты")) { NewChats(store, it) } }
     Section(tr("Another computer", "Другой компьютер")) { Opens(tr("Add a computer", "Добавить компьютер"), "") { go(Route.Pair()) } }
 
     if (forgetting) Ask(trc("Forget this Mac?", "Забыть этот Мак?"),
         tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.",
             "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/hegemon pair» на компьютере."),
         tr("Forget", "Забыть"), true) { yes -> forgetting = false; if (yes) forget() }
+}
+
+/** The agent and the model of new chats, one choice: every model belongs to an agent. */
+@Composable private fun NewChats(store: Store, s: ServerSettings) {
+    var choosing by rememberSaveable { mutableStateOf(false) }; val start = store.list?.start; val models = store.models
+    // Nothing chosen: what the computer takes then, Claude where there is one
+    val model = s.model.ifEmpty { start?.model.orEmpty() }; val engine = Engine.running(model); val pick = ModelPick(model, (if (s.model.isEmpty()) s.effort?.ifEmpty { null } ?: start?.effort else s.effort).orEmpty())
+    val name = (if (model.isEmpty()) tr("Default", "По умолчанию") + (models.of("")?.note?.let { tr(", now $it", ", сейчас $it") } ?: "") else models.label(model)) + (models.level(pick)?.let { " · " + ModelInfo.effortName(it) } ?: "")
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(3.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Agent and model", "Агент и модель"), Modifier.weight(1f), style = ui(15.5, FontWeight.SemiBold))
+            Text(engine.title, style = ui(14.5, FontWeight.Medium, Theme.accent)); Sign(Glyph.Right, 11, Theme.accent)
+        }
+        Text(name, style = ui(14.5, FontWeight.Medium))
+        start?.why?.let { why -> Text(ServerText.show(why) + "." + if (start.model == model) "" else tr(" New chats start on ", " Новые чаты пока начинаются на ") + (if (Engine.running(start.model) == engine) models.label(start.model) else Engine.running(start.model).title) + ".", style = ui(13, color = Theme.attention).airy()) }
+        Text(tr("Every new project starts with it, also one made from another chat. Each chat's own is by its message box, and its tasks go on that one.", "С ней начинается каждый новый проект, и созданный из другого чата тоже. У каждого чата своя, рядом с полем ввода, на ней идут и его задачи."), style = quiet(13))
+        if (engine == Engine.Antigravity) Text(Engine.googleKeeps, style = quiet(13))
+    }
+    if (choosing) ModelPanel(store, pick, false, { null }, { choosing = false }) { store.setStart(it) }
 }
 
 @Composable private fun LanguageRow() {

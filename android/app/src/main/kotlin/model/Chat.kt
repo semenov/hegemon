@@ -285,6 +285,9 @@ class ChatModel(val id: String) {
         return true
     }
 
+    /** The computer has taken another model; which one it really runs is known with its next answer. */
+    fun picked(p: ModelPick) { meta = meta.copy(model = p.model, effort = p.effort, engine = Engine.running(p.model).tag, modelId = meta.modelId.takeIf { p.model == meta.model.orEmpty() }) }
+
     /** The part before what's here. */
     fun before(items: List<ItemBox>, left: Int) {
         val first = boxes.indexOfFirst { it.item.hasId }

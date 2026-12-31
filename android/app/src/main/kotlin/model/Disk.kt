@@ -1,9 +1,11 @@
 package ai.semenov.hegemon
 
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /** What's kept on the phone: the computers, and the last list of each for a start without a connection. In a folder that no backup takes (Keys.kt). */
 class Disk(private val dir: File) {
@@ -56,7 +58,25 @@ class Disk(private val dir: File) {
     private fun draftFile(computer: String, box: String) = File(dir, "drafts/$computer/${Crypto.sha(box.toByteArray()).take(16).joinToString("") { "%02x".format(it) }}.json")
     @Synchronized fun draft(computer: String, box: String): Draft? = try { draftFile(computer, box).takeIf { it.exists() }?.readBytes()?.json()?.read(Draft.serializer()) } catch (_: IOException) { null }
     @Synchronized fun keepDraft(computer: String, box: String, d: Draft) = draftFile(computer, box).let { f ->
-        if (d.text.isEmpty()) f.delete() else written("a draft") { if (computers().all.any { it.id == computer }) f.writeAside(wire.encodeToString(Draft.serializer(), d).toByteArray()) }
+        if (d.copy(tried = null) == Draft()) f.delete() else written("a draft") { if (computers().all.any { it.id == computer }) f.writeAside(wire.encodeToString(Draft.serializer(), d).toByteArray()) }
+    }
+
+    // What goes with them: pictures and files, each by its number (Enclosure.kt)
+
+    fun enclosed(id: String) = File(dir, "enclosed/$id")
+    /** Puts one there; what couldn't be written whole doesn't stay. Not under the lock: it may be large, and take long to come. */
+    fun enclose(write: (OutputStream) -> Unit): String {
+        val id = UUID.randomUUID().toString(); val f = enclosed(id)
+        try { f.parentFile!!.mkdirs(); f.outputStream().use(write); return id } catch (e: Exception) { f.delete(); throw e }
+    }
+    fun dropEnclosed(all: List<Enclosure>) = all.forEach { enclosed(it.id).delete() }
+    /** At the start: what no draft and no message has, since the app was ended in between. The last hour's may be of a page that Android is just building anew. */
+    @Synchronized fun sweepEnclosed(now: Long) {
+        val old = File(dir, "enclosed").listFiles().orEmpty().filter { now - it.lastModified() > 3_600_000 }.ifEmpty { return }
+        // One that can't be read now may be readable later: then nothing is thrown away
+        val kept = listOf("outbox", "drafts").flatMap { File(dir, it).walkTopDown().filter { f -> f.extension == "json" } }.map { f -> try { f.readBytes().json() } catch (_: IOException) { null } ?: return }
+        val wanted = kept.flatMapTo(HashSet()) { it["enclosed"].readRows(Enclosure.serializer()).map { e -> e.id } }
+        old.filter { it.name !in wanted }.forEach { it.delete() }
     }
     private fun written(what: String, write: () -> Unit) = try { write(); true } catch (e: IOException) { Log.add("couldn't keep $what: ${e.brief}"); false }
 }

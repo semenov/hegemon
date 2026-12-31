@@ -15,7 +15,14 @@ import kotlin.math.roundToInt
 enum class Engine(val tag: String, val title: String) {
     Claude("claude", "Claude"), Codex("codex", "Codex"), OpenCode("opencode", "OpenCode"), Antigravity("antigravity", "Antigravity");
     val program get() = if (this == Claude) "Claude Code" else title
-    companion object { fun of(tag: String?) = entries.firstOrNull { it.tag == tag } }
+    companion object {
+        fun of(tag: String?) = entries.firstOrNull { it.tag == tag }
+        /** Whose a model is, by its value. */
+        fun running(model: String) = when (model.substringBefore(':', "")) { "or", "go" -> OpenCode; "cx" -> Codex; "ag" -> Antigravity; else -> Claude }
+        /** Said wherever Antigravity can be picked (docs/engines.md). */
+        val googleKeeps get() = tr("Google keeps these conversations, its people may read them, and they're used to improve its products. Better not for private code.",
+            "Google хранит эти разговоры, их могут читать его сотрудники, и по ним улучшают его продукты. Для закрытого кода лучше не брать.")
+    }
 }
 
 /** An agent as the computer found it, with what's used of its limits: a pool for each limit of its own (Antigravity has two). */

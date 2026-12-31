@@ -149,7 +149,7 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
 }
 
 /** Full screen: two fingers or a double tap make it larger, sideways to the next, up or down closes it, as does back. */
-@Composable private fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, load: suspend (Int) -> ImageBitmap) =
+@Composable fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, load: suspend (Int) -> ImageBitmap) =
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.let { it.setDimAmount(0f); WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = false } }

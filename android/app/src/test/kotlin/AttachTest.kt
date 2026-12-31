@@ -1,0 +1,164 @@
+package ai.semenov.hegemon
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+
+/** What goes with a message, the model, and what other apps share. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AttachTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val far = Pretend()
+    private val pocket = Pocket().also { it.all[far.id] = ByteArray(32) { 3 }; far.devices += Crypto.publicKey(ByteArray(32) { 3 }).base64() }
+    private var takes: ((JsonObject) -> Pair<Int, String>?)? = null
+    private val disk get() = Disk(folder.root)
+    private val models = """[{"value":"claude-opus-5-6","displayName":"Opus 5.6","levels":[{"id":"low"},{"id":"high"}],"level":"high"},{"value":"claude-sonnet-5-6","displayName":"Sonnet 5.6","levels":[{"id":"low"},{"id":"high"}],"level":"high"}]"""
+
+    private fun serve(w: Pretend.Wire, m: JsonObject): Pair<Int, String>? = when (m.text("path")) {
+        "/chats" -> 200 to "{}".also { w.say("""{"t":"list","rev":1,"chats":[{"id":"a","project":"p"}]}""") }
+        "/chats/a" -> 200 to "{}".also { if (m.text("method") == "SUB") w.say("""{"t":"snap","chat":"a","seq":5,"items":[],"state":{},"meta":{"id":"a","project":"p","model":"claude-opus-5-6","effort":"high"}}""") }
+        "/api/projects" -> 200 to """[{"name":"p"},{"name":"garden"}]"""
+        "/api/models" -> 200 to models
+        "/api/uploads" -> takes?.invoke(m) ?: (200 to """{"id":"b1","url":"https://x/b1","token":"t"}""")
+        else -> takes?.invoke(m) ?: (200 to """{"ok":true,"id":"new"}""")
+    }
+    private fun test(body: suspend TestScope.(Store) -> Unit) = runTest { far.answer = ::serve; disk.save(Disk.Computers(listOf(far.paired), far.id)); app { body(it.current!!) } }
+    private suspend fun TestScope.app(body: suspend TestScope.(Computers) -> Unit) {
+        val d = StandardTestDispatcher(testScheduler); val scope = CoroutineScope(d + SupervisorJob())
+        world = World(far, pocket, disk, scope, { currentTime }, d, d, line = { d })
+        val all = Computers(world) { "Anna's phone" }
+        try { all.start(); wait(); body(all) } finally { scope.cancel(); runCurrent() }
+    }
+    private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
+    private fun TestScope.opened(s: Store) = s.chat("a").also { s.enter(it); wait() }
+    private fun picture(bytes: String = "jpeg") = Enclosure(disk.enclose { it.write(bytes.toByteArray()) }, size = bytes.length.toLong(), thumb = "AAAA")
+    private fun file(bytes: ByteArray = "pdf".toByteArray()) = Enclosure(disk.enclose { it.write(bytes) }, "Plan.pdf", bytes.size.toLong())
+    private val lying get() = folder.root.resolve("enclosed").listFiles().orEmpty().size
+    private fun written() = folder.root.walkTopDown().filter { it.isFile }.map { it.readText(Charsets.ISO_8859_1) }.toList()
+    private fun bodies(path: String) = far.asked(path).map { it.obj("body")!! }
+    private fun JsonObject.rows(key: String) = list(key)!!.map { it as JsonObject }
+    private fun JsonObject.flag(key: String) = this[key].toString() == "true"
+    private lateinit var world: World
+    private val post = "/api/chats/a/messages"
+
+    @Test fun sealedPieceByPiece() {
+        val key = Crypto.bytes(32)
+        for (n in listOf(0, 1, 63, 64, 65_536, 65_537, 300_001)) {
+            val b = ByteArray(n) { (it * 7).toByte() }; val out = ByteArrayOutputStream()
+            Crypto.seal(ByteArrayInputStream(b), out, key)
+            assertEquals(n + Crypto.sealing, out.size()); assertArrayEquals(b, Crypto.open(out.toByteArray(), key))
+        }
+    }
+
+    @Test fun allOfItGoes() = test { s ->
+        val c = opened(s); val whole = ByteArray(100_000) { it.toByte() }
+        c.field.add(picture()); c.field.add(file(whole)); c.field.addSecret("s3cret-value"); wait()
+        c.send(); wait()
+        val m = bodies(post).single(); val p = m.rows("images").single(); val f = m.rows("files").single()
+        assertEquals("jpeg", String(p.bytes("data")!!)); assertEquals("image/jpeg", p.text("media_type")); assertEquals("AAAA", p.text("thumb"))
+        assertEquals("b1", f.text("blob")); assertEquals("Plan.pdf", f.text("name"))
+        assertArrayEquals("only sealed", whole, Crypto.open(far.files["https://x/b1"]!!, f.bytes("key")!!))
+        assertTrue(m["secrets"].toString().contains("s3cret-value"))
+        assertTrue(c.field.nothing); assertEquals("nothing stays here", 0, lying)
+    }
+
+    @Test fun noMoreThanFour() = test { s ->
+        val c = opened(s); repeat(5) { c.field.add(picture()) }; wait()
+        assertEquals(4, c.field.enclosed.size); assertEquals(Enclosure.tooMany, c.field.trouble); assertEquals(4, lying)
+        c.field.remove(c.field.enclosed[0]); wait(); assertEquals(3, lying); assertEquals(1, c.field.room)
+    }
+
+    @Test fun theDraftKeepsThemAndNoSecret() = test { s ->
+        val c = opened(s); c.field.add(picture()); c.field.addSecret("s3cret-value"); wait()
+        assertTrue(written().none { "s3cret-value" in it })
+        app { val again = it.current!!.chat("a"); wait(); assertEquals(1, again.field.enclosed.size); assertTrue(again.field.secrets.isEmpty()) }
+    }
+
+    /** Not sent, and the app was ended: the pictures are here, the secret isn't, so it goes back to be attached again. */
+    @Test fun aLostSecret() = test { s ->
+        val c = opened(s); takes = { m -> if (m.text("path") == post) 500 to """{"error":"full"}""" else null }
+        c.field.state.setTextAndPlaceCursorAtEnd("Use it"); c.field.add(picture()); c.field.addSecret("s3cret-value"); c.send(); wait()
+        assertNull("here it's still known", c.lost(c.model.boxes.last().item)); assertTrue(written().none { "s3cret-value" in it }); assertEquals(1, lying)
+        app {
+            val again = opened(it.current!!); val item = again.model.boxes.last().item; val n = far.asked(post).size
+            assertTrue(again.lost(item) != null); again.sendAgain(item); wait(); assertEquals("not without it", n, far.asked(post).size)
+            again.toField(item); wait()
+            assertEquals("Use it", again.field.text); assertEquals(1, again.field.enclosed.size); assertEquals(1, lying); assertTrue(again.model.boxes.isEmpty())
+        }
+    }
+
+    @Test fun whatNobodyHasGoes() = test { s ->
+        val c = opened(s); c.field.add(picture()); wait(); file()
+        folder.root.resolve("enclosed").listFiles()!!.forEach { it.setLastModified(1_000) }
+        disk.sweepEnclosed(10_000_000); assertEquals(1, lying)
+    }
+
+    @Test fun theModel() = test { s ->
+        val c = opened(s); wait(); assertEquals("Opus 5.6", s.models.label("claude-opus-5-6")); assertEquals(ModelPick("claude-opus-5-6", "high"), c.pick)
+        takes = { m -> if (m.text("method") == "PATCH") 500 to """{"error":"no"}""" else null }
+        c.setModel(ModelPick("claude-sonnet-5-6", "low")); assertEquals("shown at once", "claude-sonnet-5-6", c.pick.model); wait()
+        assertEquals("not changed, and it says so", "claude-opus-5-6", c.pick.model); assertTrue(s.problem.orEmpty().contains("no")); assertTrue(bodies("/api/chats/a").last().flag("go_on"))
+        takes = null; c.setModel(ModelPick("claude-opus-5-6", "low")); wait()
+        assertEquals(ModelPick("claude-opus-5-6", "low"), c.pick); assertNull(c.comingModel); assertFalse(bodies("/api/chats/a").last().flag("go_on"))
+        assertEquals(listOf("Flash", "Opus", "Default"), listOf("DeepSeek V4.1 Flash", "Opus 5.6", "Default").map(Models::short))
+    }
+
+    private fun shared(place: SharePlace, with: List<Enclosure> = emptyList()) = Unsent("n1", far.id, place.chat.orEmpty(), "Look", 1, enclosed = with, place = place)
+    private val toP = SharePlace(SharePlace.Kind.Project, "a", "p", "p")
+
+    @Test fun sharedGoesByItself() = test { s ->
+        far.online = false; far.refuses = { it.breaks() }; far.wires.last().breaks(); wait()
+        val box = world.outbox; var woken = 0; box.waits = { woken++ }; var end: Outbox.End? = null
+        backgroundScope.launch { end = box.share(shared(toP, listOf(picture())), s) }; wait(130_000)
+        assertTrue("$end", end is Outbox.End.Later); assertEquals(1, woken); assertEquals(1, s.shared.size)
+        // The app is ended; the system starts it for the job alone
+        app { all ->
+            far.online = true; far.refuses = null
+            var done = false; backgroundScope.launch { done = all.sendShared() }; wait(60_000)
+            assertTrue(done); assertEquals("once", listOf("n1"), bodies(post).map { it.text("client_id") }.distinct()); assertTrue(all.current!!.shared.isEmpty()); assertEquals(0, lying)
+        }
+    }
+
+    @Test fun sharedAndRefused() = test { s ->
+        takes = { m -> if (m.text("path") == post) 409 to """{"error":"archived"}""" else null }
+        val end = world.outbox.share(shared(toP), s); wait()
+        assertEquals("archived", (end as Outbox.End.Refused).why); assertEquals("archived", s.shared.single().error)
+        s.shareAgain(s.shared.single(), SharePlace.newTopic); wait()
+        assertEquals("Look", bodies("/api/topics").single().text("text")); assertTrue(s.shared.isEmpty())
+    }
+
+    @Test fun sharedToWhereNoChatIs() = test { s ->
+        world.outbox.share(shared(SharePlace(SharePlace.Kind.Project, null, "garden", "garden")), s)
+        assertEquals("garden", bodies("/api/chats").single().text("project"))
+        // The chat was deleted meanwhile, the project is there
+        takes = { m -> if (m.text("path") == post) 404 to """{"error":"no such chat"}""" else null }
+        assertEquals(Outbox.End.Sent, world.outbox.share(shared(toP), s)); assertEquals("p", bodies("/api/chats").last().text("project"))
+        assertEquals(listOf(SharePlace.Kind.NewTopic, SharePlace.Kind.Project, SharePlace.Kind.Project), SharePlace.all(s.list, s.projects)!!.map { it.kind })
+    }
+
+    @Test fun whatIsSharedAsWords() {
+        assertEquals("Look\n\n> one\n>\n> two", ShareText.message("Look ", "one\n\ntwo"))
+        assertEquals("Look\n\nTitle\nhttps://a.b/c", ShareText.message("Look", "Title\nhttps://a.b/c")); assertEquals("one", ShareText.message("", "one"))
+        assertEquals("Title\nhttps://a.b", ShareText.join("Title", "https://a.b")); assertEquals("Title https://a.b", ShareText.join("Title", "Title https://a.b"))
+    }
+}

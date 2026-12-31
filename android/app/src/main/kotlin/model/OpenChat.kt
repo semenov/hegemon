@@ -4,9 +4,13 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -15,29 +19,47 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import java.io.IOException
-import java.util.UUID
 
-/** A field one writes a message in. It lives outside the screen, which Android builds anew whenever the phone is turned; what's in it is on the disk. */
+/** A field one writes a message in, with what's attached. It lives outside the screen, which Android builds anew whenever the phone is turned; what's in it is on the disk, but for secrets. */
 class Field(private val world: World, val store: Store, private val box: String) {
     val state = TextFieldState()
     val dictation = Dictation(world, store, this)
     private val computer = store.computer.id
     val text get() = state.text.toString()
+    val enclosed = mutableStateListOf<Enclosure>()
+    val secrets = mutableStateListOf<String>()
+    /** The model picked for a chat that isn't there yet. */
+    var pick by mutableStateOf<ModelPick?>(null); private set
+    /** How many are still being copied here: until then nothing is sent. */
+    var coming by mutableIntStateOf(0)
+    /** What couldn't be attached, and why. */
+    var trouble by mutableStateOf<String?>(null)
     private var kept = Draft()
     private var read = false
     /** What was here is on its way to a safer place. */
     private var leaving = false
 
+    /** So many pictures more. */
+    val room get() = Enclosure.PICTURES - enclosed.count { it.picture }
+    val nothing get() = state.text.isBlank() && enclosed.isEmpty() && secrets.isEmpty()
+
     init { world.scope.launch {
         val d = world.drafts.of(computer, box); val typed = text
         kept = d; read = true
         // What was typed in the instant before the last draft was read comes after it
-        if (d.text.isNotEmpty()) state.setTextAndPlaceCursorAtEnd(if (typed.isEmpty()) d.text else d.text + "\n\n" + typed) else typed()
+        if (d.text.isNotEmpty()) state.setTextAndPlaceCursorAtEnd(if (typed.isEmpty()) d.text else d.text + "\n\n" + typed)
+        enclosed.addAll(0, d.enclosed)
+        if (pick == null) pick = d.pick
+        typed()
     } }
 
-    /** The text has changed, or may have. */
-    fun typed() { val now = whole; if (read && now != kept.text && !(leaving && now.isEmpty())) keep(Draft(now)) }
+    /** Something in it has changed, or may have. */
+    fun typed() {
+        val now = whole
+        if (!read || leaving && now.isEmpty() && enclosed.isEmpty()) return
+        val same = now == kept.text && enclosed.toList() == kept.enclosed
+        if (!same || pick != kept.pick) keep(Draft(now, kept.tried.takeIf { same }, enclosed.toList(), pick))
+    }
     /** With what's being dictated: Android may end the app before it's all there. */
     private val whole get() = dictation.let { if (it.active && it.heard.isNotEmpty()) it.splice.text(it.splice.fit(it.heard)).first else text }
 
@@ -48,12 +70,33 @@ class Field(private val world: World, val store: Store, private val box: String)
     }
     private fun keep(d: Draft) { kept = d; world.drafts.keep(computer, box, d) }
 
+    fun add(e: Enclosure) {
+        if (e.picture && room == 0) { trouble = Enclosure.tooMany; return world.dropEnclosed(listOf(e)) }
+        enclosed += e; typed()
+    }
+    fun remove(e: Enclosure) { if (enclosed.remove(e)) { typed(); world.dropEnclosed(listOf(e)) } }
+    fun addSecret(s: String) { secrets += s; forgetNumber() }
+    fun removeSecret(n: Int) { if (n in secrets.indices) secrets.removeAt(n); forgetNumber() }
+    private fun forgetNumber() { if (read && kept.tried != null) keep(kept.copy(tried = null)) }
+    fun choose(p: ModelPick) { pick = p; typed() }
+
+    class Taken(val text: String, val enclosed: List<Enclosure>, val secrets: List<String>)
     /** Empties the field and gives what was in it, null if it was nothing. The disk keeps it until `sent`. */
-    fun take(): String? = text.trim().ifEmpty { null }?.also { leaving = true; state.clearText() }
+    fun take(): Taken? {
+        if (nothing) return null
+        val t = Taken(text.trim(), enclosed.toList(), secrets.toList())
+        leaving = true; state.clearText(); enclosed.clear(); secrets.clear()
+        return t
+    }
     /** What was taken is safe elsewhere. */
     fun sent() { leaving = false; typed() }
+    /** Comes back, before what's typed here. */
+    fun putBack(t: Taken) {
+        state.setTextAndPlaceCursorAtEnd(listOf(t.text, text).filter { it.isNotBlank() }.joinToString("\n\n"))
+        enclosed.addAll(0, t.enclosed); secrets.addAll(0, t.secrets); typed()
+    }
 
-    /** The `client_id` for what's in the field: the same as the last time while the words are the same. */
+    /** The `client_id` for what's in the field: the same as the last time while that's the same. */
     fun number(): String { typed(); return kept.tried ?: UUID.randomUUID().toString().also { keep(kept.copy(tried = it)) } }
 }
 
@@ -103,16 +146,16 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
     private fun inSight(q: OpenQuestion) = model.boxes.firstOrNull { it.id == q.id }?.let(model::isLastWord) == true
 
     /** What's in the field. */
-    fun send() { say(field.take() ?: return) { field.sent() } }
+    fun send() { val t = field.take() ?: return; say(t.text, enclosed = t.enclosed, secrets = t.secrets) { field.sent() } }
     fun reply(box: ItemBox, words: String) { say(words, asks.firstOrNull { it.id == box.id } ?: return) }
 
-    private fun say(text: String, answers: OpenQuestion? = null, kept: () -> Unit = {}) {
+    private fun say(text: String, answers: OpenQuestion? = null, enclosed: List<Enclosure> = emptyList(), secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
         // Words right under a question may answer it: whether they do, the agent sees
         val q = if (text.startsWith("/")) null else answers ?: asks.firstOrNull(::inSight)
-        val m = Unsent(UUID.randomUUID().toString(), computer, id, text, System.currentTimeMillis(), q?.id, answers != null, answers?.takeUnless(::inSight)?.text)
+        val m = Unsent(UUID.randomUUID().toString(), computer, id, text, System.currentTimeMillis(), q?.id, answers != null, answers?.takeUnless(::inSight)?.text, enclosed = enclosed, secrets = secrets.size)
         if (answers != null) model.answered(answers.id)
         model.add(m.item)
-        world.outbox.send(m, store, kept)
+        world.outbox.send(m, store, secrets, kept)
     }
 
     internal fun taken(m: Unsent) = model.taken(m.local)
@@ -127,6 +170,20 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
     fun canSendAgain(it: Item) = it.kind == "user" && it.state == "failed" && it.from == null && (it.id.startsWith("u-") || isHere(it))
     fun isHere(it: Item) = it.id.startsWith(LOCAL) && world.outbox[it.id.removePrefix(LOCAL)] != null
 
+    /** Why it can't go as it is: something of it isn't on this device any more. */
+    fun lost(it: Item): String? {
+        val m = world.outbox[it.id.removePrefix(LOCAL)]?.takeIf { _ -> it.id.startsWith(LOCAL) } ?: return null
+        return if (world.outbox.lostSecrets(m)) tr("Secrets aren't kept on this device: attach it again.", "Секреты не хранятся на этом устройстве: приложите его снова.") else if (world.outbox.lostFiles(m)) Enclosure.gone else null
+    }
+    /** Back into the field, before what's typed there. */
+    fun toField(it: Item) {
+        val m = world.outbox[it.id.removePrefix(LOCAL)] ?: return
+        val (here, gone) = m.enclosed.partition { e -> world.disk.enclosed(e.id).exists() }
+        field.putBack(Field.Taken(m.text, here, world.outbox.secrets(m)))
+        if (gone.isNotEmpty()) field.trouble = Enclosure.gone
+        world.outbox.back(m.id); model.taken(it.id); model.remove(it.id)
+    }
+
     fun sendAgain(it: Item) {
         if (it.id.startsWith(LOCAL)) {
             val m = world.outbox.again(it.id.removePrefix(LOCAL), store) ?: return
@@ -140,6 +197,27 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         }
     }
     fun remove(it: Item) { world.outbox.got(it.id.removePrefix(LOCAL)); model.taken(it.id); model.remove(it.id) }
+
+    // The model
+
+    /** Picked here, and the computer hasn't said yes yet. */
+    var comingModel by mutableStateOf<ModelPick?>(null); private set
+    val pick get() = comingModel ?: ModelPick(model.meta.model.orEmpty(), model.meta.effort.orEmpty())
+    fun setModel(p: ModelPick) {
+        if (p == pick) return
+        val was = model.meta.model.orEmpty(); val models = store.models
+        // Only another level: what an error broke off isn't taken up for that
+        val other = p.model != was && (models.of(p.model) == null || models.of(p.model) != models.of(was))
+        comingModel = p
+        store.act { try {
+            call("PATCH", "/api/chats/$id", buildJsonObject { put("model", p.model); put("effort", p.effort); put("go_on", other) }, 40_000)
+            if (comingModel === p) { comingModel = null; model.picked(p) }
+        } catch (e: IOException) {
+            if (comingModel !== p) return@act // another was picked since
+            comingModel = null
+            if (pick != p) problem = tr("The model wasn't changed", "Модель не сменилась") + ". " + e.shown // else only the answer was lost
+        } }
+    }
 
     private var stopping = false
     fun stop() {
@@ -184,7 +262,11 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
         } finally { model.fetching = false } }
     }
 
-    override suspend fun of(item: String, n: Int) = picture("image?item=${encoded(item)}&n=$n")
+    override suspend fun of(item: String, n: Int): ByteArray {
+        val m = if (item.startsWith(LOCAL)) world.outbox[item.removePrefix(LOCAL)] else return picture("image?item=${encoded(item)}&n=$n")
+        val e = m?.enclosed?.filter { it.picture }?.getOrNull(n) ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
+        return world.enclosed(e)
+    }
     override suspend fun file(item: String, src: String) = picture("picture?item=${encoded(item)}&src=${encoded(src)}")
     private suspend fun picture(what: String): ByteArray = try {
         (store.call("GET", "/api/chats/$id/$what", timeout = 40_000) as? JsonObject)?.bytes("data") ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
@@ -192,27 +274,30 @@ class OpenChat(val id: String, private val store: Store, private val world: Worl
 }
 
 /** A chat before its first message: a project's, a new one's, the one over all, a topic. The words stay in the field until the chat is there. */
-class Beginning(val what: Route, private val store: Store, world: World) {
+class Beginning(val what: Route, private val store: Store, private val world: World) {
     private val project = when (what) { is Route.Draft -> what.project; Route.GeneralDraft -> "*planning"; else -> "*topic" }
     val field = Field(world, store, "new:$project")
+    /** What it will start on: the choice made here, else the settings'. */
+    val pick get() = field.pick ?: store.list?.start.let { ModelPick(it?.model.orEmpty(), it?.effort.orEmpty()) }
     var sending by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     /** The chat's ID. */
     var made by mutableStateOf<String?>(null); private set
 
     fun send() {
-        val text = field.text.trim().ifEmpty { return }
-        if (sending) return
+        if (sending || field.nothing) return
+        val text = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList(); val pick = field.pick
         sending = true; error = null
         val number = field.number()
         store.act {
             try {
-                val row = call("POST", if (what == Route.NewTopic) "/api/topics" else "/api/chats", buildJsonObject {
+                val row = holding { call("POST", if (what == Route.NewTopic) "/api/topics" else "/api/chats", JsonObject(enclosed(with, secrets) + buildJsonObject {
+                    if (pick != null) { put("model", pick.model); put("effort", pick.effort) }
                     put("text", text); put("client_id", number)
                     if (what != Route.NewTopic) { put("project", project); put("create", what is Route.Draft && what.create); put("idea", what is Route.Draft && project.isEmpty()) }
-                }, 40_000)
+                }), Store.patience(with)) }
                 val id = (row as? JsonObject)?.text("id") ?: throw RelayError.Protocol("no chat")
-                field.take(); field.sent()
+                field.take(); field.sent(); world.dropEnclosed(with)
                 made = id
             } catch (e: IOException) { error = e.shown } finally { sending = false }
         }

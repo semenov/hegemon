@@ -47,6 +47,14 @@ internal class Pretend : Net {
 
     override fun connect(url: String): RelaySocket = Wire().also { wires += it; refuses?.invoke(it) }
     override suspend fun get(url: String) = 404 to null
+    /** What was put, by its address, and what's said to it. */
+    val files = HashMap<String, ByteArray>()
+    var puts: (String) -> Int = { 200 }
+    override suspend fun put(url: String, token: String, length: Long, write: (java.io.OutputStream) -> Unit): Pair<Int, JsonObject?> {
+        if (!online) throw RelayError.NoInternet()
+        val b = java.io.ByteArrayOutputStream().also(write).toByteArray(); assertEquals("as long as it said", length, b.size.toLong()); assertEquals("t", token)
+        return puts(url).also { if (it == 200) files[url] = b } to null
+    }
 
     /** The network the phone is in, and what's at the computer's address there. Null: nobody answers. */
     override var near: Any? = null
