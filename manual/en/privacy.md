@@ -1,17 +1,23 @@
 # Privacy and security
 
-Your chats, tasks and files stay on your computer and your devices. We can't read them.
+Your chats, tasks and files stay on your computer and your devices. What passes our server is encrypted, with one exception in version 0.1.1, [below](#what-reaches-us).
 
 ## Who sees what
 
 | | Chats, tasks, files | What it does see |
 | --- | --- | --- |
 | Your computer and devices | Yes | Everything, they're yours |
-| Our relay | No, it's encrypted | Network addresses, the computer's ID, when and how much was sent |
+| Our relay | No, it's encrypted | Network addresses, the computer's ID, when and how much was sent, and what's [listed below](#what-reaches-us) |
 | The agent's company | What you write to that agent, and the files it reads | The same as when you use the agent in a terminal |
 | Apple | No, it's encrypted | That a notification came |
 
 At home, in the same network, the app can talk to the computer directly. Then the chats don't pass our relay at all.
+
+## What reaches us
+
+- Version 0.1.1 only: the start of a new project's first message, up to 600 characters. A language model turns it into the project's name, and we don't keep it. The next version won't send it.
+- Your email, if you give one. With it we keep the names and kinds of your computers and devices, when each was added and last seen. You can delete it all in the settings.
+- A problem you report. You see the whole letter, word for word, before you send it. We can read that one.
 
 ## How devices are connected
 
