@@ -51,7 +51,7 @@ const Pointer: React.FC<{shot: Shot; w: number; h: number; scale: number}> = ({s
   if (!all.length) return null;
   const next = all.findIndex((t) => t.at + 0.55 / shot.rate > now), late = 0.55 / shot.rate;
   const to = all[next < 0 ? all.length - 1 : next], from = next > 0 ? all[next - 1] : next < 0 ? to : {x: 0.62, y: 0.72, at: to.at - 1.4};
-  const go = interpolate(now, [Math.max(from.at + late + 0.3, to.at + late - 0.8), to.at + late - 0.05], [0, 1], {...clamp, easing: soft});
+  const go = interpolate(now, [Math.min(Math.max(from.at + late + 0.3, to.at + late - 0.8), to.at + late - 0.15), to.at + late - 0.05], [0, 1], {...clamp, easing: soft});
   const x = (from.x + (to.x - from.x) * go) * w, y = (from.y + (to.y - from.y) * go) * h;
   const last = [...all].reverse().find((t) => now >= t.at + late), a = last ? now - last.at - late : 9;
   return (
@@ -159,7 +159,7 @@ export const Scene: React.FC<SceneProps> = (scene) => {
   let at = 0;
   const f = useCurrentFrame(), shade = interpolate(f, [0, 8, scene.frames - 8, scene.frames], [1, 0, 0, 1], clamp);
   return (
-    <AbsoluteFill style={{fontFamily: 'Exo 2'}}>
+    <AbsoluteFill style={{fontFamily: "'Exo 2'"}}>
       <style>{fonts}</style>
       <Ground />
       {scene.pieces.map((p, i) => {

@@ -767,7 +767,11 @@ final class AppStore {
         gethostname(&host, 255)
         let name = String(cString: host).replacingOccurrences(of: ".local", with: "")
         #else
+        #if DEBUG
+        let name = UserDefaults.standard.string(forKey: "phoneName") ?? UIDevice.current.name // the film's (docs/film.md)
+        #else
         let name = UIDevice.current.name
+        #endif
         #endif
         let m = try await RelayConnection.pair(link, phoneName: name)
         #if targetEnvironment(macCatalyst)

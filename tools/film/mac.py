@@ -18,7 +18,9 @@ class Mac:
     """The virtual one: the one that's on, or a new one, ended afterwards."""
     def __init__(self):
         self.p = None; self.ways = []
-        if run(VM, 'ssh', 'echo in', check=False).strip() != 'in':
+        # Asked more than once if there is one: a new one would wait for it to be ended.
+        there = lambda: run(VM, 'ssh', 'echo in', check=False).strip() == 'in'
+        if not there() and not (os.path.exists(RUN + '/screen') and any(time.sleep(3) or there() for _ in range(5))):
             say('the virtual Mac is starting')
             self.log = open('/tmp/hegemon-film-vm.log', 'w')
             self.p = subprocess.Popen(['hegemon', 'make', '--memory', '6G', '--', VM, 'up'] if os.environ.get('HEGEMON_CHAT') else [VM, 'up'], env={**os.environ, 'HEGEMON_VM_UNSIGNED': '1'}, stdout=self.log, stderr=subprocess.STDOUT)
@@ -43,8 +45,17 @@ mkdir -p ~/.local/bin ~/.config/hegemon; echo ready > ~/.film""")
     def anew(self):
         """As if the app had never been there."""
         ssh('''setopt nonomatch; osascript -e 'quit app "Hegemon"' 2>/dev/null; pkill -x Hegemon; launchctl bootout gui/$(id -u)/ai.semenov.hegemon 2>/dev/null; pkill -x hegemon; killall usernoted NotificationCenter
-rm -rf ~/.local/bin ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Application\\ Support/*egemon* ~/Library/Logs/hegemon* ~/.config/hegemon ~/Dev
+rm -rf ~/.local/bin ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Application\\ Support/*egemon* ~/Library/Logs/hegemon* ~/.config/hegemon ~/Dev ~/Library/Saved\\ Application\\ State/{ai.semenov.hegemon,com.apple.finder}*; defaults write com.apple.finder NSQuitAlwaysKeepsWindows -bool false; killall -9 Finder
 defaults delete ai.semenov.hegemon 2>/dev/null; mkdir -p ~/.local/bin ~/.config/hegemon; true''', check=False)
+
+    def sweep(self):
+        """macOS's own notice, that something runs in the background, off the screen: it comes a moment after the app has begun, or not at all."""
+        end = time.time() + 14
+        while time.time() < end:
+            for l in screen('texts').splitlines():
+                at, words = l.split('\t', 1); x, y = map(int, at.split(','))
+                if x > 2000 and y < 320 and re.search('Фоновая|фоновом|Объекты', words): screen('drag', f'2300,{y}', f'2870,{y}'); time.sleep(2); return
+            time.sleep(1)
 
     def way(self, port):
         """The stage's relay at the same address in there."""
@@ -108,11 +119,11 @@ def shoot(takes, F, port, key):
                     app += f" -relay ws://127.0.0.1:{RELAY} -installFrom http://127.0.0.1:{RELAY}"
                 else:
                     stage = Stage(port); mac.way(port); app += f" -relay ws://127.0.0.1:{port}"
-                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'bakery', 60)
-                before = filled(t.get('before', []), dict(app=app))
+                    ssh(app + f" -pairLink '{stage.link()[0]}'"); screen('wait', 'bakery', 60); mac.sweep()
+                before = filled(t.get('before', []), dict(app=app, port=str(port)))
                 starts = {}; act(mac, before, tmp, phone, stage, starts)
                 rec, starts['screen'] = mac.record(tmp + '/screen.mp4')
-                try: said = act(mac, filled(t['step'], dict(app=app)), tmp, phone, stage, starts)
+                try: said = act(mac, filled(t['step'], dict(app=app, port=str(port))), tmp, phone, stage, starts)
                 except SystemExit: screen('shot', tmp + '/broke.png', check=False); raise
                 finally: rec.send_signal(signal.SIGINT); rec.wait(60)
                 finish(tmp, F, name, starts, said, key(name))

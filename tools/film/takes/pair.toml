@@ -1,0 +1,24 @@
+# The phone is tied to the computer: the code on the computer's screen, its nine digits put in on the phone, the same projects there.
+on = "mac"
+begins = "paired"
+with_phone = true
+step = [
+  { mark = "begin", sleep = 2 },
+  { click = "927,170", sleep = 2 },
+  { drag = ["1998,500", "1998,1050"], sleep = 1 },
+  { click = "Устройства", sleep = 2 },
+  { click = "Добавить", sleep = 1 },
+  { digits = true, mark = "code", sleep = 3 },
+  { phone = [
+    { launch = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-relay", "ws://127.0.0.1:${port}", "-directAsked", "YES", "-phoneName", "iPhone", "-installShown", "curl -fsSL https://hegemon.example/install | sh"] },
+    { wait = "pair.byHand", for = 40, sleep = 2 },
+    { tap = "pair.byHand", sleep = 1.5 },
+    { tap = "pair.digits", mark = "digits", sleep = 0.5 },
+    { type = "${digits}", sleep = 1 },
+    { tap = "pair.go", mark = "go" },
+    { tap = "Allow", maybe = true, for = 6 },
+    { tap = "launch.done", maybe = true, for = 6 },
+    { wait = "list.settings", for = 40, mark = "in", sleep = 7 },
+  ] },
+  { mark = "added", sleep = 5 },
+]

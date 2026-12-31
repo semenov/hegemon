@@ -7,7 +7,12 @@ import SwiftUI
 final class FirstLaunch {
     static let shared = FirstLaunch()
     /// What a person runs on the computer with the agents.
-    static let command = "curl -fsSL https://hegemon.semenov.ai/install | sh"
+    static var command: String {
+        #if DEBUG
+        if let s = UserDefaults.standard.string(forKey: "installShown") { return s } // the film's (docs/film.md)
+        #endif
+        return "curl -fsSL https://hegemon.semenov.ai/install | sh"
+    }
 
     enum Page { case choose, other, here, agents }
     var page = Page.choose

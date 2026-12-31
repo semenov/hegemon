@@ -55,8 +55,13 @@ class Phone:
     def record(self, to):
         p = subprocess.Popen(['xcrun', 'simctl', 'io', self.id, 'recordVideo', '--codec', 'h264', '--force', to], stderr=subprocess.PIPE, text=True)
         for l in p.stderr:
-            if 'Recording started' in l: return p, time.time()
-        raise SystemExit('the simulator records nothing')
+            if 'Recording started' in l: break
+        else: raise SystemExit('the simulator records nothing')
+        # The recording's own clock may begin seconds later than it says: a flash of light at a known moment tells how much (finish).
+        began = time.time(); ui = lambda how: run('xcrun', 'simctl', 'ui', self.id, 'appearance', how)
+        run('xcrun', 'simctl', 'launch', self.id, 'com.apple.Preferences'); time.sleep(4); ui('light'); open(to[:-4] + '.flash', 'w').write(str(time.time())); time.sleep(1.5); ui('dark'); time.sleep(.5)
+        run('xcrun', 'simctl', 'terminate', self.id, 'com.apple.Preferences') # or the app says "back to Settings" above
+        return p, began
 
     def act(self, steps, d):
         json.dump(steps, open(d + '/steps.json', 'w'), ensure_ascii=False)
@@ -64,6 +69,15 @@ class Phone:
         env = {**os.environ, 'TEST_RUNNER_FILM_STEPS': d + '/steps.json', 'TEST_RUNNER_FILM_LOG': d + '/log.jsonl'}
         return subprocess.Popen(['xcodebuild', 'test-without-building', '-xctestrun', tests, '-destination', 'id=' + self.id, '-only-testing:HegemonUITests/FilmHand', '-resultBundlePath', d + '/run.xcresult'],
                                 env=env, stdout=open(d + '/test.log', 'w'), stderr=subprocess.STDOUT)
+
+
+def flash(video):
+    """When the screen turned light, in the recording's own seconds."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-t', '20', '-i', video, '-vf', 'scale=16:16,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    light = [sum(raw[i:i + 256]) / 256 for i in range(0, len(raw), 256)]
+    for i in range(1, len(light)):
+        if light[i] > 150 and light[max(0, i - 6)] < 90: return i / 30 - 0.4 # it's a fade, measured
+    raise SystemExit(f'no flash in {video}')
 
 
 def notes(d): return [json.loads(l) for l in open(d + '/log.jsonl') if l.strip()] if os.path.exists(d + '/log.jsonl') else []
@@ -89,17 +103,18 @@ def filled(x, by):
 
 def finish(tmp, F, name, starts, all, key):
     """Marks and touches from the notes, then the take takes its place, whole."""
-    marks, touches = {}, []
-    for n in all:
-        of = n.get('of', 'screen'); t = round(n['t'] - starts[of], 3)
-        if 'mark' in n: marks[n['mark']] = t
-        if n['do'] in ('tap', 'swipe') and 'x' in n: touches.append(dict(t=t, of=of, **{k: round(n[k], 4) for k in ('x', 'y', 'dx', 'dy') if k in n}))
     size = {}
     for of in starts:
         # Recorded only as something moves: made even, or a cut would begin with the next change and not with what stood there.
         run('ffmpeg', '-y', '-v', 'error', '-i', f'{tmp}/{of}.mp4', '-vf', 'fps=30,format=yuv420p', '-c:v', 'h264_videotoolbox', '-b:v', '16M', '-g', '30', '-an', f'{tmp}/{of}.even.mp4')
         os.replace(f'{tmp}/{of}.even.mp4', f'{tmp}/{of}.mp4')
         w, h = run('ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f'{tmp}/{of}.mp4').strip().split(',')[:2]; size[of] = [int(w), int(h)]
+        if os.path.exists(f'{tmp}/{of}.flash'): starts[of] = float(open(f'{tmp}/{of}.flash').read()) - flash(f'{tmp}/{of}.mp4')
+    marks, touches = {}, []
+    for n in all:
+        of = n.get('of', 'screen'); t = round(n['t'] - starts[of], 3)
+        if 'mark' in n: marks[n['mark']] = t
+        if n['do'] in ('tap', 'swipe') and 'x' in n: touches.append(dict(t=t, of=of, **{k: round(n[k], 4) for k in ('x', 'y', 'dx', 'dy') if k in n}))
     json.dump(dict(marks=marks, touches=touches, size=size), open(tmp + '/marks.json', 'w'), ensure_ascii=False, indent=1)
     open(tmp + '/key', 'w').write(key); open(tmp + '/id', 'w').write(str(time.time()))
     to = f'{F}/takes/{name}'; shutil.rmtree(to, ignore_errors=True); os.rename(tmp, to)

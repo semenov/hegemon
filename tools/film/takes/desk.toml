@@ -1,12 +1,14 @@
 # The app on the computer with several projects: the list, a project's chat, its tasks, a report and what changed.
 on = "mac"
 begins = "paired"
-# macOS's own notice is swept off the screen, and the list is scrolled to the projects.
-before = [{ sleep = 9 }, { drag = ["2300,190", "2870,190"], sleep = 2 }, { drag = ["1052,700", "1052,1250"], sleep = 1.5 }]
+# The list is scrolled to the projects.
+before = [{ drag = ["1052,700", "1052,1250"], sleep = 1.5 }]
 step = [
   { mark = "begin", sleep = 4 },
   { click = "bakery#2", mark = "bakery", sleep = 5 },
   { click = "4 задачи", mark = "tasks", sleep = 5 },
-  { click = "Лёгкие фотографии", mark = "report", sleep = 6 },
+  { click = "Форма заказа теряет", mark = "report", sleep = 4 },
+  { click = "Что изменилось", sleep = 2.5 },
+  { click = "order.js", sleep = 5 },
   { mark = "end" },
 ]
