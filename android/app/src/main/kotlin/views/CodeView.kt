@@ -1,5 +1,6 @@
 package ai.semenov.hegemon
 
+import android.content.ClipData
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +29,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
@@ -51,16 +56,19 @@ import androidx.compose.ui.unit.sp
 
     // What's selected says itself which lines it's of: each piece keeps the mark its line has
     val picked = rememberSelectionState()
-    fun about() {
-        val rows = picked.selectedTexts.filter { it.isNotEmpty() }.flatMap { s -> s.getStringAnnotations(ROW, 0, s.length).map { it.item.toInt() } }
-        if (rows.isNotEmpty()) { picked.clear(); write?.invoke(rows.min(), rows.max()) }
-    }
-    SelectionContainer(picked, Modifier.fillMaxSize().then(if (write == null) Modifier else Modifier.selectionItem(tr("Write about it", "Написать об этом"), ::about))) { LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 8.dp, bottom = 24.dp + room + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+    fun pieces() = picked.selectedTexts.filter { it.isNotEmpty() }.mapNotNull { s -> s.getStringAnnotations(ROW, 0, s.length).firstOrNull()?.let { it.item.toInt() to s.text } }.sortedBy { it.first }
+    fun about() { val p = pieces(); if (p.isNotEmpty()) { picked.clear(); write?.invoke(p.first().first, p.last().first) } }
+    // Compose copies them in a row, with nothing between
+    val board = LocalClipboard.current
+    val lines = remember(board, sheet) { object : Clipboard by board {
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) { val p = pieces(); board.setClipEntry(if (clipEntry == null || p.size < 2) clipEntry else ClipData.newPlainText("", sheet.copied(p.first().first, p.first().second, p.last().first, p.last().second)).toClipEntry()) }
+    } }
+    CompositionLocalProvider(LocalClipboard provides lines) { SelectionContainer(picked, Modifier.fillMaxSize().then(if (write == null) Modifier else Modifier.selectionItem(tr("Write about it", "Написать об этом"), ::about))) { LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 8.dp, bottom = 24.dp + room + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
         itemsIndexed(sheet.lines) { n, l ->
             val laid = remember { arrayOfNulls<TextLayoutResult>(1) }
             val of = when (l.diff) { DiffKind.Added -> FileState.Added.color; DiffKind.Removed -> FileState.Deleted.color; else -> null }
             val style = font.copy(textIndent = TextIndent(restLine = with(density) { (char * (l.indent + 2)).toFloat().toSp() }), color = if (l.diff == DiffKind.Gap) Theme.muted else font.color)
-            Text(if (write == null) l.text else remember(l, n) { buildAnnotatedString { pushStringAnnotation(ROW, "$n"); append(l.text) } }, Modifier.fillMaxWidth().drawBehind {
+            Text(remember(l, n) { buildAnnotatedString { pushStringAnnotation(ROW, "$n"); append(l.shown) } }, Modifier.fillMaxWidth().drawBehind {
                 val ground = of?.copy(alpha = 0.13f) ?: if (l.diff == null || l.diff == DiffKind.Same) null else Theme.raised
                 if (ground != null) drawRect(ground)
                 val line = laid[0]?.takeIf { it.lineCount > 0 }?.let { it.getLineBaseline(0) } ?: 0f; val left = gutter.toPx()
@@ -71,14 +79,9 @@ import androidx.compose.ui.unit.sp
                 val cut = Size(9.dp.toPx(), 2.dp.toPx())
                 if (l.cutAbove) drawRect(FileState.Deleted.color.copy(alpha = 0.9f), Offset(left - 12.dp.toPx(), 0f), cut)
                 if (l.cutBelow) drawRect(FileState.Deleted.color.copy(alpha = 0.9f), Offset(left - 12.dp.toPx(), size.height - cut.height), cut)
-            }.padding(start = gutter, end = 10.dp).layout { m, c ->
-                val p = m.measure(c)
-                // The empty line after its own end of line isn't one of the file's
-                val r = laid[0]; val high = if (r != null && r.lineCount > 1 && l.text.text.endsWith('\n')) r.getLineTop(r.lineCount - 1).toInt() else p.height
-                layout(p.width, high) { p.place(0, 0) }
-            }, style = style, onTextLayout = { laid[0] = it })
+            }.padding(start = gutter, end = 10.dp), style = style, onTextLayout = { laid[0] = it })
         }
-    } }
+    } } }
 }
 
 private const val ROW = "row"

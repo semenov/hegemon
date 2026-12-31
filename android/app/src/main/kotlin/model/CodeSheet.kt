@@ -12,11 +12,17 @@ enum class DiffKind { Same, Added, Removed, Gap, Note }
     /** By how many letters it's indented: what doesn't fit goes on two further. */
     val indent: Int, val state: FileState? = null, /** Lines were taken out before it, after it. */ val cutAbove: Boolean = false, val cutBelow: Boolean = false, val diff: DiffKind? = null,
     /** The line as it is in the file, where that's something else: with its tabs. */ val raw: String? = null,
-)
+) {
+    /** Without its end of line: a text that ends with one gets an empty line below, and cut to its height it can't be selected in (Compose 1.12). */
+    val shown get() = if (text.text.endsWith('\n')) text.subSequence(0, text.length - 1) else text
+}
 
 /** A file's text ready to be drawn (CodePage.swift), made off the main thread: one of thousands of lines takes a moment. */
 @Immutable class CodeSheet private constructor(val lines: List<CodeLine>, /** How many lines, as an editor counts them: the end of the last one begins none. */ val count: Int, /** Of the numbers' column. */ val digits: Int) {
     val diff get() = lines.firstOrNull()?.diff != null
+
+    /** What's selected from one line to another below it, as it stands in the file. */
+    fun copied(from: Int, first: String, to: Int, last: String): String = first + (if (lines[from].text.text.endsWith('\n')) "\n" else "") + lines.subList(from + 1, to).joinToString("") { it.text.text } + last
 
     /** Where a line of the old one is in this one: what's before and after the change stays itself. */
     fun moved(line: Int, from: CodeSheet): Int {

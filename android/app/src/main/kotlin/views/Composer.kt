@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /** The model's button in the composer: its name, the level, and what a tap opens. `coming`: picked, and the computer hasn't said yes yet. */
 class ModelFace(val name: String, val level: String?, val coming: Boolean = false, val press: () -> Unit)
@@ -86,7 +87,9 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
     DisposableEffect(field) { onDispose { field.typed() } }
     var begun by rememberSaveable { mutableStateOf(!focused) }
     LaunchedEffect(Unit) { if (!begun) { begun = true; me.requestFocus() } }
-    LaunchedEffect(field, field.wanted) { if (field.wanted) { field.wanted = false; withFrameNanos {}; me.requestFocus() } }
+    // A panel it was asked for from is a window of its own, and has the keyboard till it's gone
+    val window = LocalWindowInfo.current
+    LaunchedEffect(field, field.wanted) { if (field.wanted) { snapshotFlow { window.isWindowFocused }.first { it }; withFrameNanos {}; me.requestFocus(); field.wanted = false } }
     var attaching by rememberSaveable { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }
     val said = field.dictation; var refocus by rememberSaveable { mutableStateOf(false) }
     val speak = rememberSpeaker(field) { val at = field.state.selection.takeIf { writing }; refocus = writing; focus.clearFocus(); said.start(at?.min, at?.max) }

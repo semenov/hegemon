@@ -152,6 +152,11 @@ for line in sys.stdin:
         if m["request"].get("subtype") == "interrupt":
             stop()
         r = {"models": []} if m["request"].get("subtype") == "initialize" else {}
+        if m["request"].get("subtype") == "cancel_async_message": # one not taken up yet can be had back
+            with messages.mutex:
+                mine = [q for q in messages.queue if q and q.get("uuid") == m["request"]["message_uuid"]]
+                for q in mine: messages.queue.remove(q)
+            r = {"cancelled": bool(mine)}
         print(json.dumps({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": r}}), flush=True)
     elif m.get("type") == "control_response":
         answers.put(m["response"])

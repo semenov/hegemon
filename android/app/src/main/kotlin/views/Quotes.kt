@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
@@ -53,10 +55,10 @@ val LocalReply = compositionLocalOf<((Quote) -> Unit)?> { null }
     SelectionContainer(state, if (reply == null) Modifier else Modifier.selectionItem(tr("Reply", "Ответить")) { state.quote()?.let { state.clear(); reply(it) } }, content)
 }
 
-/** One more thing in the menu of what's selected. */
+/** One more thing in the menu of what's selected. It comes last, and in Russian what the phone's own apps add (Translate, Read aloud) would push it under the three dots: they aren't there. */
 @Composable fun Modifier.selectionItem(words: String, does: () -> Unit): Modifier {
     val now by rememberUpdatedState(does)
-    return appendTextContextMenuComponents { separator(); item(words, words) { now(); close() } }
+    return filterTextContextMenuComponents { it.key == TextContextMenuKeys.CopyKey || it.key == TextContextMenuKeys.SelectAllKey || it.key == words }.appendTextContextMenuComponents { item(words, words) { now(); close() } }
 }
 
 /** The mark on code to select, so that what's picked in it alone is quoted as code. */

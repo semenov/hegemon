@@ -117,13 +117,14 @@ fun AnnotatedString.marked(w: SearchWords?, light: Float = 0.45f): AnnotatedStri
     val chat = watched(store, r.chat); val p = remember(store, r) { ChatPiece(store, chat) }; val list = rememberLazyListState(); val words = remember(r) { SearchWords(r.words) }
     var landed by remember { mutableStateOf(false) }; var lit by remember { mutableStateOf(true) }; var again by remember { mutableIntStateOf(0) }; val density = LocalDensity.current
     // The found one may stand in another's row: that has its place
-    val target = remember(p.model.boxes.size) { val all = p.feed.lines.mapNotNull { it.item?.id }.toSet(); if (r.item in all) r.item else { val at = p.model.boxes.indexOfFirst { it.id == r.item }; if (at < 0) null else p.model.boxes.take(at).lastOrNull { it.id in all }?.id } }
+    fun place(): String? { val all = p.feed.lines.mapNotNull { it.item?.id }.toSet(); val at = p.model.boxes.indexOfFirst { it.id == r.item }; return if (r.item in all) r.item else if (at < 0) null else p.model.boxes.take(at).lastOrNull { it.id in all }?.id }
+    val target = remember(p.model.boxes.size) { place() }
     fun lines() = p.feed.lines.filter { it !is Line.Earlier && it !is Line.End }
     val first = if (p.model.earlier > 0) 1 else 0
     LaunchedEffect(again) {
         if (!p.model.loaded) p.load(r.item)
         if (!p.model.loaded || landed) return@LaunchedEffect
-        val all = lines(); val at = all.indexOfFirst { it.item?.id == target }
+        val target = place(); val all = lines(); val at = all.indexOfFirst { it.item?.id == target } // the one above is from before it was loaded
         if (at >= 0) {
             val up = with(density) { 40.dp.roundToPx() }; list.scrollToItem(at + first, -up)
             val piece = all.indexOfFirst { it is Line.Piece && it.item?.id == target && words.places(it.box.parts.getOrNull(it.n)?.block?.let(Markdown::plain).orEmpty()).isNotEmpty() }
