@@ -428,7 +428,7 @@ private struct OwnTurn: View {
                 .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 WorkingLine(state: chat.state)
-                Button { Haptics.tap(); chat.interrupt() } label: {
+                Button { chat.interrupt() } label: {
                     Label(tr("Stop", "Остановить"), systemImage: "stop.fill").font(.ui(14, .medium)).foregroundStyle(Theme.text)
                         .padding(.horizontal, 14).frame(height: 36).background(Theme.surface, in: Capsule())
                 }

@@ -9,6 +9,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
 - `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
   a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
+- `Model/Confirmed`: an answer to a request, Stop, a background task's Stop, another model (hgm-ftvwsn, Dec 31). **What the computer hasn't confirmed isn't shown as done**: till then a permission allowed without a connection stood
+  as "Allowed" while the agent waited on, and the error was thrown away. The card says "Sending the answer…" until the request's item comes changed (`ChatModel.answering`); not sent: the reason on the card and its buttons again. A second answer
+  isn't applied twice, the server passes over a request that's no longer open (`answer`, `answerHeld`). Stop turns into a spinner, the picked model's name is faint until it's taken; what fails is said in an alert over whatever is on the screen.
+  A new call from the chat doesn't get a `try?` where the user has pressed something. Checked by `ConfirmedTests`, and on the screen by `AnswerCut` with `tools/answer-cut.sh`.
 - `AgentTalk`: what agents write to each other: one folded card, never as words to the user (`docs/projects-list.md`, Work for one another). A new kind of message by an agent goes there, not into the user's bubble. News of the tasks: `NewsCard` (`docs/projects-list.md`, News that are seen).
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the

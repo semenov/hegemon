@@ -162,7 +162,7 @@ struct BackgroundTasks: View {
                         Spacer(minLength: 8)
                         Button {
                             stopping.insert(t.task)
-                            chat.stopTask(t.task)
+                            Task { if await !chat.stopTask(t.task) { stopping.remove(t.task) } }
                         } label: {
                             Group {
                                 if stopping.contains(t.task) {

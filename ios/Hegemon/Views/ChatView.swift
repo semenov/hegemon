@@ -368,10 +368,11 @@ struct ChatView: View {
                         follow = true
                         withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                         chat.send(text, images: images, files: files, secrets: secrets)
-                    }, onStop: chat.interrupt,
+                    }, onStop: chat.interrupt, stopping: chat.stopping,
                     covered: tasks != nil,
                     tasksLine: tasksLine,
-                    model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
+                    model: ComposerModel(pick: chat.pick, label: chat.comingModel.map { Models.label(($0.model, nil), list: store.models) } ?? Models.label((chat.meta.model, chat.meta.modelId), list: store.models),
+                                         coming: chat.comingModel != nil) { chat.setModel($0) })
                 }
             }
             .readable()

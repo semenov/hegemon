@@ -16,6 +16,8 @@ struct Composer: View {
     static var begun: String?
     let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
     var onStop: () -> Void = {}
+    /// Stop is on its way to the computer.
+    var stopping = false
     /// A sheet of the chat with a field of its own is up.
     var covered = false
     /// The same for a page beside the list.
@@ -609,6 +611,7 @@ struct Composer: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(m.label + (level(m).map { " · " + $0 } ?? ""))
+        .opacity(m.coming ? 0.45 : 1)
         .accessibilityIdentifier("composer.model")
         .geometryGroup() // moves as one: without it the name left its plate on the way
         .padding(place.edges)
@@ -658,8 +661,11 @@ struct Composer: View {
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
             Button(action: onStop) {
-                Image(systemName: "stop.fill").font(.ui(small ? 13 : 15, .bold))
-                    .foregroundStyle(Theme.text)
+                Group {
+                    if stopping { ProgressView().controlSize(.small).tint(Theme.muted) } else {
+                        Image(systemName: "stop.fill").font(.ui(small ? 13 : 15, .bold)).foregroundStyle(Theme.text)
+                    }
+                }
                     .frame(width: side, height: side)
                     .background(Theme.raised, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.accent.opacity(0.5)))

@@ -8,13 +8,13 @@ struct AskCard: View {
     let chat: ChatModel
     /// With the way to its comments, in the feed.
     var discusses = false
-    /// Done with it: its page closes.
+    /// The computer has the answer: its page closes.
     var done: () -> Void = {}
     @State private var picked: [String: Set<String>] = [:]
     @State private var other: [String: String] = [:]
 
     var body: some View {
-        let pending = item.asksNow
+        let pending = item.asksNow, way = pending ? chat.answering[item.id] : nil, waits = way == .sending || way == .taken
         VStack(alignment: .leading, spacing: 14) {
             if item.tool == "AskUserQuestion" {
                 ForEach(Array((item.input?["questions"]?.array ?? []).enumerated()), id: \.offset) { _, q in
@@ -30,17 +30,31 @@ struct AskCard: View {
             } else {
                 permission(pending: pending)
             }
+            if waits {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini).tint(Theme.muted)
+                    Text(tr("Sending the answer…", "Отправляю ответ…")).font(.ui(14)).foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("ask.sending")
+            } else if case .failed(let why) = way {
+                Label(tr("The answer wasn't sent: ", "Ответ не отправлен: ") + why, systemImage: "exclamationmark.triangle.fill")
+                    .font(.ui(14)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ask.failed")
+            }
             if pending, discusses, chat.store?.inbox != nil {
                 let e = chat.entry(of: item.id)
                 DiscussLink(comments: e?.comments ?? 0, busy: e?.busy == true) { chat.tappedEntry = e?.id ?? "a/\(chat.id)/\(item.id)" }
             }
             if !pending { outcome.font(.ui(15, .medium)) }
         }
+        .disabled(waits)
         .padding(14)
         .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(pending ? Theme.attention.opacity(0.6) : Theme.line, lineWidth: pending ? 1.5 : 1))
         .animation(.snappy, value: item.state)
+        .animation(.snappy, value: way)
     }
 
     private var questions: [JSONValue] { item.input?["questions"]?.array ?? [] }
@@ -48,9 +62,11 @@ struct AskCard: View {
     private var complete: Bool {
         questions.allSatisfy { q in
             let k = q["question"]?.string ?? ""
-            return !(picked[k] ?? []).isEmpty || !(other[k] ?? "").isEmpty
+            return !(picked[k] ?? []).isEmpty || !own(k).isEmpty
         }
     }
+    /// Written in "Something else…"; blanks are nothing.
+    private func own(_ key: String) -> String { (other[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
 
     @ViewBuilder
     private func question(_ q: JSONValue, pending: Bool) -> some View {
@@ -99,8 +115,8 @@ struct AskCard: View {
                         .font(.ui(15))
                         .padding(10)
                         .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
-                        .onSubmit { if !multi { submit() } }
-                    if !multi, !(other[key] ?? "").isEmpty {
+                        .onSubmit { if !multi, !own(key).isEmpty { submit() } }
+                    if !multi, !own(key).isEmpty {
                         Button { submit() } label: { Image(systemName: "arrow.up").font(.ui(14, .bold)) }
                             .buttonStyle(AmberCircle())
                     }
@@ -110,15 +126,15 @@ struct AskCard: View {
     }
 
     private func submit() {
+        guard complete else { return }
         var answers: [String: String] = [:]
         for q in questions {
             let k = q["question"]?.string ?? ""
-            if let o = other[k], !o.isEmpty { answers[k] = o }
+            if !own(k).isEmpty { answers[k] = own(k) }
             else { answers[k] = (picked[k] ?? []).sorted().joined(separator: ", ") }
         }
         hideKeyboard()
-        chat.answer(item, allow: true, answers: answers)
-        done()
+        Task { if await chat.answer(item, allow: true, answers: answers) { done() } }
     }
 
     @ViewBuilder
@@ -140,9 +156,9 @@ struct AskCard: View {
             }
             if pending {
                 HStack(spacing: 10) {
-                    Button { chat.answer(item, allow: false) } label: { Text(tr("Don't allow", "Не разрешать")).frame(maxWidth: .infinity) }
+                    Button { Task { await chat.answer(item, allow: false) } } label: { Text(tr("Don't allow", "Не разрешать")).frame(maxWidth: .infinity) }
                         .buttonStyle(QuietButton())
-                    Button { chat.answer(item, allow: true) } label: { Text(tr("Allow", "Разрешить")).frame(maxWidth: .infinity) }
+                    Button { Task { await chat.answer(item, allow: true) } } label: { Text(tr("Allow", "Разрешить")).frame(maxWidth: .infinity) }
                         .buttonStyle(AmberButton())
                 }
             }

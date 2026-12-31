@@ -17,6 +17,8 @@ extension AppStore {
 struct ComposerModel {
     var pick: ModelPick
     var label: String
+    /// Picked, and the computer hasn't said yes yet: the name is fainter.
+    var coming = false
     var set: (ModelPick) -> Void
 }
 

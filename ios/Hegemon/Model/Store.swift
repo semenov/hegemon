@@ -1103,6 +1103,14 @@ final class ChatModel: Identifiable {
     /// Questions answered on this device, which the Mac hasn't heard of yet; and those that went by themselves while the chat was open (QuestionCard.swift).
     var answeredHere: Set<String> = []
     var gone: [String: OpenQuestion] = [:]
+    /// Answers to requests that are on their way or didn't get there, by the request's item (Confirmed.swift).
+    var answering: [String: Answering] = [:]
+    /// Stop is on its way.
+    var stopping = false
+    /// Picked here, and the computer hasn't said yes yet: the old one works till then.
+    var comingModel: ModelPick?
+    /// The last of what the computer didn't do, as it was said to the user.
+    @ObservationIgnored var problem: String?
     /// A line of the inbox to open over the chat, tapped in the feed.
     var tappedEntry: String?
     /// Where the chat is scrolled, and how its place is kept while the agent works by itself (ChatHold.swift).
@@ -1388,6 +1396,8 @@ final class ChatModel: Identifiable {
         let there = Set(s.items.map(\.id)), mine = boxes.filter { unsent.contains($0.id) && !there.contains("u-" + $0.id.dropFirst(6)) }
         boxes = s.items.map { ItemBox($0, revealed: true) } + mine
         reindex()
+        // What it says of a request it has answered counts; an answer on its way or not sent stays.
+        answering = answering.filter { id, a in a != .taken && index[id].map { boxes[$0].item.asksNow } != false }
         if let st = s.state { state = st }
         if let m = s.meta { meta = m }
         seq = s.seq
@@ -1498,6 +1508,7 @@ final class ChatModel: Identifiable {
     }
 
     private func put(_ it: Item) {
+        if it.kind == "ask", !it.asksNow { answering[it.id] = nil }
         if let i = index[it.id] {
             let b = boxes[i]
             let oldCount = b.count
@@ -1630,6 +1641,7 @@ final class ChatModel: Identifiable {
             try await store.call(method, "/api/chats/\(id)/" + path, body: body, timeout: 40)
             return nil
         } catch {
+            if let macTodos { (todos, doneTodos) = (macTodos.open.rows, macTodos.done.rows) } // what was changed here at once isn't so
             return error.localizedDescription
         }
     }
@@ -1839,49 +1851,10 @@ final class ChatModel: Identifiable {
         }
     }
 
-    func interrupt() {
-        Haptics.tap()
-        Task { try? await store?.call("POST", "/api/chats/\(id)/interrupt") }
-    }
-
-    /// Stops one of what runs in the background (backend/background.go).
-    func stopTask(_ task: String) {
-        Haptics.tap()
-        Task { try? await store?.call("POST", "/api/chats/\(id)/stoptask", body: ["task": task]) }
-    }
-
     /// The end of what a running one has written, as JSON.
     func backgroundOutput(_ task: String) async throws -> Data {
         guard let store else { throw CancellationError() }
         return try await store.call("GET", "/api/chats/\(id)/bgoutput?task=\(task)")
-    }
-
-    func answer(_ ask: Item, allow: Bool, answers: [String: String]? = nil, message: String? = nil) {
-        guard let rid = ask.requestId else { return }
-        Haptics.tap()
-        if let i = index[ask.id] {
-            boxes[i].item.state = allow ? (answers == nil ? "allowed" : "answered") : "denied"
-            if let answers { boxes[i].item.answer = answers.values.sorted().joined(separator: ", ") }
-        }
-        var body: [String: Any] = ["request_id": rid, "allow": allow]
-        if let answers { body["answers"] = answers }
-        if let message { body["message"] = message }
-        Task { try? await store?.call("POST", "/api/chats/\(id)/answer", body: body) }
-    }
-
-    /// Another agent takes up at once what's under way, or what an error broke off; the project's tasks that go by the
-    /// chat go along (backend/switching.go).
-    func setModel(_ p: ModelPick) {
-        Haptics.tap()
-        let list = store?.models ?? []
-        // Only another level: what an error broke off isn't taken up for that.
-        let other = p.model != meta.model ?? "" && (list.of(p.model) == nil || list.of(p.model) != list.of(meta.model ?? ""))
-        store?.switched.note(from: meta.model ?? "", to: p.model, chat: true)
-        if Engine(p.model) != meta.engine { switchedAt = .now }
-        if p.model != meta.model ?? "" { meta.modelId = nil } // the old model's; the composer shows the choice until Claude names the new one
-        (meta.model, meta.engineName) = (p.model, Engine(p.model).tag)
-        meta.effort = p.effort
-        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": p.model, "effort": p.effort, "go_on": other]) }
     }
 }
 
