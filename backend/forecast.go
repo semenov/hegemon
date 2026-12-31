@@ -21,6 +21,9 @@ const (
 // quotaView is a window as the app gets it. State:
 //   - lasts, tight, short: at the average pace of this window there's enough, about enough, not enough (Ends says when)
 //   - full: used up; unused: nothing spent
+//   - with what the user has set for tasks (pace.go), else the words would say what the tasks don't let happen: held (new ones wait till
+//     Ends, more is used than at an even pace), paced (it would end too early, but they're held back in time), stops (at this pace the tasks
+//     reach their ceiling at Ends), capped (they have)
 //   - early: too little of the window has passed; stale: not measured lately; over: it has reset since; unknown: no reset is told
 type quotaView struct {
 	quota
@@ -32,6 +35,8 @@ type quotaView struct {
 	Slower bool `json:"slower,omitempty"`
 	// From when on it's too old for a forecast: an app that hears nothing more says so by itself.
 	Old int64 `json:"old,omitempty"`
+	// The user's ceiling for tasks, in percent of the window (pace.go).
+	Cap int `json:"cap,omitempty"`
 }
 
 // viewStep: the times go to the apps so rounded, or each reading while an agent works would be news for all of them.
@@ -69,8 +74,56 @@ func (j *journal) sawQuota(q quota) {
 	j.quotas[k] = append(was, q)
 }
 
-// forecast is of the readings of one window, the oldest first.
-func forecast(rows []quota, now int64) quotaView {
+// paced is the forecast with what the user has set for the tasks.
+func paced(rows []quota, now int64) quotaView {
+	w := rows[len(rows)-1]
+	engine, own := poolEngine(w.Pool)
+	if own != "" {
+		w.Group = own
+	}
+	p, ok := paceAt(engine, w.codexWindow, time.Unix(now, 0))
+	if !ok {
+		return forecast(rows, now, 1)
+	}
+	v := forecast(rows, now, p.Cap)
+	if p.Cap < 1 {
+		v.Cap = int(math.Round(100 * p.Cap))
+	}
+	if slices.Contains([]string{"over", "full", "stale", "unknown"}, v.State) {
+		return v
+	}
+	say := func(state string, ends int64) { v.State, v.Ends, v.Lately, v.Slower = state, ends, 0, false }
+	early := v.State == "short" || v.State == "tight" || v.Lately > 0
+	switch {
+	case p.Capped:
+		say("capped", 0)
+	case !p.Until.IsZero():
+		say("held", p.Until.Unix())
+	case p.Even && early:
+		say("paced", 0)
+	case p.Cap < 1 && v.State == "tight" && v.Lately == 0:
+		say("lasts", 0)
+	case p.Cap < 1 && early:
+		say("stops", cmp.Or(v.Ends, v.Lately))
+	}
+	return v
+}
+
+// poolEngine is whose the journal's subscription is, and which of Antigravity's two.
+func poolEngine(pool string) (engine, group string) {
+	switch name, group, _ := strings.Cut(pool, " · "); name {
+	case "Codex":
+		return engineCodex, ""
+	case "OpenCode Go":
+		return engineOpenCode, ""
+	case "Antigravity":
+		return engineAntigravity, group
+	}
+	return "", ""
+}
+
+// forecast is of the readings of one window, the oldest first; most is what may be used of it, 1 for all.
+func forecast(rows []quota, now int64, most float64) quotaView {
 	w := rows[len(rows)-1]
 	length := int64(w.Minutes) * 60
 	v := quotaView{quota: w, Old: w.At + min(daySeconds, max(3600, length/14))}
@@ -106,7 +159,7 @@ func forecast(rows []quota, now int64) quotaView {
 		if spent <= 0 || passed <= 0 {
 			return 0
 		}
-		if s := (1 - w.Used) / (spent / float64(passed)); s < float64(left) {
+		if s := (most - w.Used) / (spent / float64(passed)); s < float64(left) {
 			return w.At + int64(math.Round(s))
 		}
 		return 0
@@ -165,7 +218,7 @@ func (j *journal) limits(now int64) []quotaView {
 		if now-at > 7*daySeconds || newest[k.pool]-at > daySeconds { // the subscription, or this limit of it, is gone
 			continue
 		}
-		v := forecast(rows, now)
+		v := paced(rows, now)
 		v.At -= v.At % viewStep
 		v.Old += viewStep - v.Old%viewStep
 		for _, t := range []*int64{&v.Ends, &v.Lately} {

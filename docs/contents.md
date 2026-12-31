@@ -45,6 +45,7 @@
 - `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login.
 - `docs/antigravity.md`: Antigravity (Google: what its terms allow, what it must not be shown), instructions, the sandbox, how it went.
 - `docs/token-usage.md`: tokens and limits counted, the forecast, the screen "Agents and usage", what a task's session carries along.
+- `docs/pace.md`: how much of a subscription tasks may use: at once or evenly over the week, a ceiling; turns between projects, what's shown.
 - `docs/step-checks.md`: the gate (our check of steps, its judges and tokens), what the agents' own reviewers are told.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
 - `docs/dictation.md`: GigaAM on the device itself, iPhone, iPad and Mac (how it's loaded, kept, what happens in the background), on the person's computer for a device that doesn't manage (`voice/`, `hearing*.go`, what's measured), the models to choose from and how one is added,

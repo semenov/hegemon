@@ -36,6 +36,8 @@ struct UsageReport: Decodable {
         var state: String?
         var ends, lately: Double?
         var slower: Bool?
+        /// The ceiling for tasks, in percent (backend/pace.go).
+        var cap: Int?
         /// From when on the reading is too old for a forecast.
         var old: Double?
 
@@ -46,6 +48,7 @@ struct UsageReport: Decodable {
             if let resets, resets > 0, resets <= t { w.state = "over" }
             else if used >= 1 { w.state = "full" }
             else if state != nil, let old, t > old { w.state = "stale" }
+            else if state == "held", let ends, ends <= t { w.state = "paced" }
             if w.state != state { (w.ends, w.lately, w.slower) = (nil, nil, nil) }
             return w
         }
@@ -333,9 +336,12 @@ enum UsageForecast {
 
     /// A ring's: the bar's, where there's a forecast; without one a ring alone has to warn, yellow from 50% of the 5 hours, pink from 80%.
     static func ring(_ w: Window) -> Color {
-        if trouble(w) > 0 || w.state == "lasts" { return color(w) }
+        if trouble(w) > 0 || lasts(w) { return color(w) }
         return w.used >= 0.8 ? Theme.attention : w.isShort && w.used >= 0.5 ? Theme.yellow : Theme.accent
     }
+
+    /// There's enough till the reset, also where only because the tasks are held back.
+    static func lasts(_ w: Window) -> Bool { ["lasts", "held", "paced", "stops", "capped"].contains(w.state) }
 
     static func isUnused(_ w: Window) -> Bool { w.state == "unused" || w.state == "over" || w.state == nil && w.used <= 0 }
 
@@ -353,7 +359,7 @@ enum UsageForecast {
         switch trouble(w) {
         case 3...: Theme.attention
         case 1, 2: Theme.yellow
-        default: Theme.accent
+        default: w.state == "capped" ? Theme.yellow : Theme.accent
         }
     }
 
@@ -387,6 +393,13 @@ enum UsageForecast {
             return w.slower == true ? s + tr(". At the pace of the last day it lasts", ". В темпе последних суток хватит") : s
         case "tight": return last ?? tr("Just about lasts until it resets \(at)", "Хватит впритык до сброса \(at)")
         case "lasts": return last ?? tr("Lasts until it resets \(at)", "Хватит до сброса \(at)")
+        case "held":
+            return tr("New tasks wait till about \(time(w.ends ?? resets)): it's used faster than evenly", "Новые задачи ждут примерно до \(time(w.ends ?? resets)): лимит тратится быстрее ровного темпа")
+        case "paced": return tr("Tasks are held back so that it lasts until it resets \(at)", "Задачи придерживаются, чтобы хватило до сброса \(at)")
+        case "stops":
+            let about = ((w.ends ?? resets) / 3600).rounded() * 3600
+            return tr("At this pace tasks pause at \(w.cap ?? 100)% around \(time(about)), the rest is for chats", "В этом темпе задачи встанут на \(w.cap ?? 100)% около \(time(about)), остальное для чатов")
+        case "capped": return tr("Tasks have reached \(w.cap ?? 100)% and wait for the reset \(at). Chats go on", "Задачи дошли до \(w.cap ?? 100)% и ждут сброса \(at). Чаты работают")
         case "unused": return tr("Not being used", "Не тратится")
         case "early": return tr("Too early to say, resets \(at)", "Рано судить, сброс \(at)")
         case "stale": return tr("Measured \(time(w.at)), too old for a forecast", "Замер \(time(w.at)), для прогноза устарел")
@@ -398,7 +411,7 @@ enum UsageForecast {
     /// When it resets, in a line of its own, where `words` leave it out.
     static func reset(_ w: Window, now: Date) -> String? {
         guard let d = w.resetsAt, w.state != "over", !(w.state == "unused" && w.isShort) else { return nil } // unspent, the 5 hours haven't begun
-        let says = w.state == nil || ["full", "early", "unknown"].contains(w.state) || ["lasts", "tight"].contains(w.state) && w.lately == nil
+        let says = w.state == nil || ["full", "early", "unknown", "paced", "capped"].contains(w.state) || ["lasts", "tight"].contains(w.state) && w.lately == nil
         if says { return nil }
         return w.isShort ? tr("Resets at ", "Сброс в ") + TimeStamp.clock(d) + SessionSheet.inTime(d) : tr("Resets ", "Сброс: ") + SessionSheet.day(d, now: now)
     }
@@ -431,7 +444,7 @@ enum UsageForecast {
         if !full.isEmpty { return (tr("Used up: \(full)", "Лимит закончился: \(full)"), Theme.attention) }
         if !short.isEmpty { return (tr("Won't last until the reset: \(short)", "Не хватит до сброса: \(short)"), Theme.attention) }
         if !may.isEmpty { return (tr("May not last until the reset: \(may)", "Может не хватить до сброса: \(may)"), Theme.yellow) }
-        let known = pools.filter { $0.main.state == "lasts" }
+        let known = pools.filter { lasts($0.main) }
         if known.isEmpty { return (tr("Agents", "Агенты"), Theme.text) }
         return (tr("The limits will last", "Лимитов хватит"), Theme.text)
     }
@@ -441,12 +454,22 @@ struct UsageMeter: View {
     let value: Double
     let color: Color
     var height: CGFloat = 6
+    /// Where the tasks stop, 0...1.
+    var mark: Double?
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.text.opacity(0.08))
                 Capsule().fill(color).frame(width: value > 0 ? max(height, g.size.width * min(1, value)) : 0)
+            }
+            .frame(height: g.size.height)
+            .overlay(alignment: .leading) { // over the bar, which stays as high as without it
+                if let mark {
+                    Capsule().fill(Theme.text).frame(width: 2, height: height + 8)
+                        .background(Theme.raised.padding(.horizontal, -1.5)) // apart from the bar's own color
+                        .offset(x: g.size.width * min(1, max(0, mark)) - 1)
+                }
             }
         }
         .frame(height: height)
@@ -470,12 +493,15 @@ struct LimitBar: View {
                 Spacer(minLength: 8)
                 Text(w.known.map { UsageFormat.percent($0) + tr(" used", " занято") } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
             }
-            UsageMeter(value: w.known ?? 0, color: color)
+            UsageMeter(value: w.known ?? 0, color: color, mark: w.cap.map { Double($0) / 100 })
             VStack(alignment: .leading, spacing: 3) {
                 if !words.isEmpty {
                     Text(words + soon).foregroundStyle(UsageForecast.trouble(w) > 0 ? color : Theme.muted)
                 }
                 if let reset { Text(reset).foregroundStyle(Theme.muted) }
+                if let cap = w.cap, w.state != "stops", w.state != "capped" {
+                    Text(tr("The mark is the ceiling for tasks, \(cap)%", "Отметка: потолок для задач, \(cap)%")).foregroundStyle(Theme.muted)
+                }
             }
             .font(.ui(13)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
@@ -808,6 +834,7 @@ struct UsageDetail: View {
                         "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
+                if let e = Engine(pool: of.name) { PaceCard(engine: e, windows: store.windows(of.name)).padding(.top, 8) }
             }
         }
     }

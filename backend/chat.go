@@ -265,6 +265,7 @@ type Chat struct {
 	agLast    amounts
 	mu        sync.Mutex
 	meta      ChatMeta
+	paceShown string  // what the apps have of the waiting tasks' limits (paceMark)
 	tooBusy   string  // the task that waits, since the computer is overloaded (load.go)
 	items     []*Item // the end of it; what's older is in the pages (pages.go)
 	pages     []*page

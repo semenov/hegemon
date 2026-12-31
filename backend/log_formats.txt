@@ -269,6 +269,8 @@ opencode: idle, stopping it
 opencode: pid %d doesn't end, killing it
 opencode: started (pid %d) on port %d
 outside: %v
+pace: %v
+pace: the limits of %s can't be asked, its tasks go by none
 pairing: a code is off after %d wrong tries
 pairing: no digits: %v
 places: %s: %v

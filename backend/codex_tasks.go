@@ -166,7 +166,7 @@ func noUseTrying(failed string) string {
 // canRun: the task's engine has a login and enough left of its limit. Caller holds c.mu.
 func (c *Chat) canRun(t Todo) bool {
 	model := c.modelFor(t)
-	if _, hit := taskLimit(model); hit {
+	if _, hit := taskLimit(model); hit || !c.inPace(t) {
 		return false
 	}
 	switch engine := engineOf(model); {

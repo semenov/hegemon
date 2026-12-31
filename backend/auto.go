@@ -41,6 +41,8 @@ type Auto struct {
 	Why    string `json:"why,omitempty"`
 	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
 	Spare  int    `json:"spare,omitempty"`  // with Until: it isn't used up, so much of it is left, in percent (spare.go)
+	Cap    int    `json:"cap,omitempty"`    // with Spare: the user's ceiling for tasks is reached, in percent (pace.go)
+	Pace   *Paced `json:"pace,omitempty"`   // the next one waits, for the limit to be used evenly (pace.go)
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
 	Hold   *Hold  `json:"hold,omitempty"`   // the next one waits for the server's restart onto a new version (update.go)
@@ -656,6 +658,13 @@ func (c *Chat) startNext() bool {
 		c.emitTodos()
 	}
 	if id == "" { // else it's asked again right after
+		if s := c.paceMark(); s != c.paceShown {
+			c.paceShown = s
+			c.emitTodos()
+		}
+		if c.auto().Pace != nil && !slices.ContainsFunc(c.todos, func(t Todo) bool { return !t.Running && t.Skipped == "" && t.Auto && c.pacedTask(t) != nil }) {
+			c.setAuto(func(a *Auto) { a.Until, a.Pace = 0, nil }) // the last of those that waited is gone, or was started
+		}
 		if few := c.few(); !few.same(c.auto().Few) {
 			c.setAuto(func(a *Auto) { a.Few = few })
 		}
@@ -674,7 +683,7 @@ func (c *Chat) startNext() bool {
 		c.mu.Unlock()
 		return false
 	}
-	if c.startable(true) != id && c.startable(false) != id {
+	if c.startable(true) != id && c.startable(false) != id || !c.takesTurn(c.todos[c.todoAt(id)]) { // the turn last: another project may have been quicker (pace.go)
 		c.mu.Unlock()
 		return true
 	}
@@ -732,22 +741,29 @@ func (c *Chat) startable(aside bool) string {
 		if limited {
 			model := c.modelFor(t)
 			if until, hit := limitOf(model); hit {
-				if until = until.Add(time.Minute); until.UnixMilli() != a.Until || a.Spare > 0 {
+				if until = until.Add(time.Minute); until.UnixMilli() != a.Until || a.Spare > 0 || a.Pace != nil {
 					c.tellWait(engineOf(model), until)
-					c.setAuto(func(a *Auto) { a.Until, a.Spare = until.UnixMilli(), 0 })
+					c.setAuto(func(a *Auto) { a.Until, a.Spare, a.Cap, a.Pace = until.UnixMilli(), 0, 0, nil })
 				}
 			} else if low := lowOf(model); low != nil && (!low.Stale || a.Until <= time.Now().UnixMilli()) {
-				if until := low.again().UnixMilli(); until != a.Until || low.Left != a.Spare {
+				if until := low.again().UnixMilli(); until != a.Until || low.Left != a.Spare || low.Cap != a.Cap || a.Pace != nil {
 					if !low.Stale {
 						c.tellSpare(model, low)
 					}
-					c.setAuto(func(a *Auto) { a.Until, a.Spare = until, low.Left })
+					c.setAuto(func(a *Auto) { a.Until, a.Spare, a.Cap, a.Pace = until, low.Left, low.Cap, nil })
+				}
+			} else if p := c.pacedTask(t); p != nil {
+				if p.Turn {
+					c.waitsTurn(model)
+				}
+				if !p.same(a.Pace) || a.Until != p.Until {
+					c.setAuto(func(a *Auto) { a.Until, a.Spare, a.Cap, a.Pace = p.Until, 0, 0, p })
 				}
 			}
 			return ""
 		}
-		if a.Until > 0 {
-			c.setAuto(func(a *Auto) { a.Until, a.Spare = 0, 0 })
+		if a.Until > 0 || a.Pace != nil {
+			c.setAuto(func(a *Auto) { a.Until, a.Spare, a.Cap, a.Pace = 0, 0, 0, nil })
 		}
 	}
 	return t.ID

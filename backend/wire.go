@@ -307,6 +307,8 @@ type wireTodo struct {
 	Until      int64          `json:"until,omitempty"`
 	Limit      bool           `json:"limit,omitempty"`
 	Spare      int            `json:"spare,omitempty"`
+	Cap        int            `json:"cap,omitempty"`
+	Pace       *Paced         `json:"pace,omitempty"`
 	Merge      string         `json:"merge,omitempty"`
 	Background []BgTask       `json:"background,omitempty"`
 	Work       *TaskWork      `json:"work,omitempty"`
@@ -413,7 +415,7 @@ func (t Todo) wire() wireTodo {
 		ID: t.ID, Key: t.Key, Text: t.Text, Title: t.Title, Created: t.Created, Thumb: t.Thumb, Pictures: t.Pictures, Files: t.Files, Secrets: t.Secrets,
 		Auto: t.Auto, Go: t.Go, ReadOnly: t.ReadOnly, Alone: t.Alone, Model: t.Model, Effort: t.Effort, Chosen: t.Chosen, Cost: t.Cost, Room: t.Room,
 		Sent: t.Sent, With: t.With, Running: t.Running, Skipped: t.Skipped, Failed: t.Failed, SignIn: t.SignIn, Follows: t.Follows, Ready: t.Ready,
-		Continues: t.Continues, Steps: t.Steps, Events: t.Events, Until: t.Until, Limit: t.Limit, Spare: t.Spare, Merge: t.Merge,
+		Continues: t.Continues, Steps: t.Steps, Events: t.Events, Until: t.Until, Limit: t.Limit, Spare: t.Spare, Cap: t.Cap, Pace: t.Pace, Merge: t.Merge,
 		Background: t.Background, Work: t.Work, Replies: t.Replies, Answer: t.Answer, AnswerWith: t.AnswerWith, Waits: t.Waits, Result: t.Result,
 		Done: t.Done, By: t.By, Talk: t.Talk, Began: t.Began, Usual: t.Usual, Thread: t.Thread, Parked: t.Parked, Relay: t.Relay, Long: t.Long,
 		Keeps: t.Keeps, Lines: t.Lines, MergeAt: t.MergeAt, Cancelled: t.Cancelled, Left: t.Left, Undoing: t.Undoing, Undone: t.Undone,
@@ -525,6 +527,8 @@ type wireAuto struct {
 	Why    string    `json:"why,omitempty"`
 	Until  int64     `json:"until,omitempty"`
 	Spare  int       `json:"spare,omitempty"`
+	Cap    int       `json:"cap,omitempty"`
+	Pace   *Paced    `json:"pace,omitempty"`
 	Behind string    `json:"behind,omitempty"`
 	Hold   *Hold     `json:"hold,omitempty"`
 	AtOnce int       `json:"at_once"`
@@ -541,7 +545,7 @@ func (a *Auto) wire() *wireAuto {
 	if a == nil {
 		return nil
 	}
-	w := &wireAuto{On: a.On, Why: a.Why, Until: a.Until, Spare: a.Spare, Behind: a.Behind, Hold: a.Hold, AtOnce: a.AtOnce,
+	w := &wireAuto{On: a.On, Why: a.Why, Until: a.Until, Spare: a.Spare, Cap: a.Cap, Pace: a.Pace, Behind: a.Behind, Hold: a.Hold, AtOnce: a.AtOnce,
 		Serial: a.Serial, Few: a.Few}
 	if a.Jobs != nil {
 		w.Jobs = []wireJob{}

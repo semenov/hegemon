@@ -41,6 +41,7 @@ type lowLimit struct {
 	Minutes int       // the window's length
 	Last    bool      // subagents aren't waited for any more
 	Stale   bool      // it has reset by the clock, and the agent hasn't said so yet
+	Cap     int       // the user's ceiling for tasks, in percent, where that's why (pace.go)
 }
 
 func (l *lowLimit) long() bool { return l.Minutes > 24*60 }
@@ -93,7 +94,10 @@ func claudeWindows(model string) (ws []codexWindow) {
 	}{{"five_hour", 5 * 60}, {"seven_day", 7 * 24 * 60}, {"seven_day_opus", 7 * 24 * 60}, {"seven_day_sonnet", 7 * 24 * 60}} {
 		x, ok := l.Windows[w.name]
 		if own, is := strings.CutPrefix(w.name, "seven_day_"); ok && (!is || strings.Contains(name, own)) {
-			ws = append(ws, codexWindow{Used: x.Used, Minutes: w.minutes, Resets: x.Resets})
+			if !is {
+				own = ""
+			}
+			ws = append(ws, codexWindow{Used: x.Used, Minutes: w.minutes, Resets: x.Resets, Group: own})
 		}
 	}
 	return ws
@@ -109,11 +113,19 @@ func lowOf(model string) (low *lowLimit) {
 		return (*f)(model)
 	}
 	now := time.Now()
+	engine := engineOf(model)
 	for _, w := range limitWindows(model) {
 		l := lowLimit{Until: time.Unix(w.Resets, 0), Minutes: w.Minutes, Left: max(1, int(math.Round(100-100*w.Used)))}
 		from, last := spareFrom, spareLast
 		if l.long() {
 			from, last = spareFromLong, spareLastLong
+			if engine == engineAntigravity {
+				w.Group = agGroup(model)
+			}
+			if p, ok := paceSeen(engine, w, now); ok && p.Capped {
+				l.Cap = int(math.Round(100 * p.Cap))
+				from, last = 0, min(last, p.Cap+.01)
+			}
 		}
 		if w.Resets == 0 || w.Used < from || now.After(l.Until.Add(spareTrust)) {
 			continue
@@ -146,6 +158,17 @@ func spareLeft(model string) int {
 	return 0
 }
 
+// cappedAt is the ceiling the tasks stand at, 0 where it isn't that.
+func cappedAt(model string) int {
+	if _, hit := limitOf(model); hit {
+		return 0
+	}
+	if low := lowOf(model); low != nil {
+		return low.Cap
+	}
+	return 0
+}
+
 // usersWord: the user themselves wants it done now, whatever is left.
 func (t Todo) usersWord() bool { return t.Go || t.answered() && t.AnswerBy == "" }
 
@@ -162,7 +185,9 @@ func (j Job) mayGoOn() bool { return j.Own || j.Merge == mergeNow || j.Report !=
 
 const sparePaused = "Paused: little is left of the agent's limit, and it's kept for your chats. The task goes on by itself once the limit is back"
 
-const spareNote = "The app had paused you here, since little was left of your limit; it's back, and the user didn't stop you. Check what came of your last command before you run it again. Don't mention the pause."
+const sparePausedCap = "Paused: the tasks have used as much of the agent's limit as you let them. The task goes on by itself once the limit is back, or when you raise the ceiling"
+
+const spareNote = "The app had paused you here because of your limit; you can go on now, and the user didn't stop you. Check what came of your last command before you run it again. Don't mention the pause."
 
 var easing sync.Map // the rooms being watched for a good moment
 
@@ -201,7 +226,11 @@ func (c *Chat) ease(task string, r *Chat) {
 			stopped = true
 			if !r.easing {
 				r.easing = true
-				r.put(&Item{ID: r.newID("n"), Kind: "notice", Text: sparePaused})
+				text := sparePaused
+				if low.Cap > 0 {
+					text = sparePausedCap
+				}
+				r.put(&Item{ID: r.newID("n"), Kind: "notice", Text: text})
 			}
 			log.Printf("chat %s: task %s: %d%% of its limit left, pausing", c.meta.ID[:8], c.todos[i].Key, low.Left)
 			r.stopTurn()
@@ -338,9 +367,27 @@ func (c *Chat) ownWord(task string) {
 // pausedWords is that for the list of tasks an agent reads. Caller holds c.mu.
 func (c *Chat) pausedWords(t Todo) string {
 	if j, _ := c.auto().lead(t.ID); j.Spare && j.Until > time.Now().UnixMilli() {
+		if n := cappedAt(c.modelFor(t)); n > 0 {
+			return fmt.Sprintf(" (paused: tasks have used the %d%% of its agent's limit that the user lets them; goes on by itself at %s, or when they raise that)", n, time.UnixMilli(j.Until).Format("Jan 2, 15:04"))
+		}
 		return fmt.Sprintf(" (paused: %d%% of its agent's limit is left; goes on by itself at %s)", max(1, spareLeft(c.modelFor(t))), time.UnixMilli(j.Until).Format("Jan 2, 15:04"))
 	}
 	return ""
+}
+
+// waitsWords is that for one that waits to begin. Caller holds c.mu.
+func (c *Chat) waitsWords(t Todo) string {
+	if n := cappedAt(c.modelFor(t)); n > 0 && !t.usersWord() {
+		return fmt.Sprintf(" (waits: tasks have used the %d%% of its agent's limit that the user lets them)", n)
+	}
+	switch p := c.pacedTask(t); {
+	case p == nil:
+		return ""
+	case p.Turn:
+		return " (new tasks of its agent begin one at a time, the projects by turns: the user wants the limit used evenly)"
+	default:
+		return fmt.Sprintf(" (waits till about %s: the user wants the agent's limit used evenly, and it's ahead of that; the user can start it at once)", time.UnixMilli(p.Until).Format("Jan 2, 15:04"))
+	}
 }
 
 // ---- telling the user ----
@@ -385,6 +432,13 @@ func spareNews(chat, name string, low *lowLimit, now time.Time) pushNote {
 	if low.Until.Format(time.DateOnly) != now.Format(time.DateOnly) {
 		at, atRu = low.Until.Format("Jan 2, 15:04"), ruMoment(low.Until)
 	}
+	if low.Cap > 0 {
+		return pushNote{Chat: chat, Quiet: true,
+			Title: name + "'s tasks are paused", TitleRu: "Задачи " + name + " на паузе",
+			Body:   fmt.Sprintf("They've reached the ceiling you set, %d%% of the %slimit. They go on by themselves once it's back: %s.", low.Cap, kind, at),
+			BodyRu: fmt.Sprintf("Дошли до вашего потолка: %d%% %sлимита. Когда лимит обновится, продолжатся сами: %s.", low.Cap, kindRu, atRu),
+		}
+	}
 	return pushNote{Chat: chat, Quiet: true,
 		Title: name + "'s tasks are paused", TitleRu: "Задачи " + name + " на паузе",
 		Body:   fmt.Sprintf("%d%% of the %slimit is left, for your chats. The tasks go on by themselves once it's back: %s.", low.Left, kind, at),
@@ -423,12 +477,17 @@ func askEvery(model string, working bool) time.Duration {
 		return time.Minute
 	case low != nil: // a better plan, or a reset before its time
 		return 10 * time.Minute
+	case !working && paceOf(engineOf(model)) != LimitPace{}: // chats and other computers use it too, and new tasks wait for it
+		return 10 * time.Minute
 	case !working:
 		return 0
 	}
 	used := 0.0
 	for _, w := range limitWindows(model) {
 		if time.Unix(w.Resets, 0).After(time.Now()) {
+			if p, ok := paceAt(engineOf(model), w, time.Now()); ok {
+				w.Used /= p.Cap
+			}
 			used = max(used, w.Used)
 		}
 	}
@@ -488,7 +547,9 @@ func askLimitsDue(asked map[string]time.Time) {
 		}
 		asked[engine] = time.Now()
 		wg.Go(func() {
-			if err := askLimitsOf(engine); err != nil {
+			err := askLimitsOf(engine)
+			paceAsked(engine, err)
+			if err != nil {
 				log.Printf("limits of %s: %v", agentName(engine), err)
 			}
 		})

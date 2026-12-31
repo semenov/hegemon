@@ -195,7 +195,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
 | `POST /api/screen` | `{chat}`, `{task}`, `{entry}` or `{}`: the page on top, about which no notification is sent (Notifications). With `screen` in the server's `can` |
 | `POST /api/unpair` | this device leaves; the connection ends after the answer |
-| `PATCH /api/settings` | `{model?, effort?, push_done?, stay_awake?}` → the settings |
+| `PATCH /api/settings` | `{model?, effort?, push_done?, stay_awake?, pace?}` → the settings. `pace` `{<agent>: {even?, cap?}}`: how much of its week and month tasks may use (`docs/pace.md`). An agent named is set whole, the others stay; absent before Dec 31: show nothing of it |
 
 ## Agents and models
 
@@ -502,7 +502,8 @@ A role the app doesn't know: as `letter`.
 - **How it stands**: `stage`, one of `new` (nobody has begun it), `running`, `waiting` (begun, and waits: for a long command, for others' work, for its merge), `needs_you`, `done`, `review` (done, and its branch is with the reviewers; counted as done), `cancelled`. Lists and counts go by it alone. One the app doesn't know: as `running`, or `done` if there's `done?`.
   With `needs_you`: `skipped` is all the agent said, or with `failed?` what broke; `question?` the end of it that is the question itself, `replies?` possible answers, `signin?` the agent that has to be signed in to first, `pay?` with `failed`, as in a `turn`. `result?` with `done` and `cancelled`, there the reason. When it ended: `done?`.
   What a waiting one waits for: `parked?`, `finished?` (only the merge is left), `long?`, `merge?`. `running?`: an agent is at it, also in some that wait. `sent?`: an agent had it once.
-- **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for; with `room?` it's room on the computer for something heavy, and `lacks?` `{what: memory | disk | cpu, need?, free}` what there isn't enough of, in bytes, for `cpu` the load in percent), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
+- **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `cap?` (with `spare`: it isn't the limit's end but the person's ceiling for tasks, in percent), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for; with `room?` it's room on the computer for something heavy, and `lacks?` `{what: memory | disk | cpu, need?, free}` what there isn't enough of, in bytes, for `cpu` the load in percent), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
+- **Not begun, held by the even pace**: `pace?` `{until?, used?, due?, days?, turn?}`: about when new ones go on (unix ms), the percent used and what it would be at an even pace, the window's length in days; `turn`: only a little ahead, they begin one at a time, the projects by turns. `/starttodo` starts it at once.
 - **Order and ties**: `go?` (Start was pressed), `follows?`, `ready?`, `continues?` `{id, key, name, gone?}`, `waits?`, `with?` (keys of those done in one session), `place?` `{by?, to?, why?}`, `stands?` (why it doesn't start: `place`, `alone`, `one`, `hold`, `folder`, `merging`, `busy`: the computer is overloaded, ten minutes at most), `behind?` `{key, name}`, `lost?`,
   `awaits?`, `next?` `[{kind, project, key?, title?, now?, asks?}]` (other projects' tasks), `answering?`, `relay?`, `left?` (`folder`: a cancelled one's changes stayed).
 - **Its changes undone** (API 16), of a finished one: `undone?` since when they're out of the project; `undoing?` `{at, back?, agent?, why?}`: asked for and not done yet, it waits for its turn; with `agent` the agent is at it; with `why` it didn't go.
@@ -518,7 +519,7 @@ A role the app doesn't know: as `letter`.
 
 ## Queue
 
-`auto` of a chat: `on`, `why?` (it stopped by itself), `jobs` `[{task}]` (being done), `at_once`, `serial?` (why only one goes at a time), `few?` `{why: alone|next, task}`, `until?`, `spare?`, `behind?`, `hold?` `{until}` (the server is about to restart).
+`auto` of a chat: `on`, `why?` (it stopped by itself), `jobs` `[{task}]` (being done), `at_once`, `serial?` (why only one goes at a time), `few?` `{why: alone|next, task}`, `until?`, `spare?`, `cap?`, `pace?` (as a task's), `behind?`, `hold?` `{until}` (the server is about to restart).
 
 ## Inbox entry
 
@@ -534,7 +535,8 @@ A thing that waits is one with `need` not `know` and no `closed`: that's the num
 
 Three shapes, by where they come from. `limits` is Claude's own: `{unifiedWindows: {five_hour: {utilization: 0…1, resetsAt}, seven_day: …, seven_day_<model>: …}}`. `codex`, `go`, `antigravity`: `{windows: [{used: 0…1, minutes?, resets?, group?}], plan?, at}`.
 A window whose reset has passed is out of date: don't show its number.
-`forecast` is `[{pool, plan?, group?, minutes?, used, resets?, at, state, ends?, lately?, slower?, old?}]`, exactly the `limits` of `/api/tasks/usage` (told there), and what an app should show where it's there. `pool` is `Claude`, `Codex`, `OpenCode Go`, `Antigravity · gemini` or `Antigravity · others`. `at`, `ends`, `lately` and `old` are rounded to ten minutes.
+`forecast` is `[{pool, plan?, group?, minutes?, used, resets?, at, state, ends?, lately?, slower?, old?, cap?}]`, exactly the `limits` of `/api/tasks/usage` (told there), and what an app should show where it's there. `pool` is `Claude`, `Codex`, `OpenCode Go`, `Antigravity · gemini` or `Antigravity · others`. `at`, `ends`, `lately` and `old` are rounded to ten minutes.
+`cap` is the person's ceiling for tasks in this window, in percent: a mark on its bar. With that or an even pace set, `state` may also be `held` (new tasks wait, till about `ends`), `paced` (it would end too early, but tasks are held back in time), `stops` (tasks reach the ceiling at `ends`) or `capped` (they have). One the app doesn't know: only when it resets.
 It's sent only when it changes, so the app goes on by itself: past `resets` the state is `over`, past `old` it's `stale`.
 
 # Files, pictures, secrets

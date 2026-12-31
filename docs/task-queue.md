@@ -147,7 +147,7 @@ Copies and merging: `docs/task-copies.md`.
 ## Paused before the limit
 
 - **Paused before the limit** (`backend/spare.go`, hgm-4gdwq9, Dec 27; the user: "can we put all the tasks on pause when we see the agent is at some 95% of its limit, so that it doesn't die at 0, and take them up again
-  automatically once it resets"). The rest is ours, and nothing of it is a setting:
+  automatically once it resets"). The rest is ours, and nothing of it is a setting (a lower ceiling and an even pace are: `docs/pace.md`):
   - From 95% of the 5 hours; from 98% of a week or a month, since 5% of those is hours of work and the reset may be days away. What's left is for the user's chats. **For tasks only**: they go by `taskLimit`/`lowOf`, all else (chats, the
     manager's news, compacts, models, other agents offered) by `limitOf`, the limit really used up. Each limit holds its own tasks (`payer`; Antigravity's Gemini and its others apart; Opus's or Sonnet's own week only those on it); a paused one gives its place to another agent's (`givesWay`).
   - **A task being done is broken off between two steps** (`ease`, `betweenSteps`): not in the middle of a command, an edit, a question or while a message is on its way. Subagents are waited for until 98% (99%), for they use the limit up themselves.

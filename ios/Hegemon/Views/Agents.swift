@@ -591,7 +591,7 @@ extension AppStore {
         if !full.isEmpty { return (tr("Used up: ", "Закончился: ") + who(full), Theme.attention) }
         if !short.isEmpty { return (tr("Won't last: ", "Не хватит: ") + who(short), Theme.attention) }
         if !may.isEmpty { return (tr("Barely lasts: ", "Впритык: ") + who(may), Theme.yellow) }
-        return mine.contains { $0.1.contains { $0.state == "lasts" } } ? (tr("Limits will last", "Лимитов хватит"), Theme.muted) : ("", Theme.muted)
+        return mine.contains { $0.1.contains(where: UsageForecast.lasts) } ? (tr("Limits will last", "Лимитов хватит"), Theme.muted) : ("", Theme.muted)
     }
 }
 
@@ -683,7 +683,7 @@ private struct AgentRow: View {
     /// The deciding window with its bar, the others in a line under it.
     @ViewBuilder private func limits(_ all: [UsageReport.Window], _ pool: String) -> some View {
         if let w = main((pool, all)) {
-            UsageMeter(value: w.used, color: UsageForecast.color(w))
+            UsageMeter(value: w.used, color: UsageForecast.color(w), mark: w.cap.map { Double($0) / 100 })
             VStack(alignment: .leading, spacing: 3) {
                 words(UsageForecast.words(w), UsageForecast.trouble(w) > 0 ? UsageForecast.color(w) : Theme.muted)
                 let rest = all.filter { $0 != w }

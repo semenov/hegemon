@@ -12,7 +12,7 @@ import (
 
 // Types that are the same in the server and on the wire: small, and all in them is for the app. A new field in one goes to the apps at once.
 var sharedTypes = strings.Fields(`Attached Author Background BgTask Brief ChatState Commit Continued Few FileRef Hold LineRow LineView Linked
-	LongTask Named NewsLine TalkLine TaskEvent TaskStep TaskWork Undoing WorkPart lacks rowAt rowsChange`)
+	LongTask Named NewsLine Paced TalkLine TaskEvent TaskStep TaskWork Undoing WorkPart lacks rowAt rowsChange`)
 
 // The server's own: what's stored of an item, a task, a chat and doesn't go to the apps. A new field is either here or in wire.go.
 var ownFields = map[reflect.Type]string{

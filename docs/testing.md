@@ -236,6 +236,8 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 
 `TaskSpare` (tasks paused with little left of the limit) wants only `python3 tools/stage-spare.py $S` in an empty folder before each run, the server started as for `testLooks`; `TOWER_SPARE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`TaskPaced` (new tasks wait for the even pace; the settings on the agent's page) wants `python3 tools/stage-pace.py $S` in an empty folder before each run, the server as for `testLooks`; `TOWER_PACE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `ListModels` (the model in the list's rows) wants only `python3 tools/stage-list.py $S [<model new chats start on>]`, the server started as for `testLooks`; `TOWER_LIST=1` (`codex` with `cx:gpt-6-luna` as that model), `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac: a copy with its own
 bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -shot <png>` ties itself to the scratch server in seconds, never to the real one.
 

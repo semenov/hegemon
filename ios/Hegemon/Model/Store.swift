@@ -720,14 +720,14 @@ final class AppStore {
 
     // MARK: Settings (settings.go)
 
-    /// Changes one setting, here at once and on the Mac; put back if the Mac doesn't take it.
-    func set<T: Equatable>(_ key: WritableKeyPath<ServerSettings, T>, _ name: ServerSettings.CodingKeys, _ value: T) async -> String? {
+    /// Changes one setting, here at once and on the Mac; put back if the Mac doesn't take it. `sent`: what goes there, if only a part of it.
+    func set<T: Equatable>(_ key: WritableKeyPath<ServerSettings, T>, _ name: ServerSettings.CodingKeys, _ value: T, sent: Any? = nil) async -> String? {
         guard let old = settings?[keyPath: key], old != value else { return nil }
         settings?[keyPath: key] = value
         settingsSaving += 1
         defer { settingsSaving -= 1 }
         do {
-            let data = try await call("PATCH", "/api/settings", body: [name.rawValue: value])
+            let data = try await call("PATCH", "/api/settings", body: [name.rawValue: sent ?? value])
             if settingsSaving == 1, let s = try? JSONDecoder().decode(ServerSettings.self, from: data) { settings = s }
             return nil
         } catch {

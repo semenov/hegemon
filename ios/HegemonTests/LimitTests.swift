@@ -18,6 +18,31 @@ final class LimitTests: XCTestCase {
         XCTAssertEqual(try d.decode(Todo.self, from: Data(task.utf8)).pay, "https://shop.example/")
     }
 
+    /// What the settings let tasks use, and what's said of the limit then: never that it runs out where the tasks are held back.
+    func testPace() throws {
+        let s = try JSONDecoder().decode(ServerSettings.self, from: Data(#"{"model":"","pace":{"claude":{"even":true},"codex":{"cap":70}}}"#.utf8))
+        XCTAssertEqual(s.pace?["claude"]?.isEven, true)
+        XCTAssertNil(s.pace?["claude"]?.ceiling)
+        XCTAssertEqual(s.pace?["codex"]?.ceiling, 70)
+        XCTAssertNil(try JSONDecoder().decode(ServerSettings.self, from: Data(#"{"model":""}"#.utf8)).pace)
+        XCTAssertEqual(PaceCard.steps(with: 65).prefix(5), [100, 90, 80, 70, 65])
+
+        let now = Date.now.timeIntervalSince1970
+        func w(_ state: String, ends: Double? = nil) -> UsageReport.Window {
+            .init(pool: "Claude", used: 0.62, at: now, resets: now + 3 * 86400, minutes: 10080, state: state, ends: ends, cap: 70)
+        }
+        XCTAssertGreaterThan(UsageForecast.trouble(w("short", ends: now + 86400)), 0)
+        for state in ["held", "paced", "stops", "capped"] {
+            let x = w(state, ends: now + 86400)
+            XCTAssertEqual(UsageForecast.trouble(x), 0, state)
+            XCTAssertTrue(UsageForecast.lasts(x), state)
+            XCTAssertFalse(UsageForecast.words(x).isEmpty, state)
+        }
+        XCTAssertEqual(w("held", ends: now - 1).at(.now).state, "paced", "the wait is over")
+        XCTAssertNotNil(PaceWait(until: (now + 3600) * 1000, used: 65, due: 50).till)
+        XCTAssertNil(PaceWait(turn: true).till)
+    }
+
     func testWords() {
         let now = Date.now
         let soon = LimitWait.words(now + 600, known: true, now: now)

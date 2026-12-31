@@ -98,6 +98,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
 | A chat goes on by itself after the limit (hgm-wcv4bj, Dec 31) | stand-in | the answer's end only, made up | the answer's end only, made up | stand-in |
 | Little left of the limit (staged): paused between two commands, on again in the same session (hgm-4gdwq9, Dec 27) | stand-in (its limit was at 69%) | yes | yes | yes |
+| The even pace and the ceiling: new tasks wait, the ceiling pauses begun ones too (hgm-bmtxtk, Dec 31; `docs/pace.md`) | stand-in | stand-in | stand-in | stand-in |
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes | stand-in |
 | In the statistics by its model's name; how long it takes, what's usual on a running card (stand-in data) | yes | yes | yes | yes |
 | Chats, tasks and settings with a model paid through OpenRouter go over to Go (hgm-eewhgc, Dec 31) | - | - | stand-in | - |

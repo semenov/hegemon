@@ -232,13 +232,16 @@ struct AutoMode: Codable, Equatable, Sendable {
     var until: Double?
     /// With it: the limit isn't used up, so much of it is left, in percent, and kept for the chats.
     var spare: Int?
+    /// With that: the ceiling for tasks is reached, in percent. And: new ones wait for the even pace.
+    var cap: Int?
+    var pace: PaceWait?
     /// The next one waits for this, which Claude left running in the background of the chat.
     var behind: String?
     /// The next one waits for the Mac's server to restart onto a new version (backend/update.go).
     var hold: Hold?
 
     enum CodingKeys: String, CodingKey {
-        case on, why, jobs, atOnce = "at_once", serial, few, until, spare, behind, hold
+        case on, why, jobs, atOnce = "at_once", serial, few, until, spare, cap, pace, behind, hold
     }
 
     var active: Bool { on || jobs?.isEmpty == false }
@@ -371,6 +374,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var limit: Bool?
     /// With `limit`: it isn't used up, so much of it is left, in percent, and kept for the chats (backend/spare.go).
     var spare: Int?
+    /// With `spare`: it's the user's ceiling for tasks that is reached, in percent; and why one not begun waits though there's enough (backend/pace.go).
+    var cap: Int?
+    var pace: PaceWait?
     /// It changes nothing in the project's files: done beside the others, in a session that can't write
     /// there (backend/lanes.go). Nil from a server before Dec 24.
     var readonly: Bool?
@@ -896,6 +902,42 @@ struct StartsOn: Codable, Equatable, Sendable {
     var why: String?
 }
 
+/// How much of a subscription the tasks may use (backend/pace.go).
+struct TaskPace: Codable, Equatable, Sendable {
+    /// New ones wait while more is used than the time passed allows.
+    var even: Bool?
+    /// Percent of the week or month at which they stand; nil or 0, none.
+    var cap: Int?
+
+    var isEven: Bool { even == true }
+    var ceiling: Int? { cap.flatMap { $0 > 0 && $0 < 100 ? $0 : nil } }
+    var body: [String: Any] { ["even": isEven, "cap": ceiling ?? 0] }
+}
+
+/// Why a new task waits though there's enough left of the limit: it's used faster than evenly.
+struct PaceWait: Codable, Equatable, Sendable {
+    /// About when new ones go on (unix ms).
+    var until: Double?
+    /// Percent used, and what it would be by now at an even pace.
+    var used, due: Int?
+    /// The length of the week or month it's about.
+    var days: Int?
+    /// Only a little ahead: they begin one at a time, the projects by turns.
+    var turn: Bool?
+
+    var till: String? { until.map { UsageForecast.time($0 / 1000) } }
+    /// Beside a task's badge.
+    var short: String { till.map { tr("waits till about \($0)", "ждёт примерно до \($0)") } ?? tr("one at a time", "начинаются по одной") }
+    var words: String {
+        guard let till else {
+            return tr("The limit is being used a little faster than evenly, so new tasks start one at a time, the projects in turn.",
+                      "Лимит тратится чуть быстрее, чем нужно для ровного темпа. Новые задачи начинаются по одной, проекты по очереди.")
+        }
+        let how = used.flatMap { u in due.map { tr("\(u)% is used, at an even pace it would be \($0)%. ", "Потрачено \(u)%, при ровном темпе было бы \($0)%. ") } } ?? ""
+        return how + tr("New tasks go on by themselves at about \(till).", "Новые задачи пойдут сами примерно в это время: \(till).")
+    }
+}
+
 /// The settings kept on the Mac, the same for every device (settings.go there says what each does).
 /// What's missing or unknown takes its default: the list they come with must not fail over them.
 struct ServerSettings: Codable, Equatable, Sendable {
@@ -903,8 +945,9 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var effort: String?        // how hard it thinks there; nil from a server before Dec 25
     var pushDone: Bool?        // told of what's finished too; nil from a server before Dec 26
     var stayAwake: Bool?       // the computer doesn't fall asleep while plugged in; nil from a server before Dec 31
+    var pace: [String: TaskPace]? // how much of a subscription tasks may use, by agent; nil from a server before Dec 31
 
-    enum CodingKeys: String, CodingKey { case model, effort, pushDone = "push_done", stayAwake = "stay_awake" }
+    enum CodingKeys: String, CodingKey { case model, effort, pushDone = "push_done", stayAwake = "stay_awake", pace }
 
     init() {}
     init(from decoder: Decoder) throws {
@@ -914,6 +957,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
         effort = get(.effort, effort)
         pushDone = get(.pushDone, pushDone)
         stayAwake = get(.stayAwake, stayAwake)
+        pace = get(.pace, pace)
     }
 }
 

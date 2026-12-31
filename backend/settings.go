@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -28,9 +30,11 @@ type Settings struct {
 	// The computer doesn't fall asleep by itself while it's plugged in (stay_awake.go). Off: the user has a program of their own for
 	// it, and asked for a switch (Dec 31). Says nothing where the list's "sleep" is null.
 	StayAwake bool `json:"stay_awake"`
+	// How much of a subscription the tasks may use, by agent: claude, codex, opencode, antigravity (pace.go). One not here: all of it, at once.
+	Pace map[string]LimitPace `json:"pace"`
 }
 
-func defaultSettings() Settings { return Settings{PushDone: true} }
+func defaultSettings() Settings { return Settings{PushDone: true, Pace: map[string]LimitPace{}} }
 
 // answersIn is Claude Code's own "language", a part of its system prompt, "Always respond in <it>." It goes in --settings,
 // which wins over ~/.claude/settings.json, whose language is for the terminal (the user has English there and writes to us in
@@ -72,6 +76,11 @@ func (s Settings) wrong() string {
 	if strings.HasPrefix(s.Model, "-") || strings.HasSuffix(s.Model, ":") {
 		return "model"
 	}
+	for engine, p := range s.Pace {
+		if p.wrong() || !slices.Contains([]string{agentClaude, engineCodex, engineOpenCode, engineAntigravity}, engine) {
+			return "pace"
+		}
+	}
 	return ""
 }
 
@@ -80,6 +89,7 @@ func patchSettings(body json.RawMessage) (int, any) {
 	settingsMu.Lock()
 	s := loadSettings()
 	was := s
+	s.Pace = maps.Clone(s.Pace) // else what's read goes into the one others have
 	if err := json.Unmarshal(body, &s); err != nil {
 		settingsMu.Unlock()
 		return 400, errBody("bad request")
@@ -94,6 +104,10 @@ func patchSettings(body json.RawMessage) (int, any) {
 		}
 	}
 	s.Model, s.Effort = leveled(s.Model, s.Effort)
+	if s.Pace == nil {
+		s.Pace = map[string]LimitPace{}
+	}
+	maps.DeleteFunc(s.Pace, func(_ string, p LimitPace) bool { return p == LimitPace{} || p == LimitPace{Cap: 100} })
 	if w := s.wrong(); w != "" {
 		settingsMu.Unlock()
 		return 400, errBody("No such value for " + w)
@@ -109,6 +123,7 @@ func patchSettings(body json.RawMessage) (int, any) {
 	if s.StayAwake != was.StayAwake {
 		go stayOnPower()
 	}
+	paceChanged(was.Pace, s.Pace)
 	listChanged() // the other devices
 	return 200, s
 }

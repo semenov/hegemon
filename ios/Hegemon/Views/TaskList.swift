@@ -126,10 +126,18 @@ struct TaskList: View {
         t.status == .new && t.waits == nil && t.behind == nil && t.go != true && !t.answered
     }
 
+    /// The ceiling for tasks is reached: why they stand, and till when.
+    private func atCeiling(_ cap: Int, _ agent: String?, _ till: String) -> String {
+        tr("Tasks have used the \(cap)% of the \(agent.map { $0 + " " } ?? "")limit you left them. They go on by themselves at \(till).",
+           "Задачи дошли до вашего потолка: \(cap)% лимита\(agent.map { " " + $0 } ?? ""). Пойдут дальше сами: \(till).")
+    }
+
     private var autoNote: String {
+        if auto?.on == true, let p = auto?.pace, p.till == nil || (p.until ?? 0) / 1000 > Date().timeIntervalSince1970 { return p.words }
         if auto?.on == true, let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
             let d = Date(timeIntervalSince1970: u / 1000)
             let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", "
+            if let cap = auto?.cap { return atCeiling(cap, nil, day + TimeStamp.clock(d)) }
             if let left = auto?.spare {
                 return tr("\(left)% of the agent's limit is left, kept for your chats. They go on by themselves at \(day)\(TimeStamp.clock(d)).",
                           "Осталось \(left)% лимита агента, они для ваших чатов. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
@@ -140,6 +148,7 @@ struct TaskList: View {
             return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
         }
         if auto?.on == true, let t = chat.todos.first(where: { $0.pausedTill != nil }), let left = t.spare, let till = t.pausedTill { // it keeps its place, so no other is next
+            if let cap = t.cap { return atCeiling(cap, t.agent, till) }
             return tr("\(left)% of the \(t.agent) limit is left, kept for your chats. Its tasks go on by themselves at \(till).",
                       "Осталось \(left)% лимита \(t.agent), они для ваших чатов. Его задачи пойдут дальше сами: \(till).")
         }
@@ -579,7 +588,7 @@ private struct TaskDetails: View {
                     Part { assignment(t) }
                     Part { place(t) }.id("place")
                     Part { if let store = chat.store, let m = t.model {
-                        if t.limit == true, !apart { limited(t, store) }
+                        if t.limit == true || t.pace != nil, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
                         if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart { doer(t, m, store) }
                     } }
@@ -726,12 +735,13 @@ private struct TaskDetails: View {
         let others = store.taskMoves(from: t.doer)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.spare.map { tr("\($0)% of the \(t.agent) limit is left", "Осталось \($0)% лимита \(t.agent)") } ?? tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Text(t.spare != nil ? spared(t, others: !others.isEmpty) : t.running == true ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
+                Text(t.pace != nil ? tr("The \(t.agent) limit is spread evenly", "Лимит \(t.agent) тратится равномерно") : t.cap.map { tr("Tasks have reached \($0)% of the \(t.agent) limit", "Задачи дошли до \($0)% лимита \(t.agent)") }
+                     ?? t.spare.map { tr("\($0)% of the \(t.agent) limit is left", "Осталось \($0)% лимита \(t.agent)") } ?? tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(t.spare != nil || t.pace != nil ? spared(t, others: !others.isEmpty) : t.running == true ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
                      : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
-            if t.spare != nil, t.go != true {
+            if t.spare != nil || t.pace != nil, t.go != true {
                 Button { Haptics.tap(); run { await chat.startTodo(id) } } label: {
                     Text(t.running == true ? tr("Go on now", "Продолжить сейчас") : tr("Start now", "Начать сейчас")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                         .padding(.horizontal, 14).padding(.vertical, 9)
@@ -753,6 +763,15 @@ private struct TaskDetails: View {
     /// Paused by the app with a little of the limit left: why, and till when.
     private func spared(_ t: Todo, others: Bool) -> String {
         let till = t.pausedTill.map { " (\($0))" } ?? ""
+        if let p = t.pace { return p.words + (others ? tr(" Or another agent does it now.", " Или сейчас её сделает другой агент.") : "") }
+        if t.cap != nil {
+            return (t.running == true
+                ? tr("That's the ceiling you set, the rest is for your chats. The task is paused where it was, and goes on by itself once the limit is back\(till) or you raise the ceiling.",
+                     "Это ваш потолок, остальное для чатов. Задача на паузе и продолжится сама с того же места, когда лимит обновится\(till) или вы поднимете потолок.")
+                : tr("That's the ceiling you set, the rest is for your chats. The task starts by itself once the limit is back or you raise the ceiling.",
+                     "Это ваш потолок, остальное для чатов. Задача начнётся сама, когда лимит обновится или вы поднимете потолок."))
+                + (others ? tr(" Or another agent does it now.", " Или сейчас её сделает другой агент.") : "")
+        }
         return (t.running == true
             ? tr("It's kept for your chats, so the task is paused where it was. It goes on by itself once the limit is back\(till).", "Они для ваших чатов, поэтому задача стоит на паузе. Продолжится сама с того же места, когда лимит обновится\(till).")
             : tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится."))

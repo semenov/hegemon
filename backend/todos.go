@@ -87,6 +87,9 @@ type Todo struct {
 	Limit bool `json:"limit,omitempty"`
 	// With Limit: it isn't used up, so much of it is left, in percent, and kept for the chats (spare.go).
 	Spare int `json:"spare,omitempty"`
+	// With that: it's the user's ceiling for tasks that is reached, in percent. And why a new one waits though there's enough (pace.go).
+	Cap  int    `json:"cap,omitempty"`
+	Pace *Paced `json:"pace,omitempty"`
 	// The same: "waits" for its turn to merge, or has it, "now" (copies.go).
 	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
@@ -223,14 +226,16 @@ func (c *Chat) todoList() []Todo {
 				out[i].Until = j.Until
 				out[i].Limit = isLimit(j.Err) || j.Spare
 				if j.Spare {
-					out[i].Spare = max(1, spareLeft(out[i].Model))
+					out[i].Spare, out[i].Cap = max(1, spareLeft(out[i].Model)), cappedAt(out[i].Model)
 				}
 			}
 			out[i].Merge = j.Merge
 			out[i].Keeps = j.Waits
 		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
 			if _, out[i].Limit = taskLimit(out[i].Model); out[i].Limit {
-				out[i].Spare = spareLeft(out[i].Model)
+				out[i].Spare, out[i].Cap = spareLeft(out[i].Model), cappedAt(out[i].Model)
+			} else if t.Auto && !c.auto().Paused {
+				out[i].Pace = c.pacedTask(t)
 			}
 			out[i].Stands = c.stands(t)
 			if f := c.mergeAfter(); f != nil && t.toMerge() {
@@ -645,7 +650,7 @@ func startFrom(id, todo string, byAgent bool) (int, any) {
 		c.todos[i].queuedNow()
 	}
 	c.todos[i].Go, c.todos[i].Lost = true, nil
-	if byAgent && lowOf(c.modelFor(c.todos[i])) != nil {
+	if model := c.modelFor(c.todos[i]); byAgent && (lowOf(model) != nil || !c.todos[i].begun() && pacedBy(model) != nil) {
 		c.todos[i].Go, c.todos[i].Auto = false, true
 	}
 	c.todosChanged()

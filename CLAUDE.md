@@ -49,7 +49,7 @@ What each holds in full: `docs/contents.md`.
 - `engines.md`: the agents: models, compaction, queued messages, switching, who does a task
 - `starting.md`: the server's locks, an agent that hangs or is starting; before anything that waits for an agent
 - `opencode.md`, `codex.md`, `antigravity.md`: each agent's own: chats, tasks, sandbox, trying it
-- `token-usage.md`: tokens, limits, the forecast; `step-checks.md`: the gate, the agents' reviewers
+- `token-usage.md`: tokens, limits, the forecast; `pace.md`: how much of them tasks may use; `step-checks.md`: the gate, the agents' reviewers
 - `parity.md`: what works with which agent; a new feature gets a line there
 - `agent-setup.md`: installing an agent and signing in from the app; no prices or calls to pay on an iPhone
 - `instructions.md`: what the agents are told, and what never

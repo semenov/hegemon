@@ -12,6 +12,7 @@
   - **Old values mean nothing**: what's in an old settings.json, or comes from an older app, is passed over, and the next change leaves it out of the file (`TestGoneSettings`). A chat whose agent was told otherwise (`meta.Told`) hears once,
     with its next message, that the rules hold again (`choicesNote`, `cxNotes`).
   - The notifications' switch, "When it's done" (`push_done`, on): an answer is ready, a task is done. A new key, so that the six switches of before don't decide it.
+  - How much of a subscription tasks may use (`pace`, by agent) is on the agent's page, not here: `docs/pace.md`.
   - **"Don't sleep while plugged in"** / «Не засыпать на зарядке» (`stay_awake`, off; hgm-jrfb8a, Dec 31; `backend/stay_awake.go`), in the computer's own section: the Mac as a server. The user asked for it and for a switch: their sleep is off already
     (Amphetamine, `SleepDisabled 1`), which we never touch. `caffeinate -s -w <server>`: only on mains power, by the system itself, so a charger pulled out counts at once; it ends with the server, also a crashed one, and is started again if somebody ends it.
     Apart from `keepAwake`, which holds for the time of work, on battery too. A closed lid puts a laptop to sleep all the same (only `sudo pmset disablesleep` helps, an administrator's: not ours to do); that's said under the switch.

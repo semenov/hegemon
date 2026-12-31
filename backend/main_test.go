@@ -232,6 +232,9 @@ func emptyState(t *testing.T) {
 		settingsMu.Lock()
 		settingsNow = nil
 		settingsMu.Unlock()
+		paceMu.Lock()
+		paceNow, paceMissed, paceWaits = nil, map[string]int{}, map[string]map[string]time.Time{}
+		paceMu.Unlock()
 		switchedMu.Lock()
 		switchedNow = nil
 		switchedMu.Unlock()

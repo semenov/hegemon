@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func patch(t *testing.T, body string) Settings {
 
 func TestSettingsKept(t *testing.T) {
 	emptyState(t)
-	if settings() != defaultSettings() {
+	if !reflect.DeepEqual(settings(), defaultSettings()) {
 		t.Fatalf("%+v", settings())
 	}
 	s := patch(t, `{"push_done":false,"model":"default"}`)
@@ -27,7 +28,7 @@ func TestSettingsKept(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	settingsNow = nil // a restart
-	if settings() != s {
+	if !reflect.DeepEqual(settings(), s) {
 		t.Fatalf("%+v", settings())
 	}
 	for _, bad := range []string{`{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
@@ -35,12 +36,12 @@ func TestSettingsKept(t *testing.T) {
 			t.Fatalf("%s: %d", bad, status)
 		}
 	}
-	if settings() != s {
+	if !reflect.DeepEqual(settings(), s) {
 		t.Fatal("a refused change stayed")
 	}
 	os.WriteFile(settingsPath(), []byte(`{"model":"--x"}`), 0o600)
 	settingsNow = nil
-	if settings() != defaultSettings() {
+	if !reflect.DeepEqual(settings(), defaultSettings()) {
 		t.Fatal("a broken file is used")
 	}
 }
@@ -55,10 +56,10 @@ func TestGoneSettings(t *testing.T) {
 	settingsNow = nil
 	want := defaultSettings()
 	want.Model = "cx:gpt-6-luna"
-	if s := settings(); s != want {
+	if s := settings(); !reflect.DeepEqual(s, want) {
 		t.Fatalf("%+v", s)
 	}
-	if s := patch(t, `{`+gone+`}`); s != want {
+	if s := patch(t, `{`+gone+`}`); !reflect.DeepEqual(s, want) {
 		t.Fatalf("%+v", s)
 	}
 	data, _ := os.ReadFile(settingsPath())

@@ -305,6 +305,7 @@
  "Signed in again": "Вход выполнен заново",
  "The sign-in has ended": "Вход уже закончился",
  "The tasks wait for a limit": "Задачи ждут лимита",
+ "Paused: the tasks have used as much of the agent's limit as you let them. The task goes on by itself once the limit is back, or when you raise the ceiling": "Пауза: задачи потратили разрешённую вами часть лимита агента. Задача продолжится сама, когда лимит обновится или вы поднимете потолок",
  "Paused: little is left of the agent's limit, and it's kept for your chats. The task goes on by itself once the limit is back": "Пауза: лимит агента почти исчерпан, остаток оставлен для ваших чатов. Задача продолжится сама, когда лимит обновится",
  "The new session was called off": "Новый разговор отменён",
  "The chat took its question back: *": "Агент снял свой вопрос: *",

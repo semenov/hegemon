@@ -246,6 +246,8 @@ struct TaskMeta: View {
         if task.answering != nil { return tr("answers now", "отвечает сейчас") }
         if task.isParked || task.toMerge { return nil }
         if let s = task.standsWords { return s }
+        if task.go != true, let p = task.pace { return p.short }
+        if task.go != true, task.cap != nil { return tr("the ceiling is reached", "потолок достигнут") }
         if task.answered { return tr("answered, goes next", "с ответом, следующая") }
         // Which one that is, the card and the page say themselves; an older server doesn't name it.
         if task.waits != nil { return task.continues == nil ? tr("after the one it continues", "после той, что продолжает") : nil }
