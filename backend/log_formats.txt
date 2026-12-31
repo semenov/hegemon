@@ -277,6 +277,11 @@ room %s: changed after it left the memory, and read again since; what's new in i
 run %s of task %s begins, files: %v
 run %s of task %s: %s
 run %s of task %s: its process %d ended from %s
+schedule %s: %v
+schedule %s: due %s, task %q, passed over for %q
+schedule %s: the message wasn't taken: %v
+schedules.json can't be read
+schedules: NOT SAVED: %v
 sent.json: %v
 session %s is in %s already
 session %s: %v
