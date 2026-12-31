@@ -57,7 +57,9 @@ def project(name, desc, said=None, ago=0, tasks=(), cards=False, model='haiku', 
 shop = ('flower-shop', 'Сайт цветочного магазина: каталог, корзина, доставка')
 said = ('Сделай, чтобы корзина не терялась после обновления страницы, и письмо покупателю после заказа', 'Добавил обе как задачи. Первая уже идёт: корзина будет храниться в браузере, а после входа в аккаунт переедет на сервер.')
 tasks = [('Корзина не теряется при обновлении', 'running'), ('Письмо покупателю после заказа', 'new'), ('Фильтр по цене в каталоге', 'new'), ('Кнопка «Купить» на телефоне', 'done'), ('Новые фото на главной', 'done')]
-if case == 'fresh': project(*shop)
+if case == 'fresh':
+    project(*shop)
+    for f in ('index.html', 'style.css', 'cart.js', 'README.md'): open(f'{S}/projects/{shop[0]}/{f}', 'w').write('\n') # for the examples of a first task
 elif case == 'begun': project(*shop, said, 4, tasks[:2], cards=True)
 elif case != 'empty':
     project(*shop, said, 4, tasks)

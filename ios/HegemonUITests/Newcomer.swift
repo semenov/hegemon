@@ -13,7 +13,7 @@ final class Newcomer: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 2) { allow.tap() }
         XCTAssertTrue(app.buttons["list.new"].firstMatch.waitForExistence(timeout: 20))
-        let row = app.buttons["row.flower-shop"], example = app.buttons["composer.example"]
+        let row = app.buttons["row.flower-shop"], example = app.buttons["composer.example"].firstMatch
         if name != "empty" { XCTAssertTrue(row.waitForExistence(timeout: 10)) }
         sleep(2)
         if name == "begun" || name == "one" {
@@ -29,9 +29,12 @@ final class Newcomer: XCTestCase {
         shot("draft")
         XCTAssertEqual(app.buttons["draft.repos"].exists, name == "many")
         XCTAssertEqual(example.exists, name != "many")
+        XCTAssertEqual(app.buttons.matching(identifier: "composer.example").count, name == "many" ? 0 : 3)
         guard example.exists else { return }
+        let line = field.frame.height
         example.tap()
         shot("taken")
+        if name == "fresh" { XCTAssertGreaterThan(field.frame.height, line * 1.5, "the field didn't grow to two lines") }
         XCTAssertFalse(example.exists)
         XCTAssertGreaterThan((field.value as? String ?? "").count, 20)
         XCTAssertFalse(app.buttons["chat.title"].exists, "sent by itself")

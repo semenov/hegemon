@@ -700,7 +700,8 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     /// When it was connected.
     var since: Date?
     /// The description to show; "Empty project" is the Mac's word, not Claude's.
-    var about: String? { description == "Empty project" ? tr("Empty project", "Пустой проект") : description }
+    var isEmpty: Bool { description == "Empty project" }
+    var about: String? { isEmpty ? tr("Empty project", "Пустой проект") : description }
 
     enum CodingKeys: String, CodingKey {
         case name, description, modified, chats, git, archived, pinned, chat, path, folder

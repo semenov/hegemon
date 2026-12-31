@@ -4,8 +4,6 @@ import Foundation
 // there's no mode and no setting: who has talked in a project, or finished a task, never sees them.
 
 extension AppStore {
-    /// Nothing said in any project yet, on the only computer there is. False until that's known.
-    var nothingSaid: Bool { listLoaded && Computers.shared.all.count < 2 && !chats.contains { !$0.isPlanning } }
     /// There's a conversation, or this isn't the first computer: then it's plain what a notification would be about (Push.enable).
     var somethingSaid: Bool { listLoaded && (Computers.shared.all.count > 1 || !chats.isEmpty || topics?.isEmpty == false) }
 }

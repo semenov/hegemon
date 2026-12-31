@@ -35,8 +35,11 @@ Until the projects have come (`few` is nil, a first launch only) it's taken for 
 
 The user, on three reviewers' proposals: "Да, сделай всё". No tour, no mode, no setting: each hint comes from how things are (`Model/Newcomer.swift`), so it goes by itself and nobody who works already sees it.
 
-- **An example of a first message** over the empty box of a draft (`Composer.example`), till something has been said in any project, with one computer only. A tap puts it into the box, sending is up to them;
-  it goes as soon as there's text. In a folder that's there already it asks what the project is: that fits any.
+- **Examples of a first task** (hgm-cvhk6s, Dec 31; one example before), three cards over the empty box of a draft (`Composer.examples`), till a first task is done, with one computer only. A tap puts one into the box to be changed,
+  sending is up to them; they go as soon as there's text and come back when it's cleared. A new or empty project has general ones, one with files has what the project is, then what fits its kind: a site, code, a table, a document, pictures (`Model/FirstTasks.swift`).
+  - The kind comes from the names at the top of the folder (`GET /api/projects/:id/files`), by plain rules in the app. No agent is asked: the user, "don't spend the person's limits on it unasked". Keys and what git leaves out aren't named.
+  - "Done" is kept on the device by computer (`firstTasks.over`), since the list has finished tasks for a week only; three chats or more also end it, so that a new device after a quiet week doesn't take somebody for new.
+  - A row that scrolls sideways, not a column: with the keyboard up a column of three would push the project's name off the screen.
 - **Under the first task's card in the chat**: the work goes on apart, one can keep writing. Which task that is, is settled once (`FirstTask`, kept on the device by computer): the earliest, if none has been finished.
   It stays under that one till it's done, never under another: an answer often brings two or three tasks at once.
 - **"Around repositories" isn't beside the very first project**, only once there's a folder in the projects.

@@ -925,6 +925,7 @@ final class AppStore {
         let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.pinned == true) \($0.archived == true)" }.sorted() }
         let reload = shape(cs) != shape(chats) || projects.isEmpty
         if cs != chats || tasks != allTasks {
+            lookForDone(tasks)
             #if DEBUG
             Frames.note("list came")
             #endif

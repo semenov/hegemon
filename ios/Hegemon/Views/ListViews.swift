@@ -1451,6 +1451,8 @@ struct DraftChatView: View {
     @State private var agents = false
     /// The panel for a project around repositories.
     @State private var repos = false
+    /// Examples of a first task that fit what's in the project's folder.
+    @State private var fitting: [String] = []
 
     /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
     static let fresh = "*new"
@@ -1469,6 +1471,74 @@ struct DraftChatView: View {
     private var autofocus: Bool { !((isFresh || isPlanning || isTopic) && UIDevice.current.userInterfaceIdiom == .phone) }
 
     var body: some View {
+        // Not a safeAreaInset: with the keyboard up it left the words more room than there was, and the project's name went under Back.
+        VStack(spacing: 0) {
+            words
+            // Over the words, should they not fit on a small screen, and with as much height as it wants: with half of it the field stayed one line high.
+            Group {
+                if store.cannotWork(Engine(model)) {
+                    NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)),
+                                                                          title: tr("Or begin with", "Или начать на")) { picked = ModelPick($0.model) },
+                                connecting: $signing, picking: $picking, agents: $agents)
+                } else {
+                    Composer(project: box, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+                        start(text, Enclosed(images: images, files: files, secrets: secrets), typed: true)
+                    }, examples: examples, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
+                }
+            }
+            .disabled(sending)
+            .readable()
+            #if targetEnvironment(macCatalyst)
+            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
+            #endif
+            .zIndex(1)
+            .layoutPriority(1)
+        }
+        .background(Theme.ground)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
+        .task(id: store.wantsFirstTasks && info?.isEmpty == false) {
+            guard store.wantsFirstTasks, info?.isEmpty == false, fitting.isEmpty else { return }
+            let files = await store.topFiles(name)
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) { fitting = FirstTasks.of(files) }
+        }
+        .onAppear {
+            here.on = true
+            if error == nil, !sending, Drafts.text(key) != nil || !Drafts.enclosed(key).isEmpty { error = Drafts.trouble[key] } // it was left before it failed
+        }
+        .onDisappear { here.on = false }
+        .asksRepos(name)
+        .toolbar {
+            // A project that's there already: all about it (pin, rename, archive, delete).
+            if info != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { about = true } label: { Image(systemName: "info.circle").foregroundStyle(Theme.muted) }
+                        .accessibilityIdentifier("draft.about")
+                }
+            }
+        }
+        .connects($signing, store)
+        .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
+        .panel(isPresented: $repos) {
+            AroundSheet(sending: sending, error: error) { text, links in
+                start(text, repos: links)
+            }
+        }
+        .panel(isPresented: $about) {
+            ProjectSheet(name: name) { route in
+                about = false
+                // Renamed, archived or deleted: back to the list; its chat: in place of the draft.
+                guard route != .draft(name), !path.isEmpty else { return }
+                path.removeLast()
+                if let route { path.append(route) }
+            }
+            .environment(store) // as in the list: the Mac's sheets don't get it by themselves
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
@@ -1515,69 +1585,15 @@ struct DraftChatView: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .readable()
-        .background(Theme.ground)
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Group {
-                if store.cannotWork(Engine(model)) {
-                    NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)),
-                                                                          title: tr("Or begin with", "Или начать на")) { picked = ModelPick($0.model) },
-                                connecting: $signing, picking: $picking, agents: $agents)
-                } else {
-                    Composer(project: box, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
-                        start(text, Enclosed(images: images, files: files, secrets: secrets), typed: true)
-                    }, example: example, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
-                }
-            }
-            .disabled(sending)
-            .readable()
-            #if targetEnvironment(macCatalyst)
-            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
-            #endif
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
-        .onAppear {
-            here.on = true
-            if error == nil, !sending, Drafts.text(key) != nil || !Drafts.enclosed(key).isEmpty { error = Drafts.trouble[key] } // it was left before it failed
-        }
-        .onDisappear { here.on = false }
-        .asksRepos(name)
-        .toolbar {
-            // A project that's there already: all about it (pin, rename, archive, delete).
-            if info != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { about = true } label: { Image(systemName: "info.circle").foregroundStyle(Theme.muted) }
-                        .accessibilityIdentifier("draft.about")
-                }
-            }
-        }
-        .connects($signing, store)
-        .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
-        .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
-        .panel(isPresented: $repos) {
-            AroundSheet(sending: sending, error: error) { text, links in
-                start(text, repos: links)
-            }
-        }
-        .panel(isPresented: $about) {
-            ProjectSheet(name: name) { route in
-                about = false
-                // Renamed, archived or deleted: back to the list; its chat: in place of the draft.
-                guard route != .draft(name), !path.isEmpty else { return }
-                path.removeLast()
-                if let route { path.append(route) }
-            }
-            .environment(store) // as in the list: the Mac's sheets don't get it by themselves
-        }
     }
 
-    /// For somebody who hasn't said anything in a project yet; in a folder that's there already, something that fits any.
-    private var example: String? {
-        guard store.nothingSaid, !isPlanning, !isTopic, !sending else { return nil }
-        return info == nil ? tr("Build a page with a 5-minute timer", "Сделай страницу с таймером на 5 минут")
-            : tr("Tell me what this project is and what could be done next", "Расскажи, что это за проект и что в нём можно сделать дальше")
+    /// For somebody who hasn't had a task done yet: for a project that's there, by what's in it, once that's known.
+    private var examples: [String] {
+        guard store.wantsFirstTasks, !isPlanning, !isTopic, !sending else { return [] }
+        return info == nil || info?.isEmpty == true ? FirstTasks.general : fitting
     }
 
     /// What the user should know of the model it starts on: that it isn't the one they chose, and what Google does.
