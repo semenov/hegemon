@@ -90,7 +90,7 @@ removed on the computer or on the phone goes from both lists.
 ### Installing and updating the computer's part
 
 - **One command, updates by themselves and removing: built Dec 24 (hgm-dw8y3b), 0.1.0 is out since Dec 25, `docs/release.md`.** Before:
-- It takes a clone of the repository, Go 1.27, `make install`, then `hegemon install` and `hegemon pair` (README, Setup). No ready build, nothing says there's a
+- It takes a clone of the repository, Go 1.27, `make install`, then `hegemon install` and `hegemon pair` (README then, now `docs/from-source.md`). No ready build, nothing says there's a
   newer version; the server restarts onto a new file by itself (`update.go`), but somebody has to put the file there.
 - `tools/sign.sh` signs with an Apple Development certificate from Xcode. Without one macOS takes every build for a new program and asks about Documents, Photos
   and so on again (`docs/mac-permissions.md`). For others it has to be signed by us with a Developer ID and notarized.

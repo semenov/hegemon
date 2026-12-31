@@ -1,7 +1,7 @@
 # Lunokod (was Hegemon, before that Tower)
 
 Chat for Claude Code (and Codex, OpenCode, Antigravity) sessions on the Mac from an iPhone, a sibling of `~/Dev/hangar`; its own relay
-`wss://lunokod.semenov.ai` in `relay/` (`hegemon.semenov.ai` is the same one, never remove it); the site is https://lunokod.app, `~/Dev/hegemon-site`. Setup and architecture: README.md. People see "Lunokod" (Latin letters, in Russian too), nothing else.
+`wss://lunokod.semenov.ai` in `relay/` (`hegemon.semenov.ai` is the same one, never remove it); the site is https://lunokod.app, `~/Dev/hegemon-site`. Setup and architecture: `docs/from-source.md`; README.md is for newcomers. People see "Lunokod" (Latin letters, in Russian too), nothing else.
 Inside it's Hegemon on purpose: the command, ids, folders, targets, `Hegemon.app`; so it stays. "Tower" is this project too (`docs/history.md`).
 
 This file is read with every request, so it stays under 12 KB: only what each session needs. Everything else, with the reasons, is in `docs/`.
@@ -25,6 +25,7 @@ Convention over configuration (the user, Dec 25; `docs/how-we-work.md`):
 What each holds in full: `docs/contents.md`.
 
 - `how-we-work.md`: checking, delivering, restarting, commands by hand, with reasons; ideas not done yet
+- `from-source.md`: building, settings, where things are kept, how it works, for people
 - `testing.md`: scratch server, simulator, UI tests, build caches, checks on GitHub
 - `vm.md`: a clean macOS for trying the installation
 - `film.md`: the film that shows the app, `tools/film.py`: its words, voice, shots
