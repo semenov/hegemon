@@ -92,7 +92,7 @@ def rest(run):
     shell(f'''run-as {APP} sed -i '/name=.late./d; s|</map>|<string name="late">300,400;{now - 26 * 3600_000},{now - 5 * 3600_000};0</string></map>|' shared_prefs/notifications.xml''')
     run(); fits('the second late one within a week: how to mend it', lambda: seen('Notifications come late')); shot('late'); tap('OK'); fits('read, it goes', lambda: not seen('Notifications come late'))
     # The address is dead
-    state('a', lambda d: d.update(push_token='dead' + 'A' * 40)); off('a'); on('a'); time.sleep(2); shell('input keyevent HOME')
+    shell('input keyevent HOME'); time.sleep(1); state('a', lambda d: d.update(push_token='dead' + 'A' * 40)) # on the screen it would tell the living one again
     assert 'UNREGISTERED' in sh(S + '/hegemon', 'push-test', 'x', env=c.env('a'), quiet=True)
 
 if __name__ == '__main__':
