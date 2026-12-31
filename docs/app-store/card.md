@@ -11,7 +11,9 @@ Prepared on Dec 31, 2026, nothing is entered or sent. In [brackets]: only the us
 | Promotional text (170) | Tell the agents on your computer what to do, answer their questions and read the results, wherever you are. | Поручайте дела агентам на своём компьютере, отвечайте на их вопросы и смотрите результат, где бы вы ни были. |
 | Keywords (100) | ai,agent,coding,developer,code,programming,terminal,task,remote,git,mac,linux,assistant | ии,агент,код,программирование,разработка,терминал,задачи,git,помощник,мак,linux,разработчик |
 
-If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) only in the description, as what it works with; never in the name, the subtitle, the keywords or the icon.
+If "Lunokod" is taken: "Lunokod: Coding Agents". **No agent's or maker's name (Claude, Codex, OpenCode, Antigravity, Anthropic, OpenAI, Google) anywhere on the card**: below, Others' names.
+
+Lengths counted on Dec 31: all eight languages fit. Apple's pages disagree on the keywords: 100 characters on one, 100 bytes on another. If the field counts bytes, Russian, Japanese and Korean have to be cut from the end, and Portuguese by a word.
 
 **Description, English**
 
@@ -29,7 +31,7 @@ If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) o
 > • Links, text, pictures and files shared to a project from any app
 > • Dictation recognized on the device, answers read aloud
 >
-> Works with Claude Code, Codex, OpenCode and Antigravity, with your own subscriptions.
+> Works with popular coding agents, with your own subscriptions to them. The full list is at lunokod.app.
 >
 > Your chats are end-to-end encrypted. They live on your computer, and our server can't read them. No ads, no tracking, no account needed.
 >
@@ -53,13 +55,30 @@ If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) o
 > • Ссылки, текст, картинки и файлы из любых приложений через «Поделиться»
 > • Диктовка с распознаванием на самом устройстве, ответы вслух
 >
-> Работает с Claude Code, Codex, OpenCode и Antigravity, по вашим собственным подпискам.
+> Работает с популярными агентами для программирования, по вашим собственным подпискам. Полный список на lunokod.app.
 >
 > Чаты зашифрованы от начала до конца. Они хранятся на вашем компьютере, наш сервер прочитать их не может. Без рекламы, без слежки, без обязательной регистрации.
 >
 > Нужен Мак (macOS 13 или новее) или компьютер с Linux, включённый и не спящий, с нашей бесплатной программой и хотя бы одним из этих агентов. Без компьютера можно посмотреть встроенный пример.
 >
 > Lunokod — независимое приложение, не связанное с создателями этих агентов.
+
+## Others' names
+
+For the first submission the description names no agent and sends to lunokod.app for the list (it's there in all eight languages). Don't put the names back "to be clearer":
+
+- On Dec 23, 2026 Apple flagged T3 Code, an app like ours, for "Claude" in its description, with 7 days until removal. The text was mended within an hour, the second look took more than five days and brought two new objections; approved on Dec 30, the last day.
+- Sources: https://emergent.fm/news/1003, https://www.vibeleaderboard.ai/intel/026b8ff4-4393-4057-b5a1-0eedd21aa71a,
+  https://news.ycombinator.com/item?id=51111913. All of it is by its developer's word; Apple's own wording and the guideline's number aren't given. The likely ones are 5.2.1 and 2.3.7 (trademarks in the metadata).
+- The two new objections touch us too: sound in the background (we have `audio` in `UIBackgroundModes`, for answers read aloud), and naming the AI companies the app sends data to (we ask for consent before the first message, `consent.png`).
+- It's a risk, not a firm ban: Happy, Happier and Vicoa have Claude even in their names.
+
+The notes for the reviewer (`review.md`) keep the names: only Apple reads them, and without them it isn't clear what the app is for.
+
+**Later**, if the first version is approved with no word about names, they may be tried in the description of an update, never in the name, the subtitle, the promotional text, the keywords or the icon.
+Only when a delay of a week does no harm. This line instead of "Works with popular coding agents…", in the other languages as it was before hgm-j8z5b8 (`git log -S"Works with Claude Code" -- docs/app-store`):
+
+> Works with Claude Code, Codex, OpenCode and Antigravity, with your own subscriptions.
 
 ## The rest of the card
 
@@ -83,11 +102,32 @@ If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) o
 
 ## Screenshots
 
-PNG or JPEG without transparency, 1 to 10 for each size and language: iPhone 6.9" (1320 × 2868), iPad 13" (2064 × 2752). Smaller ones Apple makes itself. **Take them from the example**: made-up projects, nobody's data (`ExampleLook` with `TOWER_SHOTS`, `docs/example.md`). In this order:
+PNG or JPEG without transparency, 1 to 10 for each size and language: iPhone 6.9" (1320 × 2868), iPad 13" (2064 × 2752). Smaller ones Apple makes itself.
+**Take them from the example**: made-up projects, nobody's data (`ExampleLook` with `TOWER_SHOTS`, `docs/example.md`). **No agent's or model's name on them** either (Others' names, above).
+In the app they stand in many places, so not every screen can be taken whole. Looked through in the simulator on Dec 31, in English (the changed code only by the app's code: no name there):
 
-1. the chat with a question and its buttons, 2. the list of projects, 3. a task's page with its report, 4. the changed code, 5. the inbox, 6. a permission request.
+| Screen | Names on it |
+|---|---|
+| Activity; a project's files | none |
+| The list, scrolled past "Usage" | "GPT-6.2 Sol" beside trail-app: stop above that row |
+| A task's page | "Result · Claude" above the report, and the comments below it; the report between them has none |
+| Any chat | under the title, in the composer, "by Claude" on the tasks' cards |
+| The inbox, a permission | "Claude in the task", "Codex in the task" |
+| Done tasks, topics, usage | on the cards, in the rows, everywhere |
 
-The bar "Example" is on them; for the card that's honest and may stay.
+So these six, in this order. "Whole" is the screen as it is; "part" is an enlarged piece of it on our background under a short caption, with nothing in it painted over or changed:
+
+1. The question with its buttons and the text above it, from the bakery's chat: part.
+2. The list scrolled to begin with "Inbox", then "Tasks" and the projects: whole.
+3. A finished task's report with its picture (The order form loses what was typed), scrolled past "Result": whole, ending above "Comments".
+4. The changed code of the same task: whole.
+5. The permission, from "What happened" to "What follows": part.
+6. Activity: whole.
+
+Not the inbox, usage, settings or the choice of a model. The names stay in the app and in the example: it's what the person has there, and the example must be true.
+Before sending, look at every picture, in each language and on the iPad (its wide screen shows the list beside the chat, so there it's parts for the most part), for a name.
+
+The bar "Example" is on the whole ones; for the card that's honest and may stay.
 
 ## App Privacy (the questionnaire)
 

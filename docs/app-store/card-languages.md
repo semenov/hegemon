@@ -1,6 +1,6 @@
 # The App Store card in the other six languages
 
-The same card as in `card.md`, by its English text and limits; the tone and the words are of `docs/language.md`. When `card.md` changes, so does this. Nothing is entered in App Store Connect.
+The same card as in `card.md`, by its English text and limits; the tone and the words are of `docs/language.md`. When `card.md` changes, so does this. No agent is named here, on purpose (`card.md`, Others' names). Nothing is entered in App Store Connect.
 Its languages there: German, French, Spanish (Spain; Mexico takes the same), Portuguese (Brazil), Japanese, Korean.
 
 ## Deutsch (de)
@@ -24,7 +24,7 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • Links, Text, Bilder und Dateien aus jeder App mit einem Projekt teilen
 > • Diktat, das auf dem Gerät erkannt wird, und vorgelesene Antworten
 >
-> Funktioniert mit Claude Code, Codex, OpenCode und Antigravity, mit deinen eigenen Abos.
+> Funktioniert mit beliebten Coding-Agenten, mit deinen eigenen Abos. Die vollständige Liste steht auf lunokod.app.
 >
 > Deine Chats sind Ende-zu-Ende-verschlüsselt. Sie liegen auf deinem Computer, und unser Server kann sie nicht lesen. Keine Werbung, kein Tracking, kein Konto nötig.
 >
@@ -53,7 +53,7 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • Des liens, du texte, des images et des fichiers partagés vers un projet depuis n’importe quelle app
 > • Une dictée reconnue sur l’appareil, des réponses lues à voix haute
 >
-> Fonctionne avec Claude Code, Codex, OpenCode et Antigravity, avec vos propres abonnements.
+> Fonctionne avec les agents de code les plus répandus, avec vos propres abonnements. La liste complète est sur lunokod.app.
 >
 > Vos conversations sont chiffrées de bout en bout. Elles restent sur votre ordinateur, et notre serveur ne peut pas les lire. Pas de publicité, pas de suivi, pas de compte obligatoire.
 >
@@ -82,7 +82,7 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • Enlaces, texto, imágenes y archivos compartidos con un proyecto desde cualquier app
 > • Dictado reconocido en el dispositivo y respuestas leídas en voz alta
 >
-> Funciona con Claude Code, Codex, OpenCode y Antigravity, con tus propias suscripciones.
+> Funciona con los agentes de programación más conocidos, con tus propias suscripciones. La lista completa está en lunokod.app.
 >
 > Tus chats van cifrados de extremo a extremo. Están en tu ordenador, y nuestro servidor no puede leerlos. Sin anuncios, sin rastreo y sin necesidad de crear una cuenta.
 >
@@ -111,7 +111,7 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • Links, textos, imagens e arquivos compartilhados com um projeto a partir de qualquer app
 > • Ditado reconhecido no dispositivo, respostas lidas em voz alta
 >
-> Funciona com Claude Code, Codex, OpenCode e Antigravity, com as suas próprias assinaturas.
+> Funciona com os agentes de programação mais conhecidos, com as suas próprias assinaturas. A lista completa está em lunokod.app.
 >
 > Seus chats têm criptografia de ponta a ponta. Eles ficam no seu computador, e o nosso servidor não pode lê-los. Sem anúncios, sem rastreamento, sem precisar criar conta.
 >
@@ -140,11 +140,11 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • リンク、テキスト、画像、ファイルをほかのアプリからプロジェクトに共有
 > • デバイス上で認識する音声入力と、回答の読み上げ
 >
-> Claude Code、Codex、OpenCode、Antigravityに対応。ご自身のサブスクリプションで使えます。
+> 主要なコーディングエージェントに対応。ご自身のサブスクリプションで使えます。対応エージェントの一覧はlunokod.appをご覧ください。
 >
 > チャットはエンドツーエンドで暗号化されます。保存先はご自身のコンピュータで、当方のサーバーが読み取ることはできません。広告もトラッキングもなく、アカウント登録も不要です。
 >
-> 使用するには、電源が入っていてスリープしていないMac（macOS 13以降）またはLinuxのコンピュータに、無料の専用プログラムと、上記のエージェントが少なくとも1つ必要です。コンピュータがなくても、内蔵のサンプルを試せます。
+> 使用するには、電源が入っていてスリープしていないMac（macOS 13以降）またはLinuxのコンピュータに、無料の専用プログラムと、対応するエージェントが少なくとも1つ必要です。コンピュータがなくても、内蔵のサンプルを試せます。
 >
 > Lunokodは独立したアプリであり、これらのエージェントの開発元とは関係ありません。
 
@@ -169,10 +169,10 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 > • 다른 앱에서 링크, 텍스트, 이미지, 파일을 프로젝트로 공유
 > • 기기에서 인식하는 받아쓰기와 답변 읽어 주기
 >
-> Claude Code, Codex, OpenCode, Antigravity를 지원하며 기존에 쓰던 구독을 그대로 사용해요.
+> 널리 쓰이는 코딩 에이전트를 지원하며 기존에 쓰던 구독을 그대로 사용해요. 전체 목록은 lunokod.app에서 볼 수 있어요.
 >
 > 채팅은 종단간 암호화되고 내 컴퓨터에 저장돼요. 저희 서버는 내용을 읽을 수 없어요. 광고도, 추적도 없고 계정을 만들 필요도 없어요.
 >
-> 켜져 있고 잠자기 상태가 아닌 Mac(macOS 13 이상) 또는 Linux 컴퓨터가 필요해요. 컴퓨터에는 저희 무료 프로그램과 위 에이전트 중 하나 이상이 있어야 해요. 컴퓨터가 없어도 앱에 포함된 예시를 볼 수 있어요.
+> 켜져 있고 잠자기 상태가 아닌 Mac(macOS 13 이상) 또는 Linux 컴퓨터가 필요해요. 컴퓨터에는 저희 무료 프로그램과 지원되는 에이전트가 하나 이상 있어야 해요. 컴퓨터가 없어도 앱에 포함된 예시를 볼 수 있어요.
 >
-> Lunokod는 독립적으로 만든 앱이며 위 에이전트의 제작사와 관련이 없어요.
+> Lunokod는 독립적으로 만든 앱이며 이러한 에이전트의 제작사와 관련이 없어요.
