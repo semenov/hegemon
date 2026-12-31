@@ -78,10 +78,10 @@ import kotlinx.coroutines.delay
         Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             IconPress(Glyph.Cross, if (writing) tr("Cancel", "Отмена") else tr("Close", "Закрыть"), Theme.text, 18, close)
             Text("Lunokod", Modifier.weight(1f).semantics { heading() }, style = ui(20, FontWeight.SemiBold))
-            if (store != null && (writing || stage == Sharing.Stage.Sending)) Box(Modifier.alpha(if (ready || !writing) 1f else 0.35f).clip(CircleShape).background(Theme.aurora).clickable(ready, role = Role.Button) {
+            if (store != null && (writing || stage == Sharing.Stage.Sending)) Box(Modifier.clip(CircleShape).then(if (ready || !writing) Modifier.background(Theme.aurora) else Modifier.background(Theme.raised)).clickable(ready, role = Role.Button) {
                 focus.clearFocus(); place?.let { prefs.edit().putString("share $computer", it.id).apply(); sharing.send(store, it) }
             }.heightIn(min = 44.dp).widthIn(min = 90.dp).padding(horizontal = 18.dp, vertical = 8.dp), Alignment.Center) {
-                if (writing) Text(tr("Send", "Отправить"), style = ui(15.5, FontWeight.SemiBold, Theme.ground)) else CircularProgressIndicator(Modifier.size(20.dp), color = Theme.ground, strokeWidth = 2.dp)
+                if (writing) Text(tr("Send", "Отправить"), style = ui(15.5, FontWeight.SemiBold, if (ready) Theme.ground else Theme.muted)) else CircularProgressIndicator(Modifier.size(20.dp), color = Theme.ground, strokeWidth = 2.dp)
             }
         } }
         if (store == null) End(Glyph.Laptop, tr("No computer yet", "Компьютера пока нет"), tr("Open Lunokod and connect your computer, then share again.", "Откройте Lunokod, подключите компьютер и поделитесь ещё раз.")) {

@@ -37,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -91,8 +90,7 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                         tr("In a terminal, on a Mac or Linux. It installs Lunokod and shows a code.", "В терминале, на Маке или Linux. Она поставит Lunokod и покажет код."))
                     Command(installCommand, send = true)
                     Step(2, tr("Connect this device", "Подключите это устройство"),
-                        tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним.") + "\n" +
-                            tr("Lunokod is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`."))
+                        tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним."))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -106,6 +104,8 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                 if (byHand) Digits(typed, enabled = going == null, changed = { tying.error = null }) { tying.typed(typed.text.toString()) }
                 else if (going == null) QuietButton(tr("Type the digits", "Ввести цифры")) { scanning = false; byHand = true }
                 tying.error?.let { Text(it, style = ui(14, color = Theme.red)) }
+                // Not in the way of the first time
+                if (again == null) Text(withCode(tr("Lunokod is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`.")), style = quiet(13.5))
             }
         }
     }
@@ -169,5 +169,5 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                 Box(if (digits) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.surface).padding(14.dp)) { field() }
             }
         })
-    MainButton(tr("Connect", "Подключить"), Modifier.alpha(if (ready) 1f else 0.4f), enabled = ready && enabled, press = go)
+    MainButton(tr("Connect", "Подключить"), enabled = ready && enabled, press = go)
 }

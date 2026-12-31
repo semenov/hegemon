@@ -130,7 +130,7 @@ val Author.glyph get() = when (kind) {
 @Composable fun Press(words: String, main: Boolean, modifier: Modifier = Modifier, on: Boolean = true, does: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(modifier.clip(shape).then(if (main && on) Modifier.background(Theme.aurora) else Modifier.background(Theme.raised)).clickable(on, role = Role.Button, onClick = does).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 11.dp), Alignment.Center) {
-        Text(words, style = ui(15.5, FontWeight.SemiBold, if (!on) Theme.faint else if (main) Theme.ground else Theme.text).airy(1.2f))
+        Text(words, style = ui(15.5, FontWeight.SemiBold, if (!on) Theme.muted else if (main) Theme.ground else Theme.text).airy(1.2f))
     }
 }
 

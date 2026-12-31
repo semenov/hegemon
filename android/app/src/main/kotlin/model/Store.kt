@@ -109,6 +109,8 @@ class Store(val computer: Paired, private val world: World) {
     /** What's in the inbox, and what of it waits for the person. */
     val inbox get() = list?.inbox.orEmpty().filter { it.id !in closedHere }
     val waiting get() = inbox.filter { it.waits }
+    /** What a chat waits for, in its own words: the pink and the light say that it waits. */
+    fun asks(c: ChatRow) = if (c.waiting) waiting.firstOrNull { it.chat == c.id }?.let { plainLine(it.asks) }?.ifEmpty { null } else null
     val fetched = Fetched(this) { Field(world, this, it) }
 
     val passed = Passed(this, world)

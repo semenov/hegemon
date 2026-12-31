@@ -82,9 +82,9 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
     text.split('`').forEachIndexed { i, part -> if (i % 2 == 0) append(part) else withStyle(SpanStyle(fontFamily = Fonts.mono, color = Theme.codeText)) { append(part) } }
 }
 
-/** The main thing to press on a screen: the only place for the gradient. */
+/** The main thing to press on a screen: the only place for the gradient. What can't be pressed yet is gray: dark words on a dimmed gradient couldn't be read. */
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, press: () -> Unit) =
-    Pressed(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.aurora), enabled, press) { Text(text, style = ui(16, FontWeight.SemiBold, Theme.ground), textAlign = TextAlign.Center) }
+    Pressed(modifier.clip(RoundedCornerShape(14.dp)).then(if (enabled) Modifier.background(Theme.aurora) else Modifier.background(Theme.raised)), enabled, press) { Text(text, style = ui(16, FontWeight.SemiBold, if (enabled) Theme.ground else Theme.muted), textAlign = TextAlign.Center) }
 
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, press: () -> Unit) = QuietButton(text, Theme.text, modifier, press = press)
 @Composable fun QuietButton(text: String, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, press: () -> Unit) =

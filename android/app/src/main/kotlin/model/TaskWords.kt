@@ -144,8 +144,8 @@ sealed class TaskLine(val key: String) {
             for (w in works) add(if (w.size == 1) One(w[0], named) else Shared(w))
         }
 
-        /** Of all the projects (AllTasks.swift). */
-        fun everywhere(all: List<Todo>, now: Long): List<TaskLine> = buildList {
+        /** Of all the projects (AllTasks.swift). `before`: something was done on other days, so the way to the history is there with nothing done today too. */
+        fun everywhere(all: List<Todo>, now: Long, before: Boolean = false): List<TaskLine> = buildList {
             fun of(s: Stage) = all.filter { it.standing == s }
             section(Stage.NeedsYou, of(Stage.NeedsYou), true)
             works(of(Stage.Running), true)
@@ -156,7 +156,7 @@ sealed class TaskLine(val key: String) {
             }
             val from = Home.dayStart(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()))
             fun today(s: Stage) = of(s).filter { (it.done ?: 0.0) >= from }
-            if (of(Stage.Done).isNotEmpty()) {
+            if (before || of(Stage.Done).isNotEmpty()) {
                 val done = today(Stage.Done)
                 add(Today(done.size)); done.take(LATEST).forEach { add(One(it, true)) }
                 if (done.size > LATEST) add(More(done.size))

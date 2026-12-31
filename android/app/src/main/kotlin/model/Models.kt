@@ -47,6 +47,9 @@ class Models(sent: List<ModelInfo>?) {
     /** The level to show with a choice, null where it isn't known. */
     fun level(p: ModelPick) = (of(p.model)?.effort(p) ?: p.effort).ifEmpty { null }
 
+    /** A model by the name the statistics have for it: "claude-opus-5-6" is "Opus 5.6" everywhere else; what isn't a model's id stays. */
+    fun named(name: String) = if (name.startsWith("claude-")) label("", name) else if (Engine.running(name) != Engine.Claude) label(name) else name
+
     /** The model the agent said it runs (`id`), else the one chosen, by the list; the default is what it is now. */
     fun label(chosen: String, id: String? = null): String {
         val named = all.filter { it.value != "default" }; val engine = Engine.running(chosen); val raw = engine == Engine.Codex || engine == Engine.Antigravity

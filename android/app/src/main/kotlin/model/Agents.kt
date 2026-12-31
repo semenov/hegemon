@@ -116,7 +116,7 @@ class Gauge(val engine: Engine, val parts: List<Part>, val metered: Boolean = fa
     }
     val worst get() = parts.maxByOrNull { it.used ?: -1.0 }
     val color get() = (worst?.takeIf { it.used != null }?.color ?: Theme.muted).let { if (it == Theme.accent) Theme.text else it }
-    val inside get() = if (metered) "API" else worst?.used?.let { "${(it * 100).roundToInt()}" } ?: "—"
+    val inside get() = if (metered) "API" else worst?.used?.let { "${(it * 100).roundToInt()}%" } ?: "—"
 
     companion object {
         /** `a`: its windows as they are now. */

@@ -209,7 +209,7 @@ private fun day(s: String, template: String = "dMMMM") = TaskDays.date(s)?.let {
         if (s.done > 0) {
             Alone(s)
             Most(tr("By project", "По проектам"), s.projects, Theme.violet)
-            Most(tr("By model", "По моделям"), s.models, Theme.text, tr("Harder tasks go to stronger models, so this isn't a race.", "Сильным моделям достаются задачи труднее, так что это не соревнование."))
+            Most(tr("By model", "По моделям"), s.models.map { it.copy(name = store.models.named(it.name)) }, Theme.text, tr("Harder tasks go to stronger models, so this isn't a race.", "Сильным моделям достаются задачи труднее, так что это не соревнование."))
         }
     }
 }

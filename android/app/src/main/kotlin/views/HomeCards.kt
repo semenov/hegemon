@@ -55,11 +55,14 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 
 @Composable private fun HomeCard(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised), content = content)
 
-/** A card's title: a tile with an icon, the words, how things are, an arrow. */
-@Composable private fun Head(glyph: Glyph, title: String, tint: Color, note: String, color: Color = Theme.muted, modifier: Modifier = Modifier) =
+/** A card's title: a tile with an icon, the words, how many wait (`count`), how things are, an arrow. */
+@Composable private fun Head(glyph: Glyph, title: String, tint: Color, note: String, color: Color = Theme.muted, modifier: Modifier = Modifier, count: Int? = null) =
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.15f)).padding(7.dp)) { Sign(glyph, 13.5, tint) }
-        Ends(Modifier.weight(1f), { Text(note, style = ui(13.5, FontWeight.Medium, color), maxLines = 2, overflow = TextOverflow.Ellipsis) }, keeps = true) { Text(title, style = ui(17, FontWeight.SemiBold)) }
+        Ends(Modifier.weight(1f), { Text(note, style = ui(13.5, FontWeight.Medium, color), maxLines = 2, overflow = TextOverflow.Ellipsis) }, keeps = true) {
+            Text(title, style = ui(17, FontWeight.SemiBold))
+            if (count != null) Box(Modifier.clip(CircleShape).background(tint).widthIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 1.dp), Alignment.Center) { Text("$count", style = ui(14, FontWeight.Bold, Theme.ground).tabular) }
+        }
         Box(Modifier.clip(CircleShape).background(Theme.text.copy(alpha = 0.1f)).padding(7.dp)) { Sign(Glyph.Right, 11.5, Theme.text) }
     }
 
@@ -107,7 +110,7 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
 /** How much is used, as a ring with the percent in it; two limits counted apart are two rings, one in the other. */
 @Composable private fun Ring(g: Gauge, base: Dp) {
     val d = LocalDensity.current; val size = base * d.fontScale.coerceIn(1f, 1.6f); val two = g.parts.size > 1
-    val said = g.engine.title + ": " + if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else tr("${g.inside}% used", "потрачено ${g.inside}%")
+    val said = g.engine.title + ": " + if (g.metered) tr("paid by use", "оплата по расходу") else if (g.worst?.used == null) tr("limits not known yet", "лимиты пока неизвестны") else g.inside.dropLast(1).let { tr("$it% used", "потрачено $it%") }
     Box(Modifier.size(size).clearAndSetSemantics { contentDescription = said }, Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val line = this.size.width * 0.085f
@@ -121,7 +124,7 @@ private fun Modifier.press(does: () -> Unit) = clickable(role = Role.Button, onC
         }
         // By the ring's size, which grows itself
         androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
-            Text(g.inside, style = ui(size.value * (if (two) 0.25f else 0.28f) / if (g.inside.length > 3) 1.25f else 1f, FontWeight.SemiBold, g.color).tabular, maxLines = 1)
+            Text(g.inside, style = ui(size.value * (if (two) 0.23f else 0.27f) / if (g.inside.length > 3) 1.25f else 1f, FontWeight.SemiBold, g.color).tabular, maxLines = 1)
         }
     }
 }
@@ -132,12 +135,7 @@ fun InboxEntry.glyph() = when (need) { "allow" -> Glyph.Unlock; "do" -> Glyph.Ha
 
 @Composable fun InboxCard(rows: List<InboxEntry>, all: () -> Unit, open: (InboxEntry) -> Unit) = HomeCard {
     val label = tr("Inbox: ${rows.size}", "Входящие: ${rows.size}")
-    Row(Modifier.fillMaxWidth().press(all).heightIn(min = 48.dp).padding(horizontal = 16.dp).clearAndSetSemantics { contentDescription = label }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Text(tr("Inbox", "Входящие"), style = ui(17, FontWeight.SemiBold))
-        Box(Modifier.clip(CircleShape).background(Theme.attention).widthIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 1.dp), Alignment.Center) { Text("${rows.size}", style = ui(14, FontWeight.Bold, Theme.ground).tabular) }
-        if (LocalDensity.current.fontScale > 1.5f) Box(Modifier.weight(1f)) else Text(tr("All", "Все"), Modifier.weight(1f), style = ui(13.5, FontWeight.Medium), textAlign = TextAlign.End) // no room beside the count: the arrow says it
-        Sign(Glyph.Right, 11, Theme.muted)
-    }
+    Head(Glyph.Tray, tr("Inbox", "Входящие"), Theme.attention, if (LocalDensity.current.fontScale > 1.5f) "" else tr("All", "Все"), modifier = Modifier.press(all).clearAndSetSemantics { contentDescription = label }, count = rows.size) // no room for the word with large letters: the arrow says it
     rows.take(most).forEach { e ->
         Between(); Row(Modifier.fillMaxWidth().press { open(e) }.padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(11.dp)) {
             Sign(e.glyph(), 14, Theme.attention, Modifier.padding(top = 3.dp))

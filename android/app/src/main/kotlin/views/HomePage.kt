@@ -122,7 +122,7 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                     if (topics) item("topics") { TopicRows(store, mine, older, q, now, ::open) }
                     else if (q.isNotEmpty()) {
                         val found = home.find(q); val slug = ProjectName.slug(q)
-                        entries(found, list, now, ::open) { held = it }
+                        entries(found, list, store::asks, now, ::open) { held = it }
                         if (ProjectName.valid(slug) && home.all.none { it.name.lowercase() == slug }) item("new") {
                             Row(Modifier.wide().clickable { open(Route.Draft(slug, create = true)) }.heightIn(min = 54.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                                 Sign(Glyph.Plus, 16, Theme.accent); Text(tr("New project “$slug”", "Новый проект «$slug»"), style = ui(16, FontWeight.SemiBold, Theme.accent))
@@ -134,19 +134,19 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
                         if (store.waiting.isNotEmpty()) card("inbox") { InboxCard(store.waiting, { go(Route.Inbox) }) { go(it.route) } }
                         // Nothing has been asked for yet with one project or none: a card of zeros says nothing
                         if (!home.few || list.tasks.rows.isNotEmpty() || home.all.any { it.chat != null }) card("tasks") { TasksCard(list.tasks.rows, list.latest, store.daysNow(now), now, go) }
-                        if (!home.few || list.general != null) card("general") { GeneralCard(list.general, now) { go(list.general?.let { Route.Chat(it.id) } ?: Route.GeneralDraft) } }
+                        if (!home.few || list.general != null) card("general") { GeneralCard(list.general, list.general?.let(store::asks), now) { go(list.general?.let { Route.Chat(it.id) } ?: Route.GeneralDraft) } }
                         if (home.total == 0 && projects != null) item("first") { Empty(tr("Your first project", "Первый проект"), tr("Say what to build, research or try. An agent does it on ${store.computer.name}, and you follow along here.",
                             "Скажите, что сделать, исследовать или попробовать. Агент сделает это на ${store.computer.name}, а вы следите за ним здесь.")) }
-                        entries(home.recent, list, now, ::open) { held = it }
+                        entries(home.recent, list, store::asks, now, ::open) { held = it }
                         // Folded away, there'd be no project on the screen at all
-                        if (home.recent.isEmpty()) entries(home.rest, list, now, ::open) { held = it }
+                        if (home.recent.isEmpty()) entries(home.rest, list, store::asks, now, ::open) { held = it }
                         else if (home.rest.isNotEmpty()) {
                             item("rest") { Fold(Glyph.Folder, tr("Other projects", "Остальные проекты"), home.rest.size, showRest) { showRest = !showRest } }
-                            if (showRest) entries(home.rest, list, now, ::open) { held = it }
+                            if (showRest) entries(home.rest, list, store::asks, now, ::open) { held = it }
                         }
                         if (home.archived.isNotEmpty()) {
                             item("archived") { Fold(Glyph.Archive, tr("Archived", "Архив"), home.archived.size, showArchived) { showArchived = !showArchived } }
-                            if (showArchived) entries(home.archived, list, now, ::open) { held = it }
+                            if (showArchived) entries(home.archived, list, store::asks, now, ::open) { held = it }
                         }
                     }
                 }
@@ -175,11 +175,11 @@ private val LocalUnsent = compositionLocalOf<(String) -> Boolean> { { false } }
 
 private fun LazyListScope.card(key: String, content: @Composable () -> Unit) = item("card $key", "card") { Box(Modifier.animateItem().wide().padding(horizontal = 16.dp).padding(bottom = 10.dp)) { content() } }
 
-private fun LazyListScope.entries(all: List<Entry>, list: ListState?, now: Long, open: (Route) -> Unit, hold: (Entry) -> Unit) = items(all, { it.id }, { "entry" }) { e ->
+private fun LazyListScope.entries(all: List<Entry>, list: ListState?, asked: (ChatRow) -> String?, now: Long, open: (Route) -> Unit, hold: (Entry) -> Unit) = items(all, { it.id }, { "entry" }) { e ->
     val tasks = remember(list?.tasks, e.id) { list?.tasks?.rows.orEmpty().filter { it.chat == e.chat?.id && it.going } }
     Column(Modifier.animateItem().wide()) {
         val press = { open(e.chat?.let { Route.Chat(it.id) } ?: Route.Draft(e.name)) }
-        if (e.chat != null) ChatLine(e.chat, tasks, list?.start, now, press) { hold(e) } else ProjectLine(e.project!!, now, press) { hold(e) }
+        if (e.chat != null) ChatLine(e.chat, asked(e.chat), tasks, list?.start, now, press) { hold(e) } else ProjectLine(e.project!!, now, press) { hold(e) }
         if (tasks.isNotEmpty()) Column(Modifier.padding(start = 46.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) { for (w in Home.works(tasks)) Running(w) { open(Route.Task(w[0].chat, w[0].id)) } }
         Between()
     }
@@ -272,7 +272,7 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
     if (at != Instant.MIN) Text(Times.ago(at.toEpochMilli(), now), style = ui(13, color = Theme.faint), maxLines = 1)
 }
 
-@Composable private fun ChatLine(c: ChatRow, tasks: List<Todo>, start: StartsOn?, now: Long, press: () -> Unit, hold: (() -> Unit)?) {
+@Composable private fun ChatLine(c: ChatRow, asked: String?, tasks: List<Todo>, start: StartsOn?, now: Long, press: () -> Unit, hold: (() -> Unit)?) {
     val own = c.atWork(tasks); val unread = c.unread && !own && !c.waiting; val lost = LocalUnsent.current(c.id)
     Line({ Beacon(if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (unread) Beacon.Unread else Beacon.Idle, 8.dp) }, row, press, hold) {
         NameRow(c.name, c.pinned, c.at, now, {
@@ -285,7 +285,7 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         }
         c.topicOf?.let { Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Into, 12, Theme.violet); Text(it, style = ui(13, FontWeight.Medium, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         // Always two lines' room: a row that changes its height as the agent works would shake the list
-        Text(subtitle(c, own, lost), style = ui(14.5, color = if (c.waiting || lost) Theme.attention else if (unread) Theme.text.copy(alpha = 0.85f) else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle(c, asked, own, lost), style = ui(14.5, color = if (c.waiting || lost) Theme.attention else if (unread) Theme.text.copy(alpha = 0.85f) else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -293,8 +293,8 @@ private val row = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
     Sign(glyph, 12.5, color); if (n.isNotEmpty()) Text(n, style = ui(12.5, FontWeight.Medium, color))
 }
 
-private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
-    if (c.waiting) return tr("Waiting for your answer", "Ждёт вашего ответа")
+private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean): String {
+    if (c.waiting) return asked ?: tr("Waiting for your answer", "Ждёт вашего ответа")
     if (notSent) return tr("Your message wasn't sent", "Ваше сообщение не отправлено")
     if (own) return c.doing ?: if (c.status == "thinking") tr("Thinking…", "Думает…") else tr("Working…", "Работает…")
     var p = plainLine(c.preview.orEmpty())
@@ -310,12 +310,12 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
     }
 
 /** The chat over all the projects: always first, before its first message too. */
-@Composable private fun GeneralCard(c: ChatRow?, now: Long, press: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.violet.copy(alpha = 0.11f))) {
+@Composable private fun GeneralCard(c: ChatRow?, asked: String?, now: Long, press: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.violet.copy(alpha = 0.11f))) {
     val lost = c != null && LocalUnsent.current(c.id)
     Line({ Beacon(if (c == null) Beacon.Idle else if (c.waiting) Beacon.Waiting else if (c.busy) Beacon.Working else if (c.unread) Beacon.Unread else Beacon.Idle, 8.dp) }, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), press, null) {
         NameRow(General.name, false, c?.at ?: Instant.MIN, now)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Stack, 12.5, Theme.violet); Text(General.over, style = ui(13, FontWeight.Medium, Theme.violet)) }
-        Text(if (c == null) General.about else subtitle(c, c.busy, lost), style = ui(14.5, color = if (c?.waiting == true || lost) Theme.attention else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (c == null) General.about else subtitle(c, asked, c.busy, lost), style = ui(14.5, color = if (c?.waiting == true || lost) Theme.attention else Theme.muted).copy(lineHeight = 1.3.em), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -346,7 +346,7 @@ private fun subtitle(c: ChatRow, own: Boolean, notSent: Boolean): String {
     LaunchedEffect(q) { if (q.isNotEmpty()) { delay(250); store.findTopics(q)?.let { found = q to it } } } // not while it's being typed
     val theirs = found?.takeIf { it.first == q }?.second; val low = q.lowercase()
     val rows = if (q.isEmpty()) mine else theirs?.map { t -> mine.find { it.id == t.id } ?: t } ?: mine.filter { wordStarts(it.name.lowercase(), low) || wordStarts(it.preview.orEmpty().lowercase(), low) }
-    for (t in rows) key(t.id) { ChatLine(t, emptyList(), null, now, { open(Route.Chat(t.id)) }) { held = t }; Between() }
+    for (t in rows) key(t.id) { ChatLine(t, store.asks(t), emptyList(), null, now, { open(Route.Chat(t.id)) }) { held = t }; Between() }
     if (rows.isEmpty() && store.list != null && (q.isEmpty() || theirs != null)) {
         if (q.isEmpty()) Empty(tr("Ask or talk something over", "Спросить или обсудить"), tr("A question, an idea to think through, something small to get done, apart from your projects.", "Вопрос, мысль, которую надо обдумать, мелкое дело: отдельно от проектов."))
         else Empty(tr("Nothing found", "Ничего не нашлось"), null)

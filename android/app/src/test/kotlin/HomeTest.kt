@@ -69,7 +69,13 @@ class HomeTest {
         assertNull(card(""""agents":[{"id":"claude","state":"ready"}],"forecast":[{"pool":"Claude","used":1,"minutes":300,"resets":1000}]""").gauges[0].worst?.used)
         // No forecast yet: as each agent told it, not Claude's odd windows
         val raw = card(""""agents":[{"id":"claude","state":"ready"},{"id":"antigravity","state":"ready"}],"forecast":[],"limits":{"unifiedWindows":{"five_hour":{"utilization":0.38},"seven_day":{"utilization":0.21},"overage":{"utilization":1}}},"antigravity":{"windows":[{"used":0.2,"minutes":300,"group":"gemini"},{"used":0.6,"minutes":300,"group":"others"}]}""")
-        assertEquals(listOf("38", "60"), raw.gauges.map { it.inside }); assertEquals(2, raw.gauges[1].parts.size)
+        assertEquals(listOf("38%", "60%"), raw.gauges.map { it.inside }); assertEquals(2, raw.gauges[1].parts.size)
         assertEquals("<1%", UsageCard.percent(0.004)); assertEquals("100%", UsageCard.percent(1.0))
+    }
+
+    /** The statistics have a model's id. */
+    @Test fun modelNames() {
+        val m = Models(listOf(ModelInfo("default", "claude-opus-5-6", "Default"), ModelInfo("cx:gpt-6.2-sol", displayName = "GPT-6.2 Sol")))
+        assertEquals(listOf("Opus 5.6", "Haiku 5.5", "GPT-6.2 Sol", "none"), listOf("claude-opus-5-6", "claude-haiku-5-5", "cx:gpt-6.2-sol", "none").map(m::named))
     }
 }

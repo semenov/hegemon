@@ -30,6 +30,8 @@ class TasksTest {
         val now = System.currentTimeMillis().toDouble()
         val all = listOf(t("n1", "new", "b", "steno"), t("r1", "running", room = "x"), t("n2", "new"), t("q", "needs_you"), t("r2", "running", room = "x"), t("w", "waiting"), t("n3", "new", "b", "steno")) + (1..7).map { t("d$it", "done", done = now) } + t("old", "done", done = now - 3 * 86_400_000)
         assertEquals("needs_you 1,q,running 1,r1+r2,waiting 1,w,new 3,of atlas,n2,of steno,n1,n3,today 7,d1,d2,d3,d4,d5,more 7", TaskLine.everywhere(all, now.toLong()).words().joinToString(","))
+        assertEquals("new 1,of atlas,n2,today 0", TaskLine.everywhere(listOf(all[2]), now.toLong(), before = true).words().joinToString(",")) // the way to the history
+        assertEquals("new 1,of atlas,n2", TaskLine.everywhere(listOf(all[2]), now.toLong()).words().joinToString(","))
         val keys = TaskLine.everywhere(all, now.toLong()).map { it.key }; assertEquals(keys.size, keys.toSet().size)
     }
 

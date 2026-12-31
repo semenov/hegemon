@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -193,7 +192,7 @@ private fun here(d: Device): String {
             "По почте понятно, чей это компьютер ${l.computer}. Пришлём письмо со ссылкой, её можно открыть на любом устройстве. Устройствам почта не нужна, им хватает кода."), style = quiet(15))
         OutlinedTextField(mail, Modifier.fillMaxWidth(), textStyle = ui(17, color = Theme.text), placeholder = { Text("you@example.com", style = ui(17, color = Theme.faint)) }, lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Email, ImeAction.Send), onKeyboardAction = { if (good) change(typed) })
-        MainButton(if (busy) tr("Sending…", "Отправляю…") else tr("Send the letter", "Отправить письмо"), Modifier.alpha(if (good) 1f else 0.4f), good) { change(typed) }
+        MainButton(if (busy) tr("Sending…", "Отправляю…") else tr("Send the letter", "Отправить письмо"), enabled = good) { change(typed) }
         if (another) QuietButton(tr("Cancel", "Отмена")) { another = false; error = null }
     }
     error?.let { Text(it, style = ui(14, color = Theme.red)) }

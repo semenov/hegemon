@@ -133,7 +133,8 @@ val Todo.session get() = room?.let { Route.Session(chat, id, it) }
 @Composable fun TasksPage(store: Store, stage: String?, back: () -> Unit, go: (Route) -> Unit) {
     val list = store.list; val all = list?.tasks?.rows.orEmpty(); val now by minute()
     val query = rememberTextFieldState(); val q = query.text.toString().trim(); val found = store.fetched.found
-    val lines = remember(all, now, Language.tongue) { TaskLine.everywhere(all, now) }; val hits = remember(found.open, found.rows, Language.tongue) { TaskLine.found(found.open, found.rows) }
+    val before = store.daysNow(now)?.days?.any { it.n > 0 } == true
+    val lines = remember(all, now, before, Language.tongue) { TaskLine.everywhere(all, now, before) }; val hits = remember(found.open, found.rows, Language.tongue) { TaskLine.found(found.open, found.rows) }
     val state = rememberLazyListState(remember { maxOf(0, lines.indexOfFirst { it.key == " $stage" }) }); val seen = rememberLazyListState()
     LaunchedEffect(q, all) { if (q.isNotEmpty()) { delay(200); if (found.q != q) { found.fresh(q); seen.scrollToItem(0) } else if (seen.firstVisibleItemIndex == 0) found.fresh(q) } }
     var held by remember { mutableStateOf<Todo?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }
