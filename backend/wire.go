@@ -369,6 +369,7 @@ type wireMade struct {
 	Trouble string `json:"trouble,omitempty"`
 	At      int64  `json:"at"`
 	Ended   int64  `json:"ended,omitempty"`
+	Stopped int64  `json:"stopped,omitempty"`
 }
 
 // How a task stands, as the lists have it and what it's counted as.
@@ -443,7 +444,7 @@ func (t Todo) wire() wireTodo {
 		w.Requests = append(w.Requests, r.wire())
 	}
 	for _, m := range t.Made {
-		w.Made = append(w.Made, wireMade{m.Kind, m.ID, m.Name, m.State, m.Why, m.Trouble, m.At, m.Ended})
+		w.Made = append(w.Made, wireMade{m.Kind, m.ID, m.Name, m.State, m.Why, m.Trouble, m.At, m.Ended, m.Stopped})
 	}
 	return w
 }

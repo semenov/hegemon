@@ -5,6 +5,7 @@
 `gate.go`, one for all four agents: `gated` → `gate` → `judge`. OpenCode has no check of its own, so all its commands come here; Claude, Codex and Antigravity check themselves, and only what they don't let through comes.
 
 1. **What needs no model** (`gate_plain.go`, `plainStep`): commands that only read what's no secret, and building and testing the project itself.
+   What looks plain and isn't, found on Dec 31: `TestSeamPlainTricks`. A word that is more than a tool's name (a path, a whole line in quotes) goes to the judge.
    A list of what is known: a command, a flag or a sign of the shell that isn't in it goes to a judge ($, backquotes, braces, any redirection but /dev/null, &, here-documents, assignments).
    Paths are followed through links and have to lie in the project, its own folder where the session works in a copy, temporary folders or what's attached. Secrets are told by name (`hiddenNameRe`), also under a folder searched whole.
    Where the command runs has to be known (Claude doesn't say: full paths only).

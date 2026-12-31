@@ -78,7 +78,7 @@ extension Drafts {
     static func putBack(_ text: String, _ e: Enclosed, in id: String) {
         keep(Quote.together(text, self.text(id) ?? ""), for: id)
         keep(e + enclosed(id), for: id)
-        NotificationCenter.default.post(name: changed, object: id)
+        NotificationCenter.default.post(name: changed, object: id, userInfo: ["back": Quote.split(text).words])
     }
 
     /// Why the last try from this box didn't work, for a screen opened after it.

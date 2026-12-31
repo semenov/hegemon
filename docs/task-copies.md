@@ -109,6 +109,8 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
     - **Cut off in the middle** (killed between putting the files aside and back): `landing_cut.go`. What's to be done is noted before in `was/<time>/.landing.json`; at the start of the server and before the next landing it's finished, or undone if main hadn't moved.
       A file somebody has changed since is left alone, and the next `hegemon task land` names it and where it's kept. `TestLandStaged*`, `TestLandCut*`.
     The user in the middle of a merge or rebase of that branch: left alone, land again later.
+    An ignored file or folder of the user's where the task has one of the other kind stops the merge (`--no-overwrite-ignore`; git would write over it, and say nothing).
+    The branch checked out in another folder while the project's is on something else: that folder moves along (`checkedOut`), or nothing does. Moved alone, the next commit there took the task's work out again.
   - The project's chat works in the main folder meanwhile, small things too, committed at once (`inCopies`, `severalAtOnce`, notes rather than the
     system prompt). So a task doesn't wait for the chat's turn or its background work.
   - `hegemon task add --alone`, "Goes alone" behind the page's ••• menu, "How to do it": waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.

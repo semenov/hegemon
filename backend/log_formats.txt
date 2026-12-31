@@ -13,6 +13,7 @@
 %s: NOT SAVED: %v
 %s: NOT SAVED: %v (%d files)
 %s: a tail without its chat stays
+%s: its copy %s isn't there any more
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
 %v; waiting for it to end, %s at most
@@ -140,6 +141,7 @@ chat %s: task %s: %s
 chat %s: task %s: %v
 chat %s: task %s: a step is for the user to allow
 chat %s: task %s: cancelled (%s)
+chat %s: task %s: done, and its report is told only now
 chat %s: task %s: ends with %d commits left on %s
 chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its changes are %s
@@ -171,6 +173,7 @@ chat %s: the sketch %s is now %s
 chat %s: the user's words have decided its question
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
 chat %s: undo of %s: %v
+chat %s: where its folder went isn't written yet: %v
 chat %s: whether its tasks work in copies isn't known, as before then: %v
 claude: limits: %v
 clone of %s: %v
@@ -285,6 +288,7 @@ project %s forgotten, its folder stays: %s
 project %s is around %s now
 project %s moved to the Trash
 project %s renamed to %s
+project %s: %v
 project %s: its copy %s stays in the Trash: %v
 project %s: its folder was %s, now %s
 project %s: no git: %v

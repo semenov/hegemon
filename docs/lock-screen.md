@@ -13,6 +13,7 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
   `/healthz` wakes the app (`AnswerWake`), the longer it waits the seldomer, half an hour at most. Swiped away by the user, an app isn't started by iOS for that: then it goes when they open it.
 - **Not twice**: always the same `client_id`; the server keeps the last 300 on the disk (`Taken` in the inbox's file).
 - **Too late**: a button whose question is over, or was asked anew with other answers, isn't pressed (409, `over`), and a notification says so. One's own words are passed on all the same.
+  Words written under an older question, or a notice without one, are never a word on a step the task asks to allow by now (`messageIn.late`): they go on as talk, and the step stays asked. "Go on" is for that very stop (`Auto.WhyAt` in the entry's ID).
 - Two answers to the same entry before the first went: the last counts. Answered in the app meanwhile: what waits is dropped.
 
 ## The work on the lock screen and in the Dynamic Island

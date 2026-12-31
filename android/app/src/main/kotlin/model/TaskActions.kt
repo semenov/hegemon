@@ -38,7 +38,10 @@ fun Store.restoreTask(chat: String, id: String) = task(chat, "POST", "restoretod
 fun Store.deleteTask(chat: String, id: String) = task(chat, "DELETE", "todos?todo=" + encoded(id))
 fun Store.orderTasks(chat: String, ids: List<String>) = task(chat, "POST", "ordertodos") { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } }
 /** A ready answer: the one that asked goes on with it. */
-fun Store.answerTask(chat: String, id: String, words: String) = agreed(doer(chat, id)) { task(chat, "POST", "answertodo") { put("id", id); put("text", words); put("client_id", UUID.randomUUID().toString()) } }
+fun Store.answerTask(chat: String, id: String, words: String) = agreed(doer(chat, id)) { act {
+    val body = buildJsonObject { put("id", id); put("text", words); put("client_id", sameAgain.id("todo:$id", words)) }
+    call("POST", "/api/chats/$chat/answertodo", body, 40_000); sameAgain.arrived("todo:$id")
+} }
 /** Its undoing waits for its turn, and isn't wanted any more. */
 fun Store.dropUndo(chat: String, id: String) = task(chat, "POST", "undotodo") { put("id", id); put("drop", true) }
 /** Stops the agent, at all that its session does. */
@@ -262,12 +265,19 @@ class OpenEntry(store: Store, val id: String, field: Field) : Saying(store, fiel
 
 // Answers right from the inbox. The entry leaves the lists at once, and is back if the computer didn't take it.
 
-private fun Store.closing(e: InboxEntry, path: String, body: JsonObjectBuilder.() -> Unit): Job {
+/** The number of an answer that may have arrived although the connection was lost: sent again the same, it isn't taken twice (SameAgain.swift). */
+class SameAgain {
+    private val tried = HashMap<String, Pair<String, String>>()
+    fun id(place: String, what: String): String = (tried[place]?.takeIf { it.first == what } ?: (what to UUID.randomUUID().toString()).also { tried[place] = it }).second
+    fun arrived(place: String) { tried -= place }
+}
+
+private fun Store.closing(e: InboxEntry, path: String, then: () -> Unit = {}, body: JsonObjectBuilder.() -> Unit): Job {
     closedHere = closedHere + e.id
-    return act { try { call("POST", path, buildJsonObject(body), 40_000) } catch (x: IOException) { closedHere = closedHere - e.id; throw x } }
+    return act { try { call("POST", path, buildJsonObject(body), 40_000); then() } catch (x: IOException) { closedHere = closedHere - e.id; throw x } }
 }
 /** By a button; a question of a task has its page. */
-fun Store.answer(e: InboxEntry, words: String) = agreed(hears(e)) { closing(e, "/api/chats/${e.chat}/messages") { put("text", words); put("client_id", UUID.randomUUID().toString()); put("answers", e.item.orEmpty()) } }
+fun Store.answer(e: InboxEntry, words: String) = agreed(hears(e)) { closing(e, "/api/chats/${e.chat}/messages", { sameAgain.arrived(e.id) }) { put("text", words); put("client_id", sameAgain.id(e.id, words)); put("answers", e.item.orEmpty()) } }
 /** To a permission, or to the questions of the agent's own tool. Allow and Deny say nothing of the person's own. */
 fun Store.answer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>? = null) { if (answers == null) goAnswer(e, ask, allow, null) else agreed(hears(e)) { goAnswer(e, ask, allow, answers) } }
 private fun Store.goAnswer(e: InboxEntry, ask: Item, allow: Boolean, answers: Map<String, String>?) = closing(e, "/api/chats/${e.chat}/answer") {

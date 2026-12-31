@@ -39,6 +39,7 @@ type Auto struct {
 	On     bool   `json:"on"`               // !Paused, for the app
 	Paused bool   `json:"paused,omitempty"` // by the user, or by itself (Why)
 	Why    string `json:"why,omitempty"`
+	WhyAt  int64  `json:"why_at,omitempty"` // when it stopped by itself, unix ms: it may again, for the same reason
 	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
 	Spare  int    `json:"spare,omitempty"`  // with Until: it isn't used up, so much of it is left, in percent (spare.go)
 	Cap    int    `json:"cap,omitempty"`    // with Spare: the user's ceiling for tasks is reached, in percent (pace.go)
@@ -286,6 +287,10 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 	}
 	engine := engineOf(model)
 	switch {
+	case noUseTrying(failed) != "" && j.Report != "" && j.Report != putAsideToMerge: // only the sentence after the report failed: what it reported holds
+		if out := signedOutAgent(noUseTrying(failed)); out != "" {
+			loginLost(out)
+		}
 	case noUseTrying(failed) != "":
 		c.taskOver(j, "failed", noUseTrying(failed))
 	case (stopped || j.StopBy != "") && (j.Report == "" || j.Report == putAsideToMerge): // it waits for Start now, or it would begin again at once
@@ -410,6 +415,14 @@ func (c *Chat) stepJob(id string) {
 	i := c.todoAt(id)
 	if i < 0 {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
+		// The task is saved at once, its job and the news with the chat, a moment later: a job still here means the server
+		// crashed in between, and nobody has been told.
+		if at := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == id && !t.Cancelled }); at >= 0 {
+			t := c.doneTodos[at]
+			log.Printf("chat %s: task %s: done, and its report is told only now", c.meta.ID[:8], t.Key)
+			c.tell(newsDone, t, t.Result)
+			c.showOutcome(id)
+		}
 		return
 	}
 	now := c.withDoer(c.todos[i])
@@ -1057,7 +1070,7 @@ func (c *Chat) sendFailed(id string, status int, resp any) {
 // autoStop holds the queue, with nobody there to see it. Caller holds c.mu.
 func (c *Chat) autoStop(why string) {
 	log.Printf("chat %s: tasks stopped: %s", c.meta.ID[:8], why)
-	c.setAuto(func(a *Auto) { a.Paused, a.Why, a.Fails = true, why, 0 })
+	c.setAuto(func(a *Auto) { a.Paused, a.Why, a.WhyAt, a.Fails = true, why, time.Now().UnixMilli(), 0 })
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The tasks stopped: " + why})
 	c.tell(newsHalted, Todo{}, clip(why, 600))
 	c.notifyTask("stop", Todo{}, why, russian(why))

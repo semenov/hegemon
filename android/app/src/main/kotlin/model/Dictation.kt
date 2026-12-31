@@ -116,6 +116,9 @@ class Dictation(private val world: World, private val store: Store, private val 
         if (all === sound) { mic = null; allIn = true }
     }
 
+    /** These came back into the field: what's being said doesn't take their place. */
+    fun precede(words: String) { if (active && words.isNotBlank()) splice = splice.after(words) }
+
     /** Drops what was said. */
     fun cancel() {
         if (!active) return

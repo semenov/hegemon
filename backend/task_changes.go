@@ -48,7 +48,7 @@ func (t Todo) commitsOf() (out []workOf) {
 			if i < 0 {
 				i, out = len(out), append(out, workOf{Repo: p.Path})
 			}
-			out[i].Cut = out[i].Cut || len(p.Commits) == commitsKept
+			out[i].Cut = out[i].Cut || len(p.Commits) >= commitsKept
 			for _, c := range p.Commits {
 				if !slices.Contains(out[i].Commits, c) {
 					out[i].Commits = append(out[i].Commits, c)
@@ -65,7 +65,7 @@ func (t Todo) commitsOf() (out []workOf) {
 		for _, p := range r.Repos {
 			for _, b := range p.Unfinished {
 				if len(b.Commits) > 0 {
-					out = append(out, workOf{p.Path, b.Name, b.Commits, len(b.Commits) == commitsKept})
+					out = append(out, workOf{p.Path, b.Name, b.Commits, len(b.Commits) >= commitsKept})
 				}
 			}
 		}

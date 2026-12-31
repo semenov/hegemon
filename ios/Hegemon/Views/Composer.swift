@@ -716,7 +716,13 @@ struct Composer: View {
         guard n.object as? String == draftKey else { return }
         let d = Drafts.text(draftKey) ?? ""
         withAnimation(.snappy) {
-            if dictation.active { quotes = Quote.split(d).quotes } else { fill(d) } // the words are still being heard
+            if dictation.active { // the words are still being heard: what came back stands before them
+                quotes = Quote.split(d).quotes
+                if let back = n.userInfo?["back"] as? String, !back.isEmpty {
+                    splice.precede(back)
+                    text = Quote.together(back, text)
+                }
+            } else { fill(d) }
             enclosed = Drafts.enclosed(draftKey)
         }
         takeFocus(after: .milliseconds(50))

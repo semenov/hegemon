@@ -197,6 +197,8 @@ func init() {
 }
 
 var (
+	pythonRe      = regexp.MustCompile(`^python[\d.]*$`)
+	sedSetRe      = regexp.MustCompile(`\[\^?[\w .-]+\]`)
 	plainNumberRe = regexp.MustCompile(`^[+-]?\d+$`)
 	sedPrintRe    = regexp.MustCompile(`^\s*(?:(?:\d+|\$|/[^/\\\n]+/)(?:,(?:\d+|\$|/[^/\\\n]+/))?[pq=]\s*(?:;\s*|$))+$`)
 	// s/a/b/ without its flags w and e
@@ -337,7 +339,7 @@ func (p *plainLook) command(name string, args []plainWordAt, piped bool) bool {
 			w = append(w, a.text)
 		}
 		if i := slices.Index(w, "--"); len(w) > 0 && w[0] == "heavy" && i > 0 && i+1 < len(w) { // what it runs, when there's room
-			return !args[i+1].glob && p.command(filepath.Base(w[i+1]), args[i+2:], piped)
+			return !args[i+1].glob && p.command(w[i+1], args[i+2:], piped)
 		}
 		return hegemonReads.MatchString(strings.Join(w, " ")) || len(w) == 3 && w[0] == "task" && w[1] == "step"
 	case "sleep":
@@ -345,7 +347,10 @@ func (p *plainLook) command(name string, args []plainWordAt, piped bool) bool {
 	case "date":
 		return len(args) == 0 || len(args) == 1 && strings.HasPrefix(args[0].text, "+")
 	}
-	if strings.HasPrefix(name, "python") && len(args) > 1 && args[0].text == "-m" && args[1].text == "pytest" {
+	if name == "printf" && len(args) > 0 && strings.HasPrefix(args[0].text, "-") { // -v sets a variable, PATH too
+		return false
+	}
+	if pythonRe.MatchString(name) && len(args) > 1 && args[0].text == "-m" && args[1].text == "pytest" {
 		name, args = "pytest", args[2:]
 	}
 	if b, ok := plainBuilds[name]; ok {
@@ -357,7 +362,7 @@ func (p *plainLook) command(name string, args []plainWordAt, piped bool) bool {
 
 func (p *plainLook) tool(name string, t plainTool, args []plainWordAt, piped bool) bool {
 	var files []plainWordAt
-	recursive, listed := name == "rg", false
+	recursive, listed := name == "rg" || name == "diff", false // diff shows the files of a folder without being told to go into it
 	free := t.free
 	plain := false // after --
 	for i := 0; i < len(args); i++ {
@@ -379,7 +384,7 @@ func (p *plainLook) tool(name string, t plainTool, args []plainWordAt, piped boo
 		if args[i].glob || !t.flags.MatchString(a) {
 			return false
 		}
-		if strings.HasSuffix(name, "grep") && !strings.HasPrefix(a, "--") && strings.ContainsAny(a, "rR") || name == "diff" && strings.Contains(a, "r") {
+		if strings.HasSuffix(name, "grep") && !strings.HasPrefix(a, "--") && strings.ContainsAny(a, "rR") {
 			recursive = true
 		}
 		if a == "--files" {
@@ -433,6 +438,10 @@ func (p *plainLook) sed(args []plainWordAt) bool {
 		}
 		args = args[1:]
 	}
+	// In [/] the sign that ends the pattern is a mere sign to the sed of macOS, and not to our expressions.
+	if len(args) > 0 && strings.Contains(sedSetRe.ReplaceAllString(args[0].text, ""), "[") {
+		return false
+	}
 	if len(args) == 0 || args[0].glob || !(quiet && sedPrintRe.MatchString(args[0].text)) && !sedSwapRe.MatchString(args[0].text) {
 		return false
 	}
@@ -447,6 +456,9 @@ func (p *plainLook) sed(args []plainWordAt) bool {
 // awk may only count and print: no other programs or files, by any of its ways.
 func (p *plainLook) awk(args []plainWordAt, piped bool) bool {
 	for len(args) > 0 && strings.HasPrefix(args[0].text, "-F") {
+		if args[0].glob || len(args) > 1 && args[1].glob { // file names could become the program
+			return false
+		}
 		if args[0].text == "-F" {
 			args = args[1:]
 		}
@@ -504,6 +516,7 @@ func (p *plainLook) git(args []plainWordAt) bool {
 	if !lists && !slices.Contains(gitReads, what) {
 		return false
 	}
+	outside := what == "diff" && p.outsideRepo(at.text, args[1:]) // it compares folders then, whatever is in them
 	for _, a := range args[1:] {
 		switch {
 		case strings.HasPrefix(a.text, "-"):
@@ -523,12 +536,27 @@ func (p *plainLook) git(args []plainWordAt) bool {
 				a.text = filepath.Join(at.text, a.text)
 			}
 			_, in, of := strings.Cut(a.text, ":") // HEAD:.env
-			if of && hiddenPath(in) || !p.file(a, true, false) {
+			if of && hiddenPath(in) || !p.file(a, true, outside) {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+// outsideRepo: one of the operands isn't in the repository git is run in.
+func (p *plainLook) outsideRepo(at string, args []plainWordAt) bool {
+	dir := absIn(at, p.cwd)
+	top := realPath(dir)
+	for ; !there(filepath.Join(top, ".git")); top = filepath.Dir(top) {
+		if top == filepath.Dir(top) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(args, func(a plainWordAt) bool {
+		to := absIn(a.text, dir)
+		return !strings.HasPrefix(a.text, "-") && !within(to, top) && !within(realPath(to), top)
+	})
 }
 
 func (p *plainLook) build(name string, args []plainWordAt, does, flags *regexp.Regexp) bool {
@@ -551,7 +579,7 @@ func (p *plainLook) build(name string, args []plainWordAt, does, flags *regexp.R
 			return false
 		}
 		if strings.HasPrefix(a.text, "-") {
-			if !flags.MatchString(a.text) {
+			if !flags.MatchString(a.text) || name == "xcodebuild" && i > 0 && (args[i-1].text == "-destination" || xcodeValueRe.MatchString(args[i-1].text)) { // a flag's value: what follows is no value then
 				return false
 			}
 			continue

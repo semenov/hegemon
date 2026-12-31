@@ -123,6 +123,9 @@ and **Settings › Deleted chats** (the row is there only when there's something
 - The project's copies come back only to the same folder; else they're made anew, their branches are in the project's git.
 - The deleted `*Chat` still saves its agent's last words in `chats/deleted/`: `letGone` ends that before another one is made of the file, or two would write it.
 - Not in the list: chats where nothing was ever said. A project without a chat isn't there either: its folder is in the Trash.
+- **What went is written down before and after it goes** (`deleting`): when the chat's file can't be moved then (a full disk) or the server ends in the middle, it stays on the list, and deleting it again goes on from there. So `meta.deleted` may be there in a chat that isn't deleted.
+- **Under another name** the project forgets the copies it had (`dropLostCopies`): another project's may be at those paths by now, and `git worktree repair` would turn them over to it.
+- A connected project whose folder can't be reached: nothing in its copies can be committed, so they come back from the Trash with it. An unfinished task's temporary folder stays a week from the deletion.
 
 `TestRestore*`.
 

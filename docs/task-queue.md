@@ -139,7 +139,7 @@ Copies and merging: `docs/task-copies.md`.
     A run's note tells the agent the rule and the run before.
   - **In the general chat it's a message to that chat** (`From` "On schedule"), which has no tasks: so comes a morning's summary of all projects; the agent looks with `hegemon task list` and the answer gives the notification. It counts as the user's word (`turnBy`).
     While the agent is busy, signed out or at its limit it waits. Nobody has one unasked. From there `--project` sets one up in a project.
-  - `Next` is kept in `schedules.json` (in the daily copy too). Missed while the computer slept or was off: done once, whatever the number, as soon as the server looks (every 10 s). The computer isn't woken for it. In an archived project the time passes by.
+  - `Next` is kept in `schedules.json` (in the daily copy too). Missed while the computer slept or was off: done once, whatever the number, as soon as the server looks (every 10 s). The computer isn't woken for it. In an archived project the time passes by; one for once is paused then.
   - If the last run is still on the list (waits, goes, asks the user), the next is passed over and noted (`Over`). One that failed holds nothing up, or a night without a network would end it all; two failures in a row stop the list anyway.
   - A run's task has the ID `<schedule>-<its time>`: a server that died between adding it and noting so doesn't add it twice. What was for once is gone after its time, its task stays in the history.
   - The time is by the computer's clock, days of the month past the month's end are its last day. More than times and days (every other week, "every 20 minutes") wasn't built.

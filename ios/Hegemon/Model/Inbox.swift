@@ -198,12 +198,15 @@ extension AppStore {
     /// Your answer, by a button; what the inbox then says, the computer tells.
     func answer(_ e: InboxEntry, _ reply: String) async -> String? {
         if let no = await Consent.shared.stops(engine(of: e)) { return no }
-        return await closing(e) {
+        let cid = SameAgain.id(e.id, reply)
+        let error = await closing(e) {
             switch e.kind {
-            case "task": try await call("POST", "/api/chats/\(e.chat)/answertodo", body: ["id": e.task ?? "", "text": reply, "client_id": UUID().uuidString], timeout: 40)
-            default: try await call("POST", "/api/chats/\(e.chat)/messages", body: ["text": reply, "client_id": UUID().uuidString, "answers": e.item ?? ""], timeout: 40)
+            case "task": try await call("POST", "/api/chats/\(e.chat)/answertodo", body: ["id": e.task ?? "", "text": reply, "client_id": cid], timeout: 40)
+            default: try await call("POST", "/api/chats/\(e.chat)/messages", body: ["text": reply, "client_id": cid, "answers": e.item ?? ""], timeout: 40)
             }
         }
+        if error == nil { SameAgain.arrived(e.id) }
+        return error
     }
 
     /// A request for a permission, or an agent's question tool.

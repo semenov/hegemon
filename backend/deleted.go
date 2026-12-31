@@ -34,12 +34,29 @@ type movedAway struct {
 
 // folder is where the chat's own folder went; the others are the project's copies.
 func (d *deletion) folder(dir string) movedAway {
+	at := movedAway{From: dir}
 	for _, m := range d.Moved {
 		if m.From == dir {
-			return m
+			if at = m; m.inTrash() {
+				break // the first: what was there after a deletion that failed halfway is an empty one
+			}
 		}
 	}
-	return movedAway{From: dir}
+	return at
+}
+
+// deleting is what's written down of the chat's deletion that begins now, or goes on from one that failed halfway. Caller holds c.mu.
+func (c *Chat) deleting() *deletion {
+	d := &deletion{Dir: c.projectDir(), Folder: fileNumber(c.projectDir())}
+	if was := c.meta.Deleted; was != nil {
+		before := was.folder(was.Dir).inTrash() || was.Place != nil && was.Tasks != "" // else its folder has never gone, or is back
+		if before {
+			*d = *was
+		}
+		d.Moved, d.Tasks = slices.DeleteFunc(slices.Clone(was.Moved), func(m movedAway) bool { return !m.inTrash() }), was.Tasks
+	}
+	d.At = time.Now().UnixMilli()
+	return d
 }
 
 // inTrash: it's still there, or can't be looked at.
@@ -280,6 +297,9 @@ func (c *Chat) projectBack(d *deletion) error {
 		words = append(words, "Its folder is no longer in the Trash: it has a new, empty one")
 	}
 
+	if name != "" {
+		c.foldersBack(name, was, d)
+	}
 	if d.Tasks != "" { // what was due meanwhile isn't made up for
 		for _, s := range schedulesOf(d.Tasks) {
 			if !s.Paused {
@@ -313,14 +333,6 @@ func (c *Chat) projectBack(d *deletion) error {
 		}
 		c.movedFrom(was)
 		c.moveRoomsFrom(was)
-	} else {
-		for _, m := range d.Moved { // its copies fit only the same folder; one that doesn't come is made anew
-			if m.From != was && m.inTrash() && !there(m.From) {
-				if err := m.back(m.From); err != nil {
-					log.Printf("project %s: its copy %s stays in the Trash: %v", name, m.From, err)
-				}
-			}
-		}
 	}
 	if name != called {
 		words = append(words, "There's another project "+called+" by now: this one is called "+name)
@@ -343,6 +355,59 @@ func (c *Chat) projectBack(d *deletion) error {
 	return c.comesBack(words...)
 }
 
+// foldersBack: the project's folder is there again; its copies fit only the one they were of, and one that doesn't come is made anew.
+func (c *Chat) foldersBack(name, was string, d *deletion) {
+	dir, err := projectDir(name)
+	if err != nil {
+		log.Printf("project %s: %v", name, err)
+		return
+	}
+	if dir != was {
+		for _, repo := range append([]string{dir}, innerRepos(dir)...) {
+			if repo != dir {
+				repo = repoAt(dir, repo)
+			}
+			dropLostCopies(repo)
+		}
+		return
+	}
+	for _, m := range d.Moved {
+		if m.From != was && m.inTrash() && !there(m.From) {
+			if err := m.back(m.From); err != nil {
+				log.Printf("project %s: its copy %s stays in the Trash: %v", name, m.From, err)
+			}
+		}
+	}
+}
+
+// dropLostCopies: the repository, under another name than before, still counts as its own the copies it had, by their paths. Another
+// project's may be there now, and git would take them for its own: hold its branches back, or turn them over to it (worktree repair).
+// What was in them is on the tasks' branches (park).
+func dropLostCopies(repo string) {
+	all := filepath.Join(repo, ".git", "worktrees")
+	in, _ := os.ReadDir(all)
+	for _, e := range in {
+		own := filepath.Join(all, e.Name())
+		b, err := os.ReadFile(filepath.Join(own, "gitdir"))
+		at := strings.TrimSpace(string(b)) // the copy's .git
+		if err != nil || !within(at, copiesRoot()) && !within(at, realPath(copiesRoot())) {
+			continue
+		}
+		b, err = os.ReadFile(at)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		to, _ := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir: ")
+		if err == nil && realPath(to) == realPath(own) {
+			continue
+		}
+		log.Printf("%s: its copy %s isn't there any more", repo, filepath.Dir(at))
+		if err := os.RemoveAll(own); err != nil {
+			log.Printf("project %s: %v", repo, err)
+		}
+	}
+}
+
 // besideNew: the folder is there with a chat of its own, begun since. That one stays the project's and gets the old tasks, the open ones for
 // the user to start; this one can be read and gone on with as a topic.
 func (c *Chat) besideNew(other *Chat, d *deletion) error {
@@ -357,6 +422,7 @@ func (c *Chat) besideNew(other *Chat, d *deletion) error {
 	if c.meta.Title != name {
 		c.meta.Title = strings.TrimSuffix(name+": "+c.meta.Title, ": ")
 	}
+	c.heardOf(slices.DeleteFunc(append(slices.Clone(c.meta.Telling), c.meta.News...), func(n TaskNews) bool { return !n.ends() })) // reports nobody has read
 	c.meta.Titled, c.meta.TaskRules, c.meta.News, c.meta.Telling, c.meta.TellingID = true, "", nil, nil, ""
 	c.setAuto(func(a *Auto) { *a = Auto{} })
 	unsorted, later := c.meta.Unsorted, c.meta.Later // go with the tasks
@@ -389,8 +455,14 @@ func (c *Chat) besideNew(other *Chat, d *deletion) error {
 			r.mu.Unlock()
 		}
 	}
-	other.meta.Unsorted = append(slices.Clone(other.meta.Unsorted), unsorted...)
+	for _, u := range unsorted {
+		u.Asked = max(u.Asked, 1) // it isn't woken for them, as in projectBack
+		other.meta.Unsorted = append(slices.Clone(other.meta.Unsorted), u)
+	}
 	for _, l := range later {
+		if l.Told == 0 {
+			l.Due = 0 // it had come due, and the news of it is gone: due again
+		}
 		other.meta.LaterN++
 		l.N = other.meta.LaterN
 		other.meta.Later = append(slices.Clone(other.meta.Later), l)

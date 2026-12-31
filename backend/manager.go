@@ -454,7 +454,7 @@ func (c *Chat) newsTurn(turn *Item) {
 		if !news { // for the user, who had written meanwhile
 			said = ""
 		}
-		c.heardOf(slices.DeleteFunc(slices.Clone(c.meta.Telling), func(n TaskNews) bool { return n.Sorted }))
+		c.heardOf(c.meta.Telling)
 		c.sortReports(c.meta.Telling, marks, said)
 	}
 	c.dropVeiled()

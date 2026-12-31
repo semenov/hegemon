@@ -171,7 +171,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	i := c.todoAt(todo)
 	word := ""
 	if i >= 0 && c.todos[i].asksPermit() { // may a step of it run: the user's own yes, and nobody else's (permits.go)
-		word = permitWord(in.Text, c.todos[i].talkedSince())
+		if !in.late {
+			word = permitWord(in.Text, c.todos[i].talkedSince())
+		}
 		if in.by != "" {
 			return 409, errBody("This task asks the user to allow a step, and only they can answer that")
 		}

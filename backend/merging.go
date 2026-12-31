@@ -141,6 +141,20 @@ func gitWaits(dir string, args ...string) error {
 	}
 }
 
+// checkedOut is the folder that has the branch checked out, "" if none is there.
+func checkedOut(main, branch string) string {
+	out, _ := git(main, "worktree", "list", "--porcelain", "-z")
+	at := ""
+	for _, l := range strings.Split(out, "\x00") {
+		if dir, ok := strings.CutPrefix(l, "worktree "); ok {
+			at = dir
+		} else if l == "branch refs/heads/"+branch && isDir(at) {
+			return at
+		}
+	}
+	return ""
+}
+
 func (w workplace) move(l *landing) error {
 	if op := underWay(w.Main); op != "" && (gitBranch(w.Main) == w.Base || rebased(w.Main) == w.Base) {
 		return fmt.Errorf("a %s is under way in the project's folder, by the user or the chat: %s can't move until it's over. Leave it to them, wait some minutes and land again; if it's still there after half an hour, report the task as blocked", op, w.Base)
@@ -148,6 +162,12 @@ func (w workplace) move(l *landing) error {
 	if on, err := branchOf(w.Main); err != nil {
 		return err
 	} else if on != w.Base { // the folder is on another branch: only main moves
+		if at := checkedOut(w.Main, w.Base); at != "" { // with the folder that has it: else the next commit there would take the task's work out again
+			if err := gitWaits(at, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", "--no-overwrite-ignore", l.Head); err != nil {
+				return fmt.Errorf("%s stays where it was. It's checked out in another folder, %s, and can't move there: leave that folder to the user and report the task as blocked, naming it. %v", w.Base, at, err)
+			}
+			return nil
+		}
 		_, err := git(w.Main, "update-ref", "-m", "hegemon: "+w.Branch, "refs/heads/"+w.Base, l.Head, l.From)
 		return err
 	}
@@ -230,7 +250,7 @@ func (w workplace) forward(l *landing) error {
 		}
 		was[f] = true
 	}
-	err = gitWaits(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", l.Head)
+	err = gitWaits(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", "--no-overwrite-ignore", l.Head)
 	if !errors.Is(err, errGitLate) {
 		return err
 	}
@@ -586,7 +606,7 @@ func (o *overlap) settled(dir string, now []byte) (bool, error) {
 			return false, err
 		}
 		o.Then, o.ThenAt = b, true
-		return !strings.Contains("\n"+string(b), "\n"+joinMark+"\n"), nil
+		return !strings.Contains("\n"+string(b), "\n"+joinMark), nil // whatever the file's line ends are
 	}
 	first := cmp.Or(string(o.Then), string(o.Mine))
 	if !o.At {

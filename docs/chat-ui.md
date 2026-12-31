@@ -84,6 +84,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - **Take back** (hgm-x3bx4b, Dec 31): beside "Queued, … will read it next", for a message its agent hasn't read. It leaves the chat and is in the box again, before what's typed there, with pictures, files and secrets (`Model/TakeBack.swift`).
   - The computer says which (`takeable`): one of the user's own to an agent already at work. Not the one an answer begins with, an answer to a question (that has closed it), a command, or a word in a task's talk. By agent: `docs/engines.md`, Queued messages.
   - Read meanwhile: "… has read it already", and nothing changes. The connection breaks: asked again till there's a yes or no, else the words might be nowhere.
+  - While one dictates it stands before what's being said (`Splice.precede`): what's heard is put into the text as it was when the dictation began.
   - What was attached is taken from memory (`Outbox.recent`, the last five), else fetched from the computer *before* the message is taken back. A secret is only in memory: sent from another device or before a new start, the button isn't there.
   - In the caption's own line: a row of its own would move the chat as it comes and goes. Not on Android yet.
 - **Replying to a place** (hgm-erupkf, Dec 31, `Views/Quotes.swift`): "Reply" ("Ответить") in the menu of selected text, before "Discuss separately", in answers, your own messages, code blocks and tables. What was selected stands over the text in the

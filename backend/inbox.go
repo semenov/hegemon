@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -180,6 +181,9 @@ func (c *Chat) entries() (out []Entry) {
 		e := c.entry()
 		e.Kind, e.Need, e.By = "stopped", needDecide, Author{Kind: auApp}
 		e.ID = "s/" + c.meta.ID + "/" + clip(safeName(a.Why), 40)
+		if a.WhyAt > 0 { // an old notification's "Go on" isn't for a stop that came after it
+			e.ID += "/" + strconv.FormatInt(a.WhyAt, 10)
+		}
 		e.Question, e.Ru = "The tasks stopped: "+a.Why, "Задачи остановились: "+russian(a.Why)
 		for it := range c.backward() {
 			if it.Kind == "notice" && strings.HasPrefix(it.Text, "The tasks stopped: ") {

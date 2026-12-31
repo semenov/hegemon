@@ -48,6 +48,9 @@ struct Splice: Equatable {
         c.unicodeScalars.first.map { (0x400...0x4FF).contains($0.value) } ?? false
     }
 
+    /// Words that came back into the field meanwhile (a message taken back) stand before all that's in it.
+    mutating func precede(_ words: String) { before = words + "\n\n" + before }
+
     /// Between the text before and the words, and between the words and the text after.
     var gapBefore: String {
         guard let c = before.last, !c.isWhitespace, !(tidy && Self.opening.contains(c)) else { return "" }

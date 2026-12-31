@@ -580,22 +580,25 @@ func renamePlace(old, name string) error {
 }
 
 // forgetPlace takes the project off the list. Its folder stays, with everything in it; our copies of it go, what's unfinished
-// in them committed to the tasks' branches (trashCopies). Safe with the chat's lock held.
-func forgetPlace(name string) error {
+// in them committed to the tasks' branches (trashCopies). Where the folder can't be reached nothing can be committed: the copies that went to
+// the Trash with work in them are told, to come back with the project. Safe with the chat's lock held.
+func forgetPlace(name string) (moved []movedAway, err error) {
 	p, ok := placeOf(name)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	if look(p.Path, 5*time.Second).State != lookThere {
 		for _, n := range copyNumbers(p.Path) {
-			if _, err := moveToTrash(copyDir(p.Path, n)); err != nil {
-				return err
+			to, err := moveToTrash(copyDir(p.Path, n))
+			if err != nil {
+				return moved, err
 			}
+			moved = append(moved, movedAway{copyDir(p.Path, n), to})
 		}
 	} else {
 		copies := copiesOf(p.Path)
-		if _, err := trashCopies(p.Path); err != nil {
-			return err
+		if moved, err := trashCopies(p.Path); err != nil {
+			return moved, err
 		}
 		for _, n := range copies { // or git would go on listing them in the user's repository
 			if at := copyDir(p.Path, n); !there(at) {
@@ -604,11 +607,11 @@ func forgetPlace(name string) error {
 		}
 	}
 	if err := changePlaces(func(m map[string]place) { delete(m, name) }); err != nil {
-		return err
+		return moved, err
 	}
 	dropDescription(name) // another folder may come by that name
 	log.Printf("project %s forgotten, its folder stays: %s", name, p.Path)
-	return nil
+	return moved, nil
 }
 
 // changeIfPlaced: a folder of the projects' folder with a name of its own (nameDoubles) has gone to the Trash.

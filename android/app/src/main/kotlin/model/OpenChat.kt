@@ -117,6 +117,7 @@ class Field(private val world: World, val store: Store, private val box: String)
     /** Comes back, before what's typed here. */
     fun putBack(t: Taken) {
         val (over, words) = Quote.split(t.text)
+        dictation.precede(words)
         state.setTextAndPlaceCursorAtEnd(listOf(words, text).filter { it.isNotBlank() }.joinToString("\n\n"))
         quotes.addAll(0, over.filter { it !in quotes })
         enclosed.addAll(0, t.enclosed); secrets.addAll(0, t.secrets); typed()

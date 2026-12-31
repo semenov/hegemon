@@ -508,7 +508,7 @@ const ownTask = ownOne + `(?:(?: &&|;) ` + ownOne + `)*`
 
 var (
 	taskLineRe = regexp.MustCompile(`^` + ownTask + `$`)
-	taskHereRe = regexp.MustCompile(`^(` + ownTask + `) <<-? ?'(\w+)'$`)
+	taskHereRe = regexp.MustCompile(`^(` + ownTask + `) << ?'(\w+)'$`)
 )
 
 // startsOther: `hegemon task run` in it starts a command, and that's what is to be reviewed.

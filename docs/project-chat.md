@@ -61,6 +61,7 @@ How tasks are queued: `docs/task-queue.md`; work for other projects and HQ: `doc
     - Tests: `TestNewsShown`, `TestNewsLines`, `TestOldNews`; the look: `tools/stage-news.py`, `NewsLook`; on the Mac `-demoNews YES` opens the sheet.
   - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
+    The report is on the disk at once, the news a second later: a job whose task is done already (`stepJob`) means a crash in between, and the news is told then.
     The end of a task (`ends`: done, failed) isn't dropped after several errors, nor when over 200 have gathered (`newsKept`).
   - **What the chat still has to do is kept by the app, not by the conversation** (`backend/ledger.go`; hgm-aak4ms, the user, Dec 31: "couldn't something get lost, because of a compact say… should we make some confirmation of delivery, or keep them
     persistently"). Told isn't sorted: after a silent answer nobody could tell "read, nothing to do" from "passed over a finding", and promises lived in the conversation alone. In the chat's meta, the apps don't get it:

@@ -27,6 +27,27 @@ import XCTest
         XCTAssertEqual(Quote.split("> a\nb").words, "> a\nb")
     }
 
+    /// A message taken back while one dictates stands before what's being said, and stays.
+    func testBackWhileDictating() {
+        var a = Splice("")
+        a.precede("Taken back")
+        XCTAssertEqual(a.text(a.fit("Said", isWord: { _ in true })), "Taken back\n\nSaid")
+        var b = Splice("One two", at: NSRange(location: 3, length: 0))
+        b.precede("Taken back")
+        XCTAssertEqual(b.text("said"), "Taken back\n\nOne said two")
+    }
+
+    /// An answer whose arrival isn't known goes under the same number, any other under its own.
+    func testSameAgain() {
+        let one = SameAgain.id("t", "Yes")
+        XCTAssertEqual(SameAgain.id("t", "Yes"), one)
+        XCTAssertNotEqual(SameAgain.id("u", "Yes"), one)
+        SameAgain.arrived("t")
+        XCTAssertNotEqual(SameAgain.id("t", "Yes"), one)
+        let two = SameAgain.id("t", "Yes")
+        XCTAssertNotEqual(SameAgain.id("t", "Yes", Enclosed(secrets: [SecretAttachment(value: "x")])), two)
+    }
+
     func testDraft() async {
         let box = "m|quotes"
         _ = Drafts.take(box)

@@ -123,6 +123,13 @@ func dropScratch(now time.Time) {
 		c.scratchUses(uses)
 		c.mu.Unlock()
 	}
+	for _, t := range storedTasks() { // of a deleted project: it may come back
+		if at := t.Project[strings.LastIndex(t.Project, "@")+1:]; strings.HasPrefix(t.Project, "trash/") && t.Room != "" && t.Done == 0 && t.Status != stDone {
+			if gone, err := time.ParseInLocation("20060102-150405", at, time.Local); err == nil {
+				uses[t.Room] = scratchUse{over: gone.UnixMilli(), named: true}
+			}
+		}
+	}
 	open := openRooms()
 	programsNow := sync.OnceValues(programs) // looked at only if one is due
 	for _, e := range in {

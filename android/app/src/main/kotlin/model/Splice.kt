@@ -21,6 +21,9 @@ data class Splice(val before: String = "", val after: String = "", private val t
     /** The words go on a sentence begun before them. */
     private val midSentence get() = before.lastOrNull { it != ' ' && it != '\t' }.let { it != null && it != '\n' && it !in ".!?…" }
 
+    /** Words that came back into the field meanwhile (a message taken back) stand before all that's in it. */
+    fun after(words: String) = copy(before = words + "\n\n" + before)
+
     /** Between the text before and the words, and between the words and the text after. */
     val gapBefore get() = before.lastOrNull().let { if (it == null || it.isWhitespace() || tidy && it in "([{«“\"") "" else " " }
     val gapAfter get() = after.firstOrNull().let { if (it == null || it.isWhitespace() || it in ".,!?;:…)]}»”") "" else " " }

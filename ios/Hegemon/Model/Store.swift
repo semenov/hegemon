@@ -1831,8 +1831,13 @@ final class ChatModel: Identifiable {
     func answerTodo(_ todo: String, _ text: String, _ with: Enclosed = Enclosed(), talk: Bool = false) async -> String? {
         if let no = await Consent.shared.stops(engine(ofTask: todo)) { return no }
         Haptics.send()
-        var body: [String: Any] = ["id": todo, "text": text, "client_id": UUID().uuidString]
-        if with.isEmpty { return await todoCall("POST", talk ? "saytodo" : "answertodo", body) }
+        let place = "todo:" + todo + (talk ? ":talk" : "")
+        var body: [String: Any] = ["id": todo, "text": text, "client_id": SameAgain.id(place, text, with)]
+        if with.isEmpty {
+            let error = await todoCall("POST", talk ? "saytodo" : "answertodo", body)
+            if error == nil { SameAgain.arrived(place) }
+            return error
+        }
         guard let store else { return tr("Not connected", "Нет соединения") }
         do {
             var refs: [[String: Any]] = []
@@ -1840,6 +1845,7 @@ final class ChatModel: Identifiable {
             (body["images"], body["files"], body["secrets"]) = (with.images.map(\.json), refs, with.secrets.map(\.value))
             // Under a name of its own: a server from before Dec 25 would take the text and drop the rest.
             try await store.call("POST", "/api/chats/\(id)/" + (talk ? "saytodo" : "answerwith"), body: body, timeout: with.files.isEmpty ? 40 : 300)
+            SameAgain.arrived(place)
             return nil
         } catch {
             return error.localizedDescription

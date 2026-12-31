@@ -253,7 +253,8 @@ struct EntryPage: View {
     }
 
     private func say(_ e: InboxEntry, _ text: String, _ with: Enclosed) {
-        let cid = UUID().uuidString, uid = "u-" + cid
+        let place = "say:" + id
+        let cid = SameAgain.id(place, text, with), uid = "u-" + cid
         Haptics.send()
         said = true
         let n = with.images.count + with.secrets.count
@@ -261,7 +262,7 @@ struct EntryPage: View {
         withAnimation(.smooth(duration: 0.3)) { mine.append(Comment(id: uid, at: Date.now.timeIntervalSince1970 * 1000, by: .user, kind: "say", text: text, with: att, state: "sending")) }
         Task {
             let failed = await Drafts.send(text, with, from: Composer.draftKey(store.mac?.id, "entry:" + id)) {
-                do { try await store.comment(chat: e.chat, item: e.item ?? "", text, with, clientID: cid); return nil } catch { return error.localizedDescription }
+                do { try await store.comment(chat: e.chat, item: e.item ?? "", text, with, clientID: cid); SameAgain.arrived(place); return nil } catch { return error.localizedDescription }
             }
             if let failed {
                 mine.removeAll { $0.id == uid } // the words are back in the box

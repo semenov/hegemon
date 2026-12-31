@@ -341,9 +341,13 @@ func stepSchedules(now time.Time) {
 		archived := c.meta.Archived
 		c.mu.Unlock()
 		if archived { // nobody works there now
-			if s.Once == 0 {
-				editSchedule(s.ID, func(s *Schedule) { s.Next = s.after(now) })
-			}
+			editSchedule(s.ID, func(s *Schedule) {
+				if s.Once > 0 { // it stays on the list, for the user to see and set anew
+					s.Paused, s.Next = true, 0
+				} else {
+					s.Next = s.after(now)
+				}
+			})
 			continue
 		}
 		run, ok, err := c.runSchedule(s, s.Next, now)

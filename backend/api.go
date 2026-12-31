@@ -444,6 +444,7 @@ type messageIn struct {
 	byAgent, quiet bool
 	by, who        string
 	author         *Author // of such words; nil: the user's own (author.go)
+	late           bool    // written under a question of the task's that may be over: no word on a step it asks about now (note_answer.go)
 	talk, decided  bool    // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
 	through        bool    // the user's word on a task, passed on by the chat over all projects
 	inChat         bool    // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
@@ -1151,21 +1152,38 @@ func dropChat(id string, trash bool) (int, any) {
 	}
 	c.letGo()
 	home := c.savedIn()
-	gone := &deletion{At: time.Now().UnixMilli(), Dir: c.projectDir(), Folder: fileNumber(c.projectDir())}
-	var err error
-	if c.isTopic() {
-		gone.Moved, err = trashTopic(c.projectDir())
-	} else if trash {
+	// Where everything goes is written down before and after it does, in the chat where it still is: one that can't be moved to the
+	// deleted ones then, or a server that ends in the middle, leaves a chat that can be deleted again and still knows it all.
+	gone := c.deleting()
+	c.meta.Deleted = gone
+	err := c.writeLocked()
+	var moved []movedAway
+	switch {
+	case err != nil:
+		err = errors.New("The chat can't be moved to the deleted ones: " + diskTrouble(err)) // nothing has moved, and what does couldn't be noted
+	case c.isTopic():
+		moved, err = trashTopic(c.projectDir())
+	case trash:
 		if p, ok := placeOf(c.meta.Project); ok && isConnected(c.meta.Project) {
 			gone.Place = &p
 		}
-		if gone.Moved, err = removeProject(c.meta.Project, c.projectDir()); err == nil {
-			gone.Tasks = dropFolderState(c.folderKey())
-		}
+		moved, err = removeProject(c.meta.Project, c.projectDir())
+	}
+	gone.Moved = append(gone.Moved, moved...)
+	if err == nil && trash && !c.isTopic() {
+		gone.Tasks = moveTasks(c.folderKey(), gone.Tasks)
+		dropFolderState(c.folderKey())
 	}
 	if err != nil {
+		if len(gone.Moved) == 0 && gone.Tasks == "" {
+			c.meta.Deleted = nil
+		}
+		c.scheduleSave()
 		c.mu.Unlock()
 		return 500, errBody(err.Error())
+	}
+	if err := c.writeLocked(); err != nil {
+		log.Printf("chat %s: where its folder went isn't written yet: %v", id, err)
 	}
 	for _, j := range c.auto().Jobs {
 		if i := c.todoAt(j.Task); i >= 0 {
@@ -1181,7 +1199,6 @@ func dropChat(id string, trash bool) (int, any) {
 	}
 	c.endWait() // if it's ever brought back
 	c.deleted = true
-	c.meta.Deleted = gone
 	err = c.writeLocked() // the only one is in chats/
 	if err == nil && len(c.pages) > 0 {
 		if err = os.Rename(filepath.Join(home, id), filepath.Join(deletedDir(), id)); err == nil {
@@ -1191,7 +1208,7 @@ func dropChat(id string, trash bool) (int, any) {
 		}
 	}
 	if err != nil {
-		c.deleted, c.meta.Deleted = false, nil
+		c.deleted = false // Deleted stays: its folder and tasks are gone already
 		c.mu.Unlock()
 		return 500, errBody("The chat can't be moved to the deleted ones: " + diskTrouble(err))
 	}

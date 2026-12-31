@@ -299,17 +299,18 @@ func renameProject(name string, body json.RawMessage) (int, any) {
 }
 
 // removeProject: a project of the projects' folder goes to the Trash with its copies, a connected one is only forgotten.
+// What has moved is told with an error too.
 func removeProject(name, dir string) ([]movedAway, error) {
 	if isConnected(name) {
-		return nil, forgetPlace(name)
+		return forgetPlace(name)
 	}
 	copies, err := trashCopies(dir)
 	if err != nil {
-		return nil, err
+		return copies, err
 	}
 	itself, err := trashFolder(dir)
 	if err != nil {
-		return nil, err
+		return copies, err
 	}
 	log.Printf("project %s moved to the Trash", dir)
 	return append(copies, itself...), changeIfPlaced(name)

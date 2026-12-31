@@ -108,6 +108,7 @@ func (c *Chat) heardOf(news []TaskNews) {
 	for _, n := range news {
 		i := slices.IndexFunc(list, func(u Unsorted) bool { return u.ID == n.ID })
 		switch {
+		case n.Sorted: // by the command, in the turn under way
 		case n.What == newsDue:
 			for j := range later {
 				if duePrefix+later[j].key() == n.ID {

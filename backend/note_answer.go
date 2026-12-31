@@ -88,7 +88,7 @@ func answerFromNote(body json.RawMessage) (int, any) {
 	case "c":
 		status, resp = c.say(msg)
 	case "w":
-		msg.talk = true
+		msg.talk, msg.late = true, true
 		status, resp = answerTask(chat, id, msg)
 	case "k":
 		status, resp = comment(chat, mustJSON(map[string]any{"question": id, "text": in.Text, "client_id": in.ClientID}))
@@ -169,7 +169,7 @@ func (c *Chat) answerEntry(in noteAnswer, button bool, msg messageIn) (int, any)
 				}
 			}
 		}
-		msg.talk = i < 0 // words of the user's own for a task that no longer asks
+		msg.talk, msg.late = i < 0, i < 0 // words of the user's own for a task that no longer asks, or asks something else by now
 		return answerTask(chat, id, msg)
 	case kind == "a" && in.Allow != nil:
 		return answer(chat, mustJSON(map[string]any{"request_id": ask.RequestID, "allow": *in.Allow}))

@@ -571,6 +571,9 @@ func deleteTodo(id, todo string) (int, any) {
 		}
 		os.RemoveAll(filepath.Join(filesDir(id), safeName("u-"+todo)))
 		dropTask(todo)
+		if next := c.chain(i); len(next) > 0 { // else it would continue the one above, which it has nothing to do with
+			c.todos[next[0]].Follows = false
+		}
 		c.removeTodo(todo)
 	}
 	return 200, map[string]bool{"ok": true}
