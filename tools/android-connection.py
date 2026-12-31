@@ -21,7 +21,7 @@ def main():
     start(*DEBUG)
     fits('the first page', lambda: seen('Scan the code')); shot('first')
     opens(links['a'])
-    fits('a link through another server is asked about', lambda: seen('Connect to MacBook Pro?', "not Hegemon's own")); shot('asked')
+    fits('a link through another server is asked about', lambda: seen('Connect to MacBook Pro?', "not Lunokod's own")); shot('asked')
     tap('Cancel'); fits('no is no', lambda: seen('Scan the code') and connected() == 0)
     opens(links['a']); tap('Connect')
     fits('tied by the link, the projects are there', lambda: seen('MacBook Pro', 'city-bike', 'notes')); shot('list')

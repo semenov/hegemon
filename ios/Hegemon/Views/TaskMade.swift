@@ -43,7 +43,7 @@ struct MadeThing: Codable, Equatable, Sendable, Identifiable {
 
     /// Why it's still there, or what becomes of it.
     func stands(over: Bool) -> String {
-        if kind == "elsewhere" { return tr("Not on this computer: Hegemon doesn't remove it", "Не на этом компьютере: Hegemon сам не удаляет") }
+        if kind == "elsewhere" { return tr("Not on this computer: Lunokod doesn't remove it", "Не на этом компьютере: Lunokod сам не удаляет") }
         switch state {
         case "kept": return tr("Stays: ", "Оставлено: ") + MD.plain(why ?? "")
         case "used": return tr("Stays: it was used after the task", "Оставлено: им пользовались после задачи")

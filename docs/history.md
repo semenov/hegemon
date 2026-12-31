@@ -1,3 +1,17 @@
+# Hegemon became Lunokod: only the name one sees
+
+On Dec 31 (hgm-pbpyws; the user: "Yes, we take Lunokod"). Written in Latin letters in every language, said «Лунокод».
+
+- **Changed**: what a person reads. The name under the icon, the apps' and the server's texts, notifications, the widget, "Share", the relay's pages, letters and policy, the App Store card, the film's `name`, what the agents are told
+  (`nameNote`, `nameRev` for chats that go on). In the translations it's `{app}`; in the code's English and Russian it stands as it is.
+- **Left on purpose**, since chats, keys, pairing and permissions hang on them: the command `hegemon`, the ids `ai.semenov.hegemon*`, `hegemon://`, the folders, the keychain groups, `hegemon.semenov.ai`, the repository, the projects' names,
+  `hegemon-note` and `hegemon-silent`, `HEGEMON_*` and `TOWER_*`, Xcode's project, targets and module, the simulators "Hegemon copy <n>", the commits "Unfinished work, put aside by Hegemon" (`wipSubject`: compared with those that are there).
+- **On the Mac the file is still `/Applications/Hegemon.app`** and its program `Hegemon`: `tools/deliver.py`, the Dock's place and `open` know it by that, and another file name would leave a second app beside it. The Finder, the Dock and the menu say Lunokod:
+  `LSHasLocalizedDisplayName`, a `CFBundleDisplayName` that is the file's name (only on the Mac), the real one in each `InfoPlist.strings`. Without any of the three the Finder shows the file's name.
+- Texts saved before with the old name are still translated (`ServerText.say`, both apps). `namesUs` knows both names.
+- iOS may go on showing the old name on notifications for a while, as it did with Tower: it keeps it by the bundle id.
+- The relay's `MAIL_FROM` has the sender's name in it, outside the repository: it changes with the relay's next deployment.
+
 # Tower became Hegemon: names, addresses, folders
 
 Renamed from Tower on Dec 7 (the user asked; first the app and the folder). Hegemon now: the app's

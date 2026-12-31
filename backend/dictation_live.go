@@ -77,7 +77,7 @@ func (d *dictation) liveFailed(l *liveText, err error) {
 	}
 }
 
-// sendLive (Hegemon's own GigaAM only) passes the audio on, in order and without gaps, but for what the gate holds back, and
+// sendLive (Lunokod's own GigaAM only) passes the audio on, in order and without gaps, but for what the gate holds back, and
 // commits it after Stop.
 func (d *dictation) sendLive(l *liveText, push func(pcm []byte) error, commit func() error) error {
 	const most = 2 * bytesPerSec // a message, when there's a backlog

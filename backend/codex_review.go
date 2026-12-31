@@ -126,7 +126,7 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 	notifyWaiting(c, it)
 }
 
-// cxReviewGate runs Hegemon's soft check on a step Codex's own reviewer denied in a chat. No lock held.
+// cxReviewGate runs Lunokod's soft check on a step Codex's own reviewer denied in a chat. No lock held.
 func (c *Chat) cxReviewGate(s *cxServer, it *Item, d deniedReview, key, cwd string) {
 	allow, judged, why := c.softGate(c.gateActionFor(it.Tool, it.Input, cwd))
 	c.mu.Lock()
@@ -149,7 +149,7 @@ func (c *Chat) cxReviewGate(s *cxServer, it *Item, d deniedReview, key, cwd stri
 	notifyWaiting(c, it)
 }
 
-// cxAutoApprove tells Codex that Hegemon's soft check allowed a guardian-denied step and asks it to retry once. Caller holds c.mu.
+// cxAutoApprove tells Codex that Lunokod's soft check allowed a guardian-denied step and asks it to retry once. Caller holds c.mu.
 func (c *Chat) cxAutoApprove(it *Item, d deniedReview) {
 	if c.cx.srv == nil || c.meta.Session != d.Session {
 		return
@@ -165,7 +165,7 @@ func (c *Chat) cxAutoApprove(it *Item, d deniedReview) {
 	}
 	json.Unmarshal(it.Input, &in)
 	what := strings.TrimSpace(it.Tool + ": " + in.Command + in.Detail)
-	note := "<hegemon-note>\nThis message is from the app. Hegemon's automatic check has allowed the step your automatic review turned down. Do exactly that now, asking for approval as before, then go on with the work:\n" + what + "\n</hegemon-note>"
+	note := "<hegemon-note>\nThis message is from the app. Lunokod's automatic check has allowed the step your automatic review turned down. Do exactly that now, asking for approval as before, then go on with the work:\n" + what + "\n</hegemon-note>"
 	c.cxTell(note)
 }
 

@@ -504,7 +504,7 @@ func (c *Chat) agPermit(it *Item, u *agUpdate) Permit {
 }
 
 // agReviewOver: Antigravity's automatic review hands a step over when it leaves it to the user, or when it couldn't run
-// (Google's servers being full). Hegemon's soft check (gate.go) judges it first: routine development work goes ahead via
+// (Google's servers being full). Lunokod's soft check (gate.go) judges it first: routine development work goes ahead via
 // allow_once on the standard acp protocol, and only what the soft check also refuses (or can't judge) goes to the user.
 func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 	c.mu.Lock()

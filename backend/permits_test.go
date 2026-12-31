@@ -102,7 +102,7 @@ func TestAntigravityPermit(t *testing.T) {
 	room := getChat(at().Room)
 	c.mu.Unlock()
 	agWait(t, room, "the word on it", func() bool { return strings.Contains(said(), "This step didn't run: touch one") && !room.busy() })
-	if s := said(); strings.Contains(s, "wasn't allowed") || !strings.Contains(s, "not Hegemon, and nobody has said no") {
+	if s := said(); strings.Contains(s, "wasn't allowed") || !strings.Contains(s, "not Lunokod, and nobody has said no") {
 		t.Error("it's told of a refusal")
 	}
 	if _, err := c.taskCommand(room, localRequest{Cmd: "task", To: "wait"}); err == nil || !strings.Contains(err.Error(), "hegemon task blocked") {

@@ -63,7 +63,7 @@ def main():
     fresh(); fits('tied by the code without the relay, the projects are there', lambda: seen('shop') and direct() and 'tied directly' in log(), 30)
     tap('Settings'); fits('the settings say so', says('Directly, in one network')); shot('directly')
     relayed()
-    shell('svc wifi disable'); fits('out of the house: by the relay', lambda: not direct() and seen("Through Hegemon's server"), 30); shot('relay')
+    shell('svc wifi disable'); fits('out of the house: by the relay', lambda: not direct() and seen("Through Lunokod's server"), 30); shot('relay')
     os.makedirs(S + '/projects/newcomer', exist_ok=True)
     shell('svc wifi enable'); fits('home again: directly', lambda: direct() and seen('Directly, in one network'), 40)
     shell('input keyevent BACK'); fits('what came meanwhile is there', says('newcomer'))

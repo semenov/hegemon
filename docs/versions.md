@@ -20,7 +20,7 @@ A name is for a thing that one side has to know of the other before it acts. So 
 | Older | What works | What's seen |
 |---|---|---|
 | the server, a little | all it can; the rest is hidden or, where one looks for it, named | there "Update the computer", with how; a dot on the settings |
-| the server, below the app's least | chats, tasks, answers | a line over the list: "The computer has an old Hegemon", a tap shows how |
+| the server, below the app's least | chats, tasks, answers | a line over the list: "The computer has an old Lunokod", a tap shows how |
 | the app, a little | all it can; an item it doesn't know is a quiet line | "Update the app" there and in the settings, with a dot. Only a newer version is out: "0.3.1 is out" in the settings, no dot |
 | the app, below the server's least | nothing: it isn't let in | the note that says so, with how. Only for a hole in the encryption or a loss of data, never for convenience |
 | the relay | all but what needs it | nothing: it's ours to update, before the others. The server's log says what it can |
@@ -104,7 +104,7 @@ API 10 (Dec 27): projects around repositories (`GET /api/projects/:name/repos`, 
 
 API 11 (Dec 29): a project's files (`GET /api/projects/:name/files`, `changes`, `file`, `find`, `raw`; `docs/files.md`). With an older one the app has no "Files". Nobody is asked to update.
 
-API 12 (Dec 29): new projects are named on the computer (`backend/naming.go`). With an older one the app's email screen says that the start of a first message still goes to Hegemon's server. Nobody is asked to update.
+API 12 (Dec 29): new projects are named on the computer (`backend/naming.go`). With an older one the app's email screen says that the start of a first message still goes to Lunokod's server. Nobody is asked to update.
 
 API 13 (Dec 29): what a task changed (`GET /api/chats/:id/taskchanges`, `taskfile`; `docs/files.md`). With an older one there's no card. Nobody is asked to update.
 

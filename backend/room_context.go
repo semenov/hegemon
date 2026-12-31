@@ -79,7 +79,7 @@ func (c *Chat) reminderPartOf(part string) string {
 	if n == 1 {
 		log.Printf("chat %s: compacted: the task and its rules again, %d parts", c.meta.ID[:8], len(parts))
 	}
-	return fmt.Sprintf("From Hegemon, the app this task is done in, part %d of %d (they may come out of order):\n\n%s", n, len(parts), parts[n-1])
+	return fmt.Sprintf("From Lunokod, the app this task is done in, part %d of %d (they may come out of order):\n\n%s", n, len(parts), parts[n-1])
 }
 
 // reminderSplit cuts it between lines where it can. What's too long for all the parts loses its middle: that's the task's

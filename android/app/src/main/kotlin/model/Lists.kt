@@ -60,7 +60,7 @@ object General {
         "cancelled" -> cancelled(who)
         "restored" -> tr("Returned to work", "Возвращена в работу")
         "undone", "returned" -> undoneWords(kind == "returned", tr("The agent", "Агент"), who == null)
-        "project" -> tr("New project in Hegemon", "Новый проект в Hegemon")
+        "project" -> tr("New project in Lunokod", "Новый проект в Lunokod")
         else -> ""
     }
     /** What was asked, answered or done. */

@@ -18,7 +18,7 @@ sleep 3
 "$S/hegemon" pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ' > "$S/digits.txt"
 echo "ready $(cat "$S/digits.txt")"
 while [ ! -e "$S/stop" ]; do
-  # A folder past Hegemon, for testFolders.
+  # A folder past Lunokod, for testFolders.
   if [ -e "$S/shots/ask-new" ]; then mkdir "$H/Dev/fresh"; rm "$S/shots/ask-new"; echo new; fi
   if [ -e "$S/shots/ask-rename" ]; then mv "$H/Dev/fresh" "$H/Dev/newer"; rm "$S/shots/ask-rename"; echo renamed; fi
   if [ -e "$S/shots/ask-delete" ]; then rm -r "$H/Dev/newer"; rm "$S/shots/ask-delete"; echo deleted; fi

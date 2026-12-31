@@ -21,7 +21,7 @@ that the computer has to be on and awake is said there, on the phone and on the 
 ## Consent (hgm-qpqpk9, Dec 31)
 
 **On purpose against "no step one can begin without"**: Apple's rule 5.1.2(i) wants it said that personal data goes to somebody else's AI, whose, and a yes before that. So before the first words go from a device to an agent a card
-comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its company gets, that Hegemon's server can't read it; Agree, or Not now. Not at the launch: with the first message, when it's known which agent it is.
+comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its company gets, that Lunokod's server can't read it; Agree, or Not now. Not at the launch: with the first message, when it's known which agent it is.
 
 - **Once for each agent on each device**, kept in the app group's defaults (on the Mac in the app's own), so that "Share" knows it too. Taken back in the settings, "Data for agents" (`ConsentSheet`). An agent already at work goes on then: only what this device sends is held.
 - **Everything that carries words asks** (`Consent.shared.ask`, `.stops`): the box (`Composer.agent` has no default, so a new box can't forget it; the text stays in it until the yes), ready answers, tasks (start, answer, another model), questions, sending again, another agent for a chat (it gets the
@@ -38,7 +38,7 @@ comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its com
 
 - **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen; `docs/control.md`): the server, the log; to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the old voice input away too if the app had put it, and the app forgets this Mac.
   A server built from the sources has no Update and no Remove there.
-- **Voice** (`Net/VoiceHere.swift`), until Dec 28; since then the app has its own model and only removes what it had put (`docs/dictation.md`, The Mac app). Was: steno's own command (`~/Dev/steno/docs/install.md`), in the background whatever's on the screen. Closing the app stops it; the next time it goes on from the same byte. Used by other apps too, only Hegemon's
+- **Voice** (`Net/VoiceHere.swift`), until Dec 28; since then the app has its own model and only removes what it had put (`docs/dictation.md`, The Mac app). Was: steno's own command (`~/Dev/steno/docs/install.md`), in the background whatever's on the screen. Closing the app stops it; the next time it goes on from the same byte. Used by other apps too, only Lunokod's
   key is taken back (`steno app revoke`). Afterwards the app asks for the list again, and the microphone comes or goes (`docs/dictation.md`); other devices hear it with the list's next change. Only from the app on that very Mac.
 
 ## Trying it on a Mac

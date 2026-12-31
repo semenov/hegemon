@@ -62,7 +62,7 @@ func cmdTaskRun(args []string) error {
 	}
 	switch {
 	case r.Chat == "":
-		return errors.New("this works only in the session of a Hegemon task")
+		return errors.New("this works only in the session of a Lunokod task")
 	case len(argv) == 0 || r.Title == "" || r.Run.Then == "":
 		return errors.New(runUsage)
 	case os.Getenv(secretsOpen) != "":

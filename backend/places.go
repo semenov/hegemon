@@ -363,9 +363,9 @@ func folderReady(dir string) error {
 
 func closedWord(dir string) string {
 	if guardedFolder(dir) {
-		return "macOS doesn't let Hegemon into " + tildePath(dir) + ": allow it in System Settings, Privacy & Security, Files and Folders, hegemon"
+		return "macOS doesn't let Lunokod into " + tildePath(dir) + ": allow it in System Settings, Privacy & Security, Files and Folders, hegemon"
 	}
-	return "Hegemon may not open " + tildePath(dir) + ": see the folder's permissions"
+	return "Lunokod may not open " + tildePath(dir) + ": see the folder's permissions"
 }
 
 func askingWord(dir string) string {
@@ -397,7 +397,7 @@ func notProject(dir string) string {
 	case inFolder(root, dir):
 		return "The projects' folder is there: what's in it is on the list by itself"
 	case inFolder(dir, realPath(stateDir)), inFolder(dir, realPath(copiesRoot())):
-		return "That's Hegemon's own folder"
+		return "That's Lunokod's own folder"
 	case slices.Contains(guardedFolders, tildePath(dir)) || filepath.Dir(dir) == "/Volumes":
 		return tildePath(dir) + " is too much for a project: pick a folder in it"
 	}
@@ -559,7 +559,7 @@ func movePlacesIn(from, to string) {
 	}
 }
 
-// renamePlace: only the name in Hegemon, the folder stays as the user has it. Safe with the chat's lock held.
+// renamePlace: only the name in Lunokod, the folder stays as the user has it. Safe with the chat's lock held.
 func renamePlace(old, name string) error {
 	return changePlaces(func(m map[string]place) {
 		if p, ok := m[old]; ok {

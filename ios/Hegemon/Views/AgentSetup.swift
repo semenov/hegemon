@@ -60,7 +60,7 @@ extension Engine {
 extension AppStore {
     /// The computer can install agents and sign in to them.
     var setsUpAgents: Bool { server?.can("agent_setup") == true }
-    /// It names new projects by itself, with the chat's agent (backend/naming.go). One from before sends the first message's start to Hegemon's server.
+    /// It names new projects by itself, with the chat's agent (backend/naming.go). One from before sends the first message's start to Lunokod's server.
     var namesProjects: Bool { server?.can("naming") == true }
     /// Words to a task that waits or is done are a talk with its agent, not an answer at once (backend/task_talk.go).
     var talksOnTasks: Bool { server?.can("task_talk") == true }
@@ -181,11 +181,11 @@ struct ConnectAgent: View {
             head(signTitle, tr("Sign in on the page that has opened in the browser.", "Войдите на странице, которая открылась в браузере."))
             waiting(tr("Waiting for the sign-in", "Жду вход в браузере"))
         case .elsewhere:
-            head(signTitle, tr("\(engine.program) is installed. This sign-in works only on the computer itself: from here its code would have to go through Hegemon, and we don't take part in signing in to \(engine.account).",
-                               "\(engine.program) установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Hegemon, а мы во вход в \(engine.account) не вмешиваемся."))
+            head(signTitle, tr("\(engine.program) is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to \(engine.account).",
+                               "\(engine.program) установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в \(engine.account) не вмешиваемся."))
             if !Computer.shared.linux {
-                box(tr("On \(mac)", "На \(mac)"), renewing ? tr("Open Hegemon there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Hegemon, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
-                    : tr("Open Hegemon there and press Sign in. The browser opens.", "Откройте там Hegemon и нажмите «Войти». Откроется браузер."))
+                box(tr("On \(mac)", "На \(mac)"), renewing ? tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
+                    : tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text(Computer.shared.linux ? tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") : tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh"))
@@ -201,9 +201,9 @@ struct ConnectAgent: View {
             Image(systemName: "checkmark.circle.fill").font(.ui(44)).foregroundStyle(Theme.accent)
         case .noPlan:
             if Paying.shown {
-                head(tr("A subscription is needed", "Нужна подписка"), tr("You're signed in, but without OpenCode Go, which Hegemon works through. It's $10 a month, bought on OpenCode's site.", "Вход есть, но нет OpenCode Go, через которую работает Hegemon. Она стоит $10 в месяц и оформляется на сайте OpenCode."))
+                head(tr("A subscription is needed", "Нужна подписка"), tr("You're signed in, but without OpenCode Go, which Lunokod works through. It's $10 a month, bought on OpenCode's site.", "Вход есть, но нет OpenCode Go, через которую работает Lunokod. Она стоит $10 в месяц и оформляется на сайте OpenCode."))
             } else {
-                head(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Hegemon works through. Nothing is lost: the chats and tasks can go on with another agent.", "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
+                head(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Lunokod works through. Nothing is lost: the chats and tasks can go on with another agent.", "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Lunokod. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
             }
         case .closed: head(tr("Access is closed", "Доступ закрыт"), tr("Google has closed Antigravity to this account.", "Google закрыл этому аккаунту доступ к Antigravity."))
         case .failed:
@@ -337,7 +337,7 @@ struct ConnectAgent: View {
                 way = s.signin[engine.agentID]
                 let now = s.setups.first { $0.agent == engine.agentID }
                 if AgentSetup.calledOff(setup, now) {
-                    trouble = tr("It was cancelled on another device, or Hegemon restarted on the computer.", "Отменено на другом устройстве, или Hegemon на компьютере перезапустился.")
+                    trouble = tr("It was cancelled on another device, or Lunokod restarted on the computer.", "Отменено на другом устройстве, или Lunokod на компьютере перезапустился.")
                 } else if let now {
                     setup = now
                     if !now.over { trouble = nil } // begun again there

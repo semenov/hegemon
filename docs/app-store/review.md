@@ -6,13 +6,13 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 
 > Hello,
 >
-> We would like to ask for your prior approval, under guideline 2.1(a), to provide a built-in demo mode in place of a demo account for our app Hegemon ([Apple ID of the app]).
+> We would like to ask for your prior approval, under guideline 2.1(a), to provide a built-in demo mode in place of a demo account for our app Lunokod ([Apple ID of the app]).
 >
-> Hegemon is a client for coding agents (such as Claude Code and Codex) that run on the user's own Mac or Linux computer. There is no account with us to share: the app is paired with a computer that has our free companion program and an agent signed in with the user's own subscription. A demo account would therefore mean giving access to somebody's personal computer.
+> Lunokod is a client for coding agents (such as Claude Code and Codex) that run on the user's own Mac or Linux computer. There is no account with us to share: the app is paired with a computer that has our free companion program and an agent signed in with the user's own subscription. A demo account would therefore mean giving access to somebody's personal computer.
 >
 > Instead, the first screen has "Look at an example, without a computer". It opens the complete interface with three sample projects: chats, tasks in every state, questions and permission requests to answer, code and changes, files, notifications inbox, history and usage. It is interactive: messages get a clearly marked sample reply and turn into a task that runs to its report. It works offline, is labelled "Example", and is available to every user, not only to App Review.
 >
-> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, the lock screen and the widget, downloading the speech model for dictation, opening a project's local website, sharing to Hegemon from other apps, and adding devices.
+> A few functions need a real computer and are shown in the attached video: pairing by QR code, push notifications, the lock screen and the widget, downloading the speech model for dictation, opening a project's local website, sharing to Lunokod from other apps, and adding devices.
 >
 > Would this be acceptable? We are glad to provide anything else you need, including a live session with a paired computer.
 >
@@ -31,7 +31,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 > The example runs inside the app and sends nothing anywhere.
 >
 > WHAT THE APP IS
-> Hegemon lets a person direct coding agents that run on their own computer: write to them, answer their questions, follow the work, read the results. The agents and all code run on the user's computer. The app itself downloads and executes no code (guideline 2.5.2); the only large download is a speech recognition model, which is data for Core ML, and its size is stated before the download.
+> Lunokod lets a person direct coding agents that run on their own computer: write to them, answer their questions, follow the work, read the results. The agents and all code run on the user's computer. The app itself downloads and executes no code (guideline 2.5.2); the only large download is a speech recognition model, which is data for Core ML, and its size is stated before the download.
 >
 > IT IS NOT A REMOTE DESKTOP (guideline 4.2.7)
 > The app does not mirror the computer's screen, stream its interface, or pass on mouse and keyboard. It has its own native interface and exchanges messages, tasks and files with our companion program. It offers no store, catalogue or purchase of software.
@@ -65,5 +65,5 @@ One take of a real iPhone (Control Center, Screen Recording) beside the computer
 5. (0:55) The page opened from the report, inside the app: it's served by the user's computer.
 6. (1:05) A permission request: Allow. Beside it the Mac, where the command runs.
 7. (1:15) Dictation: the model's size before the download, a sentence spoken.
-8. (1:22) Safari, Share, Hegemon: a link goes to a project.
+8. (1:22) Safari, Share, Lunokod: a link goes to a project.
 9. (1:27) Settings, Devices: a device is removed.

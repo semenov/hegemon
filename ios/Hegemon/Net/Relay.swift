@@ -64,14 +64,14 @@ actor RelayConnection {
 
         var errorDescription: String? {
             switch self {
-            case .offline: tr("The computer is offline: it's asleep, or Hegemon isn't running on it.", "Компьютер не в сети: он спит, или на нём не запущен Hegemon.")
+            case .offline: tr("The computer is offline: it's asleep, or Lunokod isn't running on it.", "Компьютер не в сети: он спит, или на нём не запущен Lunokod.")
             case .notPaired: tr("This device isn't connected to the computer any more. Connect it again from the settings, with a new code.", "Это устройство больше не подключено к компьютеру. Подключите его заново в настройках, по новому коду.")
             case .refused(let why): ServerText.show(why)
             case .protocolError(let why): tr("Connection error: \(ServerText.show(why))", "Ошибка соединения: \(ServerText.show(why))")
             case .timeout: tr("The computer didn't answer in time.", "Компьютер не ответил вовремя.")
             case .connectionLost: tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
             case .noInternet: tr("There's no internet on this device.", "На этом устройстве нет интернета.")
-            case .noRelay: tr("Hegemon's server doesn't answer. Check the internet on this device, and the VPN if there is one.", "Сервер Hegemon не отвечает. Проверьте интернет на этом устройстве и VPN, если он включён.")
+            case .noRelay: tr("Lunokod's server doesn't answer. Check the internet on this device, and the VPN if there is one.", "Сервер Lunokod не отвечает. Проверьте интернет на этом устройстве и VPN, если он включён.")
             case .oldApp: tr("This app is too old for the computer. ", "Приложение слишком старое для этого компьютера. ") + Update.appTitle + fullStop + " " + Update.appHow
             }
         }

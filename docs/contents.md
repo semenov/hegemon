@@ -19,14 +19,14 @@
 - `docs/task-screens.md`: the tasks on the main screen, a project's task list, a task's page and card.
 - `docs/task-history.md`: the feed, the history of done tasks, how long they take, the statistics.
 - `docs/files.md`: a project's files to look at: the tree, git's branch and colors, what's left out of git, a file's page and its highlighting, what the server may read and how it asks git; what a task changed.
-- `docs/share.md`: Hegemon in other apps' "Share": the extension that sends by itself, the shared folder, what goes later and how, never twice.
+- `docs/share.md`: Lunokod in other apps' "Share": the extension that sends by itself, the shared folder, what goes later and how, never twice.
 - `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `hegemon site`, starting and ending it, the way of the bytes, what it can't do.
 - `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
 - `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `hegemon.json`, `hegemon repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
   by one yes.
-- `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
+- `docs/friends-plan.md`: Lunokod for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), the iPhone app's archive for TestFlight (`tools/archive.py`), Apple's signature.
 - `docs/protocol.md`: the protocol between an app, the relay and the computer, told so that another app (Android) can be written from it: connection, keys, requests, events, types, markup. `TestProtocolDoc` stops a path or a field that isn't in it: change it with the code.
@@ -74,7 +74,7 @@
 - `docs/android-release.md`: the app for Android as a file: the signed build, what a release takes and in which order, how the app updates itself, the page `/android`, links that open the app, trying it.
 - `docs/android-dictation.md`: dictation in the app for Android: through the computer and on the phone itself (which phones manage, the loading, why ONNX Runtime stays at 1.23.2), what Android does with the microphone, how to try both.
 - `docs/similar-apps.md`: other apps in the same niche (Dec 31): what they have, what their users complain of, what was taken from them and what wasn't, with why.
-- `docs/history.md`: the rename from Tower.
+- `docs/history.md`: the renames, Tower to Hegemon to Lunokod: what changed, what kept the old name on purpose.
 - `docs/architecture.html`: slides for the user, in Russian: how it all works from above (what lies where, how chats and tasks are tied, the markup, the paths of a message and of a task). Told from the code of Dec 29; when one of those changes, so does its slide.
   One file with nothing from outside, the fonts at its end hold only the letters it uses. After a change: `uv run --with playwright python tools/check-slides.py docs/architecture.html <folder>`: what's cut off or overlaps in six sizes, and screenshots to look at.
 - `docs/how-we-work.md`: how we work with the reasons: one way of working, checking in the simulator, delivering, the server from launchd and

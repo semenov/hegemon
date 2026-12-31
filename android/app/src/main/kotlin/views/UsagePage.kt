@@ -221,7 +221,7 @@ private fun rich(write: AnnotatedString.Builder.() -> Unit) = AnnotatedString.Bu
         Go(if (a.state == "absent") tr("Install", "Установить") else if (a.state == "no_plan") tr("What to do", "Что сделать") else tr("Sign in", "Войти"))
     } else when (a.state) {
         "signed_out" -> { Step(if (linux) tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.") else tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), a.signIn); if (linux) Plain(e.signInHow) }
-        "no_plan" -> Plain(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
+        "no_plan" -> Plain(tr("Signed in, but without the OpenCode Go subscription, which Lunokod works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Lunokod."))
         "closed" -> Plain(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
         "absent" -> {
             Plain(e.about); val (command, page) = e.install
@@ -277,7 +277,7 @@ private const val FEW = 5
         if (any == null) { if (problem == null && counts) Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() }; return@Page }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(Usage.period(r.days), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ui(17, FontWeight.SemiBold))
-            if (any.total.n == 0) Plain(tr("Nothing went through Hegemon in this time", "Через Hegemon за это время ничего не шло")) else Sums(any, r.axis.isEmpty())
+            if (any.total.n == 0) Plain(tr("Nothing went through Lunokod in this time", "Через Lunokod за это время ничего не шло")) else Sums(any, r.axis.isEmpty())
         }
         if (any.total.n > 0) parts.forEachIndexed { i, axis -> store.fetched.usage[paths[i]]?.let { p -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(Usage.heading(axis), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ui(15.5, FontWeight.SemiBold))
@@ -294,15 +294,15 @@ private const val FEW = 5
         if (a.ready) Plain(there)
         if (pools.size > 1 && pool in pools) ChoiceBar(pools, pool, Usage::group, pick = turn)
     }
-    if (pool == "OpenRouter") return Plain(tr("What was paid there until Dec 31. Hegemon doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Hegemon через OpenRouter не работает."))
+    if (pool == "OpenRouter") return Plain(tr("What was paid there until Dec 31. Lunokod doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Lunokod через OpenRouter не работает."))
     if (a.metered) return Plain(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Plate(Modifier.padding(16.dp)) { Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             for (w in windows) LimitBar(w, now)
             if (windows.isEmpty()) { Text(tr("Limit", "Лимит"), style = ui(15, FontWeight.Medium)); Fine(tr("Known after ${a.engine.title}'s next answer", "Станет известно после следующего ответа ${a.engine.title}")) }
         } }
-        Fine(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
-            "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."), modifier = Modifier.padding(horizontal = 4.dp))
+        Fine(tr("The percent comes from the provider and counts use outside Lunokod too. The forecast takes the average pace since the last reset. Below are only Lunokod's tokens; models use the limit up at different rates.",
+            "Процент сообщает сам сервис, в нём и расход вне Lunokod. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Lunokod; разные модели тратят лимит с разной скоростью."), modifier = Modifier.padding(horizontal = 4.dp))
     }
     PaceCard(store, a.engine, windows)
 }
@@ -337,8 +337,8 @@ private const val FEW = 5
                 Text(tr("Ceiling for tasks", "Потолок для задач"), Modifier.weight(1f), style = ui(15, FontWeight.Medium))
                 Pick(TaskPace.steps(p.ceiling), p.ceiling ?: 100, TaskPace::name, tr("Ceiling for tasks", "Потолок для задач")) { set(p.copy(cap = it.takeIf { n -> n < 100 })) }
             }
-            Fine(p.ceiling?.let { tr("When $it% of $of is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Hegemon too.",
-                "Когда потрачено $it% $of, задачи встают на паузу до сброса. Остальное остаётся на чаты и другие дела. Считается весь расход, и вне Hegemon тоже.") }
+            Fine(p.ceiling?.let { tr("When $it% of $of is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Lunokod too.",
+                "Когда потрачено $it% $of, задачи встают на паузу до сброса. Остальное остаётся на чаты и другие дела. Считается весь расход, и вне Lunokod тоже.") }
                 ?: tr("Leaves a part of the limit for chats and whatever else you use it for.", "Оставляет часть лимита на чаты и другие дела."))
         }
         Fine(tr("This is for the tasks of all projects together. Chats never wait, and an urgent task can be started at once on its page.", "Это для задач всех проектов вместе. Чаты не ждут никогда, а срочную задачу можно начать сразу на её странице.") +
@@ -354,7 +354,7 @@ private const val FEW = 5
     Line(tr("Read anew", "Прочитано заново"), Amount.compact(input - cache))
     Line(tr("Read from the cache or saved there", "Из кэша и в кэш"), Amount.compact(cache))
     Line(tr("Written by the model", "Написано моделью"), r.total.compact("output"))
-    r.service?.values?.get("total")?.takeIf { it > 0 }?.let { Line(tr("Hegemon's own calls", "Служебные вызовы Hegemon"), Amount.compact(it)) }
+    r.service?.values?.get("total")?.takeIf { it > 0 }?.let { Line(tr("Lunokod's own calls", "Служебные вызовы Lunokod"), Amount.compact(it)) }
     if ((v["estimate"] ?: 0.0) > 0) Line(tr("Claude at API prices", "Claude по ценам API"), r.total.exact("estimate"))
     if ((v["usd"] ?: 0.0) > 0) Line(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), r.total.exact("usd"))
     if (whole && r.since > 0) Line(tr("Counted since", "Учёт ведётся с"), Times.moment(r.since.toLong()))

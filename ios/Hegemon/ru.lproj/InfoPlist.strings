@@ -1,3 +1,5 @@
+"CFBundleDisplayName" = "Lunokod";
+"CFBundleName" = "Lunokod";
 "NSCameraUsageDescription" = "Чтобы сканировать код, который показывает компьютер, и снимать картинки для чатов.";
 "NSPhotoLibraryUsageDescription" = "Чтобы отправлять картинки в чаты.";
 "NSPhotoLibraryAddUsageDescription" = "Чтобы сохранять картинки из чата в медиатеку.";

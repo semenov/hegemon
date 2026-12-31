@@ -1,6 +1,6 @@
 # Credentials and signing
 
-Where each key lies on the user's Mac, the team, the key ids, the commands to put a key in its place: `docs/mine.md` (not in git). Here is what holds for anybody who builds Hegemon.
+Where each key lies on the user's Mac, the team, the key ids, the commands to put a key in its place: `docs/mine.md` (not in git). Here is what holds for anybody who builds Lunokod.
 
 - Signing is automatic (`-allowProvisioningUpdates`, the team in `ios/Local.xcconfig`) through the Apple ID signed in to Xcode. With "No Accounts" xcodebuild falls back to the wildcard profile, which has no push.
 - App ids: `ai.semenov.hegemon` (push), `ai.semenov.hegemon.notify` (the extension that decrypts notifications), `ai.semenov.hegemon.widget` (the widget and the lock screen, `docs/lock-screen.md`), `ai.semenov.hegemon.share` ("Share", `docs/share.md`), `ai.semenov.hegemon.uitests`. The app and "Share" have a folder in common, the App Group `group.ai.semenov.hegemon`.

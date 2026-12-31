@@ -59,10 +59,10 @@ struct WayRow: View {
             .accessibilityIdentifier("settings.way")
             if refused {
                 Text(ProcessInfo.processInfo.isMacCatalystApp
-                    ? tr("In one network it could go directly, but macOS doesn't let Hegemon into the local network. Allow it in System Settings, Privacy & Security, Local Network.",
-                         "В одной сети можно напрямую, но macOS не пускает Hegemon в локальную сеть. Разрешите в Системных настройках: «Конфиденциальность и безопасность», «Локальная сеть».")
-                    : tr("In one network it could go directly, but Hegemon has no access to the local network. Turn on Local Network in its settings.",
-                         "В одной сети можно напрямую, но у Hegemon нет доступа к локальной сети. Включите «Локальная сеть» в его настройках."))
+                    ? tr("In one network it could go directly, but macOS doesn't let Lunokod into the local network. Allow it in System Settings, Privacy & Security, Local Network.",
+                         "В одной сети можно напрямую, но macOS не пускает Lunokod в локальную сеть. Разрешите в Системных настройках: «Конфиденциальность и безопасность», «Локальная сеть».")
+                    : tr("In one network it could go directly, but Lunokod has no access to the local network. Turn on Local Network in its settings.",
+                         "В одной сети можно напрямую, но у Lunokod нет доступа к локальной сети. Включите «Локальная сеть» в его настройках."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 Button { Haptics.tap(); Direct.openSettings() } label: { Text(tr("Open the settings", "Открыть настройки")).font(.ui(14.5, .medium)).foregroundStyle(Theme.accent) }
                     .buttonStyle(.plain)
@@ -76,7 +76,7 @@ struct WayRow: View {
     private var now: String {
         if store.isExample { return tr("None, it's the example", "Нет, это пример") }
         guard store.connection == .online, let way = store.way else { return tr("None now", "Сейчас нет") }
-        if way == .relay { return tr("Through Hegemon's server", "Через сервер Hegemon") }
+        if way == .relay { return tr("Through Lunokod's server", "Через сервер Lunokod") }
         return here ? tr("On this Mac", "На этом Маке") : tr("Directly, in one network", "Напрямую, в одной сети")
     }
 }

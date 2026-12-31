@@ -9,7 +9,7 @@ import "strings"
 // an arrow, since the same chat may be read in other clients (the user asked, Dec 22): until
 // then it was a ```replies code block, which older chats still have.
 
-const repliesPrompt = `The user reads your answers in Hegemon, a chat app, often on a phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something only they can do and tell you when it's done (sign in to a site, plug in the phone), or with the way to check something they asked to check themselves, end it with these two, in this order:
+const repliesPrompt = `The user reads your answers in Lunokod, a chat app, often on a phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something only they can do and tell you when it's done (sign in to a site, plug in the phone), or with the way to check something they asked to check themselves, end it with these two, in this order:
 
 1. The question or request, as the last paragraph, with no remark, suggestion or next step after it. ` + wholePrompt + `
 2. After a blank line, the replies: a Markdown list where every item starts with an arrow, exactly like "- → Yes, at night": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, at night", "No, keep it as is"; for a request "Done, signed in", "It won't let me in"). They answer exactly that question. The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else.
@@ -33,7 +33,7 @@ func (c *Chat) tellWhole() bool { return !c.isRoom() && c.meta.PromptRev < whole
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = ledgerRev
+const promptRev = nameRev
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -187,7 +187,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend() || c.tellPlanning() || c.tellCancel() || c.tellManage() || c.tellLine() || c.tellOrder() || c.tellWhole() || c.tellSilent() || c.tellTag() || c.tellLedger() || c.tellInbox() || c.tellAround() || c.tellLists() || c.tellClean() || c.tellCheck() || c.tellSite() || c.tellSchedules() || c.tellProjectLinks() || c.tellWords() || c.hasNote() != "")
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend() || c.tellPlanning() || c.tellCancel() || c.tellManage() || c.tellLine() || c.tellOrder() || c.tellWhole() || c.tellSilent() || c.tellTag() || c.tellLedger() || c.tellName() || c.tellInbox() || c.tellAround() || c.tellLists() || c.tellClean() || c.tellCheck() || c.tellSite() || c.tellSchedules() || c.tellProjectLinks() || c.tellWords() || c.hasNote() != "")
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -256,6 +256,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellLedger() {
 		notes = append(notes, focusNote(ledgerNews+ledgerPrompt))
+	}
+	if c.tellName() {
+		notes = append(notes, focusNote(nameNote))
 	}
 	if s := c.hasNote(); s != "" {
 		notes = append(notes, s)

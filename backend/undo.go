@@ -438,7 +438,7 @@ func (p undoPlan) commit(t Todo, main string) (string, error) {
 	args := []string{"commit-tree", p.Tree, "-p", p.From, "-m", subject, "-m", does + ", at the user's word: reverses " + strings.Join(of, ", ") + ".", "-m", undoTrailer(p.Back, t.Key)}
 	head, err := git(main, args...)
 	if err != nil { // git doesn't know who the user is
-		head, err = git(main, append([]string{"-c", "user.name=Hegemon", "-c", "user.email=hegemon@localhost"}, args...)...)
+		head, err = git(main, append([]string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}, args...)...)
 	}
 	return head, err
 }

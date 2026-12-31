@@ -320,7 +320,7 @@ func TestAntigravity(t *testing.T) {
 		if strings.Contains(l, `"session/new"`) && strings.Contains(l, "systemPrompt") {
 			t.Error("instructions given to a new session stay in it for good")
 		}
-		if strings.Contains(l, `"session/resume"`) && !strings.Contains(l, "You work in Hegemon") {
+		if strings.Contains(l, `"session/resume"`) && !strings.Contains(l, "You work in Lunokod") {
 			t.Errorf("a session opened without instructions: %s", clip(l, 300))
 		}
 	}

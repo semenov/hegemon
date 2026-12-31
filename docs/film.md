@@ -1,4 +1,4 @@
-# The film about Hegemon
+# The film about Lunokod
 
 A teaching film in Russian, told in the first person, made anew by one command as often as wanted (the user, Dec 31). The screens are the real
 app's; the computer, the projects and the agent behind them are made up, no model is called and no limit is used.

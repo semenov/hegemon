@@ -363,7 +363,7 @@ func (s *apple) token() (string, error) {
 
 // send delivers to one device; gone is true when Apple says the token is no longer valid.
 func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
-	aps := map[string]any{"alert": map[string]string{"title": "Hegemon", "body": pushText(m.Lang)}, "mutable-content": 1}
+	aps := map[string]any{"alert": map[string]string{"title": "Lunokod", "body": pushText(m.Lang)}, "mutable-content": 1}
 	if !m.Quiet {
 		aps["sound"] = "default"
 	}

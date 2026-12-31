@@ -75,8 +75,8 @@ struct PaceCard: View {
                 .accessibilityValue(Self.name(pace.ceiling ?? 100))
                 .accessibilityIdentifier("pace.cap")
             }
-            note(pace.ceiling.map { tr("When \($0)% of \(ofSpan) is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Hegemon too.",
-                                       "Когда потрачено \($0)% \(ofSpan), задачи встают на паузу до сброса. Остальное остаётся на чаты и другие дела. Считается весь расход, и вне Hegemon тоже.") }
+            note(pace.ceiling.map { tr("When \($0)% of \(ofSpan) is used, tasks pause until the reset. The rest is left for chats and whatever else you use it for. All use counts, outside Lunokod too.",
+                                       "Когда потрачено \($0)% \(ofSpan), задачи встают на паузу до сброса. Остальное остаётся на чаты и другие дела. Считается весь расход, и вне Lunokod тоже.") }
                  ?? tr("Leaves a part of the limit for chats and whatever else you use it for.", "Оставляет часть лимита на чаты и другие дела."))
         }
     }

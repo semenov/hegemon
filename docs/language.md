@@ -90,7 +90,7 @@ The user asked, Dec 24: a Russian interface, by default as the system.
 - A text of the app that names the Mac is `trc(...)`: tied to a Linux machine it says "computer" (`Computer`, by `system` in the list). Write "Mac"/"Мак" in it, in any case but the instrumental.
 - The app for Android has the same `tr`, `trc`, `many` and `ServerText` in Kotlin (`docs/android.md`); `tools/words.py` fails where the same English has another Russian there.
 - The switch is live: `Language` is observed, the views redraw. The choice is the app's own `AppleLanguages`, the same place iOS
-  Settings › Hegemon › Language writes, so there's one truth, per device; "System" removes it. What iOS draws itself (Copy, Paste,
+  Settings › Lunokod › Language writes, so there's one truth, per device; "System" removes it. What iOS draws itself (Copy, Paste,
   permission questions from `ru.lproj/InfoPlist.strings`) follows from the next launch.
 - **The server speaks and saves English.** `backend/russian.json` has its texts in Russian, "*" for what varies, one table for both sides:
   the app carries a copy (`ServerText.show`, used where such a text is shown: errors, notices, "Moved from", why the tasks stopped), so

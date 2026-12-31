@@ -151,7 +151,7 @@ class Computers(private val world: World, /** What this phone is called, for the
                     "Ключ в этой ссылке не тот, что был у ${known.name} при подключении. Она может вести на чужой компьютер.")
                 else tr("${known.name} was reached through another server until now.", "Раньше связь с ${known.name} шла через другой сервер.")) else listOfNotNull(about)
             val q = Question(tr("Connect to ${l.name}?", "Подключиться к ${l.name}?"), (text +
-                listOfNotNull(if (l.elsewhere) tr("The link goes through the server ${l.host}, not Hegemon's own.", "Ссылка ведёт через сервер ${l.host}, а не через сервер Hegemon.") else null,
+                listOfNotNull(if (l.elsewhere) tr("The link goes through the server ${l.host}, not Lunokod's own.", "Ссылка ведёт через сервер ${l.host}, а не через сервер Lunokod.") else null,
                     if (different || l.elsewhere) tr("Connect only if you made this link yourself just now.", "Подключайтесь, только если вы сами только что получили эту ссылку.") else null)).joinToString("\n\n"), different)
             question = q
             try { if (!q.answer.await()) throw SaidNo() } finally { question = null }

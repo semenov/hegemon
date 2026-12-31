@@ -89,7 +89,7 @@ struct ImageViewer: View {
         defer { saving = false }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            saveError = tr("Hegemon can't add to your photos. Allow it in Settings › Privacy › Photos.", "Hegemon не может добавлять фото. Разрешите это в «Настройки › Конфиденциальность › Фото».")
+            saveError = tr("Lunokod can't add to your photos. Allow it in Settings › Privacy › Photos.", "Lunokod не может добавлять фото. Разрешите это в «Настройки › Конфиденциальность › Фото».")
             return
         }
         guard let image = await load(n) else {

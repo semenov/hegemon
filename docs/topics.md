@@ -9,7 +9,7 @@ Not in the first version on purpose: folders or groups of topics, pinned lists, 
 
 ## In the app (`Views/Topics.swift`)
 
-- **The switch "Projects | Topics"** stands in place of the title "Hegemon" (`HomeSwitch`), on the Mac and the iPad over the list beside the chat. The app opens on the projects; which half is on isn't kept (`AppStore.showsTopics`). A dot on the other half: pink, something
+- **The switch "Projects | Topics"** stands in place of the title "Lunokod" (`HomeSwitch`), on the Mac and the iPad over the list beside the chat. The app opens on the projects; which half is on isn't kept (`AppStore.showsTopics`). A dot on the other half: pink, something
   there waits for an answer; mint, something new to read. Topics aren't mixed into the projects' list.
 - **Not there** with a server that has no topics, nor before the first project (`hasTopics`): the first launch has one thing to begin with, "Your first project". With one project the app still begins in its chat (`docs/few-projects.md`), and the switch is on the list behind it.
   It's kept on the device, so that the title doesn't change for a moment at each launch.

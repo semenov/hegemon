@@ -14,6 +14,14 @@ const wordsRev = cleanRev + 1
 // planningNamed is that for the chat over all the projects, from when it was HQ; its instructions have the name in them.
 const planningNamed = "This chat has a new name in the app: " + planningName + ", in Russian «Общий чат» (it was HQ, «Штаб»). A project's chat is the \"Project chat\" there, «Чат проекта», not its manager. Tasks nobody has begun are \"Not started\", «Не начаты». Nothing else has changed."
 
+// nameNote is for the chats that began while the app was called Hegemon (hgm-pbpyws, Dec 31; docs/history.md).
+const nameNote = "The app this chat is in is called " + appName + " now, spelled so in every language; it was Hegemon. That's its name in what you write to the user. Only the name has changed: the command is still `hegemon`, and folders, addresses and projects are called as before."
+
+// nameRev brought it to them, of every kind but tasks' sessions.
+const nameRev = ledgerRev + 1
+
+func (c *Chat) tellName() bool { return !c.isRoom() && c.meta.PromptRev < nameRev }
+
 func appWords(h having) string {
 	if h.Others {
 		return wordsPrompt + " " + wordsOthers

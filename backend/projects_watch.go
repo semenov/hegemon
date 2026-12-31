@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Folders come, go and are renamed past Hegemon too: in a terminal, by git clone (the user asked, Dec 26). The list of chats has a
+// Folders come, go and are renamed past Lunokod too: in a terminal, by git clone (the user asked, Dec 26). The list of chats has a
 // mark of the projects' folders (projectsRev, as modelsRev), and the app asks for the projects anew when it's another one.
 //
 // Looked at once a second, and only while an app has the list open. The system's own watching (kqueue, inotify) would be two

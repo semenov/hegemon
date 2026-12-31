@@ -1,4 +1,4 @@
-# Hegemon
+# Lunokod
 
 (Formerly Tower: the command, the bundle id and the relay still use that name.)
 
@@ -7,7 +7,7 @@ Each chat is `claude -p` in stream-json mode, run in a project folder in auto mo
 it does streams to the phone through Tower's relay, end-to-end encrypted.
 
 ```
-iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (hegemon serve) ──stdin/stdout──▶ claude -p …
+iPhone (Lunokod) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (hegemon serve) ──stdin/stdout──▶ claude -p …
                 └─https─▶ (encrypted files) ◀─https─┘
 ```
 

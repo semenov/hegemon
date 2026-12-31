@@ -119,7 +119,7 @@ type sendPlan struct {
 	Text    string       `json:"text,omitempty"`
 	Commits []Commit     `json:"commits,omitempty"` // that go, the first one first
 	Secret  []string     `json:"secret,omitempty"`  // files that look as if they had keys in them
-	Private []string     `json:"private,omitempty"` // commits that name Hegemon or the task
+	Private []string     `json:"private,omitempty"` // commits that name Lunokod or the task
 	Update  bool         `json:"update,omitempty"`  // the request is there, these are added to it
 	Trouble string       `json:"trouble,omitempty"` // why it can't go
 	Agent   bool         `json:"agent,omitempty"`   // the task can put that right
@@ -394,7 +394,7 @@ func backwards(cs []Commit) []Commit {
 	return out
 }
 
-var usRe = regexp.MustCompile(`(?i)\bhegemon\b|\bhgm-[a-z0-9]{6}\b`)
+var usRe = regexp.MustCompile(`(?i)\b(?:lunokod|hegemon)\b|\bhgm-[a-z0-9]{6}\b`)
 
 // namesUs: nobody in such a repository knows what that is.
 func namesUs(s string) bool { return usRe.MatchString(s) }
@@ -1169,7 +1169,7 @@ func (c *Chat) draftRequest(r localRequest, room *Chat) (string, error) {
 	case d.Title == "" || d.Text == "":
 		return "", errors.New("a title and a text are needed: " + requestUsage)
 	case namesUs(d.Title + "\n" + d.Text + "\n" + d.Branch):
-		return "", errors.New("others will read this, who know nothing of Hegemon or the task's number: leave both out")
+		return "", errors.New("others will read this, who know nothing of Lunokod or the task's number: leave both out")
 	}
 	if unfit != nil {
 		return "", unfit
@@ -1238,7 +1238,7 @@ func (c *Chat) sendCommand(r localRequest, room *Chat) (string, error) {
 			b.WriteString("Look into these first, they may have keys in them: " + strings.Join(p.Secret, ", ") + "\n")
 		}
 		if len(p.Private) > 0 {
-			b.WriteString("These commits name Hegemon or the task's number: " + strings.Join(p.Private, "; ") + "\n")
+			b.WriteString("These commits name Lunokod or the task's number: " + strings.Join(p.Private, "; ") + "\n")
 		}
 	}
 	if n == 0 {

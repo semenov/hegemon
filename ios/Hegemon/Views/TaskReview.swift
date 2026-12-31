@@ -55,7 +55,7 @@ struct ReviewView: Decodable, Equatable, Sendable {
         var commits: [Commit]?
         /// Files that may have keys in them.
         var secret: [String]?
-        /// Commits that name Hegemon or the task.
+        /// Commits that name Lunokod or the task.
         var `private`: [String]?
         /// The request is there, these commits are added to it.
         var update: Bool?
@@ -295,7 +295,7 @@ struct ReviewPanel: View {
                     if let n = r.commits?.count, n > 12 { Text(tr("and \(n - 12) more", "и ещё \(n - 12)")).font(.ui(13)).foregroundStyle(Theme.faint) }
                 }
                 if let s = r.secret, !s.isEmpty { mind(tr("There may be keys in these files: \(s.joined(separator: ", "))", "В этих файлах могут быть ключи: \(s.joined(separator: ", "))"), "review.secret") }
-                if let p = r.private, !p.isEmpty { mind(tr("These commits name Hegemon or the task's number: \(p.joined(separator: "; "))", "В этих коммитах упомянут Hegemon или номер задачи: \(p.joined(separator: "; "))"), "review.private") }
+                if let p = r.private, !p.isEmpty { mind(tr("These commits name Lunokod or the task's number: \(p.joined(separator: "; "))", "В этих коммитах упомянут Lunokod или номер задачи: \(p.joined(separator: "; "))"), "review.private") }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.raised, in: .rect(cornerRadius: 14, style: .continuous))

@@ -33,7 +33,7 @@ import (
 const maxSecret = 64 << 10
 
 // secretsPrompt is appended to Claude's system prompt.
-const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project are kept by Hegemon, not in the chat: ` + "`hegemon secret list`" + ` shows their names, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need a new one, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
+const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project are kept by Lunokod, not in the chat: ` + "`hegemon secret list`" + ` shows their names, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need a new one, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
 
 type secret struct {
 	ID      string    `json:"id"`

@@ -28,7 +28,7 @@ interface Installer {
     fun room(at: File): Long = Long.MAX_VALUE
     /** It's this very app, later than the one here, and signed with the same key. Android looks at that too, but says it badly. */
     fun fits(apk: File): Boolean = false
-    /** The person has let Hegemon install apps. */
+    /** The person has let Lunokod install apps. */
     val allowed: Boolean get() = false
     /** Opens the place where that's done. */
     fun ask() {}

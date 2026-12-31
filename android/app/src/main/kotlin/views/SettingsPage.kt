@@ -42,7 +42,7 @@ import java.io.IOException
         Between(); Opens(tr("Dictation", "Диктовка"), store.speech.name(store)) { go(Route.Speech) }
         Between(); Opens(tr("Data for agents", "Данные для агентов"), Engine.entries.filter(store.consent::has).joinToString { it.title }) { go(Route.Consent) }
         Between(); Says(tr("Version", "Версия"), AppVersion.number)
-        if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
+        if (s?.wantsNewerApp == true) { Between(); Told(Update.appTitle, tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow) { UpdateHere(store) } }
         else s?.newerApp?.let { Between(); Told(tr("Version $it is out", "Вышла версия $it"), Update.appHow) { UpdateHere(store) } }
     }
     Section(trc("Mac", "Мак")) {
@@ -51,9 +51,9 @@ import java.io.IOException
         (store.connection as? Connection.Offline)?.trouble?.let { t -> Between(); Told(t.title(name), t.advice) { if (t == Trouble.Removed) MainButton(tr("Connect again", "Подключить заново")) { go(Route.Pair(again = true)) }; if (t == Trouble.OldApp) UpdateHere(store) } }
         Between(); WayRow(store, Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
         if (s != null) {
-            Between(); Says(tr("Hegemon's version", "Версия Hegemon"), s.version?.ifEmpty { null } ?: tr("From the sources", "Из исходников"))
+            Between(); Says(tr("Lunokod's version", "Версия Lunokod"), s.version?.ifEmpty { null } ?: tr("From the sources", "Из исходников"))
             if (s.old) { Between(); Update.computerHow(s).let { (how, command) ->
-                Told(Update.computerTitle, tr("The Hegemon there is older than this app, and some things don't work.", "Hegemon там старее этого приложения, и кое-что не работает.") + " " + how) { command?.let { Command(it) } }
+                Told(Update.computerTitle, tr("The Lunokod there is older than this app, and some things don't work.", "Lunokod там старее этого приложения, и кое-что не работает.") + " " + how) { command?.let { Command(it) } }
             } }
         }
         val ready = store.list?.agents?.filter { it.ready }?.map { it.engine.title }

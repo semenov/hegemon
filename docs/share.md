@@ -1,6 +1,6 @@
 # "Share" in other apps (hgm-qxnhev, Dec 31)
 
-Hegemon in the iPhone's share sheet: text, a link, pictures, files; a few words to it if there are any, a project or a topic, Send. iPhone and iPad; the Mac app has no extension.
+Lunokod in the iPhone's share sheet: text, a link, pictures, files; a few words to it if there are any, a project or a topic, Send. iPhone and iPad; the Mac app has no extension.
 
 ## How it goes
 

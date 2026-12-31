@@ -786,7 +786,7 @@ struct UsageDetail: View {
                 if let any = parts[axes[0]] {
                     Text(UsageView.period(days)).font(.ui(17, .semibold)).padding(.horizontal, 4).padding(.bottom, -8)
                     if any.total.n == 0 {
-                        Text(tr("Nothing went through Hegemon in this time", "Через Hegemon за это время ничего не шло")).foregroundStyle(Theme.muted)
+                        Text(tr("Nothing went through Lunokod in this time", "Через Lunokod за это время ничего не шло")).foregroundStyle(Theme.muted)
                     } else {
                         UsageSums(report: any, whole: of.axis.isEmpty)
                         ForEach(axes, id: \.self) { axis in
@@ -822,7 +822,7 @@ struct UsageDetail: View {
 
     @ViewBuilder private var windows: some View {
         if of.name == "OpenRouter" {
-            Text(tr("What was paid there until Dec 31. Hegemon doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Hegemon через OpenRouter не работает."))
+            Text(tr("What was paid there until Dec 31. Lunokod doesn't use OpenRouter any more.", "Это оплачено до 31 декабря. Больше Lunokod через OpenRouter не работает."))
                 .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
         } else if let e = Engine(pool: of.name), store.agent(e).metered {
             Text(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
@@ -830,8 +830,8 @@ struct UsageDetail: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 LimitBars(pool: of.name).padding(16).usageCard()
-                Text(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
-                        "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."))
+                Text(tr("The percent comes from the provider and counts use outside Lunokod too. The forecast takes the average pace since the last reset. Below are only Lunokod's tokens; models use the limit up at different rates.",
+                        "Процент сообщает сам сервис, в нём и расход вне Lunokod. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Lunokod; разные модели тратят лимит с разной скоростью."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
                 if let e = Engine(pool: of.name) { PaceCard(engine: e, windows: store.windows(of.name)).padding(.top, 8) }
@@ -862,7 +862,7 @@ private struct UsageSums: View {
             row(tr("Read from the cache or saved there", "Из кэша и в кэш"), UsageFormat.compact(cache))
             row(tr("Written by the model", "Написано моделью"), report.total.compact("output"))
             if let s = report.service?.values["total"], s > 0 {
-                row(tr("Hegemon's own calls", "Служебные вызовы Hegemon"), UsageFormat.compact(s))
+                row(tr("Lunokod's own calls", "Служебные вызовы Lunokod"), UsageFormat.compact(s))
             }
             if (v["estimate"] ?? 0) > 0 { row(tr("Claude at API prices", "Claude по ценам API"), report.total.exact("estimate")) }
             if (v["usd"] ?? 0) > 0 { row(tr("Paid through OpenRouter", "Оплачено через OpenRouter"), report.total.exact("usd")) }

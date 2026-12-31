@@ -6,16 +6,16 @@ Prepared on Dec 31, 2026, nothing is entered or sent. In [brackets]: only the us
 
 | Field | English | Русский |
 |---|---|---|
-| Name (30) | Hegemon | Hegemon |
+| Name (30) | Lunokod | Lunokod |
 | Subtitle (30) | Your coding agents, on hand | Ваши агенты всегда под рукой |
 | Promotional text (170) | Tell the agents on your computer what to do, answer their questions and read the results, wherever you are. | Поручайте дела агентам на своём компьютере, отвечайте на их вопросы и смотрите результат, где бы вы ни были. |
 | Keywords (100) | ai,agent,coding,developer,code,programming,terminal,task,remote,git,mac,linux,assistant | ии,агент,код,программирование,разработка,терминал,задачи,git,помощник,мак,linux,разработчик |
 
-If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) only in the description, as what it works with; never in the name, the subtitle, the keywords or the icon.
+If "Lunokod" is taken: "Lunokod: Coding Agents". Others' names (Claude, Codex) only in the description, as what it works with; never in the name, the subtitle, the keywords or the icon.
 
 **Description, English**
 
-> Coding agents work on your computer. Hegemon lets you direct them from your iPhone or iPad.
+> Coding agents work on your computer. Lunokod lets you direct them from your iPhone or iPad.
 >
 > Say what's to be done, by text or by voice. The agent makes a task of it, works in a copy of your project, runs the tests and reports. Several tasks go side by side while you do something else.
 >
@@ -35,11 +35,11 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 >
 > You need a Mac (macOS 13 or later) or a Linux computer that's on and awake, with our free program and at least one of these agents. Without a computer you can look at the built-in example.
 >
-> Hegemon is an independent app, not affiliated with the makers of these agents.
+> Lunokod is an independent app, not affiliated with the makers of these agents.
 
 **Описание, русский**
 
-> Агенты пишут код на вашем компьютере. Hegemon позволяет управлять ими с iPhone и iPad.
+> Агенты пишут код на вашем компьютере. Lunokod позволяет управлять ими с iPhone и iPad.
 >
 > Скажите, что сделать, текстом или голосом. Агент сделает из этого задачу, поработает в копии проекта, запустит тесты и напишет отчёт. Несколько задач идут одновременно, пока вы заняты другим.
 >
@@ -59,7 +59,7 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 >
 > Нужен Мак (macOS 13 или новее) или компьютер с Linux, включённый и не спящий, с нашей бесплатной программой и хотя бы одним из этих агентов. Без компьютера можно посмотреть встроенный пример.
 >
-> Hegemon — независимое приложение, не связанное с создателями этих агентов.
+> Lunokod — независимое приложение, не связанное с создателями этих агентов.
 
 ## The rest of the card
 

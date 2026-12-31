@@ -61,7 +61,7 @@ var (
 const (
 	errSetupNet     = "No connection to where it's downloaded from. Check the internet on the " + computer + " and try again"
 	errSetupInstall = "The installation didn't work"
-	errSetupMissing = "It was installed, but Hegemon can't find it"
+	errSetupMissing = "It was installed, but Lunokod can't find it"
 	errSetupSignIn  = "The sign-in didn't work"
 	errSetupLate    = "The time for signing in is over. Begin again"
 	errSetupStill   = "The browser is done, but the agent still says it's signed out. Try again"

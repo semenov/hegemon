@@ -1,4 +1,4 @@
-"""Hegemon as somebody else has it: few projects, few agents (docs/testing.md).
+"""Lunokod as somebody else has it: few projects, few agents (docs/testing.md).
 Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
   empty  Claude, no projects at all      fresh  Claude, one folder, nothing said yet
   one    Claude, one project             three  Claude, three unrelated projects

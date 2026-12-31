@@ -449,10 +449,10 @@ func pushTest(args []string) error {
 			continue
 		}
 		if d.PushToken == "" {
-			fmt.Printf("%s: no address yet (open Hegemon on it and allow notifications)\n", d.Name)
+			fmt.Printf("%s: no address yet (open Lunokod on it and allow notifications)\n", d.Name)
 			continue
 		}
-		if _, _, err := sendPush(d, pushNote{Title: "Hegemon", Body: text, Chat: os.Getenv("TOWER_PUSH_CHAT")}); err != nil {
+		if _, _, err := sendPush(d, pushNote{Title: "Lunokod", Body: text, Chat: os.Getenv("TOWER_PUSH_CHAT")}); err != nil {
 			fmt.Printf("%s: %v\n", d.Name, err)
 			continue
 		}

@@ -1,4 +1,4 @@
-"""The simulators and Android emulators of Hegemon's copies: shuts down those nobody uses, and says when one more may start. Only those named
+"""The simulators and Android emulators of Lunokod's copies: shuts down those nobody uses, and says when one more may start. Only those named
 "Hegemon copy <n>", or hegemon-<n>-<Android> on our ports: any others are other projects', or the user's, and are never touched.
   watch                      started by tools/sim.sh and tools/android.sh; one is enough, it ends when none is on and none is to start
   slot <pid> <device> <copy> waits until fewer than MOST are on or about to start, ten minutes at most; <pid>: the script that starts it

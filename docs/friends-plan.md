@@ -1,4 +1,4 @@
-# Hegemon for friends: the plan (talked over with the user, Dec 24)
+# Lunokod for friends: the plan (talked over with the user, Dec 24)
 
 The aim, in the user's words: "think what has to be added to the app so that not only I can use it". Now "everything is
 plainly tied to me, to my iPhone, to my Mac". Nothing here is built unless struck out. When a step is done, strike it out here
@@ -33,8 +33,8 @@ later Android). A Mac can be both at once.
   is in. The user: "the server is the base, so to speak". On Linux the same, in the terminal.
 - **The phone isn't asked for an email.** It's tied to a computer by a QR code or a short number the computer shows.
 - **Begun with the Mac**: installed, typed the email, it works; no phone is needed at all. Wants the phone too: points it at the code.
-- **Begun with the phone**: the app says to install Hegemon on a Mac or Linux and point the phone at the code.
-- **Only Linux**: a command installs Hegemon, asks for the email, then prints a code for the phone or for the app on a Mac. A Mac that is only the
+- **Begun with the phone**: the app says to install Lunokod on a Mac or Linux and point the phone at the code.
+- **Only Linux**: a command installs Lunokod, asks for the email, then prints a code for the phone or for the app on a Mac. A Mac that is only the
   screen runs no agents itself.
 - **Lost the phone**: the new one is tied by a code, the old one removed in the list of devices.
 - **Once a computer is connected**: the app shows which agents are there and helps to install one and sign in (at least one is needed; built Dec 25, `docs/agent-setup.md`), then the
@@ -56,7 +56,7 @@ removed on the computer or on the phone goes from both lists.
 
 1. The iPhone app: TestFlight, later.
 2. The Mac's program: a signed installer that updates itself, instead of building from source. For the first friend one command is enough; then one
-   Hegemon app for the Mac with the server inside.
+   Lunokod app for the Mac with the server inside.
 3. Notifications: the user's Apple key can't be given to others, so our server sends them, with the text encrypted. The kind of phone goes with the
    address from the start, so that Google's can be added.
 4. The first launch: a guide through installing on the computer, connecting, checking the agents (the Agents screen is there already) and choosing the
@@ -76,7 +76,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Before there's a connection, and when it's lost
 
-- The first screen says to install Hegemon on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
+- The first screen says to install Lunokod on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
 - ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
 - ~~The list and the settings don't say why there's no connection.~~ They do since Dec 24, and a device taken off the computer's list can be connected again (`docs/devices.md`).
 - Several computers: done Dec 25 (`docs/devices.md`, Several computers).

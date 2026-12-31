@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs Hegemon on this computer, a Mac or Linux, or updates it:
+# Installs Lunokod on this computer, a Mac or Linux, or updates it:
 #   curl -fsSL https://hegemon.semenov.ai/install | sh
 # Without questions, a line of JSON for each step (what the app runs): ... | sh -s -- --json
 # No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: hegemon uninstall
@@ -25,7 +25,7 @@ main() {
     Darwin)
       os=darwin
       v=$(sw_vers -productVersion)
-      [ "${v%%.*}" -ge 13 ] || fail system "Hegemon needs macOS 13 or later, this is $v"
+      [ "${v%%.*}" -ge 13 ] || fail system "Lunokod needs macOS 13 or later, this is $v"
       # A shell under Rosetta calls the Mac an Intel one.
       if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then arch=arm64; else arch=amd64; fi ;;
     Linux)
@@ -33,9 +33,9 @@ main() {
       case $(uname -m) in
         x86_64 | amd64) arch=amd64 ;;
         aarch64 | arm64) arch=arm64 ;;
-        *) fail system "there's no Hegemon for this processor: $(uname -m)" ;;
+        *) fail system "there's no Lunokod for this processor: $(uname -m)" ;;
       esac ;;
-    *) fail system "Hegemon runs on macOS and Linux, not on $(uname -s)" ;;
+    *) fail system "Lunokod runs on macOS and Linux, not on $(uname -s)" ;;
   esac
 
   bin=$HOME/.local/bin
@@ -44,7 +44,7 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
 
-  step download "Downloading Hegemon..."
+  step download "Downloading Lunokod..."
   get latest/release.txt "$tmp/release.txt" || fail network "can't download from $from: $(cat "$tmp/why")"
   version=$(sed -n '1s/^hegemon \([0-9][0-9.]*\) .*/\1/p' "$tmp/release.txt")
   file=hegemon-$os-$arch.gz

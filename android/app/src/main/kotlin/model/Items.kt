@@ -104,7 +104,7 @@ fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpoch
             "task" -> key?.let { tr("Task $it", "Задача $it") } ?: tr("Another task", "Другая задача")
             "project" -> there?.let { tr("Agent of $it", "Агент из $it") } ?: tr("Another project", "Другой проект")
             "program" -> there?.let { tr("Program $it", "Программа $it") } ?: tr("A program", "Программа")
-            "app" -> "Hegemon"
+            "app" -> "Lunokod"
             else -> tr("Author not known", "Автор неизвестен")
         }
     }

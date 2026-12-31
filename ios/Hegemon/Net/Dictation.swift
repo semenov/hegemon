@@ -108,9 +108,9 @@ final class Dictation {
             guard self.mic === mic else { return } // cancelled meanwhile
             guard allowed else {
                 #if targetEnvironment(macCatalyst)
-                fail(tr("Hegemon can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.", "У Hegemon нет доступа к микрофону. Разрешите его: «Системные настройки → Конфиденциальность и безопасность → Микрофон»."))
+                fail(tr("Lunokod can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.", "У Lunokod нет доступа к микрофону. Разрешите его: «Системные настройки → Конфиденциальность и безопасность → Микрофон»."))
                 #else
-                fail(tr("Hegemon can't use the microphone. Allow it in Settings → Hegemon.", "У Hegemon нет доступа к микрофону. Разрешите его в «Настройки → Hegemon»."))
+                fail(tr("Lunokod can't use the microphone. Allow it in Settings → Lunokod.", "У Lunokod нет доступа к микрофону. Разрешите его в «Настройки → Lunokod»."))
                 #endif
                 return
             }

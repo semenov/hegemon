@@ -332,7 +332,7 @@ func goLimitError(raw json.RawMessage) (string, time.Time, bool) {
 
 const (
 	goSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then send the message again"
-	goNoPlan    = "OpenCode works in Hegemon on the OpenCode Go subscription, and the account on the " + computer + " doesn't have it: pick another agent"
+	goNoPlan    = "OpenCode works in Lunokod on the OpenCode Go subscription, and the account on the " + computer + " doesn't have it: pick another agent"
 	goNoModel   = "OpenCode Go doesn't have this model any more: pick another one"
 )
 

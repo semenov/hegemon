@@ -1,8 +1,8 @@
-# Hegemon: Privacy Policy
+# Lunokod: Privacy Policy
 
 *Updated on December 31, 2026. To write to us: "Report a problem" in the app, or, openly to all, [on GitHub](https://github.com/semenov/hegemon/issues).*
 
-Hegemon is an app for iPhone, iPad and Mac that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
+Lunokod is an app for iPhone, iPad and Mac that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
 
 - Your chats, tasks and files stay on your computer and your devices. We can't read them.
 - Between your devices and your computer they travel encrypted from end to end, directly or through our server.
@@ -12,14 +12,14 @@ Hegemon is an app for iPhone, iPad and Mac that talks to coding agents, such as 
 ## What is on your devices
 
 - The keys that connect this device to your computer, in the system's keychain.
-- Messages and answers from notifications that aren't sent yet, among them what you've shared to Hegemon from other apps, what you've typed and not sent, and small marks such as which folders are open. So that sharing works, also the names of your computers, projects and topics. Chats themselves are loaded from your computer.
+- Messages and answers from notifications that aren't sent yet, among them what you've shared to Lunokod from other apps, what you've typed and not sent, and small marks such as which folders are open. So that sharing works, also the names of your computers, projects and topics. Chats themselves are loaded from your computer.
 - If you use dictation, the speech model (some 300 MB or less, downloaded once from our server).
 
 Deleting the app deletes all of it except the keys, which iOS may keep in the keychain. To make them useless, remove the device first: Settings, Forget this Mac, or Settings, Devices on another device.
 
 ## What is on your computer
 
-The Hegemon program there keeps the chats, the tasks, the files you've attached, the secrets you've given it and the list of connected devices. All of it is in your user's own folders. It's removed with `~/.local/bin/hegemon uninstall`, which asks about the chats.
+The Lunokod program there keeps the chats, the tasks, the files you've attached, the secrets you've given it and the list of connected devices. All of it is in your user's own folders. It's removed with `~/.local/bin/hegemon uninstall`, which asks about the chats.
 
 ## What our server sees
 
@@ -53,7 +53,7 @@ An email is optional, everything works without it. If you enter one (Settings, E
 
 ## Who else gets something
 
-- **The agents' companies.** Your messages, attachments and the project files an agent reads are sent by the agent on your computer to its maker or to the service whose model you chose: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode and the model's provider. If Claude is there, it also gets the readme and the list of files of your projects, to write their short descriptions. This happens under your own account and those companies' terms and privacy policies. We aren't between you and them. Before the first message to each agent the app says who gets the data and asks for your consent. You can take it back in Settings, “Data for agents”. For small things (checking a risky step, naming a chat) Hegemon may also ask another agent you're signed in to on the computer: it gets only what that takes.
+- **The agents' companies.** Your messages, attachments and the project files an agent reads are sent by the agent on your computer to its maker or to the service whose model you chose: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode and the model's provider. If Claude is there, it also gets the readme and the list of files of your projects, to write their short descriptions. This happens under your own account and those companies' terms and privacy policies. We aren't between you and them. Before the first message to each agent the app says who gets the data and asks for your consent. You can take it back in Settings, “Data for agents”. For small things (checking a risky step, naming a chat) Lunokod may also ask another agent you're signed in to on the computer: it gets only what that takes.
 - **Apple**, to deliver notifications: the device's address for notifications, and a text encrypted with a key that only your device and your computer have. Apple sees that there's a new message, not what it says. The work on the lock screen and in the widget goes the same way: Apple and our server see that something is being worked on, and when, not what.
 - **Google**, to deliver notifications to a phone with Android, once you've allowed them there: the same, the app's address for notifications and the encrypted text. Google sees that there's a new message and when, not what it says. We've left Google Analytics out.
 - **Resend** (resend.com), which sends our letters: your email and the sign-in letter, with your computer's name and a link good for 15 minutes; and the problems you report, on their way to us.
@@ -76,6 +76,6 @@ Each can be refused, the rest goes on working.
 
 You may ask what we hold about you, have it corrected or deleted, or object to its use; the law of your country may give you more, including a complaint to your data protection authority. Without an email we have no way of telling which computer is yours, so tell us its ID. We keep data only for what's described here: to provide the service you asked for and to protect it from abuse.
 
-Hegemon isn't meant for children under 13, and we don't knowingly keep their data.
+Lunokod isn't meant for children under 13, and we don't knowingly keep their data.
 
 If this policy changes, the new text appears here with its date, and important changes are told in the app.

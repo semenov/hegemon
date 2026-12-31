@@ -64,7 +64,7 @@ One press and the microphone is on, without looking for a chat. iPhone and iPad.
 ## On the computer, for a device that doesn't manage (Dec 31, hgm-xdr5m9)
 
 The user: "not every phone will run this model properly… my 16 Pro Max does, some older iPhone won't. Then we'll have Androids too". They agreed: the app chooses by measuring; the settings can change it; the sound goes sealed and isn't kept;
-the model runs inside Hegemon for everybody, with nothing to install by hand. So the rule is now: **the sound leaves the device only for the person's own computer, only when they chose it or said yes; never to a cloud, a paid service or us.**
+the model runs inside Lunokod for everybody, with nothing to install by hand. So the rule is now: **the sound leaves the device only for the person's own computer, only when they chose it or said yes; never to a cloud, a paid service or us.**
 
 **On the computer**: `backend/hearing.go` (dictations), `backend/hearing_files.go` (what's downloaded), `voice/` (the program), `tools/hear.sh` (makes the files for the relay). The paths: `docs/protocol.md`, Dictation on the computer.
 
@@ -137,7 +137,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
 ## The old way through the computer: kept in the code, used by no app since Dec 28
 
 - Recognition is in steno since Dec 23 (`backend/dictation_steno.go`; the user asked): `~/Dev/steno`, a
-  service on this Mac with one GigaAM v4 for all the user's apps, so that Hegemon doesn't hold a second
+  service on this Mac with one GigaAM v4 for all the user's apps, so that Lunokod doesn't hold a second
   one (~2 GB). The backend calls it at `ws://127.0.0.1:8190/v1/stream`, not through steno's relay; the
   app didn't change. The microphone, the panel, the typing and the archive stay here. Its protocol is
   `~/Dev/steno/docs/protocol.md`; it's another project, with its own chat: change nothing there from here.
@@ -151,7 +151,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   - steno loads the model at the first recording (2-4 s; the words come after) and ends it after 3
     idle hours; the server no longer loads anything at its start.
   - Checked as the phone does it, through the relay to a scratch server (`TestDictationArchive`): all 61
-    GigaAM recordings kept by then, word for word as before; the delay against Hegemon's own GigaAM on
+    GigaAM recordings kept by then, word for word as before; the delay against Lunokod's own GigaAM on
     326 words of 6 recordings at the pace of speech: the same (0.01 s apart on average); the final text 0.2 s after
     Stop, in both; shown text never rewritten.
   - `chatTerms` isn't sent as steno's terms, until the user says so. Tried on the 61 recordings with the
@@ -160,7 +160,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
     homebase.toml. So, if turned on, leave out words with a dot.
   - The real server has it since Dec 23, 15:30; the first dictation through it was fine, steno's cold start
     included. The user is trying it for a few days; then ask about the terms above and the removal below.
-  - `"dictation": "gigaam"` in the config is the way back to Hegemon's own GigaAM, described below. Once
+  - `"dictation": "gigaam"` in the config is the way back to Lunokod's own GigaAM, described below. Once
     the user has used steno and said it works well, ask, then remove: `dictation_giga.go`, `.py` and its test,
     `dictation_gate.go` and its test, `sendLive`, `useGiga` in `main.go`, `tools/giga-setup.sh` and the state
     folder's `gigaam/` (1.2 GB). Keep `gigaModel`, `installed` and Whisper's model.

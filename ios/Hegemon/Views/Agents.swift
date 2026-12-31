@@ -491,7 +491,7 @@ struct AgentsOverview: View {
     var body: some View {
         let all = store.agentList, here = all.filter { $0.state != .absent }
         if store.listLoaded, store.agents == nil, !here.contains(where: { $0.state == .ready }) {
-            UpdateComputerNote(why: tr("To see this, update Hegemon on the computer.", "Чтобы это увидеть, обновите Hegemon на компьютере."))
+            UpdateComputerNote(why: tr("To see this, update Lunokod on the computer.", "Чтобы это увидеть, обновите Lunokod на компьютере."))
                 .padding(16).usageCard()
         } else if !store.agentsKnown {
             ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
@@ -787,7 +787,7 @@ private struct AgentCard: View {
                 if linux { note(signInHow) }
             case .noPlan where store.setsUpAgents: go(tr("What to do", "Что сделать"))
             case .noPlan:
-                note(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
+                note(tr("Signed in, but without the OpenCode Go subscription, which Lunokod works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Lunokod."))
             case .closed:
                 note(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
             case .absent where store.setsUpAgents:
@@ -804,7 +804,7 @@ private struct AgentCard: View {
                 if agent.engine == .antigravity { note(Engine.googleKeeps) }
             case .unknown:
                 if store.agents == nil && store.listLoaded {
-                    UpdateComputerNote(why: tr("To see this, update Hegemon on the computer.", "Чтобы это увидеть, обновите Hegemon на компьютере."))
+                    UpdateComputerNote(why: tr("To see this, update Lunokod on the computer.", "Чтобы это увидеть, обновите Lunokod на компьютере."))
                 } else {
                     note(tr("It hasn't answered yet.", "Пока не ответил."))
                 }

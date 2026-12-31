@@ -1,8 +1,8 @@
-# Hegemon: Datenschutzerklärung
+# Lunokod: Datenschutzerklärung
 
 *Stand: 31. Dezember 2026. So schreibst du uns: „Problem melden“ in der App oder, für alle sichtbar, [auf GitHub](https://github.com/semenov/hegemon/issues).*
 
-Hegemon ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claude Code oder Codex spricht, die **auf deinem eigenen Computer** laufen. Kurz gesagt:
+Lunokod ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claude Code oder Codex spricht, die **auf deinem eigenen Computer** laufen. Kurz gesagt:
 
 - Deine Chats, Aufgaben und Dateien bleiben auf deinem Computer und deinen Geräten. Wir können sie nicht lesen.
 - Zwischen deinen Geräten und deinem Computer werden sie Ende-zu-Ende-verschlüsselt übertragen, direkt oder über unseren Server.
@@ -12,14 +12,14 @@ Hegemon ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claud
 ## Was auf deinen Geräten liegt
 
 - Die Schlüssel, die dieses Gerät mit deinem Computer verbinden, im Schlüsselbund des Systems.
-- Nachrichten und Antworten aus Mitteilungen, die noch nicht gesendet sind, darunter was du aus anderen Apps mit Hegemon geteilt hast, was du getippt und nicht gesendet hast, und kleine Merkzeichen, etwa welche Ordner aufgeklappt sind. Damit das Teilen funktioniert, auch die Namen deiner Computer, Projekte und Themen. Die Chats selbst werden von deinem Computer geladen.
+- Nachrichten und Antworten aus Mitteilungen, die noch nicht gesendet sind, darunter was du aus anderen Apps mit Lunokod geteilt hast, was du getippt und nicht gesendet hast, und kleine Merkzeichen, etwa welche Ordner aufgeklappt sind. Damit das Teilen funktioniert, auch die Namen deiner Computer, Projekte und Themen. Die Chats selbst werden von deinem Computer geladen.
 - Wenn du das Diktat nutzt, das Sprachmodell (etwa 300 MB oder weniger, einmalig von unserem Server geladen).
 
 Wenn du die App löschst, wird all das gelöscht, außer den Schlüsseln, die iOS im Schlüsselbund behalten kann. Um sie unbrauchbar zu machen, entferne zuerst das Gerät: Einstellungen, „Diesen Mac vergessen“, oder auf einem anderen Gerät Einstellungen, „Geräte“.
 
 ## Was auf deinem Computer liegt
 
-Das Programm von Hegemon dort bewahrt die Chats, die Aufgaben, die von dir angehängten Dateien, die Secrets, die du ihm gegeben hast, und die Liste der verbundenen Geräte auf. All das liegt in den eigenen Ordnern deines Benutzers. Entfernt wird es mit `~/.local/bin/hegemon uninstall`; dabei wirst du gefragt, was mit den Chats geschehen soll.
+Das Programm von Lunokod dort bewahrt die Chats, die Aufgaben, die von dir angehängten Dateien, die Secrets, die du ihm gegeben hast, und die Liste der verbundenen Geräte auf. All das liegt in den eigenen Ordnern deines Benutzers. Entfernt wird es mit `~/.local/bin/hegemon uninstall`; dabei wirst du gefragt, was mit den Chats geschehen soll.
 
 ## Was unser Server sieht
 
@@ -53,7 +53,7 @@ Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine e
 
 ## Wer sonst etwas bekommt
 
-- **Die Unternehmen hinter den Agenten.** Deine Nachrichten, Anhänge und die Projektdateien, die ein Agent liest, sendet der Agent auf deinem Computer an seinen Hersteller oder an den Dienst, dessen Modell du gewählt hast: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode und den Anbieter des Modells. Wenn Claude vorhanden ist, bekommt es auch die Readme und die Dateiliste deiner Projekte, um ihre Kurzbeschreibungen zu schreiben. Das geschieht unter deinem eigenen Konto und nach den Nutzungsbedingungen und Datenschutzerklärungen dieser Unternehmen. Wir stehen nicht zwischen dir und ihnen. Vor der ersten Nachricht an jeden Agenten sagt die App, wer die Daten bekommt, und bittet um deine Einwilligung. Widerrufen kannst du sie in den Einstellungen unter „Daten für Agenten“. Für Kleinigkeiten (einen riskanten Schritt prüfen, einen Chat benennen) fragt Hegemon vielleicht auch einen anderen Agenten, bei dem du auf dem Computer angemeldet bist: Er bekommt nur, was dafür nötig ist.
+- **Die Unternehmen hinter den Agenten.** Deine Nachrichten, Anhänge und die Projektdateien, die ein Agent liest, sendet der Agent auf deinem Computer an seinen Hersteller oder an den Dienst, dessen Modell du gewählt hast: Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode und den Anbieter des Modells. Wenn Claude vorhanden ist, bekommt es auch die Readme und die Dateiliste deiner Projekte, um ihre Kurzbeschreibungen zu schreiben. Das geschieht unter deinem eigenen Konto und nach den Nutzungsbedingungen und Datenschutzerklärungen dieser Unternehmen. Wir stehen nicht zwischen dir und ihnen. Vor der ersten Nachricht an jeden Agenten sagt die App, wer die Daten bekommt, und bittet um deine Einwilligung. Widerrufen kannst du sie in den Einstellungen unter „Daten für Agenten“. Für Kleinigkeiten (einen riskanten Schritt prüfen, einen Chat benennen) fragt Lunokod vielleicht auch einen anderen Agenten, bei dem du auf dem Computer angemeldet bist: Er bekommt nur, was dafür nötig ist.
 - **Apple**, um Mitteilungen zuzustellen: die Adresse des Geräts für Mitteilungen und einen Text, der mit einem Schlüssel verschlüsselt ist, den nur dein Gerät und dein Computer haben. Apple sieht, dass es eine neue Nachricht gibt, nicht, was darin steht. Die laufende Arbeit auf dem Sperrbildschirm und im Widget geht denselben Weg: Apple und unser Server sehen, dass an etwas gearbeitet wird und wann, nicht woran.
 - **Google**, um Mitteilungen an ein Telefon mit Android zuzustellen, sobald du sie dort erlaubt hast: dasselbe, die Adresse der App für Mitteilungen und den verschlüsselten Text. Google sieht, dass es eine neue Nachricht gibt und wann, nicht, was darin steht. Google Analytics haben wir weggelassen.
 - **Resend** (resend.com), das unsere Mails verschickt: deine E-Mail-Adresse und die Anmeldemail mit dem Namen deines Computers und einem Link, der 15 Minuten gilt; und die Probleme, die du meldest, auf dem Weg zu uns.
@@ -76,6 +76,6 @@ Alles davon kannst du ablehnen, der Rest funktioniert weiter.
 
 Du kannst fragen, was wir über dich gespeichert haben, es berichtigen oder löschen lassen oder der Verwendung widersprechen; das Recht deines Landes gibt dir vielleicht noch mehr, einschließlich einer Beschwerde bei deiner Datenschutzaufsichtsbehörde. Ohne E-Mail-Adresse können wir nicht erkennen, welcher Computer deiner ist, nenne uns also seine ID. Wir bewahren Daten nur für das auf, was hier beschrieben ist: um den Dienst zu erbringen, um den du gebeten hast, und um ihn vor Missbrauch zu schützen.
 
-Hegemon ist nicht für Kinder unter 13 Jahren gedacht, und wir speichern nicht wissentlich ihre Daten.
+Lunokod ist nicht für Kinder unter 13 Jahren gedacht, und wir speichern nicht wissentlich ihre Daten.
 
 Wenn sich diese Erklärung ändert, erscheint der neue Text hier mit seinem Datum, und wichtige Änderungen werden in der App mitgeteilt.

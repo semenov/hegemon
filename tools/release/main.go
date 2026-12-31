@@ -1,4 +1,4 @@
-// The key that releases of Hegemon are signed with, and a release's list of files (docs/release.md). tools/release.sh runs it.
+// The key that releases of Lunokod are signed with, and a release's list of files (docs/release.md). tools/release.sh runs it.
 //
 //	release key <file>                                  makes the key if there's none, prints its public half
 //	release list <file> <version> <date> <commit> <dir>  writes release.txt with the sums of the .gz files in dir, and release.txt.sig

@@ -72,8 +72,8 @@ struct ReportSheet: View {
                 .buttonStyle(.plain).disabled(attached == nil)
                 .accessibilityIdentifier("report.attached")
                 .panel(isPresented: $looking, width: 760) { AttachedPage(text: attached ?? "") }
-                Text(tr("Versions, the kind of device and the logs of the app and the computer. No names, paths or messages from chats are in them. The report comes to Hegemon's makers by email.",
-                        "Версии, вид устройства и журналы приложения и компьютера. В них нет имён, путей и сообщений из чатов. Всё придёт разработчикам Hegemon письмом."))
+                Text(tr("Versions, the kind of device and the logs of the app and the computer. No names, paths or messages from chats are in them. The report comes to Lunokod's makers by email.",
+                        "Версии, вид устройства и журналы приложения и компьютера. В них нет имён, путей и сообщений из чатов. Всё придёт разработчикам Lunokod письмом."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
             if let failed {

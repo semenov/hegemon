@@ -65,7 +65,7 @@ var (
 	gigaNow *gigaProc
 )
 
-// useGiga: the config asks for Hegemon's own GigaAM, and it's installed.
+// useGiga: the config asks for Lunokod's own GigaAM, and it's installed.
 func useGiga() bool {
 	if conf().Dictation != "gigaam" {
 		return false

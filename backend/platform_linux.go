@@ -270,7 +270,7 @@ func awakeOnPower() (stop func(), ended <-chan struct{}, err error) {
 func sleepNow() *sleepState { return nil }
 
 func inhibit(what string) (stop func(), err error) {
-	cmd := exec.Command("systemd-inhibit", "--what="+what, "--who=Hegemon", "--why=Tasks are being done", "sh", "-c", "echo held; exec cat")
+	cmd := exec.Command("systemd-inhibit", "--what="+what, "--who=Lunokod", "--why=Tasks are being done", "sh", "-c", "echo held; exec cat")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var said bytes.Buffer
 	cmd.Stderr = &said
@@ -803,7 +803,7 @@ func unitText(self, path, logPath string) string {
 	}
 	return fmt.Sprintf(`# Written by "hegemon install".
 [Unit]
-Description=Hegemon: chats and tasks of coding agents
+Description=Lunokod: chats and tasks of coding agents
 StartLimitIntervalSec=0
 
 [Service]

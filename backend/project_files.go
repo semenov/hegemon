@@ -522,7 +522,7 @@ func fileTrouble(path string, err error) (int, any) {
 	case errors.Is(err, fs.ErrNotExist):
 		return 404, errBody(name + " isn't there any more")
 	case errors.Is(err, fs.ErrPermission):
-		return 403, errBody("Hegemon has no right to read " + name)
+		return 403, errBody("Lunokod has no right to read " + name)
 	case errors.Is(err, errNotFile):
 		return 400, errBody(name + " isn't a file that can be shown")
 	}

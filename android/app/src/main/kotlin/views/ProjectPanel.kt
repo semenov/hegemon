@@ -44,13 +44,13 @@ import androidx.compose.ui.unit.dp
     LaunchedEffect(name, p?.path) { folder = store.folder(name) }
     val f = folder; val connected = p?.connected != null || f?.connected == true
 
-    if (asks == "rename") return Rename(name, if (connected) tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+    if (asks == "rename") return Rename(name, if (connected) tr("Only the name in Lunokod changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Lunokod. Папка останется со своим именем и на своём месте.")
         else if (chat != null) tr("The folder in your projects gets the new name, and the conversation goes on there.", "Папка среди ваших проектов получит новое имя, и разговор продолжится там.")
         else tr("The folder in your projects gets the new name.", "Папка среди ваших проектов получит новое имя."),
         plain = !connected, good = { if (connected) ProjectName.validFree(it) else ProjectName.valid(ProjectName.slug(it)) }) { to ->
         close(); if (to != null) store.renameProject(name, if (connected) to.trim() else ProjectName.slug(to))
     }
-    if (asks == "delete") return Ask(if (connected) tr("Remove “$name” from Hegemon?", "Убрать «$name» из Hegemon?") else tr("Delete $name?", "Удалить $name?"), deleteNote(f, chat != null, context),
+    if (asks == "delete") return Ask(if (connected) tr("Remove “$name” from Lunokod?", "Убрать «$name» из Lunokod?") else tr("Delete $name?", "Удалить $name?"), deleteNote(f, chat != null, context),
         if (connected) tr("Remove from the list", "Убрать из списка") else if (f?.exists == true && f.deletable && f.trash == null) tr("Move to Trash", "В Корзину") else tr("Delete", "Удалить"), true) { yes -> close(); if (yes) store.deleteProject(name) }
 
     Panel({ if (asks.isEmpty()) close() }) { leave -> Column(Modifier.padding(horizontal = 22.dp), Arrangement.spacedBy(18.dp)) {
@@ -84,7 +84,7 @@ import androidx.compose.ui.unit.dp
                 Doing(Glyph.Pin, if (e.pinned) tr("Unpin", "Открепить") else tr("Pin", "Закрепить"), if (e.pinned) tr("Back to Recent only while it's in use", "Останется наверху, только пока в работе") else tr("Stays at the top of Recent", "Всегда наверху списка")) { store.pin(e, !e.pinned) }
                 Between(56)
             }
-            Doing(Glyph.Pencil, tr("Rename", "Переименовать"), if (connected) tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку")
+            Doing(Glyph.Pencil, tr("Rename", "Переименовать"), if (connected) tr("Only in Lunokod, not the folder", "Только в Lunokod, не саму папку")
                 else if (chat != null) tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится") else tr("Its folder in your projects", "Папку среди ваших проектов")) { asks = "rename" }
             if (e != null) { Between(56); Doing(Glyph.Archive, if (e.archived) tr("Unarchive", "Вернуть из архива") else tr("Archive", "В архив"), null) { store.archive(e, !e.archived); if (!e.archived) leave {} } }
             // What it would take is asked of the computer first

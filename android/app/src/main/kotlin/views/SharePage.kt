@@ -77,15 +77,15 @@ import kotlinx.coroutines.delay
     Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
         Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             IconPress(Glyph.Cross, if (writing) tr("Cancel", "Отмена") else tr("Close", "Закрыть"), Theme.text, 18, close)
-            Text("Hegemon", Modifier.weight(1f).semantics { heading() }, style = ui(20, FontWeight.SemiBold))
+            Text("Lunokod", Modifier.weight(1f).semantics { heading() }, style = ui(20, FontWeight.SemiBold))
             if (store != null && (writing || stage == Sharing.Stage.Sending)) Box(Modifier.alpha(if (ready || !writing) 1f else 0.35f).clip(CircleShape).background(Theme.aurora).clickable(ready, role = Role.Button) {
                 focus.clearFocus(); place?.let { prefs.edit().putString("share $computer", it.id).apply(); sharing.send(store, it) }
             }.heightIn(min = 44.dp).widthIn(min = 90.dp).padding(horizontal = 18.dp, vertical = 8.dp), Alignment.Center) {
                 if (writing) Text(tr("Send", "Отправить"), style = ui(15.5, FontWeight.SemiBold, Theme.ground)) else CircularProgressIndicator(Modifier.size(20.dp), color = Theme.ground, strokeWidth = 2.dp)
             }
         } }
-        if (store == null) End(Glyph.Laptop, tr("No computer yet", "Компьютера пока нет"), tr("Open Hegemon and connect your computer, then share again.", "Откройте Hegemon, подключите компьютер и поделитесь ещё раз.")) {
-            MainButton(tr("Open Hegemon", "Открыть Hegemon"), Modifier.widthIn(max = 320.dp)) { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }
+        if (store == null) End(Glyph.Laptop, tr("No computer yet", "Компьютера пока нет"), tr("Open Lunokod and connect your computer, then share again.", "Откройте Lunokod, подключите компьютер и поделитесь ещё раз.")) {
+            MainButton(tr("Open Lunokod", "Открыть Lunokod"), Modifier.widthIn(max = 320.dp)) { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }
         } else when (stage) {
             Sharing.Stage.Sent -> End(Glyph.Check, tr("Sent", "Отправлено"), place?.name.orEmpty())
             is Sharing.Stage.Later -> End(Glyph.Clock, tr("Will be sent later", "Отправится позже"), stage.why)
@@ -101,7 +101,7 @@ import kotlinx.coroutines.delay
                             if (computers.all.size > 1) Which(computers, store) { computer = it }
                         }
                         if ((all?.size ?: 0) > 8) Line(query, tr("Search", "Поиск"), writing, 1)
-                        if (all == null) Text(tr("Open Hegemon once: it learns there which projects there are.", "Откройте Hegemon один раз: так он узнает, какие есть проекты."), style = quiet(15))
+                        if (all == null) Text(tr("Open Lunokod once: it learns there which projects there are.", "Откройте Lunokod один раз: так он узнает, какие есть проекты."), style = quiet(15))
                     } }
                     items(all.orEmpty().filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }, { it.id }) { p ->
                         val on = p.id == place?.id

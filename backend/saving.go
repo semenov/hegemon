@@ -519,7 +519,7 @@ func tellTrouble(chat, text string) {
 		return
 	}
 	troubleAt = time.Now()
-	go notify(pushNote{Chat: chat, Title: "Hegemon", Body: text, BodyRu: russian(text)})
+	go notify(pushNote{Chat: chat, Title: "Lunokod", Body: text, BodyRu: russian(text)})
 }
 
 // ---- reading it ----

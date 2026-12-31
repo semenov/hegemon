@@ -92,7 +92,7 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 
 ## On a server that others use too (hgm-mr2buf, Dec 24)
 
-Hegemon has run on such a server of the user's since Dec 24, with their yes (which one, and how a new version gets there: `docs/mine.md`). The simulator connects through the real relay.
+Lunokod has run on such a server of the user's since Dec 24, with their yes (which one, and how a new version gets there: `docs/mine.md`). The simulator connects through the real relay.
 Checked there on Haiku (Dec 25): a chat with a commit, a task with the service restarted in its middle (it went on and finished), a new build put there during an answer (it waited for the end, then went over in a second).
 What was learned of our server on the way:
 

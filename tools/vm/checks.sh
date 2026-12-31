@@ -58,7 +58,7 @@ letter() { # opens the link of the last letter in Safari there and presses the b
 }
 
 app_opens() { into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -installFrom http://127.0.0.1:$RELAY"; }
-app_quits() { into 'osascript -e "quit app \"Hegemon\""' ; soon 10 into '! pgrep -qx Hegemon'; }
+app_quits() { into 'osascript -e "quit app id \"ai.semenov.hegemon\""' ; soon 10 into '! pgrep -qx Hegemon'; }
 past_agents() { # <Later|Done>: the button is under the agents, Done once one is ready; a wheel can't be turned there
   screen drag 2604,600 2604,1500; screen click "$1" 8
 }

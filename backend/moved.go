@@ -44,7 +44,7 @@ The user picked another folder for new projects: it was %s, now it's %s, and thi
 	}
 	who, gone := "The user moved this chat's folder in the app", "The old path is gone: paths"
 	if inFolder(from, conf().SketchesDir) {
-		who = "There are no sketches in Hegemon any more: this one is an ordinary project now, and what the CLAUDE.md above the sketches said no longer holds. This chat's folder moved"
+		who = "There are no sketches in Lunokod any more: this one is an ordinary project now, and what the CLAUDE.md above the sketches said no longer holds. This chat's folder moved"
 	}
 	if inFolder(from, topicsRoot()) {
 		who = grownWord
@@ -190,7 +190,7 @@ func nameChat(id string, body json.RawMessage) (int, any) {
 		return 409, coded(whyBusy, errBody("A task is being done there: stop it first"))
 	}
 	from := c.projectDir()
-	if placed { // the folder is as the user has it: only the name in Hegemon
+	if placed { // the folder is as the user has it: only the name in Lunokod
 		if err := renamePlace(old, in.Name); err != nil {
 			return 500, errBody(err.Error())
 		}

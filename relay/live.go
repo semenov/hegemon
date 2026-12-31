@@ -89,7 +89,7 @@ func livePayload(mac string, m pushRequest, now time.Time) (map[string]any, http
 	switch m.Type {
 	case pushStart:
 		aps["event"], aps["attributes-type"], aps["attributes"] = "start", activityType, map[string]any{"mac": mac}
-		aps["alert"] = map[string]string{"title": "Hegemon", "body": startText(m.Lang)} // Apple won't start one without
+		aps["alert"] = map[string]string{"title": "Lunokod", "body": startText(m.Lang)} // Apple won't start one without
 		aps["input-push-token"] = 1
 	case pushEnd:
 		aps["event"], aps["dismissal-date"] = "end", now.Add(time.Duration(m.Keep)*time.Second).Unix()

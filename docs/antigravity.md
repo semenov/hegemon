@@ -35,7 +35,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   the model is told to wait a minute and ask again, five times at most.
   **After Deny it ends the turn without a word**, so we send it the refusal as a message (`agRefuse`).
   **In a task the step waits for the user, the agent doesn't** (`permits.go`, hgm-tv88eq, Dec 27: a build for the user's iPhone was refused by us at once, though they had said yes in the task twice; the agent took that for a
-  "filter of Hegemon's" and made up its reason). agy's request gets a no, the step is kept with the task (`Todo.Permits`), and the agent is told whose review it was, that nobody has refused, and to do what doesn't depend on it.
+  "filter of Lunokod's" and made up its reason). agy's request gets a no, the step is kept with the task (`Todo.Permits`), and the agent is told whose review it was, that nobody has refused, and to do what doesn't depend on it.
   When it reports `blocked` (or stops twice without a report) the task waits as any blocked one, with no place taken and no agy running. `permitReport` puts the question together: the agent's words, that the review was
   Antigravity's own and gave no reason, the very command, what's in `Agreed`, Allow and Deny. It's in the task's language and an ordinary question with replies, so every version of the app shows it.
   - Allow is for that step, to the letter (`Permit.sameWhere`; the project's folder may be another copy by then), and for one run: when agy asks again, `agReviewOver` says `allow_once`. A changed command is asked about anew. A denied one is refused at once.
@@ -44,7 +44,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - In a talk with a task that isn't being done such a step is refused as before, and so is one whose review couldn't run five times.
   - The same for Claude, Codex and OpenCode since hgm-bhm8v2 (`permits_agents.go`): Claude by a hook of ours in tasks, `hegemon guard --ask` (PermissionDenied tells of auto mode's refusal; PreToolUse says "allow" for the step the user has allowed, and that goes before the classifier);
     Codex is told of the yes before the task goes on (`approveGuardianDeniedAction`), and its reviewer looks again; OpenCode's gate is ours and isn't asked again about it.
-  - **Soft automatic check for all four agents** (`backend/gate.go`, `softGate`, hgm-8u4t5g): when Antigravity's, Codex's, or Claude's own review leaves a step to the user (or refuses it), Hegemon's soft gate judges it first using the user's request/task, `Agreed`,
+  - **Soft automatic check for all four agents** (`backend/gate.go`, `softGate`, hgm-8u4t5g): when Antigravity's, Codex's, or Claude's own review leaves a step to the user (or refuses it), Lunokod's soft gate judges it first using the user's request/task, `Agreed`,
     and the project's `CLAUDE.md`/`AGENTS.md` (in chats as well as tasks). Routine dev work (builds, `xcodebuild`, simulators, `devicectl` install/launch on the user's devices, `make install`, replacing the project's own `.app` in `/Applications`,
     and normal `git push` when requested or in `CLAUDE.md`) goes ahead automatically: `allow_once` on `agy acp` for Antigravity, `allow` on `can_use_tool` for Claude, `accept` or a single `thread/approveGuardianDeniedAction` + retry for Codex.
     Credentials, force pushes, unrelated deletes outside the project, and unrequested paid/public actions stay blocked and go to the user with the gate's reason (`Permit.Gate`). Who judges, and how little it takes: "The gate" below.
@@ -95,7 +95,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - Time: a small fix 1-1.5 minutes on Neon, 21 s on Sonnet; the cart 3.5 minutes on Neon, 4.5 on Carbon, which thinks for two minutes at a stretch without a word.
   - Two at once: each in its copy, `hegemon task merge` and `land` by mail from the sandbox; the second resolved a real conflict and kept both changes. A remote with a relative path isn't
     found from a copy; one of them worked around it with `-c url.….insteadOf`, for a folder of the same project.
-  - Neon is the first in agy's list, so `--antigravity` takes it. The Orchestrators, Opus and Helium on this plan weren't tried through Hegemon.
+  - Neon is the first in agy's list, so `--antigravity` takes it. The Orchestrators, Opus and Helium on this plan weren't tried through Lunokod.
   - agy shows commands' output with CRLF: Sonnet took the project's files for CRLF ones and looked again when its edit didn't match.
   - Carbon keeps a list of steps (`update_steps`), shown as TodoWrite.
 - Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:

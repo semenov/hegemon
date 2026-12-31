@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// With "keep_dictations" in the config, as on the Mac Hegemon is made on (the user asked, Dec 22), every dictation is kept, to hear what was
+// With "keep_dictations" in the config, as on the Mac Lunokod is made on (the user asked, Dec 22), every dictation is kept, to hear what was
 // said against what came out; anywhere else it's recognized and forgotten (Dec 31). What the new way hears (hearing.go) is never kept, there too: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
 // beside it. Dropped ones too, marked. `hegemon dictations [days]`
 // sums them up. About 2 MB a minute; nothing deletes them.

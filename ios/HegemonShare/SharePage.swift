@@ -69,7 +69,7 @@ struct SharePage: View {
                 .accessibilityIdentifier("share.send")
             }
         }
-        .overlay { Text("Hegemon").font(.ui(17, .semibold)).foregroundStyle(Theme.text) }
+        .overlay { Text("Lunokod").font(.ui(17, .semibold)).foregroundStyle(Theme.text) }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
     }
 
@@ -93,7 +93,7 @@ struct SharePage: View {
                 .padding(.top, 20).padding(.bottom, 6)
                 if (at?.places.count ?? 0) > 8 { search }
                 if at?.places.isEmpty != false {
-                    Text(tr("Open Hegemon once: it learns there which projects there are.", "Откройте Hegemon один раз: так он узнает, какие есть проекты."))
+                    Text(tr("Open Lunokod once: it learns there which projects there are.", "Откройте Lunokod один раз: так он узнает, какие есть проекты."))
                         .font(.ui(15)).foregroundStyle(Theme.muted).padding(.vertical, 12)
                 }
                 ForEach(places) { p in
@@ -209,7 +209,7 @@ struct SharePage: View {
     private func send() {
         guard let place, let mac = at?.mac, ready else { return }
         guard let agent = place.agent else { // the list is from before the app knew
-            problem = tr("Open Hegemon once: it learns there which agent gets this.", "Откройте Hegemon один раз: так он узнает, какому агенту это уйдёт.")
+            problem = tr("Open Lunokod once: it learns there which agent gets this.", "Откройте Lunokod один раз: так он узнает, какому агенту это уйдёт.")
             return
         }
         guard Consent.shared.has(agent) else {
@@ -253,6 +253,6 @@ struct SharePage: View {
 
     private var nowhere: some View {
         end("laptopcomputer.and.iphone", tr("No computer yet", "Компьютера пока нет"),
-            tr("Open Hegemon and connect your computer. If it's connected, open Hegemon once, and share again.", "Откройте Hegemon и подключите компьютер. Если он уже подключён, просто откройте Hegemon один раз и поделитесь снова."))
+            tr("Open Lunokod and connect your computer. If it's connected, open Lunokod once, and share again.", "Откройте Lunokod и подключите компьютер. Если он уже подключён, просто откройте Lunokod один раз и поделитесь снова."))
     }
 }

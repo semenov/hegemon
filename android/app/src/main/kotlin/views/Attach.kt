@@ -69,7 +69,7 @@ val Context.app get() = applicationContext as? HegemonApp
     fun start(what: () -> Unit) = try { what() } catch (_: ActivityNotFoundException) { field.trouble = none }
     fun photo() = start { taking?.forCamera()?.let(camera::launch) }
     // The manifest names the camera, for the QR code: then the camera's own app is only started for whoever may use it
-    val leave = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes -> if (yes) photo() else field.trouble = tr("Hegemon isn't allowed to use the camera. Allow it in the system's settings, or take the picture first and choose it from the photos.", "Hegemon не разрешено пользоваться камерой. Разрешите это в настройках системы или сначала снимите, а потом выберите из фото.") }
+    val leave = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes -> if (yes) photo() else field.trouble = tr("Lunokod isn't allowed to use the camera. Allow it in the system's settings, or take the picture first and choose it from the photos.", "Lunokod не разрешено пользоваться камерой. Разрешите это в настройках системы или сначала снимите, а потом выберите из фото.") }
 
     if (open) Panel(close) { gone ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

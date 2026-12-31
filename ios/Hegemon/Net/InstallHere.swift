@@ -20,8 +20,8 @@ enum InstallHere {
             switch code {
             case "network": tr("The download didn't work. Check the internet and try again.", "Не удалось скачать. Проверьте интернет и попробуйте ещё раз.")
             case "damaged": tr("The file came damaged. Try again.", "Файл скачался с ошибкой. Попробуйте ещё раз.")
-            case "system": tr("Hegemon doesn't run on this version of macOS: it needs 13 or later.", "Hegemon не работает на этой версии macOS: нужна 13 или новее.")
-            case "built": tr("A Hegemon built from the sources is installed here already.", "Здесь уже стоит Hegemon, собранный из исходников.")
+            case "system": tr("Lunokod doesn't run on this version of macOS: it needs 13 or later.", "Lunokod не работает на этой версии macOS: нужна 13 или новее.")
+            case "built": tr("A Lunokod built from the sources is installed here already.", "Здесь уже стоит Lunokod, собранный из исходников.")
             case "remove": tr("The server couldn't be removed.", "Убрать сервер не получилось.")
             default: tr("The installation didn't work.", "Установить не получилось.")
             }

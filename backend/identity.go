@@ -148,7 +148,7 @@ func loadIdentity() (*identity, error) {
 		}
 		data, from := mend(path, func(b []byte) bool { return readIdentity(b) != nil })
 		if data == nil {
-			return nil, fmt.Errorf("the keys in %s are damaged, and there's no copy of them. Put a good file there; or remove it, and Hegemon makes new keys, but then every device has to be connected again (docs/storage.md)", path)
+			return nil, fmt.Errorf("the keys in %s are damaged, and there's no copy of them. Put a good file there; or remove it, and Lunokod makes new keys, but then every device has to be connected again (docs/storage.md)", path)
 		}
 		tellTrouble("", "The file with this computer's keys was damaged. It's back from the copy of "+from)
 		return readIdentity(data), nil

@@ -20,7 +20,7 @@ How tasks work now: `docs/task-queue.md`, Tasks and Auto mode. Strike out here w
   Claude works: into the queue. Auto by default for every task, with a switch per task. One at a time per project.
 - "+ Task" listening at once is to be undone: the user doubts it. The tab opens the task list, where a large mic adds one. (Dec 24: both gone, new tasks come only from the chat.)
 - Editing a task needs dictation; drag handles in the list (press and hold works, but nothing shows it).
-- Our instructions go only with Hegemon's own launch of Claude (`--append-system-prompt`, notes with messages), never into
+- Our instructions go only with Lunokod's own launch of Claude (`--append-system-prompt`, notes with messages), never into
   CLAUDE.md or ~/.claude: the standard client must keep working.
 
 Order: 1. statuses, a session per task, blocking with branches, notifications (built Dec 23). 2. The task screen (full screen, not a sheet)
@@ -53,10 +53,10 @@ The user: "let's think how to do it so that several tasks can work on a project 
 1. ~~Tasks that change nothing in the files (research, finding a cause) go at once, beside the one being done.~~ Built Dec 24
    (`backend/lanes.go`; `docs/task-queue.md`, Several at once).
 2. ~~Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
-   one at a time; turned on per project, off by default, tried on Hegemon first.~~ Built Dec 24 (`backend/copies.go`;
+   one at a time; turned on per project, off by default, tried on Lunokod first.~~ Built Dec 24 (`backend/copies.go`;
    `docs/task-copies.md`, In copies).
 3. ~~A number per project, 1 to 3, also set through the project's chat with the project's rules; projects of several repositories.~~ Built Dec 24 (the user: "it depends on the
-   project what can be done in parallel there, what's shared"; "I don't think there'll be trouble if something gets merged"). Each copy of Hegemon takes about 1.3 GB, its simulator more.
+   project what can be done in parallel there, what's shared"; "I don't think there'll be trouble if something gets merged"). Each copy of Lunokod takes about 1.3 GB, its simulator more.
 4. ~~All tasks in copies, also one at a time.~~ Built Dec 25 (`docs/task-copies.md`, In copies). Projects without git in their own folder go one at a time, for good: the user's restriction, Dec 25. Several repositories in one folder were taken out again with it.
 
 Small tasks about one place are done in one session (built Dec 24, `backend/together.go`; `docs/task-queue.md`, Several small tasks in one session).
@@ -76,7 +76,7 @@ a list of runs, not one session. Projects are mostly one git repository, but a f
 
 ## Commands of hours (agreed Dec 25)
 
-~~A task hands a long command to Hegemon, leaves the queue and goes on by itself when it ends.~~ Built Dec 25 (`docs/task-queue.md`, Long commands). Of the ways offered the user picked this one, not tied to the session.
+~~A task hands a long command to Lunokod, leaves the queue and goes on by itself when it ends.~~ Built Dec 25 (`docs/task-queue.md`, Long commands). Of the ways offered the user picked this one, not tied to the session.
 
 ## Projects that work for one another (agreed Dec 25)
 

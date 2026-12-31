@@ -192,7 +192,7 @@ func TestCodex(t *testing.T) {
 	if !is("out.txt") || look(func() bool { return last("ask").ID != "" }) {
 		t.Errorf("the reviewer's yes\n%s", dump())
 	}
-	if data, _ := os.ReadFile(reqs); !bytes.Contains(data, []byte("### Hegemon: Routine Development")) || !bytes.Contains(data, []byte("### Credential Probing")) {
+	if data, _ := os.ReadFile(reqs); !bytes.Contains(data, []byte("### Lunokod: Routine Development")) || !bytes.Contains(data, []byte("### Credential Probing")) {
 		t.Error("the reviewer didn't get our rules after the standard ones (codex_policy.go)")
 	}
 

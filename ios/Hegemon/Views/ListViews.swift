@@ -303,7 +303,7 @@ enum LinkOpened {
                      "Ключ в этой ссылке не тот, что был у \(was.name) при подключении. Она может вести на чужой компьютер.")
                 : tr("\(was.name) was reached through another server until now.", "Раньше связь с \(was.name) шла через другой сервер.")]
         }
-        if l.elsewhere { text.append(tr("The link goes through the server \(l.host), not Hegemon's own.", "Ссылка ведёт через сервер \(l.host), а не через сервер Hegemon.")) }
+        if l.elsewhere { text.append(tr("The link goes through the server \(l.host), not Lunokod's own.", "Ссылка ведёт через сервер \(l.host), а не через сервер Lunokod.")) }
         if different || l.elsewhere { text.append(tr("Connect only if you made this link yourself just now.", "Подключайтесь, только если вы сами только что получили эту ссылку.")) }
         let a = UIAlertController(title: tr("Connect to \(l.name)?", "Подключиться к \(l.name)?"), message: text.joined(separator: "\n\n"), preferredStyle: .alert)
         a.addAction(UIAlertAction(title: tr("Cancel", "Отмена"), style: .cancel) { _ in then(false) })
@@ -566,7 +566,7 @@ struct ChatListView: View {
         .background { if !FewProjects.start.isEmpty { TitleOpens().allowsHitTesting(false) } }
         .background(background)
         .overlay(alignment: .bottomTrailing) { AloudPill() }
-        .navigationTitle(store.hasTopics ? "" : "Hegemon")
+        .navigationTitle(store.hasTopics ? "" : "Lunokod")
         .navigationBarTitleDisplayMode(store.hasTopics ? .inline : .large)
         .onChange(of: store.onTopics) { query = "" }
         .task(id: store.onTopics ? query : "") {
@@ -1474,7 +1474,7 @@ enum ProjectName {
             .filter { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
 
-    /// Of a connected folder: only its name in Hegemon, so any words will do (goodName in places.go).
+    /// Of a connected folder: only its name in Lunokod, so any words will do (goodName in places.go).
     static func free(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
     static func validFree(_ s: String) -> Bool {
         let s = free(s)

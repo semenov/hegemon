@@ -27,7 +27,7 @@ struct OldComputerNote: View {
                 withAnimation(.snappy) { open.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Text(tr("The computer has an old Hegemon", "На компьютере старый Hegemon")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                    Text(tr("The computer has an old Lunokod", "На компьютере старый Lunokod")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     if open { Image(systemName: "chevron.up").font(.ui(11, .semibold)).foregroundStyle(Theme.faint) } else {

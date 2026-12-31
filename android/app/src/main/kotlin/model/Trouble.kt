@@ -12,7 +12,7 @@ sealed interface Trouble {
 
     fun title(name: String) = when (this) {
         NoInternet -> tr("There's no internet on this device", "На этом устройстве нет интернета")
-        NoRelay -> tr("Hegemon's server doesn't answer", "Сервер Hegemon не отвечает")
+        NoRelay -> tr("Lunokod's server doesn't answer", "Сервер Lunokod не отвечает")
         Computer -> tr("$name is offline", "Компьютер $name не в сети")
         Silent -> tr("$name doesn't answer", "Компьютер $name не отвечает")
         Removed -> tr("This device is no longer connected to $name", "Это устройство больше не подключено к $name")
@@ -25,8 +25,8 @@ sealed interface Trouble {
         NoInternet -> tr("The app connects by itself once it's back.", "Когда он появится, приложение подключится само.")
         NoRelay -> tr("Check the internet here, and the VPN if there is one. The app keeps trying by itself.",
             "Проверьте здесь интернет и VPN, если он включён. Приложение само пробует снова.")
-        Computer -> tr("Check that it's on, awake and on the internet, and that Hegemon runs on it. The app connects by itself then.",
-            "Проверьте, что он включён, не спит, подключён к интернету и на нём работает Hegemon. Тогда приложение подключится само.")
+        Computer -> tr("Check that it's on, awake and on the internet, and that Lunokod runs on it. The app connects by itself then.",
+            "Проверьте, что он включён, не спит, подключён к интернету и на нём работает Lunokod. Тогда приложение подключится само.")
         Silent -> tr("The internet may be slow, here or there. The app keeps trying by itself.",
             "Возможно, интернет медленный, здесь или у него. Приложение само пробует снова.")
         Removed -> tr("The chats are still on the computer. To see them here again, connect with a new code.",

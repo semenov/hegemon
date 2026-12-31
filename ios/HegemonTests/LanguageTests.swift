@@ -19,7 +19,7 @@ final class LanguageTests: XCTestCase {
         XCTAssertEqual(de.say("\(1) files in “\("{2}")”") { "" }, "In „{2}“: 1 Datei")
         XCTAssertEqual(de.say("Closed") { "Закрытые" }, "Erledigte")
         XCTAssertEqual(de.say("Closed") { "Закрыт" }, "Geschlossen")
-        XCTAssertEqual(de.say("Open Hegemon") { "" }, "\(appName) öffnen")
+        XCTAssertEqual(de.say("Open \(appName)") { "" }, "\(appName) öffnen")
         XCTAssertEqual(de.say("One\n\n  Two") { "" }, "Eins\n\nZwei")
         XCTAssertEqual(de.say("\(3) unknown") { "" }, "3 unknown")
     }

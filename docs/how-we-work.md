@@ -123,7 +123,7 @@ New notes go to the topic's file, not here; here only what every session needs.
 
 ## The notes
 
-Since Dec 31 (hgm-v8gsb9): CLAUDE.md took 5% of what Hegemon's own tasks spend, the notes 11%. So CLAUDE.md has a line per note, and the big
+Since Dec 31 (hgm-v8gsb9): CLAUDE.md took 5% of what Lunokod's own tasks spend, the notes 11%. So CLAUDE.md has a line per note, and the big
 ones are split by topic: lines of 300 characters at most (a search returns whole lines), files of 30 KB at most.
 `tools/notes-check.py`, part of `tools/test.sh`, says when CLAUDE.md is over 12 KB, a file is named that isn't there, or a note has no line
 in CLAUDE.md and `docs/contents.md`; with `-v` which notes are over 30 KB.

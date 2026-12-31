@@ -52,7 +52,7 @@ import java.util.concurrent.Executors
     Box(modifier.background(Theme.codeBg), Alignment.Center) {
         if (allowed == true && !broken) Camera(Modifier.matchParentSize(), { broken = true }, onCode)
         else if (broken || allowed == false) Text(if (broken) tr("The camera doesn't work here. Type the digits instead.", "Камера здесь не работает. Введите цифры.")
-            else tr("Hegemon may not use the camera. Allow it in the system's settings, or type the digits.", "Hegemon не разрешено пользоваться камерой. Разрешите в настройках системы или введите цифры."),
+            else tr("Lunokod may not use the camera. Allow it in the system's settings, or type the digits.", "Lunokod не разрешено пользоваться камерой. Разрешите в настройках системы или введите цифры."),
             Modifier.padding(24.dp), style = ui(15, color = Theme.muted), textAlign = TextAlign.Center)
     }
 }

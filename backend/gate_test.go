@@ -159,7 +159,7 @@ func TestSoftGateAntigravity(t *testing.T) {
 	c.mu.Lock()
 	p := at().permits(permitOpen)[0]
 	c.mu.Unlock()
-	if !p.Gate || p.Why != "Deletes files outside the project" || p.reviewer() != "Hegemon's automatic check" {
+	if !p.Gate || p.Why != "Deletes files outside the project" || p.reviewer() != "Lunokod's automatic check" {
 		t.Errorf("unexpected permit: %+v", p)
 	}
 	_ = sent
@@ -211,7 +211,7 @@ func TestSoftGateClaude(t *testing.T) {
 	r.c.mu.Unlock()
 
 	r.line(`{"type":"control_request","request_id":"t2","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm -rf ~/Documents"}}}`)
-	r.got("Hegemon's automatic check didn't let it through")
+	r.got("Lunokod's automatic check didn't let it through")
 	r.c.mu.Lock()
 	ps := r.c.anyTask("A").permits(permitOpen)
 	r.c.mu.Unlock()

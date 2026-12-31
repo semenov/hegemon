@@ -57,7 +57,7 @@ def ended():
     """The app is ended right after Send; then once more with no network, and begun again without one."""
     def end(): shell(f'am force-stop {APP}')
     def again(off=False):
-        start(*DEBUG); fits('the list', lambda: seen("Hegemon's server doesn't answer", 'shop') if off else seen('shop')); time.sleep(1); tap('shop') # its card moves the list down
+        start(*DEBUG); fits('the list', lambda: seen("Lunokod's server doesn't answer", 'shop') if off else seen('shop')); time.sleep(1); tap('shop') # its card moves the list down
     net(delay=1500); write('E one'); x0, y0, x1, y1 = next(b for t, b in reversed(screen()) if t == 'Send'); shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; am force-stop {APP}')
     net(); time.sleep(1); print('   there before the new start:', heard('E one'), flush=True); again(); there('E one')
     net(state='refuse'); send('E two'); send('E three'); fits('they wait', waits, 30); end(); again(off=True); fits('they still wait after a new start', waits, 30); shot('again'); assert not heard('E two')

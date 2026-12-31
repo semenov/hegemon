@@ -155,7 +155,7 @@ func sendCommand(r localRequest) (string, error) {
 	archived := c.meta.Archived
 	c.mu.Unlock()
 	if archived {
-		return "", fmt.Errorf("%s is in the archive in Hegemon, so nobody would read it: bring it back in the app, or stop sending", project)
+		return "", fmt.Errorf("%s is in the archive in Lunokod, so nobody would read it: bring it back in the app, or stop sending", project)
 	}
 
 	last := -1

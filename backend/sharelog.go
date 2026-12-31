@@ -239,7 +239,7 @@ func sharedLog(version string, built bool, state string, n *serverNow) ([]byte, 
 	if built {
 		version = "built from the sources"
 	}
-	fmt.Fprintf(&b, "Hegemon %s, %s %s, %s\nThe server: %s\n", version, runtime.GOOS+"/"+runtime.GOARCH, systemVersion(), time.Now().Format("2006-01-02 15:04 MST"), state)
+	fmt.Fprintf(&b, "Lunokod %s, %s %s, %s\nThe server: %s\n", version, runtime.GOOS+"/"+runtime.GOARCH, systemVersion(), time.Now().Format("2006-01-02 15:04 MST"), state)
 	if n != nil {
 		fmt.Fprintf(&b, "Running since %s, connected to the relay: %v, at work: %d\n", time.UnixMilli(n.Since).Format("2006-01-02 15:04"), n.Online, len(n.Working))
 	}

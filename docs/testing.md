@@ -114,7 +114,7 @@ message an old one's ID, and `put` laid it in the old one's place. `newID` skips
 `fakeSteno` must do what steno's `docs/protocol.md` says, not only what a test needs: it kept quiet on a resumed session, where the real one
 says the text so far at once, so a word never came when a busy Mac had put the last pieces into one message (flaky `TestStenoLost`, Dec 24).
 
-`TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
+`TestParity` (`backend/parity_live_test.go`) goes through what Lunokod can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
 Its binary has to be named `*.test`: else the guard hook runs it for every command of an agent (`selfCommand`).
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
@@ -369,7 +369,7 @@ server with `TOWER_COMPACT_AT=20000` and a real chat on Haiku that has just aske
 **Go: `tools/go.sh`, never plain `go`** (hgm-tg8qtt, Dec 26: the Mac's disk was filling up). One changed line of the backend, built, vetted and its tests built, leaves about 70 MB of new files (the package of 29 and 44 MB, once for the server and once for its tests), and
 Go's cache has no limit, it only drops what nobody used for 5 days: `~/Library/Caches/go-build` grew by 14 GB a day. The script gives Go a cache of our own, `~/Library/Caches/hegemon-go-build`, one for the project's folder and all its copies (libraries are compiled once),
 and before each run removes what was used longest ago beyond 3 GB. What was used in the last hour stays, so that a build beside it doesn't lose its files; a very busy hour or two may therefore go over the limit. Times are the same as with plain `go`: 2.0 s after a change, 0.16 s without one, 6 s with an empty cache, 0.04 s of it the look at the size.
-The other `go test` and `go build` commands in the notes and in the tests' headers mean the script too. Tests that build the server themselves take the same cache (`ownCache` in `main_test.go`), and a plain `go test` from a Hegemon session is refused with a word about the script.
+The other `go test` and `go build` commands in the notes and in the tests' headers mean the script too. Tests that build the server themselves take the same cache (`ownCache` in `main_test.go`), and a plain `go test` from a Lunokod session is refused with a word about the script.
 GitHub's check and `tools/test-linux.sh` have caches of their own. Don't clean the shared cache: other projects use it.
 
 **Xcode: `-derivedDataPath` with every `xcodebuild`**, `test-without-building -xctestrun <file>` too: without it each run's logs and results go to a new `~/Library/Developer/Xcode/DerivedData/Hegemon-*` (97 of them on Dec 23-25, 1.6 GB, all from such UI tests).
@@ -428,7 +428,7 @@ hgm-qtajz6, Dec 28: 142 programs of `tools/test.sh` (40 MB each, 5 GB), some 400
   - **Three at most are on together** in the copies, simulators and emulators (`MOST` there; the Mac's 36 GB: 3 × 5 to 9, two builds of 3, some 8 for the system and the agents). The next one waits in `sim.sh` or `android.sh`, ten minutes at most, then only for memory as before.
   - Changed the script: raise its `VERSION`, or an older one that still runs, from another copy, goes on in its place. Its rules: `python3 tools/sim-idle-check.py` (`tools/test.sh` runs it). To try it for real on one only: `SIM_ONLY=<id>` before `tools/sim.sh`, or it watches everybody's.
   - Starting one waits for room as a build does (4 GB), in an agent's session: give it a long timeout.
-- A stand (scratch server, a built test program, films, pictures) goes into `$HEGEMON_TMP`, not right into `/tmp`: Hegemon removes that folder after the task.
+- A stand (scratch server, a built test program, films, pictures) goes into `$HEGEMON_TMP`, not right into `/tmp`: Lunokod removes that folder after the task.
 
 ## A virtual Mac
 

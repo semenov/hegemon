@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only what the system itself shows, or draws before the app does. Every other text is tr("...", "...") in the code. -->
 <resources>
-    <string name="app_name" translatable="false">Hegemon</string>
+    <string name="app_name" translatable="false">Lunokod</string>
     <color name="ground">#161618</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>

@@ -161,7 +161,7 @@ func ocEndRunaway(srv *ocServer, chat, id, file string) {
 }
 
 func runawayNote(size int64) string {
-	return fmt.Sprintf("[Hegemon stopped this command: its output had grown to %d MB and would have filled the disk. Only the beginning and the end of it are kept. "+
+	return fmt.Sprintf("[Lunokod stopped this command: its output had grown to %d MB and would have filled the disk. Only the beginning and the end of it are kept. "+
 		"The usual cause: the command read \"the newest file\" of the folder with commands' outputs, which is its own output. Read an output by the file name you were given. "+
 		"If a command really has that much to say, make it quieter.]", size>>20)
 }

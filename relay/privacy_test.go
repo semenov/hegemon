@@ -27,7 +27,7 @@ func TestPrivacyPage(t *testing.T) {
 			t.Fatal(lang, r.Status, r.Header)
 		}
 		body := text[strings.Index(text, "<main>"):]
-		if want := map[string]string{"en": "<h1>Hegemon: Privacy Policy</h1>", "ru": "<h1>Hegemon: политика конфиденциальности</h1>"}[lang]; !strings.Contains(body, want) {
+		if want := map[string]string{"en": "<h1>Lunokod: Privacy Policy</h1>", "ru": "<h1>Lunokod: политика конфиденциальности</h1>"}[lang]; !strings.Contains(body, want) {
 			t.Error("no", want)
 		}
 		if m := regexp.MustCompile("\\*\\*|`|\\]\\(|>#|\\[[a-zа-я]|Draft|Черновик").FindString(body); m != "" {
@@ -57,7 +57,7 @@ func TestLanguages(t *testing.T) {
 	if got := asked(r); got != "ja" {
 		t.Error(got)
 	}
-	texts := map[string]bool{"New message": true, "Work on your tasks has begun": true, "Sign in to Hegemon": true, "Let it in": true,
+	texts := map[string]bool{"New message": true, "Work on your tasks has begun": true, "Sign in to Lunokod": true, "Let it in": true,
 		"The computer “{1}” is signing in with this address.": true, "The link works for 15 minutes, once. If you didn't ask for this, do nothing: without the link nobody gets in.": true}
 	for _, p := range []string{landingHTML, pairHTML, signInHTML, androidHTML} {
 		p = strings.NewReplacer("<!--android", "", "android-->", "").Replace(p)

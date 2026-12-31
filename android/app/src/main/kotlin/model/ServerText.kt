@@ -47,7 +47,13 @@ object ServerText {
         val all = table(t)
         all.exact[s]?.let { return it }
         if (s.length >= 2000) return s
-        return known[t.code + s] ?: (matched(s, all.patterns, t) { say(it, t) } ?: s).also { known[t.code + s] = it }
+        return known[t.code + s] ?: (matched(s, all.patterns, t) { say(it, t) } ?: before(s, t) ?: s).also { known[t.code + s] = it }
+    }
+
+    /** The app was called Hegemon until Dec 31, in what was saved then too. */
+    private fun before(s: String, t: Tongue): String? {
+        val now = s.replace("Hegemon", APP_NAME)
+        return if (now == s) null else say(now, t).takeIf { it != now }
     }
 
     /**

@@ -1,18 +1,18 @@
 # What the agents are told, and what may be written there
 
-The user, Dec 25 (hgm-hcpdp9), on what Hegemon gives the agents: tell apart "what is tied purely to my setup, what belongs to Hegemon, what will be
+The user, Dec 25 (hgm-hcpdp9), on what Lunokod gives the agents: tell apart "what is tied purely to my setup, what belongs to Lunokod, what will be
 useful to other users"; "I have some 150 projects there, and other people may have 1 project, 2, 3, in no way connected".
 
 ## The rule
 
-A text for an agent goes to everybody who has Hegemon, with every chat or task. Before a sentence is written into one, ask whom it's for:
+A text for an agent goes to everybody who has Lunokod, with every chat or task. Before a sentence is written into one, ask whom it's for:
 
-1. **Everybody**: how Hegemon works (tasks, quick replies, secrets, the background). Into the constant. Say "often on a phone", not "on a phone": some have only the Mac.
+1. **Everybody**: how Lunokod works (tasks, quick replies, secrets, the background). Into the constant. Say "often on a phone", not "on a phone": some have only the Mac.
 2. **Those who have a certain thing**: another project, another agent, a git repository, macOS. Only to them. The conditions are in `backend/has.go`.
 3. **One person**: their servers, folders, projects, tools, habits, how they've arranged things. **Never in the program.** Its place is that person's `~/.claude/CLAUDE.md` (all four agents get it: Claude and OpenCode read it themselves,
    Codex and Antigravity have it put into their instructions; Codex only where there's no `~/.codex/AGENTS.md`), the project's CLAUDE.md, the project's rules for tasks (`hegemon parallel --rules`), or the agent's memory. The user's
    `~/.claude/CLAUDE.md` isn't changed without asking them.
-4. **Those who develop Hegemon**: CLAUDE.md and `docs/` here. They go to no user's agent, but the repository is open.
+4. **Those who develop Lunokod**: CLAUDE.md and `docs/` here. They go to no user's agent, but the repository is open.
 
 A wish of the user's that everybody would want is 1, not a setting (CLAUDE.md, "One way of working"); the reason for it ("they drift into other work") is a comment in the code, not in the text.
 Examples in the texts are made up (`shop`, `shop-db`), and so are those in a command's `--help`, which agents read too.
@@ -72,7 +72,7 @@ Tasks get their rules anew with each task (`rulesFor`), so nothing of this is ne
 - "`homebase ls`" for finding a service that runs from a moved folder: "look for the job that names it".
 - `~/Dev`: the folder from the settings. `homebase` in the examples of `hegemon send --help`: `shop`.
 
-A place in Hegemon's settings for one's own instructions was thought of and not made: `~/.claude/CLAUDE.md` does it already, for all four.
+A place in Lunokod's settings for one's own instructions was thought of and not made: `~/.claude/CLAUDE.md` does it already, for all four.
 
 ## The project's own notes: what's personal in them
 
@@ -80,7 +80,7 @@ They go to nobody's agent, but the repository is public. So what is purely the u
 names of private projects. In a note that stays, "another project of the user's" instead of its name; public ones (homebase, hangar, steno) may be named. The user's words with dates stay: they say why things are as they are.
 
 - The one that counts is in the project's own folder. Copies of the project get it by themselves with each task, as other small ignored files (`bring`, `backend/copies.go`); a change made in a copy doesn't go back, so change it in the project's folder.
-- `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Hegemon's daily copy knows nothing of it.
+- `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Lunokod's daily copy knows nothing of it.
 - What it held before Dec 25 is in git's history and stays there: the user decided not to rewrite it ("no need to clean the history"). No passwords or keys were in it.
 
 ## Steps as a list

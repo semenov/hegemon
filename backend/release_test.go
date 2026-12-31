@@ -120,7 +120,7 @@ func TestUpgrade(t *testing.T) {
 // The user's own Mac: what `make install` put there is never replaced.
 func TestUpgradeKeepsBuilt(t *testing.T) {
 	fakeReleases(t, "9.0.0", script("hegemon 9.0.0"))
-	for _, says := range []string{versionText(), "hegemon: chat with Claude Code on this Mac from the Hegemon app"} {
+	for _, says := range []string{versionText(), "hegemon: chat with Claude Code on this Mac from the Lunokod app"} {
 		path := installedAs(t, says)
 		if programVersion(path) != builtHere {
 			t.Fatalf("%q isn't taken for a built one", says)

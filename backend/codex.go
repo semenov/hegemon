@@ -201,7 +201,7 @@ func cxSpawn(args []string, quit <-chan struct{}) (*cxServer, error) {
 	over := stopOn(quit, s.gone, s.stop)
 	defer over()
 	if err := s.call("initialize", map[string]any{
-		"clientInfo":   map[string]string{"name": "hegemon", "title": "Hegemon", "version": "1"},
+		"clientInfo":   map[string]string{"name": "hegemon", "title": "Lunokod", "version": "1"},
 		"capabilities": map[string]any{"experimentalApi": true, "requestAttestation": false}}, nil); err != nil {
 		s.stop()
 		return nil, fmt.Errorf("Codex didn't start: %v", err)
@@ -428,11 +428,11 @@ type cxChat struct {
 	readOnly     bool
 	copy         int
 	stopping     bool            // Stop was pressed: else a turn "interrupted" is the reviewer's doing
-	autoApproved map[string]bool // steps Hegemon's soft gate already approved in this turn, to avoid retrying twice
+	autoApproved map[string]bool // steps Lunokod's soft gate already approved in this turn, to avoid retrying twice
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat in an app, often on a phone and away from the ` + computer + `. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
+const cxPrompt = `You work in Lunokod: the user reads the chat in an app, often on a phone and away from the ` + computer + `. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
 
 // cxBackgroundPrompt: only a command Codex itself still holds when its turn ends is seen by us (cxLeave): one
 // sent off with nohup shows nowhere, and nobody hears of its end.

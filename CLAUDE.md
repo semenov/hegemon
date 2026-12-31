@@ -1,7 +1,8 @@
-# Hegemon (was Tower)
+# Lunokod (was Hegemon, before that Tower)
 
 Chat for Claude Code (and Codex, OpenCode, Antigravity) sessions on the Mac from an iPhone, a sibling of `~/Dev/hangar`; its own relay
-`wss://hegemon.semenov.ai` in `relay/`. Setup and architecture: README.md. "Tower" and `TOWER_*` anywhere mean this project (`docs/history.md`).
+`wss://hegemon.semenov.ai` in `relay/`. Setup and architecture: README.md. People see "Lunokod" (Latin letters, in Russian too), nothing else.
+Inside it's Hegemon on purpose: the command, ids, folders, targets, `Hegemon.app`, addresses; so it stays. "Tower" is this project too (`docs/history.md`).
 
 This file is read with every request, so it stays under 12 KB: only what each session needs. Everything else, with the reasons, is in `docs/`.
 **Read the topic's file before changing anything in it**, and search `docs/` when something looks odd: it may be on purpose.
@@ -41,7 +42,7 @@ What each holds in full: `docs/contents.md`.
 - `task-screens.md`, `task-history.md`: tasks on the screen; the feed, done tasks, statistics
 - `settings.md`: the settings, the agents' panel
 - `files.md`: a project's files, git's colors, what a task changed
-- `share.md`: Hegemon in other apps' "Share"
+- `share.md`: Lunokod in other apps' "Share"
 - `site.md`: a project's site or page opened on the phone
 - `topics.md`: chats outside the projects
 - `places.md`: projects from other folders (`hegemon add`); a project's path is `dirOf(name)`, not `~/Dev` + name
@@ -73,7 +74,7 @@ What each holds in full: `docs/contents.md`.
 - `linux.md`: the server on Linux
 - `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-chat.md`: search, quotes, signing an agent in there; `android-dictation.md`: dictation there; `android-consent.md`: consent there; `android-release.md`: its file, signing, updating itself; `android-files.md`: files, changes, sites there; `android-usage.md`: usage, pace, charts there; `android-cases.md`: hard cases, sizes, the real phone
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)
-- `friends-plan.md`, `similar-apps.md`: Hegemon for friends; other apps like it
+- `friends-plan.md`, `similar-apps.md`: Lunokod for friends; other apps like it
 - `architecture.html`: slides for the user on how it all works; changes with what it tells of
 
 ## Easy to break without knowing

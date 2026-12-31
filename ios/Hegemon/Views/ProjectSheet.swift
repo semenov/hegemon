@@ -98,7 +98,7 @@ struct ProjectSheet: View {
                 }
                 .accessibilityIdentifier("project.pin")
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
-                row(tr("Rename", "Переименовать"), icon: "pencil", note: connected ? tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку")
+                row(tr("Rename", "Переименовать"), icon: "pencil", note: connected ? tr("Only in Lunokod, not the folder", "Только в Lunokod, не саму папку")
                     : chatID != nil ? tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится") : tr("Its folder in your projects", "Папку среди ваших проектов")) {
                     newName = name
                     renaming = true
@@ -158,7 +158,7 @@ struct ProjectSheet: View {
             .disabled(!(connected ? ProjectName.validFree(newName) : ProjectName.valid(ProjectName.slug(newName))))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+            Text(connected ? tr("Only the name in Lunokod changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Lunokod. Папка останется со своим именем и на своём месте.")
                  : chatID != nil ? tr("The folder in your projects gets the new name, and the conversation goes on there.", "Папка среди ваших проектов получит новое имя, и разговор продолжится там.")
                  : tr("The folder in your projects gets the new name.", "Папка среди ваших проектов получит новое имя."))
         }

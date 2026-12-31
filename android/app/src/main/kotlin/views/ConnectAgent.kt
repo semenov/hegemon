@@ -109,10 +109,10 @@ import kotlinx.coroutines.flow.first
                 QuietButton(tr("Open the page again", "Открыть страницу ещё раз")) { c.again() }; Later(true, tr("Cancel", "Отмена"))
             }
             Connecting.Now.Elsewhere -> {
-                Title(signing, tr("${e.program} is installed. This sign-in works only on the computer itself: from here its code would have to go through Hegemon, and we don't take part in signing in to ${e.account}.",
-                    "${e.program} установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Hegemon, а мы во вход в ${e.account} не вмешиваемся."))
-                if (!linux) Box(tr("On $mac", "На $mac"), if (c.renewing) tr("Open Hegemon there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Hegemon, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
-                    else tr("Open Hegemon there and press Sign in. The browser opens.", "Откройте там Hegemon и нажмите «Войти». Откроется браузер."))
+                Title(signing, tr("${e.program} is installed. This sign-in works only on the computer itself: from here its code would have to go through Lunokod, and we don't take part in signing in to ${e.account}.",
+                    "${e.program} установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Lunokod, а мы во вход в ${e.account} не вмешиваемся."))
+                if (!linux) Box(tr("On $mac", "На $mac"), if (c.renewing) tr("Open Lunokod there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Lunokod, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
+                    else tr("Open Lunokod there and press Sign in. The browser opens.", "Откройте там Lunokod и нажмите «Войти». Откроется браузер."))
                 Box(if (linux) tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") else tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh")) {
                     Command(by)
                     Text(tr("It shows a link: open it on any device, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве и вставьте код со страницы обратно в терминал."), style = quiet(13.5))
@@ -124,8 +124,8 @@ import kotlinx.coroutines.flow.first
                 MainButton(tr("Done", "Готово")) { shut() }
             }
             Connecting.Now.NoPlan -> {
-                Title(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Hegemon works through. Nothing is lost: the chats and tasks can go on with another agent.",
-                    "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Hegemon. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
+                Title(tr("No OpenCode Go", "Нет OpenCode Go"), tr("You're signed in, but this account has no OpenCode Go subscription, which Lunokod works through. Nothing is lost: the chats and tasks can go on with another agent.",
+                    "Вход есть, но у этого аккаунта нет подписки OpenCode Go, через которую работает Lunokod. Ничего не потеряно: чаты и задачи можно продолжить с другим агентом."))
                 MainButton(tr("Check again", "Проверить снова")) { c.recheck() }; Later(false)
             }
             Connecting.Now.Closed -> { Title(tr("Access is closed", "Доступ закрыт"), tr("Google has closed Antigravity to this account.", "Google закрыл этому аккаунту доступ к Antigravity.")); Later(false) }

@@ -1,5 +1,5 @@
 """What a listener makes of the voice: `tools/film.py hear` has GigaAM, on this computer, write down the pieces, and shows where that differs from the text.
-A difference is a place to listen to, not always a mistake: the listener misses names. The recognizer is the one Hegemon dictates with."""
+A difference is a place to listen to, not always a mistake: the listener misses names. The recognizer is the one Lunokod dictates with."""
 import base64, difflib, glob, json, os, re, subprocess
 
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))

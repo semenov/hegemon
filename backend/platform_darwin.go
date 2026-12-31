@@ -502,7 +502,7 @@ func sayOnScreen(text string) {
 		return
 	}
 	os.WriteFile(note, []byte(text), 0o600)
-	exec.Command("osascript", "-e", "on run a", "-e", `display notification (item 1 of a) with title "Hegemon doesn't start"`, "-e", "end run", text).Run()
+	exec.Command("osascript", "-e", "on run a", "-e", `display notification (item 1 of a) with title "Lunokod doesn't start"`, "-e", "end run", text).Run()
 }
 
 func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }

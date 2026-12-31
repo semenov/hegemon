@@ -88,6 +88,6 @@ object ProjectName {
     private val whole = Regex("[a-z0-9][a-z0-9._-]{0,63}")
     fun slug(s: String) = s.lowercase().split(' ').filter { it.isNotEmpty() }.joinToString("-").filter { it in 'a'..'z' || it in '0'..'9' || it in "-_." }
     fun valid(s: String) = whole.matches(s)
-    /** Of a connected folder: only its name in Hegemon, so any words will do. */
+    /** Of a connected folder: only its name in Lunokod, so any words will do. */
     fun validFree(s: String) = s.trim().let { it.isNotEmpty() && it.length <= 64 && '/' !in it && it[0] !in ".-*~+" }
 }

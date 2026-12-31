@@ -1,6 +1,6 @@
 # The protocol between an app, the relay and the computer (hgm-3mjprm, Dec 29)
 
-What an app has to do to work with a Hegemon server, told so that one can be written without reading ours. The next one is to be Android (the user, Dec 29: Windows and Linux
+What an app has to do to work with a Lunokod server, told so that one can be written without reading ours. The next one is to be Android (the user, Dec 29: Windows and Linux
 perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 16. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
 
 `TestProtocolDoc` (`backend/protocol_doc_test.go`) fails when a path, an event, a field of the main types or a relay's address isn't named here. It can't tell whether what's written is true: change this file with the code.
@@ -72,7 +72,7 @@ a file's contents or name, or a notification's text.
 (what's after # never reaches the server; the page opens the app). Good for 10 minutes and one device; up to five at once.
 `mac` is the computer's ID, 32 hex digits; `key` its permanent X25519 public key; `secret` is what proves that this device saw the code.
 
-An app has to check it, since anybody can write such a link: the relay is `wss://<host>` with no path; the ID is 32 hex digits; when a link was opened (not scanned or typed) through a relay that isn't Hegemon's own, ask and name the relay;
+An app has to check it, since anybody can write such a link: the relay is `wss://<host>` with no path; the ID is 32 hex digits; when a link was opened (not scanned or typed) through a relay that isn't Lunokod's own, ask and name the relay;
 **when this computer is known already and the key or the relay differ, always ask** (`docs/devices.md`, Links and errors).
 
 The device makes an X25519 key pair for this computer, keeps the private one in the system's safe place, not in backups, and connects with `pair` instead of `hello` (next section). Then it keeps: relay, ID, key, name. The secret isn't needed again.
@@ -293,7 +293,7 @@ They belong to a project's chat; `:id` is that chat's.
 | `GET /api/tasks/:id/file?src=`, `GET /api/tasks/:id/picture?src=` | as a chat's, for a link in a task's result |
 
 **Review** (`GET …/request`): `repos`: `[{repo, to?, base?, branch?, title?, text?, commits?: [{hash, subject}], secret?, private?, update?, trouble?, agent?, head?, request?}]`. It can go if there's `head` and no `trouble`: show where to, the words and the commits, and send `head` back with the person's yes; nothing else may send it.
-`update`: the request is there, only `commits` are new. `secret`: files that may have keys in them; `private`: commits that name Hegemon or the task. `trouble` is a text of the server's; with `agent` the task can put it right. `request` as in the task. `remarks`: `[{repo, at, by, text, where?}]`, strangers' words: plain text, never Markdown with pictures.
+`update`: the request is there, only `commits` are new. `secret`: files that may have keys in them; `private`: commits that name Lunokod or the task. `trouble` is a text of the server's; with `agent` the task can put it right. `request` as in the task. `remarks`: `[{repo, at, by, text, where?}]`, strangers' words: plain text, never Markdown with pictures.
 
 **Undoing** (`GET …/undo`): `back`: the changes are out, so it's about putting them back. `files`, `add`, `del`: how many files change, and lines; `kept`: files where others' later work stays; `pushed`: it was sent to another repository, where nothing changes by itself;
 `after` `{key, name}`: it's done once this one is merged; `next` `[{key, name}]`: tasks that go on from it; `left`: repositories where its work stays on a branch. With `why` it can't be done by the computer: `nothing` (none of it is there), `busy` (a merge or rebase in the folder), and those its agent can sort out:

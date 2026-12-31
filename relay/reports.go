@@ -192,7 +192,7 @@ func (rl *relay) sendOn() {
 	}
 }
 
-func reportSubject(p report) string { return "Hegemon: " + cleanName(p.Words, 70) }
+func reportSubject(p report) string { return "Lunokod: " + cleanName(p.Words, 70) }
 
 func reportLetter(p report) string {
 	from := p.Mail

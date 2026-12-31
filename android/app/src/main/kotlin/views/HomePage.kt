@@ -196,7 +196,7 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, now: Long,
             Dotted(waiting == 0 && news, Theme.accent) { Sign(Glyph.Tray, 21, if (waiting > 0) Theme.text else Theme.muted) }
             if (waiting > 0) Text("${waiting.coerceAtMost(99)}", style = ui(15, FontWeight.Bold, Theme.attention))
         }
-        Box(Modifier.weight(1f), Alignment.Center) { if (hasTopics) HomeSwitch(store.list, topics, turn) else Text("Hegemon", Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold)) }
+        Box(Modifier.weight(1f), Alignment.Center) { if (hasTopics) HomeSwitch(store.list, topics, turn) else Text("Lunokod", Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold)) }
         Box(Modifier.widthIn(min = 56.dp), Alignment.Center) {
             IconPress(Glyph.Gear, tr("Settings", "Настройки")) { go(Route.Settings) }
             // Something in there is to be updated

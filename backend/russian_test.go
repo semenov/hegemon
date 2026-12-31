@@ -187,7 +187,7 @@ func TestWords(t *testing.T) {
 		{"Merged into main: 1 commits", "1 Commit in main gemergt"},
 		{"The tasks stopped: two tasks in a row failed", "Aufgaben gestoppt: zwei Aufgaben nacheinander fehlgeschlagen"},
 		{"Used up. It resets Jan 2, 15:04", "Used up. Neu ab 2. Jan., 15:04"},
-		{"Open Hegemon", appName + " öffnen"},
+		{"Open " + appName, appName + " öffnen"},
 		{"Edit a.go", "Edit a.go"}, // only a command's name, the apps' business
 		{"something else", "something else"},
 		{"", ""},

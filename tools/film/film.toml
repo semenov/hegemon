@@ -1,6 +1,6 @@
 # The film as a whole (docs/film.md). The app's name is here only: scenes and the voice's words say ${app}.
-name = "Hegemon"
-name_said = "Гегем+он"           # as the voice says it; + before the stressed vowel
+name = "Lunokod"
+name_said = "Лунок+од"           # as the voice says it; + before the stressed vowel
 computer = "MacBook"             # the made-up computer's name on the screens
 
 [voice]

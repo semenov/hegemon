@@ -296,10 +296,10 @@ final class PushTap: XCTestCase {
         let search = springboard.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
-        search.typeText("Hegemon")
+        search.typeText("Lunokod")
         sleep(3)
         shot("widget-search")
-        springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Hegemon' AND elementType IN {9, 75, 48}")).allElementsBoundByIndex.last?.tap()
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lunokod' AND elementType IN {9, 75, 48}")).allElementsBoundByIndex.last?.tap()
         sleep(3)
         shot("widget-small")
         springboard.swipeLeft()

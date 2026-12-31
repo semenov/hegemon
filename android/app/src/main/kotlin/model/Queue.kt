@@ -58,7 +58,7 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
         /** The ceiling for tasks is reached: why they stand, and till when. */
         private fun atCeiling(cap: Int, agent: String?, till: String): String { val a = agent?.let { "$it " }.orEmpty(); val b = agent?.let { " $it" }.orEmpty()
             return tr("Tasks have used the $cap% of the ${a}limit you left them. They go on by themselves at $till.", "Задачи дошли до вашего потолка: $cap% лимита$b. Пойдут дальше сами: $till.") }
-        val holding get() = tr("Hegemon is restarting onto a new version. The next ones start right after, in a minute at most.", "Hegemon переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
+        val holding get() = tr("Lunokod is restarting onto a new version. The next ones start right after, in a minute at most.", "Lunokod переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
     }
 }
 
@@ -114,7 +114,7 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
     }
     /** Why it's still there, or what becomes of it. */
     fun stands(over: Boolean) = when {
-        kind == "elsewhere" -> tr("Not on this computer: Hegemon doesn't remove it", "Не на этом компьютере: Hegemon сам не удаляет")
+        kind == "elsewhere" -> tr("Not on this computer: Lunokod doesn't remove it", "Не на этом компьютере: Lunokod сам не удаляет")
         state == "kept" -> tr("Stays: ", "Оставлено: ") + Markdown.plain(why.orEmpty())
         state == "used" -> tr("Stays: it was used after the task", "Оставлено: им пользовались после задачи")
         state == "other" -> tr("There's something else under this name now, it stays", "Под этим именем теперь другое, его не трогаем")

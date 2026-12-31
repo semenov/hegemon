@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The film about Hegemon, made and made again by one command (docs/film.md):
+"""The film about Lunokod, made and made again by one command (docs/film.md):
   tools/film.py                      whatever is out of date: voice, shots, picture; the film is ~/.hegemon/film/film.mp4
   tools/film.py --scene garden       that scene alone, as ~/.hegemon/film/scene-garden.mp4
   tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it

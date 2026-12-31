@@ -71,7 +71,7 @@ def main():
     answer('Какой цвет взять?\n\n- → Красный\n- → Синий')
     fits('the app ended, the phone asleep: a question comes, loud', lambda: has('city-bike', 'Какой цвет', 'questions'), 30)
     shell('input keyevent KEYCODE_WAKEUP'); time.sleep(1.5); shot('locked'); shell('wm dismiss-keyguard'); time.sleep(1)
-    cli('b', 'push-test', 'The disk is nearly full'); fits('from the other computer, which names itself', lambda: has('Hegemon', 'disk is nearly', 'questions'))
+    cli('b', 'push-test', 'The disk is nearly full'); fits('from the other computer, which names itself', lambda: has('Lunokod', 'disk is nearly', 'questions'))
     shell('cmd statusbar expand-notifications'); time.sleep(1.5); shot('shade')
     rest(run)
     if not REAL: strange(run)
@@ -80,7 +80,7 @@ def main():
 
 def rest(run):
     tap('The disk is nearly full'); fits('a tap goes over to the computer it came from', lambda: seen('base', 'backups')); shot('tapped')
-    fits('and the tapped one is gone', lambda: not has('Hegemon', 'disk is nearly', 'questions'))
+    fits('and the tapped one is gone', lambda: not has('Lunokod', 'disk is nearly', 'questions'))
     # To the page, and nothing about it while it's on the screen
     shell('input keyevent HOME'); time.sleep(1); answer('Взял гибрид.'); fits('an answer again', lambda: has('city-bike', 'Взял гибрид', 'done'))
     shell('cmd statusbar expand-notifications'); time.sleep(1.5); tap('Взял гибрид.')
@@ -99,7 +99,7 @@ def strange(run):
     was = open(f'{S}/a/state/devices.json').read()
     state('a', lambda d: d.update(key=base64.b64encode(b'\x09' + os.urandom(31)).decode()))
     cli('a', 'push-test', 'Never seen'); open(f'{S}/a/state/devices.json', 'w').write(was)
-    fits("one that can't be opened says so much", lambda: has('Hegemon', 'New message', 'questions') and not has('', 'Never seen', 'questions'))
+    fits("one that can't be opened says so much", lambda: has('Lunokod', 'New message', 'questions') and not has('', 'Never seen', 'questions'))
     # Late ones: how they're counted is in NotesTest; here the two that were, and what's said then
     ended(); now = int(time.time() * 1000)
     shell(f'''run-as {APP} sed -i '/name=.late./d; s|</map>|<string name="late">300,400;{now - 26 * 3600_000},{now - 5 * 3600_000};0</string></map>|' shared_prefs/notifications.xml''')

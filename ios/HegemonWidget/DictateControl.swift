@@ -10,6 +10,6 @@ struct DictateControl: ControlWidget {
                 .tint(Look.mint)
         }
         .displayName("Dictate")
-        .description("Opens Hegemon with the microphone on.")
+        .description("Opens Lunokod with the microphone on.")
     }
 }

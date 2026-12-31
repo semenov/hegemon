@@ -26,7 +26,7 @@ final class ShareSheet: XCTestCase {
     }
 
     private func pick(_ from: XCUIApplication) {
-        let h = from.descendants(matching: .any).matching(NSPredicate(format: "label == 'Hegemon'")).firstMatch
+        let h = from.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lunokod'")).firstMatch
         XCTAssertTrue(h.waitForExistence(timeout: 20), from.debugDescription)
         h.tap()
         XCTAssertTrue(from.textFields["share.words"].waitForExistence(timeout: 20) || from.textViews["share.words"].exists, from.debugDescription)

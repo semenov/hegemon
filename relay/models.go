@@ -16,7 +16,7 @@ import (
 //
 //	GET /v1/model/<version>/<file>    with a token signed by a computer that's connected here, was lately, or is signed in
 //
-// The phone asks its computer for the token, so only those who use Hegemon load it. It takes the large file in pieces (Range).
+// The phone asks its computer for the token, so only those who use Lunokod load it. It takes the large file in pieces (Range).
 
 const (
 	modelCtx     = "hegemon-model-v1"

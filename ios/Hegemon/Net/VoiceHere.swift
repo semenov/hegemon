@@ -128,7 +128,7 @@ final class VoiceHere {
 
     func stop() { running?.stop() }
 
-    /// Others may use it too: then only Hegemon is put out.
+    /// Others may use it too: then only Lunokod is put out.
     func remove() async {
         guard case .ready = state else { return }
         state = .removing

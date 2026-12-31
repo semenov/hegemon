@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 import VisionKit
 
-/// How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (`~/.local/bin/hegemon pair`, or "Add a
+/// How to connect a computer: the command that puts Lunokod there, then the code it shows is scanned or typed (`~/.local/bin/hegemon pair`, or "Add a
 /// device" on a device tied already). At the first launch (FirstLaunchView), for one more, or for one this device was taken off.
 struct PairView: View {
     @Environment(AppStore.self) private var store
@@ -61,11 +61,11 @@ struct PairView: View {
                         if connecting == nil { ExampleButton() } // up here: it has to be seen without scrolling
                     }
                     step(1, tr("Run this command on the computer", "Выполните команду на компьютере"),
-                         tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
+                         tr("In a terminal, on a Mac or Linux. It installs Lunokod and shows a code.", "В терминале, на Маке или Linux. Она поставит Lunokod и покажет код."))
                         .padding(.top, 6)
                     command
                     step(2, mac ? tr("Type the digits it shows", "Введите цифры, которые она покажет") : tr("Connect this device", "Подключите это устройство"),
-                         mac ? tr("Hegemon is there already? `~/.local/bin/hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `~/.local/bin/hegemon pair`.")
+                         mac ? tr("Lunokod is there already? `~/.local/bin/hegemon pair` gives new ones.", "Lunokod там уже стоит? Новые цифры даёт `~/.local/bin/hegemon pair`.")
                          : tr("Point the camera at the code, or type the digits under it.",
                               "Наведите камеру на код или введите цифры под ним."))
                         .padding(.top, 10)
@@ -123,7 +123,7 @@ struct PairView: View {
                         .accessibilityIdentifier("pair.error")
                 }
                 if again == nil, !mac { // not in the way of the first time
-                    Text(LocalizedStringKey(tr("Hegemon is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Hegemon на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`.")))
+                    Text(LocalizedStringKey(tr("Lunokod is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`.")))
                         .font(.ui(13.5)).foregroundStyle(Theme.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 if again == nil, !adding { // elsewhere there are the settings

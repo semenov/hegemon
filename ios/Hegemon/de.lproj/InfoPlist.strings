@@ -1,3 +1,5 @@
+"CFBundleDisplayName" = "Lunokod";
+"CFBundleName" = "Lunokod";
 "NSCameraUsageDescription" = "Um den Code zu scannen, den dein Computer zeigt, und Bilder für Chats aufzunehmen.";
 "NSPhotoLibraryUsageDescription" = "Um Bilder in Chats zu senden.";
 "NSPhotoLibraryAddUsageDescription" = "Um Bilder aus dem Chat in deiner Mediathek zu sichern.";

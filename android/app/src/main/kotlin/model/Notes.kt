@@ -156,7 +156,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         val note = open(data["box"].orEmpty(), from)
         if (note != null && onScreen()?.let { (shown, page) -> shown == from.id && page.shows(note) } == true) return // it came just as the page was opened
         val channel = when { data["quiet"] == "1" -> Channel.Quiet; note?.done == "1" -> Channel.Done; else -> Channel.Questions }
-        show(note ?: PushNote("Hegemon", tr("New message", "Новое сообщение")), from, data["collapse"], channel, sent, several = all.size > 1)
+        show(note ?: PushNote("Lunokod", tr("New message", "Новое сообщение")), from, data["collapse"], channel, sent, several = all.size > 1)
     }
 
     private fun open(box: String, from: Paired): PushNote? = try {
@@ -164,7 +164,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
     } catch (e: GeneralSecurityException) { null.also { Log.add("push: can't be opened: ${e.brief}") } } catch (e: IllegalArgumentException) { null.also { Log.add("push: can't be opened: ${e.brief}") } }
 
     /** Google's word that it had too many for this phone while it was off, and threw them away. */
-    fun lost() = show(PushNote("Hegemon", tr("There are new messages", "Есть новые сообщения")), null, "lost", Channel.Done, System.currentTimeMillis(), false)
+    fun lost() = show(PushNote("Lunokod", tr("There are new messages", "Есть новые сообщения")), null, "lost", Channel.Done, System.currentTimeMillis(), false)
 
     private fun show(n: PushNote, from: Paired?, collapse: String?, channel: Channel, sent: Long, several: Boolean) {
         channels()
@@ -249,17 +249,17 @@ data class Late(private val took: List<Long> = emptyList(), private val times: L
 
         /** Where it's switched on, by who made the phone (dontkillmyapp.com). The names there differ a little from version to version. */
         fun advice(maker: String): String = when (maker.lowercase()) {
-            "samsung" -> tr("In the phone's settings open Battery, then the limits for apps in the background, and add Hegemon to those that never sleep.",
-                "В настройках телефона откройте «Батарея», затем ограничения для приложений в фоне и добавьте Hegemon к тем, что никогда не засыпают.")
+            "samsung" -> tr("In the phone's settings open Battery, then the limits for apps in the background, and add Lunokod to those that never sleep.",
+                "В настройках телефона откройте «Батарея», затем ограничения для приложений в фоне и добавьте Lunokod к тем, что никогда не засыпают.")
             "xiaomi", "redmi", "poco" -> tr("In the app's settings switch on Autostart, and under Battery saver choose No restrictions.",
                 "В настройках приложения включите «Автозапуск», а в «Контроле активности» выберите «Нет ограничений».")
-            "huawei", "honor" -> tr("In the phone's settings, under Battery, open App launch, switch Hegemon to manual and leave all three switches on.",
-                "В настройках телефона, в разделе «Батарея», откройте «Запуск приложений», переведите Hegemon на ручное управление и оставьте включёнными все три переключателя.")
+            "huawei", "honor" -> tr("In the phone's settings, under Battery, open App launch, switch Lunokod to manual and leave all three switches on.",
+                "В настройках телефона, в разделе «Батарея», откройте «Запуск приложений», переведите Lunokod на ручное управление и оставьте включёнными все три переключателя.")
             "oneplus", "oppo", "realme", "vivo", "iqoo" -> tr("In the app's settings open the battery usage and allow it to work in the background and to start by itself.",
                 "В настройках приложения откройте расход батареи и разрешите ему работать в фоне и запускаться самому.")
             // HiOS and XOS; the names as Phone Master itself has them
-            "tecno", "infinix", "itel", "tecno mobile limited", "infinix mobility limited" -> tr("Open Phone Master, then Auto-start Management, and allow it for Hegemon.",
-                "Откройте «Phone Master», в нём «Управление автозапуском» и разрешите его для Hegemon.")
+            "tecno", "infinix", "itel", "tecno mobile limited", "infinix mobility limited" -> tr("Open Phone Master, then Auto-start Management, and allow it for Lunokod.",
+                "Откройте «Phone Master», в нём «Управление автозапуском» и разрешите его для Lunokod.")
             else -> tr("In the app's settings open Battery and choose Unrestricted.", "В настройках приложения откройте «Батарея» и выберите режим без ограничений.")
         }
     }

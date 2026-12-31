@@ -104,7 +104,7 @@ def app(folder, ending, swift):
                 except IndexError: sys.exit(f"{path}: can't be read, a string or a bracket isn't closed")
     return out
 
-NAME = 'Hegemon'
+NAME = 'Lunokod'
 folder = os.path.join(root, 'backend/words')
 def flat(s): return '\n'.join(l for l in (l.strip() for l in s.split('\n')) if l) if '\n' in s else s
 def key(t):

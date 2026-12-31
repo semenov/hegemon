@@ -16,7 +16,7 @@ import (
 	"golang.org/x/term"
 )
 
-// hegemon: chat with Claude Code on this Mac from the Hegemon iPhone app (`tower` is an alias,
+// hegemon: chat with Claude Code on this Mac from the Lunokod iPhone app (`tower` is an alias,
 // from before the rename).
 //
 //	hegemon serve            the background service (relay connection + Claude processes)
@@ -141,7 +141,7 @@ func main() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
 	default:
-		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Hegemon app
+		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Lunokod app
 
   hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
   hegemon install    have hegemon serve run by itself, sign in, connect the first phone
@@ -282,7 +282,7 @@ func cmdPair(noWait bool) error {
 		before[d.ID] = true
 	}
 	// The code goes last, with only the digits under it: it's some 30 lines high, and a new window of macOS's Terminal has 24.
-	fmt.Println("\n  On the phone, open Hegemon and point it at the code below (the camera does too), or open a link there:")
+	fmt.Println("\n  On the phone, open Lunokod and point it at the code below (the camera does too), or open a link there:")
 	fmt.Println("  " + p.Link)
 	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
 	fmt.Println()
@@ -405,7 +405,7 @@ func cmdLogin(args []string) error {
 	}
 	w := a.Waiting
 	if w == nil {
-		return errors.New("Hegemon's server didn't take it, try again")
+		return errors.New("Lunokod's server didn't take it, try again")
 	}
 	fmt.Printf("\n  A letter is on its way to %s. Open its link on any device, check that the page shows\n\n      %s\n\n  and press “Let it in”. The link works for 15 minutes.\n\n", w.Mail, w.Check)
 	for time.Now().Before(w.Until) {
@@ -427,7 +427,7 @@ func cmdLogout() error {
 	if err := signOut(); err != nil {
 		return err
 	}
-	fmt.Println("✓ This " + computer + " is off Hegemon's server, with its devices' names. They still reach it; hegemon devices revoke <name> ends that")
+	fmt.Println("✓ This " + computer + " is off Lunokod's server, with its devices' names. They still reach it; hegemon devices revoke <name> ends that")
 	return nil
 }
 

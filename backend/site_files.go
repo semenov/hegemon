@@ -132,7 +132,7 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	at, err := p.find(r.URL.Path)
 	switch {
 	case errors.Is(err, errKept):
-		http.Error(w, "Hegemon doesn't give this file to a page: it may hold keys", http.StatusForbidden)
+		http.Error(w, "Lunokod doesn't give this file to a page: it may hold keys", http.StatusForbidden)
 		return
 	case err != nil:
 		http.Error(w, "There's no such file in the project", http.StatusNotFound)

@@ -16,7 +16,7 @@ import XCTest
     func testAttached() {
         Log.add("paired with \("Vera's Mac")")
         let s = ProblemReport.attached(AppStore(mac: nil), computerLog: nil)
-        XCTAssertTrue(s.contains("paired with …") && s.contains("Hegemon") && s.contains("none connected yet"), s)
+        XCTAssertTrue(s.contains("paired with …") && s.contains("Lunokod") && s.contains("none connected yet"), s)
         XCTAssertFalse(s.contains("Vera"))
         XCTAssertEqual(ProblemReport.end("one\ntwo\nthree", most: 10), "(only the end)\ntwo\nthree")
         XCTAssertEqual(ProblemReport.end("one", most: 10), "one")

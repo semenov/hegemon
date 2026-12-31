@@ -68,12 +68,12 @@ import androidx.compose.ui.unit.em
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(tr("Connection", "Связь"), style = ui(15.5, FontWeight.SemiBold))
-            Text(when { !online -> tr("None now", "Сейчас нет"); store.direct -> tr("Directly, in one network", "Напрямую, в одной сети"); else -> tr("Through Hegemon's server", "Через сервер Hegemon") },
+            Text(when { !online -> tr("None now", "Сейчас нет"); store.direct -> tr("Directly, in one network", "Напрямую, в одной сети"); else -> tr("Through Lunokod's server", "Через сервер Lunokod") },
                 Modifier.weight(1f), style = ui(14, color = Theme.muted), textAlign = TextAlign.End)
         }
         if (local.wants != null && local.asked && !(online && store.direct)) {
-            Text(tr("In one network it could go directly, but Hegemon has no access to the local network. Allow Nearby devices in its permissions.",
-                "В одной сети можно напрямую, но у Hegemon нет доступа к локальной сети. Разрешите «Устройства поблизости» в его разрешениях."), style = ui(13, color = Theme.muted).copy(lineHeight = 1.4.em))
+            Text(tr("In one network it could go directly, but Lunokod has no access to the local network. Allow Nearby devices in its permissions.",
+                "В одной сети можно напрямую, но у Lunokod нет доступа к локальной сети. Разрешите «Устройства поблизости» в его разрешениях."), style = ui(13, color = Theme.muted).copy(lineHeight = 1.4.em))
             QuietButton(tr("Open the settings", "Открыть настройки")) { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
         }
     }

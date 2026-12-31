@@ -82,13 +82,13 @@ struct SpeechModelsSheet: View {
                     .font(.ui(14.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4)
                 ForEach(models) { card($0) }
                 if !computer.chooses(store) {
-                    Text(store.connection == .online ? tr("The Hegemon on the computer is older and has no other models.", "Hegemon на компьютере старее, других моделей в нём нет.")
+                    Text(store.connection == .online ? tr("The Lunokod on the computer is older and has no other models.", "Lunokod на компьютере старее, других моделей в нём нет.")
                         : tr("What the other models are doing shows once there's a connection to the computer.", "Что с остальными моделями, будет видно, когда появится связь с компьютером."))
                         .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 #if !targetEnvironment(macCatalyst)
-                Text(tr("Dictation can begin without opening Hegemon first: choose “Dictate” in the system's Settings, Action Button, Controls, or add it to the Control Center.",
-                        "Диктовку можно начать, не заходя в Hegemon: выберите «Диктовать» в «Настройки → Кнопка действия → Элементы управления» или добавьте её в Пункт управления."))
+                Text(tr("Dictation can begin without opening Lunokod first: choose “Dictate” in the system's Settings, Action Button, Controls, or add it to the Control Center.",
+                        "Диктовку можно начать, не заходя в Lunokod: выберите «Диктовать» в «Настройки → Кнопка действия → Элементы управления» или добавьте её в Пункт управления."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 #endif
             }

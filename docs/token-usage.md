@@ -3,7 +3,7 @@
 ## Token usage (hgm-5zkgq2, Dec 30)
 
 `usage.go` and `usage_agents.go`. Collection starts at the first start of this server. Before then a chat's context, its old costs and its current limits can't tell how many tokens were spent. Interrupted calls can be missing.
-Only Hegemon's own observations, including HQ, topics and work outside tasks. The date is when the counter arrived. It is shown in "Agents and usage" (below, API 14). Task keys joined with + are a shared session or batched events, counted once.
+Only Lunokod's own observations, including HQ, topics and work outside tasks. The date is when the counter arrived. It is shown in "Agents and usage" (below, API 14). Task keys joined with + are a shared session or batched events, counted once.
 Task events are classified from Telling before newsTurn hides SILENT. A user steering the same call can't be separated. A service subtotal includes the project chat's automatic calls, inter-chat messages, checks, compaction, names, descriptions and OpenCode's gate.
 Embedded instructions and the agent's own housekeeping have no separate counter.
 
@@ -30,7 +30,7 @@ A Claude killed in the middle of a turn still leaves nothing: its counts come wi
 
 The user: say when a limit runs out at this pace, if that's before it resets; by subscription, not by model. `backend/forecast.go`, `TestForecast*`, on the server so that every app says the same.
 
-- From the provider's percent alone: it has the use outside Hegemon in it, tokens don't. The average since the window began (its reset less its length): on Dec 30 at 19:12 Claude's week was at 62%, so it ends 8 hours before the reset.
+- From the provider's percent alone: it has the use outside Lunokod in it, tokens don't. The average since the window began (its reset less its length): on Dec 30 at 19:12 Claude's week was at 62%, so it ends 8 hours before the reset.
 - A point either way (what the percent is rounded to) must not change the answer, else it's `tight`, not `short` or `lasts`.
 - The last day's pace is looked at too, for windows of a week and longer, two days in: it can warn though the average says enough (`lately`), or soften (`slower`). A whole day, since nights are quiet.
 - No forecast: under a tenth of the window passed (half an hour of the 5 hours, 17 hours of the week), or measured over an hour ago for the 5 hours, 12 for the week, a day for the month.
@@ -54,7 +54,7 @@ the "Usage" card with the rings over the list, the settings (one row), the Usage
    For tasks it's "Chats, not tasks" / «Чаты, не задачи»: 95% of it was the user's talk in chats (Dec 31), the rest compaction, checks, topics. "Outside tasks" the user read as "external tasks".
 
 All the rest is a tap deeper, in `UsageDetail`: an agent with its state, all its windows with their bars and resets (a switch where it has two subscriptions: Gemini and Claude / GPT; Go and what was paid through OpenRouter until Dec 31) and the models that spent the most, a project, a task, a model;
-"More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Hegemon's tokens, never shown as shares of the limit.
+"More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Lunokod's tokens, never shown as shares of the limit.
 Opened, the screen has the agents asked for their limits anew (`refreshAgents`).
 
 **The same limits elsewhere** (hgm-8dn3nn, Dec 31). The user saw a yellow week here and a mint one with only its reset in the chat's panel: "add the same colors and captions".

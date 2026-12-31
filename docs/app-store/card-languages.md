@@ -5,12 +5,12 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 
 ## Deutsch (de)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: Deine Coding-Agenten zur Hand
 - Promotional text: Sag den Agenten auf deinem Computer, was zu tun ist, beantworte ihre Fragen und lies die Ergebnisse, wo immer du gerade bist.
 - Keywords: ki,programmieren,entwickler,code,software,terminal,aufgaben,git,mac,linux,remote,assistent,server
 
-> Coding-Agenten arbeiten auf deinem Computer. Mit Hegemon steuerst du sie vom iPhone oder iPad aus.
+> Coding-Agenten arbeiten auf deinem Computer. Mit Lunokod steuerst du sie vom iPhone oder iPad aus.
 >
 > Sag, was zu tun ist, per Text oder Stimme. Der Agent macht daraus eine Aufgabe, arbeitet in einer Kopie deines Projekts, führt die Tests aus und berichtet. Mehrere Aufgaben laufen nebeneinander, während du etwas anderes tust.
 >
@@ -30,16 +30,16 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > Du brauchst einen Mac (macOS 13 oder neuer) oder einen Linux-Computer, der eingeschaltet und wach ist, mit unserem kostenlosen Programm und mindestens einem dieser Agenten. Ohne Computer kannst du dir das eingebaute Beispiel ansehen.
 >
-> Hegemon ist eine unabhängige App und steht in keiner Verbindung zu den Herstellern dieser Agenten.
+> Lunokod ist eine unabhängige App und steht in keiner Verbindung zu den Herstellern dieser Agenten.
 
 ## Français (fr)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: Vos agents de code en poche
 - Promotional text: Dites aux agents de votre ordinateur ce qu’il faut faire, répondez à leurs questions et lisez leurs résultats, où que vous soyez.
 - Keywords: ia,développeur,programmation,terminal,tâches,git,linux,mac,assistant,dev,projet,distance,coder,app
 
-> Des agents de code travaillent sur votre ordinateur. Hegemon vous permet de les diriger depuis votre iPhone ou votre iPad.
+> Des agents de code travaillent sur votre ordinateur. Lunokod vous permet de les diriger depuis votre iPhone ou votre iPad.
 >
 > Dites ce qu’il faut faire, par écrit ou à la voix. L’agent en fait une tâche, travaille dans une copie de votre projet, lance les tests et vous rend compte. Plusieurs tâches avancent en parallèle pendant que vous faites autre chose.
 >
@@ -59,16 +59,16 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > Il vous faut un Mac (macOS 13 ou version ultérieure) ou un ordinateur sous Linux, allumé et actif, avec notre programme gratuit et au moins un de ces agents. Sans ordinateur, vous pouvez découvrir l’exemple intégré.
 >
-> Hegemon est une app indépendante, sans lien avec les éditeurs de ces agents.
+> Lunokod est une app indépendante, sans lien avec les éditeurs de ces agents.
 
 ## Español (es)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: Tus agentes, siempre a mano
 - Promotional text: Di a los agentes de tu ordenador qué hay que hacer, responde a sus preguntas y lee los resultados, estés donde estés.
 - Keywords: ia,código,programar,programación,desarrollador,terminal,tareas,git,mac,linux,remoto,asistente
 
-> Los agentes de programación trabajan en tu ordenador. Con Hegemon los diriges desde el iPhone o el iPad.
+> Los agentes de programación trabajan en tu ordenador. Con Lunokod los diriges desde el iPhone o el iPad.
 >
 > Di qué hay que hacer, por escrito o de viva voz. El agente lo convierte en una tarea, trabaja en una copia de tu proyecto, ejecuta las pruebas y te presenta un informe. Varias tareas avanzan a la vez mientras tú haces otra cosa.
 >
@@ -88,16 +88,16 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > Necesitas un Mac (macOS 13 o posterior) o un ordenador con Linux, encendido y activo, con nuestro programa gratuito y al menos uno de estos agentes. Sin ordenador puedes ver el ejemplo incluido.
 >
-> Hegemon es una app independiente, sin relación con los creadores de estos agentes.
+> Lunokod es una app independiente, sin relación con los creadores de estos agentes.
 
 ## Português (Brasil) (pt-BR)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: Seus agentes sempre por perto
 - Promotional text: Diga aos agentes do seu computador o que fazer, responda às perguntas deles e leia os resultados, onde quer que você esteja.
 - Keywords: ia,programação,programar,dev,desenvolvedor,terminal,tarefas,remoto,git,mac,linux,assistente,software
 
-> Agentes de programação trabalham no seu computador. Com Hegemon, você os comanda pelo iPhone ou iPad.
+> Agentes de programação trabalham no seu computador. Com Lunokod, você os comanda pelo iPhone ou iPad.
 >
 > Diga o que precisa ser feito, por texto ou por voz. O agente transforma isso em uma tarefa, trabalha em uma cópia do seu projeto, roda os testes e entrega um relatório. Várias tarefas andam lado a lado enquanto você faz outra coisa.
 >
@@ -117,16 +117,16 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > Você precisa de um Mac (macOS 13 ou posterior) ou de um computador com Linux, ligado e sem estar em repouso, com o nosso programa gratuito e pelo menos um desses agentes. Sem computador, você pode ver o exemplo que vem no app.
 >
-> Hegemon é um app independente, sem vínculo com as empresas que fazem esses agentes.
+> Lunokod é um app independente, sem vínculo com as empresas que fazem esses agentes.
 
 ## 日本語 (ja)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: コーディングエージェントを手元で
 - Promotional text: コンピュータ上のエージェントに作業を頼み、質問に答え、結果を確認。どこにいても、手元のiPhoneやiPadから進められます。
 - Keywords: AI,人工知能,プログラミング,開発,開発者,エンジニア,コード,ターミナル,タスク,リモート,git,mac,linux,アシスタント,自動化,プログラマー
 
-> コーディングエージェントは、お使いのコンピュータで動作します。Hegemonなら、iPhoneやiPadから指示を出せます。
+> コーディングエージェントは、お使いのコンピュータで動作します。Lunokodなら、iPhoneやiPadから指示を出せます。
 >
 > やってほしいことを、文字や音声で伝えるだけ。エージェントがそれをタスクにまとめ、プロジェクトのコピーで作業し、テストを実行して結果を報告します。別のことをしている間に、複数のタスクが同時に進みます。
 >
@@ -146,16 +146,16 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > 使用するには、電源が入っていてスリープしていないMac（macOS 13以降）またはLinuxのコンピュータに、無料の専用プログラムと、上記のエージェントが少なくとも1つ必要です。コンピュータがなくても、内蔵のサンプルを試せます。
 >
-> Hegemonは独立したアプリであり、これらのエージェントの開発元とは関係ありません。
+> Lunokodは独立したアプリであり、これらのエージェントの開発元とは関係ありません。
 
 ## 한국어 (ko)
 
-- Name: Hegemon
+- Name: Lunokod
 - Subtitle: 내 손안의 코딩 에이전트
 - Promotional text: 어디서나 내 컴퓨터의 에이전트에게 일을 맡기고, 질문에 답하고, 결과를 확인하세요.
 - Keywords: ai,인공지능,개발,개발자,프로그래밍,코드,터미널,원격,작업,자동화,바이브코딩,git,깃,맥,리눅스,비서
 
-> 코딩 에이전트는 내 컴퓨터에서 일하고, 지시는 iPhone이나 iPad에서 Hegemon으로 하세요.
+> 코딩 에이전트는 내 컴퓨터에서 일하고, 지시는 iPhone이나 iPad에서 Lunokod로 하세요.
 >
 > 할 일을 글이나 음성으로 말하면 에이전트가 작업으로 만들어 프로젝트 사본에서 진행하고, 테스트를 실행한 뒤 결과를 보고해요. 다른 일을 하는 동안 여러 작업이 동시에 진행돼요.
 >
@@ -175,4 +175,4 @@ Its languages there: German, French, Spanish (Spain; Mexico takes the same), Por
 >
 > 켜져 있고 잠자기 상태가 아닌 Mac(macOS 13 이상) 또는 Linux 컴퓨터가 필요해요. 컴퓨터에는 저희 무료 프로그램과 위 에이전트 중 하나 이상이 있어야 해요. 컴퓨터가 없어도 앱에 포함된 예시를 볼 수 있어요.
 >
-> Hegemon은 독립적으로 만든 앱이며 위 에이전트의 제작사와 관련이 없어요.
+> Lunokod는 독립적으로 만든 앱이며 위 에이전트의 제작사와 관련이 없어요.

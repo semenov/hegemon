@@ -25,7 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Hegemon in another app's "Share" (docs/share.md): one page over that app, in the same process as ours, so with the same connection and the same messages that wait. */
+/** Lunokod in another app's "Share" (docs/share.md): one page over that app, in the same process as ours, so with the same connection and the same messages that wait. */
 class ShareActivity : ComponentActivity() {
     private val app get() = application as HegemonApp
     private val sharing: Sharing by viewModels()

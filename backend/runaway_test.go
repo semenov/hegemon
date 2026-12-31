@@ -67,7 +67,7 @@ func TestRunaway(t *testing.T) {
 		t.Fatal("still running")
 	}
 	data, _ := os.ReadFile(out)
-	if s := string(data); len(s) > 2*outputEnds+4096 || !strings.HasPrefix(s, "[Hegemon stopped") || !strings.Contains(s, "\nthe beginning\n") || !strings.HasSuffix(s, "make it quieter.]\n") {
+	if s := string(data); len(s) > 2*outputEnds+4096 || !strings.HasPrefix(s, "[Lunokod stopped") || !strings.Contains(s, "\nthe beginning\n") || !strings.HasSuffix(s, "make it quieter.]\n") {
 		t.Fatalf("%d bytes: %.40q … %q", len(s), s, s[max(0, len(s)-200):])
 	}
 	if st, _ := os.Stat(old); st.Size() != 5<<20 {

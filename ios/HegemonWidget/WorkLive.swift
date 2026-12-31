@@ -15,7 +15,7 @@ struct WorkLive: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
                         Monogram().fill(Look.mint).frame(width: 14, height: 14)
-                        Text(g.map { Words.working($0.working) } ?? "Hegemon").font(.exo(13, .semibold)).foregroundStyle(Look.mint).lineLimit(1)
+                        Text(g.map { Words.working($0.working) } ?? "Lunokod").font(.exo(13, .semibold)).foregroundStyle(Look.mint).lineLimit(1)
                     }
                     .padding(.leading, 4)
                 }
@@ -78,7 +78,7 @@ private struct LockScreen: View {
                 if stale, let g { // the computer hasn't said a word for long
                     Text(tr("No news since ", "Нет вестей с ") + Date(timeIntervalSince1970: g.at).formatted(date: .omitted, time: .shortened)).font(.exo(14, .semibold)).foregroundStyle(Look.muted)
                 } else {
-                    Text(g.map { $0.working > 0 ? Words.working($0.working) : "Hegemon" } ?? tr("Work is under way", "Идёт работа")).font(.exo(14, .semibold)).foregroundStyle(Look.mint)
+                    Text(g.map { $0.working > 0 ? Words.working($0.working) : "Lunokod" } ?? tr("Work is under way", "Идёт работа")).font(.exo(14, .semibold)).foregroundStyle(Look.mint)
                 }
                 Spacer(minLength: 6)
                 if let g, g.waiting > 0 { Text(Words.waiting(g.waiting)).font(.exo(14, .semibold)).foregroundStyle(Look.pink) }

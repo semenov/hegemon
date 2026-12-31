@@ -199,9 +199,9 @@ private struct ChoosePage: View {
 
     @ViewBuilder private var choice: some View {
         Beacon(mode: .unread, size: 16)
-        Text(store.mac == nil ? "Hegemon" : tr("Agents on this Mac", "Агенты на этом Маке"))
+        Text(store.mac == nil ? "Lunokod" : tr("Agents on this Mac", "Агенты на этом Маке"))
             .font(.ui(34, .bold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-        Text(found != nil ? tr("Hegemon works on this Mac already. All that's left is to connect.", "Hegemon на этом Маке уже работает. Осталось подключиться.")
+        Text(found != nil ? tr("Lunokod works on this Mac already. All that's left is to connect.", "Lunokod на этом Маке уже работает. Осталось подключиться.")
              : tr("You say what to do, and agents such as Claude or Codex do it on this Mac. For that the app installs a small program, 5 MB, which works in the background. Keep the Mac on and awake. The projects are in the folder ~/Dev.",
                   "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на этом Маке. Для этого приложение поставит небольшую программу, 5 МБ, она работает в фоне. Мак должен быть включён и не спать. Проекты лежат в папке ~/Dev."))
             .font(.ui(16.5)).foregroundStyle(Theme.muted).lineSpacing(3).multilineTextAlignment(.center)
@@ -235,7 +235,7 @@ private struct HerePage: View {
     @State private var flow = FirstLaunch.shared
 
     private var steps: [(ids: [String], name: String)] {
-        [(["download"], tr("Downloading Hegemon, 5 MB", "Скачиваю Hegemon, 5 МБ")),
+        [(["download"], tr("Downloading Lunokod, 5 MB", "Скачиваю Lunokod, 5 МБ")),
          (["check"], tr("Checking the file", "Проверяю файл")),
          (["place", "service"], tr("Setting it to work in the background", "Настраиваю работу в фоне")),
          (["running"], tr("Starting", "Запускаю")),
@@ -246,7 +246,7 @@ private struct HerePage: View {
         let now = steps.firstIndex { $0.ids.contains(flow.step) } ?? 0
         LaunchPage(width: 520) {
             Beacon(mode: flow.failed == nil ? .working : .idle, size: 16)
-            Text(tr("Installing Hegemon on this Mac", "Ставлю Hegemon на этот Мак")).font(.ui(28, .bold)).foregroundStyle(Theme.text)
+            Text(tr("Installing Lunokod on this Mac", "Ставлю Lunokod на этот Мак")).font(.ui(28, .bold)).foregroundStyle(Theme.text)
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                     HStack(spacing: 12) {

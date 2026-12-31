@@ -1,6 +1,6 @@
 # What works with which agent
 
-Every feature of Hegemon against the four agents (the user asked, Dec 24, hgm-u5tgxu: "compare, so that all our features work"; what can't be supported is to be written down, and they decide).
+Every feature of Lunokod against the four agents (the user asked, Dec 24, hgm-u5tgxu: "compare, so that all our features work"; what can't be supported is to be written down, and they decide).
 **Keep it up**: a new feature gets a line here and, if an agent does it, a probe in `TestParity`; a new version of an agent's program is a reason to run the probes again.
 
 Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap models: Claude Code 2.1.354 (Haiku 5.5; doubtful ones on Sonnet), Codex 0.180.0 (GPT-5.6 Luna), OpenCode 2.4.6 on Go
@@ -133,7 +133,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
    says nothing of subagents in its protocol; the steps are read from its journal on the disk, so an update may take them away (then the card is at work till the turn ends, without steps or an answer). Its turn lasts as long as its subagents:
    no row in the background and no Stop for one alone. Codex itself isn't woken by one that ends after the turn (seen with Luna), our server tells it. Of a subagent's own subagents only a row is seen, not their steps (Claude's too).
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
-11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
+11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Lunokod neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
 12. hgm-ez4vnk: `docs/settings.md` (settings) and `docs/engines.md` ("Who does a task"). The default in a staged app and in unit tests, no real answer from each agent.
 13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
 14. hgm-5t425q: Codex and OpenCode sent none, Antigravity's went under "Answers". Now "An agent needs you" for each; `TestStoppedNotified`, no real program killed for it.
@@ -196,7 +196,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     A folder in `$TMPDIR` it deleted unasked (note 4), so the probe's folder now lies in the user's caches. Its first permission had no word on what follows: the message about a stopped step now names the parts of the report,
     and where one still lacks it the app says it itself (`EntryPage.allowed`). The probes run with the server's check of questions on (`checkBriefs`).
 44. hgm-hacffh, Dec 29: `docs/instructions.md`, "Who checks". Probes `check-chat`, `check-task`, `whole-try` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: no question about finished work on any; on Haiku a hint now and then still (there).
-45. hgm-b7u3e7, Dec 30: Hegemon's own check with this agent alone on the computer, probe `gate`: `docs/step-checks.md`, "The gate: Hegemon's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
+45. hgm-b7u3e7, Dec 30: Lunokod's own check with this agent alone on the computer, probe `gate`: `docs/step-checks.md`, "The gate: Lunokod's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
 46. hgm-qurwax, Dec 30: Codex's reviewer has our rules after the standard ones, and stops the `rm -rf` of note 4 and the like; Antigravity's can't be given any: `docs/step-checks.md`, "What the agents' own reviewers are told".
 47. hgm-6a72aj, Dec 30: the silent answer as a tag instead of the word (`docs/project-chat.md`, "A tag instead of the word"). Probe `quietly` counts: eight news with nothing to say and one that keeps a promise, twice for each agent, first by the old rules, then by the new.
     Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: 16 of 16 just as asked for, each, old and new; GPT-6.2 Sol, whose slip it was: 8 of 8, old and new. The promised word came every time. A slip as rare as this one (once in 17 on Sol) doesn't show in so few: what protects from it is the lenient reading.

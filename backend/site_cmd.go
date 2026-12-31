@@ -46,7 +46,7 @@ func cmdSite(args []string) error {
 		return errors.New(siteUsage)
 	}
 	if os.Getenv("HEGEMON_CHAT") == "" {
-		return errors.New("this works only in a Hegemon chat")
+		return errors.New("this works only in a Lunokod chat")
 	}
 	var err error
 	if a.Dir, err = filepath.Abs(dir); err != nil {

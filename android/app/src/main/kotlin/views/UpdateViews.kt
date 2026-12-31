@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
             if (s.of > 0) LinearProgressIndicator({ s.got.toFloat() / s.of }, Modifier.fillMaxWidth().padding(vertical = 4.dp), Theme.accent, Theme.line)
         }
         is AppUpdate.State.Ready -> {
-            if (!update.allowed) Text(tr("It's downloaded. Android wants your permission once: allow Hegemon to install apps, then come back.", "Уже скачано. Один раз Android попросит разрешение: разрешите Hegemon устанавливать приложения и вернитесь сюда."), style = quiet(14))
+            if (!update.allowed) Text(tr("It's downloaded. Android wants your permission once: allow Lunokod to install apps, then come back.", "Уже скачано. Один раз Android попросит разрешение: разрешите Lunokod устанавливать приложения и вернитесь сюда."), style = quiet(14))
             MainButton(tr("Install ${s.version}", "Установить ${s.version}"), down) { update.finish() }
         }
         is AppUpdate.State.Installing -> Text(tr("Installing. The app closes when it's done.", "Устанавливается. Когда будет готово, приложение закроется."), style = quiet(14))

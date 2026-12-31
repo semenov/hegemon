@@ -25,7 +25,7 @@ enum class Tongue(val code: String, val label: String) {
 }
 
 /** The name of the app as the translations say it, "{app}" there. The one place for them. */
-const val APP_NAME = "Hegemon"
+const val APP_NAME = "Lunokod"
 
 /**
  * The app's own texts in the languages that aren't in the code (docs/language.md): backend/words/app-<language>.json by the English text, one set of

@@ -102,7 +102,7 @@ final class QuickDictate: XCTestCase {
             XCTAssertTrue(search.waitForExistence(timeout: 5), b.debugDescription)
             search.tap(); sleep(1)
             if b.buttons["Continue"].exists { b.buttons["Continue"].tap(); sleep(1) } // the keyboard's own hint, the first time
-            search.typeText("Hegemon"); sleep(2)
+            search.typeText("Lunokod"); sleep(2)
             shot("gallery")
             XCTAssertTrue(mine.waitForExistence(timeout: 5), b.debugDescription)
             press(mine); sleep(2)

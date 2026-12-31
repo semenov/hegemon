@@ -299,7 +299,7 @@ final class Aloud: NSObject, AVSpeechSynthesizerDelegate {
     private func tell() {
         guard reading != nil else { return }
         let c = MPNowPlayingInfoCenter.default()
-        c.nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Hegemon", MPNowPlayingInfoPropertyPlaybackRate: paused ? 0.0 : 1.0]
+        c.nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Lunokod", MPNowPlayingInfoPropertyPlaybackRate: paused ? 0.0 : 1.0]
         c.playbackState = paused ? .paused : .playing
     }
 

@@ -93,7 +93,7 @@ func askRelay(op string, body, out any) error {
 		"sum": hex.EncodeToString(sum[:]), "op": op, "exp": time.Now().Add(2 * time.Minute).Unix()}))
 	resp, err := pushClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("Hegemon's server can't be reached: %w", err)
+		return fmt.Errorf("Lunokod's server can't be reached: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 200 {
@@ -129,7 +129,7 @@ func requestSignIn(mail, lang string) (accountState, error) {
 		case http.StatusTooManyRequests:
 			return a, errors.New("Too many letters for now. Try again in a while")
 		case http.StatusServiceUnavailable, http.StatusNotFound:
-			return a, errors.New("Hegemon's server can't send letters yet")
+			return a, errors.New("Lunokod's server can't send letters yet")
 		case http.StatusBadGateway:
 			return a, errors.New("The letter wasn't sent. Check the address and try again")
 		}
@@ -168,11 +168,11 @@ func eraseMail(mail string) error {
 			}
 			return errors.New("This computer isn't signed in with that email any more, so nothing was deleted")
 		case http.StatusNotFound:
-			return errors.New("Hegemon's server can't delete an email yet")
+			return errors.New("Lunokod's server can't delete an email yet")
 		case http.StatusTooManyRequests:
 			return errors.New("Too many requests for now, nothing was deleted. Try again in a minute")
 		}
-		return errors.New("Hegemon's server couldn't delete the email, it's still there. Try again later")
+		return errors.New("Lunokod's server couldn't delete the email, it's still there. Try again later")
 	}
 	if err != nil {
 		return err

@@ -71,14 +71,14 @@ object Update {
     val appTitle get() = tr("Update the app", "Обновите приложение")
     val computerTitle get() = tr("Update the computer", "Обновите компьютер")
     val appHow get() = if (byItself) tr("It downloads and installs by a tap. The app closes for that: open it again afterwards. The chats stay on the computer.", "Скачается и установится по нажатию. Приложение при этом закроется: откройте его потом снова. Чаты останутся на компьютере.")
-        else tr("Install the new version of Hegemon from where you got this one.", "Установите новую версию Hegemon оттуда же, откуда ставили эту.") +
+        else tr("Install the new version of Lunokod from where you got this one.", "Установите новую версию Lunokod оттуда же, откуда ставили эту.") +
         tr(" Built from the sources, it has to be built and installed again.", " Если приложение собрано из исходников, соберите и установите его заново.")
 
     /** What to do, and the command for the computer's terminal if one is needed. */
     fun computerHow(s: ServerInfo?): Pair<String, String?> {
         val released = "~/.local/bin/hegemon update"
         return when {
-            s == null -> tr("Its Hegemon needs a newer version.", "Там нужна более новая версия Hegemon.") to null
+            s == null -> tr("Its Lunokod needs a newer version.", "Там нужна более новая версия Lunokod.") to null
             s.ready -> tr("The new version is there already. The computer goes over to it by itself, in ten minutes at most.",
                 "Новая версия там уже установлена. Компьютер перейдёт на неё сам, самое большее через десять минут.") to null
             !s.newer.isNullOrEmpty() -> {
@@ -88,17 +88,17 @@ object Update {
             }
             !s.version.isNullOrEmpty() -> tr("It has ${s.version}. Within hours of a new version it updates by itself. To do it now, run this in a terminal on it:",
                 "Сейчас там ${s.version}. После выхода новой версии он за несколько часов обновится сам. Чтобы обновить сейчас, выполните в терминале на нём:") to released
-            Computer.linux -> tr("Its Hegemon is built from the sources: build it anew and put it there as the first time.",
-                "Hegemon там собран из исходников: соберите его заново и установите так же, как в первый раз.") to null
-            else -> tr("Its Hegemon is built from the sources. In a terminal on it, in the project's folder, run:",
-                "Hegemon там собран из исходников. В терминале на нём, в папке проекта, выполните:") to "git pull && make install"
+            Computer.linux -> tr("Its Lunokod is built from the sources: build it anew and put it there as the first time.",
+                "Lunokod там собран из исходников: соберите его заново и установите так же, как в первый раз.") to null
+            else -> tr("Its Lunokod is built from the sources. In a terminal on it, in the project's folder, run:",
+                "Lunokod там собран из исходников. В терминале на нём, в папке проекта, выполните:") to "git pull && make install"
         }
     }
 
     /** The same as one text, for an error. */
     fun cannot(s: ServerInfo?): String {
         val (how, command) = computerHow(s)
-        return tr("The Hegemon on the computer is older than this app and can't do this yet. Update the computer. ",
-            "На компьютере Hegemon старее этого приложения и пока так не умеет. Обновите компьютер. ") + how + command?.let { "\n" + it }.orEmpty()
+        return tr("The Lunokod on the computer is older than this app and can't do this yet. Update the computer. ",
+            "На компьютере Lunokod старее этого приложения и пока так не умеет. Обновите компьютер. ") + how + command?.let { "\n" + it }.orEmpty()
     }
 }

@@ -117,7 +117,7 @@ func beginGit(dir string) {
 	commit := []string{"-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start"}
 	for _, k := range []string{"user.name", "user.email"} { // git would make one up from the computer's name, or refuse
 		if s, _ := git(dir, "config", k); s == "" {
-			commit = append([]string{"-c", "user.name=Hegemon", "-c", "user.email=hegemon@localhost"}, commit...)
+			commit = append([]string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}, commit...)
 			break
 		}
 	}

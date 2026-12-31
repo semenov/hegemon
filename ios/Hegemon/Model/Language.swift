@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The interface's language (the user asked, Dec 24; more than two, Dec 31): the system's unless another is picked in the
-/// settings. The choice is kept where iOS keeps its own per-app one (Settings › Hegemon ›
+/// settings. The choice is kept where iOS keeps its own per-app one (Settings › Lunokod ›
 /// Language), the app's "AppleLanguages", so the two never disagree, and what the system draws
 /// itself (Copy, Paste, its questions) follows from the next launch on.
 ///
@@ -205,7 +205,11 @@ enum ServerText {
         guard s.count < 2000 else { return s }
         let key = (t.rawValue + s) as NSString
         if let c = cache.object(forKey: key) { return c as String }
-        let r = matched(s, all.patterns, t) { say($0, t) } ?? s
+        var r = matched(s, all.patterns, t) { say($0, t) } ?? s
+        if r == s, s.contains("Hegemon") { // the app's name until Dec 31, in what was saved then
+            let now = s.replacingOccurrences(of: "Hegemon", with: appName), said = say(now, t)
+            if said != now { r = said }
+        }
         cache.setObject(r as NSString, forKey: key)
         return r
     }

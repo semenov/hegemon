@@ -28,7 +28,7 @@ const (
 	reposFolder = "repos"
 )
 
-const aroundAbout = "A Hegemon project around clean repositories. They lie in repos/, each with its own git, and nothing of this folder goes into them; notes, tools and rules stay here, in this folder's private git. To have the repositories again on another computer: hegemon repos clone, in the project's chat."
+const aroundAbout = "A Lunokod project around clean repositories. They lie in repos/, each with its own git, and nothing of this folder goes into them; notes, tools and rules stay here, in this folder's private git. To have the repositories again on another computer: hegemon repos clone, in the project's chat."
 
 type repoEntry struct {
 	URL string `json:"url,omitempty"` // "": it has no address, it's only on this computer
@@ -527,7 +527,7 @@ func withNotes(dir string, names []string) string {
 }
 
 const aroundRules = `What holds for the repositories in ` + reposFolder + `/, also where the rules below say otherwise:
-- Nothing of the project's own goes into them: no notes, no tools, no private names, no word of Hegemon. Such things go into the project's folder.
+- Nothing of the project's own goes into them: no notes, no tools, no private names, no word of Lunokod. Such things go into the project's folder.
 - ` + aroundOwn + `
 - Commit there by itself, on that branch, in the style of its log, without the "Task:" line that commits elsewhere get.
 - Your work there stays on that branch. It isn't merged and isn't sent anywhere: no push, no pull or merge request: the user sends it from the task's page, if they want to. git fetch is fine. hegemon task merge and hegemon task land are for the project's own files; if you changed none, you need neither.

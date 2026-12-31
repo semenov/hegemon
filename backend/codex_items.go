@@ -956,7 +956,7 @@ func (c *Chat) cxAsked(l cxLine, p *cxParams) {
 	c.cxShowAsked(req, ask)
 }
 
-// cxGateAsked runs Hegemon's soft check on a Codex approval request before putting a card before the user. No lock held.
+// cxGateAsked runs Lunokod's soft check on a Codex approval request before putting a card before the user. No lock held.
 func (c *Chat) cxGateAsked(s *cxServer, req string, ask *Item, cwd string) {
 	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, cwd))
 	c.mu.Lock()

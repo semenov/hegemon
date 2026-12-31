@@ -1,6 +1,6 @@
 # Similar apps (looked up on Dec 24, 2026, again on Dec 31)
 
-The user asked whether there's anything like Hegemon, and to keep the list to look at later. Their first impression: the same niche, but all of them
+The user asked whether there's anything like Lunokod, and to keep the list to look at later. Their first impression: the same niche, but all of them
 are different, no real counterpart. From the projects' own descriptions, lists of changes and their users' requests; none was installed or tried.
 The second look is the task hgm-ac6vac (`hegemon task show hgm-ac6vac` has it whole): the lists of changes were read in part, by words about the phone. Stars are of Dec 31.
 
@@ -46,8 +46,8 @@ Seen in passing, not looked into: MultiCC, [codex-orchestrator](https://github.c
 - **A lock with Face ID**: iOS has it for any app.
 - **Mermaid diagrams in answers**: others have them; not one was found in the saved chats.
 
-## Where Hegemon stands
+## Where Lunokod stands
 
-Where Hegemon seems to stand apart (Claude's opinion, not checked feature by feature): made for the phone and for talking first; tasks file themselves from the chat and
+Where Lunokod seems to stand apart (Claude's opinion, not checked feature by feature): made for the phone and for talking first; tasks file themselves from the chat and
 finished work is merged by itself, without a board or pull requests; a task asks in plain words and is answered with one button; Russian dictation on one's own Mac, for free.
 So on a site don't write "the only" or "the first": a chat that hands out work to agents is there in Orca and Orchestrator.

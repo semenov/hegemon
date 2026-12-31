@@ -638,7 +638,7 @@ func clientAddress(r *http.Request) string {
 // ---- letters ----
 
 func letter(lang, computer, link string) (subject, text, html string) {
-	head := said(lang, "Sign in to Hegemon", "Вход в Hegemon", "")
+	head := said(lang, "Sign in to Lunokod", "Вход в Lunokod", "")
 	what := said(lang, "The computer “{1}” is signing in with this address.", "Компьютер «{1}» входит с этим адресом.", computer)
 	button := said(lang, "Let it in", "Впустить", "")
 	not := said(lang, "The link works for 15 minutes, once. If you didn't ask for this, do nothing: without the link nobody gets in.",
@@ -653,7 +653,7 @@ func letter(lang, computer, link string) (subject, text, html string) {
 
 var resendURL = "https://api.resend.com/emails"
 
-// loadMail: letters go through resend.com with RESEND_KEY and MAIL_FROM ("Hegemon <hello@…>", a domain confirmed there);
+// loadMail: letters go through resend.com with RESEND_KEY and MAIL_FROM ("Lunokod <hello@…>", a domain confirmed there);
 // for tries MAIL_FILE has them written into a file instead. nil: nobody can sign in, everything else works.
 func loadMail() func(to, subject, text, html string) error {
 	if f := os.Getenv("MAIL_FILE"); f != "" {

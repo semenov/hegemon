@@ -428,9 +428,9 @@ func TestResend(t *testing.T) {
 	resendURL = fake.URL
 	defer func() { resendURL = was }()
 	t.Setenv("RESEND_KEY", "k")
-	t.Setenv("MAIL_FROM", "Hegemon <h@x.co>")
+	t.Setenv("MAIL_FROM", "Lunokod <h@x.co>")
 	send := loadMail()
-	if err := send("a@b.co", "s", "t", "<p>"); err != nil || got["from"] != "Hegemon <h@x.co>" || got["html"] != "<p>" {
+	if err := send("a@b.co", "s", "t", "<p>"); err != nil || got["from"] != "Lunokod <h@x.co>" || got["html"] != "<p>" {
 		t.Fatal(err, got)
 	}
 	status = 422

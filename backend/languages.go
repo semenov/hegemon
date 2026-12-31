@@ -18,8 +18,8 @@ import (
 //go:embed words/server-*.json words/pieces.json
 var wordFiles embed.FS
 
-// appName is what the translations say for "{app}".
-const appName = "Hegemon"
+// appName is what the translations say for "{app}". The app was Hegemon until Dec 31, and its inner names still are (docs/history.md).
+const appName = "Lunokod"
 
 type wordPattern struct {
 	en   []string

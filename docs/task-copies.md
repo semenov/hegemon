@@ -22,7 +22,7 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
     - Why always: a task begun in the folder with "one at a time" stood in the way of the second once two were set (hgm-pxqumm).
   - **New projects get git at once** (`beginGit`, names.go; the user, Dec 25: "yes, git at once in new ones"; "in the old ones too" he didn't pick): New, HQ, `hegemon handoff --new`. `git init` (main, or their own `init.defaultBranch`) and an empty commit
     "Start", no remote. Without git on the computer the project is made without it, and goes one at a time, for good.
-    A new computer's git knows no name and email for commits, so "Start" is Hegemon's own then (`hegemon@localhost`) and nothing is set for later ones; till Dec 31 such a project was made without git, silently.
+    A new computer's git knows no name and email for commits, so "Start" is Lunokod's own then (`hegemon@localhost`) and nothing is set for later ones; till Dec 31 such a project was made without git, silently.
     An agent copes with it by itself: macOS makes a name up, on Linux git refuses and Haiku set one for that repository (tried once).
   - Agreed with the user, Dec 24: copies used in turn, so builds stay warm; the task's own agent merges, one at a time; installs only from main. The rest is ours:
   - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1-12] [--rules | --no-rules]`.
@@ -86,7 +86,7 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
     - **Before a task in a copy ends as done the server looks itself** whether all is in main and committed (`leftOut`). If not, the agent is told what's missing; if it doesn't merge that either, the task ends as done with "Not merged into main: part of the work stayed
       on the branch …" and its commits in the report (`endsShort`), and the page shows them as not merged. `TestMore*`, `TestDoneNotLanded`, `TestReportBeforeReading`.
     - `merge` after everything has landed takes no turn (`hasLanded`). The report says "installed" only if it is. `TestTwoAtOnce`, `TestLandHold`.
-    - **Installing Hegemon itself: `tools/deliver.py`**, after `land`. It puts in place what has changed since the last time: GitHub, the server, the iPhone, the Mac app (the iPad if named).
+    - **Installing Lunokod itself: `tools/deliver.py`**, after `land`. It puts in place what has changed since the last time: GitHub, the server, the iPhone, the Mac app (the iPad if named).
       From clean worktrees of main in `~/.hegemon/deliver`, with builds of their own that stay (a copy needs no builds for the phone and the Mac any more).
       - **Three lanes, each one at a time, with a lock and a folder of its own** (hgm-e27hqd; till then one lock, held up to half an hour while a build waited for memory, and all stood behind it): `hegemon-deliver-server` (GitHub, the server; first, seconds), `hegemon-deliver` (iPhone, iPad;
         its build gets its room before the project's others), `hegemon-deliver-mac`.

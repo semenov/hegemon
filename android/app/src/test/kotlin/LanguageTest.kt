@@ -22,7 +22,7 @@ class LanguageTest {
         assertEquals("In „{2}“: 1 Datei", de.say("1 files in “{2}”", ""))
         assertEquals("Erledigte", de.say("Closed", "Закрытые"))
         assertEquals("Geschlossen", de.say("Closed", "Закрыт"))
-        assertEquals("$APP_NAME öffnen", de.say("Open Hegemon", ""))
+        assertEquals("$APP_NAME öffnen", de.say("Open $APP_NAME", ""))
         assertEquals("Eins\n\nZwei", de.say("One\n\n  Two", ""))
         assertEquals("3 unknown", de.say("3 unknown", ""))
         for ((t, n, word) in listOf(Triple(Tongue.German, "0", "b"), Triple(Tongue.German, "1", "a"), Triple(Tongue.French, "0", "a"), Triple(Tongue.French, "1,5", "a"), Triple(Tongue.Portuguese, "2", "b"), Triple(Tongue.Spanish, "shop", "b")))

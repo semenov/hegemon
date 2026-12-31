@@ -112,7 +112,7 @@ struct SessionSheet: View {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
                             note: chat.meta.isTopic ? tr("Its title in the list", "Название в списке") : chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится")
-                                : connected ? tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
+                                : connected ? tr("Only in Lunokod, not the folder", "Только в Lunokod, не саму папку") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
                             projectName = chat.meta.isTopic ? chat.meta.name : chat.meta.project
                             renaming = true
                         }
@@ -204,7 +204,7 @@ struct SessionSheet: View {
                 .disabled(chat.meta.isTopic ? projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !(connected ? ProjectName.validFree(projectName) : ProjectName.valid(ProjectName.slug(projectName))))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(chat.meta.isTopic ? "" : connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+            Text(chat.meta.isTopic ? "" : connected ? tr("Only the name in Lunokod changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Lunokod. Папка останется со своим именем и на своём месте.")
                  : tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
                     "Папка среди ваших проектов получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
         }
@@ -214,7 +214,7 @@ struct SessionSheet: View {
     private var connected: Bool { store.projects.first { $0.name == chat.meta.project }?.connected == true }
 
     static func deleteTitle(_ f: FolderInfo?, _ name: String) -> String {
-        f?.connected == true ? tr("Remove “\(name)” from Hegemon?", "Убрать «\(name)» из Hegemon?") : tr("Delete \(name)?", "Удалить \(name)?")
+        f?.connected == true ? tr("Remove “\(name)” from Lunokod?", "Убрать «\(name)» из Lunokod?") : tr("Delete \(name)?", "Удалить \(name)?")
     }
     static func deleteWord(_ f: FolderInfo?) -> String {
         f?.connected == true ? tr("Remove from the list", "Убрать из списка") : f?.exists == true && f?.deletable == true ? trashWord(f) : tr("Delete", "Удалить")

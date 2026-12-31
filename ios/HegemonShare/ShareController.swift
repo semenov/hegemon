@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Hegemon in another app's "Share" (docs/share.md).
+/// Lunokod in another app's "Share" (docs/share.md).
 @objc(ShareController)
 final class ShareController: UIViewController {
     /// Once in the process, which iOS may keep for the next share: a second swap would undo the first.
@@ -37,11 +37,11 @@ final class ShareController: UIViewController {
     private static let most = 20 << 20
 
     static func go(_ m: SharedMessage, _ mac: PairedMac, _ given: Given) async -> End {
-        guard let queue = ShareQueue() else { return .refused(tr("Hegemon has no folder to keep this in.", "Hegemon негде это сохранить.")) }
+        guard let queue = ShareQueue() else { return .refused(tr("Lunokod has no folder to keep this in.", "Lunokod негде это сохранить.")) }
         do { try queue.add(m, pictures: given.pictures, files: given.files.map(\.url)) } catch { return .refused(error.localizedDescription) }
         if m.size > most {
             wake(mac)
-            return .later(tr("A large file: it will go from Hegemon itself, at the latest when you open it.", "Файл большой: его отправит само приложение, самое позднее когда вы его откроете."))
+            return .later(tr("A large file: it will go from Lunokod itself, at the latest when you open it.", "Файл большой: его отправит само приложение, самое позднее когда вы его откроете."))
         }
         let ended = DispatchSemaphore(value: 0)
         // Closed meanwhile, iOS gives it a little time to finish.

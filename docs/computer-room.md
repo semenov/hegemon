@@ -8,7 +8,7 @@ Part of "In copies" (`docs/task-copies.md`) until Dec 31.
   only what there's really one of is held, for the command that needs it and not the build before.
 - What a task made outside the project (containers, simulators, machines, processes) is noted by `hegemon make`, shown on its page ("Made outside the project", `TaskMade.swift`: what stays each with why, what's removed in one line; nothing if there's nothing) and removed after it:
   `docs/instructions.md`, Cleaning up.
-- Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
+- Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Lunokod's
   simulators: `tools/sim.sh`.
 - **The line for such a thing is honest, and the manager may change it** (`backend/line.go`, `line_move.go`; hgm-mwyvn4, the user, Dec 26: "make it honest too, and let the project's manager change the priority… so that one can look and understand what's going on").
   Until then everybody waiting tried the lock twice a second, and whoever happened to try first got it.
@@ -57,5 +57,5 @@ Part of "In copies" (`docs/task-copies.md`) until Dec 31.
   - **What we leave running**: OpenCode's and Whisper's servers are started on a leash (`backend/leash.go`), a small `sh` that ends them however our server ends.
     Before, a scratch server that was killed left them (22 `opencode serve`, 3.3 GB, on Dec 31; a whisper-server of eight days, which the real server then used and never stopped, as it wasn't its own). `TestLeash`.
     The agents are on one too, with their commands (`docs/restart.md`, Agents end with the server). Whatever else we start that mustn't outlive the server: `leash` too.
-  - Hegemon's own simulators and emulators give way when something waits for memory: `docs/testing.md`, What tests leave behind.
+  - Lunokod's own simulators and emulators give way when something waits for memory: `docs/testing.md`, What tests leave behind.
   - A simulator counts as 4 GB (`needOf`), and is counted on for two minutes after its boot has ended, also under `hegemon heavy`.

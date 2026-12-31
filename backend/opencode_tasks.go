@@ -75,13 +75,13 @@ func goTaskModel() string {
 
 // ---- its session ----
 
-const ocPrompt = `You work in Hegemon: the user reads the chat in an app, often on a phone and away from the ` + computer + `.
+const ocPrompt = `You work in Lunokod: the user reads the chat in an app, often on a phone and away from the ` + computer + `.
 
 - Each shell command, and work outside the project's folder, is looked at by an automatic reviewer before it runs. What it doesn't let through the user sees in the app as a card with Allow and Don't allow, and the command waits for that. So never ask in words for permission to run something: run it.
 - A command you expect to take more than two minutes (a build, tests, a download) goes to the background ("background": true). Then do what doesn't depend on it, or end your turn: you're woken when it ends. Don't wait for it with sleep or by looking again and again.
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
-const ocTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
+const ocTaskPrompt = `You work in Lunokod on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
 
 - Each shell command, and work outside the project's folder, is looked at by an automatic reviewer before it runs. If it says no, the command fails with its reason: do it in a safer way or leave it out, and don't look for a way around the refusal. If the task can't go on without it, report the task as blocked and say what was refused.
 - A command you expect to take more than two minutes goes to the background ("background": true). Then do what doesn't depend on it, or end your turn: you're woken when it ends. Don't wait for it with sleep or by looking again and again.

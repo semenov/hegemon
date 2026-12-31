@@ -28,7 +28,7 @@ So it was the list: any change anywhere (each tool of each task) sent all of it,
   that had slept through a restart silently lacked the first events of the new run, or all of them). So a number from before a restart never fits, and the chat comes whole. `seq_test.go`
 - One SUB at a time on a connection (`subbing`), the old subscription stopped first: its messages can't come after the new one's.
 
-**The projects** (15 KB) aren't in the list: it has only `projects`, a mark of their folders, 56 bytes when it changes, and the app asks for them anew when it's another one (`docs/projects-list.md`, Folders past Hegemon).
+**The projects** (15 KB) aren't in the list: it has only `projects`, a mark of their folders, 56 bytes when it changes, and the app asks for them anew when it's another one (`docs/projects-list.md`, Folders past Lunokod).
 
 A new field in the list: into `listNow`, and in the app into both `ListPush` and `ListChange.Rest`, with `handlePush` for each.
 

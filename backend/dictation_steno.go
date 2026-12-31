@@ -16,7 +16,7 @@ import (
 )
 
 // Dictation through steno (~/Dev/steno, its docs/protocol.md), the user's own recognition service on
-// this Mac: one GigaAM for all their apps, so Hegemon doesn't hold a second one (~2 GB; the user
+// this Mac: one GigaAM for all their apps, so Lunokod doesn't hold a second one (~2 GB; the user
 // asked, Dec 23). It has the quiet gate and the English words too, so it gets all of the sound.
 // steno keeps nothing; the archive is here (dictation_log.go). When it isn't running or fails, the
 // dictation goes on with Whisper.

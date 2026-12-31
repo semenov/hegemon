@@ -54,7 +54,7 @@ extension AppStore {
         try Coding.decoder.decode(DeviceList.self, from: try await call("GET", "/api/devices"))
     }
 
-    /// The email, asked of Hegemon's server now.
+    /// The email, asked of Lunokod's server now.
     func freshAccount() async throws -> AccountState {
         try Coding.decoder.decode(AccountState.self, from: try await call("GET", "/api/account", timeout: 40))
     }
@@ -146,7 +146,7 @@ struct DevicesSheet: View {
                 Text(when(d)).font(.ui(13)).foregroundStyle(d.me == true || d.online == true ? Theme.green : Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if d.old == true, let v = d.app {
-                    Text(tr("Hegemon \(v): update the app there", "Hegemon \(v): обновите там приложение")).font(.ui(13)).foregroundStyle(Theme.muted)
+                    Text(tr("Lunokod \(v): update the app there", "Lunokod \(v): обновите там приложение")).font(.ui(13)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -210,8 +210,8 @@ struct AddDeviceSheet: View {
                     .accessibilityIdentifier("devices.added")
                 Button { dismiss() } label: { Text(tr("Done", "Готово")).frame(maxWidth: .infinity) }.buttonStyle(AmberButton())
             } else if let code {
-                note(tr("Open Hegemon on the new device and point it at this code, or type the digits there.",
-                        "Откройте Hegemon на новом устройстве и наведите его на этот код или введите там цифры."))
+                note(tr("Open Lunokod on the new device and point it at this code, or type the digits there.",
+                        "Откройте Lunokod на новом устройстве и наведите его на этот код или введите там цифры."))
                 VStack(spacing: 18) {
                     if let qr = Self.qr(code.link) {
                         Image(uiImage: qr).interpolation(.none).resizable().scaledToFit()
@@ -376,7 +376,7 @@ struct AccountForm: View {
             Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
             Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
                 .asks(tr("Sign the computer out?", "Выйти на этом компьютере?"), $leaving, yes: tr("Sign out", "Выйти"),
-                      note: tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены.")) { change("DELETE", nil) }
+                      note: tr("Lunokod's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Lunokod забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены.")) { change("DELETE", nil) }
             if list?.account.erase == true {
                 Button { Haptics.tap(); count() } label: {
                     Text(counting ? tr("One moment…", "Секунду…") : tr("Delete the email from the server", "Удалить почту с сервера")).foregroundStyle(Theme.red).frame(maxWidth: .infinity)
@@ -393,23 +393,23 @@ struct AccountForm: View {
 
     private static func takes(_ a: AccountState) -> String {
         let n = a.computers ?? 1
-        return (n > 1 ? tr("\(n) computers are signed in with it, this one among them. All of them will be signed out, and Hegemon's server forgets their names and their devices' names.",
-                           "С ней вошли компьютеры, вместе с этим их \(n). Все они выйдут, а сервер Hegemon забудет их имена и имена их устройств.")
-                : tr("Only this computer is signed in with it. Hegemon's server forgets its name and its devices' names.",
-                     "С ней вошёл только этот компьютер. Сервер Hegemon забудет его имя и имена его устройств."))
+        return (n > 1 ? tr("\(n) computers are signed in with it, this one among them. All of them will be signed out, and Lunokod's server forgets their names and their devices' names.",
+                           "С ней вошли компьютеры, вместе с этим их \(n). Все они выйдут, а сервер Lunokod забудет их имена и имена их устройств.")
+                : tr("Only this computer is signed in with it. Lunokod's server forgets its name and its devices' names.",
+                     "С ней вошёл только этот компьютер. Сервер Lunokod забудет его имя и имена его устройств."))
             + " " + tr("The chats stay, and the devices stay connected.", "Чаты останутся, устройства останутся подключены.")
     }
 
     private static var unreachable: String {
-        tr("To delete the email from Hegemon's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
-           "Чтобы удалить почту с сервера Hegemon, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")
+        tr("To delete the email from Lunokod's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
+           "Чтобы удалить почту с сервера Lunokod, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")
     }
 
     private func gone(_ m: String) -> some View {
         Group {
             VStack(alignment: .leading, spacing: 3) {
                 Text(m).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
-                Text(tr("Deleted from Hegemon's server", "Удалена с сервера Hegemon")).font(.ui(14)).foregroundStyle(Theme.green)
+                Text(tr("Deleted from Lunokod's server", "Удалена с сервера Lunokod")).font(.ui(14)).foregroundStyle(Theme.green)
                     .accessibilityIdentifier("account.erased")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -421,8 +421,8 @@ struct AccountForm: View {
     }
 
     private var keeps: some View {
-        Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. ",
-                "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. ")
+        Text(tr("Lunokod's server keeps the email, the computer's name, and the names of its devices with when they were here. ",
+                "Сервер Lunokod хранит почту, имя компьютера, имена его устройств и когда они были на связи. ")
              + (store.namesProjects || store.server == nil ? tr("It can't see the chats.", "Чатов он не видит.")
                 : tr("It can't see the chats, except the start of a new project's first message, for its name: this version on the computer still sends it.",
                      "Чатов он не видит, кроме начала первого сообщения нового проекта, для его имени: эта версия на компьютере его ещё отправляет.")))

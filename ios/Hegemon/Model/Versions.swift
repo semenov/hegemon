@@ -73,16 +73,16 @@ enum Update {
     static var appHow: String {
         let own = tr(" Built from the sources, it has to be built and installed again.", " Если приложение собрано из исходников, соберите и установите его заново.")
         #if targetEnvironment(macCatalyst)
-        return tr("Install the new version of Hegemon from where you got this one.", "Установите новую версию Hegemon оттуда же, откуда ставили эту.") + own
+        return tr("Install the new version of Lunokod from where you got this one.", "Установите новую версию Lunokod оттуда же, откуда ставили эту.") + own
         #else
-        return tr("Open TestFlight and update Hegemon there.", "Откройте TestFlight и обновите там Hegemon.") + own
+        return tr("Open TestFlight and update Lunokod there.", "Откройте TestFlight и обновите там Lunokod.") + own
         #endif
     }
 
     /// What to do, and the command for the computer's terminal if one is needed.
     static func computerHow(_ s: ServerInfo?) -> (String, String?) {
         let released = "~/.local/bin/hegemon update"
-        guard let s else { return (tr("Its Hegemon needs a newer version.", "Там нужна более новая версия Hegemon."), nil) }
+        guard let s else { return (tr("Its Lunokod needs a newer version.", "Там нужна более новая версия Lunokod."), nil) }
         if s.ready == true {
             return (tr("The new version is there already. The computer goes over to it by itself, in ten minutes at most.",
                        "Новая версия там уже установлена. Компьютер перейдёт на неё сам, самое большее через десять минут."), nil)
@@ -97,17 +97,17 @@ enum Update {
                        "Сейчас там \(v). После выхода новой версии он за несколько часов обновится сам. Чтобы обновить сейчас, выполните в терминале на нём:"), released)
         }
         if Computer.shared.linux {
-            return (tr("Its Hegemon is built from the sources: build it anew and put it there as the first time.",
-                       "Hegemon там собран из исходников: соберите его заново и установите так же, как в первый раз."), nil)
+            return (tr("Its Lunokod is built from the sources: build it anew and put it there as the first time.",
+                       "Lunokod там собран из исходников: соберите его заново и установите так же, как в первый раз."), nil)
         }
-        return (tr("Its Hegemon is built from the sources. In a terminal on it, in the project's folder, run:",
-                   "Hegemon там собран из исходников. В терминале на нём, в папке проекта, выполните:"), "git pull && make install")
+        return (tr("Its Lunokod is built from the sources. In a terminal on it, in the project's folder, run:",
+                   "Lunokod там собран из исходников. В терминале на нём, в папке проекта, выполните:"), "git pull && make install")
     }
 
     /// The same as one text, for an error.
     static func cannot(_ s: ServerInfo?) -> String {
         let (how, command) = computerHow(s)
-        return tr("The Hegemon on the computer is older than this app and can't do this yet. Update the computer. ",
-                  "На компьютере Hegemon старее этого приложения и пока так не умеет. Обновите компьютер. ") + how + (command.map { "\n" + $0 } ?? "")
+        return tr("The Lunokod on the computer is older than this app and can't do this yet. Update the computer. ",
+                  "На компьютере Lunokod старее этого приложения и пока так не умеет. Обновите компьютер. ") + how + (command.map { "\n" + $0 } ?? "")
     }
 }

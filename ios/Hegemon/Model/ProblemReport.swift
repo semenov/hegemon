@@ -30,15 +30,15 @@ struct ProblemReport: Encodable {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm ZZZZZ"
         let d = UIDevice.current, build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        var out = ["App: Hegemon \(AppVersion.number) (\(build)), \(AppVersion.client), language \(Language.shared.code)",
+        var out = ["App: Lunokod \(AppVersion.number) (\(build)), \(AppVersion.client), language \(Language.shared.code)",
                    "Device: \(ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Device.machine), \(d.systemName) \(d.systemVersion)",
                    "Time: \(f.string(from: .now))",
                    "Computer: " + (store.mac == nil ? "none connected yet" : state(store.connection) + (store.connection == .online ? ", \(store.way.map { "\($0.rawValue)" } ?? "?")" : ""))]
         if let s = store.server {
-            out.append("Its Hegemon: \(s.version.flatMap { $0.isEmpty ? nil : $0 } ?? "from the sources"), api \(s.api ?? 1), \(Computer.shared.linux ? "Linux" : "Mac")")
+            out.append("Its Lunokod: \(s.version.flatMap { $0.isEmpty ? nil : $0 } ?? "from the sources"), api \(s.api ?? 1), \(Computer.shared.linux ? "Linux" : "Mac")")
         }
         let log = end(Log.clean)
-        out += ["", "=== The app's log ===", log.isEmpty ? "(empty)" : log, "", "=== The computer's log ===", computerLog.map { end($0) } ?? "(not there: no connection, or its Hegemon is older)"]
+        out += ["", "=== The app's log ===", log.isEmpty ? "(empty)" : log, "", "=== The computer's log ===", computerLog.map { end($0) } ?? "(not there: no connection, or its Lunokod is older)"]
         return out.joined(separator: "\n")
     }
 
@@ -94,10 +94,10 @@ struct ProblemReport: Encodable {
         var text: String {
             switch self {
             case .noInternet: tr("There's no internet on this device. What you wrote stays here.", "На этом устройстве нет интернета. Написанное останется здесь.")
-            case .notYet: tr("Hegemon's server doesn't take reports yet. You can copy this one and send it to us in any other way.", "Сервер Hegemon пока не принимает такие сообщения. Можно скопировать всё и прислать нам любым другим способом.")
+            case .notYet: tr("Lunokod's server doesn't take reports yet. You can copy this one and send it to us in any other way.", "Сервер Lunokod пока не принимает такие сообщения. Можно скопировать всё и прислать нам любым другим способом.")
             case .tooMany: tr("Too many reports at the moment. Try again in ten minutes, what you wrote stays here.", "Сейчас слишком много сообщений. Попробуйте через десять минут, написанное останется здесь.")
             case .mail: tr("The server didn't take it. Check the email address.", "Сервер не принял сообщение. Проверьте адрес почты.")
-            case .other: tr("Hegemon's server didn't take it. Try again a little later, what you wrote stays here.", "Сервер Hegemon не принял сообщение. Попробуйте чуть позже, написанное останется здесь.")
+            case .other: tr("Lunokod's server didn't take it. Try again a little later, what you wrote stays here.", "Сервер Lunokod не принял сообщение. Попробуйте чуть позже, написанное останется здесь.")
             }
         }
     }

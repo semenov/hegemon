@@ -6,7 +6,7 @@ import Observation
 
 struct DictateIntent: AppIntent {
     static let title: LocalizedStringResource = "Dictate"
-    static let description = IntentDescription("Opens Hegemon with the microphone on.")
+    static let description = IntentDescription("Opens Lunokod with the microphone on.")
     static let openAppWhenRun = true
 
     @MainActor func perform() async throws -> some IntentResult {

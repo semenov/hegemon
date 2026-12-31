@@ -257,13 +257,13 @@ struct AutoMode: Codable, Equatable, Sendable {
         /// What is waited for, and till when at most.
         var words: String {
             guard let first = `for`.first else {
-                return tr("Hegemon is restarting onto a new version. The next ones start right after, in a minute at most.",
-                          "Hegemon переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
+                return tr("Lunokod is restarting onto a new version. The next ones start right after, in a minute at most.",
+                          "Lunokod переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
             }
             let more = `for`.count - 1, by = TimeStamp.clock(Date(timeIntervalSince1970: until / 1000))
             let what = more == 0 ? tr("“\(first)”", "«\(first)»") : tr("“\(first)” and \(more) more", "«\(first)» и ещё \(more)")
-            return tr("To restart onto its new version, Hegemon waits for \(what). The next ones start after that, at \(by) at the latest.",
-                      "Чтобы перейти на новую версию, Hegemon ждёт \(what). Следующие начнутся после этого, самое позднее в \(by).")
+            return tr("To restart onto its new version, Lunokod waits for \(what). The next ones start after that, at \(by) at the latest.",
+                      "Чтобы перейти на новую версию, Lunokod ждёт \(what). Следующие начнутся после этого, самое позднее в \(by).")
         }
     }
     /// The hold, while it's on.

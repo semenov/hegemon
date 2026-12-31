@@ -232,7 +232,7 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 - Tying by QR code, link, digits; several computers; the state of the connection; "Update the app", "Update the computer".
 - The list: projects, topics, what waits; a project's chat with all kinds of messages, tools folded, code, tables, pictures; writing, sending again, stopping, quick replies, questions and permissions, model and effort.
 - Tasks: the list, a task's card and page, adding, starting, cancelling, comments. The inbox.
-- Notifications, with a tap that leads to the right place. Attaching pictures and files, sharing into Hegemon from other apps, secrets.
+- Notifications, with a tap that leads to the right place. Attaching pictures and files, sharing into Lunokod from other apps, secrets.
 - Dictation through the computer.
 - The settings, with the language. The last list and drafts kept for a start without a connection.
 
@@ -250,7 +250,7 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 | Long press on a message | a menu at the bottom, text selected with the system's handles |
 | Notifications | channels, which the person can silence one by one: Questions (loud), Done, Quiet. An answer right in the notification for quick replies: later |
 | Permissions | notifications are [off until allowed from Android 13](https://developer.android.com/develop/ui/views/notifications/notification-permission): asked after the first message is sent, with a line on why. The microphone at the first dictation |
-| Sharing | Hegemon stands in the system's sheet for text, pictures and files; it asks which chat. The iPhone app doesn't have that |
+| Sharing | Lunokod stands in the system's sheet for text, pictures and files; it asks which chat. The iPhone app doesn't have that |
 | Pictures and files | the system's picker, which needs no permission |
 | Edges | the app draws under the system's bars ([no way out of it](https://developer.android.com/about/versions/16/behavior-changes-16) with 36); the composer moves with the keyboard by `WindowInsets.ime` |
 | Links `https://<relay>/pair#…` | open the app by themselves if the relay serves `/.well-known/assetlinks.json` with the signing key's print; without it the page's button, `hegemon://`, does |
@@ -342,7 +342,7 @@ if the relay is ever paid for (`docs/friends-plan.md`), not through Play there. 
 - **The name** is `ai.semenov.hegemon`, as on the iPhone. It can never change.
 - **How it's built, signed, updated and given out**: `docs/android-release.md`.
 - **The signing key**: one, made by us once (Dec 31) (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
-- **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`appsOut` in the relay, `docs/versions.md`), loads it and hands it to the system, which asks once whether Hegemon may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
+- **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`appsOut` in the relay, `docs/versions.md`), loads it and hands it to the system, which asks once whether Lunokod may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).
 - A release is public: only with the user's yes, as with the server.
 
 ## Steps

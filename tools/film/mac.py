@@ -44,7 +44,7 @@ mkdir -p ~/.local/bin ~/.config/hegemon; echo ready > ~/.film""")
 
     def anew(self):
         """As if the app had never been there."""
-        ssh('''setopt nonomatch; osascript -e 'quit app "Hegemon"' 2>/dev/null; pkill -x Hegemon; launchctl bootout gui/$(id -u)/ai.semenov.hegemon 2>/dev/null; pkill -x hegemon; killall usernoted NotificationCenter
+        ssh('''setopt nonomatch; osascript -e 'quit app id "ai.semenov.hegemon"' 2>/dev/null; pkill -x Hegemon; launchctl bootout gui/$(id -u)/ai.semenov.hegemon 2>/dev/null; pkill -x hegemon; killall usernoted NotificationCenter
 rm -rf ~/.local/bin ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Application\\ Support/*egemon* ~/Library/Logs/hegemon* ~/.config/hegemon ~/Dev ~/Library/Saved\\ Application\\ State/{ai.semenov.hegemon,com.apple.finder}*; defaults write com.apple.finder NSQuitAlwaysKeepsWindows -bool false; killall -9 Finder
 defaults delete ai.semenov.hegemon 2>/dev/null; mkdir -p ~/.local/bin ~/.config/hegemon; true''', check=False)
         time.sleep(3)

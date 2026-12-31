@@ -58,11 +58,11 @@ import androidx.compose.ui.unit.em
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Puts Hegemon on a computer and shows a code. */
+/** Puts Lunokod on a computer and shows a code. */
 private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/install | sh"
 
 /**
- * How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (PairView.swift). At the first launch,
+ * How to connect a computer: the command that puts Lunokod there, then the code it shows is scanned or typed (PairView.swift). At the first launch,
  * for one more (`adding`), or for one this device was taken off (`again`).
  */
 @Composable fun PairPage(tying: Computers.Tying, again: Paired? = null, adding: Boolean = false) {
@@ -88,11 +88,11 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                     if (first) Text(tr("You say what to do, and agents such as Claude or Codex do it on your Mac or a computer with Linux. Keep it on and awake.",
                         "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на вашем Маке или компьютере с Linux. Он должен быть включён и не спать."), style = quiet(16))
                     Step(1, tr("Run this command on the computer", "Выполните команду на компьютере"),
-                        tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
+                        tr("In a terminal, on a Mac or Linux. It installs Lunokod and shows a code.", "В терминале, на Маке или Linux. Она поставит Lunokod и покажет код."))
                     Command(installCommand, send = true)
                     Step(2, tr("Connect this device", "Подключите это устройство"),
                         tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним.") + "\n" +
-                            tr("Hegemon is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Hegemon на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`."))
+                            tr("Lunokod is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`."))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

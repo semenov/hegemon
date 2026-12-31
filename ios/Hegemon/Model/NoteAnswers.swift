@@ -84,7 +84,7 @@ import UserNotifications
         try? FileManager.default.removeItem(at: file(id))
     }
 
-    private static var asksFirst: String { tr("Open Hegemon and answer there: it asks first whether your words may go to the agent.", "Откройте Hegemon и ответьте там: сначала он спросит, можно ли передавать ваши слова агенту.") }
+    private static var asksFirst: String { tr("Open Lunokod and answer there: it asks first whether your words may go to the agent.", "Откройте Lunokod и ответьте там: сначала он спросит, можно ли передавать ваши слова агенту.") }
     private func keepWords(_ a: Answer) {
         guard let words = a.text, a.pick == nil else { return }
         Drafts.putBack(words, Enclosed(), in: Composer.draftKey(a.computer, a.entry.map { "entry:" + $0 } ?? a.chat ?? ""))

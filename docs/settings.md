@@ -33,7 +33,7 @@
 ## The agents' panel and screen
 
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
-  gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
+  gear, Claude's 5 hours, which they took for Codex's; friends are to use Lunokod too, so nothing may assume which agents there are):
   - **Two cards with the same head** since Dec 31 (hgm-f4pfn2). The user on the ways to the usage and the tasks, a word of 13 points each: "they're too small", "important elements of the interface", a person wants "to see how things are". `HomeHead` in `Views/Agents.swift` is over both,
     44 points high: an icon on a tile (mint, violet), the title, how things are, an arrow in a circle; a part that's pressed lights up (`CardPress`).
     On "Usage" it says in two or three words whether the limits last (`limitsInShort`, by all the windows: "Won't last: Codex", "Barely lasts: Claude", "Limits will last"; the rings have only the 5 hours). On "Tasks" only "All":

@@ -32,7 +32,7 @@ struct SettingsSheet: View {
                 } else {
                     Group {
                         if store.connection == .online && store.listLoaded {
-                            UpdateComputerNote(why: tr("To see the settings, update Hegemon on the computer.", "Чтобы видеть настройки, обновите Hegemon на компьютере."))
+                            UpdateComputerNote(why: tr("To see the settings, update Lunokod on the computer.", "Чтобы видеть настройки, обновите Lunokod на компьютере."))
                         } else {
                             Text(tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
                                 .font(.ui(15)).foregroundStyle(Theme.muted)
@@ -93,7 +93,7 @@ struct SettingsSheet: View {
             says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
             if store.server?.wantsNewerApp == true {
                 divider
-                UpdateText(title: Update.appTitle, text: tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow)
+                UpdateText(title: Update.appTitle, text: tr("The computer has a newer Lunokod, and this app doesn't show all it can do. ", "На компьютере Lunokod новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow)
                     .padding(.horizontal, 16).padding(.vertical, 13)
                     .accessibilityIdentifier("update.app")
             } else if let v = store.server?.newerApp {
@@ -184,8 +184,8 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 5) {
                 texts(title, reach + lid)
                 if sleep.off {
-                    Text(trc("Sleep on the Mac is already off right now, without Hegemon: it stays awake whatever is chosen here.",
-                             "Сейчас сон на Маке уже отключён без Hegemon: он не заснёт, что бы здесь ни было выбрано."))
+                    Text(trc("Sleep on the Mac is already off right now, without Lunokod: it stays awake whatever is chosen here.",
+                             "Сейчас сон на Маке уже отключён без Lunokod: он не заснёт, что бы здесь ни было выбрано."))
                         .font(.ui(13)).foregroundStyle(Theme.text)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -214,10 +214,10 @@ struct SettingsSheet: View {
             WayRow()
             if let v = store.server {
                 divider
-                says(tr("Hegemon's version", "Версия Hegemon"), v.version.flatMap { $0.isEmpty ? nil : $0 } ?? tr("From the sources", "Из исходников"), id: "computerVersion")
+                says(tr("Lunokod's version", "Версия Lunokod"), v.version.flatMap { $0.isEmpty ? nil : $0 } ?? tr("From the sources", "Из исходников"), id: "computerVersion")
                 if v.old, store.settings != nil { // without the settings it's said in their place
                     divider
-                    UpdateComputerNote(why: tr("The Hegemon there is older than this app, and some things don't work.", "Hegemon там старее этого приложения, и кое-что не работает."))
+                    UpdateComputerNote(why: tr("The Lunokod there is older than this app, and some things don't work.", "Lunokod там старее этого приложения, и кое-что не работает."))
                         .padding(.horizontal, 16).padding(.vertical, 13)
                 }
             }

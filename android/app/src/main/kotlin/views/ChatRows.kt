@@ -77,7 +77,7 @@ fun unknown(n: Int) = if (n == 1) tr("This message isn’t supported by this ver
         Sign(Glyph.Unknown, 12, Theme.muted, Modifier.padding(top = 2.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(unknown(run.size), style = ui(13.5, color = Theme.muted).airy())
-            if (open) Text(tr("Install the new version of Hegemon from where you got this one.", "Установите новую версию Hegemon оттуда же, откуда ставили эту."), style = ui(13.5, color = Theme.muted).airy())
+            if (open) Text(tr("Install the new version of Lunokod from where you got this one.", "Установите новую версию Lunokod оттуда же, откуда ставили эту."), style = ui(13.5, color = Theme.muted).airy())
             else Text(tr("Update the app", "Обновите приложение"), style = ui(13.5, FontWeight.Medium, Theme.link))
         }
     }

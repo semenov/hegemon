@@ -452,7 +452,7 @@ func moveRoot(path string, only bool) (int, error) {
 		}
 	}
 	if syscall.Access(to, 2) != nil {
-		return 0, errors.New("Hegemon may not make folders in " + tildePath(to))
+		return 0, errors.New("Lunokod may not make folders in " + tildePath(to))
 	}
 	nameDoubles() // each has a name of its own before they're written down
 

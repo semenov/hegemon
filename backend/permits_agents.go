@@ -76,7 +76,7 @@ func guardStep(in io.Reader, out io.Writer) {
 	}
 	if guardAsks(data) == permitAllowed {
 		json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
-			"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "The user has allowed this very step in Hegemon"}})
+			"hookEventName": "PreToolUse", "permissionDecision": "allow", "permissionDecisionReason": "The user has allowed this very step in Lunokod"}})
 	}
 }
 
@@ -127,7 +127,7 @@ func (c *Chat) permitHook(r localRequest) (string, error) {
 	return "", nil
 }
 
-// askInChat: Claude asks in a chat; Hegemon's soft check judges it before bothering the user. No lock held.
+// askInChat: Claude asks in a chat; Lunokod's soft check judges it before bothering the user. No lock held.
 func (c *Chat) askInChat(p *claudeProc, ask *Item) {
 	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, ""))
 	c.mu.Lock()

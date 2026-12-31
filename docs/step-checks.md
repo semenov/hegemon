@@ -1,6 +1,6 @@
-# Who checks an agent's steps: Hegemon's own gate, and the agents' reviewers
+# Who checks an agent's steps: Lunokod's own gate, and the agents' reviewers
 
-## The gate: Hegemon's own check of steps, and its tokens (hgm-b7u3e7, Dec 30)
+## The gate: Lunokod's own check of steps, and its tokens (hgm-b7u3e7, Dec 30)
 
 `gate.go`, one for all four agents: `gated` → `gate` → `judge`. OpenCode has no check of its own, so all its commands come here; Claude, Codex and Antigravity check themselves, and only what they don't let through comes.
 

@@ -37,7 +37,7 @@ type Config struct {
 	WhisperLang  string `json:"whisper_lang,omitempty"`
 	// Quieter than this, in dB, is not given to the live model (steno's gate; -50, lower lets more in).
 	DictationGate float64 `json:"dictation_gate,omitempty"`
-	Dictation     string  `json:"dictation,omitempty"` // "whisper"; "gigaam": Hegemon's own (dictation_giga.go); else: steno (dictation_steno.go)
+	Dictation     string  `json:"dictation,omitempty"` // "whisper"; "gigaam": Lunokod's own (dictation_giga.go); else: steno (dictation_steno.go)
 	WhisperPort   int     `json:"whisper_port,omitempty"`
 	// The recordings of the old dictation (dictation_log.go) are kept, for comparing models. Only by hand here, never offered in the app.
 	KeepDictations bool `json:"keep_dictations,omitempty"`

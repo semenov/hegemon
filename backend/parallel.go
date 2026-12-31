@@ -17,7 +17,7 @@ import (
 // Claude looks at the project first: `hegemon parallel`. Every task of the project gets them with its own
 // rules (rulesFor), and the chat with the list of tasks (tasksNote).
 //
-// They're kept by us, not in a file of the project's: they're about working in Hegemon's copies.
+// They're kept by us, not in a file of the project's: they're about working in Lunokod's copies.
 
 const maxRules = 4000
 

@@ -30,7 +30,7 @@ const reposUsage = `usage: hegemon repos                                the repo
                                                     in a task's session: what the request for its branch is to say; sends nothing`
 
 // aroundPrompt is for the chats: it leads to `hegemon repos`, which says the rest.
-const aroundPrompt = `A project around clean repositories. Hegemon can keep a private project (notes, tools, rules for the agents, with a git of its own) around one or several repositories in which nothing of the user's own may lie: a company's, a public one's, somebody else's; on any server, or on none. Offer it, in a sentence, when it's plainly the case: the user wants private notes, plans or tools kept, or you're about to write them, in a repository that others see; or the project's folder holds several repositories and no git of its own. Once is enough: if they don't want it, leave it. How it works and what to run: hegemon repos. A project that's there already is made into one only after the user's yes.`
+const aroundPrompt = `A project around clean repositories. Lunokod can keep a private project (notes, tools, rules for the agents, with a git of its own) around one or several repositories in which nothing of the user's own may lie: a company's, a public one's, somebody else's; on any server, or on none. Offer it, in a sentence, when it's plainly the case: the user wants private notes, plans or tools kept, or you're about to write them, in a repository that others see; or the project's folder holds several repositories and no git of its own. Once is enough: if they don't want it, leave it. How it works and what to run: hegemon repos. A project that's there already is made into one only after the user's yes.`
 
 const aroundRev = inboxRev + 1
 
@@ -85,7 +85,7 @@ func cmdRepos(args []string) error {
 		return nil
 	}
 	if r.Chat == "" {
-		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
+		return errors.New("this works only in a Lunokod chat (in one that was open before an update, after Claude restarts)")
 	}
 	r.Text = strings.Join(links, "\n")
 	if r.To == "request" {

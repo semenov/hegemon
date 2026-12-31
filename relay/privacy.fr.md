@@ -1,8 +1,8 @@
-# Hegemon : politique de confidentialité
+# Lunokod : politique de confidentialité
 
 *Mise à jour le 31 décembre 2026. Pour nous écrire : « Signaler un problème » dans l’app ou, publiquement, [sur GitHub](https://github.com/semenov/hegemon/issues).*
 
-Hegemon est une app pour iPhone, iPad et Mac qui dialogue avec des agents de code, comme Claude Code ou Codex, exécutés **sur votre propre ordinateur**. En bref :
+Lunokod est une app pour iPhone, iPad et Mac qui dialogue avec des agents de code, comme Claude Code ou Codex, exécutés **sur votre propre ordinateur**. En bref :
 
 - Vos conversations, vos tâches et vos fichiers restent sur votre ordinateur et vos appareils. Nous ne pouvons pas les lire.
 - Entre vos appareils et votre ordinateur, ils circulent chiffrés de bout en bout, directement ou en passant par notre serveur.
@@ -12,14 +12,14 @@ Hegemon est une app pour iPhone, iPad et Mac qui dialogue avec des agents de cod
 ## Ce qui se trouve sur vos appareils
 
 - Les clés qui relient cet appareil à votre ordinateur, dans le trousseau du système.
-- Les messages et les réponses aux notifications qui ne sont pas encore envoyés, y compris ce que vous avez partagé vers Hegemon depuis d’autres apps, ce que vous avez tapé sans l’envoyer, et de petits repères, comme les dossiers ouverts. Pour que le partage fonctionne, aussi les noms de vos ordinateurs, projets et sujets. Les conversations elles-mêmes sont chargées depuis votre ordinateur.
+- Les messages et les réponses aux notifications qui ne sont pas encore envoyés, y compris ce que vous avez partagé vers Lunokod depuis d’autres apps, ce que vous avez tapé sans l’envoyer, et de petits repères, comme les dossiers ouverts. Pour que le partage fonctionne, aussi les noms de vos ordinateurs, projets et sujets. Les conversations elles-mêmes sont chargées depuis votre ordinateur.
 - Si vous utilisez la dictée, le modèle vocal (environ 300 Mo ou moins, téléchargé une seule fois depuis notre serveur).
 
 Supprimer l’app efface tout cela, sauf les clés, qu’iOS peut conserver dans le trousseau. Pour les rendre inutilisables, retirez d’abord l’appareil : Réglages, Oublier ce Mac, ou Réglages, Appareils sur un autre appareil.
 
 ## Ce qui se trouve sur votre ordinateur
 
-Le programme Hegemon y conserve les conversations, les tâches, les fichiers que vous avez joints, les secrets que vous lui avez confiés et la liste des appareils connectés. Tout cela se trouve dans les dossiers de votre utilisateur. On le désinstalle avec `~/.local/bin/hegemon uninstall`, qui vous demande quoi faire des conversations.
+Le programme Lunokod y conserve les conversations, les tâches, les fichiers que vous avez joints, les secrets que vous lui avez confiés et la liste des appareils connectés. Tout cela se trouve dans les dossiers de votre utilisateur. On le désinstalle avec `~/.local/bin/hegemon uninstall`, qui vous demande quoi faire des conversations.
 
 ## Ce que voit notre serveur
 
@@ -53,7 +53,7 @@ Des **sauvegardes** du serveur sont faites chaque nuit, chiffrées et conservée
 
 ## Qui d’autre reçoit quelque chose
 
-- **Les entreprises des agents.** Vos messages, vos pièces jointes et les fichiers du projet qu’un agent lit sont envoyés par l’agent, depuis votre ordinateur, à son éditeur ou au service dont vous avez choisi le modèle : Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode et le fournisseur du modèle. Si Claude est installé, il reçoit aussi le readme et la liste des fichiers de vos projets, pour en rédiger la courte description. Cela se fait avec votre propre compte, selon les conditions et les politiques de confidentialité de ces entreprises. Nous ne sommes pas entre vous et elles. Avant le premier message à chaque agent, l’app indique qui reçoit les données et demande votre consentement. Vous pouvez le retirer dans Réglages, « Données pour les agents ». Pour de petites choses (vérifier une étape risquée, nommer une conversation), Hegemon peut aussi interroger un autre agent auquel vous êtes connecté sur l’ordinateur : il ne reçoit que ce qu’il faut pour cela.
+- **Les entreprises des agents.** Vos messages, vos pièces jointes et les fichiers du projet qu’un agent lit sont envoyés par l’agent, depuis votre ordinateur, à son éditeur ou au service dont vous avez choisi le modèle : Anthropic (Claude), OpenAI (Codex), Google (Antigravity), OpenCode et le fournisseur du modèle. Si Claude est installé, il reçoit aussi le readme et la liste des fichiers de vos projets, pour en rédiger la courte description. Cela se fait avec votre propre compte, selon les conditions et les politiques de confidentialité de ces entreprises. Nous ne sommes pas entre vous et elles. Avant le premier message à chaque agent, l’app indique qui reçoit les données et demande votre consentement. Vous pouvez le retirer dans Réglages, « Données pour les agents ». Pour de petites choses (vérifier une étape risquée, nommer une conversation), Lunokod peut aussi interroger un autre agent auquel vous êtes connecté sur l’ordinateur : il ne reçoit que ce qu’il faut pour cela.
 - **Apple**, pour distribuer les notifications : l’adresse de l’appareil pour les notifications, et un texte chiffré avec une clé que seuls votre appareil et votre ordinateur possèdent. Apple voit qu’il y a un nouveau message, pas ce qu’il dit. Le travail affiché sur l’écran verrouillé et dans le widget suit le même chemin : Apple et notre serveur voient qu’un travail est en cours, et quand, pas lequel.
 - **Google**, pour distribuer les notifications à un téléphone Android, une fois que vous les y avez autorisées : la même chose, l’adresse de l’app pour les notifications et le texte chiffré. Google voit qu’il y a un nouveau message et quand, pas ce qu’il dit. Nous n’avons pas inclus Google Analytics.
 - **Resend** (resend.com), qui envoie nos e-mails : votre e-mail et le message de connexion, avec le nom de votre ordinateur et un lien valable 15 minutes ; et les problèmes que vous signalez, en route vers nous.
@@ -76,6 +76,6 @@ Chacune peut être refusée, le reste continue de fonctionner.
 
 Vous pouvez demander quelles données nous détenons à votre sujet, les faire rectifier ou supprimer, ou vous opposer à leur utilisation ; la loi de votre pays peut vous donner d’autres droits, dont celui d’introduire une réclamation auprès de votre autorité de protection des données. Sans e-mail, nous n’avons aucun moyen de savoir quel ordinateur est le vôtre : indiquez-nous donc son identifiant. Nous ne conservons des données que pour ce qui est décrit ici : fournir le service que vous avez demandé et le protéger contre les abus.
 
-Hegemon ne s’adresse pas aux enfants de moins de 13 ans, et nous ne conservons pas sciemment leurs données.
+Lunokod ne s’adresse pas aux enfants de moins de 13 ans, et nous ne conservons pas sciemment leurs données.
 
 Si cette politique change, le nouveau texte paraît ici avec sa date, et les changements importants sont annoncés dans l’app.

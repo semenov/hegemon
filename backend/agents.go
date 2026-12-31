@@ -2,7 +2,7 @@ package main
 
 // The agents on this Mac: Claude Code, Codex, OpenCode, Antigravity. Whether each is installed, signed in,
 // and what plan it's on, for the app's screen of them and the panel over its list (the user asked, Dec 24;
-// their friends are to use Hegemon too, so nothing is assumed of what's here). Each program is asked itself, in
+// their friends are to use Lunokod too, so nothing is assumed of what's here). Each program is asked itself, in
 // ways that call no model and take nothing of the limits; no login or token is read, and what the programs
 // say of the account (an email, a name) isn't kept or sent.
 
@@ -26,7 +26,7 @@ import (
 const (
 	agentAbsent  = "absent"
 	agentOut     = "signed_out"
-	agentNoPlan  = "no_plan" // OpenCode: signed in, but without the Go subscription, which Hegemon's models are on
+	agentNoPlan  = "no_plan" // OpenCode: signed in, but without the Go subscription, which Lunokod's models are on
 	agentClosed  = "closed"  // Google has closed Antigravity to the account
 	agentReady   = "ready"
 	agentUnknown = "unknown" // not asked yet, or it didn't answer

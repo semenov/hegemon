@@ -8,7 +8,7 @@ app isn't locked, but the chat says so in place of the message field. The user a
 
 - Shown with a server of API 5 (`setsUpAgents`); with an older one the commands for the terminal, as before. `AppVersion.server` stays 3: nobody is told to update the computer for this.
 - `ConnectAgent` is the one sheet for all: it installs if the agent isn't there, goes on to the sign-in by itself (the press on the button was the consent), and ends with "connected". Swiped away it goes on on the computer; Cancel stops it.
-  It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: "press Sign in in Hegemon there", or the command; every 16 s it has the agents asked, so it notices a sign-in made there.
+  It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: "press Sign in in Lunokod there", or the command; every 16 s it has the agents asked, so it notices a sign-in made there.
 - The sheet hangs on the screen (`connects`), never on the card with the button: the card goes once the agent is ready and would take the sheet along.
 - `PickSubscription`: the first launch while no agent is ready, then the list by agents ("Agents and usage"); the same from the chat's card when there's none.
 - `NoAgentCard`: in place of the field when the chat's agent is absent, signed out, without a subscription or closed, and the computer has said so (`cannotWork`); never while an answer goes. Under it the other agents that can take over (`ContinueOn`), and "All agents", the screen "Agents and usage".
@@ -46,7 +46,7 @@ Claude Code itself says it may end up to 3 days earlier. Codex (`account/read`, 
 
 ## Why Claude and Antigravity don't sign in from a phone
 
-Their page gives a code that has to be put into the program, so it would go through Hegemon. code.claude.com/docs/en/legal-and-compliance (read Dec 25): developers may not "offer Claude.ai login into their own applications" nor "collect, store, or
+Their page gives a code that has to be put into the program, so it would go through Lunokod. code.claude.com/docs/en/legal-and-compliance (read Dec 25): developers may not "offer Claude.ai login into their own applications" nor "collect, store, or
 intermediate Claude.ai credentials or session tokens"; a person signing in to the unmodified program with their own subscription is fine. It doesn't name such a code, so it's a guess on the safe side. Antigravity's terms (clause 6) forbid its
 credentials in other programs, and don't name the code either. Starting the program so that it opens its own browser carries nothing. Whether to carry the code after all is the user's to say; then it's a line written to the program's input
 (both take it without a terminal; a wrong code ends the program, and a new link is needed).

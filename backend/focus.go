@@ -22,7 +22,7 @@ import (
 // the server through a socket in the state folder, and knows its chat from the environment (ensureProc).
 // A long chat compacts itself (autocompact.go); until Dec 24 a new session was offered there for a new task.
 
-const focusPrompt = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project.
+const focusPrompt = `Each chat in Lunokod belongs to one project (its folder), and the user wants it to stay on that project.
 
 Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. The projects may have nothing to do with each other: don't look for a connection that neither the user nor this project's files speak of. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
 
@@ -37,7 +37,7 @@ Run this only after the user agreed to it in this chat.
 ` + linksNote
 
 // focusAlone is for the user's only project.
-const focusAlone = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project. When they ask for something that has nothing to do with it and takes real work (another program, a piece of research), don't start on it: say in a sentence that it could be a project of its own and ask whether to make one, with quick replies such as "Make a new project" and "Do it here". Answer quick questions here without asking. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to a new one, run
+const focusAlone = `Each chat in Lunokod belongs to one project (its folder), and the user wants it to stay on that project. When they ask for something that has nothing to do with it and takes real work (another program, a piece of research), don't start on it: say in a sentence that it could be a project of its own and ask whether to make one, with quick replies such as "Make a new project" and "Do it here". Answer quick questions here without asking. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to a new one, run
 
 hegemon handoff --new <<'EOF'
 <the task>
@@ -153,7 +153,7 @@ func (c *Chat) localEnv() []string {
 func askServer(r localRequest) error {
 	r.Chat = os.Getenv("HEGEMON_CHAT")
 	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" && r.Cmd != "add" {
-		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
+		return errors.New("this works only in a Lunokod chat (in one that was open before an update, after Claude restarts)")
 	}
 	a, err := askLocal(r) // codex_tasks.go
 	if err != nil {

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
             Two(tr("Allow", "Разрешить"), { Notes.permission?.let(ask::launch) }, tr("Not now", "Не сейчас")) { notes.done(card) }
         }
         Notes.Card.NoGoogle -> Note(tr("No notifications on this phone", "На этом телефоне не будет уведомлений"),
-            tr("They come through Google's services, which it doesn't have. All the rest works: open Hegemon to see what's new.", "Они приходят через сервисы Google, а их здесь нет. Всё остальное работает: что нового, видно в самом Hegemon.")) {
+            tr("They come through Google's services, which it doesn't have. All the rest works: open Lunokod to see what's new.", "Они приходят через сервисы Google, а их здесь нет. Всё остальное работает: что нового, видно в самом Lunokod.")) {
             QuietButton("OK", Modifier.padding(top = 6.dp)) { notes.done(card) }
         }
         Notes.Card.Late -> Note(tr("Notifications come late", "Уведомления приходят поздно"),

@@ -124,7 +124,7 @@ import kotlin.math.sin
         SpeechAsk.Away -> Said(title, tr("Speech is recognized on the computer, and there's no connection to it now.", "Речь распознаётся на компьютере, а связи с ним сейчас нет."), close)
         is SpeechAsk.Say -> Said(title, a.text, close)
     }
-    if (refused) Asked(title, tr("Hegemon can't use the microphone. Allow it in the app's settings.", "У Hegemon нет доступа к микрофону. Разрешите его в настройках приложения."), { refused = false },
+    if (refused) Asked(title, tr("Lunokod can't use the microphone. Allow it in the app's settings.", "У Lunokod нет доступа к микрофону. Разрешите его в настройках приложения."), { refused = false },
         tr("Open the settings", "Открыть настройки") to { refused = false; context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }, tr("Cancel", "Отмена") to { refused = false })
     loading?.let { to -> SpeechLoading(store, to, { loading = null }) { loading = null; if (to == Speech.Place.Computer) speech.agree(); tap() } }
     if (models) Panel({ models = false }) { Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) { SpeechModels(store) } }

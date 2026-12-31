@@ -52,10 +52,10 @@ func serveAssetLinks(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"ai.semenov.hegemon","sha256_cert_fingerprints":["` + androidPrint + `"]}}]`))
 }
 
-const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hegemon</title>` + pageStyle + `</head>
+const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lunokod</title>` + pageStyle + `</head>
 <body><main>
 <div class="beacon"></div>
-<h1><span class="en">Hegemon for Android</span><span class="ru">Hegemon для Android</span></h1>
+<h1><span class="en">Lunokod for Android</span><span class="ru">Lunokod для Android</span></h1>
 <div class="en">
 <p>For Android 10 and newer. Open this page on the phone.</p>
 <a class="button" href="/dl/{version}/` + androidApp + `">Download {version}</a>
@@ -66,9 +66,9 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li>Tap <strong>Install</strong>. If Google Play Protect says that it doesn't know the app, look under <strong>More details</strong> for <strong>Install anyway</strong>.</li>
 </ol>
 <h2>Connect it to the computer</h2>
-<p>Hegemon has to run there too. On a Mac or Linux, in a terminal:</p>
+<p>Lunokod has to run there too. On a Mac or Linux, in a terminal:</p>
 <pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
-<p>It shows a code: point the app at it, or type its digits. If Hegemon is there already, <code>~/.local/bin/hegemon pair</code> shows a code.</p>
+<p>It shows a code: point the app at it, or type its digits. If Lunokod is there already, <code>~/.local/bin/hegemon pair</code> shows a code.</p>
 <h2>Updates</h2>
 <p>When a new version is out, the app says so in its settings and installs it by a tap. Your chats stay where they are, on the computer.</p>
 <p><a href="/privacy?lang=en">Privacy policy</a></p>
@@ -83,9 +83,9 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li>Нажмите <strong>Установить</strong>. Если Google Play Защита скажет, что не знает это приложение, откройте <strong>Подробнее</strong> и выберите <strong>Всё равно установить</strong>.</li>
 </ol>
 <h2>Как подключить к компьютеру</h2>
-<p>На нём тоже должен работать Hegemon. На Маке или Linux, в терминале:</p>
+<p>На нём тоже должен работать Lunokod. На Маке или Linux, в терминале:</p>
 <pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
-<p>Команда покажет код: наведите на него приложение или введите цифры. Если Hegemon там уже есть, код покажет <code>~/.local/bin/hegemon pair</code>.</p>
+<p>Команда покажет код: наведите на него приложение или введите цифры. Если Lunokod там уже есть, код покажет <code>~/.local/bin/hegemon pair</code>.</p>
 <h2>Обновления</h2>
 <p>Когда выйдет новая версия, приложение скажет об этом в настройках и установит её по нажатию. Чаты останутся на месте, на компьютере.</p>
 <p><a href="/privacy?lang=ru">Политика конфиденциальности</a></p>

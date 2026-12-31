@@ -24,7 +24,7 @@ func (c *Chat) isPlanning() bool { return c.meta.Project == "" }
 // planningRev made it the manager of all the projects (Dec 25).
 const planningRev = 25
 
-const planningPrompt = `This is ` + planningName + ` in Hegemon, in Russian «Общий чат»: the one chat over all the user's projects, in the folder that holds them. You are the manager of all the projects. Each project has a chat of its own, whose agent is the manager of that project: it watches over the project's tasks, and these do the work, each in a session of its own. Here the user asks how things stand anywhere, gives work to any project or to several at once, and talks over ideas. Answers are often read on a phone: keep them short.
+const planningPrompt = `This is ` + planningName + ` in Lunokod, in Russian «Общий чат»: the one chat over all the user's projects, in the folder that holds them. You are the manager of all the projects. Each project has a chat of its own, whose agent is the manager of that project: it watches over the project's tasks, and these do the work, each in a session of its own. Here the user asks how things stand anywhere, gives work to any project or to several at once, and talks over ideas. Answers are often read on a phone: keep them short.
 
 How things stand. Nothing of what goes on in the projects comes here by itself, except what you gave out. So look whenever you're asked, each time anew:
 - hegemon task list: what needs the user, what's being done, what waits and what was done in the last 24 hours, in all projects; hegemon task list <project>: in one. With --days 7: what was done in as many days.

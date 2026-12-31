@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for Claude Code, to try Hegemon where nobody is signed in (a Linux machine from scratch, docs/linux.md): put it
+"""A stand-in for Claude Code, to try Lunokod where nobody is signed in (a Linux machine from scratch, docs/linux.md): put it
 first in PATH as `claude`, executable. It needs nothing but Python, calls nobody, and says it's signed in.
 
 It does what the last message says, a JSON list of steps between <<< and >>>:

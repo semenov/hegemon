@@ -17,7 +17,7 @@ import (
 //   - Even: new tasks don't start while more is used than the time that has passed of the week or month allows, and a little.
 //   - Cap: from this percent of the week or month on tasks stand, as they do before a limit's end (spare.go).
 //
-// Both go by the provider's percent, so what's spent in chats and outside Hegemon counts. Chats are never held. docs/pace.md.
+// Both go by the provider's percent, so what's spent in chats and outside Lunokod counts. Chats are never held. docs/pace.md.
 
 // LimitPace is one agent's.
 type LimitPace struct {

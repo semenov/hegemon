@@ -4,11 +4,11 @@ Called "workshop" (мастерская) while it was an idea; in the app it's *
 
 ## What for
 
-The user: somebody has a project at work, can't commit anything of their own there, and still wants notes, tools and the rest around it in Hegemon;
+The user: somebody has a project at work, can't commit anything of their own there, and still wants notes, tools and the rest around it in Lunokod;
 the project may be several repositories; several agents should work at once. And not only work: a public repository has the same trouble.
 
 So the question isn't how many repositories, or whose, but: **may anything of one's own go into the repository?** If yes, it is the project, as ever. If not, a private project goes around it.
-An ordinary project and a topic are as they were; Hegemon itself isn't turned into one (the user's own decision, not taken).
+An ordinary project and a topic are as they were; Lunokod itself isn't turned into one (the user's own decision, not taken).
 
 ## How it lies
 
@@ -81,7 +81,7 @@ Notes useful to all who work on the code belong in the repository; servers, plan
 `backend/requests.go`; in the app `TaskReview.swift`: a card on a finished task's page and its panel.
 
 **The way of it**: the task leaves a title and a text (`hegemon repos request <repository> --title …`, nothing is sent by it; without one they're made from the commits) → the page says that the work is only on this computer → the panel shows where to, the words, the commits, and
-warns of files that may have keys and commits that name Hegemon or the task → one button sends all the repositories → the task is in review → the reviewers' remarks come to the page, and by a tap to the task's own session, same branch → after its report "Send the new commits", a yes of its own.
+warns of files that may have keys and commits that name Lunokod or the task → one button sends all the repositories → the task is in review → the reviewers' remarks come to the page, and by a tap to the task's own session, same branch → after its report "Send the new commits", a yes of its own.
 
 - **The yes is the person's**: that button, with the commit of each repository that was shown (`heads`; anything else has changed: 409), or their word in the project's chat, `hegemon repos send <task>` and then `--agreed`, refused in a turn without a word of theirs (`forAgents`). A task's session can't send.
 - **The server pushes, not an agent** (`farGit`): plain git with the computer's sign-in, asks nobody, 90 s at most. **Nothing that the repository itself names runs**, no hook, `credential.helper`, merge driver or a remote's program:
@@ -93,16 +93,16 @@ warns of files that may have keys and commits that name Hegemon or the task → 
 - **Which server** is seen by its answer to the push first, then by its name (`serverKind`). *Any*: the address it answers with is the link. *GitHub*: opened by `gh api`, with the sign-in `gh` has. *GitLab*: by push options with the push itself, no program needed; state and remarks only with `glab`.
   Without `gh` or `glab` the link opens the request's page, and the person ends the review themselves ("The review is over").
 - **Several repositories**: one request for each, the later ones name the earlier; both servers show that on the earlier ones too.
-- **A fork**: git's own word for it, `remote.pushDefault`: the branch goes there, the request from there into origin. Hegemon makes none: that's public, the chat asks first.
+- **A fork**: git's own word for it, `remote.pushDefault`: the branch goes there, the request from there into origin. Lunokod makes none: that's public, the chat asks first.
 - **In review** (`Todo.inReview`, `stage: "review"`): a finished task with a request that isn't over. It holds no copy, stays on the lists however old it is, and is counted as done. Older apps, and Android so far, show it as done.
 - **Remarks**: every ten minutes (`watchRequests`) and when the panel is opened; a notification for people's, not for bots'. They go to the task as strangers' words, in quotes: anybody can write under a public request. That's why they don't go by themselves.
-- Turned down: Hegemon rebasing by itself (untested work would go out), merging the request from here (whose repository it is, only the person knows).
+- Turned down: Lunokod rebasing by itself (untested work would go out), merging the request from here (whose repository it is, only the person knows).
 
 Trying it: `TestRequest*` (a bare repository as the server, a `gh` made up; `PATH` without the real one), `tools/stage-review.py` with the UI test `ReviewTask`. Never tried with a real GitHub or GitLab: nothing was to be sent to others' repositories.
 
 ## To mind
 
-- Claude's trailer in commits may be out of place in others' repositories: they're made in the style of the log, the trailer is the agent's own habit. Whether a company lets agents see its code Hegemon can't know.
+- Claude's trailer in commits may be out of place in others' repositories: they're made in the style of the log, the trailer is the agent's own habit. Whether a company lets agents see its code Lunokod can't know.
 - What was published stays in a public repository's history, also once the notes have moved.
 - Several repositories in one project were built on Dec 24 and taken out on Dec 25 (`loose.go`, in git's history before hgm-yfupc3): nobody used it. This doesn't go against the rule of that day: the project is on the top level with git of its own.
 - Turned down: notes hidden in the repository by `.git/info/exclude` (no history, easily lost, no good for several); a project for each repository (no place for what they share, a task over two is torn apart).

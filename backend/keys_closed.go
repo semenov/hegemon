@@ -38,7 +38,7 @@ func pairLocal(conn net.Conn) (a localReply) {
 	if stateDir == ownState() || os.Getenv("TOWER_CHECK_PEER") != "" { // a scratch server's keys are nobody's
 		if err := askedByApp(conn); err != nil {
 			log.Printf("local socket: no link given: %v", err)
-			a.Error = "Only the Hegemon app gets a link here. A code for a device: Settings, Devices in the app, or `hegemon pair` in a terminal"
+			a.Error = "Only the Lunokod app gets a link here. A code for a device: Settings, Devices in the app, or `hegemon pair` in a terminal"
 			return a
 		}
 	}

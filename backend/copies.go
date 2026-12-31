@@ -32,6 +32,7 @@ import (
 // it is; the next one that needs the copy first commits what's unfinished there to that task's branch (park).
 // Nothing is ever deleted that isn't in main.
 
+// Compared with commits that are there already, so it keeps the old name.
 const wipSubject = "Unfinished work, put aside by Hegemon"
 
 // workplace is where a task works: the project's folder, or a copy of it.
@@ -475,7 +476,7 @@ func underWay(dir string) string {
 // undone, what isn't committed goes to the branch as one last commit, which openCopy takes back.
 func park(dir string) error {
 	unlock(dir)
-	id := []string{"-c", "user.name=Hegemon", "-c", "user.email=hegemon@localhost", "-c", "commit.gpgsign=false"}
+	id := []string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost", "-c", "commit.gpgsign=false"}
 	if op := underWay(dir); op != "" {
 		branch := cmp.Or(gitBranch(dir), rebased(dir)) // in a rebase HEAD is off the branch
 		if branch == "" {

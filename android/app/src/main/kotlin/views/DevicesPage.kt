@@ -78,7 +78,7 @@ import java.util.Date
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(d.name, style = ui(15.5, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(here(d), style = ui(13, color = if (d.me || d.online) Theme.green else Theme.muted))
-                if (d.old && d.app != null) Text(tr("Hegemon ${d.app}: update the app there", "Hegemon ${d.app}: обновите там приложение"), style = ui(13, color = Theme.muted))
+                if (d.old && d.app != null) Text(tr("Lunokod ${d.app}: update the app there", "Lunokod ${d.app}: обновите там приложение"), style = ui(13, color = Theme.muted))
             }
             IconPress(Glyph.Dots, tr("More for ${d.name}", "Ещё для ${d.name}")) { more = d }
         }
@@ -114,7 +114,7 @@ private fun here(d: Device): String {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Check, 18, Theme.green); Text(tr("Connected: $added", "Подключено: $added"), style = ui(18, FontWeight.SemiBold, Theme.green)) }
         MainButton(tr("Done", "Готово"), press = back)
     } else if (code != null) {
-        Text(tr("Open Hegemon on the new device and point it at this code, or type the digits there.", "Откройте Hegemon на новом устройстве и наведите его на этот код или введите там цифры."), style = quiet(15))
+        Text(tr("Open Lunokod on the new device and point it at this code, or type the digits there.", "Откройте Lunokod на новом устройстве и наведите его на этот код или введите там цифры."), style = quiet(15))
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
             QR(code.link)
             code.digits?.let { SelectionContainer { Text(it.chunked(3).joinToString(" "), style = code(27), maxLines = 1) } }
@@ -166,7 +166,7 @@ private fun here(d: Device): String {
 
     erased?.let {
         Section(null) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(3.dp)) {
-            Text(it, style = ui(17, FontWeight.SemiBold)); Text(tr("Deleted from Hegemon's server", "Удалена с сервера Hegemon"), style = ui(14, color = Theme.green))
+            Text(it, style = ui(17, FontWeight.SemiBold)); Text(tr("Deleted from Lunokod's server", "Удалена с сервера Lunokod"), style = ui(14, color = Theme.green))
         } }
         Text(tr("The chats are where they were, and the devices are still connected. Other computers with this email will notice within an hour; one that's off, once it's on.",
             "Чаты на месте, устройства по-прежнему подключены. Другие компьютеры с этой почтой узнают об этом в течение часа, выключенные после включения."), style = quiet(15))
@@ -197,19 +197,19 @@ private fun here(d: Device): String {
         if (another) QuietButton(tr("Cancel", "Отмена")) { another = false; error = null }
     }
     error?.let { Text(it, style = ui(14, color = Theme.red)) }
-    if (waiting == null) Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. ", "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. ") +
+    if (waiting == null) Text(tr("Lunokod's server keeps the email, the computer's name, and the names of its devices with when they were here. ", "Сервер Lunokod хранит почту, имя компьютера, имена его устройств и когда они были на связи. ") +
         tr("It can't see the chats.", "Чатов он не видит."), style = quiet(13))
-    if (leaving) Ask(tr("Sign the computer out?", "Выйти на этом компьютере?"), tr("Hegemon's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Hegemon забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены."), tr("Sign out", "Выйти"), true) { yes ->
+    if (leaving) Ask(tr("Sign the computer out?", "Выйти на этом компьютере?"), tr("Lunokod's server forgets this computer and the names of its devices. The email itself goes with its last computer. The devices stay connected.", "Сервер Lunokod забудет этот компьютер и имена его устройств. Саму почту забудет с последним её компьютером. Устройства останутся подключены."), tr("Sign out", "Выйти"), true) { yes ->
         leaving = false; if (yes) change(null)
     }
     erasing?.let { m -> Ask(tr("Delete $m?", "Удалить $m?"), whatGoes(takes), tr("Delete", "Удалить"), true) { yes -> erasing = null; if (yes) erase(m) } }
 }
 
-private fun whatGoes(n: Int) = (if (n > 1) tr("$n computers are signed in with it, this one among them. All of them will be signed out, and Hegemon's server forgets their names and their devices' names.",
-    "С ней вошли компьютеры, вместе с этим их $n. Все они выйдут, а сервер Hegemon забудет их имена и имена их устройств.")
-    else tr("Only this computer is signed in with it. Hegemon's server forgets its name and its devices' names.", "С ней вошёл только этот компьютер. Сервер Hegemon забудет его имя и имена его устройств.")) +
+private fun whatGoes(n: Int) = (if (n > 1) tr("$n computers are signed in with it, this one among them. All of them will be signed out, and Lunokod's server forgets their names and their devices' names.",
+    "С ней вошли компьютеры, вместе с этим их $n. Все они выйдут, а сервер Lunokod забудет их имена и имена их устройств.")
+    else tr("Only this computer is signed in with it. Lunokod's server forgets its name and its devices' names.", "С ней вошёл только этот компьютер. Сервер Lunokod забудет его имя и имена его устройств.")) +
     " " + tr("The chats stay, and the devices stay connected.", "Чаты останутся, устройства останутся подключены.")
 
 /** What to do when it's the computer that can't be reached. */
-private fun unreachable() = tr("To delete the email from Hegemon's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
-    "Чтобы удалить почту с сервера Hegemon, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")
+private fun unreachable() = tr("To delete the email from Lunokod's server, turn this computer on and come back here. If it's gone for good, sign in another computer with the same email and delete it there.",
+    "Чтобы удалить почту с сервера Lunokod, включите этот компьютер и вернитесь сюда. Если его больше нет, войдите с той же почтой на другом компьютере и удалите её там.")

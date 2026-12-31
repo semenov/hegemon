@@ -60,7 +60,7 @@ func parseRelease(data, sig []byte, key string) (*release, error) {
 	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
 	if err != nil || !ed25519.Verify(pub, data, raw) {
-		return nil, errors.New("the release isn't signed with Hegemon's key")
+		return nil, errors.New("the release isn't signed with Lunokod's key")
 	}
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	head := strings.Fields(lines[0])

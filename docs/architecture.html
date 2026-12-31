@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Hegemon изнутри: чаты, задачи, агенты</title>
+<title>Lunokod изнутри: чаты, задачи, агенты</title>
 <!-- Один файл без внешних ссылок. Шрифты вложены в самый конец, строками base64: читать файл удобнее через `cut -c1-400`.
      Проверка, что ничего не обрезано и не налезает: tools/check-slides.py docs/architecture.html <папка для снимков> -->
 <style>
@@ -190,7 +190,7 @@ blockquote{border-left:3px solid var(--violet);padding-left:.8rem;color:#D6D6DE}
 
 <section class="first">
   <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="23" fill="#5CF2CF"/><path d="M22 20h16v60H22zM62 20h16v60H62z" fill="#111"/><path d="M50 34 66 50 50 66 34 50z" fill="#111"/><path d="M50 43 57 50 50 57 43 50z" fill="#5CF2CF"/></svg>
-  <h1>Hegemon изнутри</h1>
+  <h1>Lunokod изнутри</h1>
   <p class="lead">Как устроена работа с агентами: где лежат чаты и задачи, как они связаны, откуда берутся карточки и кнопки и что происходит между вашим сообщением и ответом.</p>
   <p class="keys">Сверено с кодом 29 декабря 2026. На компьютере листайте стрелками, на телефоне пальцем. Примеры выдуманы.</p>
 </section>
@@ -297,7 +297,7 @@ blockquote{border-left:3px solid var(--violet);padding-left:.8rem;color:#D6D6DE}
 <section id="agents">
   <div class="k"><a href="#toc">2. Агенты</a></div>
   <h2>Четыре агента, у каждого свой способ разговаривать</h2>
-  <p class="lead">Hegemon не ходит к моделям сам. Он запускает готовую программу агента и говорит с ней на её языке.</p>
+  <p class="lead">Lunokod не ходит к моделям сам. Он запускает готовую программу агента и говорит с ней на её языке.</p>
   <table>
     <thead><tr><th>Агент</th><th>Что запущено</th><th>Язык</th><th>Простой до выключения</th><th>Кто решает, что можно</th></tr></thead>
     <tbody>
@@ -336,7 +336,7 @@ blockquote{border-left:3px solid var(--violet);padding-left:.8rem;color:#D6D6DE}
 <section>
   <div class="k"><a href="#toc">2. Агенты</a></div>
   <h2>Разговор помнит агент, экран помнит сервер</h2>
-  <p class="lead">Это две разные записи. Своя история агента лежит у него, а Hegemon хранит её номер и собственный список элементов.</p>
+  <p class="lead">Это две разные записи. Своя история агента лежит у него, а Lunokod хранит её номер и собственный список элементов.</p>
   <div class="g c3">
     <div class="box"><h3>Продолжение</h3><ul class="l"><li>Номер разговора лежит в <code>meta.session</code>.</li><li>Claude поднимается с <code>--resume &lt;номер&gt;</code>, Codex через <code>thread/resume</code>, Antigravity через <code>session/resume</code>.</li><li>«Начать заново» заводит новый номер. Всё прежнее остаётся на экране.</li></ul></div>
     <div class="box"><h3>Сжатие</h3><ul class="l"><li>Чат проекта сжимается сам от 200 тысяч токенов или от 70 % окна, если оно меньше.</li><li>Только между ответами, после двух минут тишины.</li><li>Со следующим сообщением агент получает записку: ваши слова, последний ответ целиком и путь к остальному.</li></ul></div>
@@ -529,7 +529,7 @@ blockquote{border-left:3px solid var(--violet);padding-left:.8rem;color:#D6D6DE}
   <h2>У проекта один чат, у задачи свой разговор</h2>
   <p class="lead">Разговор задачи — это такой же чат, со своим агентом и файлом. Его просто нет в общем списке.</p>
   <div class="f">
-    <div class="box"><h3>Проект</h3><p>папка <code>shop</code></p><p class="s gt">Код, git, заметки для агентов. Hegemon в неё ничего своего не кладёт.</p></div>
+    <div class="box"><h3>Проект</h3><p>папка <code>shop</code></p><p class="s gt">Код, git, заметки для агентов. Lunokod в неё ничего своего не кладёт.</p></div>
     <div class="ar"><span>meta.project</span></div>
     <div class="box m"><h3>Чат проекта</h3><p><code>chats/C1.json</code></p><p class="s gt">Здесь вы говорите. В его <code>meta.auto</code> очередь: сколько задач сразу, что идёт, на паузе ли.</p></div>
     <div class="ar"><span>project</span></div>

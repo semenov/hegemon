@@ -75,9 +75,9 @@ object ConsentWords {
     fun more(e: Engine) = listOfNotNull(google.takeIf { e == Engine.Antigravity }, others, relay)
 
     /** backend/gate.go (the judges), naming.go, topics.go, describe.go. */
-    val others get() = tr("For small things Hegemon may also ask another agent you're signed in to on the computer: to check a risky step, to name a chat, to describe a project by its README and list of files. It gets only what that takes.",
-        "По мелочам Hegemon может спросить и другого агента, в которого вы вошли на компьютере: проверить рискованный шаг, назвать чат, описать проект по README и списку файлов. Он получит только нужное для этого.")
-    val relay get() = tr("Hegemon's own server passes everything on encrypted and can't read your chats.", "Сервер Hegemon передаёт всё в зашифрованном виде и прочитать ваши чаты не может.")
+    val others get() = tr("For small things Lunokod may also ask another agent you're signed in to on the computer: to check a risky step, to name a chat, to describe a project by its README and list of files. It gets only what that takes.",
+        "По мелочам Lunokod может спросить и другого агента, в которого вы вошли на компьютере: проверить рискованный шаг, назвать чат, описать проект по README и списку файлов. Он получит только нужное для этого.")
+    val relay get() = tr("Lunokod's own server passes everything on encrypted and can't read your chats.", "Сервер Lunokod передаёт всё в зашифрованном виде и прочитать ваши чаты не может.")
     private val google get() = tr("Google keeps these conversations, its people may read them, and they're used to improve its products. Better not for private code.",
         "Google хранит эти разговоры, их могут читать его сотрудники, и по ним улучшают его продукты. Для закрытого кода лучше не брать.")
     fun no(e: Engine) = tr("Without your consent ${e.title} gets nothing from this device.", "Без вашего согласия ${e.title} ничего не получит с этого устройства.")

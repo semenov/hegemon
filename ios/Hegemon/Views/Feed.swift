@@ -287,7 +287,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         case "restored": return tr("Returned to work", "Возвращена в работу")
         case "undone", "returned": return Todo.undoneWords(back: kind == "returned", by: tr("The agent", "Агент"), user: who == nil)
         case "review": return Todo.reviewed(who)
-        case "project": return tr("New project in Hegemon", "Новый проект в Hegemon")
+        case "project": return tr("New project in Lunokod", "Новый проект в Lunokod")
         default: return ""
         }
     }

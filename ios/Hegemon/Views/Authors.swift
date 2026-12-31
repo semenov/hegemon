@@ -18,7 +18,7 @@ extension Author {
         case "task": return key.map { tr("Task \($0)", "Задача \($0)") } ?? tr("Another task", "Другая задача")
         case "project": return there.map { tr("Agent of \($0)", "Агент из \($0)") } ?? tr("Another project", "Другой проект")
         case "program": return there.map { tr("Program \($0)", "Программа \($0)") } ?? tr("A program", "Программа")
-        case "app": return "Hegemon"
+        case "app": return "Lunokod"
         default: return tr("Author not known", "Автор неизвестен")
         }
     }

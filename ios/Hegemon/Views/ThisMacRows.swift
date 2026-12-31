@@ -148,7 +148,7 @@ struct ServerRow: View {
         case .stopped: tr("The server is stopped", "Сервер остановлен")
         case .starting: tr("The server is starting", "Сервер запускается")
         case Life.none?: tr("No server here", "Сервера здесь нет")
-        case nil: server.here == InstallHere.Here.none ? tr("No server here", "Сервера здесь нет") : tr("Hegemon's server", "Сервер Hegemon")
+        case nil: server.here == InstallHere.Here.none ? tr("No server here", "Сервера здесь нет") : tr("Lunokod's server", "Сервер Lunokod")
         }
     }
 

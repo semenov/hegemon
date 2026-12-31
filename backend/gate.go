@@ -1,6 +1,6 @@
 package main
 
-// The gate: Hegemon's soft automatic check for actions that an agent's own sandbox or review
+// The gate: Lunokod's soft automatic check for actions that an agent's own sandbox or review
 // doesn't let through (and for OpenCode, which has no auto mode of its own). A cheap model judges
 // the step the way Claude Code's auto mode does: routine development work toward the user's
 // request or the project's CLAUDE.md goes ahead, anything risky or beside the point is left to
@@ -429,7 +429,7 @@ func (c *Chat) gateActionFor(tool string, input json.RawMessage, cwd string) gat
 	return g
 }
 
-// softGate runs Hegemon's soft check for an action that an agent's own sandbox or review didn't let through.
+// softGate runs Lunokod's soft check for an action that an agent's own sandbox or review didn't let through.
 // judged is false when no judge was available or none returned a readable verdict. No lock held.
 func (c *Chat) softGate(g gateAction) (allow, judged bool, reason string) {
 	v := c.gated(g)

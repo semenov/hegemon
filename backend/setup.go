@@ -21,7 +21,7 @@ import (
 	"golang.org/x/term"
 )
 
-// `hegemon setup` is the second half of the one command that installs Hegemon (relay/install.sh downloads and checks, then runs it
+// `hegemon setup` is the second half of the one command that installs Lunokod (relay/install.sh downloads and checks, then runs it
 // from the downloaded file): it puts the program in place, has the service run, and goes on with the code. Run again it
 // updates. With --json it asks nothing and prints a line of JSON for each step, for the app (docs/release.md).
 
@@ -130,9 +130,9 @@ func setup(say setupSay, replace bool) error {
 	if pid != 0 {
 		// It's at work, perhaps in the middle of a task: it goes over to the new file by itself (update.go).
 		if was == installed {
-			say.step("running", "✓ Hegemon "+installed+" is installed already, and runs")
+			say.step("running", "✓ Lunokod "+installed+" is installed already, and runs")
 		} else {
-			say.step("running", "✓ Hegemon "+installed+" is installed. The server goes over to it by itself, in 10 minutes at most")
+			say.step("running", "✓ Lunokod "+installed+" is installed. The server goes over to it by itself, in 10 minutes at most")
 		}
 	} else {
 		say.step("service", "")
@@ -142,7 +142,7 @@ func setup(say setupSay, replace bool) error {
 		if err := awaitServer(30 * time.Second); err != nil {
 			return setupFails("start", "the server doesn't start; its log: %s", logPath())
 		}
-		say.step("running", "✓ Hegemon "+cmp.Or(installed, "built from the sources")+" runs in the background now, "+startsAt+". Log: "+logPath())
+		say.step("running", "✓ Lunokod "+cmp.Or(installed, "built from the sources")+" runs in the background now, "+startsAt+". Log: "+logPath())
 	}
 	if !gitThere() {
 		notes = append(notes, serviceNote{"git", "git isn't installed. The agents keep their work in it, and without it a project's tasks go one at a time. To install it: " + gitInstall})
@@ -309,7 +309,7 @@ func uninstall(args []string) error {
 		defer unlockState()
 		if signedIn() {
 			if err := signOut(); err != nil {
-				fmt.Printf("! Hegemon's server still has this %s's name and your email: %v\n", computer, err)
+				fmt.Printf("! Lunokod's server still has this %s's name and your email: %v\n", computer, err)
 			}
 		}
 		left, err := dropState(stateDir, configPath(), logPath())
@@ -343,7 +343,7 @@ func uninstall(args []string) error {
 	return nil
 }
 
-// dropState deletes what Hegemon keeps. Projects deleted in the app, where there's no Trash, are in the state folder too: they
+// dropState deletes what Lunokod keeps. Projects deleted in the app, where there's no Trash, are in the state folder too: they
 // stay, and left says where. In the config's folder there may be others' files.
 func dropState(state, config, logFile string) (left string, err error) {
 	entries, err := os.ReadDir(state)

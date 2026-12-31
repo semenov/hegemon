@@ -234,7 +234,7 @@ func TestGitWithoutName(t *testing.T) {
 	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
 	dir := t.TempDir()
 	beginGit(dir)
-	if s, err := git(dir, "log", "--format=%an %s"); err != nil || strings.TrimSpace(s) != "Hegemon Start" {
+	if s, err := git(dir, "log", "--format=%an %s"); err != nil || strings.TrimSpace(s) != "Lunokod Start" {
 		t.Fatalf("%q, %v", s, err)
 	}
 	if s, _ := git(dir, "config", "user.name"); s != "" {

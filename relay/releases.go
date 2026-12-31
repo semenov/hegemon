@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The one command that installs Hegemon (docs/release.md): the script is here, a few KB; the programs are where they were released
+// The one command that installs Lunokod (docs/release.md): the script is here, a few KB; the programs are where they were released
 // (GitHub), and this only says where, so they don't go through the relay and can be moved without anybody's computer noticing.
 
 //go:embed install.sh

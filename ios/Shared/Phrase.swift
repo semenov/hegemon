@@ -34,7 +34,7 @@ enum Tongue: String, CaseIterable, Sendable {
 }
 
 /// The name of the app as the translations say it, "{app}" there. The one place for them.
-let appName = "Hegemon"
+let appName = "Lunokod"
 
 /// A text as the code has it, with what's put into it kept apart: "\(n) files" is "{1} files" and "3". So it's found among the translations as it is.
 struct Phrase: ExpressibleByStringInterpolation {

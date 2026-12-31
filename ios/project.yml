@@ -45,6 +45,10 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)  # xcodegen puts 1.0 there otherwise
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The app is Lunokod, its file on the Mac stays Hegemon.app (docs/history.md). The Finder and the Dock show another name than the file's only
+        # so: this key, CFBundleDisplayName the same as the file's on the Mac, and the name itself in each InfoPlist.strings.
+        CFBundleName: Lunokod
+        LSHasLocalizedDisplayName: true
         CFBundleURLTypes:
           - CFBundleURLName: ai.semenov.hegemon
             CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename
@@ -91,7 +95,8 @@ targets:
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Hegemon
+        INFOPLIST_KEY_CFBundleDisplayName: Lunokod
+        "INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]": Hegemon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Scan the code your computer shows, and take pictures to send in chats.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures in chats.
@@ -139,7 +144,7 @@ targets:
     info:
       path: HegemonShare/Info.plist
       properties:
-        CFBundleDisplayName: Hegemon
+        CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]
@@ -181,7 +186,7 @@ targets:
     info:
       path: HegemonNotify/Info.plist
       properties:
-        CFBundleDisplayName: Hegemon
+        CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
@@ -211,7 +216,7 @@ targets:
     info:
       path: HegemonWidget/Info.plist
       properties:
-        CFBundleDisplayName: Hegemon
+        CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]

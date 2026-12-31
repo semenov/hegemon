@@ -12,12 +12,12 @@ Connecting by a link from GitHub: turned down.
 - **An older server** doesn't know the file: the project's chat is in its list, and a message there says "the project folder … is gone". Nothing is lost; ours has it all again. Only if `~/Dev` has a folder of the same name would the older one work in that.
 - The name is the folder's, spaces and Cyrillic included (`goodName`); for folders we make, still `nameRe`. Taken: with the folder above before it (`client-api`), then `-2`. A folder made in `~/Dev` later under a connected one's name gets another
   itself (`nameDoubles`), the chat stays with the first.
-- Rename: only the name in Hegemon, the folder stays. **Remove: forgotten** (`forgetPlace`): the chat goes to the deleted ones, the folder isn't touched; our copies go to the Trash, what's unfinished in them committed to its branch first, and git forgets
+- Rename: only the name in Lunokod, the folder stays. **Remove: forgotten** (`forgetPlace`): the chat goes to the deleted ones, the folder isn't touched; our copies go to the Trash, what's unfinished in them committed to its branch first, and git forgets
   them. A project of `~/Dev` still goes to the Trash. The app hears `connected` in `GET /projects/:name/folder`.
 - Copies for tasks: `<name>-<6 hex of the path>-1`, so two folders named `api` don't share them and there's no space in the path.
 - Moved or deleted by the user: the project stays in the list with `folder: "gone"`. `hegemon add` in the new place knows it by the inode and the folder's name; if it was renamed too, `hegemon add <where> --as <project>` (`POST /projects/:name/place`).
   Claude's transcripts, secrets, copies follow, and the agent is told once.
-- Not accepted: `~`, `/`, the projects' folder and what's above it, Hegemon's own folders, Documents or a disk as a whole. A folder inside a project, or around one: accepted, `hegemon add` warns that two chats may work on the same files.
+- Not accepted: `~`, `/`, the projects' folder and what's above it, Lunokod's own folders, Documents or a disk as a whole. A folder inside a project, or around one: accepted, `hegemon add` warns that two chats may work on the same files.
 
 ## Folders macOS guards
 

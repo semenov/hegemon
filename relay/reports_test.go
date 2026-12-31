@@ -61,7 +61,7 @@ func TestReport(t *testing.T) {
 		t.Fatalf("%d letters, %d wait", len(*letters), len(rl.reports.waiting()))
 	}
 	l := (*letters)[0]
-	if l.to != "us@example.com" || l.subject != "Hegemon: It <b>stops</b> when I open a chat" || strings.ContainsAny(l.subject, "\r\n") ||
+	if l.to != "us@example.com" || l.subject != "Lunokod: It <b>stops</b> when I open a chat" || strings.ContainsAny(l.subject, "\r\n") ||
 		!strings.Contains(l.text, "when I open a chat\n\nAnswer to: ann@example.com\n") || !strings.Contains(l.text, "12:00 connected") || strings.Contains(l.html, "<b>") {
 		t.Errorf("%+v", l)
 	}

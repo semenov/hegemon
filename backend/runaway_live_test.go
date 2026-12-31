@@ -60,7 +60,7 @@ func (x *probe) runsAway(how string) {
 		for _, it := range c.items {
 			if it.Tool == "Bash" {
 				result = cmp.Or(result, it.Result)
-				if strings.Contains(it.Result, "Hegemon stopped") {
+				if strings.Contains(it.Result, "Lunokod stopped") {
 					result = it.Result
 				}
 			}
@@ -70,10 +70,10 @@ func (x *probe) runsAway(how string) {
 		}
 		return said, result
 	}
-	x.until(40*time.Second, func() bool { _, r := told(); return strings.Contains(r, "Hegemon stopped") })
+	x.until(40*time.Second, func() bool { _, r := told(); return strings.Contains(r, "Lunokod stopped") })
 	x.idle(c)
 	said, result := told()
-	x.check(strings.Contains(result, "Hegemon stopped"), "the reason is in the result", clip(result, 400))
+	x.check(strings.Contains(result, "Lunokod stopped"), "the reason is in the result", clip(result, 400))
 	x.res("?", "what it says", said)
 }
 

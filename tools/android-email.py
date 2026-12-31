@@ -35,7 +35,7 @@ def main():
     fits('asked, for two computers', lambda: seen(f'Delete {MAIL}?', '2 computers are signed in')); shot('asked')
     tap('Cancel'); fits('no is no', lambda: seen(MAIL, 'Sign out') and on_relay())
     tap('Delete the email from the server'); tap('Delete')
-    fits('deleted', lambda: seen("Deleted from Hegemon's server", MAIL)); shot('gone')
+    fits('deleted', lambda: seen("Deleted from Lunokod's server", MAIL)); shot('gone')
     assert not on_relay(), 'the relay still has it'
     fits('the other computer is out too', lambda: MAIL not in sh(S + '/hegemon', 'login', env=env('b'), quiet=True))
     tap('Sign in with an email'); fits('the page asks for an email', lambda: seen('Send the letter'))
@@ -43,7 +43,7 @@ def main():
     sign_in('a'); shell(f'cmd locale set-app-locales {APP} --locales ru')
     fits('signed in anew, in Russian', lambda: seen(MAIL, 'Удалить почту с сервера'), 90); shot('email-ru')
     tap('Удалить почту с сервера'); fits('asked, for this one alone', lambda: seen('только этот компьютер')); shot('asked-ru')
-    tap('Удалить'); fits('deleted', lambda: seen('Удалена с сервера Hegemon')); shot('gone-ru')
+    tap('Удалить'); fits('deleted', lambda: seen('Удалена с сервера Lunokod')); shot('gone-ru')
     assert not on_relay()
     shell('input keyevent BACK'); shell('input keyevent BACK'); fits('still tied, the projects are there', lambda: seen('MacBook Pro', 'city-bike'))
 
