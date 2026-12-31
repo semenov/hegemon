@@ -24,6 +24,9 @@ What each page shows and why is the iPhone's: `docs/files.md`, `docs/task-store.
 - "Back" goes back in the page first, then closes it. A file that a page gives to download says that it's for the browser on the computer.
 - **Links** in answers, reports and comments: `views/PaperPage.kt` (`rememberTaps`) for all pages: a site or a page opens as one, something to read is read here, the rest goes to another app.
 
+- **A line in a link** (`main.go:12`, `:12-20`, `#L12`; `LinkTarget.lines`, hgm-6tpd7w): `Route.Paper` and `Route.File` carry it, `CodeView(lines =)` goes there once and lights it, a quarter down the screen, as the iPhone (`docs/chat-ui.md`, Files linked in answers).
+  Markdown and `.html` open as source then. Until it's gone to nothing is drawn, or the file's beginning flashes. From a project's Markdown a big file's parts are fetched up to the line first (`FilePage`).
+
 "Show a place" on a site and writing about lines of a file: `docs/android-chat.md`.
 
 ## Trying it

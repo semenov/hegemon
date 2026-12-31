@@ -24,6 +24,12 @@ enum class DiffKind { Same, Added, Removed, Gap, Note }
     /** What's selected from one line to another below it, as it stands in the file. */
     fun copied(from: Int, first: String, to: Int, last: String): String = first + (if (lines[from].text.text.endsWith('\n')) "\n" else "") + lines.subList(from + 1, to).joinToString("") { it.text.text } + last
 
+    /** Where lines of the file stand here, with all the pieces of a long one; past the end it's the last one. */
+    fun rows(l: Lines): IntRange {
+        val a = lines.indexOfLast { it.number != null && it.number <= l.from }.coerceAtLeast(0); val after = lines.indexOfFirst { it.number != null && it.number > l.to }
+        return a..(if (after < 0) lines.lastIndex else maxOf(a, after - 1))
+    }
+
     /** Where a line of the old one is in this one: what's before and after the change stays itself. */
     fun moved(line: Int, from: CodeSheet): Int {
         val a = from.lines; val b = lines; val most = minOf(a.size, b.size)

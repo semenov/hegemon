@@ -1,5 +1,11 @@
 package ai.semenov.hegemon
 
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
+
+/** Lines of a file, from 1, both ends in. */
+@Immutable @Serializable data class Lines(val from: Int, val to: Int = from)
+
 /**
  * Where a Markdown link or picture leads: the file or address, and the place after the closing bracket. The server has the same rule
  * (link_target.go), and so has the iPhone: what's asked for has to be what the server finds in the text. All read protocol/links.json in their tests.
@@ -11,6 +17,20 @@ internal class LinkTarget private constructor(val src: String, val end: Int) {
         private val title = Regex("[ \\t]+(?:\"[^\"]*\"|'[^']*')$")
         private val file = Regex("\\.[A-Za-z0-9]{1,10}(?:#L\\d+(?:-L?\\d+)?|:\\d+(?:-\\d+)?(?::\\d+)?)?$")
         private val place = Regex("^(?:/|~/|\\.\\.?/|file:/)")
+
+        /** As the server has it (`lineSuffix`, sendfile.go). */
+        private val line = Regex("(?:#L(\\d+)(?:-L?(\\d+))?|:(\\d+)(?:-(\\d+))?(?::\\d+)?)$")
+        private fun decoded(src: String) = if ('%' in src) try { java.net.URLDecoder.decode(src.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { src } else src
+
+        /** The lines a link to a file means: main.go:12, :12:3 (the column is left out), :12-20, #L12, #L12-L20. */
+        fun lines(src: String): Lines? {
+            val g = line.find(decoded(src))?.groupValues ?: return null
+            val from = (g[1] + g[3]).toIntOrNull()?.takeIf { it > 0 } ?: return null; val to = (g[2] + g[4]).toIntOrNull()?.takeIf { it > 0 } ?: from
+            return Lines(minOf(from, to), maxOf(from, to))
+        }
+
+        /** The name of the file it means, for people. */
+        fun name(src: String): String = decoded(src).replace(line, "").substringBefore('#').substringAfterLast('/')
 
         /**
          * Reads what follows "](", from there on. First as CommonMark has it: in <...>, or without spaces and with its brackets in pairs, and a

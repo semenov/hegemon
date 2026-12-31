@@ -35,27 +35,30 @@ import kotlinx.coroutines.withContext
 
 fun Store.openSite(r: Route.Site, go: (Route) -> Unit) { if (server?.can("sites") == true) go(r) else problem = Update.cannot(server) }
 
-/** A page of the project's opens as one; anything else, and a page that lies elsewhere, comes as a file. */
+/** A page of the project's opens as one, but for a link to a line of it; anything else, and a page that lies elsewhere, comes as a file. */
 private fun Store.openLinked(chat: String, task: String?, room: String?, item: String, src: String, go: (Route) -> Unit) {
     if (passed.getting != null) return
-    val name = src.substringBefore('#').substringAfterLast('/').let { try { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { it } }
+    val name = LinkTarget.name(src); val lines = LinkTarget.lines(src)
     val file = suspend { passed.get(if (task != null && room == null) "/api/tasks/${encoded(task)}/file?src=${encoded(src)}" else "/api/chats/${encoded(room ?: chat)}/file?item=${encoded(item)}&src=${encoded(src)}") }
     act {
-        if (SiteLink.isPage(src) && server?.can("sites") == true) {
+        if (lines == null && SiteLink.isPage(src) && server?.can("sites") == true) {
             val r = Route.Site(chat = chat, src = src, task = task); passed.getting = name
             try { Site(this, r).ask(); return@act go(r) } catch (_: IOException) {} finally { passed.getting = null }
         }
-        fetchFile(name, file) { go(Route.Paper(it.path, chat, task)) }
+        fetchFile(name, file) { go(Route.Paper(it.path, chat, task, lines)) }
     }
 }
 
 /** A file that a link brought: read here if it's something to read, else for another app. */
 @Composable fun PaperPage(store: Store, r: Route.Paper, back: () -> Unit, go: (Route) -> Unit) {
-    val context = LocalShell.current; val file = remember(r.file) { File(r.file) }; val ext = file.extension.lowercase(); var menu by rememberSaveable { mutableStateOf(false) }
+    val context = LocalShell.current; val file = remember(r.file) { File(r.file) }; val ext = file.extension.lowercase(); var menu by rememberSaveable { mutableStateOf(false) }; var source by rememberSaveable { mutableStateOf(r.lines != null) }
     val gone = remember(file) { !file.exists() } // it's kept for an hour, and the page may be older
     val markdown = ext in listOf("md", "markdown", "mdown", "mkd"); val picture = ext in listOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp")
     val text by produceState<String?>(null, file) { if (!gone && !picture && ext != "pdf" && file.length() < 4_000_000) value = withContext(Dispatchers.IO) { try { file.readBytes().takeIf { 0 !in it.take(8_000) }?.decodeToString() } catch (_: IOException) { null } ?: "\u0000" } }
-    Frame(file.name, back, { if (!gone) IconPress(Glyph.Dots, tr("More", "Ещё"), Theme.text) { menu = true } }) {
+    Frame(file.name, back, {
+        if (markdown && text != null && text != "\u0000") IconPress(if (source) Glyph.Doc else Glyph.Code, if (source) tr("As a document", "Как документ") else tr("Source text", "Исходный текст"), Theme.text, 18) { source = !source }
+        if (!gone) IconPress(Glyph.Dots, tr("More", "Ещё"), Theme.text) { menu = true }
+    }) {
         Between(0)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { when {
             gone -> Note(tr("Couldn't open ${file.name}", "Не удалось открыть ${file.name}"))
@@ -63,12 +66,12 @@ private fun Store.openLinked(chat: String, task: String?, room: String?, item: S
             ext == "pdf" -> PdfPages(file)
             file.length() >= 4_000_000 || text == "\u0000" -> Alone(FileIcon.of(file.name), FileIcon.size(context, file.length()), tr("Open in another app", "Открыть в другом приложении")) { context.hand(file, share = false) }
             text == null -> Waiting()
-            markdown -> {
+            markdown && !source -> {
                 val link = links(store, go, r.chat, r.task); val taps = remember(link) { Taps({ item, l -> if (l !is Link.File) link(item, l) }) }
                 val none = remember { object : Pictures { override suspend fun of(item: String, n: Int) = throw PictureTrouble(""); override suspend fun file(item: String, src: String) = throw PictureTrouble("") } }
                 Paper(remember(text) { withoutFront(text.orEmpty()) }, r.file, taps, none)
             }
-            else -> { val sheet by produceState<CodeSheet?>(null, text) { value = withContext(Dispatchers.Default) { CodeSheet.of(text.orEmpty(), Syntax.forPath(file.name)) } }; sheet?.let { Box(Modifier.widthIn(max = 1100.dp)) { CodeView(it) } } ?: Waiting() }
+            else -> { val sheet by produceState<CodeSheet?>(null, text) { value = withContext(Dispatchers.Default) { CodeSheet.of(text.orEmpty(), Syntax.forPath(file.name)) } }; sheet?.let { Box(Modifier.widthIn(max = 1100.dp)) { CodeView(it, lines = r.lines) } } ?: Waiting() }
         } }
     }
     if (menu) Menu({ menu = false }) { leave ->

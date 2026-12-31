@@ -87,6 +87,15 @@ class MarkdownTest {
         for (web in listOf("mailto:a@b.co", "tel:123", "x.y:z", "https://example.org/a.go:12")) assertEquals(Link.Web(web), Link.of(web))
         assertEquals("See [i](/a b/c (1).md)", ItemBox.wholeLink("See [it](/a b/c (1).md) now", 5))
     }
+    /** The line a link names, and the file's name without it (testLinesOfALink on the iPhone). */
+    @Test fun linesOfALink() {
+        for ((src, lines) in listOf("src/main.go:12" to Lines(12), "main.go:12:3" to Lines(12), "/a b/main.go:12-20" to Lines(12, 20), "main.go:20-12" to Lines(12, 20), "main.go#L12" to Lines(12), "main.go#L12-L20" to Lines(12, 20),
+            "main.go#L12-20" to Lines(12, 20), "a%20b/main.go#L7" to Lines(7))) { assertEquals(src, lines, LinkTarget.lines(src)); assertEquals(src, "main.go", LinkTarget.name(src)) }
+        for (src in listOf("main.go", "main.go:0", "notes.md#part", "main.go:99999999999999999999", "v1.2/file")) assertNull(src, LinkTarget.lines(src))
+        assertEquals("notes.md", LinkTarget.name("a/notes.md#part"))
+        val sheet = CodeSheet.of("a\n" + "b".repeat(CodeSheet.LONGEST * 2 + 5) + "\nc\nd\n", null)
+        assertEquals(0..0, sheet.rows(Lines(1))); assertEquals(1..3, sheet.rows(Lines(2))); assertEquals(1..4, sheet.rows(Lines(2, 3))); assertEquals(5..5, sheet.rows(Lines(4, 9))); assertEquals(5..5, sheet.rows(Lines(70)))
+    }
     @Test fun aLinkComesWhole() {
         val t = "See [the gate](https://a.b/c) now"
         assertEquals("See ", ItemBox.wholeLink(t, 4)); assertEquals("See [th](https://a.b/c)", ItemBox.wholeLink(t, 6)); assertEquals("See [the gate](https://a.b/c)", ItemBox.wholeLink(t, 20)); assertEquals(t, ItemBox.wholeLink(t, t.length))

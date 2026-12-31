@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -61,7 +62,7 @@ import kotlinx.coroutines.withContext
 @Composable fun FilePage(store: Store, r: Route.File, back: () -> Unit, go: (Route) -> Unit) {
     val files = remember(store, r.project) { store.files(r.project) }; val f = remember(store, r) { OpenedFile(store, r.project, r.path, r.was) }; val context = LocalShell.current
     val markdown = remember(r) { f.name.substringAfterLast('.', "").lowercase() in listOf("md", "markdown", "mdown", "mkd") }
-    var source by rememberSaveable { mutableStateOf(false) }; var menu by remember { mutableStateOf(false) }; val part = f.part; val reads = markdown && !source; val state = files.git.states[r.path]
+    var source by rememberSaveable { mutableStateOf(r.lines != null) }; var menu by remember { mutableStateOf(false) }; val part = f.part; val reads = markdown && !source; val state = files.git.states[r.path]
     Every(3_000, f) { if (store.connection == Connection.Online || f.part == null) f.load(); if (files.git.repos.isEmpty()) files.loadChanges() }
     Every(6_000, files) { files.loadChanges() }
     // A commit under the same text: its marks are others
@@ -77,6 +78,13 @@ import kotlinx.coroutines.withContext
             CodeSheet.of(text, Syntax.forPath(r.path), part.marks, maxOf(had, all.toString().length))
         }
     }
+    // The lines a link led to: a big file is fetched up to them, and then they're gone to
+    val rows = remember(f.text) { f.text.removeSuffix("\n").count { it == '\n' } + 1 }
+    if (r.lines != null) LaunchedEffect(f) {
+        snapshotFlow { f.part?.kind == "text" }.first { it }
+        while (f.next != null && f.text.count { it == '\n' } < r.lines.to) { val had = f.text.length; f.loadNext(); if (f.text.length == had) delay(1_000) }
+    }
+    fun here(s: CodeSheet) = r.lines?.takeIf { s.count > it.to || f.next == null && s.count == rows }
     var fresh by remember { mutableStateOf(false) }
     LaunchedEffect(f.updates) { if (f.updates > 0) { fresh = true; delay(2_500); fresh = false } }
 
@@ -97,7 +105,7 @@ import kotlinx.coroutines.withContext
                 null -> f.problem?.let { Note(it) } ?: Waiting()
                 "text" -> if (f.text.isEmpty() && f.next == null) Note(tr("The file is empty", "Файл пустой"))
                     else if (reads) Document(f, store, go)
-                    else sheet?.let { s -> Box(Modifier.widthIn(max = 1100.dp)) { CodeView(s, more = if (f.next == null) null else ({ store.quietly { f.loadNext() } }), room = room, write = if (chat == null) null else ({ a, b -> s.quote(r.path, a, b)?.let(box::quote) })) } } ?: Waiting()
+                    else sheet?.let { s -> Box(Modifier.widthIn(max = 1100.dp)) { CodeView(s, more = if (f.next == null) null else ({ store.quietly { f.loadNext() } }), room = room, write = if (chat == null) null else ({ a, b -> s.quote(r.path, a, b)?.let(box::quote) }), lines = here(s)) } } ?: Waiting()
                 "picture" -> FilePicture("${r.project}/${r.path}@${part.rev}", f.picture)
                 "pdf" -> { val file by produceState<File?>(null, part.rev) { store.fetchFile(null, { f.file() }) { value = it } }; file?.let { PdfPages(it) } ?: Waiting() }
                 "secret" -> Alone(Glyph.Key, tr("There may be keys or passwords in this file", "В этом файле могут быть ключи или пароли"), tr("Show it", "Показать")) { f.unlock() }
@@ -157,7 +165,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.checks() {
 /** Markdown as an answer looks; the links in it lead to the project's other files. */
 @Composable private fun Document(f: OpenedFile, store: Store, go: (Route) -> Unit) {
     val others = links(store, go, store.projects?.firstOrNull { it.name == f.project }?.chat)
-    val taps = remember(f, go, others) { Taps({ item, l -> if (l is Link.File) f.near(l.src).let { if (it.isNotEmpty() && it != f.path) go(Route.File(f.project, it)) } else others(item, l) }) }
+    val taps = remember(f, go, others) { Taps({ item, l -> if (l is Link.File) f.near(l.src).let { val lines = LinkTarget.lines(l.src); if (it.isNotEmpty() && (it != f.path || lines != null)) go(Route.File(f.project, it, lines = lines)) } else others(item, l) }) }
     val pictures = remember(f) { object : Pictures { override suspend fun of(item: String, n: Int) = throw PictureTrouble(""); override suspend fun file(item: String, src: String) = OpenedFile.picture(store, f.project, f.near(src)) } }
     Paper(f.text, "${f.project}/${f.path}", taps, pictures, if (f.next == null) null else ({ f.loadNext() }))
 }
