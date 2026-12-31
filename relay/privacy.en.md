@@ -37,6 +37,12 @@ Of this:
 
 In the same network your devices can talk to the computer directly, and then the chats don't touch our server at all.
 
+## In a browser
+
+Lunokod also opens in a browser on any device, at [web.lunokod.app](https://web.lunokod.app). The browser is connected to your computer like any other device: the chats go through our server encrypted, and we can't read them. The browser keeps its key in a form the page can't give out, what you've typed and not sent, and small marks such as the language. "Disconnect this browser" deletes the key.
+
+**The page itself comes from our server**, each time you open it. Whoever managed to break into the server and replace the page could see the chats of those who open it then, and write to agents in their name. The apps don't have this risk.
+
 ## Your email, if you give it
 
 An email is optional, everything works without it. If you enter one (Settings, Email, or `hegemon login`), our server keeps: the email, the names and kinds of your computers and their devices ("Anna's iPhone", iPhone), when each was added and last seen. It serves to sign your computers in, and for nothing else: no newsletters.

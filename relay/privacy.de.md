@@ -37,6 +37,12 @@ Davon:
 
 Im selben Netzwerk können deine Geräte direkt mit dem Computer sprechen, und dann berühren die Chats unseren Server überhaupt nicht.
 
+## Im Browser
+
+Lunokod läuft auch im Browser auf jedem Gerät, unter [web.lunokod.app](https://web.lunokod.app). Der Browser wird mit deinem Computer verbunden wie jedes andere Gerät: Die Chats laufen verschlüsselt über unseren Server, wir können sie nicht lesen. Der Browser speichert seinen Schlüssel so, dass die Seite ihn nicht herausgeben kann, außerdem Getipptes, das noch nicht gesendet ist, und kleine Merkposten wie die Sprache. „Diesen Browser trennen“ löscht den Schlüssel.
+
+**Die Seite selbst kommt von unserem Server**, jedes Mal, wenn du sie öffnest. Wer in den Server eindringen und die Seite austauschen könnte, sähe die Chats aller, die sie dann öffnen, und könnte in ihrem Namen an Agenten schreiben. Bei den Apps gibt es dieses Risiko nicht.
+
 ## Deine E-Mail-Adresse, wenn du sie angibst
 
 Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine eingibst (Einstellungen, „E-Mail“, oder `hegemon login`), speichert unser Server: die E-Mail-Adresse, die Namen und Arten deiner Computer und ihrer Geräte („Annas iPhone“, iPhone) und wann jedes hinzugefügt und zuletzt gesehen wurde. Sie dient dazu, deine Computer anzumelden, und zu nichts anderem: keine Newsletter.

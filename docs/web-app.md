@@ -89,7 +89,7 @@ On Linux the link is among `xdg-open`'s arguments for a moment, which other user
 
 ## From other devices (hgm-bh7jyx, Dec 31)
 
-One page of ours for everybody, over https, planned at `https://web.lunokod.app`. **Not deployed yet: the user's yes is needed** for DNS, the page and the relay. The browser is tied as any device, by the digits or the link of `hegemon pair`,
+One page of ours for everybody, over https, at `https://web.lunokod.app`, out since Dec 31 with the user's yes. The browser is tied as any device, by the digits or the link of `hegemon pair`,
 and talks through the relay by today's protocol, sealed end to end. The relay sees no more than of an iPhone.
 
 - Names for each computer were dropped with the user: they lead to a home address only, every computer would need a certificate, and Let's Encrypt gives [50 a week for a domain](https://letsencrypt.org/docs/rate-limits/).
@@ -115,13 +115,13 @@ What lessens it: nothing else on that host, no scripts from outside, the CSP wit
 Seen so, Dec 31, in Chromium and Playwright's WebKit: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
   the computer gone and back, taken off from either side. Not in Firefox, nor on a real iPhone.
 
-**Putting it out**, after the yes:
+**A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user's yes was for this address and this page.
 
-1. `web.lunokod.app` in DNS, to the server where lunokod.app is.
-2. `tools/web-host.sh`, then `homebase deploy` from `dist/web-host`.
-3. From the project's own `relay/`: `homebase env set WEB_ORIGIN=https://web.lunokod.app --prod`, then the relay's deployment as in `docs/how-we-work.md`.
-4. `tools/web-remote.py check https://web.lunokod.app`, tie a browser, take it off.
-5. The browser and its risk in `relay/privacy.*.md`, in eight languages, and a page in `manual/`, before it's told to others.
+1. `tools/web-host.sh`, then `hegemon use hegemon-web -- homebase deploy dist/web-host` (the app `lunokod-web` on base, where lunokod.app is).
+2. `tools/web-remote.py check https://web.lunokod.app`, from the same commit.
+3. What the page needs of the relay goes out before it, `docs/how-we-work.md`. `WEB_ORIGIN` is in the relay's environment (`homebase env --prod` from `relay/`): without it no page is let in.
+
+The address is an A record in Cloudflare, "DNS only". Tried on the real address with a scratch server on the real relay: digits, a chat with a file, a reload, taken off from the page. The risk is told in `relay/privacy.*.md` and `manual/en/browser.md`.
 
 **Second step, only if the relay turns out slow or dear: directly, in one network, without a certificate.** The two find each other through the relay, and our sealed protocol goes inside.
 

@@ -1,0 +1,31 @@
+# Lunokod in a browser
+
+Open your chats and tasks on any computer or phone without installing anything, at [web.lunokod.app](https://web.lunokod.app).
+
+## Connect a browser
+
+1. Open [web.lunokod.app](https://web.lunokod.app).
+2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal.
+3. Type the nine digits it shows. They work once, for ten minutes.
+
+The computer has to be on, as for the app on your phone.
+
+Safari forgets a page that isn't opened for a week. Add it to the Home Screen first (on a Mac, to the Dock) and connect there.
+
+## What you can do there
+
+Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. Some things stay in the app:
+
+- adding, renaming and removing other devices;
+- secrets, and files that may hold keys or passwords;
+- the email, and installing agents.
+
+## Disconnect it
+
+In the browser: **Settings**, then **Disconnect this browser**. Do it when the computer isn't yours. You can also do it from the app: **Settings**, **Devices**.
+
+A browser you haven't used for 90 days is disconnected by itself.
+
+## Is it as safe as the app?
+
+Almost. The chats are encrypted between the browser and your computer, and our relay can't read them. But the page itself comes from our server each time you open it. Whoever broke into the server and replaced the page could see the chats of those who open it then. The apps don't have this risk, so for what matters most use the app.

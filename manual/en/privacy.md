@@ -13,6 +13,8 @@ Your chats, tasks and files stay on your computer and your devices. What passes 
 
 At home, in the same network, the app can talk to the computer directly. Then the chats don't pass our relay at all.
 
+[In a browser](browser.md#is-it-as-safe-as-the-app) there's one more risk: the page itself comes from our server.
+
 ## What reaches us
 
 - Version 0.1.1 only: the start of a new project's first message, up to 600 characters. A language model turns it into the project's name, and we don't keep it. The next version won't send it.

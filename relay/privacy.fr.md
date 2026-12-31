@@ -37,6 +37,12 @@ Parmi ces données :
 
 Sur un même réseau, vos appareils peuvent parler directement à l’ordinateur, et les conversations ne passent alors pas du tout par notre serveur.
 
+## Dans un navigateur
+
+Lunokod s’ouvre aussi dans un navigateur, sur n’importe quel appareil, à l’adresse [web.lunokod.app](https://web.lunokod.app). Le navigateur est associé à votre ordinateur comme tout autre appareil : les chats passent chiffrés par notre serveur et nous ne pouvons pas les lire. Le navigateur conserve sa clé sous une forme que la page ne peut pas divulguer, ce que vous avez saisi sans l’envoyer et de petits repères comme la langue. « Dissocier ce navigateur » supprime la clé.
+
+**La page elle-même vient de notre serveur** chaque fois que vous l’ouvrez. Quiconque parviendrait à pénétrer dans le serveur et à la remplacer verrait les chats de ceux qui l’ouvrent alors et pourrait écrire aux agents en leur nom. Les apps n’ont pas ce risque.
+
 ## Votre e-mail, si vous le donnez
 
 L’e-mail est facultatif, tout fonctionne sans lui. Si vous en indiquez un (Réglages, E-mail, ou `hegemon login`), notre serveur conserve : l’e-mail, les noms et les types de vos ordinateurs et de leurs appareils (« iPhone d’Anna », iPhone), la date d’ajout et de dernière connexion de chacun. Il sert à connecter vos ordinateurs, et à rien d’autre : pas de newsletter.
