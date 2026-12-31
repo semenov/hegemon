@@ -23,9 +23,9 @@ text = "Гуляю дальше, и прилетает вопрос: какой 
 say = "Гул+яю д+альше, и прилет+ает вопр+ос: как+ой берём знач+ок? Три карт+инки, одн+о кас+ание. Вот +этот!"
 big = "Вопрос прилетел. *Одно касание*"
 at = "right"
-zoom = [0.5, 1.25]
+zoom = [0.52, 1.35]
 tone = "pink"
-view = [{ take = "city", from = "question", to = "reply+2.5" }]
+view = [{ take = "city", from = "question+0.5", to = "asked+1.2" }, { take = "city", from = "reply-3", to = "reply+0.9" }]
 pause = 0.2
 
 [[piece]]

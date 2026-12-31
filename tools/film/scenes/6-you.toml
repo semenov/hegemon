@@ -14,7 +14,8 @@ id = "pair"
 text = "Привязал телефон по коду, и вся команда у тебя в кармане."
 big = "Команда *в кармане*"
 at = "right"
-view = [{ take = "pair", of = "phone", from = "digits", to = "in+3" }]
+zoom = [0.5, 1.25]
+view = [{ take = "pair", of = "phone", from = "digits+0.3", to = "go+3" }]
 pause = 0.2
 
 [[piece]]

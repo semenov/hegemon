@@ -35,6 +35,7 @@ def check(film):
         open(d + '/words', 'w').write('\n'.join(words()))
         pics = sorted(glob.glob(d + '/*.jpg'))
         r = subprocess.run([look, d + '/words', *pics], capture_output=True, text=True, check=True).stdout.splitlines()
+        r = [l for l in r if l.split('\t')[1] != 'math' or 'math' in re.sub(r'Math\.\w', '', l.split('\t')[2]).lower()] # JavaScript's, not a project of the user's
         for l in sorted(r):
             f, w, t = l.split('\t'); print(f'  {int(os.path.basename(f)[:-4]) - 1} s: "{w}" in: {t}', flush=True)
         print(f'looked for the user\'s words in {len(pics)} pictures: {len(r)} found', flush=True)
