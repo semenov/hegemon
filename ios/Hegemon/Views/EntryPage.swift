@@ -141,12 +141,16 @@ struct EntryPage: View {
                 }
                 AuthorLine(by: e.by, here: e.project, at: e.date)
             }
-            if e.kind == "notice" { RichQuestion(text: e.asks) }
+            if e.kind == "notice" {
+                RichQuestion(text: e.asks)
+                SharedPictures(entry: e.id, list: e.pictures ?? [])
+            }
             if let h = happened(e) { part(tr("What happened", "Что произошло"), h, "happened") }
             if let n = e.brief?.need { part(tr("What is needed from you", "Что нужно от вас"), n, "wants") }
             if e.kind == "notice" {
             } else if e.closed == nil { asks(e) } else {
                 RichQuestion(text: e.asks)
+                SharedPictures(entry: e.id, list: e.pictures ?? [])
                 if let c = e.command, !c.isEmpty { OutputBox(text: c, color: Theme.codeText, limit: 14) }
             }
             if let t = e.brief?.then ?? allowed(e) { part(tr("What follows", "Что будет дальше"), t, "then") }
@@ -166,7 +170,8 @@ struct EntryPage: View {
     private func happened(_ e: InboxEntry) -> String? {
         if let h = e.brief?.happened, !h.isEmpty { return ServerText.show(h) }
         guard e.kind == "question", let it = whole?.item, it.question != nil else { return nil }
-        return it.rest.isEmpty ? nil : it.rest
+        let rest = QuestionPicture.without(it.rest).trimmingCharacters(in: .whitespacesAndNewlines) // they stand at the question
+        return rest.isEmpty ? nil : rest
     }
 
     /// What follows a permission is the same each time, so it's there also when the agent hasn't said it.
@@ -194,6 +199,7 @@ struct EntryPage: View {
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 RichQuestion(text: e.asks)
+                SharedPictures(entry: e.id, list: (e.pictures ?? []).filter { $0.reply == nil })
                 if let c = e.command, !c.isEmpty {
                     OutputBox(text: c, color: Theme.codeText, limit: 14).accessibilityIdentifier("entry.command")
                 }
@@ -215,7 +221,7 @@ struct EntryPage: View {
                     Button { act { await store.goOn(e) } } label: { Text(tr("Let the tasks go on", "Продолжить задачи")).frame(maxWidth: .infinity) }
                         .buttonStyle(AmberButton()).accessibilityIdentifier("entry.goOn")
                 default:
-                    if let r = e.replies, !r.isEmpty { Replies(replies: r) { reply in act { await store.answer(e, reply) } } }
+                    if let r = e.replies, !r.isEmpty { PictureReplies(entry: e.id, pictures: e.pictures ?? [], replies: r) { reply in act { await store.answer(e, reply) } } }
                 }
             }
         }
@@ -286,6 +292,7 @@ struct ImportantCard: View {
                     Text(tr("Important", "Важное")).font(.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
                     Text(MD.plain(item.text ?? "")).font(.ui(15.5, .medium)).foregroundStyle(Theme.text)
                     if let h = item.input?["happened"]?.string, !h.isEmpty { Text(MD.plain(h)).font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(3) }
+                    PictureThumbs(entry: "n/\(chat.id)/\(item.id)", list: QuestionPicture.list(item.input?["pictures"]))
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.ui(11, .semibold)).foregroundStyle(Theme.faint)

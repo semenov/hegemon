@@ -10,6 +10,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +45,8 @@ import javax.crypto.Mac
         val now by rememberUpdatedState(store)
         val go = { r: Route -> if (r is Route.Pair) tying.error = null; pages.go(id, r) }
         val back = { if (pages.of(id).last() is Route.Pair) tying.error = null; pages.back(id) }
-        NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { when (r) {
+        val shots: suspend (String, String, Boolean) -> ByteArray = remember(store) { store::questionPicture }
+        NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { CompositionLocalProvider(LocalShots provides shots) { when (r) {
             Route.Home -> HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, go)
             Route.Settings -> SettingsPage(now, back, go) { pages.home(id); computers.forget(id) }
             Route.Speech -> SpeechPage(now, back)
@@ -76,7 +78,7 @@ import javax.crypto.Mac
             is Route.Site -> SitePage(now, r, back)
             is Route.Paper -> PaperPage(now, r, back, go)
             is Route.File -> FilePage(now, r, back, go)
-        } } }
+        } } } }
     }
 
     tying.telling?.let { return NearPage(computers.local, it) }

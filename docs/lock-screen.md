@@ -17,6 +17,12 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
 - Two answers to the same entry before the first went: the last counts. Answered in the app meanwhile: what waits is dropped.
 - **Another agent by now**: the note names the one of then, so the app says to whom its user has agreed (`agents`), and the server refuses words for another (409, `no_consent`): they wait in the box of what they answer, and a notification says so.
 
+## A picture in a notification
+
+- A question's or an important notice's (hgm-xnf3jq): the server seals it with a key of its own and puts it into the relay's store for files (an hour, given once); the key and the address go in the box. So the relay has bytes it can't read, Apple nothing at all.
+- The extension fetches and opens it (`HegemonNotify`, `finish`). iOS shows one picture by a notification: those of the answers go side by side, four at most. What doesn't come in 12 s isn't waited for: the note is shown without. Asked for by the app's name `note_picture`.
+- Not on the Mac, nor on Android. Tried by `tools/push-check.sh <key.p8> <team> answer`: its first question has two.
+
 ## The work on the lock screen and in the Dynamic Island
 
 - **One activity for all the tasks of a computer**, not one each: up to twelve go at once. How many work and how many wait for the user, the step of one or two, the first question.

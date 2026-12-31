@@ -108,6 +108,48 @@ final class Inbox: XCTestCase {
         }
     }
 
+    /// Pictures of a question (stage-inbox.py $S ru pictures): each at its answer, looked at large and chosen there; one long sheet; three with long names.
+    func testPictures() throws {
+        try open()
+        XCTAssertTrue(app.buttons["list.inbox"].waitForExistence(timeout: 20))
+        app.buttons["list.inbox"].tap()
+        func row(_ s: String) -> XCUIElement { app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+        XCTAssertTrue(row("Compass").waitForExistence(timeout: 10))
+        sleep(3); shot("pictures-1-list")
+        for (n, name) in ["Ferry", "Loom", "Compass"].enumerated() {
+            for _ in 0..<5 where !row(name).isHittable { app.swipeUp(velocity: .slow); sleep(1) }
+            row(name).tap()
+            let p = one("question.picture")
+            XCTAssertTrue(p.waitForExistence(timeout: 10), "\(name) has no picture")
+            sleep(3); shot("pictures-\(n + 2)-\(name)")
+            if name == "Loom" { app.swipeUp(); sleep(1); shot("pictures-\(n + 2)-\(name)-end"); app.swipeDown(); sleep(1) }
+            p.tap(); sleep(2); shot("pictures-\(n + 2)-\(name)-large")
+            if name == "Ferry" {
+                app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).doubleTap()
+                sleep(2); shot("pictures-\(n + 2)-\(name)-zoomed")
+            }
+            if name != "Compass" {
+                app.terminate(); app.launch()
+                XCTAssertTrue(app.buttons["list.inbox"].waitForExistence(timeout: 20))
+                app.buttons["list.inbox"].tap(); sleep(2)
+            }
+        }
+        app.swipeLeft(); sleep(1); shot("pictures-5-next")
+        XCTAssertTrue(one("viewer.reply").exists)
+        one("viewer.reply").tap()
+        sleep(3); shot("pictures-6-chosen")
+        XCTAssertTrue(app.buttons.matching(identifier: "inbox.past").matching(NSPredicate(format: "label CONTAINS 'Вы: Стрелка'")).firstMatch.waitForExistence(timeout: 10) || said("Вы: Стрелка").exists)
+    }
+
+    /// The same in the chat's feed.
+    func testPicturesInChat() throws {
+        for n in [5, 6] {
+            try open(chat: n)
+            XCTAssertTrue(one("question.card").waitForExistence(timeout: 20))
+            sleep(3); shot("pictures-chat-\(n)")
+        }
+    }
+
     /// A request that holds: Allow from the inbox, and it's gone everywhere.
     func testAllow() throws {
         try open(chat: 3)

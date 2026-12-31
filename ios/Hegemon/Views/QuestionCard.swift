@@ -11,6 +11,7 @@ struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
     var text: String
     var replies: [String]
     var brief: Brief?
+    var pictures: [QuestionPicture]?
 }
 
 extension ChatModel {
@@ -136,10 +137,13 @@ struct QuestionCard: View {
     /// When the buttons became what they are: a tap meant for what was there before doesn't count.
     @State private var since = Date.now
 
+    /// Its pictures, also once it's gone by itself.
+    @State private var had: [QuestionPicture] = []
+
     private var open: OpenQuestion? { if case .open(let q) = stand { q } else { nil } }
 
     var body: some View {
-        let e = open == nil ? nil : chat.entry(of: id)
+        let e = open == nil ? nil : chat.entry(of: id), pictures = open.map { $0.pictures ?? [] } ?? had
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 6) {
                 RichQuestion(text: question)
@@ -158,8 +162,9 @@ struct QuestionCard: View {
                     .accessibilityIdentifier("question.close")
                 }
             }
+            SharedPictures(entry: "q/\(chat.id)/\(id)", list: pictures.filter { $0.reply == nil && $0.inText != true })
             if !replies.isEmpty {
-                Replies(replies: replies, on: open != nil) { r in
+                PictureReplies(entry: "q/\(chat.id)/\(id)", pictures: pictures, replies: replies, on: open != nil) { r in
                     guard let q = open, Date.now.timeIntervalSince(since) > 0.6 else { return }
                     withAnimation(.smooth(duration: 0.3)) { chat.send(r, images: [], answers: q) }
                 }
@@ -171,6 +176,10 @@ struct QuestionCard: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(open == nil ? AnyShapeStyle(Theme.line) : AnyShapeStyle(Theme.attention.opacity(0.45))))
         .onChange(of: replies) { since = .now }
         .onChange(of: open != nil) { since = .now }
+        .onChange(of: open?.pictures, initial: true) { _, now in
+            guard let now, now != had else { return }
+            (had, since) = (now, .now)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(open == nil ? "question.past" : "question.card")
     }

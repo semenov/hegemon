@@ -149,7 +149,7 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
 }
 
 /** Full screen: two fingers or a double tap make it larger, sideways to the next, up or down closes it, as does back. */
-@Composable fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, load: suspend (Int) -> ImageBitmap) =
+@Composable fun Viewer(count: Int, first: Int, close: () -> Unit, small: (suspend (Int) -> ImageBitmap)? = null, foot: (@Composable (Int) -> Unit)? = null, load: suspend (Int) -> ImageBitmap) =
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.let { it.setDimAmount(0f); WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = false } }
@@ -164,7 +164,7 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
             }
             val words = tr("Close", "Закрыть")
             Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(role = Role.Button, onClick = close).size(48.dp).semantics { contentDescription = words }, Alignment.Center) { Sign(Glyph.Cross, 16, Color.White) }
-            if (count > 1) Text("${pager.currentPage + 1} / $count", Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp), style = ui(14, FontWeight.Medium, Color.White))
+            Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) { foot?.invoke(pager.currentPage); if (count > 1) Text("${pager.currentPage + 1} / $count", style = ui(14, FontWeight.Medium, Color.White)) }
         }
     }
 

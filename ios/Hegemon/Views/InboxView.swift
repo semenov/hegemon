@@ -130,6 +130,7 @@ struct InboxCard: View {
             LinkedText(MD.plain(e.asks), size: 16, weight: e.closed == nil ? .medium : .regular, links: false)
                 .foregroundStyle(e.closed == nil ? Theme.text : Theme.muted).lineLimit(e.closed == nil ? 4 : 2).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+            if e.closed == nil { PictureThumbs(entry: e.id, list: e.pictures ?? []) }
             if e.closed == nil, let c = e.command, !c.isEmpty {
                 Text(c).font(.code(12.5)).foregroundStyle(Theme.codeText).lineLimit(2).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,6 +184,7 @@ struct InboxBlock: View {
                             .font(.ui(12.5 * ChatRow.k)).lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        if let p = e.pictures?.first { PictureThumbs(entry: e.id, list: [p], height: 52).frame(width: 52).clipShape(.rect(cornerRadius: 10, style: .continuous)) }
                     }
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 16).padding(.vertical, 9)

@@ -44,6 +44,7 @@ struct InboxEntry: Codable, Equatable, Sendable, Identifiable {
     var questionRu: String?
     var replies: [String]?
     var brief: Brief?
+    var pictures: [QuestionPicture]?
     var command: String?
     /// The agent to sign in to on the computer (backend/agent_login.go).
     var signin: String?
@@ -61,7 +62,7 @@ struct InboxEntry: Codable, Equatable, Sendable, Identifiable {
     var whyRu: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, need, at, chat, project, topic, item, task, key, title, failed, question, replies, brief, command, signin, by, comments, busy, closed, how, answer, who, why
+        case id, kind, need, at, chat, project, topic, item, task, key, title, failed, question, replies, brief, pictures, command, signin, by, comments, busy, closed, how, answer, who, why
         case projectRu = "project_ru", questionRu = "question_ru", whyRu = "why_ru"
     }
 

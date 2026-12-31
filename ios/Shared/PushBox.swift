@@ -22,6 +22,10 @@ struct PushBox: Decodable {
     var agent: String?
     /// How the work goes, for the widget.
     var glance: Glance?
+    /// Its picture, in the relay's store, sealed with a key of its own.
+    var pic: Pic?
+
+    struct Pic: Decodable { var url: String; var key: String; var token: String }
 
     static func key(phone: Curve25519.KeyAgreement.PrivateKey, macKey: Data) -> Data? {
         guard let mac = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: macKey),

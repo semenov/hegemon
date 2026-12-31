@@ -66,7 +66,7 @@ class MarkdownTest {
     /** protocol/replies.json, which the server's and the iPhone's tests hold too. */
     @Test fun readyAnswers() {
         val all = wire.parseToJsonElement(File(System.getProperty("protocol"), "replies.json").readText()).jsonObject.all("cases")
-        assertEquals(13, all.size)
+        assertEquals(15, all.size)
         for (c in all) {
             val got = Closing.of(c.str("text")); val body = got?.let { listOfNotNull(it.rest.ifEmpty { null }, it.question).joinToString("\n\n") } ?: c.str("text")
             assertEquals(c.str("text"), c.str("body"), body); assertEquals(c.all("replies").map { (it as JsonPrimitive).content }, got?.replies.orEmpty())

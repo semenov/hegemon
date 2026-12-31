@@ -36,7 +36,8 @@ struct QuickReplies: View {
             if item.hasPrefix("→") {
                 found = true
                 let r = item.dropFirst().trimmingCharacters(in: .whitespaces)
-                if !r.isEmpty { out.insert(r, at: 0) }
+                let words = QuestionPicture.reply(r)
+                if !words.isEmpty { out.insert(words, at: 0) }
             } else if !item.isEmpty || found {
                 break // an item without an arrow (a bare "-" at the end is one being written)
             }
@@ -58,7 +59,7 @@ struct QuickReplies: View {
         }
         let lines = rest.split(separator: "\n").map {
             $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "-*• "))
-        }.filter { !$0.isEmpty }
+        }.map(QuestionPicture.reply).filter { !$0.isEmpty }
         return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), lines, true)
     }
 
@@ -134,13 +135,15 @@ struct QuestionBlock: View {
     let question: String
     let replies: [String]
     var settled = false
+    /// Of the inbox, and its pictures that stand for the answers.
+    var entry: InboxEntry?
     let send: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             RichQuestion(text: question)
             if !replies.isEmpty {
-                if settled { QuickReplies(replies: replies, settled: settled, send: send) } else { Replies(replies: replies, send: send) }
+                if settled { QuickReplies(replies: replies, settled: settled, send: send) } else { PictureReplies(entry: entry?.id ?? "", pictures: entry?.pictures ?? [], replies: replies, send: send) }
             }
         }
         .padding(.top, 4)

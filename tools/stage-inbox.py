@@ -1,11 +1,12 @@
 """Questions of every kind from several projects, with a stand-in for Claude that answers under them, for free (UI test Inbox; docs/inbox.md):
-  python3 tools/stage-inbox.py $S [ru]      ($S an empty folder; the server built in backend/ is copied to $S/bin)
+  python3 tools/stage-inbox.py $S [ru] [pictures]      ($S an empty folder; the server built in backend/ is copied to $S/bin)
   env -u HEGEMON_CHAT -u HEGEMON_SOCKET PATH=$S/bin:$PATH TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json $S/bin/hegemon serve
 atlas: a chat's question with its parts, asked a while ago, with much said since. garden: a task's, handed on to by the chat and edited; a plain question of
 the chat's as its last word. steno: a request to run a command that holds. mimic: an important notice. Closed ones are in the history.
-Under a question the stand-in answers in three seconds; words with "yes, buy" or "да, купи" it takes for the decision (hegemon task go)."""
+Under a question the stand-in answers in three seconds; words with "yes, buy" or "да, купи" it takes for the decision (hegemon task go).
+`pictures`: three questions more, with pictures (needs Pillow): compass: four icons, each at its answer; ferry: one long sheet; loom: three screens with long names."""
 import json,os,shutil,subprocess,sys,time
-S=os.path.abspath(sys.argv[1]); ru=sys.argv[2:]==['ru']; tr=lambda en,r: r if ru else en
+S=os.path.abspath(sys.argv[1]); ru='ru' in sys.argv[2:]; tr=lambda en,r: r if ru else en
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ('state/chats','state/tasks','bin'): os.makedirs(f'{S}/{d}',exist_ok=True)
 json.dump(dict(projects_dir=S+'/projects'),open(S+'/config.json','w'))
@@ -73,3 +74,38 @@ json.dump(dict(open=[],notices=[E(f'n/{ID(4)}/e3',4,'mimic','notice',nt,20,need=
  history=[E(f'q/{ID(1)}/z1',1,'atlas','question',tr('Shall the map open on the whole world or on your town?','Открывать карту на всём мире или на вашем городе?'),300,item='z1',closed=now-280*m,how='answered',answer=tr('On my town','На моём городе')),
   E(f'q/{ID(2)}/z2',2,'garden','question',tr('Shall I ask about the fence once more in the spring?','Спросить о заборе ещё раз весной?'),400,item='z2',closed=now-350*m,how='taken',why=tr('the neighbour has mended the fence','сосед сам починил забор')),
   E(f'a/{ID(3)}/z3',3,'steno','ask',tr('May the agent run this command?','Разрешить агенту эту команду?'),500,item='z3',need='allow',command='git push --force',closed=now-490*m,how='denied')]),open(S+'/state/inbox.json','w'),ensure_ascii=False)
+
+if 'pictures' in sys.argv[2:]:
+    import hashlib,io
+    from PIL import Image,ImageDraw,ImageFont
+    font=lambda size: ImageFont.truetype('/System/Library/Fonts/SFNS.ttf',size)
+    def icon(ground,mark,size=512,kind=0):
+        im=Image.new('RGB',(size,size),ground); d=ImageDraw.Draw(im); u=size/512
+        if kind==0: d.ellipse([96*u,96*u,416*u,416*u],outline=mark,width=int(30*u)); d.polygon([(256*u,140*u),(300*u,256*u),(256*u,372*u),(212*u,256*u)],fill=mark)
+        elif kind==1: d.polygon([(256*u,80*u),(330*u,256*u),(256*u,432*u),(182*u,256*u)],fill=mark)
+        elif kind==2: [d.line([(96*u,(150+n*70)*u),(416*u,(110+n*70)*u)],fill=mark,width=int(26*u)) for n in range(4)]
+        else: d.ellipse([130*u,90*u,382*u,342*u],fill=mark); d.polygon([(150*u,280*u),(362*u,280*u),(256*u,450*u)],fill=mark); d.ellipse([206*u,166*u,306*u,266*u],fill=ground)
+        return im
+    looks=[('#10243f','#6fd3ff',0),('#2b1036','#ffb3e6',1),('#0f2d20','#8ff0b5',2),('#3a1c0c','#ffc58a',3)]
+    def keep(chat,im,**k):
+        b=io.BytesIO(); im.save(b,'PNG'); id='b-'+hashlib.sha256(b.getvalue()).hexdigest()[:24]; d=f'{S}/state/images/{ID(chat)}'; os.makedirs(d,exist_ok=True)
+        open(f'{d}/{id}','wb').write(b.getvalue()); r=min(1,800/im.width,2000/im.height); b=io.BytesIO()
+        im.resize((int(im.width*r),int(im.height*r))).save(b,'JPEG',quality=82); open(f'{d}/{id}-s','wb').write(b.getvalue())
+        return dict(id=id,w=im.width,h=im.height,**k)
+    def asks(n,proj,before,q,replies,pics,**k):
+        chat(n,proj,[t('f1','user',tr('How is it going?','Как успехи?'),12),t('f2','text',before+'\n\n'+q+'\n\n'+'\n'.join('- → '+x for x in replies),11),turn('f3',11)],question_n=1,questions=[dict(id='f2',n=1,text=q,replies=replies,at=now-(8+n)*m,pictures=pics,**k)])
+    names=[tr('The compass','Компас'),tr('The needle','Стрелка'),tr('The waves','Волны'),tr('The pin','Метка')]
+    asks(5,'compass',tr('Four icons are drawn, each seen well at a small size too.','Нарисовал четыре значка, каждый хорошо виден и в малом размере.'),tr('Which icon shall Compass have on the phone?','Какой значок поставить приложению Compass?'),names,
+     [keep(5,icon(a,b,kind=c),alt=names[i],reply=names[i]) for i,(a,b,c) in enumerate(looks)])
+    sheet=Image.new('RGB',(1360,3600),'#f4f1ea'); d=ImageDraw.Draw(sheet); d.text((70,60),tr('Ferry: the icon, 4 variants','Ferry: значок, 4 варианта'),fill='#222',font=font(64))
+    for i,(a,b,c) in enumerate(looks):
+        y=200+i*840; d.text((70,y),f'{i+1}. {names[i]}',fill='#222',font=font(52)); sheet.paste(icon(a,b,620,c),(70,y+90)); sheet.paste(icon(a,b,300,c),(760,y+90)); sheet.paste(icon(a,b,150,c),(1120,y+90))
+        d.text((760,y+430),tr('On the home screen,\nin the settings and in\na notification','На экране «Домой»,\nв настройках\nи в уведомлении'),fill='#666',font=font(40),spacing=14)
+    os.makedirs(f'{S}/projects/ferry',exist_ok=True); sheet.save(f'{S}/projects/ferry/sheet.png'); all_=tr('All the variants','Все варианты')
+    asks(6,'ferry',tr('Here they are on one sheet:','Вот они на одном листе:')+f'\n\n![{all_}](sheet.png)',tr('Which of the four icons on the sheet shall Ferry have?','Какой из четырёх значков с листа поставить приложению Ferry?'),names,[keep(6,sheet,alt=all_,in_text=True)])
+    long=[tr('The list on top, the button below','Список сверху, кнопка внизу'),tr('Large cards, two in a row','Крупные карточки по две в ряд'),tr('A calendar with the days','Календарь с днями недели')]; pics=[]
+    for i,(a,b,c) in enumerate(looks[:3]):
+        im=Image.new('RGB',(600,1300),a); d=ImageDraw.Draw(im); d.rounded_rectangle([40,80,360,140],20,fill=b)
+        for r in range(6 if i==0 else 4): [d.rounded_rectangle([x,200+r*(130 if i==0 else 250),x+w,300+r*(130 if i==0 else 250)+(0 if i==0 else 110)],24,outline=b,width=6) for x,w in ([(40,520)] if i==0 else [(40,245),(315,245)] if i==1 else [(40+q_*132,120) for q_ in range(4)])]
+        pics.append(keep(7,im,alt=long[i],reply=long[i]))
+    asks(7,'loom',tr('Tried the first screen in three ways.','Попробовал первый экран тремя способами.'),tr('Which first screen shall Loom open with?','С какого первого экрана начинать приложению Loom?'),long+[tr('None of them','Ни один')],pics)

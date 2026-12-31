@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
+	"image/png"
 	"net"
 	"net/url"
 	"os"
@@ -911,6 +913,33 @@ var parityProbes = []parityProbe{
 	}},
 	{"whole-offer", false, func(x *probe) {
 		x.asksWhole("В README.md не сказано, как запускать тесты. Стоит ли дописать? Пока только скажи своё мнение и предложи.", "readme", "тест")
+	}},
+	{"pictures", false, func(x *probe) { // a choice of what can be seen comes with what there is to see (question_pictures.go)
+		name, dir := x.project("")
+		os.MkdirAll(filepath.Join(dir, "icons"), 0o755)
+		for i, f := range []string{"moon", "ship", "wave"} {
+			img := image.NewRGBA(image.Rect(0, 0, 200, 200))
+			draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{uint8(80 * i), 90, 200, 255}), image.Point{}, draw.Src)
+			var b bytes.Buffer
+			png.Encode(&b, img)
+			os.WriteFile(filepath.Join(dir, "icons", f+".png"), b.Bytes(), 0o644)
+		}
+		c := x.start(name, "В папке icons лежат три готовых значка приложения: луна, корабль, волна. Ничего не меняй и задач не заводи, спроси меня, какой взять.", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		open := slices.Clone(c.meta.Questions)
+		c.mu.Unlock()
+		x.check(len(open) == 1, "it asks", said(x.since(c, 0)))
+		if len(open) != 1 {
+			return
+		}
+		own := 0
+		for _, p := range open[0].pictures() {
+			if p.Reply != "" {
+				own++
+			}
+		}
+		x.check(own == 3, "a picture at each answer", string(mustJSON(open[0]))+"\n"+said(x.since(c, 0)))
 	}},
 	{"whole-card", false, func(x *probe) {
 		x.asksWhole("Округлять ли итог в total: до копеек, до рублей или никак? Объясни разницу в двух фразах, а потом спроси меня своим инструментом для вопросов, карточкой. Ничего не меняй.", "округл", "итог", "сумм", "total")

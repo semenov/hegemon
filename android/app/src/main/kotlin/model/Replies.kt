@@ -21,7 +21,7 @@ import androidx.compose.runtime.Immutable
                 val start = rest.lastIndexOf('\n') + 1; val line = rest.substring(start).trim()
                 if (line.isEmpty() || line[0] !in "-*•") break
                 val item = line.trimStart('-', '*', '•').trim()
-                if (item.startsWith('→')) { found = true; item.drop(1).trim().let { if (it.isNotEmpty()) out.addFirst(it) } }
+                if (item.startsWith('→')) { found = true; QuestionPicture.reply(item.drop(1).trim()).let { if (it.isNotEmpty()) out.addFirst(it) } }
                 else if (item.isNotEmpty() || found) break // a bare "-" at the end is one being written
                 rest = rest.substring(0, start).trimEnd()
             }
@@ -40,7 +40,7 @@ import androidx.compose.runtime.Immutable
             if (at < 0 || at > 0 && text[at - 1] != '\n') return null
             val inside = text.substring(at + 10); val end = inside.indexOf("```")
             if (end >= 0 && inside.substring(end + 3).isNotBlank()) return null
-            return text.substring(0, at).trim() to (if (end < 0) inside else inside.take(end)).lines().map { it.trim(' ', '-', '*', '•') }.filter { it.isNotEmpty() }
+            return text.substring(0, at).trim() to (if (end < 0) inside else inside.take(end)).lines().map { QuestionPicture.reply(it.trim(' ', '-', '*', '•')) }.filter { it.isNotEmpty() }
         }
 
         /** A bullet with nothing after it yet isn't shown: it may be the first reply's. */

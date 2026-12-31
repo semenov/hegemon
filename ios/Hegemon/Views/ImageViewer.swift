@@ -8,6 +8,8 @@ struct ImageViewer: View {
     let thumbs: [UIImage]
     @Binding var page: Int
     let load: (Int) async -> UIImage?
+    /// Of a question: the ready answer a picture stands for, given right here.
+    var reply: (label: (Int) -> String?, send: (String) -> Void)?
     @Environment(\.dismiss) private var dismiss
     /// The close button steps aside while the picture is being pulled down to close.
     @State private var pulling = false
@@ -73,6 +75,15 @@ struct ImageViewer: View {
             .padding(.trailing, 16)
             .padding(.top, 6)
             .opacity(pulling ? 0 : 1)
+        }
+        .overlay(alignment: .bottom) {
+            if let reply, let r = reply.label(page) {
+                Button { Haptics.send(); reply.send(r) } label: { Text(r).padding(.horizontal, 26).frame(minWidth: 180) }
+                    .buttonStyle(AmberButton())
+                    .padding(.horizontal, 24).padding(.bottom, thumbs.count > 1 ? 44 : 16)
+                    .opacity(pulling ? 0 : 1)
+                    .accessibilityIdentifier("viewer.reply")
+            }
         }
         .alert(tr("Couldn't save", "Не удалось сохранить"), isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}

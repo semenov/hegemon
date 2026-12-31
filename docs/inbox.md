@@ -22,6 +22,19 @@ The user, the same day: from each question it has to be clear what happened, wha
 - A task's question is its `blocked` report in that shape. A chat's stands at the end of a message, for somebody who follows the talk; the parts come beside it, `hegemon task context [q3]`. If the chat forgot, it's asked once, by a message nobody sees (`askContexts`), and until then the entry shows the message itself.
 - For a permission the server adds the very command and whose review stopped it. What follows from Allow and Deny is the same each time: the app says it where the agent hasn't.
 
+## Its pictures
+
+The user, Dec 31 (hgm-xnf3jq): "for some reason there are no pictures in these questions... questions about the icon came to me just now". `backend/question_pictures.go`; `QuestionPicture.swift`, `QuestionPictures.swift`; `QuestionPictures.kt`.
+
+- **Three ways in**: a part `pictures:` of the brief (a line for each, `![what](path)`); beside a ready answer (`- → The moon ![](moon.png)`); or simply in the message that asks, from which the server takes them itself.
+  Pictures whose words match the answers one to one belong to them (`tied`); the rest to the whole question. An answer never contains the Markdown of a picture, in any app (`protocol/replies.json`).
+- A question about how something looks (`aboutLooks`) without one goes back to the agent once, as a part that's missing does.
+- **Copied at once**, into the chat's `images/` (`b-` and what's in it), with a small one of 800 px at most: the file may be gone or drawn over by the time the user answers. Only files a chat may show, as with `![...](...)` in a message.
+- **The question doesn't wait for them**: it comes with their numbers and sizes, so that their place is kept, and the app fetches the small ones, then the whole one only for a single shared picture and for looking at large.
+- In the app: at each answer its picture over the button, a tap opens it large, and there's the button too. Three with long names stand under one another, never two and one below. A long sheet (narrower than 2:5) shows its top as wide as the page and "Show all".
+  In the chat's own card a shared one isn't shown again if the message has it (`in_text`).
+- Tests: `TestQuestionPictures`, `TestPicturesOfTheMessage`, `TestBriefPictures`; UI `Inbox/testPictures`, `testPicturesInChat`; live `TestParity`, probe `pictures`.
+
 ## Old ones go by themselves
 
 - What the server knows for sure it takes away: answered elsewhere, the task done, cancelled or going on, the chat deleted, the request withdrawn. In the history with a short reason (`Entry.how`). How a task's question ended is read from the events after it by their order (`Todo.since`), not by their time: an answer in the question's own millisecond stood as "The task goes on" (flaky `TestAuthors`, hgm-bsazax).

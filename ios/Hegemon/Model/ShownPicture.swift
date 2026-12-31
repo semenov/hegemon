@@ -5,17 +5,19 @@ import UIKit
 /// one 30). The whole one is unpacked when it's opened, and only for as long as it is (docs/chat-ui.md).
 struct ShownPicture {
     enum Place {
-        case answer, strip
+        /// `card`: a question's, as wide as the text, a long sheet at that width too.
+        case answer, strip, card
 
         /// How much of its own size it's shown at, in points.
         func scale(_ s: CGSize, width: CGFloat) -> CGFloat {
             switch self {
             case .answer: min(width / s.width, Self.tall / s.height)
+            case .card: min(width / s.width, Self.longest / s.height)
             case .strip: max(Self.stripWidth(s) / s.width, Self.stripTall / s.height)
             }
         }
 
-        static let tall: CGFloat = 360, stripTall: CGFloat = 120
+        static let tall: CGFloat = 360, stripTall: CGFloat = 120, longest: CGFloat = 2000
         /// As wide as the picture's shape at that height, within reason.
         static func stripWidth(_ s: CGSize) -> CGFloat { s.height > 0 ? min(max(stripTall * s.width / s.height, 60), 280) : stripTall }
     }
@@ -113,10 +115,10 @@ struct Latest<Value> {
     }
 
     func shown(_ key: String, for place: ShownPicture.Place, unpack: @escaping (Data) -> UIImage? = { UIImage(data: $0) },
-               _ load: @escaping @MainActor () async throws -> Data) async throws -> ShownPicture {
+               whole: (key: String, load: @MainActor () async throws -> Data)? = nil, _ load: @escaping @MainActor () async throws -> Data) async throws -> ShownPicture {
         if let p = small.get(key) { return p }
         let p = try await ShownPicture(try await data(key, load), for: place) { [weak self] in
-            guard let d = try? await self?.data(key, load) else { return nil }
+            guard let d = try? await self?.data(whole?.key ?? key, whole?.load ?? load) else { return nil }
             return await Task.detached { unpack(d) }.value
         }
         small.put(key, p, bytes: (p.small.cgImage?.bytesPerRow ?? 0) * (p.small.cgImage?.height ?? 0))

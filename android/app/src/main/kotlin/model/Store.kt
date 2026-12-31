@@ -519,6 +519,11 @@ class Store(val computer: Paired, private val world: World) {
     }
 
     /** The one there is, or a new one, which gets something once its page is there (`enter`). */
+    /** One of a question's, or its small one (docs/protocol.md). */
+    suspend fun questionPicture(entry: String, id: String, small: Boolean): ByteArray = try {
+        (call("GET", "/api/inbox/picture?id=${encoded(entry)}&p=${encoded(id)}" + if (small) "&small=1" else "", timeout = 60_000) as? JsonObject)?.bytes("data") ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
+    } catch (e: PictureTrouble) { throw e } catch (e: IOException) { throw PictureTrouble(e.shown) }
+
     fun chat(id: String) = chats.getOrPut(id) { OpenChat(id, this, world) }
     fun opened(id: String) = chats[id]
     fun enter(c: OpenChat) { c.pages++; c.closing?.cancel(); chats[c.id] = c; if (feeds[c.id] !== c) open(c.id, c) }

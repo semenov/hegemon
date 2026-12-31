@@ -21,6 +21,13 @@ now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 json.dump(dict(meta=dict(id=sys.argv[2], project="showcase", title="showcase", created=now, updated=now),
                items=[dict(id="i0", kind="user", ts=now, text="Hello", state="sent"), dict(id="i1", kind="text", ts=now, text="The chat of the push", state="done")]), open(sys.argv[1], "w"))
 PY
+# The first question has a picture at each answer: they come with the notification, sealed (docs/lock-screen.md).
+python3 - "$dir/projects/showcase" <<'PY'
+import struct, sys, zlib
+def part(kind, b): return struct.pack(">I", len(b)) + kind + b + struct.pack(">I", zlib.crc32(kind + b))
+for name, color in (("blue", b"\x20\x60\xff"), ("green", b"\x20\xc0\x60")):
+    open(f"{sys.argv[1]}/{name}.png", "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 400, 400, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + color * 400) * 400)) + part(b"IEND", b""))
+PY
 (cd "$root/relay" && "$root/tools/go.sh" build -o "$dir/relay" .)
 (cd "$root/backend" && "$root/tools/go.sh" build -o "$dir/hegemon" .)
 id=$(basename "$key" .p8)
@@ -66,7 +73,7 @@ PY
       rm -f "$f"; echo "step ${f##*/push-}"
       case ${f##*/push-} in
         work) printf '%s\n' '<<<[{"cmd": "hegemon task step \"Reading the letters\" || exit 0; sleep 20; hegemon task step \"Sorting them by sender\"; sleep 900"}]>>>' | hegemon send showcase --from Check --task "Sort the letters" ;;
-        ask1) printf '%s\n' '<<<[{"say": "The roof is next.\n\nWhich color for the roof?\n\n- → Blue\n- → Green"}]>>>' | hegemon send showcase --from Check ;;
+        ask1) printf '%s\n' '<<<[{"say": "The roof is next.\n\nWhich color for the roof?\n\n- → ![Blue](blue.png)\n- → ![Green](green.png)"}]>>>' | hegemon send showcase --from Check ;;
         ask2) printf '%s\n' '<<<[{"say": "The door is next.\n\nWhich color for the door?\n\n- → Red\n- → White"}]>>>' | hegemon send showcase --from Check ;;
         off) kill "$(cat "$dir/serve.pid")" ;;
         on) serve_on ;;

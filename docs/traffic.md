@@ -61,3 +61,7 @@ The relay takes 4 MB a message; a longer one ends the computer's whole connectio
 
 A site's bytes (`docs/site.md`) go in pieces of 32 KB over a connection of their own, 256 KB of a stream on the way at most: neither the frame's size nor the chats feel a big file. Base64's extra quarter goes in packing: where Go's `BestSpeed` finds nothing (pictures, archives), `packMessage` packs by letters alone (`HuffmanOnly`).
 This holds for all messages, pictures in chats too.
+
+## Pictures of questions (hgm-xnf3jq, Dec 31)
+
+The small ones, 20 to 120 KB each, once for a device: the app keeps them by number while it runs. The whole one only when it's opened large, or stands alone. With a notification one goes besides, 600 KB at most, for each iPhone and iPad.

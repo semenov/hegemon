@@ -462,7 +462,8 @@ func (s *noteShots) picture() []byte {
 		if err != nil || p.W > maxPixelsHere/max(1, p.H) {
 			return nil
 		}
-		if len(own) == 1 {
+		known := http.DetectContentType(data) != "image/webp" // iOS puts none by a notification
+		if len(own) == 1 && known {
 			if len(data) <= 600_000 {
 				return data
 			}
@@ -471,6 +472,9 @@ func (s *noteShots) picture() []byte {
 		img, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {
 			return nil
+		}
+		if len(own) == 1 {
+			return jpegOf(scaled(img, img.Bounds().Dx(), img.Bounds().Dy()))
 		}
 		imgs = append(imgs, img)
 	}

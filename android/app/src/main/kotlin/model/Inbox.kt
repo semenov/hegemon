@@ -7,11 +7,33 @@ import kotlinx.serialization.Serializable
 /** The parts of a question, for somebody who has read nothing else. */
 @Immutable @Serializable data class Brief(val happened: String = "", val need: String = "", val then: String = "", val advice: String = "")
 
+/** A picture of a question; `reply`: the ready answer it stands for, none: the whole question's (QuestionPicture.swift). The computer keeps a small one too. */
+@Immutable @Serializable data class QuestionPicture(val id: String, val alt: String = "", val reply: String = "", val w: Int = 1, val h: Int = 1, @SerialName("in_text") val inText: Boolean = false) {
+    val name get() = reply.ifEmpty { alt }
+    val shape get() = w.coerceAtLeast(1).toFloat() / h.coerceAtLeast(1)
+
+    companion object {
+        private val start = Regex("""!\[([^]]*)]\(""")
+        /** A ready answer without its picture; one that's only a picture is called as that is (the server's replyOf). */
+        fun reply(raw: String): String {
+            val out = StringBuilder(); var at = 0; var alt: String? = null
+            while (true) {
+                val m = start.find(raw, at) ?: break; val to = LinkTarget.read(raw, m.range.last + 1)
+                if (to == null) { out.append(raw, at, m.range.last + 1); at = m.range.last + 1; continue }
+                if (alt == null) alt = m.groupValues[1].trim()
+                out.append(raw, at, m.range.first); at = to.end
+            }
+            if (alt == null) return raw
+            return out.append(raw, at, raw.length).split(' ', '\t', '\n').filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { alt }
+        }
+    }
+}
+
 /** What waits for the person, or is told to them, from any of the projects (Inbox.swift; docs/protocol.md, Inbox entry). `kind`: question, ask, task, stopped, notice, signin. */
 @Immutable @Serializable data class InboxEntry(
     val id: String, val kind: String = "", val need: String = "decide", val at: Double = 0.0, val chat: String = "", val project: String = "", @SerialName("project_ru") val projectRu: String? = null,
     val item: String? = null, val task: String? = null, val key: String? = null, val title: String? = null, val failed: Boolean = false,
-    val question: String = "", @SerialName("question_ru") val questionRu: String? = null, val replies: List<String> = emptyList(), val brief: Brief? = null, val command: String? = null, val signin: String? = null,
+    val question: String = "", @SerialName("question_ru") val questionRu: String? = null, val replies: List<String> = emptyList(), val brief: Brief? = null, val pictures: List<QuestionPicture> = emptyList(), val command: String? = null, val signin: String? = null,
     val by: Author = Author("unknown"), val comments: Int = 0, /** A comment is being answered. */ val busy: Boolean = false,
     val closed: Double? = null, val how: String? = null, val answer: String? = null, val who: Author? = null, val why: String? = null, @SerialName("why_ru") val whyRu: String? = null,
 ) {

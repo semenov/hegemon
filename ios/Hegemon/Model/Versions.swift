@@ -13,11 +13,11 @@ enum AppVersion {
     /// What this app can show, a number for "too old", said in the hello. The server says which it wants.
     static let api = 1
     /// What this app shows and does, by name, told to the server on each connection: things that it has to know of before it sends them.
-    static let can = ["unknown_items", "inbox", "agent_setup", "task_talk", "cancel", "topics", "repos", "files", "task_changes", "usage", "sites", "undo", "requests"] + glance
+    static let can = ["unknown_items", "inbox", "agent_setup", "task_talk", "cancel", "topics", "repos", "files", "task_changes", "usage", "sites", "undo", "requests", "question_pictures"] + glance
     #if targetEnvironment(macCatalyst)
     private static let glance: [String] = []
     #else
-    private static let glance = ["glance"] // a widget and the lock screen (LiveWork)
+    private static let glance = ["glance", "note_picture"] // a widget and the lock screen (LiveWork); a notification fetches its picture (HegemonNotify)
     #endif
     /// The server everything here works with (`apiVersion` there). One with less: "Update the computer", in the settings.
     static let server = 3

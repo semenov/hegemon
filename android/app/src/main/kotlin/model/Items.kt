@@ -122,7 +122,7 @@ fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpoch
 }
 
 /** A question the person hasn't answered; `id` is the item that ends with it. */
-@Immutable @Serializable data class OpenQuestion(val id: String, val text: String = "", val replies: List<String> = emptyList())
+@Immutable @Serializable data class OpenQuestion(val id: String, val text: String = "", val replies: List<String> = emptyList(), val pictures: List<QuestionPicture> = emptyList())
 
 @Immutable @Serializable data class ChatMeta(
     val id: String = "", val project: String = "", val title: String = "", val engine: String? = null, val model: String? = null, @SerialName("model_id") val modelId: String? = null, val effort: String? = null,

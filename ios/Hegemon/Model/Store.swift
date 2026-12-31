@@ -32,6 +32,8 @@ final class AppStore {
     var latest: FeedRow?
     /// What waits for you, from all the projects (Inbox.swift); nil from a server that has none.
     var inbox: InboxRows?
+    /// Those of the questions, whose numbers are what's in them.
+    @ObservationIgnored let questionPictures = ChatPictures()
     /// Answered here, and not taken off the list by the computer yet.
     var closedHere: Set<String> = []
     /// How many were done on each day (DoneHistory), as last counted.

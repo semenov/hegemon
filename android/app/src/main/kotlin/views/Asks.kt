@@ -21,7 +21,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -73,7 +77,9 @@ fun stand(box: ItemBox, chat: ChatModel): Stand? {
     if (stand == null) { end.question?.let { BlockView(Block.Paragraph(Words(it))) }; return }
     val open = stand == Stand.Open
     // A tap meant for what was there before doesn't count
-    val since = remember(open, end.replies) { SystemClock.uptimeMillis() }
+    val now = chat.open(box)?.pictures; var had by remember { mutableStateOf(emptyList<QuestionPicture>()) }; val pictures = now ?: had // also once it's gone by itself
+    SideEffect { if (now != null) had = now }
+    val since = remember(open, end.replies, pictures) { SystemClock.uptimeMillis() }
     Card(round = 18, edge = if (open) Theme.attention.copy(alpha = 0.45f) else Theme.line) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Row {
@@ -83,7 +89,9 @@ fun stand(box: ItemBox, chat: ChatModel): Stand? {
                     Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { taps.drop(box) }.size(40.dp).semantics { contentDescription = words }, Alignment.TopEnd) { Sign(Glyph.Cross, 12.5, Theme.faint) }
                 }
             }
-            if (end.replies.isNotEmpty()) Replies(end.replies, open) { if (SystemClock.uptimeMillis() - since > 600) taps.reply(box, it) }
+            val entry = "q/${chat.id}/${box.id}"
+            SharedPictures(entry, pictures.filter { it.reply.isEmpty() && !it.inText })
+            if (end.replies.isNotEmpty()) PictureReplies(entry, pictures, end.replies, open) { if (SystemClock.uptimeMillis() - since > 600) taps.reply(box, it) }
             val said = when (stand) { Stand.Settled -> tr("Answered in the task", "Отвечено в задаче"); Stand.Gone -> tr("Not waiting for an answer any more", "Ответ больше не нужен"); else -> null }
             if (said != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Sign(if (stand == Stand.Settled) Glyph.Check else Glyph.Minus, 13, Theme.muted); Text(said, style = ui(13.5, color = Theme.muted)) }
             // From the first moment, though it can be pressed only once the question is open: nothing moves for it

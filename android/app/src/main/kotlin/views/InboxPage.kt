@@ -84,6 +84,7 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
         Text(Times.moment((e.closed ?: e.at).toLong()), style = ui(12.5, color = Theme.faint).figures)
     }
     Marked(remember(e.asks) { Markdown.plain(e.asks) }, ui(16, if (on) FontWeight.Medium else FontWeight.Normal, if (on) Theme.text else Theme.muted).airy(1.3f), max = if (on) 4 else 2)
+    if (on) PictureThumbs(e.id, e.pictures)
     if (on) e.command?.ifEmpty { null }?.let { Text(it, Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Theme.codeBg).padding(8.dp), style = code(12.5, color = Theme.codeText), maxLines = 2, overflow = TextOverflow.Ellipsis) }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         val about = e.title?.let(Markdown::plain) ?: e.by.words(e.project)
@@ -137,20 +138,21 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
         Ends(end = { NeedBadge(e) }) { Text(e.place, style = ui(15, FontWeight.SemiBold, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         AuthorLine(e.by, e.project, e.at.toLong())
     }
-    if (notice) Asked(e.asks)
+    if (notice) { Asked(e.asks); SharedPictures(e.id, e.pictures) }
     // One asked without the parts: what its message says before the question
     Part(tr("What happened", "Что произошло"), e.brief?.happened?.ifEmpty { null }?.let(ServerText::show) ?: item?.takeIf { e.kind == "question" }?.let { remember(it) { Closing.of(it)?.takeIf { c -> c.question != null }?.rest } })
     Part(tr("What is needed from you", "Что нужно от вас"), e.brief?.need)
     if (waits && e.kind == "ask" && item?.tool == "AskUserQuestion") AskCard(item, chat)
     else if (!notice) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Asked(e.asks)
+        SharedPictures(e.id, if (waits) e.pictures.filter { it.reply.isEmpty() } else e.pictures)
         if (command != null) Output(command, 14, Theme.codeText)
         if (waits) when (e.kind) {
             "ask" -> { val say = settled<Boolean>(item != null) { allow -> decide { store.answer(e, item!!, allow) } }
                 Grid { Press(tr("Don't allow", "Не разрешать"), false, on = item != null) { say(false) }; Press(tr("Allow", "Разрешить"), true, on = item != null) { say(true) } } }
             "signin" -> { var door by rememberSaveable { mutableStateOf<String?>(null) }; Door(store, door, true) { door = it }; MainButton(tr("Sign in", "Войти")) { door = e.signin } }
             "stopped" -> MainButton(tr("Let the tasks go on", "Продолжить задачи")) { decide { store.goOn(e) } }
-            else -> if (e.replies.isNotEmpty()) Replies(e.replies, true, settled(e.id) { words -> decide { store.answer(e, words) } })
+            else -> if (e.replies.isNotEmpty()) PictureReplies(e.id, e.pictures, e.replies, true, settled(e.id) { words -> decide { store.answer(e, words) } })
         }
     }
     Part(tr("What follows", "Что будет дальше"), e.brief?.then?.ifEmpty { null } ?: if (e.need == "allow" && waits && command != null) tr("If you allow it, the step runs once and the work goes on. If not, it doesn't run. Until you answer, it waits.",

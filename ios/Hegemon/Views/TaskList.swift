@@ -1050,7 +1050,7 @@ private struct TaskDetails: View {
             if let asks {
                 let rest = words.dropLast(asks.count).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !rest.isEmpty { MarkdownView(text: rest) }
-                QuestionBlock(question: asks, replies: t.replies ?? []) { reply($0) }
+                QuestionBlock(question: asks, replies: t.replies ?? [], entry: chat.store?.inbox?.open.first { $0.task == t.id }) { reply($0) }
                     .disabled(sending)
                     .id("question")
                     .onGeometryChange(for: QuestionPlace.self) { g in
