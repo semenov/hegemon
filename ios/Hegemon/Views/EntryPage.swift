@@ -153,7 +153,7 @@ struct EntryPage: View {
                     .accessibilityIdentifier("entry.ended")
             }
             if let item = e.item { toChat(item) }
-            CommentsFeed(comments: comments, chat: chat, answering: answering ? e.by : nil, open: e.closed == nil && e.waits)
+            if e.kind != "signin" { CommentsFeed(comments: comments, chat: chat, answering: answering ? e.by : nil, open: e.closed == nil && e.waits) }
         }
         .animation(.snappy, value: e)
     }
