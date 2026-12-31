@@ -7,7 +7,8 @@ extension AppStore {
     /// none of an agent that isn't on the Mac.
     func offered(_ e: Engine) -> [ModelInfo] {
         guard agentList.first(where: { $0.engine == e })?.state != .absent else { return [] }
-        return (models.isEmpty ? Models.fallback : models).filter { $0.on == e && $0.overflow != true }
+        // Another agent's may come first: Claude's panel was empty then, with only its button.
+        return (e == .claude && !models.contains { $0.on == e } ? Models.fallback : models).filter { $0.on == e && $0.overflow != true }
     }
 }
 

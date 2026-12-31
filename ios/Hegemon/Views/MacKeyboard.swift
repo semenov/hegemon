@@ -23,24 +23,26 @@ import SwiftUI
     private(set) var on = false
     @ObservationIgnored private var open: (Route) -> Void = { _ in }
     @ObservationIgnored private var new: () -> Void = {}
+    @ObservationIgnored private var settings: () -> Void = {}
     /// With another computer the new list comes before the old one goes.
     @ObservationIgnored private var owner: UUID?
 
-    func set(_ rows: Rows, by owner: UUID, new: @escaping () -> Void, open: @escaping (Route) -> Void) {
-        (self.owner, self.new, self.open) = (owner, new, open)
+    func set(_ rows: Rows, by owner: UUID, new: @escaping () -> Void, settings: @escaping () -> Void, open: @escaping (Route) -> Void) {
+        (self.owner, self.new, self.settings, self.open) = (owner, new, settings, open)
         if self.rows != rows { self.rows = rows }
         if !on { on = true }
     }
 
     func gone(_ owner: UUID) {
         guard self.owner == owner else { return }
-        (self.owner, new, open) = (nil, {}, { _ in })
+        (self.owner, new, settings, open) = (nil, {}, {}, { _ in })
         (rows, on) = (Rows(), false)
     }
 
     /// Under a panel nothing changes, as under any window that waits for an answer.
     private var free: Bool { MacFiles.root?.presentedViewController == nil }
     func begin() { if free { new() } }
+    func openSettings() { if free { settings() } }
     func go(_ r: Row) { if free { open(r.route) } }
 }
 
@@ -48,9 +50,16 @@ struct MacCommands: Commands {
     private var keys: ListKeys { .shared }
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button(tr("Settings…", "Настройки…")) { keys.openSettings() }.keyboardShortcut(",").disabled(!keys.on)
+        }
         CommandGroup(replacing: .newItem) {
             Button(keys.rows.topics ? tr("New Topic", "Новая тема") : tr("New Project", "Новый проект")) { keys.begin() }
                 .keyboardShortcut("n").disabled(!keys.on)
+        }
+        // The system's own says that there's no help.
+        CommandGroup(replacing: .help) {
+            Button(tr("Lunokod Help", "Справка Lunokod")) { UIApplication.shared.open(URL(string: "https://lunokod.app/docs/")!) }
         }
         CommandMenu(tr("Chats", "Чаты")) {
             if let r = keys.rows.over {
@@ -67,12 +76,13 @@ struct MacCommands: Commands {
 struct TellsMenu: ViewModifier {
     let rows: ListKeys.Rows
     let new: () -> Void
+    let settings: () -> Void
     let open: (Route) -> Void
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: rows, initial: true) { ListKeys.shared.set(rows, by: id, new: new, open: open) }
+            .onChange(of: rows, initial: true) { ListKeys.shared.set(rows, by: id, new: new, settings: settings, open: open) }
             .onDisappear { ListKeys.shared.gone(id) }
     }
 }

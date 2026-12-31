@@ -200,7 +200,15 @@ extension Push: UNUserNotificationCenterDelegate {
     }
 }
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    #if targetEnvironment(macCatalyst)
+    /// The system's Duplicate, Move, Rename and Export are for documents: in "File" they stood gray for good. SwiftUI's commands don't reach them.
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        if builder.system == .main { builder.remove(menu: .document) }
+    }
+    #endif
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         TypeSize.follow()
         UNUserNotificationCenter.current().delegate = Push.shared

@@ -152,7 +152,7 @@ struct TaskMeta: View {
     private func line(_ rest: String) -> some View {
         HStack(spacing: 5) {
             badge
-            if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
+            if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint).fixedSize(horizontal: grip, vertical: false) } // where it just fits it was still cut to "3…"
             if task.doer != .claude, gone == nil {
                 ViewThatFits(in: .horizontal) {
                     Text(task.agentAndMoney)

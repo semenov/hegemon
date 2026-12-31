@@ -7,13 +7,14 @@ final class WideWalk: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private let app = XCUIApplication()
     private var way: String { env["TOWER_WALK"] ?? "landscape" }
+    private var lang: String { env["TOWER_LANG"] ?? "ru" }
     private var missing: [String] = []
     private var n = 0
 
     private func shot(_ name: String) {
         sleep(1)
         n += 1
-        let file = env["TOWER_SHOTS"]! + "/" + way + String(format: "-%02d-", n) + name + ".want"
+        let file = env["TOWER_SHOTS"]! + "/" + way + (lang == "ru" ? "" : "-" + lang) + String(format: "-%02d-", n) + name + ".want"
         FileManager.default.createFile(atPath: file, contents: nil)
         for _ in 0..<40 where FileManager.default.fileExists(atPath: file) { usleep(250_000) }
     }
@@ -26,7 +27,7 @@ final class WideWalk: XCTestCase {
     }
     private func launch(_ more: [String]) {
         app.terminate()
-        app.launchArguments = ["-relay", env["TOWER_RELAY"] ?? "", "-directAsked", "YES", "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] + more
+        app.launchArguments = ["-relay", env["TOWER_RELAY"] ?? "", "-directAsked", "YES", "-AppleLanguages", "(\(lang))", "-AppleLocale", lang] + more
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'Allow', 'Разрешить'}")).firstMatch
         if allow.waitForExistence(timeout: 2) { allow.tap() }
@@ -53,11 +54,22 @@ final class WideWalk: XCTestCase {
         sleep(1)
     }
 
-    func testWalk() throws {
+    override func setUpWithError() throws {
         try XCTSkipIf(env["TOWER_WALK"] == nil, "run by tools/stage-wide.sh")
         XCUIDevice.shared.orientation = way == "portrait" ? .portrait : .landscapeLeft
-        defer { XCUIDevice.shared.orientation = .portrait }
-        if let link = env["TOWER_LINK"] { launch(["-pairLink", link]); sleep(12); shot("paired") }
+    }
+    override func tearDown() {
+        if env["TOWER_WALK"] != nil { print("walk: missing \(missing)") }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testPair() throws {
+        guard let link = env["TOWER_LINK"] else { throw XCTSkip("TOWER_LINK") }
+        launch(["-pairLink", link])
+        XCTAssertTrue(one("list.settings").waitForExistence(timeout: 40))
+    }
+
+    func testList() {
         launch(["-startAtList", "YES"])
         sleep(5); shot("home")
         if tap("list.settings") { shot("settings"); app.swipeUp(); shot("settings-end"); close() }
@@ -67,9 +79,15 @@ final class WideWalk: XCTestCase {
             if tap("inbox.row") { shot("entry"); app.swipeUp(); shot("entry-end"); close() }; close() }
         if tap("today.all") || tap("today.Done", 1) { sleep(1); shot("all-tasks"); close() }
         if tap("today.feed", 2) { shot("feed"); close() }
-        if tap("list.new") { shot("new"); close() }
-        if tap("list.search", 2) { sleep(1); app.typeText("сад"); sleep(1); shot("search") }
+    }
 
+    func testFind() {
+        launch(["-startAtList", "YES"])
+        if tap("list.new", 20) { shot("new"); close() }
+        if tap("list.search", 2) { sleep(1); app.typeText("сад"); sleep(1); shot("search") }
+    }
+
+    func testChat() {
         let booster = "ffffffff-4444-4222-8333-444444444444"
         chat(booster, ["-tasksColumnAway", "NO"]); shot("chat")
         if !one("tasks.column").exists, tap("tasks.open") { shot("tasks") }
@@ -80,10 +98,17 @@ final class WideWalk: XCTestCase {
         if tap("composer.model") { shot("model"); close() }
         if tap("composer.plus") { sleep(1); shot("attach"); close() }
         if tap("files.open", 2) { sleep(1); shot("files"); close() }
+    }
 
+    func testChats() {
         chat("dddddddd-1111-4222-8333-444444444444"); shot("chat-question")
         chat("dddddddd-4444-4222-8333-444444444444"); shot("chat-notice")
         chat("eeeeeeee-2222-4222-8333-444444444444"); shot("general")
+        for n in [5, 7] { chat("dddddddd-\(n)\(n)\(n)\(n)-4222-8333-444444444444"); shot("chat-pictures")
+            if n == 5, tap("question.picture") { sleep(1); shot("picture"); tap("viewer.close") } }
+    }
+
+    func testSend() {
         // Written, sent and answered (the stand-in for Claude), then a dictation out of a file.
         chat("dddddddd-2222-4222-8333-444444444444"); shot("chat-short")
         if tap("composer.field") {
@@ -95,6 +120,43 @@ final class WideWalk: XCTestCase {
             chat("dddddddd-2222-4222-8333-444444444444", ["-demoDictateFile", wav])
             if tap("composer.mic") { sleep(6); shot("dictating"); tap("composer.mic"); sleep(5); shot("dictated") }
         }
-        print("walk: missing \(missing)")
+    }
+
+    /// Files, changes, links to a file's line, search in a chat, a project's site: the server of `serve <dir> more`.
+    func testLinks() {
+        chat("aaaaaaa8-1111-4222-8333-444444444444"); shot("links")
+        for (i, words) in ["строка в большом файле", "несколько строк", "заметки", "их строка"].enumerated() {
+            let l = app.links[words].firstMatch
+            guard l.waitForExistence(timeout: 5) else { missing.append(words); continue }
+            l.tap()
+            // A big text isn't asked about: XCTest reads all of it.
+            sleep(5); shot("line\(i)")
+            if way == "portrait" || way == "landscape" { app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.01)).tap() } else { app.swipeDown() }
+            sleep(1)
+            if one("doc.close").exists { one("doc.close").tap(); sleep(1) }
+        }
+    }
+
+    func testChanges() {
+        launch(["-openChat", "aaaaaaa7-1111-4222-8333-444444444444", "-demoTask", "aaaaaaa7-1111-4222-8333-444444444444/T-hgm-chng22"])
+        if tap("task.changes", 20) { sleep(2); shot("changes")
+            if tap("file:Sources/Garden/Garden.swift") { sleep(3); shot("change") } }
+        launch(["-demoFiles", "hegemon"]); sleep(4); shot("tree")
+        if tap("file:README.md", 10) { sleep(3); shot("file") }
+    }
+
+    func testPlace() {
+        chat("cccccccc-5555-4222-8333-444444444444")
+        if tap("chat.title"), tap("session.search") { sleep(1); app.typeText("бирюзовый"); sleep(3); shot("found")
+            if tap("chatsearch.found") { sleep(3); shot("place") } }
+    }
+
+    func testSites() {
+        chat("aaaaaaa9-1111-4222-8333-444444444444"); shot("sites")
+        for words in ["магазин", "страница"] {
+            let l = app.links[words].firstMatch
+            guard l.waitForExistence(timeout: 5) else { missing.append(words); continue }
+            l.tap(); sleep(8); shot("site-" + (words == "магазин" ? "vite" : "page")); tap("site.close"); sleep(1)
+        }
     }
 }

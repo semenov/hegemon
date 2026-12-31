@@ -580,7 +580,7 @@ struct ChatListView: View {
         .modifier(Searched(on: store.onTopics ? searchesTopics : !store.fewProjects, topics: store.onTopics, ground: background, query: $query))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
         .modifier(TellsMenu(rows: menuRows(over: all.first(where: \.isPlanning), recent + (showAll || recent.isEmpty ? rest : []) + (showArchived ? archived : [])),
-                            new: new, open: { r in
+                            new: new, settings: { hideKeyboard(); settings = true }, open: { r in
             let there = path.last == r
             go(r)
             if there, case .chat(let id) = r { BoxFocus.back(id) } // the focus was elsewhere, in the search say
@@ -1823,6 +1823,15 @@ struct WideSplit: View {
         }
         .onAppear { SidePages.shared.appeared() }
         .onDisappear { SidePages.shared.gone() }
+        // In a narrow window the system starts without the list, and with nothing open there was nothing to do but to guess its button; on the
+        // Mac the menu's commands, which the list tells, were dead too.
+        .task(id: route == nil) {
+            try? await Task.sleep(for: .milliseconds(700)) // the window has its size by then
+            guard !Task.isCancelled, route == nil, right.width > 0, right.minX < 100 else { return }
+            columns = .detailOnly // what it is; it may say `.all` still, and the same again changes nothing
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation { columns = .all }
+        }
         .onChange(of: route) { SidePages.shared.closeAll() }
         .navigationSplitViewStyle(.balanced)
         .overlay {

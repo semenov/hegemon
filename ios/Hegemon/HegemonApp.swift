@@ -137,7 +137,11 @@ enum MacWindow {
             // frame is known only once it's on screen.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 let f = scene.effectiveGeometry.systemFrame
-                if f.width > 0, f.width < 1100 {
+                // Once: whoever made it narrow, to have it beside another window, gets it so at the next launch.
+                let wide = "windowMadeWide"
+                guard f.width > 0, !UserDefaults.standard.bool(forKey: wide) else { return }
+                UserDefaults.standard.set(true, forKey: wide)
+                if f.width < 1100 {
                     scene.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: f.minX, y: f.minY, width: 1100, height: max(f.height, 760))))
                 }
             }
