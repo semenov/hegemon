@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -18,18 +19,63 @@ import java.time.format.DateTimeParseException
     val id: String, val project: String = "", val title: String = "", val updated: String? = null, val status: String = "idle", val engine: String? = null,
     val activity: String? = null, @SerialName("activity_ru") val activityRu: String? = null, val preview: String? = null,
     val waiting: Boolean = false, val unread: Boolean = false, val archived: Boolean = false, val pinned: Boolean = false, @SerialName("need_you") val needYou: Int = 0,
+    val todos: Int = 0, val background: Int = 0, @SerialName("topic_of") val topicOf: String? = null,
 ) {
     /** A status that isn't known is busy too. */
     val busy get() = status != "idle"
     val doing get() = if (Language.russian) activityRu ?: activity else activity
+    /** The chat over all the projects. */
+    val general get() = project.isEmpty()
+    val topic get() = project.startsWith("topic/")
+    val name get() = if (general) General.name else if (topic) ServerText.message(title) /* "New topic" */ else project
+    val at: Instant get() = updated?.let(::instant) ?: Instant.MIN
+
+    /** The chat's own turn, not a task's: the computer calls a chat with a running task "working" on its title. */
+    fun atWork(tasks: List<TaskRow>) = busy && !(status == "working" && activity != null && tasks.any { t -> activity == t.title || t.title == null && (t.text.isEmpty() || activity.startsWith(t.text.take(20))) })
 }
 
-/** A task's row in the list, only what's needed to count them. */
-@Serializable data class TaskRow(val id: String, val chat: String = "", val project: String = "", val stage: String = "running")
+/** What the chat over all the projects is called: the one place. */
+object General {
+    val name get() = tr("General chat", "Общий чат")
+    val over get() = tr("About all projects", "Про все проекты")
+    val about get() = tr("What’s going on and what waits for you, work for any project, a new idea", "Что идёт и что ждёт вас, дело для любого проекта, новая идея")
+}
+
+/** A task's row in the list, what's needed to count and name them. */
+@Serializable data class TaskRow(val id: String, val chat: String = "", val project: String = "", val stage: String = "running", val key: String? = null, val title: String? = null, val text: String = "",
+    val running: Boolean = false, val room: String? = null, val done: Double? = null) {
+    val name get() = title?.ifEmpty { null } ?: text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+    /** An agent is at it. */
+    val going get() = stage == "running" || stage == "waiting" && running
+}
+
+/** What waits for the person, or is told to them (Inbox.swift). */
+@Serializable data class InboxEntry(val id: String, val kind: String = "", val need: String = "decide", val at: Double = 0.0, val chat: String = "", val project: String = "", @SerialName("project_ru") val projectRu: String? = null,
+    val task: String? = null, val failed: Boolean = false, val question: String = "", @SerialName("question_ru") val questionRu: String? = null, val command: String? = null, val closed: Double? = null) {
+    val asks get() = if (Language.russian) questionRu?.ifEmpty { null } ?: question else question
+    val place get() = if (project.isEmpty()) General.name else if (Language.russian) projectRu?.ifEmpty { null } ?: project else project
+    val waits get() = need != "know" && closed == null
+    /** What's needed, in two words. */
+    val needs get() = when (need) {
+        "allow" -> tr("Allow or not", "Нужно разрешение")
+        "do" -> tr("To do by hand", "Нужно сделать вам")
+        "know" -> tr("To know", "Просто знать")
+        else -> if (failed) tr("Didn't go through", "Не получилось") else tr("To decide", "Нужно решение")
+    }
+}
+
+/** The latest thing that happened. */
+@Serializable data class FeedRow(val at: Double = 0.0, val kind: String = "", val project: String = "", val title: String? = null) {
+    val name get() = if (kind == "project") project else title.orEmpty()
+}
+
+/** What a new chat starts on. */
+@Serializable data class StartsOn(val model: String = "", val engine: String? = null)
 
 @Serializable data class Project(
     val name: String, val description: String? = null, val modified: String? = null, @SerialName("last_chat") val lastChat: String? = null,
     val chat: String? = null, val archived: Boolean = false, val pinned: Boolean = false, val connected: String? = null,
+    /** Where it lies: only of one connected from elsewhere. */ val path: String? = null, /** What's wrong with its folder. */ val folder: String? = null,
 ) {
     /** When anything last happened there: its chat, or its files. */
     val active: Instant get() = listOfNotNull(modified, lastChat, connected).maxOfOrNull(::instant) ?: Instant.MIN
@@ -84,6 +130,17 @@ class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val
             // A null says that it's gone, no word that it's as it was
             (rest + m.filterKeys { it !in own }).filterValues { it !is JsonNull })
     }
+
+    // Read here, off the main thread: a new list is only made there
+    val inbox: List<InboxEntry> = (rest["inbox"] as? JsonObject)?.get("open").readRows(InboxEntry.serializer())
+    val waiting = inbox.filter { it.waits }
+    val latest = rest["feed"]?.read(FeedRow.serializer())
+    val start = rest["start"]?.read(StartsOn.serializer())
+    val olderTopics = (rest["older_topics"] as? JsonPrimitive)?.intOrNull ?: 0
+    val agents = Agent.all(rest)
+    val general = chats.rows.find { it.general }
+
+    fun row(id: String) = chats.rows.find { it.id == id } ?: topics.rows.find { it.id == id }
 
     /** As one message, for the disk, or to compare two. */
     val json get() = JsonObject(rest + mapOf("chats" to chats.json, "topics" to topics.json, "tasks" to tasks.json))

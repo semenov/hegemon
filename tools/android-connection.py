@@ -52,7 +52,8 @@ def start(*extra): shell(f'am start -W -n {APP}/.MainActivity ' + ' '.join(extra
 def opens(l): shell(f"am start -W -a android.intent.action.VIEW -d '{l}'")
 def screen():
     out = shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml', quiet=True)
-    return [(html.unescape(m[1]), tuple(map(int, m.groups()[1:]))) for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out)]
+    # What's written, and what a reader for the blind would say: buttons with an icon have only that
+    return [(html.unescape(t), tuple(map(int, m.groups()[1:]))) for m in re.finditer(r'<node ([^>]*)bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', out) for t in re.findall(r'(?:text|content-desc)="([^"]+)"', m[1])]
 def seen(*texts): s = [t for t, _ in screen()]; return all(any(x in t for t in s) for x in texts)
 def tap(text):
     def there(): return next((b for t, b in reversed(screen()) if t == text), None)
@@ -108,7 +109,7 @@ def main():
     fits('still what the whole has', lambda: same() > n)
 
     # Another computer, by its digits
-    tap('MacBook Pro'); tap('Add a computer'); tap('Type the digits')
+    tap('Settings'); tap('Add a computer'); tap('Type the digits')
     code = re.search(r'\d{3} \d{3} \d{3}', cli('b', 'pair', '--no-wait'))[0]
     shell('input text ' + code.replace(' ', '')); time.sleep(1); shot('digits'); tap('Connect')
     fits('tied by the digits, over to it', lambda: seen('base', 'backups', 'monitoring'), 30)
@@ -123,7 +124,7 @@ def main():
     name = shell('settings get global device_name').strip(); cli('a', 'devices', 'revoke', name)
     fits('taken off the list: said at once', lambda: seen('no longer connected to MacBook Pro', 'Connect again', 'city-bike')); shot('removed')
     opens(link('a')); tap('Connect'); fits('a new code brings it back', lambda: seen('MacBook Pro', 'city-bike') and not seen('no longer'), 30)
-    tap('MacBook Pro'); tap('Forget this Mac'); tap('Forget')
+    tap('Settings'); tap('Forget this Mac'); tap('Forget')
     fits('forgotten: the other one is there', lambda: seen('base', 'backups'))
     left = shell(f'run-as {APP} ls no_backup/keys no_backup/lists', quiet=True); assert ID['a'] not in left and ID['b'] in left, left
     fits('and the computer has taken this phone off', lambda: name not in cli('a', 'devices'))

@@ -38,7 +38,10 @@ enum class Glyph(private val path: String, private val fill: Boolean = false) {
     Bubble("M4 5h16v12h-9l-5 4v-4H4z"), Photo("M4 5h16v14H4zM8.500 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 1 0 0-3M4 17l5-4 3 2.500 4-4.500 4 4"), Load("M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v9M8.500 12.500L12 16l3.500-3.500"),
     Select("M12 4v16M9 3c2 0 3 .5 3 2 0-1.500 1-2 3-2M9 21c2 0 3-.5 3-2 0 1.500 1 2 3 2M8 8H3v8h5M16 8h5v8h-5"), ArrowUp("M12 20V4M5.500 10.500L12 4l6.500 6.500"), ArrowDown("M12 4v16M5.500 13.500L12 20l6.500-6.500"), Minus("M5 12h14"), Circle("M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16"), Dotted("M12 4a8 8 0 0 1 4 1.100M19 8a8 8 0 0 1 1 4M19 16a8 8 0 0 1-3 2.900M12 20a8 8 0 0 1-4-1.100M5 16a8 8 0 0 1-1-4M5 8a8 8 0 0 1 3-2.900M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6"),
     Dot("M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10", true), Shield("M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"), Unknown("M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M10 9.500a2 2 0 1 1 2.800 2c-.6.300-.8.600-.8 1.300M12 15.500v.1"),
-    Order("M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3"), Both("M7 8h13M17 5l3 3-3 3M17 16H4M7 13l-3 3 3 3");
+    Order("M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3"), Both("M7 8h13M17 5l3 3-3 3M17 16H4M7 13l-3 3 3 3"),
+    Left("M15 5l-7 7 7 7"), Plus("M12 5v14M5 12h14"), Pin("M9 3h6l-1 6 4 4v2H6v-2l4-4zM12 15v6"), Archive("M3 4h18v5H3zM5 9v11h14V9M10 13h4"), Tray("M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5"),
+    Bars("M6 20v-7M12 20V5M18 20V10"), Stack("M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"), Phone("M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 19h2"),
+    Tablet("M4 4h16v16H4zM11 17.500h2"), Laptop("M5 5h14v11H5zM2 19.500h20"), Dots("M5 11.500v1M12 11.500v1M19 11.500v1"), UpDown("M8 9l4-4 4 4M8 15l4 4 4-4");
 
     val image: ImageVector by lazy {
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(PathParser().parsePathString(path).toNodes(), fill = if (fill) SolidColor(Color.Black) else null,

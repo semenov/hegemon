@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,14 +47,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.delay
@@ -67,7 +63,7 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
 
 /**
  * How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (PairView.swift). At the first launch,
- * for one more (`adding`), or for one this device was taken off (`again`). The language goes to the settings with step 5 of docs/android.md.
+ * for one more (`adding`), or for one this device was taken off (`again`).
  */
 @Composable fun PairPage(tying: Computers.Tying, again: Paired? = null, adding: Boolean = false) {
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -110,13 +106,10 @@ private const val installCommand = "curl -fsSL https://hegemon.semenov.ai/instal
                 if (byHand) Digits(typed, enabled = going == null, changed = { tying.error = null }) { tying.typed(typed.text.toString()) }
                 else if (going == null) QuietButton(tr("Type the digits", "Ввести цифры")) { scanning = false; byHand = true }
                 tying.error?.let { Text(it, style = ui(14, color = Theme.red)) }
-                if (first) Languages()
             }
         }
     }
 }
-
-private fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em)
 
 @Composable private fun Step(n: Int, title: String, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -177,21 +170,4 @@ private fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight 
             }
         })
     MainButton(tr("Connect", "Подключить"), Modifier.alpha(if (ready) 1f else 0.4f), enabled = ready && enabled, press = go)
-}
-
-@Composable private fun Languages() {
-    val context = LocalContext.current
-    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Language", "Язык"), style = ui(14, color = Theme.muted))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Theme.surface).padding(4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-            for (c in Language.Choice.entries) {
-                val on = Language.choice == c
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Theme.raised else Theme.surface)
-                    .selectable(on, role = Role.RadioButton) { Language.pick(context, c) }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(when (c) { Language.Choice.System -> tr("System", "Как в системе"); Language.Choice.English -> "English"; Language.Choice.Russian -> "Русский" },
-                        style = ui(14.5, FontWeight.Medium, if (on) Theme.accent else Theme.text), textAlign = TextAlign.Center)
-                }
-            }
-        }
-    }
 }

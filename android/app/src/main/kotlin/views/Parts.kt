@@ -2,25 +2,73 @@ package ai.semenov.hegemon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What `code` stands between backticks in a text of ours; an agent's Markdown is drawn by the chat. */
 fun withCode(text: String): AnnotatedString = buildAnnotatedString {
@@ -36,3 +84,90 @@ fun withCode(text: String): AnnotatedString = buildAnnotatedString {
 
 @Composable private fun Pressed(modifier: Modifier, enabled: Boolean, press: () -> Unit, content: @Composable BoxScope.() -> Unit) =
     Box(modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = press).heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center, content = content)
+
+/** A yes or a no. */
+@Composable fun Ask(title: String, text: String, yes: String, dangerous: Boolean, say: (Boolean) -> Unit) =
+    AlertDialog({ say(false) }, { TextButton({ say(true) }) { Text(yes, style = ui(15.5, FontWeight.SemiBold, if (dangerous) Theme.red else Theme.accent)) } }, containerColor = Theme.raised,
+        dismissButton = { TextButton({ say(false) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
+        title = { Text(title, style = ui(19, FontWeight.SemiBold)) },
+        text = if (text.isEmpty()) null else ({ Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) }))
+
+/** Something that didn't work. */
+@Composable fun Said(title: String, text: String, close: () -> Unit) =
+    AlertDialog(close, { TextButton(close) { Text("OK", style = ui(15.5, FontWeight.SemiBold, Theme.accent)) } }, containerColor = Theme.raised,
+        title = { Text(title, style = ui(19, FontWeight.SemiBold)) }, text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = ui(15, color = Theme.muted)) })
+
+/** Another name for something. `say` gets null for a no. */
+@Composable fun Rename(now: String, note: String? = null, plain: Boolean = false, good: (String) -> Boolean = { it.isNotBlank() }, say: (String?) -> Unit) {
+    val name = rememberTextFieldState(now); val focus = remember { FocusRequester() }
+    val ok = good(name.text.toString())
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog({ say(null) }, { TextButton({ say(name.text.toString()) }, enabled = ok) { Text(tr("Rename", "Переименовать"), style = ui(15.5, FontWeight.SemiBold, if (ok) Theme.accent else Theme.faint)) } }, containerColor = Theme.raised,
+        dismissButton = { TextButton({ say(null) }) { Text(tr("Cancel", "Отмена"), style = ui(15.5, FontWeight.Medium, Theme.text)) } },
+        title = { Text(tr("Rename", "Переименовать"), style = ui(19, FontWeight.SemiBold)) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+            if (note != null) Text(note, style = ui(15, color = Theme.muted))
+            OutlinedTextField(name, Modifier.fillMaxWidth().focusRequester(focus), textStyle = ui(17, color = Theme.text), lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(if (plain) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, autoCorrectEnabled = !plain), onKeyboardAction = { if (ok) say(name.text.toString()) })
+        } })
+}
+
+/** What opens from below over a page; back, a tap beside it and a pull down close it. `leave` closes it from inside, sliding, and then does what was asked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun Panel(close: () -> Unit, content: @Composable ColumnScope.(leave: (then: () -> Unit) -> Unit) -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true); val scope = rememberCoroutineScope()
+    ModalBottomSheet(close, sheetState = state, sheetMaxWidth = 640.dp, containerColor = Theme.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
+            content { then -> scope.launch { state.hide() }.invokeOnCompletion { close(); then() } }
+        }
+    }
+}
+
+/** A line of a panel's menu. */
+@Composable fun Choice(glyph: Glyph, text: String, color: Color = Theme.text, note: String? = null, press: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = press).heightIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Sign(glyph, 17, if (color == Theme.text) Theme.muted else color)
+        Column { Text(text, style = ui(16, FontWeight.Medium, color)); if (note != null) Text(note, style = ui(12.5, color = Theme.muted)) }
+    }
+
+/** An icon that is a button, as large as a finger. */
+@Composable fun IconPress(glyph: Glyph, label: String, color: Color = Theme.muted, size: Number = 21, press: () -> Unit) =
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = press).semantics { contentDescription = label }, Alignment.Center) { Sign(glyph, size, color) }
+
+/** What's in a bar on top grows with the system's font only so far: it has one line and has to fit. */
+@Composable fun Bounded(most: Float = 1.3f, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most)), content = content)
+}
+
+fun Modifier.wide() = widthIn(max = 700.dp).fillMaxWidth()
+fun quiet(size: Number) = ui(size, color = Theme.muted).copy(lineHeight = 1.4.em)
+
+/** A page over the main screen: the way back, its title, and what it's about, in one column. */
+@Composable fun Page(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Bounded { Row(Modifier.wide().heightIn(min = 56.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back)
+            Text(title, Modifier.semantics { heading() }, style = ui(20, FontWeight.SemiBold))
+        } }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).wide().padding(start = 16.dp, end = 16.dp, top = 8.dp).imePadding().navigationBarsPadding().padding(bottom = 24.dp), Arrangement.spacedBy(20.dp), content = content)
+    }
+
+/** Rows that belong together, on one ground. */
+@Composable fun Section(title: String?, rows: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (title != null) Text(title, Modifier.padding(start = 16.dp).semantics { heading() }, style = ui(13.5, FontWeight.Medium, Theme.muted))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised), content = rows)
+}
+@Composable fun Between(start: Int = 16) = HorizontalDivider(Modifier.padding(start = start.dp), color = Theme.line)
+
+/** The time, looked at anew each minute while the screen is on: drawn once, a row's "now" would stay. */
+@Composable fun minute(): State<Long> {
+    val life = LocalLifecycleOwner.current.lifecycle
+    return produceState(System.currentTimeMillis(), life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { value = System.currentTimeMillis(); delay(60_000 - value % 60_000 + 50) } } }
+}
+
+/** `work` again and again while the page is on the screen. */
+@Composable fun Every(ms: Long, of: Any?, work: suspend () -> Unit) {
+    val life = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(of, life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { work(); delay(ms) } } }
+}

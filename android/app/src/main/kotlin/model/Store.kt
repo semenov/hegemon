@@ -64,6 +64,11 @@ class Store(val computer: Paired, private val world: World) {
     /** Whether it has answered, or failed to, since the app started. */
     var asked by mutableStateOf(false); private set
 
+    /** What was asked for by a tap and didn't work, for the person; any page shows it. */
+    var problem by mutableStateOf<String?>(null)
+    /** The code for one more device, while its page is open. */
+    var adding by mutableStateOf<AddingDevice?>(null)
+
     val linux get() = (list?.rest?.get("system") as? JsonPrimitive)?.contentOrNull == "linux"
 
     private val scope = CoroutineScope(world.scope.coroutineContext + SupervisorJob(world.scope.coroutineContext[Job]))
@@ -256,6 +261,9 @@ class Store(val computer: Paired, private val world: World) {
         val said = a.body as? JsonObject
         throw ServerError(a.status, said?.text("code"), said?.text("error"), server)
     }
+
+    /** Something asked for by a tap: it goes on when the screen is turned or left meanwhile, and `problem` says if it didn't work. */
+    fun act(work: suspend Store.() -> Unit): Job = scope.launch { try { work() } catch (e: RelayError) { problem = e.shown } catch (e: ServerError) { problem = e.shown } }
 
     private suspend fun loadServer() {
         try { call("GET", "/api/version", timeout = 8_000).read(ServerInfo.serializer())?.let { if (it != server) { server = it; save() } } } catch (_: RelayError) {} catch (_: ServerError) {}

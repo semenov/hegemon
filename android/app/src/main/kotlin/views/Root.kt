@@ -1,0 +1,75 @@
+package ai.semenov.hegemon
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
+
+/** Which page is on the screen, and what's asked over it. */
+@Composable fun Root(computers: Computers) {
+    val pages = Pages.remembered(); val store = computers.current; val tying = computers.tying
+    // The page that ties a computer goes once that has worked, also when the app was ended meanwhile
+    val tied = tying.done; var seen by remember { mutableIntStateOf(tied) }
+    LaunchedEffect(tied) { if (tied != seen) { seen = tied; pages.tied() } }
+    SideEffect { Computer.linux = store?.linux == true }
+
+    if (store == null) PairPage(tying) else key(store.computer.id) {
+        val id = store.computer.id
+        val go = { r: Route -> if (r is Route.Pair) tying.error = null; pages.go(id, r) }
+        val back = { if (pages.of(id).last() is Route.Pair) tying.error = null; pages.back(id) }
+        NavDisplay(pages.of(id), onBack = back) { r -> NavEntry(r) { when (r) {
+            Route.Home -> HomePage(computers, store, pages.onTopics(id), { pages.turn(id, it) }, go)
+            Route.Settings -> SettingsPage(store, back, go) { pages.home(id); computers.forget(id) }
+            Route.Devices -> DevicesPage(store, back) { go(Route.AddDevice) }
+            Route.AddDevice -> AddDevicePage(store, back)
+            Route.Account -> AccountPage(store, back)
+            is Route.Pair -> PairPage(tying, again = store.computer.takeIf { r.again }, adding = true)
+            else -> LaterPage(r, store, back)
+        } } }
+    }
+
+    tying.question?.let { q -> Ask(q.title, q.text, tr("Connect", "Подключить"), q.dangerous) { q.say(it) } }
+    if (store == null) return
+    store.problem?.let { Said(tr("Couldn't do that", "Не получилось"), it) { store.problem = null } }
+    if (pages.of(store.computer.id).last() is Route.Pair) return // it says these itself
+    val going = tying.going; val error = tying.error
+    if (going != null && tying.question == null) AlertDialog({}, {}, containerColor = Theme.raised, text = {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(tr("Connecting to $going…", "Подключаюсь к $going…"), style = ui(16, color = Theme.text))
+        }
+    })
+    if (error != null) Said(tr("Couldn't connect", "Не удалось подключиться"), error) { tying.error = null }
+}
+
+/** In place of a page that a later step of docs/android.md makes. */
+@Composable private fun LaterPage(r: Route, store: Store, back: () -> Unit) = Page(when (r) {
+    is Route.Chat -> store.list?.row(r.id)?.name ?: tr("Chat", "Чат")
+    is Route.Draft -> r.project.ifEmpty { tr("New project", "Новый проект") }
+    Route.GeneralDraft -> General.name
+    Route.NewTopic -> tr("New topic", "Новая тема")
+    is Route.Tasks, is Route.Task, Route.Done -> tr("Tasks", "Задачи")
+    Route.Feed -> tr("Activity", "Лента")
+    Route.Usage -> tr("Usage", "Расход")
+    else -> tr("Inbox", "Входящие")
+}, back) {
+    val asks = (r as? Route.Waiting)?.let { w -> store.list?.inbox?.find { it.id == w.entry } }
+    if (asks != null) Note(asks.place, plainLine(asks.asks))
+    Text(tr("This page isn't in the app for Android yet. On an iPhone, an iPad or a Mac it's there.", "Этой страницы в приложении для Android пока нет. На айфоне, айпаде и Маке она есть."), style = quiet(16))
+}

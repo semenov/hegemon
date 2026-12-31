@@ -17,7 +17,7 @@ Steps 1, the ground (hgm-y4v6ee), and 2, the connection (hgm-n6j78w), are there 
 
 ## What there is
 
-The first page (tying a computer), a plain list of projects that leads nowhere yet, the menu of computers. A chat to read, so far only with recorded messages (Reading a chat, below): step 4 joins it to the connection.
+The first page (tying a computer), the main screen with projects and topics, the settings with devices, computers and the email (below, "The main screen and the settings"). A chat to read, so far only with recorded messages ("Reading a chat"): step 4 joins it to the connection, and to `Route.Chat` in `views/Root.kt`. Until then a chat, and also the tasks, the inbox, the usage and new projects, open a page that says it isn't there yet.
 
 ```sh
 tools/android.sh test            # the words of both apps, then the plain tests: 15 s, the first time ever some minutes
@@ -35,7 +35,7 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **Shared files** (the fonts, `backend/russian.json`) are copied by the build, task `Shared` in `app/build.gradle.kts`; a font is `R.font.exo2_semibold`.
 - **The icon** is `tools/Icon.swift` drawn anew as layers (`res/drawable/icon_*.xml`), with one in a single color for Android's themed icons.
 - **Signed with the Mac's debug key** (`~/.android/debug.keystore`) until step 9: an app installed so has to be removed once before ours with the real key.
-- **Left to later steps**: the choice of language goes from the first page into the settings (step 5); a job for GitHub's check (step 9).
+- **Left to later steps**: a job for GitHub's check (step 9).
 
 ## The connection
 
@@ -99,6 +99,18 @@ The first run after an install, not compiled yet: median 1.4 to 3.2, 34 frames o
 **Checked** on Android 16 and 10, both languages, turned in the middle of an answer, 200% on 320 dp. **Not yet**: TalkBack, a picture from the web, a real phone.
 
 **Not there yet**: how a background command's output grows, and its sheet; "Discuss separately" in the long press; saving a picture from the viewer; the names of OpenCode's models; comments under questions and the last line of a task's card (step 5). A short chat is pushed up by a card nobody waited for.
+
+## The main screen and the settings
+
+hgm-xm7pns, Dec 31. The look and the words are the iPhone's (`ListViews.swift`, `Topics.swift`, `SettingsSheet.swift`, `Devices.swift`, `ProjectSheet.swift`), what a finger does is Android's.
+
+- **A new page**: its `Route` is in `views/Pages.kt`, all of them, also those not made yet; `Root` (`views/Root.kt`) says which screen a route is. What isn't made goes to `LaterPage`: put your screen in the `when` there and it opens from everywhere it should. Navigation 3 (`NavDisplay`) shows them, with the system's own gesture back.
+  What's open is kept for each computer apart and outlives Android's ending the app (`Pages.remembered`), so a route holds IDs only, never what was read.
+- **Parts to build from** (`views/Parts.kt`): `Page` (a title, back, a column), `Section` with `Between`, `Panel` (from below; `leave { }` closes it and then does it), `Choice` (a line of its menu), `Ask`, `Said`, `Rename`, `IconPress` (48 dp), `Bounded` (a bar on top grows with the system's font only by 1.3), `minute()`, `Every(ms)`: both stand still off the screen.
+- **Decided**: settings, devices and the email are pages, not panels: back leads out of each. A long press on a row in place of the iPhone's swipes, which on Android belong to going back. The computers' menu over the list only with two or more; one more is added, and one forgotten, in the settings.
+- **An action** is a function on `Store` in `model/Actions.kt`: `act { call(...) }` shows what went wrong by itself (`store.problem`). Nothing is changed in the list by the app itself: the change comes from the computer half a second later.
+- **The logic is without Compose** and tested so (`HomeTest`): `model/Home.kt` (order, search, "few projects"), `model/Agents.kt` (the card of limits). The usage page takes its windows and colors from there.
+- **Not taken over from the iPhone**: the bars of finished tasks on the tasks' card; the app beginning in the only project's chat (`FewProjects.start`): with the page of a chat, step 3 and 4; the model and agent of new chats and "When it's done" in the settings: with the choice of a model (step 4) and the notifications (step 6); the speech model (step 7).
 
 ## Which technology
 

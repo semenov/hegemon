@@ -107,11 +107,6 @@ private fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant()
     }
 }
 
-enum class Engine(val tag: String, val title: String) {
-    Claude("claude", "Claude"), Codex("codex", "Codex"), OpenCode("opencode", "OpenCode"), Antigravity("antigravity", "Antigravity");
-    companion object { fun of(tag: String?) = entries.firstOrNull { it.tag == tag } }
-}
-
 @Immutable @Serializable data class ChatState(
     val status: String = "idle", val activity: String? = null, @SerialName("activity_ru") val activityRu: String? = null, @SerialName("turn_start") val turnStart: String? = null,
     val compacting: Boolean = false, val own: Boolean = false, val background: List<BgTask> = emptyList(),
