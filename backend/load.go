@@ -524,7 +524,7 @@ func loadText(m machine, given []grant, list []ticket) string {
 	}
 	load := "can't be told here"
 	if !m.NoLoad {
-		load = fmt.Sprintf("%d cores, load %.1f over the last minute (%.0f%%)", m.Cores, m.Load, 100*m.Load/float64(m.Cores))
+		load = fmt.Sprintf("%d cores, load %.1f (%.0f%%)", m.Cores, m.Load, 100*m.Load/float64(m.Cores))
 	}
 	fmt.Fprintf(&b, "Memory: %s\nDisk: %s of %s free\nProcessors: %s\n", memory, inGB(m.DiskFree), inGB(m.Disk), load)
 	var g need

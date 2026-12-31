@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -559,7 +560,32 @@ func loadNow() (float64, error) {
 	if err != nil || len(w) < 2 {
 		return 0, errors.New("the load can't be told")
 	}
-	return strconv.ParseFloat(strings.ReplaceAll(w[1], ",", "."), 64)
+	load, err := strconv.ParseFloat(strings.ReplaceAll(w[1], ",", "."), 64)
+	if cores := float64(runtime.NumCPU()); err == nil && load > 2*cores {
+		if s, err := shortly("/usr/sbin/iostat", "-n", "0", "-c", "3", "-w", "1"); err == nil {
+			load = trueLoad(load, cores, s)
+		}
+	}
+	return load, err
+}
+
+// trueLoad: a high load average isn't always work. A simulator that starts brings hundreds of programs that mostly wait, for the disk or for
+// compressed memory: on Dec 31 it was 137 for 14 cores while two thirds of the processors' time was idle, and builds stood for ten minutes
+// "overloaded". So then it goes by how busy the processors really are, by iostat's last two seconds.
+func trueLoad(load, cores float64, iostat string) float64 {
+	busy, n := 0.0, 0.0
+	lines := strings.Split(strings.TrimSpace(iostat), "\n")
+	for _, l := range lines[min(3, len(lines)):] { // two of headings, and the first line is since the Mac was started
+		if w := strings.Fields(l); len(w) >= 3 {
+			if idle, err := strconv.ParseFloat(w[2], 64); err == nil {
+				busy, n = busy+1-idle/100, n+1
+			}
+		}
+	}
+	if n == 0 || busy/n >= 0.85 {
+		return load
+	}
+	return min(load, busy/n*cores)
 }
 
 func shortly(name string, args ...string) (string, error) {

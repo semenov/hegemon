@@ -120,6 +120,19 @@ final class TwoTasks: XCTestCase {
         }
     }
 
+    /// Up to as many as the server lets (6): `tools/stage-few.py`, in the project with git.
+    func testSix() {
+        staged("b0")
+        panel()
+        XCTAssertTrue(number(6).waitForExistence(timeout: 5))
+        XCTAssertFalse(number(7).exists)
+        pick(6)
+        Tasks.shot(app, "six")
+        close()
+        XCTAssertTrue(app.buttons["tasks.atonce"].firstMatch.label.contains("6"))
+        Tasks.shot(app, "six-list")
+    }
+
     private var few: XCUIElement { app.descendants(matching: .any)["tasks.atonce.few"].firstMatch }
 
     /// Why fewer go than the number says: `tools/stage-few.py`, a chat for each reason. TOWER_RU=1 for Russian.

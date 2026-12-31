@@ -66,7 +66,7 @@ const (
 	// Copies of a project that waiting tasks keep, beside those of the tasks being done; and what has to stay free on
 	// the disk for one more: a copy with an app built in it takes gigabytes. Where more go at once, as many as go (Chat.maxHeld).
 	leastHeld = 3
-	diskLeft = 20 << 30
+	diskLeft  = 20 << 30
 )
 
 var longWatch = 2 * time.Second
