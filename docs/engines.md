@@ -144,7 +144,7 @@
 ## What's installed and signed in
 
 `backend/agents.go`, for the app's screen of agents (`docs/projects-list.md`). Each program is asked itself, no model is called, nothing is taken of the limits,
-no token is read, and the account's email and name aren't kept or sent. Asked at the start, every 6 hours (Antigravity every half hour), when the app
+no token is read, and the account's email and name aren't kept or sent. Asked at the start, every 6 hours (Antigravity every half hour; all every 15 s while an app looks at the list and none is ready, so a sign-in made in a terminal is seen), when the app
 connects (not oftener than every 5 minutes) and when that screen opens. While tasks are being done, their agents' limits alone are asked oftener (`spareLoop`): every 5 minutes, from 70% every 2, from 85% every minute. Kept in `agents.json`, sent with the list as `agents`. No answer leaves what was known.
 
 - Claude: `claude auth status` (JSON; signed out it exits with 1), then **its limits by `get_usage`**, a control request on stream-json that gives what /usage shows

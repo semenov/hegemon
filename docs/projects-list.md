@@ -404,7 +404,8 @@
     - Until then a project could be several repositories side by side, with the files between them merged by us (`loose.go`, `projectRepos`; Dec 24). Taken out: nobody used it. It's in git's history before hgm-yfupc3.
     - Why always: a task begun in the folder with "one at a time" stood in the way of the second once two were set (hgm-pxqumm).
   - **New projects get git at once** (`beginGit`, names.go; the user, Dec 25: "yes, git at once in new ones"; "in the old ones too" he didn't pick): New, HQ, `hegemon handoff --new`. `git init` (main, or their own `init.defaultBranch`) and an empty commit
-    "Start", no remote. Without git on the computer, or a name and an email for commits, the project is made without it, and goes one at a time.
+    "Start", no remote. Without git on the computer the project is made without it, and goes one at a time, for good.
+    A new computer's git knows no name and email for commits, so "Start" is Hegemon's own then (`hegemon@localhost`) and nothing is set for later ones; till Dec 31 such a project was made without git, silently. An agent copes with it by itself: macOS makes a name up, on Linux git refuses and Haiku set one for that repository (tried once).
   - Agreed with the user, Dec 24: copies used in turn, so builds stay warm; the task's own agent merges, one at a time; installs only from main. The rest is ours:
   - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1-6] [--rules | --no-rules]`.
     `parallelPrompt` sends the agent to `hegemon parallel`, whose answer (`parallelSteps`) has it look at the project first, ask two questions at most, and write what's shared and under which name it's held (`hegemon use`),

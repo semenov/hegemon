@@ -21,7 +21,7 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 
 - Tart 2.43.0 (openai/tart, was Cirrus Labs'; license FSL: free for anything but a competing product), taken from its GitHub release by its sum, signed and notarized. Not from Homebrew: its `softnet` isn't needed. UTM can't be driven so.
 - The image `ghcr.io/cirruslabs/macos-golden-gate-vanilla`: Apple's macOS with a user `admin` (password `admin`) logged in, ssh, no Xcode tools. Its Gatekeeper is off, `new` turns it on. Apple's license allows two such machines at once on a Mac.
-- **All of it is in `~/.hegemon/vm`**, 33 GB (the download is 31). `tools/vm.sh remove` deletes it. A machine is a copy-on-write clone: it takes only what it changes, some GB, until it's thrown away.
+- **All of it is in `~/.hegemon/vm`**, 33 GB (the download is 31; 22 minutes on Dec 31, when it was fetched again). `tools/vm.sh remove` deletes it. A machine is a copy-on-write clone: it takes only what it changes, some GB, until it's thrown away.
 - 4 processors, 6 GB of memory while it's on (`HEGEMON_VM_MEMORY`, in MB).
 - The server's restart cuts it off with everything in the background; the next run clears what's left. `setup` goes on from where it stopped.
 

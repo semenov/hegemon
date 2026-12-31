@@ -91,7 +91,7 @@ removed on the computer or on the phone goes from both lists.
 - `tools/sign.sh` signs with an Apple Development certificate from Xcode. Without one macOS takes every build for a new program and asks about Documents, Photos
   and so on again (`docs/mac-permissions.md`). For others it has to be signed by us with a Developer ID and notarized.
 - `hegemon install` keeps the PATH of the shell it was run in (`main.go:196`): node, cargo or an agent installed later somewhere unusual isn't found until it's run again.
-- A new Mac has no git until Apple's command line tools are installed, and calling it opens a window that offers them. The server calls git in many places. Not tried on a clean Mac.
+- ~~A new Mac has no git until Apple's command line tools are installed, and calling it opens a window that offers them. The server calls git in many places.~~ Tried Dec 31: no such window came by itself in a first project without git; the first launch has a button for it.
 - `/usr/bin/trash` is there only since macOS 15 (its man page): on an older one a project can't be deleted (`archive.go:71`, `copies.go:741`). Say which macOS is needed, or move to the Trash another way.
 - It builds for Intel Macs too (checked: the build only).
 - The Mac sleeps: `caffeinate` holds it only while tasks are there (`auto.go:954`). A friend's laptop with a closed lid is simply "Offline", so this has to be said.
@@ -180,7 +180,7 @@ on a machine, why it's so, what was checked. Left:
 6. ~~Installing with one command, and a way to update.~~ Done, 0.1.0 on Dec 25, `docs/release.md`.
 7. ~~The first launch: the first screen, the agents~~ (Dec 25, `docs/first-launch.md`). The projects are picked there too, wherever they lie, guarded ones as well (`docs/places.md`); the folder for new ones isn't asked (`~/Dev`; the user, Dec 25).
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
-9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
+9. ~~A trial on a clean account or another Mac, from nothing to the first answer.~~ Done Dec 31 (hgm-2mtvch), on a clean macOS and a clean Linux, with a stand-in for the agent: `docs/first-launch.md`, The whole way. Left for the friend's own computer: a real sign-in.
 
 **Step 2, after the first friend**, by what they stumble on: one Mac app with the server inside, which updates itself; dictation's model by a button, languages other than Russian; "Report a problem"; ~~the contract written down~~ (Dec 29);
 "Mac" out of the old texts; several computers in one app; TestFlight.

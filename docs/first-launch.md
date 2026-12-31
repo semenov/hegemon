@@ -7,7 +7,7 @@
 - **iPhone and iPad** begin at the command (copy, or send it to oneself) and the code: `PairView`, the same as "Add a computer" and "Connect again". The digits are behind a button there; the camera is the main way.
 - **A server that's here already ties the app by itself, without a question** (the user's own Mac). After "Forget" the page says it's here and connects.
 - **The agent** (`AgentsPage`): one is ready there, and the app begins at once, the page is only a moment's "Looking". None: which subscription the person has (`docs/agent-setup.md`), and after the sign-in it begins by itself; "Later" is there too.
-  A Mac without git has it said here, and then the page waits for a press.
+  A Mac without git has it said here with a button (`GitCard`: `xcode-select --install`, then its window is brought forward, it begins behind ours); the card goes by itself once git is there, two minutes in the virtual Mac. While it's there the page waits for a press.
 - The steps after tying go on though there's a computer: `FirstLaunch.going` keeps them on the screen, set *before* the pairing. `RootView`'s `.id` stays the same meanwhile, or the page would be made anew in the middle of it.
   A debug build's `-pairLink` skips the agents' page (`-demoLaunch agents` keeps it).
 
@@ -37,3 +37,20 @@ A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), ope
 
 Checked before the steps were taken out: Connecting (`testFirst`, `testDigits`) on the iPhone and the iPad, `SeveralComputers/testMenu`; on the Mac the whole way with a trial release and the real steno from GitHub: installing, a letter, the agents, the network gone, removing the voice, removing the
 server and putting it back. Checked since in the virtual Mac (`docs/vm.md`): real clicks, the installation from hegemon.semenov.ai, a Mac without git, the server's staying after the app quits (a real `~/Library/LaunchAgents` there). Not checked: an Intel Mac.
+
+## The whole way, walked on clean computers (hgm-2mtvch, Dec 31)
+
+From the installation to the first finished task and a restart of the computer: Ubuntu 24.04 (multipass) and macOS 27 (`docs/vm.md`), with 0.1.1 from the site and with this code; from the phone and from the Mac; no agent, one agent (a stand-in), no git, no `~/Dev`; both languages.
+The command takes 6-7 s, on both; after a restart all is back by itself; a real notification came to the simulator through the real relay.
+
+Mended, each a place where one stopped or lost something without a word:
+
+- **`hegemon pair`, `claude auth login`: "command not found".** `~/.local/bin` isn't in a new Mac's PATH at all, on Linux only after the next login. So texts give `~/.local/bin/hegemon ...`, the server's own words what works in that terminal (`calledHere`), and an agent's command comes with its path from the computer (`program` in `agents`).
+  Turned down: adding a line to the shell's settings; it would help only in the next window, and it's the person's file.
+- **New projects were without git** where git knew no name for commits: `docs/projects-list.md`, In copies.
+- **A sign-in made in a terminal** was seen only with that sheet open, else within 6 hours. Now in 15 s.
+- **The question about notifications** stood over "Which subscription do you have?". It comes with the first message (`Push.enable(may:)`, `somethingSaid`).
+- **git on a Mac** was a command to copy out by hand, broken in the middle; a button now.
+- **On the Mac the field lost the cursor** when a draft became a chat (`Composer.begun`).
+
+Seen and left: the note about bubblewrap at the installation on Linux sends one to the docs. Not tried: a real sign-in to its end and a real agent's first answer there; the camera; Gatekeeper with an app that's downloaded.
