@@ -44,8 +44,11 @@ def asleep():
 
 def home():
     """From the direct way to the relay, with a message in the middle of it."""
-    start(f'--es relay ws://127.0.0.1:{PORT}') # allowed at home from now on
+    if 'state UP' not in shell('ip addr show wlan0'): shell('cmd wifi connect-network AndroidWifi open') # the emulator forgets its own at times
+    fits("the emulator's own Wi-Fi", lambda: 'state UP' in shell('ip addr show wlan0'), 40)
+    shell(f'am force-stop {APP}'); start(f'--es relay ws://127.0.0.1:{PORT}'); tap('shop') # a new process: byRelay holds as long as the old one lives
     last = lambda: re.findall(r'connected in \d+ ms(, directly)?|(going over to the direct way)', log())[-1:]
+    shell('svc wifi disable'); time.sleep(2); shell('svc wifi enable') # coming home: the direct way is tried at once, else after a minute if the relay was quicker
     fits('directly', lambda: any(last()[0]), 60); write('D one'); time.sleep(0.5)
     x0, y0, x1, y1 = next(b for t, b in reversed(screen()) if t == 'Send'); shell(f'svc wifi disable; input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
     there('D one'); fits('by the relay', lambda: not any(last()[0])); shell('svc wifi enable')
