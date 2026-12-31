@@ -1,0 +1,26 @@
+#!/bin/zsh
+# The server's tests with -race on GitHub's machines, free for a public repository, instead of on this Mac: tools/test-there.sh (docs/testing.md,
+# GitHub). Of what's committed here, and what's committed becomes public by it, as it will with main anyway. It pushes the branch as
+# check/<name>, waits, says what failed and removes that branch. Some minutes: run it in the background and go on meanwhile.
+cd "${0:A:h}/.." || exit 1
+[[ -z $(git status --porcelain) ]] || echo "what isn't committed isn't tried"
+sha=$(git rev-parse HEAD) branch=check/$(git branch --show-current | tr -c 'a-zA-Z0-9\n' -)-${sha:0:8}
+repo=$(git remote get-url origin | sed -E 's|.*github.com[:/]||; s|\.git$||')
+git push -q --force origin ${sha}:refs/heads/$branch || exit 1
+trap 'git push -q --delete origin $branch 2>/dev/null' EXIT
+trap '[[ -n $id ]] && gh run cancel $id -R $repo >/dev/null 2>&1; exit 130' INT TERM HUP
+for i in {1..30}; do
+  id=$(gh run list -R $repo --workflow server.yml --branch $branch --limit 1 --json databaseId -q '.[].databaseId') && [[ -n $id ]] && break
+  sleep 3
+done
+[[ -n $id ]] || { echo "GitHub started nothing for $branch: tools/test.sh -race here instead"; exit 1; }
+echo "https://github.com/$repo/actions/runs/$id"
+for i in {1..120}; do # 20 minutes; one lost answer is no end
+  now=$(gh run view $id -R $repo --json status,conclusion -q '.status + " " + .conclusion' 2>/dev/null)
+  [[ $now = completed* ]] && break
+  sleep 10
+done
+[[ $now = "completed success" ]] && { echo ok; exit 0; }
+gh run view $id -R $repo --log-failed 2>/dev/null | sed -nE 's/^[^\t]*\t[^\t]*\t[^ ]* :: //p' | head -60
+echo "failed: ${now:-no answer from GitHub}; all of it: gh run view $id -R $repo --log-failed"
+exit 1

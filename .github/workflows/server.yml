@@ -1,0 +1,49 @@
+# The server's tests with -race for a task's branch, instead of on the user's Mac: tools/test-there.sh pushes the branch as check/<name>, waits
+# and removes it (docs/testing.md, GitHub). Nothing else starts it. Standard Linux machines only: they are free for a public repository. No secrets.
+name: server
+
+on:
+  push:
+    branches: ["check/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  race:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    name: part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go test -race -c -o /tmp/heg.test .
+        working-directory: backend
+      - name: tests
+        working-directory: backend
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          /tmp/heg.test -test.list . | grep '^Test' | awk -v p=$PART 'NR%3==p' | awk '{print > ("/tmp/part." (NR%4))}'
+          pids=; bad=0
+          for p in /tmp/part.?; do
+            /tmp/heg.test -test.timeout 10m -test.run "^($(paste -sd'|' $p))\$" > $p.out 2>&1 & pids="$pids $!"
+          done
+          for p in $pids; do wait $p || bad=1; done
+          # "::" in front: tools/test-there.sh shows these lines
+          grep -hE '^ *(--- FAIL|panic:|WARNING: DATA)|_test.go:[0-9]+: ' /tmp/part.*.out | grep -v ' POST \| PATCH \| GET ' | cut -c1-400 | head -60 | sed 's/^/:: /'
+          [ $bad = 0 ] || cat /tmp/part.*.out | tail -c 200000
+          exit $bad
