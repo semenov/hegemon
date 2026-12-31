@@ -10,7 +10,7 @@ On Dec 31 (hgm-pbpyws; the user: "Yes, we take Lunokod"). Written in Latin lette
   `LSHasLocalizedDisplayName`, a `CFBundleDisplayName` that is the file's name (only on the Mac), the real one in each `InfoPlist.strings`. Without any of the three the Finder shows the file's name.
 - Texts saved before with the old name are still translated (`ServerText.say`, both apps). `namesUs` knows both names.
 - iOS may go on showing the old name on notifications for a while, as it did with Tower: it keeps it by the bundle id.
-- The relay's `MAIL_FROM` has the sender's name in it, outside the repository: it changes with the relay's next deployment.
+- The relay's `MAIL_FROM` has the sender's name in it, outside the repository: "Lunokod" since the relay's deployment on Dec 31 (hgm-6mvkx4), the address in it as before.
 
 # Tower became Hegemon: names, addresses, folders
 
