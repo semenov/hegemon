@@ -130,7 +130,7 @@ beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
 - The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`: the copy's own, never the project folder's, and make no others.
-  It's shut down after five minutes unused (what's installed stays), and may wait for memory before it starts: run the script anew before each piece of work, with a long timeout.
+  It's shut down after five minutes unused, or within a minute when something waits for memory (what's installed stays), and may wait before it starts: build first, then run the script, anew before each piece of work, with a long timeout. The same for Android's emulator.
 - Before `hegemon task merge`: rebase onto main and run all the checks, once. The turn is for the merge only: rebase if main has moved, a quick build of what changed (`../tools/go.sh vet .`, the app for the simulator), check again only where the others changed the same, `hegemon task land`. That frees the turn. No builds for the phone and the Mac here: `tools/deliver.py` has its own.
 - Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
 - After `hegemon task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.

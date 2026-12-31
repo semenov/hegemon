@@ -26,6 +26,7 @@ passed=$HOME/Library/Caches/hegemon-tests-passed
 [[ $(uname) = Darwin ]] || passed=${XDG_CACHE_HOME:-$HOME/.cache}/hegemon-tests-passed
 if [[ -z $HEGEMON_HEAVY || -z $HEGEMON_WORDS ]]; then
   ../tools/words.py || exit 1 # the words of the iPhone's app and of Android's, a second
+  [[ $(uname) != Darwin ]] || python3 ../tools/sim-idle-check.py || exit 1 # who shuts down unused simulators, a second
   if [[ -z $again ]] && key=$(state) && [[ -e $passed/$key-race || -z $race && -e $passed/$key ]]; then
     echo "ok: just this has passed already, nothing the tests look at has changed since (--again runs them all the same)"
     exit 0

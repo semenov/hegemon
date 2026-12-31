@@ -44,8 +44,9 @@ const (
 
 // Variables for the tests.
 var (
-	grantFor  = 2 * time.Minute // so long what was let go is counted by its word; after that it's in what's measured
-	passFor   = 5 * time.Minute // so long a smaller one may go past one that doesn't fit yet
+	grantFor  = 2 * time.Minute  // so long what was let go is counted by its word; after that it's in what's measured
+	cpuFor    = 30 * time.Second // so long a start's work may not show in the load yet: the next ones go one after another
+	passFor   = 5 * time.Minute  // so long a smaller one may go past one that doesn't fit yet
 	roomPoll  = time.Second
 	cpuWait   = 10 * time.Minute // the processors are only slow, never full
 	roomWait  = 30 * time.Minute // for memory and disk
@@ -85,6 +86,11 @@ type grant struct {
 	ID    string `json:"id"`
 	At    int64  `json:"at"`              // unix ms
 	Stays bool   `json:"stays,omitempty"` // what it starts outlives the command: a machine, a container
+}
+
+// starts: its work isn't in the measured load yet.
+func (g grant) starts(now time.Time) bool {
+	return g.CPU && now.Sub(time.UnixMilli(g.At)) < cpuFor
 }
 
 // machineEnv names a file with the numbers to go by instead, for tests: none of them loads the computer.
@@ -143,17 +149,20 @@ func (m machine) never(n need) error {
 // short is what's missing for it now, nil if it fits. given: let go just now, and not in the measures yet.
 func (m machine) short(n need, given []grant) *lacks {
 	var memory, disk int64
-	load := m.Load
+	load, most := m.Load, 2*float64(m.Cores)
 	for _, g := range given {
 		memory, disk = memory+g.Memory, disk+g.Disk
-		if g.CPU {
-			load += float64(m.Cores) / 2
+		if g.starts(time.Now()) { // beside one that only starts there has to be room really
+			load, most = load+float64(m.Cores)/2, float64(m.Cores)
 		}
 	}
 	if n.Memory > 0 && !m.NoMemory {
 		free := m.spare()
 		if memoryGives && !m.Warned && !m.Pressed { // while macOS doesn't complain, it finds room for something small
 			free = max(free, 2*gb)
+		}
+		if memoryGives && m.Warned && memory == 0 && n.Memory <= 2*gb { // something small goes into the reserve, one at a time: else all stand with 2.4 GB free
+			free = max(free, m.Free)
 		}
 		if free -= memory; n.Memory > free {
 			return &lacks{"memory", n.Memory, max(free, 0)}
@@ -162,7 +171,7 @@ func (m machine) short(n need, given []grant) *lacks {
 	if free := m.DiskFree - diskKeep - disk; n.Disk > 0 && n.Disk > free {
 		return &lacks{"disk", n.Disk, max(free, 0)}
 	}
-	if n.CPU && !m.NoLoad && load > 2*float64(m.Cores) {
+	if n.CPU && !m.NoLoad && load > most {
 		return &lacks{"cpu", 0, int64(100 * load / float64(m.Cores))}
 	}
 	return nil
@@ -285,7 +294,8 @@ func (t *ownTicket) takeRoom() (*lacks, error) {
 			return nil
 		}
 		s := m.short(*o.Need, given)
-		if s != nil && s.What == "cpu" && waited(o) >= cpuWait {
+		// Those that have waited long enough go too, but not all of them in one moment: on Dec 31 five did, and the load was 141 for 14 cores.
+		if s != nil && s.What == "cpu" && waited(o) >= cpuWait && !slices.ContainsFunc(given, func(g grant) bool { return g.starts(now) }) {
 			return nil
 		}
 		return s

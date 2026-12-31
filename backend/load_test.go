@@ -29,6 +29,7 @@ func setMachine(t *testing.T, change func(m *machine)) {
 func TestRoomFits(t *testing.T) {
 	keep := idle.keep()
 	with := func(change func(m *machine)) machine { m := idle; change(&m); return m }
+	starts := grant{need: need{CPU: true}, At: time.Now().UnixMilli()}
 	small, vm := need{Memory: gb}, need{Memory: 8 * gb, Disk: 20 * gb}
 	for name, x := range map[string]struct {
 		m     machine
@@ -36,21 +37,24 @@ func TestRoomFits(t *testing.T) {
 		given []grant
 		want  string
 	}{
-		"room":              {idle, vm, nil, ""},
-		"little memory":     {with(func(m *machine) { m.Free = keep + 5*gb }), vm, nil, "memory"},
-		"just enough":       {with(func(m *machine) { m.Free = keep + 8*gb }), vm, nil, ""},
-		"taken by another":  {with(func(m *machine) { m.Free = keep + 12*gb }), vm, []grant{{need: vm}}, "memory"},
-		"pressed":           {with(func(m *machine) { m.Pressed = true }), small, nil, "memory"},
-		"warned, room":      {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), vm, nil, ""},
-		"warned, less":      {with(func(m *machine) { m.Warned, m.Free = true, keep+8*gb }), vm, nil, "memory"},
-		"warned, taken":     {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), small, []grant{{need: vm}}, "memory"},
-		"warned, full":      {with(func(m *machine) { m.Warned, m.Free = true, 0 }), small, nil, "memory"},
-		"little disk":       {with(func(m *machine) { m.DiskFree = 24 * gb }), vm, nil, "disk"},
-		"disk, by another":  {with(func(m *machine) { m.DiskFree = 40 * gb }), vm, []grant{{need: need{Disk: 20 * gb}}}, "disk"},
-		"busy":              {with(func(m *machine) { m.Load = 17 }), need{CPU: true}, nil, "cpu"},
-		"busy by those now": {with(func(m *machine) { m.Load = 1 }), need{CPU: true}, []grant{{need: need{CPU: true}}, {need: need{CPU: true}}, {need: need{CPU: true}}, {need: need{CPU: true}}}, "cpu"},
-		"busy, but no work": {with(func(m *machine) { m.Load = 90 }), small, nil, ""},
-		"can't be told":     {with(func(m *machine) { m.Free, m.Load, m.NoMemory, m.NoLoad = 0, 0, true, true }), need{Memory: 8 * gb, CPU: true}, nil, ""},
+		"room":                {idle, vm, nil, ""},
+		"little memory":       {with(func(m *machine) { m.Free = keep + 5*gb }), vm, nil, "memory"},
+		"just enough":         {with(func(m *machine) { m.Free = keep + 8*gb }), vm, nil, ""},
+		"taken by another":    {with(func(m *machine) { m.Free = keep + 12*gb }), vm, []grant{{need: vm}}, "memory"},
+		"pressed":             {with(func(m *machine) { m.Pressed = true }), small, nil, "memory"},
+		"warned, room":        {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), vm, nil, ""},
+		"warned, less":        {with(func(m *machine) { m.Warned, m.Free = true, keep+8*gb }), vm, nil, "memory"},
+		"warned, taken":       {with(func(m *machine) { m.Warned, m.Free = true, 2*keep+8*gb }), small, []grant{{need: vm}}, "memory"},
+		"warned, full":        {with(func(m *machine) { m.Warned, m.Free = true, 0 }), small, nil, "memory"},
+		"little disk":         {with(func(m *machine) { m.DiskFree = 24 * gb }), vm, nil, "disk"},
+		"disk, by another":    {with(func(m *machine) { m.DiskFree = 40 * gb }), vm, []grant{{need: need{Disk: 20 * gb}}}, "disk"},
+		"busy":                {with(func(m *machine) { m.Load = 17 }), need{CPU: true}, nil, "cpu"},
+		"busy by those now":   {with(func(m *machine) { m.Load = 1 }), need{CPU: true}, []grant{starts, starts}, "cpu"},
+		"one just started":    {with(func(m *machine) { m.Load = 1 }), need{CPU: true}, []grant{starts}, ""},
+		"busy beside a start": {with(func(m *machine) { m.Load = 6 }), need{CPU: true}, []grant{starts}, "cpu"},
+		"it shows by now":     {with(func(m *machine) { m.Load = 6 }), need{CPU: true}, []grant{{need: need{CPU: true}}, {need: need{CPU: true}}}, ""},
+		"busy, but no work":   {with(func(m *machine) { m.Load = 90 }), small, nil, ""},
+		"can't be told":       {with(func(m *machine) { m.Free, m.Load, m.NoMemory, m.NoLoad = 0, 0, true, true }), need{Memory: 8 * gb, CPU: true}, nil, ""},
 	} {
 		got := ""
 		if l := x.m.short(x.n, x.given); l != nil {
@@ -62,6 +66,21 @@ func TestRoomFits(t *testing.T) {
 	}
 	if l := with(func(m *machine) { m.Free = 0 }).short(need{Memory: 2 * gb}, nil); (l == nil) != memoryGives {
 		t.Errorf("something small while the system doesn't complain: %v", l)
+	}
+	warned := with(func(m *machine) { m.Warned, m.Free = true, keep/2+gb })
+	for name, x := range map[string]struct {
+		n     need
+		given []grant
+		want  bool
+	}{
+		"small":           {small, nil, memoryGives},
+		"not so small":    {need{Memory: 3 * gb}, nil, false},
+		"one at a time":   {small, []grant{{need: small}}, false},
+		"more than there": {need{Memory: 2 * gb}, nil, false},
+	} {
+		if l := warned.short(x.n, x.given); (l == nil) != x.want {
+			t.Errorf("little left at a warning, %s: %v", name, l)
+		}
 	}
 	for name, x := range map[string]struct {
 		m    machine
@@ -248,6 +267,16 @@ func TestRoomEnds(t *testing.T) {
 	}
 	if l, err := inRoomLine(t, need{CPU: true}, cpuWait+time.Second).takeRoom(); err != nil || l != nil {
 		t.Fatalf("%v %v", l, err)
+	}
+	// Nor do those that have waited so long go all at once.
+	os.WriteFile(grantsFile(), mustJSON([]grant{{need{CPU: true}, "w-now", time.Now().UnixMilli(), true}}), 0o600)
+	late := inRoomLine(t, need{CPU: true}, cpuWait+time.Second)
+	if l, err := late.takeRoom(); err != nil || l == nil || l.What != "cpu" {
+		t.Fatalf("beside one that has just started: %v %v", l, err)
+	}
+	os.WriteFile(grantsFile(), mustJSON([]grant{{need{CPU: true}, "w-now", time.Now().Add(-cpuFor).UnixMilli(), true}}), 0o600)
+	if l, err := late.takeRoom(); err != nil || l != nil {
+		t.Fatalf("half a minute later: %v %v", l, err)
 	}
 	// Memory: half an hour, then it isn't run.
 	err := inRoomLine(t, need{Memory: 8 * gb}, roomWait+time.Second).waitRoom(quiet)

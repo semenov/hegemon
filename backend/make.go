@@ -49,6 +49,7 @@ func cmdMake(args []string) error {
 	say := sayErr
 	wants := needOf(argv)
 	wants.Memory, wants.Disk = cmp.Or(said.Memory, wants.Memory), cmp.Or(said.Disk, wants.Disk)
+	wants.CPU = wants.CPU || wants.Memory >= gb // a machine or a simulator that starts keeps the processors busy
 	leave, err := enterRoom(wants, true, argv, say, nil)
 	if err != nil {
 		return err

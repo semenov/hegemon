@@ -6,7 +6,8 @@
 #   tools/android.sh emulator [29]       starts this copy's emulator (Android 16, or 29: Android 10, the oldest we take) and prints its serial
 #   tools/android.sh run [29]            builds, installs and opens the app there
 #   tools/android.sh shot <file.png>     a picture of its screen
-#   tools/android.sh stop                shuts it down; by itself it goes after five minutes in which nobody called this script for it
+#   tools/android.sh stop                shuts it down; by itself it goes after five minutes in which nobody called this script
+#                                        for it, 20 s to a minute while something waits for memory (tools/sim-idle.py): build first, then "emulator"
 #   tools/android.sh adb ... | gradle ...   either of them, set up
 here=${0:A:h} root=${0:A:h:h}
 export ANDROID_HOME=$HOME/Library/Android/sdk JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
@@ -55,21 +56,25 @@ emulator() { # an API level
   if ! running >/dev/null; then
     [ -f $ANDROID_AVD_HOME/$avd.ini ] || echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n $avd -k $image -d pixel_6 >/dev/null || return 1
     local make=(); in_line && make=(hegemon make --memory 4G --disk 5G --)
+    if [[ $n != 0 ]] && in_line; then # three at most together, simulators too
+      trap 'rm -f $HOME/.hegemon/sims/start-$$' EXIT
+      python3 $here/sim-idle.py slot $$ $serial $n
+    fi
     # Without a window, a snapshot (as large as its memory) or sound. It has nothing of our output: whoever asks for the serial would wait for its end.
     nohup $make $ANDROID_HOME/emulator/emulator -avd $avd -port $port -no-window -no-audio -no-boot-anim -no-snapshot -memory 2048 -gpu host </dev/null >$ours/$avd.log 2>&1 &!
     local maker=$!
     until running >/dev/null; do kill -0 $maker 2>/dev/null || { cat $ours/$avd.log >&2; return 1; }; sleep 1; done # it may wait for room
   fi
   local i; for i in {1..240}; do
+    touch $ours/$serial
     [[ $($adb -s $serial shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') = 1 ]] && break
     running >/dev/null || { cat $ours/$avd.log >&2; return 1; }
     [ $i = 240 ] && { echo "$avd didn't start in four minutes: $ours/$avd.log" >&2; return 1; }
     sleep 1
   done
   touch $ours/$serial
-  # Shut down when nobody wants it: outlives this session and this folder, one for each emulator.
-  pgrep -f "hegemon-android-idle $serial " >/dev/null ||
-    (cd /; env -i HOME=$HOME PATH=$PATH nohup sh -c "$(<$here/android-idle.sh)" hegemon-android-idle $serial $port $adb $ours/$serial ${ANDROID_IDLE:-300} </dev/null >/dev/null 2>&1 &!)
+  # Shut down when nobody wants it: outlives this session and this folder, one for all emulators and simulators.
+  (cd /; env -i HOME=$HOME PATH=$PATH ${SIM_ONLY:+SIM_ONLY=$SIM_ONLY} nohup python3 -c "$(<$here/sim-idle.py)" watch </dev/null >/dev/null 2>&1 &!)
 }
 
 [ -f $ours/$serial ] && touch $ours/$serial
@@ -84,5 +89,5 @@ case $1 in
   stop) stop ;;
   adb) shift; $adb -s $serial "$@" ;;
   gradle) shift; gradle "$@" ;;
-  *) sed -n 2,12p $0 >&2; exit 2 ;;
+  *) sed -n 2,13p $0 >&2; exit 2 ;;
 esac

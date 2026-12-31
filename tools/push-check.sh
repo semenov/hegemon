@@ -6,7 +6,6 @@ set -e
 key=$1 team=$2
 [ -f "$key" ] && [ -n "$team" ] || { sed -n 4p "$0"; exit 2; }
 root=$(cd "$(dirname "$0")/.." && pwd)
-sim=$("$root/tools/sim.sh")
 port=${PUSH_CHECK_PORT:-$((18720 + ${HEGEMON_COPY:-0}))}
 dir=$(mktemp -d "${HEGEMON_TMP:-/tmp}/hegemon-push.XXXXXX")
 export TOWER_STATE=$dir/state TOWER_CONFIG=$dir/config.json
@@ -32,6 +31,7 @@ trap 'kill $serve $relay 2>/dev/null; rm -f "$dir/relay" "$dir/hegemon"' EXIT
 sleep 3
 echo "in $dir"
 link=$("$dir/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*')
+sim=$("$root/tools/sim.sh") # only now: while this builds it could have been shut down
 xcrun simctl uninstall "$sim" ai.semenov.hegemon 2>/dev/null || true # so that it asks for permission
 (
   while [ ! -f "$dir/push-real" ]; do sleep 1; done
