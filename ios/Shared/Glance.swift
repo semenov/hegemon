@@ -36,20 +36,20 @@ struct Glance: Codable, Equatable, Sendable {
     }
 }
 
-/// What a tap on a row opens: `hegemon://open?...`, the same as a tap on a notification.
+/// What a tap on a row opens: `lunokod://open?...`, the same as a tap on a notification.
 struct OpenLink: Equatable {
     var mac: String?, chat: String?, task: String?, entry: String?
 
     var url: URL {
         var c = URLComponents()
-        (c.scheme, c.host) = ("hegemon", "open")
+        (c.scheme, c.host) = ("lunokod", "open")
         c.queryItems = [("mac", mac), ("chat", chat), ("task", task), ("entry", entry)].compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
-        return c.url ?? URL(string: "hegemon://open")!
+        return c.url ?? URL(string: "lunokod://open")!
     }
 
     init(mac: String? = nil, chat: String? = nil, task: String? = nil, entry: String? = nil) { (self.mac, self.chat, self.task, self.entry) = (mac, chat, task, entry) }
     init?(_ url: URL) {
-        guard url.scheme == "hegemon", url.host == "open", let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        guard url.scheme == "lunokod", url.host == "open", let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         func get(_ k: String) -> String? { c.queryItems?.first { $0.name == k }?.value.flatMap { $0.isEmpty ? nil : $0 } }
         (mac, chat, task, entry) = (get("mac"), get("chat"), get("task"), get("entry"))
     }
@@ -59,7 +59,7 @@ struct OpenLink: Equatable {
 /// The last glance of each computer, and the app's language, where the widget and the notification extension find them: in the keychain group they
 /// share, as the keys of notifications are, so it's encrypted on the disk too and there on a locked phone.
 enum GlanceBoard {
-    private static let service = "ai.semenov.hegemon.glance", language = "language"
+    private static let service = "app.lunokod.glance", language = "language"
     private static func query(_ account: String?) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "PushKeychainGroup") as? String ?? ""]

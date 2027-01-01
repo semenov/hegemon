@@ -74,7 +74,7 @@ struct PushBox: Decodable {
 enum PushKeys {
     private static func query(_ mac: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "ai.semenov.hegemon.push",
+         kSecAttrService as String: "app.lunokod.push",
          kSecAttrAccount as String: mac,
          // With the team's prefix, which only the build knows (project.yml).
          kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "PushKeychainGroup") as? String ?? ""]

@@ -1,4 +1,4 @@
-name: Hegemon
+name: Lunokod
 options:
   bundleIdPrefix: ai.semenov
   deploymentTarget:
@@ -28,29 +28,29 @@ settings:
       "SWIFT_OPTIMIZATION_LEVEL[sdk=macosx*]": "-O"
 
 targets:
-  Hegemon:
+  Lunokod:
     type: application
     platform: iOS
     sources:
-      - path: Hegemon
+      - path: Lunokod
       - path: Shared
-      - path: HegemonWidget/DictateIntent.swift
+      - path: LunokodWidget/DictateIntent.swift
       # The server's texts in Russian, one table for both (Language.swift, russian.go), and all the texts in the other languages (docs/language.md).
       - path: ../backend/russian.json
         buildPhase: resources
       - path: ../backend/words
         buildPhase: resources
     info:
-      path: Hegemon/Info.plist
+      path: Lunokod/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)  # xcodegen puts 1.0 there otherwise
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # The app is Lunokod, its file on the Mac stays Hegemon.app (docs/history.md). The Finder and the Dock show another name than the file's only
+        # The Finder and the Dock show another name than the file's only
         # so: this key, CFBundleDisplayName the same as the file's on the Mac, and the name itself in each InfoPlist.strings.
         LSHasLocalizedDisplayName: true
         CFBundleURLTypes:
-          - CFBundleURLName: ai.semenov.hegemon
-            CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename
+          - CFBundleURLName: app.lunokod
+            CFBundleURLSchemes: [lunokod]
         CADisableMinimumFrameDurationOnPhone: true
         # The computer in the same network, past the relay (Net/Direct.swift): files go there by plain http, encrypted by us.
         NSAppTransportSecurity:
@@ -59,10 +59,10 @@ targets:
             localhost: {NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true}
         ITSAppUsesNonExemptEncryption: false  # all of it is CryptoKit's, Apple's own (docs/release.md, For TestFlight)
         NSLocalNetworkUsageDescription: So that the app works with your computer directly when both are in the same network, without the internet too.
-        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        PushKeychainGroup: $(AppIdentifierPrefix)app.lunokod.push
         # What was shared and couldn't go at once (Model/ShareWake.swift).
         UIBackgroundModes: [fetch, audio, remote-notification]  # audio: an answer read aloud goes on with the screen locked (Voice/Aloud.swift)
-        BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
+        BGTaskSchedulerPermittedIdentifiers: [app.lunokod.shared]
         # How the work goes, on the lock screen and in the widget (docs/lock-screen.md).
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
@@ -75,29 +75,29 @@ targets:
           - JetBrainsMono-Regular.ttf
           - JetBrainsMono-Medium.ttf
     dependencies:
-      - target: HegemonNotify
+      - target: LunokodNotify
         platformFilter: iOS
-      - target: HegemonShare
+      - target: LunokodShare
         platformFilter: iOS
-      - target: HegemonWidget
+      - target: LunokodWidget
         platformFilter: iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon
-        PRODUCT_NAME: Hegemon
-        # Push (aps-environment) and the keychain group shared with HegemonNotify: on the phone and the
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod
+        PRODUCT_NAME: Lunokod
+        # Push (aps-environment) and the keychain group shared with LunokodNotify: on the phone and the
         # simulator, which gets real pushes too; the Mac app doesn't register. The app's own group comes
         # first: new items go there.
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Hegemon/Hegemon.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Lunokod/Lunokod.entitlements
         # The Mac app runs with the hardened runtime: the microphone (dictation) needs this.
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Hegemon/HegemonMac.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Lunokod/LunokodMac.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Lunokod
-        "INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]": Hegemon
+        "INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]": Lunokod
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Scan the code your computer shows, and take pictures to send in chats.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures in chats.
@@ -109,48 +109,48 @@ targets:
         # the iPad turns every way (the phone stays upright)
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
-  # Hegemon in other apps' "Share" (docs/share.md). It sends by itself, so it has the app's connection and reads the phone's key: that's why it's
+  # Lunokod in other apps' "Share" (docs/share.md). It sends by itself, so it has the app's connection and reads the phone's key: that's why it's
   # in the app's own keychain group.
-  HegemonShare:
+  LunokodShare:
     type: app-extension
     platform: iOS
     sources:
-      - path: HegemonShare
+      - path: LunokodShare
       - path: Shared/AppGroup.swift
-      - path: Hegemon/Fonts
+      - path: Lunokod/Fonts
         excludes: [JetBrainsMono-*]
       - path: ../backend/russian.json
         buildPhase: resources
       - path: ../backend/words
         buildPhase: resources
-      - path: Hegemon/Model/Attached.swift
-      - path: Hegemon/Model/Consent.swift
-      - path: Hegemon/Model/Language.swift
-      - path: Hegemon/Model/ShareQueue.swift
-      - path: Hegemon/Model/ShareWake.swift
-      - path: Hegemon/Model/Versions.swift
-      - path: Hegemon/Net/Direct.swift
-      - path: Hegemon/Net/Keychain.swift
-      - path: Hegemon/Net/Log.swift
-      - path: Hegemon/Net/Macs.swift
-      - path: Hegemon/Net/Relay.swift
-      - path: Hegemon/Views/Buttons.swift
-      - path: Hegemon/Views/ConsentCard.swift
-      - path: Hegemon/Views/PasteImages.swift
-      - path: Hegemon/Views/PlaceRow.swift
-      - path: Hegemon/Views/PlainTyping.swift
-      - path: Hegemon/Views/Theme.swift
+      - path: Lunokod/Model/Attached.swift
+      - path: Lunokod/Model/Consent.swift
+      - path: Lunokod/Model/Language.swift
+      - path: Lunokod/Model/ShareQueue.swift
+      - path: Lunokod/Model/ShareWake.swift
+      - path: Lunokod/Model/Versions.swift
+      - path: Lunokod/Net/Direct.swift
+      - path: Lunokod/Net/Keychain.swift
+      - path: Lunokod/Net/Log.swift
+      - path: Lunokod/Net/Macs.swift
+      - path: Lunokod/Net/Relay.swift
+      - path: Lunokod/Views/Buttons.swift
+      - path: Lunokod/Views/ConsentCard.swift
+      - path: Lunokod/Views/PasteImages.swift
+      - path: Lunokod/Views/PlaceRow.swift
+      - path: Lunokod/Views/PlainTyping.swift
+      - path: Lunokod/Views/Theme.swift
       - path: Shared/PushBox.swift
       - path: Shared/Glance.swift
       - path: Shared/Phrase.swift
     info:
-      path: HegemonShare/Info.plist
+      path: LunokodShare/Info.plist
       properties:
         CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]
-        BGTaskSchedulerPermittedIdentifiers: [ai.semenov.hegemon.shared]
+        BGTaskSchedulerPermittedIdentifiers: [app.lunokod.shared]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIAppFonts: [Exo2-Regular.ttf, Exo2-Italic.ttf, Exo2-Medium.ttf, Exo2-SemiBold.ttf, Exo2-Bold.ttf]
@@ -167,8 +167,8 @@ targets:
               NSExtensionActivationSupportsFileWithMaxCount: 20
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.share
-        CODE_SIGN_ENTITLEMENTS: HegemonShare/HegemonShare.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod.share
+        CODE_SIGN_ENTITLEMENTS: LunokodShare/LunokodShare.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SKIP_INSTALL: YES
@@ -176,100 +176,100 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SHARE_EXTENSION
 
   # Decrypts the notifications (docs/secrets-push.md).
-  HegemonNotify:
+  LunokodNotify:
     type: app-extension
     platform: iOS
     sources:
-      - path: HegemonNotify
+      - path: LunokodNotify
       - path: Shared
       - path: ../backend/words
         buildPhase: resources
         includes: ["app-*"]
     info:
-      path: HegemonNotify/Info.plist
+      path: LunokodNotify/Info.plist
       properties:
         CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        PushKeychainGroup: $(AppIdentifierPrefix)app.lunokod.push
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.notify
-        CODE_SIGN_ENTITLEMENTS: HegemonNotify/HegemonNotify.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod.notify
+        CODE_SIGN_ENTITLEMENTS: LunokodNotify/LunokodNotify.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SKIP_INSTALL: YES
 
   # The widget, the lock screen and the Dynamic Island (docs/lock-screen.md).
-  HegemonWidget:
+  LunokodWidget:
     type: app-extension
     platform: iOS
     sources:
-      - path: HegemonWidget
+      - path: LunokodWidget
       - path: Shared
       - path: ../backend/words
         buildPhase: resources
         includes: ["app-*"]
-      - path: Hegemon/Fonts
+      - path: Lunokod/Fonts
         excludes: [JetBrainsMono-*, Exo2-Italic.ttf, "*.txt"]
     info:
-      path: HegemonWidget/Info.plist
+      path: LunokodWidget/Info.plist
       properties:
         CFBundleDisplayName: Lunokod
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru, de, fr, es, pt-BR, ja, ko]
-        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        PushKeychainGroup: $(AppIdentifierPrefix)app.lunokod.push
         UIAppFonts: [Exo2-Regular.ttf, Exo2-Medium.ttf, Exo2-SemiBold.ttf, Exo2-Bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.widget
-        CODE_SIGN_ENTITLEMENTS: HegemonNotify/HegemonNotify.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod.widget
+        CODE_SIGN_ENTITLEMENTS: LunokodNotify/LunokodNotify.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SKIP_INSTALL: YES
 
   # Gestures the simulator can't otherwise make (drags, swipes), recorded on video while
   # they run. Not a test suite: each test drives one interaction for a look.
-  HegemonUITests:
+  LunokodUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: HegemonUITests
+      - path: LunokodUITests
     dependencies:
-      - target: Hegemon
+      - target: Lunokod
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Hegemon
+        TEST_TARGET_NAME: Lunokod
 
   # The app's own code without a screen, a server or the app: its sources are compiled into the tests, under the module's name, and run right on the
   # Mac, with no simulator (tools/test-app.sh; docs/testing.md). Unsigned: nothing of it is installed.
-  HegemonTests:
+  LunokodTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: HegemonTests
-      - path: Hegemon
+      - path: LunokodTests
+      - path: Lunokod
         excludes: [Assets.xcassets, Fonts, "*.lproj", Info.plist, PrivacyInfo.xcprivacy, "*.entitlements"]
       - path: Shared
-      - path: HegemonShare/Shared.swift
-      - path: HegemonWidget/DictateIntent.swift
+      - path: LunokodShare/Shared.swift
+      - path: LunokodWidget/DictateIntent.swift
       # What the server sends, recorded: its tests hold the same files (protocol/README.md).
       - path: ../protocol
         type: folder
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.tests
-        PRODUCT_NAME: HegemonTests
-        PRODUCT_MODULE_NAME: Hegemon
+        PRODUCT_BUNDLE_IDENTIFIER: app.lunokod.tests
+        PRODUCT_NAME: LunokodTests
+        PRODUCT_MODULE_NAME: Lunokod
         SUPPORTS_MACCATALYST: YES
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         MACOSX_DEPLOYMENT_TARGET: "15.0"  # else it's the SDK's, newer than this Mac's system
@@ -278,24 +278,24 @@ targets:
         "SWIFT_OPTIMIZATION_LEVEL[sdk=macosx*]": "-Onone"
 
 schemes:
-  Hegemon:
+  Lunokod:
     build:
       targets:
-        Hegemon: all
+        Lunokod: all
     run:
       config: Debug
     test:
       config: Debug
       language: en   # the tests find things by their English names; InRussian asks for Russian itself
       targets:
-        - HegemonUITests
+        - LunokodUITests
   # Apart, so that what's built for the app doesn't build it a second time.
-  HegemonTests:
+  LunokodTests:
     build:
       targets:
-        HegemonTests: [test]
+        LunokodTests: [test]
     test:
       config: Debug
       language: en
       targets:
-        - HegemonTests
+        - LunokodTests
