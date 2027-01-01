@@ -57,6 +57,28 @@ Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` an
 - It goes on by itself: after a break, with a connection to the computer, and by `SpeechJob` when the app is out of sight or was ended. Stop deletes what has come.
 - The model stays in memory ten minutes after a dictation, and goes as soon as the app is out of sight.
 
+**The first words** (Jan 1, hgm-2a8wjc; the user: "сильно тормозит… а потом догоняет"). Nearly all of the wait was the encoder's graph, not its 241 MB of weights: 8800 nodes, most of which count sizes that are always the same here. The library worked them out anew at each loading.
+
+- **Our own graph**: `android/shared/resources/speech/<version>.step.onnx`, 1.4 MB (some 340 KB in the APK), 2600 nodes, sizes worked out. It takes the weights from the downloaded file, by their place in it, so nobody downloads anything again.
+- **A new version of the model needs a new graph**: `tools/speech/gigaam_graph.py`. The resource is found by the name of the model's folder. Without it, or if it doesn't open, the file's own graph is taken, slowly, and the log says `speech: not by our graph`. Look for that line first if loading is slow.
+- **`MatMulScaleFusion` is off in it**: with that one 35 of 100 recordings came out a little different; without it all are the same to the letter. Checked by `GraphOverRecordings` (`android/desktop/src/test`, by hand, its comment says how): 60 of 60, 1963 words.
+- **While it catches up the words come after each step** (`MOUTHFUL`, 640 ms of sound), not after 2 s of sound.
+- **Not done, on purpose**: loading when a chat is opened, holding the model longer. It's 300 MB for somebody who may not dictate at all, to win less than a second.
+- **Tried and worse**: the library's ready file (`.ort`) 7 s, mapped into memory 5.8 s, without repacking the weights 5.5 s and each step 2.5 times slower.
+- **The log says what the first words waited for**, once in each dictation: `dictation: after the tap, ms: microphone …, model …, voice …, words …`. Each is the time since the tap.
+
+On the Tecno, the code of both builds run from the shell, a recording at the pace of speech in place of the microphone (which is taken to open in 120 ms), four times each, ms after the tap:
+
+| | model | voice | first words |
+|---|---|---|---|
+| not in memory, before | 5800 to 7500 | with the model | 6500 to 8000 |
+| not in memory, now | 930 to 1520 | with the model | 1120 to 1780 |
+| in memory, before and now | 20 to 30 | 420 to 440 | 1020 to 1240 |
+
+- A second is about the least there is: 120 ms of microphone, 640 ms of sound for a step, some 200 ms for the step, the rest is waiting for the next piece of sound. Whoever begins with a short word or a pause gets it with the second step, 640 ms later. `VoiceGate` adds nothing that can be seen.
+- Those runs had the phone with its screen off for a part of the time, when its processor is slower: awake in the app it was some 4 s before. Memory is no more than before: 315 to 330 MB of its own against 345 to 360.
+- Not measured: the first loading after the phone was restarted (the file not in its cache yet), the real microphone.
+
 ## What isn't the speaker's voice
 
 Since Jan 1 (hgm-z27ja4): on the user's Tecno a film playing quietly got into the text, on the iPhone it never did. The model is the same; the line was the same too, -50 dB, and that was the mistake.
@@ -78,7 +100,7 @@ Since Jan 1 (hgm-z27ja4): on the user's Tecno a film playing quietly got into th
 counts on that.
 
 **Measured** on the emulator (this Mac's cores, 4 threads), also in a build shrunk as a release is: a step takes 31 to 34 ms, the app with the model in memory 372 MB, the text is word for word the computer's. The release APK is 14.5 MB, 7 of them the library.
-**On the Tecno** (Helio G99, 8 GB, Dec 31, a debug build): a step takes 160 to 170 ms of the 640 it may; the app has 560 to 580 MB with the model, some 200 without, and gives it back out of sight. The first words come some 4 s after the tap if the model isn't in memory; what's said meanwhile isn't lost.
+**On the Tecno** (Helio G99, 8 GB, Dec 31, a debug build): a step takes 160 to 170 ms of the 640 it may; the app has 560 to 580 MB with the model, some 200 without, and gives it back out of sight. What's said while the model loads isn't lost (how long that takes: The first words, above).
 The loading went on with the app out of sight, and some 45 s after its process was ended Android started it for that by itself, to the end. Not tried: a real microphone with a voice, a long dictation on a warm phone.
 
 **After Stop** the text stands across the whole field: a draft that doesn't fit into the one row beside the buttons keeps the box open (`fitting`, `wide` in `Composer.kt`). Before, any dictation left a column one word wide.

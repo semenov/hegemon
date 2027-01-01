@@ -67,6 +67,7 @@ The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how t
 - **Asleep**: the screen off for 80 minutes, not charging, adb gone too, the last 17 of them in Doze's deep idle: notes with a sound took 0.7 to 0.9 s, HiOS held none back. Quiet ones wait for Android's next window, up to nine minutes: as meant (normal priority). Not tried: a night.
 - HiOS has its own switch for apps that start by themselves, Phone Master, Auto-start Management; the advice under "came late" names it.
 - **Over the lock**: the PIN isn't asked for: a debug build started with `--ez overLock true` shows itself over it, as an alarm clock does. HiOS wants its own permission for that once, for the trial build only.
+  On Jan 1 it didn't show itself any more, a black screen: what needs no screen runs from the shell then (`app_process` with the APK in `CLASSPATH`).
 - **Asleep, it lets the Wi-Fi go for seconds**, and an install breaks off ("closed", "timed out"): `input keyevent WAKEUP` first, three seconds, then the rest. "No route to host" though `ping` works: end our adb server (5039) and connect anew.
 - **Lying still with the screen off it dozes** (`dumpsys deviceidle get deep`: IDLE), and Android holds back `SpeechJob`: the model's loading goes on when the phone is moved or the app opened.
 - **Locked, don't `am start` the signed app**: HiOS puts a question on the lock screen, whether Lunokod may show itself over it. It's the user's to answer: `input keyevent BACK` closes it.
