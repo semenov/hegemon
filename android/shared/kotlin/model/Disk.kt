@@ -93,9 +93,10 @@ class Disk(private val dir: File) {
     fun picture(computer: String, key: String): ByteArray? = try { pictureFile(computer, key).takeIf { it.exists() }?.readBytes() } catch (_: IOException) { null }
     @Synchronized fun keepPicture(computer: String, key: String, bytes: ByteArray, most: Long = 60L shl 20) {
         if (computers().all.none { it.id == computer }) return
-        written("a picture") { pictureFile(computer, key).writeAside(bytes) }
+        val new = pictureFile(computer, key); written("a picture") { new.writeAside(bytes) }
         val all = File(dir, "pictures/$computer").listFiles().orEmpty(); var sum = all.sumOf { it.length() }
-        if (sum > most) for (f in all.sortedBy { it.lastModified() }) { if (sum <= most) break; sum -= f.length(); f.delete() }
+        // Never the one just put there: two of the same millisecond, or a clock set back, and it would be taken for the oldest
+        if (sum > most) for (f in all.filter { it != new }.sortedBy { it.lastModified() }) { if (sum <= most) break; sum -= f.length(); f.delete() }
     }
 
     // What goes with them: pictures and files, each by its number (Enclosure.kt)
