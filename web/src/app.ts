@@ -276,8 +276,8 @@ export class OpenChat {
   async act(what: string, body: object = {}): Promise<boolean> {
     try { await this.post(what, body); return true } catch (e) { this.app.tell(why(e)); return false }
   }
-  /** Who does a task, or whether it starts by itself. `model`: "default", or "chat" for the chat's own. */
-  async change(task: string, patch: { auto: boolean } | { model: string; effort: string }) {
+  /** Who does a task, whether it starts by itself, or how it's done. `model`: "default", or "chat" for the chat's own. */
+  async change(task: string, patch: { auto: boolean } | { follows: boolean } | { readonly: boolean } | { alone: boolean } | { model: string; effort: string }) {
     try { await this.app.link.call("PATCH", `/api/chats/${this.model.id}/todos`, { id: task, ...patch }) } catch (e) { this.app.tell(why(e)) }
   }
   comments(task: string): Promise<Comment[]> {

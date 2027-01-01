@@ -1,8 +1,9 @@
 import type { Queue } from "./inbox.ts"
+import { running as runs } from "./agents.ts"
 import { isBusy } from "./items.ts"
 import { said, tr } from "./language.ts"
 import type { ChatRow } from "./lists.ts"
-import { doer, type PaceWait, type Todo } from "./tasks.ts"
+import { doer, pausedTill, type PaceWait, statusOf, type Todo, toMerge } from "./tasks.ts"
 import { clock, dayTime, format, type Ms, sameDay } from "./times.ts"
 
 // How a project's tasks start, in words: TaskList.swift, AtOnce.swift, Schedules.swift.
@@ -66,6 +67,50 @@ export function fewWords(q: Queue | undefined, open: Todo[]): string | undefined
   const it = t.key ?? tr(`“${t.title}”`, `«${t.title}»`)
   return q!.few!.why === "alone" ? tr(`${it} goes alone. The others start after it.`, `${it} идёт одна. Остальные начнутся после неё.`)
     : q!.few!.why === "next" ? tr(`Next is ${it}, and it goes alone: it starts when nothing else is being done.`, `Следующая ${it}, она идёт одна: начнётся, когда закончатся те, что в работе.`) : undefined
+}
+
+/** Under a task's own switch: what happens to it, and why it waits. `startable`: it can be begun now from the page's menu. */
+export function startNote(t: Todo, q: Queue | undefined, open: Todo[], now: Ms, startable: boolean): string {
+  if (!t.auto) return tr("You start it yourself.", "Запускаете её вы.")
+  const held = heldBy(q, now)
+  if (held) return holdWords(held) + (held.for?.length && startable ? tr(" You can start this one now from the ••• menu.", " Эту можно начать сейчас из меню •••.") : "")
+  if (!q?.on) return tr("Starts by itself once auto-start is on for the project.", "Начнётся сама, когда в проекте включат автозапуск.")
+  // Not for one that goes beside them, nor for the one it's about; the key in one piece
+  const few = q.few?.task === t.id || t.readonly ? undefined : fewWords(q, open)?.replaceAll("-", "\u2011")
+  return [tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь."), few].filter(Boolean).join(" ")
+}
+
+/** What may be chosen of how one is done that hasn't begun: whether it goes on from the one before, changes files, goes by itself. */
+export type Way = "follows" | "readonly" | "alone"
+export const goesAlone = (t: Todo, q?: Queue) => statusOf(t) === "new" && !toMerge(t) && t.alone !== undefined && !t.readonly && together(q) > 1
+export function waysOf(t: Todo, open: Todo[], q?: Queue): Way[] {
+  if (statusOf(t) !== "new" || !open.some(x => x.id === t.id)) return []
+  const first = open.find(x => statusOf(x) !== "needs_you")
+  return [...(first?.id !== t.id || t.follows ? ["follows" as const] : []), ...(!toMerge(t) && t.readonly !== undefined ? ["readonly" as const] : []), ...(goesAlone(t, q) ? ["alone" as const] : [])]
+}
+
+/** An agent that could take it over now: signed in, with something left of its limit. `low`: too little for a task, that's kept for the chats. */
+export type Move = { engine: string; model: string; name: string; low?: boolean }
+export const movesFor = (t: Todo, all: unknown): Move[] => (Array.isArray(all) ? all as Move[] : []).filter(m => typeof m?.model === "string" && !m.low && runs(m.model) !== (t.engine || "claude"))
+
+/** Of one that waits for its agent's limit. */
+export function limitTitle(t: Todo): string {
+  const a = doer(t)
+  return t.pace ? tr(`The ${a} limit is spread evenly`, `Лимит ${a} тратится равномерно`) : t.cap !== undefined ? tr(`Tasks have reached ${t.cap}% of the ${a} limit`, `Задачи дошли до ${t.cap}% лимита ${a}`)
+    : t.spare !== undefined ? tr(`${t.spare}% of the ${a} limit is left`, `Осталось ${t.spare}% лимита ${a}`) : tr(`The ${a} limit is used up`, `Лимит ${a} исчерпан`)
+}
+/** Why, and till when. `others`: another agent can take it. */
+export function limitWords(t: Todo, others: boolean): string {
+  const at = pausedTill(t), till = at ? ` (${at})` : "", other = others ? tr(" Or another agent does it now.", " Или сейчас её сделает другой агент.") : ""
+  if (t.pace) return paceWords(t.pace) + other
+  if (t.cap !== undefined) return (t.running
+    ? tr(`That's the ceiling you set, the rest is for your chats. The task is paused where it was, and goes on by itself once the limit is back${till} or you raise the ceiling.`, `Это ваш потолок, остальное для чатов. Задача на паузе и продолжится сама с того же места, когда лимит обновится${till} или вы поднимете потолок.`)
+    : tr("That's the ceiling you set, the rest is for your chats. The task starts by itself once the limit is back or you raise the ceiling.", "Это ваш потолок, остальное для чатов. Задача начнётся сама, когда лимит обновится или вы поднимете потолок.")) + other
+  if (t.spare !== undefined) return (t.running
+    ? tr(`It's kept for your chats, so the task is paused where it was. It goes on by itself once the limit is back${till}.`, `Они для ваших чатов, поэтому задача стоит на паузе. Продолжится сама с того же места, когда лимит обновится${till}.`)
+    : tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится.")) + other
+  return t.running ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
+    : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент.")
 }
 
 // By the clock (docs/task-queue.md)

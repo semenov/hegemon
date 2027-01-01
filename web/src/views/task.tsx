@@ -13,6 +13,7 @@ import {
   answersSoon, answersWhen, asker, attachedWords, canCancel, canChange, canStart, choosesAuto, choosesDoer, doer, hasWords, isMarkdown, isParked, isUndone, lastStep, leftWords, type Linked, linkedNeedsYou, linkedStands,
   placeName, questionWords, report, standing, standsLine, stateName, statusOf, taskAttached, taskName, thingWords, type Todo, toMerge, waitsForRun,
 } from "../model/tasks.ts"
+import { goesAlone, startNote, waysOf } from "../model/queue.ts"
 import { clock, dated, dayLabel, running } from "../model/times.ts"
 import { canUndo, undoName } from "../model/undo.ts"
 import { Replies } from "./asks.tsx"
@@ -27,9 +28,11 @@ import { ModelPanel } from "./model.tsx"
 import { AuthorName, Beacon, IconPress, TaskNumber } from "./parts.tsx"
 import { Text, Typed, Words } from "./prose.tsx"
 import { SaidWords } from "./quotes.tsx"
+import { ReviewCard, ReviewPanel } from "./review.tsx"
 import { Meta, Runs, stageSign, tint } from "./tasks.tsx"
 import { Undone, UndoPanel } from "./undo.tsx"
 import { useApp, useChat, useNow, useWatched, useWide } from "./use.ts"
+import { Limited, MadeThings, WaysPanel } from "./ways.tsx"
 
 /** A task by its id, wherever it is: among the chat's, in the list of all, which has only what a row shows, or finished long ago, which the computer finds by its number. */
 export function useTask(id: string) {
@@ -53,7 +56,7 @@ export const copyNumber = (t: Todo): Act[] => t.key ? [{ name: tr("Copy number",
 /** A task's page: what was asked for, how it stands, what the agent says, and all that was said and happened. As TaskPage.swift, and its order. */
 export function TaskPane({ id, back }: { id: string; back: Route | (() => void) }) {
   const { app, open, chat, t, live, online, find } = useTask(id), room = useWide(800)
-  const [comments, set] = useState<Comment[]>(), [missing, miss] = useState(""), [mine, say] = useState<Comment[]>([]), [sure, ask] = useState<"cancel" | "delete">(), [busy, begin] = useState(false), [undoing, undo] = useState(false)
+  const [comments, set] = useState<Comment[]>(), [missing, miss] = useState(""), [mine, say] = useState<Comment[]>([]), [sure, ask] = useState<"cancel" | "delete">(), [busy, begin] = useState(false), [undoing, undo] = useState(false), [panel, show] = useState<"review" | "ways">()
   const page = useRef<HTMLDivElement>(null)
   const stamp = t && [t.stage, t.events?.length, t.events?.at(-1)?.at, t.steps?.at(-1)?.at, t.steps?.length, t.thread?.length, !!t.talking].join()
   useEffect(() => {
@@ -69,6 +72,7 @@ export function TaskPane({ id, back }: { id: string; back: Route | (() => void) 
     if (!t) return []
     const next = !t.readonly && chat.todos.rows.some(x => x.id !== id && x.running && !x.readonly)
     return [...(canStart(t) ? [{ name: next ? tr("Do it next", "Начать следом") : tr("Start now", "Начать сейчас"), of: "play" as const, go: () => act("starttodo") }] : []),
+      ...(waysOf(t, chat.todos.rows, chat.meta.auto).length ? [{ name: tr("How to do it", "Как выполнять"), of: "sliders" as const, apart: canStart(t), go: () => show("ways") }] : []),
       ...stopAct(app, chat, t), ...copyNumber(t), ...(t.text ? [{ name: tr("Copy text", "Копировать текст"), of: "doc" as const, go: () => copy(t.text!) }] : []),
       ...(canUndo(t) && !(t.undoing && !t.undoing.agent) ? [{ name: undoName(isUndone(t)), of: isUndone(t) ? "forth" as const : "back" as const, apart: true, go: () => undo(true) }] : []),
       ...(canCancel(t) && s !== "cancelled" && s !== "done" ? [{ name: tr("Cancel the task", "Отменить задачу"), of: "cross" as const, apart: true, go: () => ask("cancel") }] : []),
@@ -99,7 +103,8 @@ export function TaskPane({ id, back }: { id: string; back: Route | (() => void) 
         <a className="of-project" href={hrefOf({ at: "todos", chat: chat.id })}>{chatName(chat.meta)}<Icon of="right" size={11} color="var(--faint)" /></a>
         {t.title && <h1 className="task-name"><Words of={t.title} /></h1>}
         <Meta t={t} color={tint(t)} page />
-        {t.readonly && <div className="small muted line"><Icon of="eye" size={14} />{tr("Changes no files", "Не меняет файлы")}</div>}
+        {t.readonly ? <div className="small muted line"><Icon of="eye" size={14} />{tr("Changes no files", "Не меняет файлы")}</div>
+          : live && t.alone && goesAlone(t, chat.meta.auto) && <div className="small muted line"><Icon of="dashed" size={14} />{tr("Goes alone", "Идёт одна")}</div>}
         {!t.long?.length && <Runs t={t} />}
       </div>
       {t.continues && <Continues t={t} />}
@@ -114,11 +119,14 @@ export function TaskPane({ id, back }: { id: string; back: Route | (() => void) 
           <div className="small muted cut">{works ? tr(`What ${doer(t)} is doing now`, `Что ${doer(t)} делает сейчас`) : tr(`All that ${doer(t)} wrote and did`, `Всё, что ${doer(t)} писал и делал`)}</div></div><Icon of="right" size={12} color="var(--faint)" /></a>}
         <ChangesCard t={t} chat={chat.id} />
         {s === "done" && <Undone t={t} open={() => undo(true)} drop={async () => { if (await open.act("undotodo", { id, drop: true })) find() }} />}
+        <ReviewCard t={t} project={here} open={() => show("review")} />
         <Place t={t} words={now && commentWords(now)} answer={w => speak(w, true)} />
+        {!!t.made?.length && <MadeThings t={t} />}
         {t.failed && s === "needs_you" && <button className="go-on" disabled={busy} onClick={() => act("starttodo")}><Icon of="play" size={21} />{tr("Continue", "Продолжить")}</button>}
         {(isParked(t) || s === "new" && asker(t)) && linked}
-        {live && choosesAuto(t) && <AutoStart t={t} on={!!chat.meta.auto?.on} set={auto => open.change(id, { auto })} />}
+        {live && choosesAuto(t) && <AutoStart t={t} chat={chat} set={auto => open.change(id, { auto })} />}
       </div>
+      {live && (t.limit || t.pace) && t.model !== undefined && <Limited t={t} open={open} asks={p => overAsks(app, t, p)} busy={busy} start={() => act("starttodo")} />}
       {live && here && choosesDoer(t) && <Doer t={t} open={open} />}
       {!!t.with?.length && <Together keys={t.with} chat={chat} />}
       {!isParked(t) && !(s === "new" && asker(t)) && linked}
@@ -126,6 +134,8 @@ export function TaskPane({ id, back }: { id: string; back: Route | (() => void) 
       <Comments all={all} t={t} here={here} above={now?.id} asks={s === "needs_you"} />
     </div></div>
     {undoing && <UndoPanel t={t} close={() => undo(false)} done={find} />}
+    {panel === "review" && <ReviewPanel t={t} close={() => show(undefined)} done={find} />}
+    {panel === "ways" && <WaysPanel t={t} open={open} close={() => show(undefined)} />}
     {sure === "cancel" && <CancelTask t={{ ...t, chat: chat.id }} close={() => ask(undefined)} />}
     {sure === "delete" && <DeleteTask t={{ ...t, chat: chat.id }} close={() => ask(undefined)} done={leaveIt} />}
     {change ? <div className="task-float"><button onClick={toChange}><Icon of="pencil" size={17} color="var(--violet)" />{tr("Change", "Изменить")}</button></div>
@@ -160,12 +170,16 @@ function Continues({ t }: { t: Todo }) {
   return c.gone || !c.key ? <div className="card">{inside}</div> : <button className="card leads" onClick={() => app.openTask(c.key!)}>{inside}<Icon of="right" size={12} color="var(--faint)" /></button>
 }
 
-function AutoStart({ t, on, set }: { t: Todo; /** For the project. */ on: boolean; set(on: boolean): void }) {
+function AutoStart({ t, chat, set }: { t: Todo; chat: Chat; set(on: boolean): void }) {
+  const now = useNow(30_000)
   return <>{t.lost && <p className="muted"><Typed of={tr(`It was to continue ${t.lost.key}, “${t.lost.name}”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.`,
     `Она должна была продолжить ${t.lost.key} «${t.lost.name}», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.`)} /></p>}
-    <label className="card leads switch"><span className="grow"><b>{tr("Auto-start", "Автозапуск")}</b><small className="muted">{!t.auto ? tr("You start it yourself.", "Запускаете её вы.") : on ? tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
-      : tr("Starts by itself once auto-start is on for the project.", "Начнётся сама, когда в проекте включат автозапуск.")}</small></span><input type="checkbox" role="switch" checked={!!t.auto} onChange={e => set(e.target.checked)} /></label></>
+    <label className="card leads switch"><span className="grow"><b>{tr("Auto-start", "Автозапуск")}</b><small className="muted">{startNote(t, chat.meta.auto, chat.todos.rows, now, canStart(t))}</small></span><input type="checkbox" role="switch" checked={!!t.auto} onChange={e => set(e.target.checked)} /></label></>
 }
+
+/** What's to be told before another agent takes it over. */
+const overAsks = (app: App, t: Todo, p: ModelPick) => engineRun(p.model) === engineRun(t.model === "default" ? "" : t.model ?? "") ? [] : [...(t.running && t.background?.length ? [tr("What this task runs in the background is ended.", "То, что эта задача запустила в фоне, остановится.")] : []),
+  ...(engineRun(p.model) === "antigravity" && !app.list?.rest.switched?.google ? [googleKeeps()] : [])]
 
 /** Who does it: the chat's model, unless another is picked, here or by a word in the chat. */
 function Doer({ t, open }: { t: Todo; open: OpenChat }) {
@@ -176,13 +190,11 @@ function Doer({ t, open }: { t: Todo; open: OpenChat }) {
   const who = e === "codex" ? tr("Codex, on your ChatGPT plan", "Codex, по вашей подписке ChatGPT") : e === "opencode" ? tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
     : e === "antigravity" ? tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google") : tr("on your Claude plan", "по вашей подписке Claude")
   const note = [from, who].join(e === "claude" ? ", " : ": ") + fullStop()
-  const asks = (p: ModelPick) => engineRun(p.model) === e ? [] : [...(t.running && t.background?.length ? [tr("What this task runs in the background is ended.", "То, что эта задача запустила в фоне, остановится.")] : []),
-    ...(engineRun(p.model) === "antigravity" && !app.list?.rest.switched?.google ? [googleKeeps()] : [])]
   return <><button className="card leads doer" onClick={() => choose(true)}><div>
     <div className="doer-head"><b>{tr("Who does it", "Кто делает")}</b><span className="accent">{[modelLabel(all, now.model), level && effortName(level)].filter(Boolean).join(" · ")}</span><Icon of="right" size={12} color="var(--faint)" /></div>
     <div className="small muted">{note}{t.running && tr(" Another would go on from the same place.", " Другой продолжит с того же места.")}</div>
     {e === "antigravity" && <div className="small muted">{googleKeeps()}</div>}</div></button>
-    {choosing && <ModelPanel now={now} asChat={{ pick: { model: bare(m.model), effort: m.effort ?? "" }, on: !t.chosen, take: () => open.change(t.id, { model: "chat", effort: "" }) }} ask={asks} close={() => choose(false)} set={p => open.change(t.id, { model: p.model || "default", effort: p.effort })} />}</>
+    {choosing && <ModelPanel now={now} asChat={{ pick: { model: bare(m.model), effort: m.effort ?? "" }, on: !t.chosen, take: () => open.change(t.id, { model: "chat", effort: "" }) }} ask={p => overAsks(app, t, p)} close={() => choose(false)} set={p => open.change(t.id, { model: p.model || "default", effort: p.effort })} />}</>
 }
 
 /** The others its session did, or does. */

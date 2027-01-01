@@ -503,12 +503,12 @@ func TestWebTasks(t *testing.T) {
 	}
 }
 
-// Of a task the page changes who does it and whether it starts by itself, nothing else.
+// Of a task the page changes who does it, whether it starts by itself and how it's done, not its text.
 func TestWebTodoFields(t *testing.T) {
 	for body, want := range map[string]bool{
 		`{"id":"t","auto":true}`: true, `{"id":"t","model":"haiku","effort":"low"}`: true,
-		`{"id":"t","text":"x"}`: false, `{"id":"t","Text":"x"}`: false, `{"id":"t","follows":true}`: false, `{"id":"t","readonly":false}`: false,
-		`{"id":"t","alone":true}`: false, `{"id":"t","auto":true,"text":"x"}`: false, `{"id":"t","go_on":true}`: false, `[]`: false,
+		`{"id":"t","text":"x"}`: false, `{"id":"t","Text":"x"}`: false, `{"id":"t","follows":true}`: true, `{"id":"t","readonly":false}`: true,
+		`{"id":"t","alone":true}`: true, `{"id":"t","alone":true,"text":"x"}`: false, `{"id":"t","auto":true,"text":"x"}`: false, `{"id":"t","go_on":true}`: false, `[]`: false,
 	} {
 		if got := webMay("PATCH", "/api/chats/c/todos") && webBodyFits(rpcRequest{Method: "PATCH", Path: "/api/chats/c/todos", Body: json.RawMessage(body)}); got != want {
 			t.Errorf("%s: %v", body, got)
@@ -521,5 +521,27 @@ func TestWebTodoFields(t *testing.T) {
 	}
 	if webMay("POST", "/api/chats/c/todos") {
 		t.Error("a task is added so")
+	}
+}
+
+// The review of a task's branch: only what its card and panel need.
+func TestWebRequest(t *testing.T) {
+	for at, want := range map[string]bool{
+		"GET /api/chats/c/request?todo=t": true, "POST /api/chats/c/requesttodo": true, "GET /api/projects/p/repos": true,
+		"POST /api/chats/c/request": false, "POST /api/projects/p/repos": false, "DELETE /api/projects/p/repos": false, "PATCH /api/projects/p/repos": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
+		}
+	}
+	for _, path := range []string{"/api/chats/c/requesttodo", "/api/chats/c/requesttodo?x=1", "/api/chats/c/request%74odo"} {
+		for body, want := range map[string]bool{
+			`{"id":"t","heads":{"shop":"abc"}}`: true, `{"id":"t","over":true}`: true, `{"id":"t","pass":true,"text":"x","client_id":"1"}`: true, `{"id":"t","fix":true,"text":"x","client_id":"1"}`: true,
+			`{"id":"t","heads":{},"force":true}`: false, `{"id":"t","Over":true}`: false, `[]`: false, ``: false,
+		} {
+			if got := webMay("POST", path) && webBodyFits(rpcRequest{Method: "POST", Path: path, Body: json.RawMessage(body)}); got != want {
+				t.Errorf("%s %s: %v", path, body, got)
+			}
+		}
 	}
 }

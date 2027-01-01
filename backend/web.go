@@ -554,9 +554,10 @@ var webCalls = map[string]bool{
 	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 	"GET tasks history": true, "GET tasks days": true, "GET tasks stats": true, "GET tasks feed": true, // what's finished, and what happened
+	"GET chats :id request": true, "POST chats :id requesttodo": true, "GET projects :id repos": true, // the review of a task's branch
 	"GET chats :id parallel": true, "DELETE chats :id todos": true,
 	"GET commands": true, // their names and what they do, for the list after "/"
-	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
+	"GET models":   true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
 	"GET inbox picture": true, "GET inbox entry": true, "POST chats :id comment": true, // the page of a question
@@ -573,20 +574,38 @@ var webHere = map[string]bool{
 var webFields = map[string][]string{
 	"/api/settings": {"model", "effort", "push_done", "stay_awake", "pace"},
 	"/api/chats/":   {"model", "effort", "go_on"},
-	// Of a task only who does it and whether it starts by itself: not its text, nor how it's done (docs/web-app.md)
-	webTodos: {"id", "auto", "model", "effort"},
+	// Of a task who does it, whether it starts by itself and how it's to be done: not its text (docs/web-app.md)
+	webTodos: {"id", "auto", "model", "effort", "follows", "readonly", "alone"},
+	// A branch sent for review is the very one that was shown ("heads"); "text" is what's said to the task's agent
+	webRequest: {"id", "heads", "over", "pass", "fix", "text", "client_id"},
 }
 
 // webTodos stands for /api/chats/<id>/todos, which would else be taken for a chat itself.
-const webTodos = "/api/chats/:id/todos"
+const (
+	webTodos   = "/api/chats/:id/todos"
+	webRequest = "/api/chats/:id/requesttodo"
+)
 
 func webBodyFits(req rpcRequest) bool {
-	if req.Method != "PATCH" {
+	u, err := url.Parse(req.Path) // as it is understood when it's answered, not as it's written
+	if err != nil {
+		return false
+	}
+	asks := req.Method == "POST" && strings.HasPrefix(u.Path, "/api/chats/") && strings.HasSuffix(u.Path, "/requesttodo")
+	if req.Method != "PATCH" && !asks {
 		return true
 	}
 	var body map[string]json.RawMessage
 	if json.Unmarshal(req.Body, &body) != nil {
 		return false
+	}
+	if asks {
+		for k := range body {
+			if !slices.Contains(webFields[webRequest], k) {
+				return false
+			}
+		}
+		return true
 	}
 	if at, ok := strings.CutPrefix(req.Path, "/api/chats/"); ok && strings.Contains(at, "/") {
 		for k := range body {

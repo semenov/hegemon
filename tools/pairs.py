@@ -2,6 +2,7 @@
 """The app and the browser's page side by side, on the same made-up data (docs/web-app.md, App and page side by side). In <dir> is everything of it.
   tools/pairs.py <dir> up [<xctestrun's folder>]   builds the server and relay, stages the data, ties the app on tools/sim.sh's simulator and lets Safari in; the app is built before:
                                                    cd ios && xcodegen generate && xcodebuild build-for-testing ... -derivedDataPath build/sim
+  tools/pairs.py <dir> up more                     the same with other data: what few tasks have on their page (a limit, a review, things made, how it's done)
   tools/pairs.py <dir> shoot [<words>...]          the pairs whose names have one of the words, or all: <dir>/pairs/<name>.png, the app on the left
   tools/pairs.py <dir> again [<words>...]          the same, but the page alone is shot, beside the app's pictures from before: twice as fast after a change of web/
   tools/pairs.py <dir> do app|web "<line>" ...     by hand, in the words of ios/HegemonUITests/Drive.swift; ends with a shot: <dir>/shots/hand.png
@@ -78,7 +79,22 @@ struct Feed: View {
     items = [dict(id=f'x{i}', ts=iso(it.pop('ago')), **it) for i, it in enumerate(items)]
     json.dump(dict(meta=dict(id=SHOW, project='atelier', title='atelier', created=iso(5000), updated=iso(19), started=True, prompt_rev=99, context_tokens=64000, context_window=200000, model_id='claude-opus-5-6'), items=items), open(f'{S}/state/chats/{SHOW}.json', 'w'), ensure_ascii=False)
 
+def stage_more():
+    """Each of these has tasks of the same numbers, and some clear them all: staged apart, renumbered, then put together."""
+    conf = lambda: json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
+    for d in ('data', 'shots', 'pairs', 'drive'): os.makedirs(f'{S}/{d}', exist_ok=True)
+    conf(); run('python3', HERE + '/tools/stage-review.py', S, env=ENV, stdout=subprocess.DEVNULL); conf()
+    for tag, script in (('s', 'spare'), ('f', 'few'), ('m', 'made')):
+        part = f'{S}/part-{tag}'; run('python3', f'{HERE}/tools/stage-{script}.py', part, env=ENV)
+        for at, _, files in os.walk(part + '/state'):
+            to = at.replace(part, S, 1); os.makedirs(to, exist_ok=True)
+            for n in files:
+                new = lambda t: re.sub(r'\b(hgm-|T-)([a-f])[a-f](\d\d[a-f]{2})\b', rf'\g<1>{tag}\2\3', t)
+                open(f'{to}/{new(n)}', 'w').write(new(open(f'{at}/{n}').read()))
+        shutil.copytree(part + '/projects', S + '/projects', dirs_exist_ok=True); shutil.rmtree(part)
+
 def stage():
+    if os.path.exists(S + '/more'): return stage_more()
     for d in ('state/chats', 'state/tasks', 'projects', 'bin', 'data', 'shots', 'pairs', 'drive'): os.makedirs(f'{S}/{d}', exist_ok=True)
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
     for a in (('person', 'topics'), ('usage',), ('tasks',), ('task-page',), ('inbox', 'ru', 'pictures'), ('chat',), ('news',), ('stats', '20'), ('changes',)):
@@ -112,6 +128,13 @@ HISTORY = ['to today.all', 'tap today.all', 'sleep 1', 'to all.history', 'tap al
 
 def pairs():
     task = lambda chat, id, *a: (app('sleep 1', *a, at=f'-demoTask|{chat}/{id}'), web(f'#/chat/{chat}/task/{id}', *a))
+    if os.path.exists(S + '/more'):
+        few = lambda c: c + '000000-1111-4222-8333-444444444444'; doer, shop = 'd0e00000-1111-4222-8333-444444444444', 'aaaaaaa9-1111-4222-8333-444444444444'
+        return {
+            'limit-paused': task(doer, 'T-sa11aa', 'sleep 2'), 'limit-new': task(doer, 'T-sa22aa', 'sleep 2'), 'made': task(few('a1'), 'T-ma11aa'), 'made-gone': task(few('a1'), 'T-ma22aa'),
+            'few': task(few('a0'), 'T-fb22bb'), 'few-next': task(few('e0'), 'T-fc11cc'), 'alone': task(few('e0'), 'T-fc22cc'), 'ways-menu': task(few('e0'), 'T-fc22cc', 'tap Ещё', 'sleep 1'), 'ways': task(few('e0'), 'T-fc22cc', 'tap Ещё', 'sleep 1', 'tap Как выполнять', 'sleep 1'),
+            'review': task(shop, 'T-hgm-send22', 'sleep 1'), 'review-panel': task(shop, 'T-hgm-send22', 'sleep 1', 'tap Посмотреть, что уйдёт', 'sleep 4'),
+        }
     chat = lambda id, *a, w=(), to='': (app(*a, at='-openChat|' + id), web(f'#/chat/{id}{to}', *w))
     return {
         'home': (app(), web('#/')), 'home-2': (app('up'), web('#/', 'up')), 'home-3': (app('up', 'up'), web('#/', 'up', 'up')),
@@ -168,6 +191,7 @@ def tie():
     drive([f'launch {RU}|-pairLink|{pair}', 'sleep 12', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
 
 if what == 'up':
+    if 'more' in rest: os.makedirs(S, exist_ok=True); open(S + '/more', 'w').close(); rest.remove('more')
     os.makedirs(S + '/bin', exist_ok=True); build(); run(HERE + '/tools/go.sh', 'build', '-o', S + '/relayd', '.', cwd=HERE + '/relay'); stage()
     log = open(S + '/relay.log', 'w'); p = subprocess.Popen([S + '/relayd'], env=os.environ | dict(PORT=str(PORT), DATA_DIR=S + '/data', MAIL_FILE=S + '/letter.txt', PUBLIC_URL=f'http://127.0.0.1:{PORT}'), stdout=log, stderr=log, start_new_session=True); open(S + '/relay.pid', 'w').write(str(p.pid)); time.sleep(1); serve()
     sim = run(HERE + '/tools/sim.sh', capture_output=True, text=True).stdout.strip(); open(S + '/sim', 'w').write(sim)

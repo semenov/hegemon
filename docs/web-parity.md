@@ -40,7 +40,8 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **A chat's head, its panel, the field** (hgm-28b9dx, `chat-done.jpg`; `docs/web-app.md`, On a phone): the size beside the model, the ring of the limit, the feed under a blurred head, the chat's panel, the questions' button, the buttons over the feed, the model in the field, "/".
 - **A task's page** (hgm-fzest2; `views/task.tsx`, `views/talk.tsx`, `task.css`; the picture `task.jpg`): the lighter background, the menu "⋯" of the head, who asked, "· Claude" beside titles,
   the task's own chat (`#/chat/<id>/task/<id>/talk`), "Continue", "Who does it", auto-start, the floating "To the question" and "Change", comments with their signs, a changed text by words.
-  Not there: the card of review, things made by a task and left running, the card of a limit, "How to do it" (its call is closed), why fewer tasks go at once.
+- **What few tasks have on their page** (hgm-4e456y; `views/review.tsx`, `views/ways.tsx`, `model/review.ts`, `made.ts`, `queue.ts`; `task-more.jpg`): the card and the sheet of the review, things made outside the project, the card of a limit with "Go on from here with",
+  "How to do it" in the menu, "Goes alone" in the head, and under auto-start why fewer go at once or what a restart waits for. Data for them: `tools/pairs.py <dir> up more`, in a folder of its own (the limit there hides why fewer go: for `few` stop the server and take `state/limits.json` away).
 
 ## Lists of tasks (hgm-mgwsmw, Jan 1)
 

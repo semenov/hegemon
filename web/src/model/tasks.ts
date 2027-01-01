@@ -1,7 +1,9 @@
 import type { Author, BgTask, FileRef } from "./items.ts"
 import { engineOf, engineTitle } from "./items.ts"
 import { decimal, many, said, tr } from "./language.ts"
+import type { MadeThing } from "./made.ts"
 import { plain } from "./markdown.ts"
+import type { ReviewRequest } from "./review.ts"
 import { ago, clock, dated, dayStart, dayTime, dollars, type Ms, range, span } from "./times.ts"
 
 // A task, the same in a chat and in the list of all projects (docs/protocol.md, Task), and what's said of it. As Tasks.kt and TaskWords.kt.
@@ -26,7 +28,7 @@ export type Todo = {
   skipped?: string; failed?: boolean; signin?: string; question?: string; answer?: string; enclosed?: Attached
   steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; undoing?: { at?: Ms; back?: boolean; agent?: boolean; why?: string }; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }
   parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; /** What it was to continue, which was cancelled. */ lost?: Named; finished?: Ms; stands?: string
-  chat?: string; project?: string; room?: string; replies?: string[]; alone?: boolean; left?: string; things?: Thing[]; thread?: TaskEvent[]
+  chat?: string; project?: string; room?: string; replies?: string[]; alone?: boolean; left?: string; things?: Thing[]; /** Its agent's limit is used up. */ limit?: boolean; follows?: boolean; made?: MadeThing[]; /** For the review of its branches. */ requests?: ReviewRequest[]; thread?: TaskEvent[]
   /** The keys of those done in one session with it. */ with?: string[]; ready?: boolean
   work?: { /** Its conversation can be read. */ session?: boolean; parts?: { repo?: string; branch?: string; commits?: { hash?: string; subject?: string }[]; more?: number }[] }
 }
@@ -73,7 +75,7 @@ export function signedOut(signin?: string, text?: string): string | undefined {
 }
 export const signedOutWords = (agent: string) => tr(`${agent} is signed out`, `${agent} вышел из аккаунта`)
 
-const pausedTill = (t: Todo) => t.running && t.spare !== undefined && t.until ? dated(t.until) : undefined
+export const pausedTill = (t: Todo) => t.running && t.spare !== undefined && t.until ? dated(t.until) : undefined
 
 /** Its state in words. */
 export function stateName(t: Todo): string {

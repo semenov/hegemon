@@ -195,7 +195,7 @@ function SchedulesRow({ of, named }: { of: Schedule[]; named?: boolean }) {
         {s.paused ? <div className="faint">{tr("Paused", "На паузе")}</div> : !s.once && s.next && <div className="accent">{tr(`Next: ${nextWords(s, now)}`, `Следующий раз: ${nextWords(s, now)}`)}</div>}</div>)}
       <p className="muted">{tr("To add one, say in the chat what is to be done and when.", "Чтобы добавить, скажите в чате, что и когда делать.")}</p></div></Panel>}</>
 }
-const PanelHead = ({ title, close }: { title: string; close(): void }) => <div className="panel-head"><h2>{title}</h2><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={close} /></div>
+export const PanelHead = ({ title, close }: { title: string; close(): void }) => <div className="panel-head"><h2>{title}</h2><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={close} /></div>
 /** A page that lies over another, as a window of the app's: its name at the left, a cross at the right. */
 export function CrossHead({ title, to }: { title: string; to: Route }) {
   return <header className="cross-head"><h1 className="cut">{title}</h1><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={() => goBack(to)} /></header>
