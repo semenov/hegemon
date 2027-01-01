@@ -81,8 +81,10 @@ final class FromOutside: XCTestCase {
             shot("first")
             yes.tap()
         }
+        let direct = app.buttons["direct.continue"] // the local network, asked about once, before it connects
+        if direct.waitForExistence(timeout: 8) { direct.tap() }
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 8) { allow.tap() }
+        for _ in 0..<2 where allow.waitForExistence(timeout: 8) { allow.tap() } // that network, notifications
         XCTAssertFalse(app.alerts.firstMatch.exists)
         let done = app.buttons["launch.done"], gear = app.buttons["list.settings"] // with no agent there, and with one
         for _ in 0..<40 where !done.exists && !gear.exists { usleep(500_000) }
