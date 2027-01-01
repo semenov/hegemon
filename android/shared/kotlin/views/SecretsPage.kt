@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,14 +143,14 @@ import kotlinx.coroutines.launch
             Text(tr("New secret", "Новый секрет"), style = ui(19, FontWeight.SemiBold))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedSecureTextField(value, Modifier.weight(1f).focusRequester(first), textStyle = ui(16, color = Theme.text), placeholder = { Text(tr("Token, key or password", "Токен, ключ или пароль"), style = ui(16, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { second.requestFocus() })
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Next), onKeyboardAction = { second.requestFocus() })
                 Box(Modifier.clip(CircleShape).background(Theme.raised).clickable(role = Role.Button) { shell.pasted()?.trim()?.ifEmpty { null }?.let { s -> value.edit { replace(0, length, s) }; second.requestFocus() } }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
                     Text(tr("Paste", "Вставить"), style = ui(15, FontWeight.Medium, Theme.violet))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(name, Modifier.fillMaxWidth().focusRequester(second), textStyle = ui(16, color = Theme.text), lineLimits = TextFieldLineLimits.SingleLine, placeholder = { Text(tr("What it is: Telegram bot token", "Что это: токен бота Телеграма"), style = ui(16, color = Theme.faint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false), onKeyboardAction = { add() })
+                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done), onKeyboardAction = { add() })
                 if (called.isNotEmpty()) Text(tr("Agents will know it as $called", "Агенты будут знать его как $called"), Modifier.padding(start = 4.dp), style = quiet(13))
             }
             if (project != null) SharedSwitch(shared, !busy) { shared = it }

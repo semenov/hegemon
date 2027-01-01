@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,7 @@ import androidx.compose.ui.unit.dp
             Text(if (name != null) tr("The agent can use it but doesn't see it.", "Агент может им пользоваться, но не видит его.") else tr("The agent can use it but doesn't see it. Say in your message what it is, like “the token from Telegram”.", "Агент может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."), style = quiet(14.5))
             if (shares) SharedSwitch(shared) { shared = it } // over the field: what's pasted goes at once
             OutlinedSecureTextField(value, Modifier.fillMaxWidth().focusRequester(focus), textStyle = ui(16, color = Theme.text), placeholder = { Text(tr("Token, key or password", "Токен, ключ или пароль"), style = ui(16, color = Theme.faint)) },
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { done(value.text.toString()) })
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), onKeyboardAction = { done(value.text.toString()) })
             QuietButton(tr("Paste", "Вставить")) { shell.pasted()?.let(::done) }
             MainButton(if (name != null) tr("Done", "Готово") else tr("Add", "Добавить"), Modifier, value.text.isNotBlank()) { done(value.text.toString()) }
         }

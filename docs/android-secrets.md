@@ -7,6 +7,8 @@ its own way is `system/OwnSecrets.kt`, the same names in both. No new library.
 - **A value is in `Hidden`**, which prints as dots, so it can't get into the log by way of a data class. It's in the page's state only, never in `rememberSaveable`, the draft or the outbox.
 - **A key for an agent** (`KeyGift`) goes under one `client_id` and is tried again by itself while the app lives. It isn't on the disk: if the app was ended first, the card is there again, empty.
 
+![The cards, a key asked for in the inbox, the screen](android-secrets.png)
+
 ## On Android
 
 - **The lock** (`rememberLock`): `BiometricPrompt` of Android itself, a finger, a face or the phone's code; no androidx library for it. Once for an open screen, anew after the app was away. A phone kept without a code isn't asked, as on the iPhone.
@@ -34,3 +36,7 @@ tools/android.sh run && tools/android-secrets.py <dir with relayd, hegemon and c
 ```
 
 It gives the emulator the code 1234 and takes it away at the end, asks for cards with a stand-in for Claude, and looks for the value on the app's disk and in the log. `screencap` of a closed screen is black: that's the check, not a fault.
+One part alone, `cards` or `screen`, comes after the port.
+
+The window, Jan 1, in a container (`debian:trixie-slim`, arm64) with the packages of `docs/linux-app.md`, Trying it, the relay, the server and the stand-in beside it, pressed with `xdotool`: a key given, a file saved (0600), a value shown, copied
+(`xclip -o -t TARGETS` has the mark) and gone after a minute, hidden when the window is minimized. No clipboard history of a real desktop was there.
