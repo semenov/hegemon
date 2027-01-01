@@ -4,6 +4,7 @@ ios/build/
 ios/*.xcodeproj
 ios/Local.xcconfig
 /docs/mine.md
+/docs/private/
 .DS_Store
 /dist/
 __pycache__/

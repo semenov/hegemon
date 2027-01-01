@@ -1,4 +1,4 @@
-# Similar apps (looked up on Dec 24, 2026, again on Dec 31)
+# Similar apps (looked up on Dec 24 and 31, 2026, and on Jan 1, 2027)
 
 The user asked whether there's anything like Lunokod, and to keep the list to look at later. Their first impression: the same niche, but all of them
 are different, no real counterpart. From the projects' own descriptions, lists of changes and their users' requests; none was installed or tried.
@@ -21,6 +21,22 @@ The second look is the task hgm-ac6vac (`hegemon task show hgm-ac6vac` has it wh
 Between them Paseo, T3 Code and OpenChamber have remarks on lines of a change, a voice mode, schedules and widgets; which has which wasn't written down one by one.
 Seen in passing, not looked into: MultiCC, [codex-orchestrator](https://github.com/christianreiss/codex-orchestrator), [a list of orchestrators](https://github.com/andyrewlee/awesome-agent-orchestrators).
 
+## What changed by Jan 1, 2027 (hgm-xvtfwu)
+
+From the makers' docs, changelogs and stores; none was installed. The table above is of Dec 31. The analysis for the user, with reviews, is
+`docs/private/` in the project's own folder: it isn't in git (this repository is public), and a copy of the project doesn't have it.
+
+- **[Claude Projects](https://code.claude.com/docs/en/claude-projects)** (public beta): one chat starts a thread per piece of work, "Waiting on you", from the phone too, on one's own computer through Remote Control. Worktrees only if asked for; no merge by itself without a pull request.
+- **Cursor is now Grok Build** (Nov 30): the same app, mostly for agents in a cloud; its own computer too, and its docs differ on how.
+- **[Google Antigravity](https://antigravity.google/docs/mobile/overview/)** for iPhone and Android (Dec 21), free plan too, one's own computer over WebRTC; not in the EEA, UK, Switzerland. On Android a question is answered from the notification. Jules is closed.
+- **[OpenCode](https://opencode.ai/mobile)** has an official app (Nov 28): straight to one's own server, voice calls.
+- **Conductor** was bought by Meta; its iPhone app steers the Mac, and "Conductors" are chats that run other agents. **Omnara** has left the stores. **Zoes** is in the App Store.
+- **T3 Code**: v0.1.11 sent hashed Claude and OpenAI account ids, [mended on Nov 24](https://github.com/pingdotgg/t3code/pull/42299); statistics are still on by default.
+- **Nearer to us than they were**: [Lody](https://github.com/LodyAI/Lody) (merges by itself, through a pull request), [Ovis](https://github.com/ovis-sh/ovis) (a chat, an encrypted relay, goes on after a limit), Paradev (was Superset).
+
+So these are no longer ours alone: the chat that hands out work, going on after a limit, the lock screen (Codex, T3 Code, Grok Build, GitHub, Moshi), dictation on the device (Orca, T3 Code, Moshi, Herdr),
+an encrypted relay (Paseo, Happy, Happier, Ovis). Not found described anywhere else: work that gets into main by itself without a pull request. Answering on an iPhone from the notification: only Moshi, allow or deny.
+
 ## What their users complain of
 
 - Most often the connection, lost messages and tying the phone. So with us these come before any new feature.
@@ -28,7 +44,7 @@ Seen in passing, not looked into: MultiCC, [codex-orchestrator](https://github.c
 - Happy (rated 4.9): an old long chat takes minutes to open, updates break the navigation. Codex in ChatGPT: tying the phone, chats that vanished.
 - Asked for: a live talk by voice (53 votes at Orca, 36 at Claude Code), a reply that quotes a selected place (19 at Orca).
 
-## Taken into tasks (Dec 31)
+## Taken into tasks (Dec 31), all done
 
 - hgm-wcv4bj: a chat goes on by itself after the limit is renewed, as tasks do (Orca).
 - hgm-erupkf: a reply to a selected place, and to lines of code in what a task changed (Orca, CloudCLI, T3 Code).
