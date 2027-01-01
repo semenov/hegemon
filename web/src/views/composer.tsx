@@ -102,7 +102,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     {quotes.length > 0 && <QuotesOver all={quotes} remove={goes ? undefined : i => { drafts.put(keep, { quotes: quotes.filter((_, k) => k !== i), words: text }); if (!coarse) ref.current?.focus({ preventScroll: true }) }} />}
     {(enclosed.length > 0 || reading) && <div className="enclosed">
       {enclosed.map(e => <div key={e.id} className={e.is === "picture" ? "pic" : "file"} title={e.name}>
-        {e.is === "picture" ? <img src={"data:image/jpeg;base64," + e.thumb} alt={e.name} draggable={false} /> : <><Icon of="doc" size={17} color="var(--violet)" /><span className="clamp2">{e.name}</span><span className="faint">{sizeWords(e.file.size)}</span></>}
+        {e.is === "picture" ? <img src={"data:image/jpeg;base64," + e.data} alt={e.name} draggable={false} /> : <><Icon of="doc" size={17} color="var(--violet)" /><span className="clamp2">{e.name}</span><span className="faint">{sizeWords(e.file.size)}</span></>}
         {!goes && <button className="off-it" aria-label={(e.is === "picture" ? tr("Remove the picture", "Убрать картинку") : tr("Remove the file", "Убрать файл")) + ": " + e.name} onClick={() => all.remove(keep, e.id)}><Icon of="cross" size={11} /></button>}
       </div>)}
       {reading && <div className="wait"><span className="spinner" /></div>}

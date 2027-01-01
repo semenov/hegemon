@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { idThere, LOCAL } from "../src/model/chat.ts"
 import { kindOf, meansFiles, pictureName, placeOf } from "../src/model/kinds.ts"
+import { smallImagePath } from "../src/model/paths.ts"
+import { Pictures } from "../src/model/pictures.ts"
 import { seal, unseal } from "../src/net/files.ts"
 
 const bytes = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0)), utf = (s: string) => new TextEncoder().encode(s)
@@ -51,4 +54,20 @@ test("a table comes with its picture, and is pasted as words", () => {
   assert.ok(meansFiles(["a.pdf"], "/Users/x/a.pdf"))
   assert.ok(!meansFiles(["image.png"], "1\t2\n3\t4"))
   assert.ok(!meansFiles([], "words"))
+})
+
+test("a sent picture is asked for once, and its own isn't asked for at all", async () => {
+  const g = globalThis as any, was = g.Image
+  g.Image = class { naturalWidth = 369; naturalHeight = 800; src = ""; async decode() {} }
+  try {
+    let asked = 0
+    const all = new Pictures(async () => { asked++; return { data: "AAAA", media_type: "image/jpeg" } }), path = smallImagePath("c", idThere(LOCAL + "1"), 0)
+    assert.equal(path, "/api/chats/c/image?item=u-1&n=0&small=1")
+    all.put(path, new Uint8Array(3), "image/jpeg")
+    assert.equal((await all.get(path)).h, 800) // while it's still being unpacked
+    assert.equal(asked, 0)
+    const other = smallImagePath("c", idThere("u-2"), 0)
+    assert.equal(await all.get(other), (await Promise.all([all.get(other), all.get(other)]))[1])
+    assert.equal(asked, 1)
+  } finally { g.Image = was }
 })

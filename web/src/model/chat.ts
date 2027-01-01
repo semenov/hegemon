@@ -8,6 +8,8 @@ import { type Ms, sameDay } from "./times.ts"
 import { Watched } from "./watched.ts"
 
 export const LOCAL = "local-"
+/** The number the computer gives, or will give, a message written here. */
+export const idThere = (id: string) => id.startsWith(LOCAL) ? "u-" + id.slice(LOCAL.length) : id
 
 /**
  * An item as the chat shows it. A text that's being written comes out evenly: `reveal` lets as much of it be seen as is due, and only this box tells

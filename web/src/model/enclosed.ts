@@ -13,9 +13,15 @@ export type Enclosed = Picture | { id: string; is: "file"; name: string; file: F
 let n = 0
 const drawable = (f: File) => /^image\/(?!svg)/.test(f.type)
 
-/** As a JPEG no larger than this; its transparent parts are white. */
-function drawn(of: ImageBitmap, side: number, quality: number): string {
+/** As a JPEG no larger than this; its transparent parts are white. `soft`: by halves, for a much smaller one: in a single step some browsers leave pixels out, and letters fall apart. */
+function drawn(of: ImageBitmap | HTMLCanvasElement, side: number, quality: number, soft = false): string {
   const k = Math.min(1, side / Math.max(of.width, of.height)), c = document.createElement("canvas")
+  if (soft && k < 0.5) {
+    const half = document.createElement("canvas")
+    half.width = Math.ceil(of.width / 2); half.height = Math.ceil(of.height / 2)
+    half.getContext("2d")!.drawImage(of, 0, 0, half.width, half.height)
+    return drawn(half, side, quality, true)
+  }
   c.width = Math.max(1, Math.round(of.width * k)); c.height = Math.max(1, Math.round(of.height * k))
   const g = c.getContext("2d")!
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height)
@@ -31,7 +37,7 @@ export async function pictureOf(f: File): Promise<Picture> {
   try {
     let data = ""
     for (const q of [0.82, 0.7, 0.5]) { data = drawn(of, SIDE, q); if (data.length * 3 / 4 <= HEAVY) break }
-    return { id: "e" + ++n, is: "picture", name: f.name, data, thumb: drawn(of, SMALL, 0.8) }
+    return { id: "e" + ++n, is: "picture", name: f.name, data, thumb: drawn(of, SMALL, 0.8, true) }
   } finally { of.close() }
 }
 

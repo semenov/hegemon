@@ -31,18 +31,22 @@ export class Pictures {
     if (s) { this.had.delete(path); this.had.set(path, s) }
     return s
   }
+  /** One that's here already, under the request that would bring it: whoever asks meanwhile waits for this. */
+  put(path: string, bytes: Uint8Array, type: string) { this.take(path, shotOf(bytes, type)).catch(() => {}) }
+  private take(path: string, coming: Promise<Shot>) {
+    const p = coming.then(s => { this.keep(path, s); return s }).finally(() => { if (this.coming.get(path) === p) this.coming.delete(path) })
+    this.coming.set(path, p)
+    return p
+  }
+  private keep(path: string, s: Shot) {
+    const was = this.had.get(path)
+    if (was && was !== s) URL.revokeObjectURL(was.url)
+    this.had.set(path, s)
+    for (const [k, old] of this.had) { if (this.had.size <= MOST) break; this.had.delete(k); URL.revokeObjectURL(old.url) }
+  }
   get(path: string): Promise<Shot> {
     const s = this.now(path)
     if (s) return Promise.resolve(s)
-    let p = this.coming.get(path)
-    if (!p) {
-      p = this.ask(path).then(b => shotOf(bytesOf(b.data ?? ""), b.media_type ?? "image/jpeg")).then(s => {
-        this.had.set(path, s)
-        for (const [k, old] of this.had) { if (this.had.size <= MOST) break; this.had.delete(k); URL.revokeObjectURL(old.url) }
-        return s
-      }).finally(() => this.coming.delete(path))
-      this.coming.set(path, p)
-    }
-    return p
+    return this.coming.get(path) ?? this.take(path, this.ask(path).then(b => shotOf(bytesOf(b.data ?? ""), b.media_type ?? "image/jpeg")))
   }
 }

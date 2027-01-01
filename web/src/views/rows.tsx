@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useLayoutEffect, useRef, useState } from "react"
-import { type Box, newsSteps, type Row, rowsOf } from "../model/chat.ts"
+import { type Box, idThere, newsSteps, type Row, rowsOf } from "../model/chat.ts"
 import { asksChat, type Author, authorWords, type BgTask, bgName, type ChatState, engineTitle, isLetter, isNews, isNudge, isUnknown, type Item, type NewsLine, stateWords, str, timeOf } from "../model/items.ts"
 import { sizeWords } from "../model/kinds.ts"
 import { many, said, saidMessage, tr, trc } from "../model/language.ts"
@@ -7,10 +7,11 @@ import { plain, preview } from "../model/markdown.ts"
 import { signedOut, signedOutWords } from "../model/tasks.ts"
 import { back, clock, dollars, duration, goesOn, running } from "../model/times.ts"
 import { toolInfo } from "../model/tools.ts"
-import { filePath, imagePath } from "../model/paths.ts"
+import { filePath, imagePath, smallImagePath } from "../model/paths.ts"
 import { canChange, canTakeBack, comesBack, takeBack } from "../queued.ts"
 import { go } from "../app.ts"
 import { Answer, AskCard } from "./asks.tsx"
+import { SentPicture } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Beacon, copied, IconPress, Press, TaskNumber } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
@@ -59,7 +60,7 @@ function Bubble({ it }: { it: Item }) {
   return <div className={"mine" + (it.state === "sending" ? " sending" : "")}>
     {it.from && (it.by ? <AuthorName of={it.by} here={open.model.meta.project} /> : <span className="author violet"><Icon of="into" size={13} />{said(it.from)}</span>)}
     {it.re && <div className="re clamp2"><Words of={plain(it.re)} /></div>}
-    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <button key={k} disabled={!there} onClick={() => app.show({ pictures, at: k })}><img src={i.startsWith("data:image/") ? i : "data:image/jpeg;base64," + i} alt={tr("Picture", "Картинка")} /></button>)}</div>}
+    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <SentPicture key={k} small={i} path={smallImagePath(chat, idThere(it.id), k)} open={there ? () => app.show({ pictures, at: k }) : undefined} />)}</div>}
     {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="doc" size={17} color="var(--violet)" /><span>{f.name}</span>{!!f.size && <span className="time">{sizeWords(f.size)}</span>}</button>)}
     {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" />{tr("Secret", "Секрет")}</div>)}
     {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <SaidWords of={known} />}</div>}

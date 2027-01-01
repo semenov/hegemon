@@ -79,6 +79,13 @@ export function Picture({ path, alt, w, h, all, at = 0, className, high = 440 }:
   </button>
 }
 
+/** One of a message's own. The small one that came with the message gives the place its size and is there at once, without a connection too; the sharp one,
+ *  `path`, lies over it once it's here, so nothing moves. `open`: none while the computer doesn't have the message. */
+export function SentPicture({ small, path, open }: { small: string; path: string; open?: () => void }) {
+  const { ref, shot } = usePicture(path), [late] = useState(!shot)
+  return <button ref={ref} disabled={!open} onClick={open}><img src={small.startsWith("data:image/") ? small : "data:image/jpeg;base64," + small} alt={tr("Picture", "Картинка")} draggable={false} />{shot && <img className={"sharp" + (late ? " late" : "")} src={shot.url} alt="" draggable={false} />}</button>
+}
+
 /** `![what](path)` alone on its line. */
 export function ProsePicture({ src, alt }: { src: string; alt: string }) {
   const from = useContext(FromContext)

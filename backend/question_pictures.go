@@ -247,16 +247,16 @@ func (p *Picture) keep(folder string, data []byte) error {
 		savePicture(folder, path, data)
 	}
 	if !isFile(smallOf(path)) && len(data) > smallAsItIs {
-		if small := smaller(path, data, p.W, p.H); small != nil && len(small) < len(data) {
+		if small := smaller(path, data, p.W, p.H, smallWide, smallHigh); small != nil && len(small) < len(data) {
 			savePicture(folder, smallOf(path), small)
 		}
 	}
 	return nil
 }
 
-// smaller: nil if it can't, then the whole one goes.
-func smaller(path string, data []byte, w, h int) []byte {
-	k := min(1, float64(smallWide)/float64(w), float64(smallHigh)/float64(h))
+// smaller: of the file at path, w by h, one that fits into wide by high. Nil if it can't, then the whole one goes.
+func smaller(path string, data []byte, w, h, wide, high int) []byte {
+	k := min(1, float64(wide)/float64(w), float64(high)/float64(h))
 	sw, sh := max(1, int(float64(w)*k)), max(1, int(float64(h)*k))
 	if http.DetectContentType(data) == "image/jpeg" || w > maxPixelsHere/h { // a photo may have to be turned: toJPEG knows how
 		tmp, err := os.CreateTemp("", "tower-picture-*.jpg")

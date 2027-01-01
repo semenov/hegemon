@@ -271,7 +271,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `GET /api/deleted` | the deleted ones, the latest first: `[{id, name, topic?, at, tasks?, folder}]`; `folder`: `trash`, `there`, or `gone`, then it begins with an empty one. With `deleted` in the server's `can` |
 | `POST /api/deleted/:id/restore` | the chat back with its folder and tasks → its row, perhaps under another name, or as a topic (`docs/storage.md`) |
 | `GET /api/chats/:id/earlier?before=<item>` | → `{items, earlier}`: what was before, `earlier` counts what's still left |
-| `GET /api/chats/:id/image?item=&n=` | a picture of a message or a tool's result, whole: `{data, media_type}` |
+| `GET /api/chats/:id/image?item=&n=&small=1` | a picture of a message or a tool's result, whole: `{data, media_type}`; `small`: at most 800 px on its longer side, for the chat (a server from before sends the whole one). The same item and number are always the same picture, so it can be kept |
 | `GET /api/chats/:id/picture?item=&src=` | a picture an answer shows by `![](src)`, the same shape |
 | `GET /api/chats/:id/file?item=&src=` | a file an answer links to → `{url, key, token, del_token, name, size}` (Files) |
 | `GET /api/chats` | all rows; no app uses it, the subscription has them |

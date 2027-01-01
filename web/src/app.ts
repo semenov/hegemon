@@ -1,4 +1,4 @@
-import { Chat, LOCAL } from "./model/chat.ts"
+import { Chat, idThere, LOCAL } from "./model/chat.ts"
 import { Drafts } from "./model/drafts.ts"
 import { type Enclosed, Enclosures } from "./model/enclosed.ts"
 import { entryWaits } from "./model/inbox.ts"
@@ -13,7 +13,8 @@ import type { Comment } from "./model/comments.ts"
 import type { ModelInfo } from "./model/models.ts"
 import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
 import { Watched } from "./model/watched.ts"
-import { upload, type Uploaded } from "./net/files.ts"
+import { bytesOf, upload, type Uploaded } from "./net/files.ts"
+import { smallImagePath } from "./model/paths.ts"
 import { CallError, Link } from "./net/link.ts"
 import type { Dial } from "./net/wire.ts"
 import { Voice } from "./voice.ts"
@@ -120,6 +121,8 @@ export class OpenChat {
     const id = newId(), it: Item = { id: LOCAL + id, kind: "user", role: "user", state: "sending", text, ts: new Date().toISOString() }
     const pictures = enclosed.flatMap(e => e.is === "picture" ? [e.thumb] : []), files = enclosed.flatMap(e => e.is === "file" ? [{ name: e.name, size: e.file.size }] : [])
     if (pictures.length) it.images = pictures
+    // Sharp from the start: the very picture is here, nobody has to bring it
+    enclosed.filter(e => e.is === "picture").forEach((e, n) => this.app.pictures.put(smallImagePath(this.model.id, idThere(it.id), n), bytesOf(e.data), "image/jpeg"))
     if (files.length) it.files = files
     this.model.add(it)
     if (o.answers) this.model.answered(o.answers)

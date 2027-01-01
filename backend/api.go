@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"log"
 	"net/http"
 	"net/url"
@@ -228,7 +229,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 		q := u.Query()
 		return chatAround(id, q.Get("item"), q.Get("before"), q.Get("after"))
 	case "GET chats :id image":
-		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
+		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"), u.Query().Get("small") != "")
 	case "GET chats :id file":
 		return sendFile(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "GET chats :id picture":
@@ -1396,7 +1397,11 @@ func saveImages(chatID, itemID string, images []imageIn) {
 	}
 }
 
-func chatImage(chatID, itemID, nStr string) (int, any) {
+// smallSide is the longer side of a message's picture as the chat shows it: sharp at 220 points on any screen, some 60 KB.
+const smallSide = 800
+
+// chatImage answers GET /api/chats/:id/image?item=&n=&small=1. The small one is made anew each time: a device keeps it, so it's asked for once.
+func chatImage(chatID, itemID, nStr string, small bool) (int, any) {
 	n, err := strconv.Atoi(nStr)
 	if err != nil || n < 0 || itemID == "" {
 		return 400, errBody("bad request")
@@ -1408,6 +1413,11 @@ func chatImage(chatID, itemID, nStr string) (int, any) {
 	data, err := preparePicture(path) // a tool's screenshot can be big
 	if err != nil {
 		return 404, errBody(err.Error())
+	}
+	if size, _, err := image.DecodeConfig(bytes.NewReader(data)); small && err == nil && len(data) > smallAsItIs && max(size.Width, size.Height) > smallSide {
+		if s := smaller(path, data, size.Width, size.Height, smallSide, smallSide); s != nil && len(s) < len(data) {
+			data = s
+		}
 	}
 	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
 }
