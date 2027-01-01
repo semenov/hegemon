@@ -106,6 +106,16 @@ func newProjectFolder(name string) error {
 	return nil
 }
 
+// ownName is our name for a commit of ours where git has none: it would make one up from the computer's name, or refuse.
+func ownName(dir string) []string {
+	for _, k := range []string{"user.name", "user.email"} {
+		if s, _ := git(dir, "config", k); s == "" {
+			return []string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}
+		}
+	}
+	return nil
+}
+
 // beginGit gives a new project git with a first, empty commit, so that its tasks work in copies from the start (the user, Dec 25:
 // "yes, git at once in new ones"; those there already without it stay as they are). On this computer only, no remote. Without git
 // there's none, and its tasks go one at a time. On a new computer git has no name and email for commits: ours are on this one commit,
@@ -114,13 +124,7 @@ func beginGit(dir string) {
 	if !gitThere() || there(filepath.Join(dir, ".git")) {
 		return
 	}
-	commit := []string{"-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start"}
-	for _, k := range []string{"user.name", "user.email"} { // git would make one up from the computer's name, or refuse
-		if s, _ := git(dir, "config", k); s == "" {
-			commit = append([]string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}, commit...)
-			break
-		}
-	}
+	commit := append(ownName(dir), "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start")
 	how := []string{"init", "-q"}
 	if s, _ := git(dir, "config", "init.defaultBranch"); s == "" {
 		how = append(how, "-b", "main")

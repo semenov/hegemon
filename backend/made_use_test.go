@@ -250,6 +250,7 @@ func TestOldCopyKeepsRest(t *testing.T) {
 	write(t, filepath.Join(main, "same.bin"), big)
 	os.RemoveAll(filepath.Join(dir, "clone"))
 	gitRun(t, main, "init", "-q", filepath.Join(dir, "clone"))
+	named(t, filepath.Join(dir, "clone"))
 	write(t, filepath.Join(dir, "clone", "a.txt"), "a")
 	gitRun(t, filepath.Join(dir, "clone"), "add", "-A")
 	gitRun(t, filepath.Join(dir, "clone"), "commit", "-qm", "a")

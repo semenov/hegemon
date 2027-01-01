@@ -356,7 +356,7 @@ func savedAround(main string) string {
 	}
 	_, err := git(main, append([]string{"add", "--"}, files...)...)
 	if err == nil {
-		_, err = git(main, append([]string{"-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "The repositories this project lies around", "--"}, files...)...)
+		_, err = git(main, slices.Concat(ownName(main), []string{"-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "The repositories this project lies around", "--"}, files)...)
 	}
 	if err != nil {
 		log.Printf("%s: %v", main, err)
