@@ -86,7 +86,6 @@ def stage():
         if r.returncode: print(a, r.stderr[-400:])
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
     show()
-    shutil.copy(S + '/hegemon.new', S + '/bin/hegemon') # stage-inbox.py puts backend/hegemon there, which may be an old one
     shutil.copy(HERE + '/tools/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
 
 def serve():
@@ -95,7 +94,7 @@ def stop(name):
     try: os.kill(int(read(name + '.pid')), signal.SIGTERM); os.remove(f'{S}/{name}.pid'); time.sleep(1)
     except (OSError, ValueError): pass
 def build():
-    run(HERE + '/tools/go.sh', 'build', '-o', S + '/hegemon.new', '.', cwd=HERE + '/backend'); os.makedirs(S + '/bin', exist_ok=True); shutil.copy(S + '/hegemon.new', S + '/bin/put'); os.replace(S + '/bin/put', S + '/bin/hegemon')
+    run(HERE + '/tools/go.sh', 'build', '-o', S + '/hegemon.new', '.', cwd=HERE + '/backend'); os.makedirs(S + '/bin', exist_ok=True); os.replace(S + '/hegemon.new', S + '/bin/hegemon')
 def link():
     for _ in range(30): # on a busy computer the door opens some seconds after the server has begun
         r = subprocess.run([S + '/bin/hegemon', 'web', '--link'], env=ENV, capture_output=True, text=True); m = re.search(r'http://\S+', r.stdout)
