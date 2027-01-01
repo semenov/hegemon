@@ -42,7 +42,7 @@
   reads above.
 - The main screen's cards (inbox, usage, tasks) share one head, `HomeHead`: a tile with an icon, the title, a count, a note, an arrow in a circle. A ring says "41%", with the sign.
 - A main button that can't be pressed yet is gray with muted words (`AmberButton`): dark words on a dimmed gradient couldn't be read. Android has both (`Head`, `MainButton`); its inbox leaves out the tile and the note at the largest letters.
-- A number that's set (how many tasks at once, 1 to 12) is a plate as wide as the text: −, the number large, + (`AtOnce.swift`, `HowMany`, `.how-many`; hgm-9grk9t, Jan 1). It was twelve numbers in two rows,
+- A number that's set (how many tasks at once, 1 to 12) is a plate as wide as the text: −, the number large, + (`AtOnce.swift`, `HowMany`, `.how-many`; `docs/web-parity/at-once.jpg`; hgm-9grk9t, Jan 1). It was twelve numbers in two rows,
   which looked like a switch broken in half. It's sent 0.6 s after the last tap, so the numbers on the way start no tasks. On the iPhone a held button goes on by itself.
 - A project that waits says in its row what it asks (`ChatRow.asked`), pink, not "Waiting for your answer" over an empty line.
 

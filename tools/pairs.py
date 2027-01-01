@@ -170,7 +170,7 @@ def pairs():
         'history': (app(*HISTORY), web('#/history')), 'history-2': (app(*HISTORY, 'up'), web('#/history', 'up')),
         'stats': (app(*HISTORY, 'tap Статистика', 'sleep 1'), web('#/history/stats')), 'stats-2': (app(*HISTORY, 'tap Статистика', 'sleep 1', 'up'), web('#/history/stats', 'up')),
         'feed': (app('to today.feed', 'tap today.feed', 'sleep 1'), web('#/feed')),
-        'at-once': (app('tap Задачи', 'tap Сколько сразу', 'sleep 1', at='-openChat|' + CARDS), web(f'#/chat/{CARDS}/tasks', 'tap At once', 'sleep 1')),
+        'at-once': (app('tap Задачи', 'tap Сколько сразу', 'sleep 1', at='-openChat|' + CARDS), web(f'#/chat/{CARDS}/tasks', 'tap Сколько сразу', 'sleep 1')),
         'task-asks': task(GARDEN, 'T-b3wait'), 'task-asks-2': task(GARDEN, 'T-b3wait', 'up', 'up'), 'task-new': task('aaaaaaaa-1111-4222-8333-444444444444', 'T-uuzmj6'),
         'task-talk': (app('sleep 1', 'tap Чат задачи', 'sleep 2', at=f'-demoTask|{SHOP}/T-t1axyz'), web(f'#/chat/{SHOP}/task/T-t1axyz/talk')),
         'task-menu': task(GARDEN, 'T-b3wait', 'tap Ещё', 'sleep 1'), 'task-cancel': task(GARDEN, 'T-b3wait', 'tap Ещё', 'sleep 1', 'tap Отменить задачу', 'sleep 1'), 'task-who': task(SHOP, 'T-t1axyz', 'tap Кто делает', 'sleep 1'),
