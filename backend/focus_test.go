@@ -75,10 +75,14 @@ func addChat(id, project string) *Chat {
 	return c
 }
 
-// waitFor waits long only where it fails: on a busy computer two seconds weren't enough for a git with a hook, or seven programs in turn.
+// patience is how long a test waits for what has to come. It costs time only where it fails, and a busy computer is ten times slower: a task's
+// start takes 3 s there instead of 0.3 (TestTwelveAtOnce), taking a task's changes out 4 s (TestUndoInTurn).
+const patience = 30 * time.Second
+
+// waitFor waits until it's so, patience at most.
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(patience); ; time.Sleep(20 * time.Millisecond) {
 		late := time.Now().After(end) // before the look: the last one is after the time is over
 		if ok() {
 			return

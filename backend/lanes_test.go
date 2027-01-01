@@ -21,12 +21,16 @@ func (r *autoRig) look(ids ...string) {
 }
 
 // doing waits until exactly these are being done, each with Claude at it, and take words: just before that an answer is refused ("just
-// starting"), and a turn's end finds nobody (TestReportBeforeReading, on a busy computer).
+// starting"), and a turn's end finds nobody (TestReportBeforeReading, on a busy computer). They begin one after another: it gives up when none
+// has come or gone for as long as patience, not when twelve of them together take longer.
 func (r *autoRig) doing(ids ...string) {
 	r.t.Helper()
-	var got []string
-	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-		got = nil
+	var got, before []string
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if !sameSet(got, before) {
+			end = time.Now().Add(patience)
+		}
+		before, got = got, nil
 		r.c.mu.Lock()
 		jobs := r.c.auto().Jobs
 		busy := len(r.c.opening) == 0
@@ -68,6 +72,7 @@ func sameSet(a, b []string) bool {
 func (r *autoRig) reportIn(id, how, text string) {
 	r.t.Helper()
 	c := r.room(id)
+	r.given(c)
 	readsAll(c)
 	if _, err := handleLocal(localRequest{Cmd: "task", Chat: c.meta.ID, To: how, Text: text}); err != nil {
 		r.t.Fatal(err)

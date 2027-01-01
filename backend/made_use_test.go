@@ -255,10 +255,10 @@ func TestOldCopyKeepsRest(t *testing.T) {
 	gitRun(t, filepath.Join(dir, "clone"), "add", "-A")
 	gitRun(t, filepath.Join(dir, "clone"), "commit", "-qm", "a")
 	os.MkdirAll(filepath.Join(dir, "sub", "lab", "empty"), 0o755)
-	r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
-	if there(dir) {
-		t.Fatal("it stays")
-	}
+	waitFor(t, "it's dropped", func() bool { // one that a program is at stays till the next look: git's own, left behind by the commits above
+		r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
+		return !there(dir)
+	})
 	was, _ := filepath.Glob(filepath.Join(keptDir(main), "was", "*"))
 	if len(was) != 1 {
 		t.Fatal(was)

@@ -61,11 +61,27 @@ func (r *autoRig) at() *Chat {
 func (r *autoRig) line(l string) { r.lineIn(r.at(), l) }
 
 func (r *autoRig) lineIn(c *Chat, l string) {
+	r.t.Helper()
+	r.given(c)
 	c.mu.Lock()
 	p := c.proc
 	c.markSent(len(c.queued))
 	c.mu.Unlock()
 	c.handleLine(p, []byte(l))
+}
+
+// given waits until the agent of a task that has just begun has been given it. Running is true a moment before: said then, a turn's end
+// finds nobody, the task's text comes after it, and the task is busy for good (TestAside). No agent answers what it hasn't got yet.
+func (r *autoRig) given(c *Chat) {
+	r.t.Helper()
+	c.mu.Lock()
+	task := c.meta.Task
+	c.mu.Unlock()
+	waitFor(r.t, "its agent is given the task "+task, func() bool {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		return !r.c.opening[task]
+	})
 }
 
 // quiet: nothing from Claude for longer than autoQuiet, so a turn without a report is really over.
@@ -83,6 +99,7 @@ func (r *autoRig) quiet() {
 func (r *autoRig) report(how, text string) {
 	r.t.Helper()
 	c := r.at()
+	r.given(c)
 	readsAll(c)
 	if _, err := handleLocal(localRequest{Cmd: "task", Chat: c.meta.ID, To: how, Text: text}); err != nil {
 		r.t.Fatal(err)
@@ -110,11 +127,10 @@ func (r *autoRig) job(id string) Job {
 
 func (r *autoRig) want(s string) {
 	r.t.Helper()
-	for i := 0; i < 150; i++ {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if r.state() == s && (strings.HasPrefix(s, "|") || r.busy()) {
 			return
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	r.t.Fatalf("%q, want %q", r.state(), s)
 }

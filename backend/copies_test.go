@@ -746,7 +746,7 @@ func TestLandHold(t *testing.T) {
 
 func (r *autoRig) doneTodo(id string) Todo {
 	r.t.Helper()
-	for range 150 {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		r.c.gitOver()
 		r.c.mu.Lock()
 		i := slices.IndexFunc(r.c.doneTodos, func(t Todo) bool { return t.ID == id })
@@ -758,7 +758,6 @@ func (r *autoRig) doneTodo(id string) Todo {
 		if i >= 0 {
 			return t
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	r.t.Fatal(id + " isn't done")
 	return Todo{}
