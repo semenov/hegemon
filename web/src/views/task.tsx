@@ -16,6 +16,7 @@ import { ChangesCard } from "./changes.tsx"
 import { Composer } from "./composer.tsx"
 import { FromTask, QuestionPictures } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
+import { hideKeyboard } from "./keyboard.ts"
 import { AuthorName, Beacon, Press, Sure, TaskNumber } from "./parts.tsx"
 import { Text, Typed, Words } from "./prose.tsx"
 import { SaidWords } from "./quotes.tsx"
@@ -56,7 +57,7 @@ export function TaskPage({ id }: { id: string }) {
     try { await open.say(id, text, answer, enclosed); say(m => m.map(x => x === c ? { ...x, state: undefined } : x)); found(); return true } catch (e) { say(m => m.filter(x => x !== c)); app.tell(why(e)); return false }
   }
   return <FromTask task={id}>
-    <div className="page" data-reply={s === "cancelled" ? undefined : `${chat.id} ${id}`}><div className="page-in">
+    <div className="page" onClick={hideKeyboard} onTouchMove={hideKeyboard} data-reply={s === "cancelled" ? undefined : `${chat.id} ${id}`}><div className="page-in">
       <div className="small violet strong">{chatName(chat.meta)}</div>
       {t.title && <h1 className="task-name"><Words of={t.title} /></h1>}
       <Meta t={t} color={tint(t)} page />

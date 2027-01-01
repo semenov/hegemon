@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react"
+import { type CSSProperties, memo, type ReactNode } from "react"
 import { bgName, type Item } from "../model/items.ts"
 import { many, tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
@@ -15,7 +15,7 @@ import { useApp, useChat, useNow, useWatched } from "./use.ts"
 
 /** One color and sign for a state everywhere. */
 export const stageColor: Record<Stage, string> = { needs_you: "var(--attention)", running: "var(--accent)", done: "var(--accent)", waiting: "var(--violet)", new: "var(--link)", cancelled: "var(--muted)" }
-const stageSign: Record<Stage, Sign> = { needs_you: "alert", running: "dotted", done: "check", waiting: "hourglass", new: "circle", cancelled: "cross" }
+const stageSign: Record<Stage, Sign> = { needs_you: "alertFull", running: "dotted", done: "check", waiting: "hourglass", new: "circle", cancelled: "cross" }
 export const tint = (t: Todo) => isUndone(t) ? "var(--muted)" : stageColor[standing(t)]
 
 /** Of a task in the chat: as it is now, or as it was if it's no longer in the list. */
@@ -36,7 +36,7 @@ export const TaskCard = memo(function TaskCard({ t, gone, project, href, on }: {
     {!gone && <><Runs t={t} />{t.things?.[0] && <div className="small muted line"><Icon of="order" size={12} />{thingWords(t.things[0])}</div>}</>}
     <Meta t={t} gone={gone} color={color} />
   </>
-  return href ? <a className={"task" + (on ? " on" : "")} style={{ borderColor: color }} href={href}>{inside}</a> : <div className="task" style={{ borderColor: color }}>{inside}</div>
+  return href ? <a className={"task" + (on ? " on" : "")} style={{ "--edge": color } as CSSProperties} href={href}>{inside}</a> : <div className="task" style={{ "--edge": color } as CSSProperties}>{inside}</div>
 })
 const taskWhole = (t: Todo) => isMarkdown(t) ? plain(t.text ?? "") : t.text ?? ""
 
@@ -65,13 +65,13 @@ function detail(t: Todo): [string | null, string] | null {
 
 /** The state as a badge, then quietly when; the number at the end. */
 export function Meta({ t, gone, color, page }: { t: Todo; gone?: string; color: string; page?: boolean }) {
-  const now = useNow(60_000, statusOf(t) === "running" && !gone), rest = [!gone && waiting(t), taskTime(t, now)].filter(Boolean).join(" · "), attached = attachedWords(taskAttached(t))
+  const now = useNow(60_000, statusOf(t) === "running" && !gone), rest = [!gone && waiting(t), taskTime(t, now)].filter(Boolean).join(" · "), has = taskAttached(t), attached = attachedWords(has), number = (has.pictures ?? 0) + (has.files?.length ?? 0) + (has.secrets ?? 0)
   return <div className="meta">
-    <span className="badge" style={{ color }}>{!gone && <Icon of={isUndone(t) ? "back" : stageSign[standing(t)]} size={12} />}{gone ?? stateName(t)}</span>
+    <span className="badge" style={{ color: gone ? "var(--muted)" : color }}>{!gone && <Icon of={isUndone(t) ? "back" : stageSign[standing(t)]} size={11} />}{gone ?? stateName(t)}</span>
     {rest && <span className="faint">{rest}</span>}
     {!gone && doer(t) !== "Claude" && <span className="muted">{agentAndMoney(t)}</span>}
     {!gone && !page && t.readonly && <Icon of="eye" size={13} color="var(--faint)" label={tr("Changes no files", "Не меняет файлы")} />}
-    {attached && <Icon of="clip" size={13} color="var(--faint)" label={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)} />}
+    {attached && <span className="clip faint" title={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)}><Icon of="clip" size={12} label={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)} />{number > 1 && number}</span>}
     {t.key && <span className="at-end"><TaskNumber of={t.key} still /></span>}
   </div>
 }

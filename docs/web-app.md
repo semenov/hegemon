@@ -47,7 +47,7 @@ As the iPhone's (`docs/settings.md`, `docs/token-usage.md`, `docs/pace.md`), por
 
 - Addresses: `#/settings`, `#/settings/devices`, `#/usage`, `#/usage/<axis>/<name>/<days>` (axis `all` for everything). The gear is over the list, the usage card with the rings above the tasks, as on the iPhone.
 - The language is the browser's or the one picked, in `localStorage`: this browser's alone; the page loads itself again with it. The look isn't a setting: Lunokod is dark everywhere (`docs/look.md`).
-- A chat's model and level are in its head, under the name, not at the message box as on the phone. Another agent only by the button, with the same question first (`switchAsks`).
+- A chat's model and level are in its head, under the name; on a phone with the name in the middle, as the app's. Another agent only by the button, with the same question first (`switchAsks`).
 - Settings change at once, over what the computer last sent (`App.settings`), and go back if it refuses.
 - **Devices are only shown.** Tying, renaming and removing stay with the apps: a page a stranger got into mustn't let others in. A browser may take off itself alone (`POST /api/unpair`).
 - Agents aren't installed or signed in from here: the command to copy, as on Android at first. No email, no deleted chats either.
@@ -85,6 +85,15 @@ hgm-zrqf7f, Dec 31. As the iPhone's (`docs/chat-ui.md`), by the same calls: `sea
 
 `docs/web-dictation.md`.
 
+## On a phone
+
+hgm-mc7qqe, Jan 1. The look: `docs/look.md`. The microphone and Send go by the app's rules (`showSend`, `micLast`, `micAlone`, `docs/chat-ui.md`) at any width, in a task's comments too.
+
+- **The keyboard** (`views/keyboard.ts`): Safari doesn't make the page lower, it pushes all of it up, by where the field stood when it got the focus. So a tap focuses it from our code, the page already as high as it will be (remembered in `localStorage`), and the feed gives way, its end kept in sight.
+  Nothing is drawn while the keyboard gets ready, so a motion begun with the tap is over unseen: the page gives way at the first `resize` of `visualViewport`, and goes up with the keys.
+- As in the app: a tap on the feed puts the keyboard away, scrolling doesn't; sending does. Return is a new line. In use the field takes two rows, the buttons below.
+- Safari's own bar over the keyboard (arrows, the tick) can't be taken away by a page.
+
 ## Notifications
 
 hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rules in `web/test/notify.test.ts`. What is told of, and in which words, is the computer's: `SUB /notes` (`docs/protocol.md`, Over the connection), made for the window for Linux. The page's own in the server is a line in `webCalls`.
@@ -105,6 +114,7 @@ hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rule
 
 ## Trying it
 
+- The box with the iPhone's keyboard: `tools/safari-typing.sh <scratch dir> <chat>`, Safari in the simulator: the head stays, the field is over the keys, and pictures of each step. Motion only from a recorded video, by frames.
 - With made-up chats and no server: `tools/web-demo.py`, http://localhost:47435. The built page with `web/demo/demo.js` before it, which stands in for the connection. What the page asks anew, it has to answer.
 - With a scratch server: `TOWER_STATE` **and** `TOWER_CONFIG` (a `projects_dir` of its own and a `relay` that leads nowhere, `ws://127.0.0.1:9`). Without the second it takes the real `~/Dev` and the real relay.
   Its port is any free one, kept in `<state>/web-port`. `hegemon web --link` with the same two gives the link; in an agent's session also `HEGEMON_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.

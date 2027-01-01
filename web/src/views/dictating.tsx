@@ -55,9 +55,9 @@ const Stuck = ({ of: d }: { of: Dictation }) => <Asked title={tr("Dictation", "�
   <Press onClick={() => d.leave()}>{tr("Leave it so", "Оставить как есть")}</Press><Press main onClick={() => d.again()}>{tr("Try again", "Попробовать снова")}</Press></Asked>
 
 /** Without a model it's violet with a small arrow, the loading round its edge. */
-export function MicButton({ press, off }: { press(): void; off?: boolean }) {
+export function MicButton({ press, off, bright }: { press(): void; off?: boolean; /** It's the main thing here: there's nothing to send yet. */ bright?: boolean }) {
   const m = useSpeech().state(), lacks = !!m && m.state !== "ready", name = lacks ? tr("Dictate, needs a download", "Диктовать, нужна загрузка") : tr("Dictate", "Диктовать")
-  return <button className={"mic" + (lacks ? " lacks" : "")} disabled={off} aria-label={name} title={name} onClick={press}><Icon of="mic" size={19} />
+  return <button className={"mic" + (lacks ? " lacks" : bright ? " bright" : "")} disabled={off} aria-label={name} title={name} onClick={press}><Icon of="micFull" size={bright ? 23 : 20} />
     {lacks && <i><Icon of="arrowDown" size={9} /></i>}{going(m) && <Ring of={progress(m)} size={40} wide={2.5} />}</button>
 }
 function Ring({ of, size, wide }: { of: number; size: number; wide: number }) {
@@ -67,7 +67,7 @@ function Ring({ of, size, wide }: { of: number; size: number; wide: number }) {
 }
 
 /** In the field's place while one dictates: the text as it's heard, and under it what can be done. */
-export function Dictating({ of, asking, send }: { of: Dictation; /** The browser asks for the microphone. */ asking: boolean; send(): void }) {
+export function Dictating({ of, asking, stopped, send }: { of: Dictation; stopped(): void; /** The browser asks for the microphone. */ asking: boolean; send(): void }) {
   const d = useWatched(of), box = useRef<HTMLDivElement>(null), on = d.phase === "recording", stop = tr("Stop dictation", "Закончить диктовку")
   useNow(250) // the seconds go
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [d])
@@ -84,7 +84,7 @@ export function Dictating({ of, asking, send }: { of: Dictation; /** The browser
     <div className="field-row"><button className="attach" aria-label={tr("Discard dictation", "Отменить диктовку")} title={tr("Discard dictation", "Отменить диктовку")} onClick={() => d.cancel()}><Icon of="cross" size={16} /></button>
       <span className="voice"><Bars of={d} />{d.cut && on ? <b className="attention">{tr("Not recording", "Запись прервана")}</b> : d.waiting ? <b className="attention">{tr("No connection", "Нет связи")}</b>
         : d.phase === "finishing" ? <b className="shimmer">{tr("Finishing", "Заканчиваю")}</b> : on && <b role="timer" aria-label={tr("Listening", "Слушаю")}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</b>}</span>
-      {on ? <button className="send listening" aria-label={stop} title={stop} onClick={() => press(() => d.finish())}><i /></button> : <span className="send listening off"><span className="spinner" /></span>}
+      {on ? <button className="send listening" aria-label={stop} title={stop} onClick={() => press(() => { stopped(); d.finish() })}><i /></button> : <span className="send listening off"><span className="spinner" /></span>}
       <button className="send" disabled={!on} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={() => press(send)}><Icon of="arrowUp" size={20} /></button>
     </div></div>
 }

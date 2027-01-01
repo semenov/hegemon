@@ -54,3 +54,12 @@ App and page side by side: `docs/web-sizes.png` (app, page, app, page).
 - Line heights are SwiftUI's: 1.2 of the size for a label, 1.4626 for an answer, 1.362 for a folded task.
 - A field one types in has `max(var(--least), ...)`: Safari zooms into a field with letters under 16 px, and doesn't zoom back. `text-size-adjust: 100%` keeps it from enlarging texts by itself.
 - With large text the rows of settings wrap (`flex-basis` in `--f`). Measured at 320, 390, 440, 820 and 1440 px and with AX3: nothing wider than the window.
+
+## The page on a phone: the app's look (hgm-mc7qqe, Jan 1)
+
+App and page side by side: `docs/web-look.png`.
+
+- Task cards, the card with news, "Usage", "Inbox" and "Tasks" are drawn after the app's `TaskViews.swift` and the list's cards: a straight stripe of the state's color, its fill and edge, the result in two lines.
+  A change there goes into `tasks.tsx`, `rows.tsx`, `home.tsx` and `style.css`, and the other way.
+- Under 800 px the chat's head is the app's: back, the name over the agent and model in a capsule in the middle, search; "Files" and "Tasks" over the message box. Wider, the page has its own layout with the same cards.
+- Left out: reading aloud, the usage card's bars for 14 days, the line to the feed of all tasks. "Inbox" unfolds in its place.

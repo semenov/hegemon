@@ -5,15 +5,18 @@ import { tr } from "../model/language.ts"
 import { joinQuotes } from "../model/quote.ts"
 import { Dictating, MicButton, useMic } from "./dictating.tsx"
 import { Icon } from "./icons.tsx"
+import { byTouch } from "./keyboard.ts"
 import { QuotesOver } from "./quotes.tsx"
 import { useApp, useWatched } from "./use.ts"
 
 /** Where one writes. What's written is kept under `keep` till it's sent: also when the page loads anew. What's attached, while the page is there. */
 export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { keep: string; hint: string; busy?: boolean; stop?(): void; send(s: string, enclosed: Enclosed[]): void | Promise<boolean>; focus?: boolean; note?: ReactNode; /** The arrow up while nothing is written. */ up?(): boolean }) {
   const app = useApp(), drafts = useWatched(app.drafts), { quotes, words: text } = drafts.of(keep), set = (words: string) => drafts.put(keep, { ...drafts.of(keep), words }), ref = useRef<HTMLTextAreaElement>(null), box = useRef<HTMLDivElement>(null), pick = useRef<HTMLInputElement>(null)
-  const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false), [over, hold] = useState(false)
+  const [coarse] = useState(byTouch), [focused, focusOn] = useState(false), [goes, going] = useState(false), [over, hold] = useState(false)
   const all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
   const voice = useWatched(app.voice), talk = voice.of(keep), cursor = useRef<number>(undefined), touched = useRef(false)
+  /** Typing on a phone: the field across, the buttons in a row of their own, smaller. */
+  const open = coarse && focused && !talk
   /** As high as its words; what doesn't fit into the one row beside the buttons stands across the whole field, with them below. Asked always of the row beside them, whatever it is now: so it never goes there and back. */
   const fit = () => {
     const e = ref.current
@@ -23,7 +26,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     row.style.minHeight = "50vh"; e.style.overflow = "hidden"; e.style.height = "0"
     row.classList.remove("tall")
     const its = getComputedStyle(e), px = parseFloat
-    if (e.value && e.scrollHeight - px(its.paddingTop) - px(its.paddingBottom) > 1.9 * px(its.fontSize)) row.classList.add("tall") // one line is 1.25 of it, two are 2.5
+    if (open || e.value && e.scrollHeight - px(its.paddingTop) - px(its.paddingBottom) > 1.9 * px(its.fontSize)) row.classList.add("tall") // one line is 1.25 of it, two are 2.5
     const high = e.scrollHeight
     e.style.height = high + "px"; e.style.overflow = row.style.minHeight = ""
   }
@@ -33,7 +36,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     fit()
     // Back from a dictation, after its words
     if (cursor.current !== undefined) { if (!coarse) e.focus({ preventScroll: true }); e.setSelectionRange(cursor.current, cursor.current); if (cursor.current === e.value.length) e.scrollTop = e.scrollHeight; touched.current = true; cursor.current = undefined }
-  }, [text, talk])
+  }, [text, talk, open])
   // The window made narrower, a phone turned
   useEffect(() => {
     const row = ref.current?.parentElement
@@ -42,7 +45,8 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     const size = new ResizeObserver(() => { if (row.clientWidth !== wide) { wide = row.clientWidth; fit() } })
     size.observe(row)
     return () => size.disconnect()
-  }, [talk])
+  }, [talk, open])
+  useEffect(() => { if (talk) focusOn(false) }, [talk]) // the field is gone, and doesn't say so
   useEffect(() => voice.field(keep, at => { cursor.current = at }), [voice, keep])
   const [speak, asks] = useMic(keep, () => { const e = ref.current; voice.begin(keep, text, touched.current ? e?.selectionStart : undefined, touched.current ? e?.selectionEnd : undefined) })
   useEffect(() => { if (focus && !coarse) ref.current?.focus({ preventScroll: true }) }, [focus, keep])
@@ -91,6 +95,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   const press = async () => {
     const enclosed = all.of(keep), { quotes, words } = drafts.of(keep), said = words.trim()
     if (!said && !enclosed.length || locked.current || all.busy(keep)) return
+    if (coarse) ref.current?.blur() // as in the app: the answer is to be seen
     const way = latest.current(joinQuotes(quotes, said), enclosed), clear = () => { drafts.put(keep, { quotes: [], words: "" }); all.put(keep, []) }
     if (!way) return clear()
     going(true)
@@ -98,7 +103,18 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     going(false)
     if (ok) clear()
   }
-  return <div className="composer" ref={box}>{note}<div className={"field" + (over ? " over" : "")}>
+  // As Composer.swift has it: nothing to send and nobody writes, and the microphone is alone at the edge. With only a picture it stays there, and Send comes in on its
+  // other side: Send never comes to where the microphone just was. If it wasn't alone as the picture came, it stays on the left
+  // A field in use shows Send only under a finger: with a mouse the cursor is always in it
+  const stops = !!busy && !some && !quotes.length && !!stop, sends = focused || stops || some || quotes.length > 0
+  const alone = useRef(true), stood = useRef(""), stands = [enclosed.length > 0, busy, focused].join()
+  if (!enclosed.length && stood.current !== stands) alone.current = !(busy || focused)
+  stood.current = stands
+  const last = enclosed.length > 0 && !said && !open && alone.current
+  const mic = <MicButton key="mic" press={speak} off={goes} bright={!open && (!some || last)} />
+  const arrow = stops ? <button key="send" className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
+    : sends && <button key="send" className={"send" + (last ? " second" : "")} disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>
+  return <div className="composer" ref={box}>{note}<div className={"field" + (over ? " over" : "") + (open ? " typing" : "") + (talk ? " talks" : "")}>
     {quotes.length > 0 && <QuotesOver all={quotes} remove={goes ? undefined : i => { drafts.put(keep, { quotes: quotes.filter((_, k) => k !== i), words: text }); if (!coarse) ref.current?.focus({ preventScroll: true }) }} />}
     {(enclosed.length > 0 || reading) && <div className="enclosed">
       {enclosed.map(e => <div key={e.id} className={e.is === "picture" ? "pic" : "file"} title={e.name}>
@@ -107,7 +123,9 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
       </div>)}
       {reading && <div className="wait"><span className="spinner" /></div>}
     </div>}
-    {talk ? <Dictating of={talk} asking={voice.asking} send={() => talk.finish(press)} /> : <div className="field-row">
+    {talk ? <Dictating of={talk} asking={voice.asking} stopped={() => { alone.current = false }} send={() => talk.finish(press)} /> : <div className="field-row" onFocus={e => { const row = e.currentTarget; if (coarse) setTimeout(() => focusOn(row.contains(document.activeElement))) }}
+      onBlur={e => { const row = e.currentTarget, to = e.relatedTarget as Node | null; if (!row.contains(to) && !row.contains(document.activeElement)) focusOn(false) }} // in another window it's still the field's
+      onMouseDown={e => { if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault() }}>{/* a button takes no focus: without it they'd change places under the finger */}
       <input ref={pick} type="file" multiple hidden onChange={e => { take([...e.target.files ?? []]); e.target.value = "" }} />
       <button className="attach" disabled={goes} aria-label={tr("Attach", "Прикрепить")} title={tr("Attach", "Прикрепить")} onClick={() => pick.current?.click()}><Icon of="plus" size={19} /></button>
       <textarea ref={ref} rows={1} value={text} placeholder={over ? tr("Drop the files here", "Отпустите файлы здесь") : hint} aria-label={hint} readOnly={goes} onFocus={() => { touched.current = true }} onChange={e => set(e.target.value)} onPaste={e => {
@@ -118,9 +136,7 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
         // Enter that ends a word of an input method isn't one to send; on a phone it's a new line
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 && !coarse) { e.preventDefault(); press() }
       }} />
-      <MicButton press={speak} off={goes} />
-      {busy && !some && !quotes.length && stop ? <button className="send stop" aria-label={tr("Stop", "Остановить")} title={tr("Stop", "Остановить")} onClick={stop}><i /></button>
-        : <button className="send" disabled={!some || goes || reading} aria-label={tr("Send", "Отправить")} title={tr("Send", "Отправить")} onClick={press}><Icon of="arrowUp" size={20} /></button>}
+      {last ? [arrow, mic] : [mic, arrow]}
     </div>}
   </div>{asks}</div>
 }

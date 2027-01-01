@@ -5,6 +5,7 @@ import { works } from "../model/items.ts"
 import { many, tr } from "../model/language.ts"
 import { clock, dayLabel } from "../model/times.ts"
 import { Icon } from "./icons.tsx"
+import { byTouch, hideKeyboard } from "./keyboard.ts"
 import { BackgroundLines, FeedRow, Working } from "./rows.tsx"
 import { useWatched } from "./use.ts"
 
@@ -17,7 +18,7 @@ const FIRST = 120
 export function Feed({ open }: { open: OpenChat }) {
   const chat = useWatched(open.model), box = useRef<HTMLDivElement>(null), inside = useRef<HTMLDivElement>(null)
   const [shown, show] = useState(FIRST), [away, setAway] = useState(false)
-  const s = useRef({ follow: true, top: 0, asked: chat.unasked, frame: 0, last: 0, from: undefined as { id: string; y: number } | undefined, mine: "" }).current
+  const s = useRef({ follow: true, top: 0, asked: chat.unasked, high: 0, frame: 0, last: 0, from: undefined as { id: string; y: number } | undefined, mine: "" }).current
   const lines = useMemo(() => chat.lines, [chat.version()]), some = lines.length > shown ? lines.slice(-shown) : lines
 
   // One loop for the words and the scrolling, only while there's something to move
@@ -43,7 +44,13 @@ export function Feed({ open }: { open: OpenChat }) {
     const seen = () => { chat.seen = !document.hidden; kick() }
     seen()
     document.addEventListener("visibilitychange", seen)
-    const size = new ResizeObserver(() => kick())
+    // Lower, when the box below grows or the keyboard comes: what's above them goes up with them, in the same frame. Who reads above with a mouse sees nothing move
+    const size = new ResizeObserver(() => {
+      const e = box.current!, by = s.high - e.clientHeight
+      if (s.high && by && (s.follow || byTouch())) { e.scrollTop = Math.max(0, s.top + by); s.top = e.scrollTop }
+      s.high = e.clientHeight
+      kick()
+    })
     size.observe(inside.current!); size.observe(box.current!)
     return () => { document.removeEventListener("visibilitychange", seen); size.disconnect(); cancelAnimationFrame(s.frame); s.frame = 0; chat.seen = false }
   }, [chat])
@@ -88,7 +95,7 @@ export function Feed({ open }: { open: OpenChat }) {
   }
 
   return <div className="feed-room">
-    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} tabIndex={-1} data-reply={chat.id}>
+    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} onClick={hideKeyboard} tabIndex={-1} data-reply={chat.id}>
       <div className="feed-in" ref={inside}>
         {!loaded ? <div className="wait">{open.refused ? <p className="muted">{open.refused}</p> : <span className="spinner big" />}</div> : some.map(l => <LineView key={l.key} l={l} busy={chat.fetching} earlier={earlier} />)}
         {loaded && works(chat.state) && <div style={{ marginTop: 18 }}><Working state={chat.state} /></div>}

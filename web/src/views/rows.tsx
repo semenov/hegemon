@@ -164,7 +164,7 @@ function Talk({ box }: { box: Box }) {
   const m = x && asked.exec(it.from ?? ""), agent = engineTitle(chat.meta.engine), from = it.from ?? ""
   return <div className="card talk">
     <button aria-expanded={open} onClick={() => set(!open)}>
-      <div className="line">{it.by ? <AuthorName of={it.by} name={false} /> : <Icon of={x ? "both" : "into"} size={13} color="var(--violet)" />}
+      <div className="line">{it.by ? <AuthorName of={it.by} name={false} round /> : <Icon of={x ? "both" : "into"} size={13} color="var(--violet)" />}
         <span className="talk-title">{m ? <>{tr("Task ", "Задача ")}<TaskNumber of={m[1]} still />{m[2] !== chat.meta.project && tr(` of ${m[2]}`, ` («${m[2]}»)`)}{tr(" asked the chat", " спросила чат")}</> : <span className="violet">{said(from)}</span>}</span>
         <Icon of={open ? "down" : "right"} size={12} color="var(--faint)" /></div>
       {!open && <div className="muted clamp2">{preview(box.text)}</div>}
@@ -186,7 +186,7 @@ function News({ box }: { box: Box }) {
   const title = n.some(l => l.what === "given" || l.what === "apart") ? tr("News from the projects", "Новости из проектов") : n.length === 1 && n[0].key ? tr("News of a task", "Новость задачи") : tr("News of the tasks", "Новости задач")
   return <div className="card talk">
     <button aria-expanded={open} onClick={() => set(!open)}>
-      <div className="line">{it.by ? <AuthorName of={it.by} here={chat.meta.project} /> : <Icon of="list" size={13} color="var(--muted)" />}<span className="talk-title muted cut">{title}</span><Clock it={it} /><Icon of={open ? "down" : "right"} size={12} color="var(--faint)" /></div>
+      <div className="line">{it.by ? <AuthorName of={it.by} here={chat.meta.project} round /> : <Icon of="list" size={13} color="var(--muted)" />}<span className="talk-title muted cut">{title}</span><Clock it={it} /><Icon of={open ? "down" : "right"} size={12} color="var(--faint)" /></div>
       {!it.news && !open && <div className="clamp3">{preview(box.text)}</div>}
       {!open && x.lines.slice(0, 3).map((l, i) => <NewsRow key={i} l={l} />)}
       {!open && x.lines.length > 3 && <div className="small muted">{tr(`and ${x.lines.length - 3} more`, `и ещё ${x.lines.length - 3}`)}</div>}

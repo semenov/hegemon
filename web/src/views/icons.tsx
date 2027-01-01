@@ -16,6 +16,7 @@ const paths = {
   people: "M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M2 20a7 7 0 0 1 14 0M16 4.5a4 4 0 0 1 0 7M18 14a7 7 0 0 1 4 6",
   list: "M3 6l1.5 1.5L7 5M3 13l1.5 1.5L7 12M3 20l1.5 1.5L7 19M11 6.5h10M11 13.5h10M11 20.5h10",
   ask: "M4 5h16v12h-9l-5 4v-4H4zM9.8 9.2a2.2 2.2 0 1 1 3 2c-.6.3-.8.6-.8 1.3M12 14.6v.1",
+  question: "M8.2 8.2a3.8 3.8 0 1 1 5.5 3.4c-1.1.6-1.7 1.4-1.7 2.9M12 19v.1",
   map: "M9 4L3 7v13l6-3 6 3 6-3V4l-6 3zM9 4v13M15 7v13",
   wrench: "M14.7 6.3a4 4 0 0 0 5 5l-9.2 9.2a2.1 2.1 0 0 1-3-3zM14.7 6.3a4 4 0 0 1 4-3L16 6l2 2 2.7-2.7a4 4 0 0 1-1 6",
   check: "M5 12.5l4.5 4.5L19 7",
@@ -50,6 +51,8 @@ const paths = {
   speaks: "M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M2.5 20a6.5 6.5 0 0 1 13 0M17 7a5 5 0 0 1 0 6M20 4.5a9 9 0 0 1 0 11",
   bubble: "M4 5h16v12h-9l-5 4v-4H4z",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6",
+  micFull: "M12 2a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V6a4 4 0 0 0-4-4zM4.5 10.5a1 1 0 0 1 2 0v.5a5.5 5.5 0 0 0 11 0v-.5a1 1 0 0 1 2 0v.5a7.5 7.5 0 0 1-6.5 7.43V20.5h3a1 1 0 0 1 0 2H8a1 1 0 0 1 0-2h3v-2.07A7.5 7.5 0 0 1 4.5 11z",
+  alertFull: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M11 6.3a1 1 0 0 1 2 0v6.4a1 1 0 0 1-2 0zM12 15.6a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 1 0 0-2.6",
   arrowUp: "M12 20V4M5.5 10.5L12 4l6.5 6.5",
   arrowDown: "M12 4v16M5.5 13.5L12 20l6.5-6.5",
   minus: "M5 12h14",
@@ -82,13 +85,13 @@ const paths = {
   openFolder: "M3 19V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 8z",
   open: "M14 4h6v6M20 4l-9 9M17 14v6H4V7h6",
 }
-const filled = new Set<string>(["spark", "play", "person", "dot"])
+const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "alertFull"])
 export type Sign = keyof typeof paths
 
 /** `label`: for who listens; without one it's only beside words that say it. */
 export function Icon({ of, size = 16, color, label, className }: { of: Sign; size?: number; color?: string; label?: string; className?: string }) {
   const solid = filled.has(of)
-  return <svg className={"icon " + (className ?? "")} width={size} height={size} viewBox="0 0 24 24" fill={solid ? "currentColor" : "none"} stroke={solid ? "none" : "currentColor"}
+  return <svg className={"icon " + (className ?? "")} width={size} height={size} viewBox="0 0 24 24" fill={solid ? "currentColor" : "none"} fillRule="evenodd" stroke={solid ? "none" : "currentColor"}
     strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ "--s": size, color } as CSSProperties} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     {label && <title>{label}</title>}<path d={paths[of]} />
   </svg>

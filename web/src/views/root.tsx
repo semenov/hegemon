@@ -9,6 +9,7 @@ import { ChatPane } from "./chat.tsx"
 import { Viewer } from "./enclosed.tsx"
 import { FilesPage } from "./files.tsx"
 import { Home, NewChat, Nothing } from "./home.tsx"
+import { useKeyboard } from "./keyboard.ts"
 import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
 import { ReplyOver } from "./quotes.tsx"
@@ -26,6 +27,7 @@ export type Remote = { out(): ReactNode; away(app: App): ReactNode; page(back?: 
 export function Root({ app, remote }: { app: App; remote?: Remote }) {
   useWatched(app)
   useKeys(app)
+  useKeyboard()
   const s = app.link.state
   if (s === "out" && remote) return remote.out()
   if (s === "out" || s === "ticket") return <Door old={s === "ticket"} again={() => app.link.retry()} />

@@ -45,5 +45,5 @@
 .sheet[data-pick="old"] :is(.now, .gap, .note), .sheet[data-pick="now"] :is(.old, .gap, .note) { user-select: none; -webkit-user-select: none }
 .s-keyword { color: #C3A6FF } .s-type { color: #6FD6E8 } .s-function { color: #F2CC85 } .s-text { color: #7EE3BE } .s-number { color: #FF9F85 } .s-comment { color: #70707F } .s-attribute { color: #FF8BC2 } .s-property { color: #9EC3FF } .s-variable { color: #F2A6F0 }
 .s-added { color: #7EE3A0 } .s-removed { color: #FF8A8A } .s-hunk { color: #9D8CFF }
-@media (max-width: 799px) { .entry { min-height: 42px; font-size: calc(15.5 * var(--f)) } .pill-word { display: none } .file-pane .badge { display: none } }
+@media (max-width: 799px) { .entry { min-height: 42px; font-size: calc(15.5 * var(--f)) } .file-pane .badge { display: none } }
 @media (max-width: 420px) { .file-pane > header .line-counts { display: none } }

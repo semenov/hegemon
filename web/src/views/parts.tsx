@@ -35,9 +35,9 @@ const authorSign = (a: Author): [Sign, string] => {
     default: return ["unknown", "var(--muted)"]
   }
 }
-export function AuthorName({ of, here, name = true }: { of: Author; here?: string; name?: boolean }) {
+export function AuthorName({ of, here, name = true, round }: { of: Author; here?: string; name?: boolean; /** Its sign on a circle, as on the cards. */ round?: boolean }) {
   const [sign, color] = authorSign(of)
-  return <span className="author" style={{ color }}><Icon of={sign} size={13} label={name ? undefined : authorWords(of, here)} />{name && authorWords(of, here)}</span>
+  return <span className={"author" + (round ? " round" : "")} style={{ color }}><Icon of={sign} size={13} label={name ? undefined : authorWords(of, here)} />{name && authorWords(of, here)}</span>
 }
 
 /** A task's number; a click opens the task, unless it stands on what opens it anyway. */

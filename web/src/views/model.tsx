@@ -7,8 +7,8 @@ import { Icon } from "./icons.tsx"
 import { Choices, Panel, Press } from "./parts.tsx"
 import { useApp, useWatched } from "./use.ts"
 
-/** The chat's model and level, in its head; a click opens the choice. */
-export function ChatModel({ open }: { open: OpenChat }) {
+/** The chat's model and level, in its head; a click opens the choice. With `name`, on a phone: the chat's name in the middle, the agent and the model under it. */
+export function ChatModel({ open, name }: { open: OpenChat; name?: string }) {
   const app = useWatched(useApp()), chat = useWatched(open.model), [choosing, choose] = useState(false), all = app.models, m = chat.meta
   if (!all) return null
   const now: ModelPick = { model: m.model ?? "", effort: m.effort ?? "" }, level = levelOf(all, now)
@@ -16,7 +16,9 @@ export function ChatModel({ open }: { open: OpenChat }) {
     try { await app.link.call("PATCH", `/api/chats/${chat.id}`, { ...p, go_on: running(p.model) !== (m.engine ?? "claude") }) } catch (e) { app.tell(why(e)) }
   }
   const words = [modelLabel(all, now.model, m.model_id), level && effortName(level)].filter(Boolean).join(" · ")
-  return <><button className="chat-model line" aria-label={tr("Agent and model", "Агент и модель") + ": " + words} onClick={() => choose(true)}><span className="cut">{words}</span><Icon of="down" size={10} /></button>
+  const head = name !== undefined && <button className="capsule" aria-label={name + ". " + tr("Agent and model", "Агент и модель") + ": " + words} onClick={() => choose(true)}><h1 className="cut">{name}</h1>
+    <span className="cut"><span>{engineName[running(now.model)]} · </span>{modelLabel(all, now.model, m.model_id)}</span></button>
+  return <>{head || <button className="chat-model line" aria-label={tr("Agent and model", "Агент и модель") + ": " + words} onClick={() => choose(true)}><span className="cut">{words}</span><Icon of="down" size={10} /></button>}
     {choosing && <ModelPanel now={now} begun ask={p => switchAsks(chat, p, app.list?.rest.switched ?? {})} close={() => choose(false)} set={set} />}</>
 }
 
