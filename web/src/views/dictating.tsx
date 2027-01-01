@@ -198,7 +198,7 @@ export function SpeechModels() {
   </div>
 }
 function Card({ of: m, load, remove }: { of: SpeechModel; load(): void; remove(): void }) {
-  const speech = useSpeech(), on = speech.model === m.id, [full, open] = useState(false), [speaking, speak] = useState(false), some = 6, rest = m.languages.length - some, whole = full || rest <= 1, ready = m.state === "ready", l = speech.languages(m.id), names = (whole ? m.languages : m.languages.slice(0, some)).map(x => languageName(x, false)).join(", ")
+  const speech = useSpeech(), on = speech.model === m.id, [full, open] = useState(false), [speaking, speak] = useState(false), some = 6, rest = m.languages.length - some, whole = full || rest <= 1, ready = m.state === "ready", l = speech.languages(m.id), names = (whole ? m.languages : m.languages.slice(0, some)).map((x, i) => languageName(x, !i)).join(", ")
   return <div className={"plate speech-model" + (on ? " on" : "")}>
     <button className="head" role="radio" aria-checked={on} disabled={m.state === "cannot"} onClick={() => ready || going(m) ? speech.pick(m.id) : load()}><b>{m.name}</b><Icon of={on ? "check" : "circle"} size={18} color={on ? "var(--accent)" : "var(--faint)"} /></button>
     <p>{goodFor(m)}</p>

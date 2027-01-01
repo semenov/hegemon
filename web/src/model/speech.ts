@@ -12,7 +12,9 @@ export const megabytes = (n: number) => Math.floor(n / 1e6)
 export function languageName(code: string, alone = true): string {
   let name = code
   try { name = new Intl.DisplayNames([tongue], { type: "language" }).of(code) ?? code } catch { /* the code then */ }
-  return alone ? name.charAt(0).toLocaleUpperCase(tongue) + name.slice(1) : name
+  // Safari writes every name with a capital, in Russian and the Romance languages too
+  const first = name.charAt(0), small = /^(ru|es|fr|pt)/.test(tongue)
+  return (alone ? first.toLocaleUpperCase(tongue) : small ? first.toLocaleLowerCase(tongue) : first) + name.slice(1)
 }
 
 /** What stands between a press of the microphone and the dictation. */
