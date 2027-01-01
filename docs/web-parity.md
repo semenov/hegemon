@@ -36,7 +36,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
   rows, signs and sizes of `FilesPage.swift`; a file's head with the name in the middle and one capsule of glass (`.head-acts`), under it the folder and the size (`About`); a task's changes the same way, with up and down in the capsule.
   On a wide window the list keeps its two tabs and the file its buttons in the head.
 - **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu.
-- **The inbox, the page of a question, its cards in a chat** (hgm-t8k6mb; `views/inbox.tsx`, `inbox.css`): `docs/web-inbox.md`. Otherwise than in the app: a key isn't given or shown there, signing in leads to "Agents and usage" with the command to copy.
+- **The inbox, the page of a question, its cards in a chat** (hgm-t8k6mb; `web-parity/inbox.jpg`; `views/inbox.tsx`, `inbox.css`): `docs/web-inbox.md`. Otherwise than in the app: a key isn't given or shown there, signing in leads to "Agents and usage" with the command to copy.
 
 ## Tasks filed
 
