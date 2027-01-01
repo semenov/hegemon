@@ -32,14 +32,19 @@ The user's own phone, its `probe.log` of 40 hours (copied off, docs/testing.md),
 | away over an hour, a night too | 5 | 0.25 | 0.33 | 0.33 |
 | lost while open: nearly always the server's restart | 15 | 1.53 | 4.73 | 9.76 |
 
-- **The server's restart, with the app open**: the server listened again within a second, the phone came back after 1.5 s, three times after 4.7 to 9.8. `NWConnection` doesn't fail when it's refused, it goes to `.waiting` and doesn't try again by itself.
-  So the relay waited out its 1.2 s, and if it said "offline" (the server wasn't back there yet), all waited 4 s for the hanging direct try. Now a refusal is a failure (`RelayConnection.Refused`), the relay goes at once, and the direct way is tried again every 0.2 s for 2 s beside it.
+- **The server's restart, with the app open**: the server listened again within a second, the phone came back after 1.5 s, three times after 4.7 to 9.8.
+  `NWConnection` doesn't fail when it's refused, it goes to `.waiting` and doesn't try again by itself.
+  So the relay waited out its 1.2 s, and if it said "offline" (the server wasn't back there yet), all waited 4 s for the hanging direct try.
+  Now a refusal is a failure (`RelayConnection.Refused`), the relay goes at once, and the direct way is tried again every 0.2 s for 2 s beside it.
 - **Most of a return was iOS's opening animation**, 0.2 to 0.9 s: the connection began when the app was `.active`. Now at `.inactive`, on the way from the background (`RootView.early`).
 - **A dead connection that doesn't say so** was pinged for 4 s (up to 10) on coming back or in another network. Now 1.5 s, or as long as connecting took if that was longer (`RelayConnection.back`). In those 40 hours it never happened: iOS told of each dead one itself.
 - **The app's log says it itself now**: "back after 345 s: on in 0.31 s, tries 1, chats open 1, direct" (also "started", "connection again", "asked anew"), "network: Wi-Fi, cellular", and the day ("day: 2027-01-01").
   "On" is when the list and the open chats are asked for and answered; what's new in them comes right behind that answer.
 - Not in that log, so not known: returns over cellular (nearly all were at home), and anything before Dec 31, 02:27.
 - The relay wasn't the reason for any of them.
+- **On the stand, before and after**: the server's restart at home 0.4 to 4.5 s, now 0.2; the server away for 6 s: 3.6, now 0.3; back with a dead connection, a message there in 4.1 s, now 1.6.
+- **A file after the computer's own network died** (found on the stand): the server asked for it over a connection kept from before, dead without a word, and held the chat for up to 5 minutes, later messages too.
+  Now files have a connection each (`blobClient`, `TestFileAfterNetworkDied`).
 
 ## Android
 

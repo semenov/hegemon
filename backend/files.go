@@ -96,6 +96,15 @@ func newUpload(body json.RawMessage, here string) (int, any) {
 	}
 }
 
+// blobClient brings files to the relay and from it, each over a connection of its own: one kept from before may have died with the network
+// without a word, and a file asked for over it held its chat for five minutes.
+var blobClient = &http.Client{Transport: func() http.RoundTripper {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DisableKeepAlives = true
+	t.ResponseHeaderTimeout = time.Minute
+	return t
+}()}
+
 // fetchFiles gets a message's files from the relay into dir and returns their paths.
 func fetchFiles(dir string, files []fileIn) ([]string, error) {
 	id, err := loadIdentity()
@@ -158,7 +167,7 @@ func fetchFile(id *identity, dir string, f fileIn, used map[string]bool) (string
 		defer cancel()
 		req, _ := http.NewRequestWithContext(ctx, "DELETE", url, nil)
 		req.Header.Set("Authorization", "Bearer "+blobToken(id, f.Blob, "del", 0, 10*time.Minute))
-		if resp, err := http.DefaultClient.Do(req); err == nil {
+		if resp, err := blobClient.Do(req); err == nil {
 			resp.Body.Close()
 		} else {
 			log.Printf("files: deleting %s… from the relay: %v", f.Blob[:8], err)
@@ -173,7 +182,7 @@ func fetchSealed(id *identity, url, blob string) ([]byte, error) {
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 	req.Header.Set("Authorization", "Bearer "+blobToken(id, blob, "get", 0, 10*time.Minute))
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := blobClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

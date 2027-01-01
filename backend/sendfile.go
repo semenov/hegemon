@@ -231,7 +231,7 @@ func uploadBlob(data []byte, here string) (map[string]any, error) {
 	req, _ := http.NewRequestWithContext(ctx, "PUT", blobURL, bytes.NewReader(sealed))
 	req.ContentLength = int64(len(sealed))
 	req.Header.Set("Authorization", "Bearer "+blobToken(id, blob, "put", int64(len(sealed)), 10*time.Minute))
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := blobClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
