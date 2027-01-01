@@ -20,6 +20,9 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 
 - the user's yes to publishing, then the steps below; the signed file built anew from main as it is that day;
 - the Firebase key tied to the app, and whether to take Google's free limited account: the user does both (the two sections below);
+- checks only others need, not done on purpose (the user): a site inside the app on Android 10 (`tools/android-more.py <dir> <port> site` after `tools/android.sh run 29`), Android 11, 13 to 15,
+  other makers' phones, the download page on a phone. On Jan 1 the computer called the site a foreign program's, most likely its own slip, hgm-yrtrat.
+  Passed on Android 10: the secrets, and the signed file (opens in 0.3 s, ties, is put over itself);
 - what can't be tried before: the renewal of the signed build through the real relay, and Android letting our links in by `assetlinks.json`.
 
 Only with the user's yes, each time. In this order:
