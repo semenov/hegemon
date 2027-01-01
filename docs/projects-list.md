@@ -3,7 +3,7 @@
 Until Dec 31 this file held all about projects and tasks. The rest is now in:
 
 - `docs/project-chat.md`: the project's chat as its manager, work becomes tasks, news of tasks
-- `docs/other-projects.md`: chats that keep to their project, work for one another, HQ, `hegemon send`
+- `docs/other-projects.md`: chats that keep to their project, work for one another, HQ, `lunokod send`
 - `docs/settings.md`: the settings, the agents' panel and screen
 - `docs/task-queue.md`: the queue, several at once, long commands, by the clock, the pause before a limit
 - `docs/task-copies.md`: tasks in copies of the project, merging
@@ -45,20 +45,20 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   - The first message is held meanwhile (`c.naming`, `hold`, as during a compact), so the folder is still empty and the agent hasn't begun when it's renamed (`takeName`). Not later: it would have paths in
     files and commands running there. The app shows the chat at work, and its name changes once.
   - Signed out, a used-up limit, an error, talk instead of a name: the first name stays. Never another agent's: the user didn't choose to show it the message. Stop gives the message to the agent at once and stops it.
-  - A project begun by another agent (`hegemon handoff --new` without a name) waits for its name before it's made (`settled`): that agent is told it.
+  - A project begun by another agent (`lunokod handoff --new` without a name) waits for its name before it's made (`settled`): that agent is told it.
   - `NAME_LIVE=claude|codex|opencode|antigravity go test -run TestNameLive -v` asks the real ones for three names.
   - The relay named projects for servers up to 0.1.1 (`POST /v1/computer/name`); out of its code since Dec 31, those servers make a name up themselves.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
-  start of the server, in `serve` only (`hegemon chats` may run beside the server):
+  start of the server, in `serve` only (`lunokod chats` may run beside the server):
   - First a copy of the chats and tasks, `before-projects-<time>` in the state folder (-2 when two starts fall in one second). A taken name gets -2, nothing is overwritten. A folder
-    without a chat goes too. A chat that something of its Claude's still runs for (`HEGEMON_CHAT` in a process) waits for the next start, and works meanwhile.
+    without a chat goes too. A chat that something of its Claude's still runs for (`LUNOKOD_CHAT` in a process) waits for the next start, and works meanwhile.
   - `meta.MovingTo` is saved before the folder moves, so a start cut off in the middle is finished by the next.
   - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from
     another folder, and forgetting it loses its env. Remove a link only once `homebase ls` shows none from there.
   - The real move ran on Dec 24, 08:54: all 31 and one without a chat, none renamed. At 08:57, as the user asked, the four servers
     were put on their new folders (`dir:` in `~/.config/homebase/servers.yaml`, then `homebase restart` there), and the links and `~/Sketches` removed.
-    The copy from before it: `~/.hegemon/backup-before-sketches-20261224` (its `check.py` compares; two projects miss only `build/`, cleaned later to free the disk).
+    The copy from before it: `~/.lunokod/backup-before-sketches-20261224` (its `check.py` compares; two projects miss only `build/`, cleaned later to free the disk).
   - The chat gets a project's rules with the next message (`sketchRev`), other chats a word that `--sketch` is `--new` now (`noSketchesRev`).
   - An OpenCode chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
   - Tried on a copy of the real data (31 of them), with `HOME` set to a scratch folder: every path of the server's follows it. Turn `auto` off and drop the
@@ -70,13 +70,13 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   (was Y)" on resume, but not that files may still have the old path in them, as a script in
   one project did; the note has Claude look for it before relying on such a file. Several moves
   in a row are one note; a new session gets none. Checked live with a script that had the path in it (Dec 24).
-  `TOWER_SEND_IDEA=1` (as New) / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*new'`.
-- Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
+  `LUNOKOD_SEND_IDEA=1` (as New) / `LUNOKOD_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*new'`.
+- Project descriptions are Lunokod's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
   an hour after start and every 6 hours, only those opened in the app (`noteOpened`: `opened` in `folders.json`, set when the app
   asks for a project's commands, files, repositories or folder) or with a chat or a task (Dec 31: a new person's whole
-  folder was described on their limits, unasked), and none before there's any chat or task at all (`anyTalk`; `docs/first-launch.md`, Consent). `hegemon describe [project...]` does it now, without names for all that have none. Folders with only dotfiles show "Empty project".
+  folder was described on their limits, unasked), and none before there's any chat or task at all (`anyTalk`; `docs/first-launch.md`, Consent). `lunokod describe [project...]` does it now, without names for all that have none. Folders with only dotfiles show "Empty project".
 
 ## The list and its search
 
@@ -103,8 +103,8 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   `folders.json`, by the project's name), copied into its chat's meta;
   `/api/projects/:name/{pin,archive,folder,rename,describe}`, `DELETE /api/projects/:name`
   (with a chat they act on it), `POST /api/chats/:id/pin`. `ProjectList` drives it
-  (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
-  section was tried and dropped (the user): Tower stops an idle Claude after a day (`reapIdle`,
+  (`TEST_RUNNER_LUNOKOD_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
+  section was tried and dropped (the user): Lunokod stops an idle Claude after a day (`reapIdle`,
   `idleFor`; 20 minutes until Dec 17, when the user asked for a day; opening the chat counts as use) and `--resume` loses nothing that matters, so whether Claude is up says little.
 - **Folders past Lunokod** (`backend/projects_watch.go`; hgm-wy7yhu, the user, Dec 26: "our list of projects doesn't update at all, does it?"). A folder made, renamed or deleted in a terminal shows in the open list
   by itself, in a second or two; nothing to pull, no button, on purpose. While an app has the list open, the server looks at the folders once a second (1 ms for 150) and keeps a mark of them in the list (`projects`): names, there or gone, git,
@@ -122,7 +122,7 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   Back; beside an open chat (iPad, Mac) the results stay. Always, even after a quick look
   at the wrong project: keeping the results for a few seconds would make Back unpredictable (the
   user tried it on the phone and is happy). The phone and the
-  iPad. `ListSearch` drives it (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
+  iPad. `ListSearch` drives it (`TEST_RUNNER_LUNOKOD_QUERY`, `TEST_RUNNER_LUNOKOD_ROW`).
   The Mac has New at the bottom and the search always at the top, in the box the tasks' search has (`SearchField`, `Searched`; hgm-b6dqhv). The system's
   `.searchable` was there until Dec 28 for no reason but that nobody had changed it; the user: "by its style it doesn't fit into our project… default borders and so on… looks
   somewhat alien". Cmd-F goes to the field (from a chat too), Escape clears and leaves it, the next one is the page's.
@@ -143,10 +143,10 @@ Until Dec 31 this file held all about projects and tasks. The rest is now in:
   folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
   deleting for good) and the history to `chats/deleted/` (back from there: `docs/storage.md`, Deleted chats); pictures, files and Claude's
   transcript stay. Only a folder right under ~/Dev can go (`trashable`).
-  `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
-  `TOWER_SEND_DELETE=1` in `TestSend`. Before macOS 15 there's no `/usr/bin/trash`: a script asks the system's Foundation for the same (`moveToTrash`; AppleScript, as JavaScript crashed after the folder had gone). What can't go stays whole, nothing is erased instead.
+  `ArchiveDelete` drives it (`TEST_RUNNER_LUNOKOD_DELETE=1` deletes); `LUNOKOD_SEND_ARCHIVE=1|0`,
+  `LUNOKOD_SEND_DELETE=1` in `TestSend`. Before macOS 15 there's no `/usr/bin/trash`: a script asks the system's Foundation for the same (`moveToTrash`; AppleScript, as JavaScript crashed after the folder had gone). What can't go stays whole, nothing is erased instead.
   Tried on a clean macOS 13.7 (Dec 31), from ssh and as a LaunchAgent: there and back, and the system asks nothing. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
-  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
+  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_LUNOKOD_PROJECT=<a
   project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
   An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was
   removed; a row shows a project's last message time instead of an "open" badge.

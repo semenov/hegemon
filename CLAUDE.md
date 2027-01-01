@@ -1,10 +1,10 @@
 # Lunokod (was Hegemon, before that Tower)
 
 Chat for Claude Code (and Codex, OpenCode, Antigravity) sessions on the Mac from an iPhone, a sibling of `~/Dev/hangar`; its own relay
-`wss://lunokod.semenov.ai` in `relay/` (`hegemon.semenov.ai` is the same one, never remove it); the site is https://lunokod.app, `~/Dev/hegemon-site`. Setup and architecture: `docs/from-source.md`; README.md is for newcomers. People see "Lunokod" (Latin letters, in Russian too), nothing else.
-Inside it's Hegemon on purpose: the command, ids, folders, targets, `Hegemon.app`; so it stays. "Tower" is this project too (`docs/history.md`).
+`wss://lunokod.semenov.ai` in `relay/` (`hegemon.semenov.ai` is the same one, never remove it); the site is https://lunokod.app, `~/Dev/lunokod-site`. Setup and architecture: `docs/from-source.md`; README.md is for newcomers. People see "Lunokod" (in Russian too), nothing else.
+Inside too since Jan 1, 2027. What is still "hegemon", "tower" or `hgm-` is so on purpose: `docs/renaming.md`.
 
-This file is read with every request, so it stays under 12 KB: only what each session needs. Everything else, with the reasons, is in `docs/`.
+This file is read with every request, so it stays under 12 KB: what each session needs. Everything else, with the reasons, is in `docs/`.
 **Read the topic's file before changing anything in it**, and search `docs/` when something looks odd: it may be on purpose.
 New notes go to the topic's file, not here: lines of 300 characters at most, a file of 30 KB at most (then split it).
 
@@ -28,6 +28,7 @@ What each holds in full: `docs/contents.md`.
 - `from-source.md`: building, settings, where things are kept, how it works, for people
 - `testing.md`: scratch server, simulator, UI tests, build caches, checks on GitHub
 - `vm.md`: a clean macOS for trying the installation
+- `renaming.md`: what has the old name; `history.md`
 - `manual.md`: the docs for people, `manual/`, on lunokod.app/docs: **what a person sees or does changes, so does its page there**, in all eight languages at once (`tools/manual.py --changed`)
 - `film.md`: the film, `tools/film.py`: its words, voice, shots
 - `look.md`: colors, fonts, icon; before anything visible
@@ -36,10 +37,10 @@ What each holds in full: `docs/contents.md`.
 - `inbox.md`: questions, permissions and notices from all projects
 - `projects-list.md`: projects, names, the list, archive
 - `project-chat.md`: the chat as the project's manager, news of tasks
-- `other-projects.md`: work between projects, HQ, `hegemon send`
+- `other-projects.md`: work between projects, HQ, `lunokod send`
 - `task-queue.md`: the queue, several at once, long commands, by the clock
 - `task-copies.md`: tasks in copies, merging
-- `computer-room.md`: `hegemon use`, `hegemon heavy`, the line, room on the computer
+- `computer-room.md`: `lunokod use`, `lunokod heavy`, the line, room on the computer
 - `task-store.md`: a task's states, text, cancelling, undoing, storage
 - `task-screens.md`, `task-history.md`: tasks on the screen; the feed, done tasks, statistics
 - `settings.md`: the settings, the agents' panel
@@ -47,7 +48,7 @@ What each holds in full: `docs/contents.md`.
 - `share.md`: Lunokod in other apps' "Share"
 - `site.md`: a project's site or page opened on the phone
 - `topics.md`: chats outside the projects
-- `places.md`: projects from other folders (`hegemon add`); a project's path is `dirOf(name)`, not `~/Dev` + name
+- `places.md`: projects from other folders (`lunokod add`); a project's path is `dirOf(name)`, not `~/Dev` + name
 - `workshop.md`: projects around repositories in `repos/`
 - `tasks-plan.md`: where tasks are going
 - `engines.md`: the agents: models, compaction, queued messages, switching, who does a task
@@ -86,7 +87,7 @@ What each holds in full: `docs/contents.md`.
   others at once by whoever adds it: `tools/words.py --missing`, then `--put` (`docs/language.md`, A new text; `tools/test.sh` fails without).
   A text in Swift that Android has too is changed in both. Never a sentence glued with `+`, nor the app's name in a translation: `{app}`.
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs.
-- Never kill the real `hegemon serve`: this session is its child. Only test servers started with a scratch `TOWER_STATE`
+- Never kill the real `lunokod serve`: this session is its child. Only test servers started with a scratch `LUNOKOD_STATE`
   (`ps eww <pid> | grep scratch`).
 - Live tests take cheap models by themselves (`backend/cheap.go`): Haiku, GPT-6 Luna, DeepSeek Flash, Gemini Helium. Haiku doesn't file work as
   tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why.
@@ -116,20 +117,20 @@ Reasons and commands: `docs/how-we-work.md`.
   by itself), and says of each whether it's in place. Lost messages or a crash: `tools/deliver.py server` first, at once.
 - Say in a line what is installed, only what it says is; don't ask the user to look or try.
 - The server restarts onto a new version by itself, in ten minutes at most: never ask the user for a restart. If the log
-  (`grep update: ~/Library/Logs/hegemon.log`) shows it waiting longer, that's a bug: `tools/restart-serve.sh` detached, and look why.
+  (`grep update: ~/Library/Logs/lunokod.log`) shows it waiting longer, that's a bug: `tools/restart-serve.sh` detached, and look why.
 - Only when `tools/deliver.py` can't, by hand, as `docs/how-we-work.md` (Build and deploy) has it: `git push origin main`, `make install` for the
-  server, `xcrun devicectl device install app` for the phone, and for the Mac `pkill -f Applications/Hegemon.app`,
-  `rm -rf /Applications/Hegemon.app` and `ditto` of the new build there. Never by hand beside a `tools/deliver.py` that's running.
-- The relay: `homebase deploy` from the project's own `relay/`, after landing, held: `hegemon use hegemon-relay -- ...`.
+  server, `xcrun devicectl device install app` for the phone, and for the Mac `pkill -f Applications/Lunokod.app`,
+  `rm -rf /Applications/Lunokod.app` and `ditto` of the new build there. Never by hand beside a `tools/deliver.py` that's running.
+- The relay: `homebase deploy` from the project's own `relay/`, after landing, held: `lunokod use lunokod-relay -- ...`.
 
 ## In a copy of the project
 
-`HEGEMON_COPY` is set: `~/.hegemon/copies/hegemon-<n>`, beside other tasks.
+`LUNOKOD_COPY` is set: `~/.lunokod/copies/lunokod-<n>`, beside other tasks.
 
 - `cd ios && xcodegen generate` first. The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`, no others: build first, then run
   the script anew before each piece of work, with a long timeout. Android: `tools/android.sh`.
-- Scratch servers, test builds, films: in `$HEGEMON_TMP`; stop only your own.
-- Before `hegemon task merge`: rebase onto main and run all the checks, once. In the turn only: rebase if main has moved, a quick build of what
-  changed, `hegemon task land`. No builds for the phone and the Mac here.
+- Scratch servers, test builds, films: in `$LUNOKOD_TMP`; stop only your own.
+- Before `lunokod task merge`: rebase onto main and run all the checks, once. In the turn only: rebase if main has moved, a quick build of what
+  changed, `lunokod task land`. No builds for the phone and the Mac here.
 - After landing, before the report: `tools/deliver.py` in the background, from main. "server: not yet" is no failure, it goes there by itself.
   The report says "installed" only of what its last lines say is in place. If only the Mac app fails: a task for that, and report yours.

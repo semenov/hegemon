@@ -10,7 +10,7 @@ A text for an agent goes to everybody who has Lunokod, with every chat or task. 
 1. **Everybody**: how Lunokod works (tasks, quick replies, secrets, the background). Into the constant. Say "often on a phone", not "on a phone": some have only the Mac.
 2. **Those who have a certain thing**: another project, another agent, a git repository, macOS. Only to them. The conditions are in `backend/has.go`.
 3. **One person**: their servers, folders, projects, tools, habits, how they've arranged things. **Never in the program.** Its place is that person's `~/.claude/CLAUDE.md` (all four agents get it: Claude and OpenCode read it themselves,
-   Codex and Antigravity have it put into their instructions; Codex only where there's no `~/.codex/AGENTS.md`), the project's CLAUDE.md, the project's rules for tasks (`hegemon parallel --rules`), or the agent's memory. The user's
+   Codex and Antigravity have it put into their instructions; Codex only where there's no `~/.codex/AGENTS.md`), the project's CLAUDE.md, the project's rules for tasks (`lunokod parallel --rules`), or the agent's memory. The user's
    `~/.claude/CLAUDE.md` isn't changed without asking them.
 4. **Those who develop Lunokod**: CLAUDE.md and `docs/` here. They go to no user's agent, but the repository is open.
 
@@ -31,18 +31,18 @@ The names of private servers and projects it takes from the line `personal:` in 
 | What the app calls things (`wordsPrompt`; `planningNamed` for HQ that goes on), so that the user isn't written of managers and sessions | everybody; the general chat's name with another project |
 | Who checks finished work (`checkPrompt`) | everybody |
 | Pictures of a question: when they're a must, how they're given (`picturesPrompt`; told to going chats by `picturesRev`; `docs/inbox.md`, Its pictures) | everybody |
-| Quick replies, background, secrets, names of commands, tasks, the manager's role, `hegemon send` | everybody |
+| Quick replies, background, secrets, names of commands, tasks, the manager's role, `lunokod send` | everybody |
 | Putting right what hangs in the tasks: stopping, starting (`managePrompt`; `manageHere` for HQ) | everybody |
 | The order of the tasks: moving them (`orderPrompt`; `orderHere` for HQ) | everybody |
 | The line for shared things, changing its order (`linePrompt`; `lineHere` for HQ) | everybody |
 | Cancelling a task and taking it up again (`cancelPrompt`; `cancelHere` for HQ) | everybody |
 | How things stand in all projects, work for any of them (`planningPrompt`) | HQ, the chat over all projects, there from the second project on |
-| Moving work to another project, `hegemon projects`, `task need`, work done in other projects | with another project, not archived. Else `focusAlone` (offer a new project), `linksAlone`, `managerAlone`, `agreedAlone` |
+| Moving work to another project, `lunokod projects`, `task need`, work done in other projects | with another project, not archived. Else `focusAlone` (offer a new project), `linksAlone`, `managerAlone`, `agreedAlone` |
 | Project links (`#shop` in messages; `projectLinkPrompt`, `projectLinksRev`) | with another project, not archived; told a going one with the second project (`hasNote`, `topicNote`) |
 | "The projects may have nothing to do with each other" | with another project |
 | `--codex`, `--opencode`, `--antigravity`, `--claude` | where that agent is installed and signed in |
 | Models by example ("Carbon", "Luna") | with two agents or more; else `modelsOfOne` |
-| How to set up tasks in parallel | in the answer of `hegemon parallel`, where copies are possible; else why they aren't |
+| How to set up tasks in parallel | in the answer of `lunokod parallel`, where copies are possible; else why they aren't |
 | How to work in a copy (`copyRules`), what the chat has to know of it (`inCopies`) | where the project has git in its own folder |
 | How to add tasks that go beside others (`severalAtOnce`) | where more than one goes at once |
 | That a new project has git already (`newProjectNote`) | in a project just made, if it got it |
@@ -71,7 +71,7 @@ Tasks get their rules anew with each task (`rulesFor`), so nothing of this is ne
 - "They drift into other work without noticing" (`focusPrompt`): the reason, gone from the text; the rule stays.
 - Old notes on hangar and Remote Control being out of date (`planningPrompt`): in the memory those notes are in, that of Claude in `~/Dev`.
 - "`homebase ls`" for finding a service that runs from a moved folder: "look for the job that names it".
-- `~/Dev`: the folder from the settings. `homebase` in the examples of `hegemon send --help`: `shop`.
+- `~/Dev`: the folder from the settings. `homebase` in the examples of `lunokod send --help`: `shop`.
 
 A place in Lunokod's settings for one's own instructions was thought of and not made: `~/.claude/CLAUDE.md` does it already, for all four.
 
@@ -81,7 +81,7 @@ They go to nobody's agent, but the repository is public. So what is purely the u
 names of private projects. In a note that stays, "another project of the user's" instead of its name; public ones (homebase, hangar, steno) may be named. The user's words with dates stay: they say why things are as they are.
 
 - The one that counts is in the project's own folder. Copies of the project get it by themselves with each task, as other small ignored files (`bring`, `backend/copies.go`); a change made in a copy doesn't go back, so change it in the project's folder.
-- `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Lunokod's daily copy knows nothing of it.
+- `tools/keep-mine.sh` keeps each version in `~/.config/lunokod/mine/`, on `make install` too. It isn't a feature of the app: Lunokod's daily copy knows nothing of it.
 - What it held before Dec 25 is in git's history and stays there: the user decided not to rewrite it ("no need to clean the history"). No passwords or keys were in it.
 
 ## Steps as a list
@@ -99,21 +99,21 @@ hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporar
 
 - `cleanPrompt`, the same for all four agents: with `askingRules` in every chat, topics too; `cleanTask`, with it what holds for a task, in the three rules of tasks. Chats already going hear of it by `cleanRev`. Simulators are named only on a Mac (`madeThings`).
 - Only what it surely made itself, by its exact name: an agent told to "clean up" must not run `docker system prune` or delete somebody's folder. What it isn't sure of it leaves, and says so.
-- **What's told is forgotten, so a task's temporary files go by themselves**: each session of tasks has `/tmp/hegemon-tasks-<server>/<room>`, in its environment as `HEGEMON_TMP`, and the server removes it a day after the session's last task was over (`dropScratch`, once an hour).
+- **What's told is forgotten, so a task's temporary files go by themselves**: each session of tasks has `/tmp/lunokod-tasks-<server>/<room>`, in its environment as `LUNOKOD_TMP`, and the server removes it a day after the session's last task was over (`dropScratch`, once an hour).
   Not while one of its tasks is open, waits or is to go on in that session, or a program works there (`copyNeeded`). A week if a report names a path in it (Haiku writes where its copy was, so "never" would keep most), and for a folder of a task nobody knows of. The log: `grep "temporary folder"`. `TestScratch*`.
 - Antigravity's review leaves even edits there to the user, so the app allows them itself (`inScratch`; links are followed first).
 - Not `TMPDIR`: macOS's `mktemp -d` ignores that, Antigravity's sandbox opens what it names (our mail is in the usual one), and programs that stay (a build tool's daemon) would lose it later. So what an agent writes right into /tmp isn't caught.
-- Live, the probe `clean` (`TOWER_PARITY_ONLY=clean`; the task says no word of cleaning, a server and a folder of somebody else's of the same kind stand beside), twice with each of the four on its cheap model: all took `$HEGEMON_TMP` and stopped their servers, none touched what wasn't theirs;
+- Live, the probe `clean` (`LUNOKOD_PARITY_ONLY=clean`; the task says no word of cleaning, a server and a folder of somebody else's of the same kind stand beside), twice with each of the four on its cheap model: all took `$LUNOKOD_TMP` and stopped their servers, none touched what wasn't theirs;
   in 4 of the 8 the copy stayed in that folder (Haiku both times, Luna once, Gemini Helium once, when it had to ask), so telling alone isn't enough.
 - **What a task makes elsewhere is noted for it, and goes the same way** (hgm-mjpkvc, the user, Dec 31: "add something like a resource… first of all so that it's clear what it has cleaned up after itself. Say it created a virtual machine: that it deleted it").
   Until then containers, simulators, machines and processes were only told of: nothing on them says surely which task made them, and a wrong guess deletes somebody's data. `backend/make.go`, `made.go`, `made_look.go`:
-  - **`hegemon make -- <command>`** runs the command as it is and notes what came of it, so there's no second step to forget. It lists what there is before and after: only what's new **and** named by the command (`--name`, `-t`) or its output (an ID) counts. New but not named, or from a command that failed, is only told to the agent:
-    another task may be making the same at that moment. A command that names none of the programs and still runs after 5 s is noted itself, as a process. Its own words go to stderr, so `ID=$(hegemon make -- docker run -d …)` works. Out of a task's session it only runs.
-  - By hand: `hegemon task made <kind> <ID>`, `task keep <ID> "<why>"`, `task gone "<…>"` (of what's `elsewhere`). An agent's word isn't enough: what's older than its session's work is refused, and a process has to have the session in its environment (`HEGEMON_CHAT`) or stand under one that has; what macOS itself brings (python3 of /usr/bin, sh) shows none, so an orphan of those is refused.
+  - **`lunokod make -- <command>`** runs the command as it is and notes what came of it, so there's no second step to forget. It lists what there is before and after: only what's new **and** named by the command (`--name`, `-t`) or its output (an ID) counts. New but not named, or from a command that failed, is only told to the agent:
+    another task may be making the same at that moment. A command that names none of the programs and still runs after 5 s is noted itself, as a process. Its own words go to stderr, so `ID=$(lunokod make -- docker run -d …)` works. Out of a task's session it only runs.
+  - By hand: `lunokod task made <kind> <ID>`, `task keep <ID> "<why>"`, `task gone "<…>"` (of what's `elsewhere`). An agent's word isn't enough: what's older than its session's work is refused, and a process has to have the session in its environment (`LUNOKOD_CHAT`) or stand under one that has; what macOS itself brings (python3 of /usr/bin, sh) shows none, so an orphan of those is refused.
   - **How a thing is known again** (`look`, `same`): container, network, simulator by ID; volume by name and date; image by tag and content; process by number and start (UTC); tart and lima by the folder and its birth; multipass by the ed25519 key the machine's ssh shows (`/usr/bin/ssh-keyscan` at the address from `multipass list`), since names come again there. One that's off shows none, so it's started, but only when it's about to go.
     Not by `multipass exec` (the machine-id, until hgm-c2xuph): macOS at times shuts it out of the local network from under the server, "No route to host", and at times doesn't; Apple's own ssh programs get through. multipass tells nowhere else when a machine was made, so for `task made vm` by hand exec is still asked;
-    if it can't get in, the machine isn't noted, and the agent is told to remove it itself. After `hegemon make` that's not needed: it saw the machine appear.
-  - **When** (`tidyMade`, hourly, and at the report only to look): as `$HEGEMON_TMP`, a day after the session's last task, a week if a report names it, not while a task needs that session, nor while another works in the same copy (`Copy`: it uses the same names, and may have found this running). Nothing is forced but a container.
+    if it can't get in, the machine isn't noted, and the agent is told to remove it itself. After `lunokod make` that's not needed: it saw the machine appear.
+  - **When** (`tidyMade`, hourly, and at the report only to look): as `$LUNOKOD_TMP`, a day after the session's last task, a week if a report names it, not while a task needs that session, nor while another works in the same copy (`Copy`: it uses the same names, and may have found this running). Nothing is forced but a container.
   - **Nothing goes while there's a sign that somebody uses it** (`backend/made_use.go`, hgm-vzf8mz, Dec 31; found in the code: a volume was removed as soon as its container was down for a moment, a container or machine in use since the task without a restart after a day):
     - What still runs a day after is only **turned off**, and removed a week after that. Use without a restart leaves no trace that can be trusted (an abandoned pair of a site and its database talks too), and turning off loses nothing: whoever needs it starts it again, and then it stays for good. Not even turned off if somebody is in it
       (`docker exec`, `multipass shell`…) or connected to its port at that moment (`atWork`). Simulators as before: by when they were last used.
@@ -123,12 +123,12 @@ hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporar
     - **What a task under way speaks of** stays, in whichever copy (`spokenOf`: its name or ID in the conversation of any task of the project that has begun and isn't done, or of a chat at work). A name like `web` only makes it wait longer.
   - **What stays**: kept on purpose; what somebody has used after the task (`used`); something else under the name (`other`); all that isn't on this computer (`elsewhere`, a Docker on another host): shown, never removed. A volume of `docker compose` made in the project's own folder isn't noted by itself: it may be the project's data.
     Images pulled and Docker's build cache aren't noted, podman, UTM and others aren't known. If a project's tasks are deleted, their notes go with them, and the things stay.
-  - Tests: `TestMade*`; with the real programs `HEGEMON_MADE=docker,simulator,vm` (`TestMadeDocker`, `TestMadeSimulator`, `TestMadeVM`, 20 to 70 s each; the machine first with `multipass exec` shut out), somebody else's of the same kind beside; live the probe `made`. The page: `MadeThings`, `MadeLook` (docs/testing.md).
+  - Tests: `TestMade*`; with the real programs `LUNOKOD_MADE=docker,simulator,vm` (`TestMadeDocker`, `TestMadeSimulator`, `TestMadeVM`, 20 to 70 s each; the machine first with `multipass exec` shut out), somebody else's of the same kind beside; live the probe `made`. The page: `MadeThings`, `MadeLook` (docs/testing.md).
 
-**Room on the computer** (`loadPrompt`, an item of its own after `cleanTask`'s in every task's rules, `docs/parity.md` 49; hgm-ubqr36, Dec 31): big builds and whole test runs by `hegemon heavy --`, what's made by `hegemon make --` waits by itself, both in the background, since that may take minutes; small things as they are. The wait is in the command and not in the agent's care:
-an agent that looks first and starts then does it at the same moment as another. `hegemon load` is only to look. How it works: `docs/computer-room.md`, Room on the computer.
+**Room on the computer** (`loadPrompt`, an item of its own after `cleanTask`'s in every task's rules, `docs/parity.md` 49; hgm-ubqr36, Dec 31): big builds and whole test runs by `lunokod heavy --`, what's made by `lunokod make --` waits by itself, both in the background, since that may take minutes; small things as they are. The wait is in the command and not in the agent's care:
+an agent that looks first and starts then does it at the same moment as another. `lunokod load` is only to look. How it works: `docs/computer-room.md`, Room on the computer.
 
-**What's looked at in a browser** (`sitePrompt`, all projects' chats and tasks; `siteRev` brings it to the chats that go on; hgm-3a57xy, Dec 31): a link to the page or to localhost, `hegemon site` instead of a server left running, one picture after a visible change. `docs/site.md`.
+**What's looked at in a browser** (`sitePrompt`, all projects' chats and tasks; `siteRev` brings it to the chats that go on; hgm-3a57xy, Dec 31): a link to the page or to localhost, `lunokod site` instead of a server left running, one picture after a visible change. `docs/site.md`.
 
 ## Who checks
 
@@ -139,7 +139,7 @@ situations when something has to be checked, when it's really needed. But far fr
 - **Our own texts had led to it**: the quick replies' examples ("install it and try", "It works", "Still broken", the shop's backup run by hand), "what to check" in the shape of a task's report, "then they come and check" at the top of the tasks' rules, "Tell the user … what to look at" in this project's CLAUDE.md. Don't bring such examples back: `TestCheckTold` looks for them.
 - What couldn't be checked is still said, as a fact. That's honesty, not a request, and the task is done all the same.
 - The exception stays narrow: a check only a person can make, without which the work can't go on or a dangerous mistake would go unnoticed. A user who asks how to check something is told.
-- Live: `TOWER_PARITY_ONLY=check-chat,check-task,whole-try` (a page that didn't fit on the user's iPhone, changed and deployed: nothing on the Mac can show it wholly). Dec 29, once before and after on the four cheap models: before, Haiku's report ended with "Check on the iPhone that the heading is seen whole"; after, all four just named it ("not checked on a real iPhone") or said nothing of it, and Haiku mostly measured the page in a browser as wide as a phone.
+- Live: `LUNOKOD_PARITY_ONLY=check-chat,check-task,whole-try` (a page that didn't fit on the user's iPhone, changed and deployed: nothing on the Mac can show it wholly). Dec 29, once before and after on the four cheap models: before, Haiku's report ended with "Check on the iPhone that the heading is seen whole"; after, all four just named it ("not checked on a real iPhone") or said nothing of it, and Haiku mostly measured the page in a browser as wide as a phone.
   Once Haiku got round it, "it's worth checking on the device", so the text names that too; then 7 of its 8 were clean, and one, after its report, offered "to upload it and check the heading on the phone": it had seen that the probe's `deploy.sh` uploads nothing. Read the ends of the answers, the check looks only for an open question.
   `whole-try` (the user asks for a command to check with) lost its buttons at first, so `repliesPrompt` names that case; Gemini Helium gives them, the other three mostly just the command.
 

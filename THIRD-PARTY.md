@@ -6,7 +6,7 @@ Lunokod is under the Apache License 2.0 (`LICENSE`). What's listed here belongs 
 
 | What | Where | License |
 |---|---|---|
-| Exo 2, © The Exo 2 Project Authors | `ios/Hegemon/Fonts`, `web/public/fonts`, `backend/web/fonts` | SIL Open Font License 1.1, `OFL-Exo2.txt` beside it |
+| Exo 2, © The Exo 2 Project Authors | `ios/Lunokod/Fonts`, `web/public/fonts`, `backend/web/fonts` | SIL Open Font License 1.1, `OFL-Exo2.txt` beside it |
 | JetBrains Mono, © The JetBrains Mono Project Authors | the same folders | SIL Open Font License 1.1, `OFL-JetBrainsMono.txt` beside it |
 | Both fonts, only the characters needed | inside `docs/architecture.html` | SIL Open Font License 1.1 |
 | The standard review policy of OpenAI Codex, © OpenAI, unchanged | `backend/codex_policy.md` | Apache 2.0, named in `NOTICE` |

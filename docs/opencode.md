@@ -21,7 +21,7 @@ What's the same for all agents: `docs/engines.md`.
   chosen when the chat starts, by a model value `go:<id>` (appended to `GET /api/models` with `engine`): the history lives
   in each agent. The panel where a model is picked has the agents on top and each one's models under it (`ModelSheet`, `docs/chat-ui.md`; until Dec 25 a menu with a submenu
   for each agent): another agent's (`backend/handoff.go`) goes on in its place, asked about only sometimes, "Switching to another agent" in `docs/engines.md`.
-  `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives it (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`).
+  `LUNOKOD_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives it (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_LUNOKOD_CHAT_RU`).
   opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would, on Go's DeepSeek Flash first; what it won't allow, or can't decide, is an ask
@@ -30,8 +30,8 @@ What's the same for all agents: `docs/engines.md`.
   or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
   go ahead. Since hgm-b7u3e7 it goes the common way (`docs/step-checks.md`), with the other agents in reserve. Pictures go to it since Dec 24 (`files` of the prompt, `file://`). A project is renamed as with Claude (since hgm-u5tgxu,
   Dec 24): the session is moved to the new folder (`/move`, `ocOpen`) and told of it once (`movedWord`). `OpenCodeChat` drives a new chat from the
-  menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
-  open question card (`TEST_RUNNER_TOWER_PICK=<label>`).
+  menu (`TEST_RUNNER_LUNOKOD_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
+  open question card (`TEST_RUNNER_LUNOKOD_PICK=<label>`).
 - **OpenCode Go** (`backend/opencode_plan.go`; the user bought the subscription on Dec 24): a model value `go:<id>`, provider
   `opencode-go`.
   - The login is OpenCode's own (`opencode auth login` on the Mac), and we never read it: its server gives the limits,
@@ -49,18 +49,18 @@ What's the same for all agents: `docs/engines.md`.
     `resetsAt`. "Model unavailable" is what a missing login says (`goError`). To see the limit without using it up: `OPENCODE_CONFIG_CONTENT`
     `{"provider":{"opencode-go":{"options":{"baseURL":"http://127.0.0.1:<port>/v1"}}}}` for the scratch server, and there a 429 with
     `{"error":{"type":"GoUsageLimitError"},"metadata":{"limitName":"5-hour","resetsAt":"…"}}`. How the real one names its limits wasn't seen: an unknown name says just "the limit".
-  - `TestGoPlan`, `TestGoErrors`; `GoPlan` (UI) on the phone and the iPad, `TOWER_RU=1`.
+  - `TestGoPlan`, `TestGoErrors`; `GoPlan` (UI) on the phone and the iPad, `LUNOKOD_RU=1`.
 
 ## Tasks on OpenCode
 
 The user asked for them on Dec 24, "the same as for Codex", on the subscription (`backend/opencode_tasks.go`); a task's `model` is `go:<id>`.
 
-- **Choosing** is as with Codex: the page's "Who does it", `hegemon task add --opencode`, `--after` as the one it continues; a chat on OpenCode adds its own (`ocTasksPrompt`).
-- **What a session is told** is in its instructions (`PUT .../instructions/entries/hegemon`), which a compact doesn't touch and which can be replaced at any
+- **Choosing** is as with Codex: the page's "Who does it", `lunokod task add --opencode`, `--after` as the one it continues; a chat on OpenCode adds its own (`ocTasksPrompt`).
+- **What a session is told** is in its instructions (`PUT .../instructions/entries/lunokod`), which a compact doesn't touch and which can be replaced at any
   time: no notes about changes, as Codex needs. It reads CLAUDE.md and `~/.claude/CLAUDE.md` itself. After a compact in a task the task's text and rules go
   into an entry of their own (`ocRemind`), out again with the next task. Chats on OpenCode have quick replies, the rules of secrets and of folders by it too.
 - **The gate** decides each command (`gateTask`): what the task's text or CLAUDE.md asks for goes ahead, a push or an install too. Refused, the
-  model hears why and goes on, and the session has a card. `hegemon task …` alone isn't asked about (`ownCommand`). A subagent's requests
+  model hears why and goes on, and the session has a card. `lunokod task …` alone isn't asked about (`ownCommand`). A subagent's requests
   come from its own session: before Dec 24 they reached nobody, and the chat hung.
 - **"Changes no files"**: a server of its own in `sandbox-exec` with the project closed for writing (`ocGuarded`).
 - Background commands and subagents: OpenCode wakes the model itself. Limits: `limitOf` by Go's windows, as with Codex; signed out, a task fails at once.
@@ -84,11 +84,11 @@ The user asked for them on Dec 24, "the same as for Codex", on the subscription 
   - Stays: no descriptions on commands (OpenCode's tool has no such field), steps read as shell; it speaks of itself now as he, now as she; one task of its own
     ("the docstring and the code disagree") changed how a price is rounded, where it could have asked.
 - `TestPlay` (`opencode_live_test.go`) plays a script of messages, tasks, answers, Stop and compacts with a real model and writes down everything:
-  `TOWER_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header, `"model"` an agent's name (its cheap one, `docs/testing.md`) or a model. Several can go at once.
+  `LUNOKOD_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header, `"model"` an agent's name (its cheap one, `docs/testing.md`) or a model. Several can go at once.
   Without a model: `TestOwnCommand`, `TestOpenCodeChatTasks`, `TestGoLimitOfTasks`, `TestOpenCodeBackground`.
 
 ## Trying it without the subscription
 
 `python3 tools/opencode-mock.py 8795 <requests.jsonl>` answers as Go's models do. The model does the steps the message has in `<<<[...]>>>` (the header says how). OpenCode goes there by
 `OPENCODE_CONFIG_CONTENT='{"provider":{"opencode-go":{"options":{"baseURL":"http://127.0.0.1:8795/v1"}}}}'` with `OPENCODE_API_KEY=stand-in` (without it Go's models aren't listed) and its `XDG_*_HOME` in a scratch folder.
-The models are there some seconds after the first `/api/model`. `TOWER_OPENCODE=1 go test -run 'TestOpenCodeTask$'` does all that by itself with the real `opencode`.
+The models are there some seconds after the first `/api/model`. `LUNOKOD_OPENCODE=1 go test -run 'TestOpenCodeTask$'` does all that by itself with the real `opencode`.

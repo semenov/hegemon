@@ -31,6 +31,6 @@ What each page shows and why is the iPhone's: `docs/files.md`, `docs/task-store.
 
 ## Trying it
 
-`tools/android.sh run && tools/android-more.py <dir> [port]`, `<dir>` with `relayd`, `hegemon` and `client.test` (built as `docs/android.md` has it): all of this and `docs/android-usage.md` on the emulator, some five minutes.
+`tools/android.sh run && tools/android-more.py <dir> [port]`, `<dir>` with `relayd`, `lunokod` and `client.test` (built as `docs/android.md` has it): all of this and `docs/android-usage.md` on the emulator, some five minutes.
 After the port, names of its parts (`usage`, `history`, `files`, `undo`, `site`, `waits`) run only those; one that fails doesn't stop the others.
-With `hold` after the port it only stages all that and waits for `<dir>/stop`, to look around by hand. A pairing code lives ten minutes: a new one is `hegemon pair --no-wait` with the server's `TOWER_STATE` and `TOWER_CONFIG`.
+With `hold` after the port it only stages all that and waits for `<dir>/stop`, to look around by hand. A pairing code lives ten minutes: a new one is `lunokod pair --no-wait` with the server's `LUNOKOD_STATE` and `LUNOKOD_CONFIG`.

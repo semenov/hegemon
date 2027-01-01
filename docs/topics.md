@@ -23,7 +23,7 @@ Not in the first version on purpose: folders or groups of topics, pinned lists, 
 
 - A `Chat` with `meta.Project` "topic/<8 hex>", which no project can be called, in a map of its own: not in `allChats()`, so what goes over the projects (tasks, the manager, HQ, moving, the feed) doesn't see it. What is about every conversation goes over `everyChat()`. `c.ofProject()`: a project's or HQ, not a topic, not a task's.
 - Saved in the state's `topics/`, as chats are. An older server doesn't read that folder, so after going back to one the topics are gone from sight and safe.
-- **The folder** is `~/.hegemon/topics/<8 hex>` (a scratch server's: in its state). Not in the projects' folder, not shown. Deleting: to the Trash, an empty one just goes.
+- **The folder** is `~/.lunokod/topics/<8 hex>` (a scratch server's: in its state). Not in the projects' folder, not shown. Deleting: to the Trash, an empty one just goes.
 - **The title** at once from the first message; a long or many-line one gets a better one from Haiku on the user's own Claude (`nameTopic`). Not through the relay as projects' names: nothing of a topic is seen in the clear. Without Claude the first words stay.
 - **The agent is stopped after 15 idle minutes** (`topicIdle`), and the next message goes on with the same conversation. While it works or has something in the background, it isn't.
 - **Old ones leave the list by themselves**: 14 days without a word (`topicShown`), as a project leaves Recent; not an unread one. The list says how many there are, and search (`GET /api/topics?q=`) finds them by the title and by what was said. They leave the memory too, but for their row and words.
@@ -34,8 +34,8 @@ Not in the first version on purpose: folders or groups of topics, pinned lists, 
 
 `topicPrompt` instead of the projects' rules: think it through, answer well, do small things here at once, change nothing in the projects, whose code it may read. That part only for who has projects (`docs/instructions.md`).
 
-- **To a project**, only at the user's word ("pass it on to shop"): `hegemon handoff shop`, what came of it, not the talk. It comes to that chat as the user's message, "From the topic …"; the topic has a link. Nothing comes back: a talk that waits for work would be a manager.
-- **It becomes a project** at the user's word, or if they agree when the agent offers (once, when it has plainly outgrown a talk): `hegemon topic project <name>`. The folder can't move under an agent at work, so it moves as the turn ends (`becomeProject`), gets git, and the same conversation goes on as
+- **To a project**, only at the user's word ("pass it on to shop"): `lunokod handoff shop`, what came of it, not the talk. It comes to that chat as the user's message, "From the topic …"; the topic has a link. Nothing comes back: a talk that waits for work would be a manager.
+- **It becomes a project** at the user's word, or if they agree when the agent offers (once, when it has plainly outgrown a talk): `lunokod topic project <name>`. The folder can't move under an agent at work, so it moves as the turn ends (`becomeProject`), gets git, and the same conversation goes on as
   the project's chat, with the projects' rules from the next message (`grownWord`). A server stopped in between does it at its start.
 
 ## Trying it

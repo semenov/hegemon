@@ -2,7 +2,7 @@
   "about": "Where a link or a picture of an answer leads: `written` is what stands between its brackets, `[name](written)` and `![name](written)`, `src` the file or address it means, null when it's no link. As CommonMark has it, and besides, a path written as it is, with spaces: agents write so, though they are asked for <...>. The server and every app have the same rule, or the app asks for a file the server doesn't see in the text. An app may give a `src` back with %20 and the like. Written by hand.",
   "cases": [
     { "written": "notes/plan.md", "src": "notes/plan.md" },
-    { "written": "/U/me/Library/Application Support/hegemon/files/a-1/shot.png", "src": "/U/me/Library/Application Support/hegemon/files/a-1/shot.png" },
+    { "written": "/U/me/Library/Application Support/lunokod/files/a-1/shot.png", "src": "/U/me/Library/Application Support/lunokod/files/a-1/shot.png" },
     { "written": "/U/me/Library/Application%20Support/a/shot.png", "src": "/U/me/Library/Application%20Support/a/shot.png" },
     { "written": "</U/me/Library/Application Support/a/shot.png>", "src": "/U/me/Library/Application Support/a/shot.png" },
     { "written": "/U/me/Library/Application\\ Support/a/shot.png", "src": "/U/me/Library/Application Support/a/shot.png" },

@@ -6,7 +6,7 @@
   task numbers violet with ◆ (`TaskKey`), link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
   context levels and errors, and for git's changes in a project's files (`docs/files.md`). Mint→violet gradient (`Theme.aurora`) only
   on primary buttons. All in `Views/Theme.swift`.
-- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Hegemon/Fonts`, registered via
+- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Lunokod/Fonts`, registered via
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
 - The phone's text size (hgm-da946d, Dec 31). `Font.ui` grows by itself; a `UIFont` by `Fonts.grow` (`TypeSize`, set in `AppDelegate`), which is in
@@ -20,8 +20,8 @@
 - The look is dark whatever the system's is (`UIUserInterfaceStyle`): there's no light one to check.
 - The icon (hgm-ds94v7, Dec 31) is "Track": a pale moon `#FFF6E0` and the two mint tracks behind it on black. The user: "the straight Track, 7a". All its forms come out of the numbers in
   `tools/Icon.swift`, run without arguments in the project's folder: the iPhone's and Mac's pictures, Android's layers, `tools/icon-drafts/lunokod.svg` and `lunokod-mono.svg`.
-  By hand after it: `Monogram` (`ios/HegemonWidget/Look.swift`: lock screen, Dynamic Island, widget), the logo in `docs/architecture.html`, `Sign` in the film (`tools/film/remotion/src/Look.tsx`).
-  The site has copies of its own (hegemon-site): `site/img/icon.png`, and the sign drawn large on the first screen and in the pictures for links (`site/img/og-*.png`).
+  By hand after it: `Monogram` (`ios/LunokodWidget/Look.swift`: lock screen, Dynamic Island, widget), the logo in `docs/architecture.html`, `Sign` in the film (`tools/film/remotion/src/Look.tsx`).
+  The site has copies of its own (lunokod-site): `site/img/icon.png`, and the sign drawn large on the first screen and in the pictures for links (`site/img/og-*.png`).
   - On mint the icon's tile is lost: its tracks are of the ground's color and look like holes. So there the sign goes without the tile, a cream moon and tracks darker than the mint,
     large behind the words (hgm-gdghhc: the user's choice, over a small black sign and a dark bar).
   - The ground is a little lighter than in the draft (`#31313B` to `#1B1B22`), which was lost on dark wallpapers; still lighter (`#363641`) it looked gray.

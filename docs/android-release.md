@@ -5,7 +5,7 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 
 ## The signed build
 
-`tools/android-release.py`, some two minutes: builds the release, signs it, checks it (name, print of the key, alignment to 16 KB) and leaves in `dist/android-<version>`: `hegemon-android.apk` (14.5 MB), `android.txt` (version, SHA-256, size, date, commit) and `THIRD-PARTY.txt`.
+`tools/android-release.py`, some two minutes: builds the release, signs it, checks it (name, print of the key, alignment to 16 KB) and leaves in `dist/android-<version>`: `lunokod-android.apk` (14.5 MB), `android.txt` (version, SHA-256, size, date, commit) and `THIRD-PARTY.txt`.
 
 - **The key**: `docs/mine.md` says where. Gradle never sees it: `build release` is signed with the debug key as before, and only this script puts ours on, with `apksigner`. So no build of a task can leave the password in a cache.
   The key's print stands in `relay/android.go`; the script refuses a file signed with another one, and makes no key by itself.
@@ -25,7 +25,7 @@ Only with the user's yes, each time. In this order:
    In the same commit `"/android"` and `"/.well-known/assetlinks.json"` go into `paths` of `relay/homebase.toml`: what isn't listed there never reaches the relay (404, seen Dec 31).
 5. From an Android phone: the page, the installation, and that a scanned code opens the app without the page (below).
 
-- **"Latest" at GitHub is the server's**: servers update themselves by it. Android's releases are made with `--latest=false` and tags of their own, and `/dl/latest/hegemon-android.apk` is answered from `appsOut`, not by GitHub (`relay/releases.go`). `tools/release.sh` looks at tags with `v` only. Never publish one for Android by hand without `--latest=false`: every server would look for its file there.
+- **"Latest" at GitHub is the server's**: servers update themselves by it. Android's releases are made with `--latest=false` and tags of their own, and `/dl/latest/lunokod-android.apk` is answered from `appsOut`, not by GitHub (`relay/releases.go`). `tools/release.sh` looks at tags with `v` only. Never publish one for Android by hand without `--latest=false`: every server would look for its file there.
 
 ## Updating itself
 

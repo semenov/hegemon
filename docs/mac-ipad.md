@@ -1,7 +1,7 @@
 # The Mac app and the iPad
 
 The Mac app connects by itself to the server on the same Mac, and to another computer by digits or a pasted link (no QR scanner there; `docs/devices.md`); it keeps its key in a file
-(`~/Library/Application Support/ai.semenov.hegemon/keys`, 0600): a development build has no keychain
+(`~/Library/Application Support/app.lunokod/keys`, 0600): a development build has no keychain
 entitlement (-34018). There's no screen-recording or accessibility permission here, so to look
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
@@ -12,7 +12,7 @@ regular (full screen, a wide half), the phone's stack when compact; the chat kee
 there, and the chat is a column of 820 pt as on the Mac (`readable()`; the pairing screen
 `readable(560)`). The iPad turns every way, the phone stays upright
 (`UISupportedInterfaceOrientations_iPad`); `WideChat` opens a chat in landscape
-(`TEST_RUNNER_TOWER_HOLD=1` holds it 20 s for `simctl io screenshot`: XCUITest's own screenshot
+(`TEST_RUNNER_LUNOKOD_HOLD=1` holds it 20 s for `simctl io screenshot`: XCUITest's own screenshot
 of landscape comes out sideways and cut). The simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is
 the user's iPad. The app needs iOS 18 (ScrollPosition,
 zoom transitions); an iOS 17 port was started for a 2017 iPad and dropped when it turned out
@@ -27,10 +27,10 @@ the Mac don't reach that header's pill (the user's real clicks do): for clicks t
 app, let the user click, and read the log.
 Return and the rest of the keyboard: The keyboard, below. Iterate on a test with `xcodebuild build-for-testing` once, then
 `test-without-building` (no rebuild of the app and runner; `-derivedDataPath` with it too). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
-Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
+Catalyst'`), but they share the app's settings: back them up (`defaults export app.lunokod`)
 before pairing it with a scratch server, and import them after.
 
-The probe log is `~/Library/Logs/hegemon-app.log` there: in ~/Documents macOS asks before the app may open it, and a
+The probe log is `~/Library/Logs/lunokod-app.log` there: in ~/Documents macOS asks before the app may open it, and a
 newly installed app hung at launch with no window (Dec 23). Don't read `~/Documents/probe.log` from a shell either: it hangs the same way.
 `-shot <path>.png` works while the app is behind others too. A panel is in the app's own window since Dec 28; how it looks with real clicks: the virtual Mac.
 
@@ -46,7 +46,7 @@ view's right part goes on under the list, with a safe area as wide as the list (
 In full screen, with the pointer at the top, macOS slides the menu and the window's title strip over the app's top; it's gone when the pointer leaves. That's the system's way, the app isn't told, and it's left so.
 
 **Quitting with a panel open** (hgm-d9ge86, Dec 25): AppKit refuses it while a sheet is open, any of them: Cmd-Q did nothing, and
-a restart of the Mac stopped at "Hegemon interrupted restart". `MacWindow.sheetsLetQuit` clears `preventsApplicationTerminationWhenModal` on each
+a restart of the Mac stopped at "Lunokod interrupted restart". `MacWindow.sheetsLetQuit` clears `preventsApplicationTerminationWhenModal` on each
 sheet's window as it opens. Our panels aren't sheets of AppKit any more (quitting with the settings open works); the system's own windows still are. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:
 what a panel saves only there is lost by quitting (the model picked in `ModelSheet`). For a restart from ssh: `osascript -e 'tell application "loginwindow" to «event aevtrrst»'`,
 then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
@@ -73,13 +73,13 @@ and leaves pictures: the list, settings, usage, inbox, tasks, feed, a new projec
 By parts, `walk <dir> landscape List Find Chat Chats Send`: apart they're a minute or two each. `Pair` first, by itself, ties the app to that server. `serve <dir> more` is a second server beside it (another port): links to lines of files, changes,
 a place in a file found by search, a site; its parts are `Links Changes Place Sites`. `WALK_LANG=de` walks in another language. `serve` wants a new folder each time.
 It judges nothing but that each opens: look at the pictures, four on a sheet with ffmpeg's `hstack`.
-The Mac, by real clicks, on the same server: `tools/vm.sh up`, this copy's app put into `/Applications` there, the relay's port led there (`ssh -R`, as `tunnel` in `tools/vm/world.sh`), `open /Applications/Hegemon.app --args -relay ws://127.0.0.1:<port> -directAsked YES -pairLink <link>`.
+The Mac, by real clicks, on the same server: `tools/vm.sh up`, this copy's app put into `/Applications` there, the relay's port led there (`ssh -R`, as `tunnel` in `tools/vm/world.sh`), `open /Applications/Lunokod.app --args -relay ws://127.0.0.1:<port> -directAsked YES -pairLink <link>`.
 Escape where nothing is open leaves the full screen: the system's way. In `screen key` it's `esc`: `escape` types an "e".
 
 ## An iPad's window beside others
 
 iPadOS puts the window's three buttons into the bar's left corner and moves the bar's own to the right, by about 70 points: the inbox and the gear lay on "Projects / Topics" (hgm-zyus8b, Dec 31). `WindowPart` says that the app has only a part of the screen;
-then the switch is tighter (`HomeSwitch.tight`) and the list's column wider, 450 at best. `WindowWatch` measures from `HegemonApp`: in `RootView` the compiler gave up on the type.
+then the switch is tighter (`HomeSwitch.tight`) and the list's column wider, 450 at best. `WindowWatch` measures from `LunokodApp`: in `RootView` the compiler gave up on the type.
 The window's width in `half` and `slim` is dragged by the test and comes out as it likes: its log says how wide.
 
 ## A linked text in its panel
@@ -140,7 +140,7 @@ Easy to break:
   didn't come back. Whether it's the chat over all the projects is asked of the list's row (`overAll`), not of the model: opened before the list came (a cold start) it has no project yet and looks
   like that one, and everybody's tasks stayed beside a project.
 - Until the chat has loaded the column stays as it was (`HasTasks`), or it would jump at each change of chat.
-- Tested by `WideChat/testColumn` and `testColumnWindow` (iPad; `TOWER_COLUMN=1`, `TOWER_SHOTS`, `TOWER_RU=1`): `python3 tools/stage-column.py <empty dir>`, the server with `<dir>/bin` first in PATH and `TOWER_AGENTS=staged`. XCUITest's own pictures of landscape are cut just where the column is: `simctl io screenshot` beside it.
+- Tested by `WideChat/testColumn` and `testColumnWindow` (iPad; `LUNOKOD_COLUMN=1`, `LUNOKOD_SHOTS`, `LUNOKOD_RU=1`): `python3 tools/stage-column.py <empty dir>`, the server with `<dir>/bin` first in PATH and `LUNOKOD_AGENTS=staged`. XCUITest's own pictures of landscape are cut just where the column is: `simctl io screenshot` beside it.
 
 ## Mac audit, Dec 23 (what was broken is fixed, what is awkward isn't)
 
@@ -168,15 +168,15 @@ Not checked: real clicks, trackpad swipes and scrolling, dragging tasks, Escape,
 How to test there: UI tests need Automation Mode, which asks for the password at the Mac (`automationmodetool`);
 without it they time out and leave a password prompt on the screen. What worked: a copy of `ios/` with its own bundle id, key folder
 (Keychain.swift) and log path (Log.swift: `~/Documents/probe.log` waits on a permission prompt in a new app), run beside the real app,
-with a small driver inside it that takes commands from a file. It's in `/tmp/hgaudit` while that lasts (`ios/Hegemon/Driver.swift`,
+with a small driver inside it that takes commands from a file. It's in `/tmp/hgaudit` while that lasts (`ios/Lunokod/Driver.swift`,
 `Touch.swift`, `t.sh build`, `go.sh <chat>`, `d.sh`; its scratch server is stopped). Synthetic mouse events and touches
 don't press SwiftUI buttons there (touches do focus the field), so hooks open the panels; sheets are windows of their own, to be captured apart.
 
 A smaller way for one screen (Dec 24, the field's colors): copy `ios/` (and `backend/russian.json` beside it) to a scratch folder, change the bundle
 id, `PRODUCT_NAME`, the URL scheme, the key folder and the log's name, and add a debug function that types with `insertText` into the text view and draws the window's
 layer to a PNG. Pairing with a scratch server takes about 40 s (point 6 above): wait for `currentMac` in its defaults.
-Such a copy ties itself to the real server even when started with `-pairLink` to a scratch one, and stays on it: set `currentMac` in its defaults to the scratch server's id and `forgotThisMac` to true, look at `hegemon devices`,
-and afterwards take its entry away by id (`hegemon devices revoke <id>`: its name differs from the user's Mac only in capitals).
+Such a copy ties itself to the real server even when started with `-pairLink` to a scratch one, and stays on it: set `currentMac` in its defaults to the scratch server's id and `forgotThisMac` to true, look at `lunokod devices`,
+and afterwards take its entry away by id (`lunokod devices revoke <id>`: its name differs from the user's Mac only in capitals).
 For a sheet's look (it isn't in `-shot`): on `UIWindow.didBecomeVisibleNotification` draw the notification's window to a PNG 3 s later. Such a copy
-builds without the user's signing (`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`, the HegemonNotify dependency taken
+builds without the user's signing (`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`, the LunokodNotify dependency taken
 out of project.yml) and opens behind the other windows with `open -g -n`.

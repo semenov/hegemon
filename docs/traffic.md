@@ -34,7 +34,7 @@ A new field in the list: into `listNow`, and in the app into both `ListPush` and
 
 ## Watching it
 
-- The log says once an hour what went by kind: `grep "traffic, last hour" ~/Library/Logs/hegemon.log`. Files and pictures sent through the relay's store aren't in it. Scratch servers go through the real relay too.
+- The log says once an hour what went by kind: `grep "traffic, last hour" ~/Library/Logs/lunokod.log`. Files and pictures sent through the relay's store aren't in it. Scratch servers go through the real relay too.
 - `TestTraffic` (its comment says how) plays an hour of a copy of the state folder again, in a pretend time, in 10 s. Copy only `chats rooms tasks todos` and the `*.json` of limits, models, agents and settings, into a `mktemp -d`; delete it after. Never start a server on such a copy: it would go on with the user's tasks.
 - `-demoCheckList YES` (Debug): 1.5 s after each change the app asks for the whole and writes in `probe.log` whether it had the same ("list check", "tasks check"). One APART right at a server's restart is no error: the new server's list is compared with the old one's.
 

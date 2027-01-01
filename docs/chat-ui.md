@@ -3,7 +3,7 @@
 ## Where the code is
 
 `ChatView.swift` was 2790 lines until Dec 24; it was split so that tasks going side by side seldom meet in one file.
-Put new things in the file of their topic, not back into ChatView or Composer. In `ios/Hegemon/Views`:
+Put new things in the file of their topic, not back into ChatView or Composer. In `ios/Lunokod/Views`:
 
 - `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `KeepsPlace`, `ChatEnd` (goes along with an answer), `DownArrow`, `NoScrollToTop`. `Written`: an answer written on at its end. `Model/ChatHold`: how the place is kept while the agent works by itself.
 - `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
@@ -72,7 +72,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
   when the chat opens, cleared on send. Pictures, files and secrets stay too since Dec 25 (`Enclosed`), but only in memory, till
   the app is closed: a secret isn't written on the phone. `Drafts.take` empties a box from outside, `Drafts.send` puts it all back if sending failed. `DraftKeeps` checks it
-  (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+  (`TEST_RUNNER_LUNOKOD_PROJECT=<the chat's name>`).
 - **Not sent** (hgm-v4d2nd, Dec 31: a message that couldn't go went off with the screen, the draft long cleared). What you've written is never lost without your word:
   - A message to an open chat is in `Outbox` (`Model/Outbox.swift`) from the tap on Send until the computer has it: by its event, the whole chat, or the answer to the request. In memory and on the disk, `outbox/<client_id>/` in Application Support
     (`message.json`, the pictures, the files; not in the backup), so it outlives the screen, the `ChatModel` and the app. The chat shows it, its line in the list says "Your message wasn't sent".
@@ -141,7 +141,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
     The freeze itself was never made to happen elsewhere: chats opened again and again, long answers with questions, all passed with the old button in the simulator, iOS 26.5 and 27.3. So the last step, from 0.7 s a second to never ending, is a conclusion. If it freezes again: `grep -A60 'hang:' probe.log`.
   - News of tasks, other projects, tasks' questions, programs: none touches it. The same question again (its text, or the same replies, `sameReplies`) isn't a second one. A different one is a card of its own.
   - It goes: by its button (`answers`: only that one goes; if it isn't the last thing said, the agent is told which question it was, and the bubble has it above, `Item.re`); by any typed words (`shown`: the one they had before them. Whether that was an answer only the
-    agent can tell, so it's told to ask again if not); by the cross (`POST …/question`; the agent hears of it with the next message); answered in its task (settled.go); by a new session; or the agent takes it back, `hegemon task unask [q3] "<why>"`, when the news made it pointless.
+    agent can tell, so it's told to ask again if not); by the cross (`POST …/question`; the agent hears of it with the next message); answered in its task (settled.go); by a new session; or the agent takes it back, `lunokod task unask [q3] "<why>"`, when the news made it pointless.
     The reason is a must and stands in the chat, "The chat took its question back: …": without it GPT-6 Luna took back a question in every second run only because the news were about something else; with it, none in four.
   - The note with the news used to say "ask it again at the end": that was the asking over and over. With a question held it says the opposite (`questionsWord`, put in by `withQuestions` as the message is sent). The old sentence stays for questions without ready answers, which nobody but the agent knows of.
   - Chats from before: the last unanswered question comes back once at the start, if news alone came after it (`backfillQuestions`, three days back). An older app sends its button as plain text: known by the text. Tasks' own sessions have none of this, their questions have a place of their own.
@@ -151,7 +151,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   - It goes before the rule on the list: at the end of the paragraph, after the list's format, Haiku and DeepSeek mostly passed it over. Longer wordings with more examples did no better (four runs each of two).
   - Before, on the cheap models: "Дописать?", "Берём первый способ?", "Ничего не менял." with buttons under it. After: "Добавить в README.md раздел «Тесты» с командой `python3 test_app.py`?". Not a hundred percent: "Какой вариант берём?" still comes
     now and then, and GPT-6 Luna, told by the user "ask if we take it", goes on asking "Берём его?", with its buttons saying what. The dear models weren't tried.
-  - Chats already going hear of it once by `promptRev` 31 (`wholeNote`); tried with a chat on Haiku and one on Codex begun under the older server. `TestWholeTold`; live `TOWER_PARITY_ONLY=whole-fix,whole-ways,whole-pick,whole-offer,whole-try,whole-card,whole-task`: read the questions in `result.txt`, the check looks only for a word that has to be there.
+  - Chats already going hear of it once by `promptRev` 31 (`wholeNote`); tried with a chat on Haiku and one on Codex begun under the older server. `TestWholeTold`; live `LUNOKOD_PARITY_ONLY=whole-fix,whole-ways,whole-pick,whole-offer,whole-try,whole-card,whole-task`: read the questions in `result.txt`, the check looks only for a word that has to be there.
   **Answered in the task meanwhile** (`backend/settled.go`, `Item.settled`; hgm-jw4c25, the user, Dec 25, came from a task they had just answered and saw the chat ask the same): the buttons stay in their place, gray, not tappable, with
   "Answered in the task" under them. Which question it was is told in `docs/project-chat.md`, "The same question in two places". Look: `SettledLook`.
   `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since
@@ -159,7 +159,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   system prompt with a conversation's first request and resumes with that record until a compact,
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
   send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one
-  (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`; it can be a chat file written by hand,
+  (`TEST_RUNNER_LUNOKOD_CHAT=<a chat whose last answer has them>`; it can be a chat file written by hand,
   with a `task` item after the `turn`, and a `claude` that only sleeps first in the scratch server's PATH).
 
 - Names of commands (the user asked, Dec 24: rows of "Run a command" looked poor). A Bash card's title is

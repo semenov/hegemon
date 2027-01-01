@@ -26,11 +26,11 @@ tools/android.sh shot x.png      # a picture of its screen; `adb ...` and `gradl
 tools/android.sh stop            # when done; `build release`: the small, fast build
 ```
 
-- **Only through `tools/android.sh`**: it sets Java, the SDK and Gradle's cache (`~/Library/Caches/hegemon-gradle`, 1 GB, one for all the copies, not `~/.gradle`), and waits for room by itself, so no `hegemon heavy` around it.
+- **Only through `tools/android.sh`**: it sets Java, the SDK and Gradle's cache (`~/Library/Caches/lunokod-gradle`, 1 GB, one for all the copies, not `~/.gradle`), and waits for room by itself, so no `lunokod heavy` around it.
 - **Kotlin isn't built in parts** (`kotlin.incremental=false`): once a class stayed without the field Compose's compiler adds (`NoSuchFieldError: No field $stable` at the start), and it went into the build cache, where a clean build found it again. Such an error now: `tools/android.sh gradle :app:compileDebugKotlin --rerun`.
-- **The emulator** is this copy's own: `hegemon-<copy>-<29|36>` in `~/.hegemon/android/avd` (not `~/.android/avd`, where other projects' are), port 5600 + 2 × copy, 2 GB inside, no window, one at a time: asked for the other version, it stops the first.
+- **The emulator** is this copy's own: `lunokod-<copy>-<29|36>` in `~/.lunokod/android/avd` (not `~/.android/avd`, where other projects' are), port 5600 + 2 × copy, 2 GB inside, no window, one at a time: asked for the other version, it stops the first.
   It goes by itself after five minutes in which nobody called the script for it, within a minute when something waits for memory, and three at most are on together with the simulators (`docs/testing.md`, What tests leave behind): build first, then call `emulator` or `run` anew before each piece of work; the installed app stays. Those of copies that are gone, or free for 3 hours (`docs/task-copies.md`), are deleted.
-- **The code**: `android/shared/kotlin`, the window for Linux is built of it too (`docs/linux-app.md`), and `android/app/src/main/kotlin` for what only Android has (`system/`). One package `ai.semenov.hegemon` without folders for it, `model/` and `views/` as in `ios/`. A text's look only by `ui(size)` and `code(size)`, colors by `Theme`, as in `Theme.swift`; a color changed there is changed here too.
+- **The code**: `android/shared/kotlin`, the window for Linux is built of it too (`docs/linux-app.md`), and `android/app/src/main/kotlin` for what only Android has (`system/`). One package `app.lunokod` without folders for it, `model/` and `views/` as in `ios/`. A text's look only by `ui(size)` and `code(size)`, colors by `Theme`, as in `Theme.swift`; a color changed there is changed here too.
   Every screen stands in `Look { }`, which gives Material's own parts (sheets, menus) our colors.
 - **Words**: `tr`, `trc`, `many`, `ServerText` as in Swift (`docs/language.md`). `tools/words.py -v` also lists what only Android says and warns if the iPhone has the same Russian under another English: take the iPhone's.
 - **Shared files** (the fonts, `backend/russian.json`) are copied by the build, task `Shared` in `app/build.gradle.kts`; a font is `R.font.exo2_semibold`.
@@ -39,7 +39,7 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 
 ## The connection
 
-`net/` knows how to talk to a computer and nothing of what about; `model/Store.kt` is one computer's state, `model/Computers.kt` all of them, with tying. The views only read these. All of it lives in `HegemonApp`, not in a screen, so turning the phone changes nothing.
+`net/` knows how to talk to a computer and nothing of what about; `model/Store.kt` is one computer's state, `model/Computers.kt` all of them, with tying. The views only read these. All of it lives in `LunokodApp`, not in a screen, so turning the phone changes nothing.
 
 - **Showing a chat** (step 3): implement `ChatFeed` and give it to `Store.open(id, feed)`, `close` when it goes. `take` gets each `snap` and `evs` as JSON, in order, on the main thread: read it elsewhere. After a break the store subscribes again from `feed.after` by itself; if something doesn't fit, set `after` to 0 and call `again`.
 - **Asking for something** (steps 4, 5): `store.call("POST", path, body)` gives the body or throws `RelayError` or `ServerError`; `shown` is the text of either for the person. What's done twice is taken care of (`key`, `client_id`). A message that has to outlive the app's end needs its `client_id` on the disk before it's sent: `Outbox`, below.
@@ -55,7 +55,7 @@ tools/android.sh stop            # when done; `build release`: the small, fast b
 - **The direct way** past the relay: Directly, below. `tools/android-connection.py` tries the relay's way alone (`--ez byRelay true`).
 - **The camera**: CameraX and ZXing, `views/Scanner.kt`. The reader is tried on drawn frames with noise (`QRTest`), not by a real camera yet.
 - **Tests**: `ConnectionTest.kt` has a pretend computer behind the socket and a clock of its own, so minutes pass in no time; a dispatcher that isn't given by the test (`Dispatchers.IO` written out somewhere) makes them fail at random. On the emulator: `tools/android-connection.py <dir>` (its first lines say what it wants), with a relay and two servers of its own, two or three minutes.
-  The emulator reaches the Mac's port by `adb reverse`, so `ws://127.0.0.1` is let through in a debug build only (`src/debug`). `--ez checkList true` at the start has the app compare the list made of changes with the whole one (only while no chat is at work: in the middle of an answer the whole has what's still to come as a change), and hold the connection off the screen for 10 s, not a minute; `adb logcat -s hegemon` has the connection's log.
+  The emulator reaches the Mac's port by `adb reverse`, so `ws://127.0.0.1` is let through in a debug build only (`src/debug`). `--ez checkList true` at the start has the app compare the list made of changes with the whole one (only while no chat is at work: in the middle of an answer the whole has what's still to come as a change), and hold the connection off the screen for 10 s, not a minute; `adb logcat -s lunokod` has the connection's log.
 
 ## Directly
 
@@ -89,8 +89,8 @@ Step 3 (hgm-5523uj, Dec 31). It knows no connection: `model/Chat.kt` takes messa
 ```sh
 tools/android.sh gradle :app:assembleMeasure     # the small, fast build with the demo in it: frames are measured in this one, a debug build is several times slower
 tools/android.sh adb install -r android/app/build/outputs/apk/measure/app-measure.apk
-tools/android.sh adb shell cmd package compile -m speed -f ai.semenov.hegemon   # else the first run is measured with the code not compiled yet
-tools/android.sh adb shell am start -n ai.semenov.hegemon/.DemoActivity --es show grow --es language ru
+tools/android.sh adb shell cmd package compile -m speed -f app.lunokod   # else the first run is measured with the code not compiled yet
+tools/android.sh adb shell am start -n app.lunokod/.DemoActivity --es show grow --es language ru
 ```
 
 `show`: `chat` (`protocol/chat.json`; with `--ez events true` then `events.json`), `more` (kinds of messages that one lacks: `src/demo/assets/more.json`), `words` (all the markup), `grow` (400 old messages and an answer that grows, `--ei parts 4` its length; the main thread's work for each frame: `adb logcat -s DEMO`).
@@ -254,10 +254,10 @@ As one text the cost grows with the answer; by paragraphs it doesn't. A weak pho
 | Sharing | Lunokod stands in the system's sheet for text, pictures and files; it asks which chat. The iPhone app doesn't have that |
 | Pictures and files | the system's picker, which needs no permission |
 | Edges | the app draws under the system's bars ([no way out of it](https://developer.android.com/about/versions/16/behavior-changes-16) with 36); the composer moves with the keyboard by `WindowInsets.ime` |
-| Links `https://<relay>/pair#…` | open the app by themselves if the relay serves `/.well-known/assetlinks.json` with the signing key's print; without it the page's button, `hegemon://`, does |
+| Links `https://<relay>/pair#…` | open the app by themselves if the relay serves `/.well-known/assetlinks.json` with the signing key's print; without it the page's button, `lunokod://`, does |
 
 **One source for the words.** `tr("Tasks", "Задачи")` exists in Kotlin too, both languages side by side as in Swift; no generated files, no `strings.xml` but for what the system shows itself (the channels' names, the app's). `tools/words.py` (to be written, step 1) takes the pairs out of both apps,
-with what varies turned into `*`, and fails when the same English has another Russian on the other side. `backend/russian.json` and the fonts aren't copied into git: Gradle takes them from `backend/` and `ios/Hegemon/Fonts`.
+with what varies turned into `*`, and fails when the same English has another Russian on the other side. `backend/russian.json` and the fonts aren't copied into git: Gradle takes them from `backend/` and `ios/Lunokod/Fonts`.
 
 ## What one doesn't see from a fresh iPhone
 
@@ -291,8 +291,8 @@ It's a preview with a client library for trying only, and may change. The old wa
 - **"Came late"** (`Late`): how long each took against the quickest of the last ten, so a wrong clock changes nothing; more than five minutes, twice within a week and an hour apart. A phone that was off doesn't count; one without a network does, which nobody can tell apart afterwards, so the text says "if the phone was online". The advice goes by the maker.
 - **No Google services**: said once over the list, not beforehand. Android 8's image without Google is too old for the app now; the card wasn't seen on a screen.
 - **Trying it**: `tools/android-push.py <dir>`, some two minutes. `tools/fake-google.py` takes the relay's message and sends the app the very broadcast Google's services send (`com.google.android.c2dm.intent.RECEIVE`, which only root may, so on an emulator with `su`), so Firebase's own code receives it, also when the app was ended. A debug build takes an address by `--es pushAddress`.
-  With the real Google, some of the same checks: `hegemon secret run FIREBASE_KEY -- tools/android-push.py <dir>`; the key goes to the script's own relay only.
-  What neither shows: sleep over hours, a maker's power saver. For the phone: `hegemon push-test`.
+  With the real Google, some of the same checks: `lunokod secret run FIREBASE_KEY -- tools/android-push.py <dir>`; the key goes to the script's own relay only.
+  What neither shows: sleep over hours, a maker's power saver. For the phone: `lunokod push-test`.
 
 ## Dictation
 
@@ -323,7 +323,7 @@ The image of Android 10, the least we take, was added on Dec 31 by hand: `sdkman
 3. Connect it to the Mac by a cable that carries data, and choose "File transfer" if the phone asks.
 4. On the phone: "Allow USB debugging?" → tick "Always allow from this computer" → Allow.
 
-From Android 11 on it works without the cable afterwards ("Wireless debugging", in the same place). The agent then sees it by `adb devices`, reads model, version and memory itself, and writes them into `docs/mine.md`; the phone is held by `hegemon use android-phone`. Installing this way [isn't touched by Google's new rules](https://developer.android.com/developer-verification/guides/faq).
+From Android 11 on it works without the cable afterwards ("Wireless debugging", in the same place). The agent then sees it by `adb devices`, reads model, version and memory itself, and writes them into `docs/mine.md`; the phone is held by `lunokod use android-phone`. Installing this way [isn't touched by Google's new rules](https://developer.android.com/developer-verification/guides/faq).
 
 ## Giving it to friends
 
@@ -340,7 +340,7 @@ An app from an unknown one then needs [a long way round](https://developer.andro
 **Proposed**: the file with the limited account for the first friends; Play's internal test once there are more than a few or updating by hand annoys; the open shop only with the public release. The $25 is asked about then, by itself. In Russia [paying in Play doesn't work](https://support.google.com/googleplay/android-developer/answer/11950272?hl=en), free apps do:
 if the relay is ever paid for (`docs/friends-plan.md`), not through Play there. Whether an account can be opened from Russia isn't stated anywhere that was read.
 
-- **The name** is `ai.semenov.hegemon`, as on the iPhone. It can never change.
+- **The name** is `app.lunokod`, as on the iPhone. It can never change.
 - **How it's built, signed, updated and given out**: `docs/android-release.md`.
 - **The signing key**: one, made by us once (Dec 31) (`keytool`, RSA 4096), for the file and for Play alike: [Play takes a key of ours](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), so nobody has to delete the app to go over from the file to Play. **Lost, no installed app can ever be updated.** It lies with the other keys (`docs/mine.md`), never in git, with a second copy off this Mac: that copy the user has to put away.
 - **Updates of the file**: the relay's `/dl` has it as it has the servers (`docs/release.md`), with SHA-256; the app learns of a newer one from the versions by app (`appsOut` in the relay, `docs/versions.md`), loads it and hands it to the system, which asks once whether Lunokod may install apps and each time whether to. Android itself refuses one signed by another key. In the build for Play this is left out: Play forbids it (**assumed**, from memory).

@@ -129,13 +129,13 @@ hgm-xdn98m, Dec 31 (`docs/web-notifications.png`): `web/src/notify.ts`, its rule
 
 - The box with the iPhone's keyboard: `tools/safari-typing.sh <scratch dir> <chat>`, Safari in the simulator: the head stays, the field is over the keys, and pictures of each step. Motion only from a recorded video, by frames.
 - With made-up chats and no server: `tools/web-demo.py`, http://localhost:47435. The built page with `web/demo/demo.js` before it, which stands in for the connection. What the page asks anew, it has to answer.
-- With a scratch server: `TOWER_STATE` **and** `TOWER_CONFIG` (a `projects_dir` of its own and a `relay` that leads nowhere, `ws://127.0.0.1:9`). Without the second it takes the real `~/Dev` and the real relay.
-  Its port is any free one, kept in `<state>/web-port`. `hegemon web --link` with the same two gives the link; in an agent's session also `HEGEMON_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.
+- With a scratch server: `LUNOKOD_STATE` **and** `LUNOKOD_CONFIG` (a `projects_dir` of its own and a `relay` that leads nowhere, `ws://127.0.0.1:9`). Without the second it takes the real `~/Dev` and the real relay.
+  Its port is any free one, kept in `<state>/web-port`. `lunokod web --link` with the same two gives the link; in an agent's session also `LUNOKOD_SOCKET=<state>/local.sock`, or it asks the real server. `tools/claude-mock.py` as `claude` plays answers and questions.
 - Seen in Chromium only, Dec 31: 1440, 1000 and 390 wide; an answer as it's written, ready answers, a permission, a question with options, tasks and comments, a new project, a break (what was sent meanwhile went by
   itself). Files and changes at the same widths: 6000 lines, minified code, 300 files, a picture before and after, a file changed while read.
 - Undoing, tried on a scratch project with real git, from both pages: a double click, others' later work and uncommitted files kept, brought back byte for byte, a file changed while the window was open, a merge going on.
   Its refusals "shared", "mixed" and "gone" were seen in tests only.
-  Settings, devices and usage the same way, with `tools/stage-usage.py` and `TOWER_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
+  Settings, devices and usage the same way, with `tools/stage-usage.py` and `LUNOKOD_AGENTS=staged`; in German, French, Portuguese, Japanese and Korean nothing is wider than 390 points.
 - Files, Dec 31, on a scratch server: Chromium all of it, 1440, 1000 and 390 wide; WebKit (Safari's engine, not Safari) sending and the viewer. Drops and pastes were events made by a script, not a hand.
 - Search and the rest, Dec 31: Chromium, the same three widths, a scratch server with `tools/stage-search.py` and `claude-mock.py`.
 - **Other browsers** (hgm-t4yc6f, Dec 31): all of the above, writing about lines and undoing too, in Playwright's WebKit and Firefox, on a scratch server; 14 screens at the three widths. Not Safari for Mac itself, nor a click on the system's own notification.
@@ -152,7 +152,7 @@ Who may come in, and what the page may ask for: `docs/web-calls.md`.
 
 ## From other devices (hgm-bh7jyx, Dec 31)
 
-One page of ours for everybody, over https, at `https://web.lunokod.app`, out since Dec 31 with the user's yes. The browser is tied as any device, by the digits or the link of `hegemon pair`,
+One page of ours for everybody, over https, at `https://web.lunokod.app`, out since Dec 31 with the user's yes. The browser is tied as any device, by the digits or the link of `lunokod pair`,
 and talks through the relay by today's protocol, sealed end to end. The relay sees no more than of an iPhone.
 
 - Names for each computer were dropped with the user: they lead to a home address only, every computer would need a certificate, and Let's Encrypt gives [50 a week for a domain](https://letsencrypt.org/docs/rate-limits/).
@@ -176,15 +176,15 @@ and talks through the relay by today's protocol, sealed end to end. The relay se
 What lessens it: nothing else on that host, no scripts from outside, the CSP with Trusted Types,
 `tools/web-remote.py check <address>` (is what's served what git makes). Not made: that check by the clock from another machine, a service worker that keeps the version one has. What removes it: only the page from one's own computer, or the app.
 
-**Trying it**: a scratch relay (`docs/testing.md`) with `WEB_ORIGIN=http://127.0.0.1:<port>`, a scratch server with that `relay`, `tools/web-remote.py serve <port> ws://127.0.0.1:<relay's>`; the headers are those of `nginx.conf`. `hegemon pair --no-wait` gives digits and a link.
+**Trying it**: a scratch relay (`docs/testing.md`) with `WEB_ORIGIN=http://127.0.0.1:<port>`, a scratch server with that `relay`, `tools/web-remote.py serve <port> ws://127.0.0.1:<relay's>`; the headers are those of `nginx.conf`. `lunokod pair --no-wait` gives digits and a link.
 Seen so, Dec 31, in Chromium, Playwright's WebKit and Firefox: digits right and wrong, a link, another key, a question answered, 300 KB sent, a picture and a file attached, a linked one opened, one with keys refused,
   the computer gone and back, taken off from either side. Not on a real iPhone.
-Safari in the iPhone's simulator, by touch: `tools/safari-web.sh <dir with relayd and hegemon> <port>`: digits, Safari closed and opened, disconnecting. **After a change of the key or its store**: Playwright's WebKit stores what Safari can't.
+Safari in the iPhone's simulator, by touch: `tools/safari-web.sh <dir with relayd and lunokod> <port>`: digits, Safari closed and opened, disconnecting. **After a change of the key or its store**: Playwright's WebKit stores what Safari can't.
 
 **A new version of the page** goes out by hand, after landing: `tools/deliver.py` doesn't do it. The user agreed (Dec 31, hgm-t4yc6f) to this page and its documentation being updated from now on without a question:
 so a task that changes `web/` does it itself. Nothing else goes to this address. The relay only if the page needs it, by its own rules.
 
-1. `tools/web-host.sh`, then `hegemon use hegemon-web -- homebase deploy dist/web-host` (the app `lunokod-web` on base, where lunokod.app is).
+1. `tools/web-host.sh`, then `lunokod use lunokod-web -- homebase deploy dist/web-host` (the app `lunokod-web` on base, where lunokod.app is).
 2. `tools/web-remote.py check https://web.lunokod.app`, from the same commit.
 3. What the page needs of the relay goes out before it, `docs/how-we-work.md`. `WEB_ORIGIN` is in the relay's environment (`homebase env --prod` from `relay/`): without it no page is let in.
 

@@ -11,20 +11,20 @@ The app says so over the list of projects and under a chat's name. Tasks that ha
 3. Is the program running? On the computer:
 
    ```sh
-   ~/.local/bin/hegemon status
+   ~/.local/bin/lunokod status
    ```
 
-   If it isn't, `~/.local/bin/hegemon restart` starts it.
+   If it isn't, `~/.local/bin/lunokod restart` starts it.
 
 Messages you write meanwhile aren't lost: they go as soon as the connection is back.
 
 ## The code doesn't work
 
-It's good for ten minutes and for one device. Get a new one with `~/.local/bin/hegemon pair`.
+It's good for ten minutes and for one device. Get a new one with `~/.local/bin/lunokod pair`.
 
 ## "command not found"
 
-Your terminal doesn't look into `~/.local/bin`. Write the whole path, `~/.local/bin/hegemon`, as on these pages.
+Your terminal doesn't look into `~/.local/bin`. Write the whole path, `~/.local/bin/lunokod`, as on these pages.
 
 ## The agent isn't ready
 
@@ -49,7 +49,7 @@ macOS guards the Desktop, Documents, Downloads and some others. If an agent need
 
 ## Something from these pages is missing
 
-The app or the program on the computer may be older than the docs. Update the app, and run `~/.local/bin/hegemon update` on the computer.
+The app or the program on the computer may be older than the docs. Update the app, and run `~/.local/bin/lunokod update` on the computer.
 
 ## Tell us
 

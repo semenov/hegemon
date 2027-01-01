@@ -28,5 +28,5 @@ or anything that calls an agent. The server's stop and update: `docs/restart.md`
 - **Codex's and OpenCode's common server** is started once for all who ask for it at the same time (`sharedStart`). Only they wait for it; if all of them have called it off, it's closed.
 - **Events** of Codex and OpenCode are sorted by one goroutine, but each chat has a lane of its own (`lanes.do`), in order: a chat that's held keeps nobody else's events. Tests that call `dispatch` get them at once.
 - Tests: `starting_test.go`, with stand-ins that answer after a while or not at all. A test that looks at what a message began has to wait for it.
-  With the real programs and a stand-in model: `TOWER_CODEX=1`, `TestCodex*`, each by itself, and `TOWER_OPENCODE=1` (`docs/codex.md`, `docs/opencode.md`).
+  With the real programs and a stand-in model: `LUNOKOD_CODEX=1`, `TestCodex*`, each by itself, and `LUNOKOD_OPENCODE=1` (`docs/codex.md`, `docs/opencode.md`).
 - Between the start and the message that asked for it the chat is idle with a `TurnStart`: that isn't shown, or the app would see it at rest for a moment.

@@ -6,7 +6,7 @@ Dec 31, hgm-yhyemd. The user: "documentation… how it works, the chats, the tas
 
 ## Where what is
 
-- The texts are here, beside the code they tell of; the site (`~/Dev/hegemon-site`) only builds them, in its own look: `manual/en` as `/docs/`, `manual/<language>` as `/<language>/docs/`.
+- The texts are here, beside the code they tell of; the site (`~/Dev/lunokod-site`) only builds them, in its own look: `manual/en` as `/docs/`, `manual/<language>` as `/<language>/docs/`.
 - `manual/en/contents.md`: the sections and their pages; a new page gets a line there. `index.md`: the front page. `<page>.md`: a title, then a paragraph that says what the page gives (search engines get it too).
 - `img/*.webp`: pictures of the app's own example (`docs/example.md`), cut below its bar "Example". `img/*.svg`: schemes, drawn by `tools/manual-draw.py` in all the languages; their words are in its table `SAID`.
 - `ru`, `de`, `fr`, `es`, `pt-BR`, `ja`, `ko` beside `en`: the same files in each, the contents too, and a folder `img` of its own with every picture.
@@ -53,7 +53,7 @@ Status bar: `xcrun simctl status_bar <sim> override --time 9:41 …`. Cut the to
 
 ## Putting them on the site
 
-After landing, a task for the site: `hegemon task need hegemon-site --title "Обновить документацию"`, saying that `manual/` in main has changed: `python3 build.py docs` there takes it out of git, then it builds and deploys as its notes say.
+After landing, a task for the site: `lunokod task need lunokod-site --title "Обновить документацию"`, saying that `manual/` in main has changed: `python3 build.py docs` there takes it out of git, then it builds and deploys as its notes say.
 **A page that tells of what isn't released yet isn't put there**, in any language: main is ahead of what people have installed. Then not main is built but a branch
 `docs-site`: main with those pages, all eight languages of each, as they were before (`git checkout <commit> -- manual/*/command.md`), and `build.py docs docs-site` there.
 A new page is removed there, with its line in each `contents.md`. When nothing is held any more: build main, delete the branch.

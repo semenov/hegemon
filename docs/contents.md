@@ -4,7 +4,8 @@
 
 - `docs/from-source.md`: for people: the folders, building the server and the app from the sources, the relay, the settings' file, where things are kept, dictation's ways, how a chat works inside. `README.md` is the page for somebody who has just come: what it is, installing, the state of the apps, what our server sees, what isn't there yet; a release, an app given out or a change in the policy changes it too. Its picture, `docs/readme.webp`, is of the built-in example (`ExampleLook`).
 - `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
-- `docs/vm.md`: the virtual Mac, a clean macOS for trying the installation, updates, the Mac app's first launch and connecting devices: `tools/vm.sh test`, held by `hegemon use mac-vm`.
+- `docs/vm.md`: the virtual Mac, a clean macOS for trying the installation, updates, the Mac app's first launch and connecting devices: `tools/vm.sh test`, held by `lunokod use mac-vm`.
+- `docs/renaming.md`: Hegemon became Lunokod inside: what moved and how, what has the old name on purpose, `tools/old-name.py`.
 - `docs/manual.md`: the docs for people, `manual/`, eight languages, on the site as lunokod.app/docs: how they are written, checked and put there, how the pictures and schemes are made.
 - `docs/film.md`: the film about the app that makes one want it, made anew by `tools/film.py`: where the words, the stresses and what's pressed are changed, the draft voice, how it is shot on a made-up computer.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, the tasks as a third column, header, Return key, screenshots, UI tests there).
@@ -13,21 +14,21 @@
 - `docs/inbox.md`: the inbox: questions, permissions and notices from all projects, what a question has to say, comments under questions and tasks, who wrote what (authors), a yes that's carried out.
 - `docs/projects-list.md`: projects, one chat per project, names and folders, old sketches, New, the list and its search, archive, delete, unread; where the rest of it went.
 - `docs/project-chat.md`: the chat as the project's manager: work becomes tasks, news of tasks, silence, the order, putting right what hangs, what it still has to do.
-- `docs/other-projects.md`: chats that keep to their project, work for one another, HQ (the chat over all the projects, once Planning), messages from scripts (`hegemon send`).
+- `docs/other-projects.md`: chats that keep to their project, work for one another, HQ (the chat over all the projects, once Planning), messages from scripts (`lunokod send`).
 - `docs/settings.md`: the settings and what's fixed with which value, the agents' panel and screen.
 - `docs/task-queue.md`: the queue, several at once, several small ones in one session, long commands, tasks by the clock, the pause before a limit.
 - `docs/task-copies.md`: tasks in copies of the project (which projects, how many at once, the rules), merging, also over uncommitted changes, old copies.
-- `docs/computer-room.md`: things there's one of (`hegemon use`) and the line for them, what a task made outside, room on the computer for heavy commands (`hegemon heavy`).
+- `docs/computer-room.md`: things there's one of (`lunokod use`) and the line for them, what a task made outside, room on the computer for heavy commands (`lunokod heavy`).
 - `docs/task-store.md`: a task's states, conversation, title and text, cancelling one, undoing what a finished one changed, how tasks are stored; moving a task to another chat or a fresh session.
 - `docs/task-screens.md`: the tasks on the main screen, a project's task list, a task's page and card.
 - `docs/task-history.md`: the feed, the history of done tasks, how long they take, the statistics.
 - `docs/files.md`: a project's files to look at: the tree, git's branch and colors, what's left out of git, a file's page and its highlighting, what the server may read and how it asks git; what a task changed.
 - `docs/share.md`: Lunokod in other apps' "Share": the extension that sends by itself, the shared folder, what goes later and how, never twice.
-- `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `hegemon site`, starting and ending it, the way of the bytes, what it can't do.
+- `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `lunokod site`, starting and ending it, the way of the bytes, what it can't do.
 - `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
-- `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
+- `docs/places.md`: projects from other folders, only by `lunokod add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
-- `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `hegemon.json`, `hegemon repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
+- `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `lunokod.json`, `lunokod repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
   by one yes.
 - `docs/friends-plan.md`: Lunokod for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux-app.md`: Lunokod's window for Linux, made of the Android app (`android/shared`, `android/desktop`): where what lies, building and starting, the package, how it updates itself, what a release takes, tying on the same computer, what it keeps, notifications, the icon in the panel, starting with the system, dictation, attachments, PDF, sites of another computer, the large screen, keys, the right button, the scale, trying it.
@@ -53,7 +54,7 @@
 - `docs/engines.md`: what's the same for all agents: models, effort, compaction, queued messages, background tasks, going on after a limit, what's installed and signed in, a program that dies, switching to another agent (with the tasks, after a limit), who does a task, subagents.
 - `docs/opencode.md`: OpenCode chats and tasks, the Go subscription, tasks, trying it without the subscription.
 - `docs/starting.md`: the server's locks and their order, an agent that hangs (what's written to it, the stop, the log), an agent that's starting (messages, Stop, the queue, the common server of Codex and OpenCode).
-- `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login.
+- `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `lunokod outside`, trying it without a login.
 - `docs/antigravity.md`: Antigravity (Google: what its terms allow, what it must not be shown), instructions, the sandbox, how it went.
 - `docs/token-usage.md`: tokens and limits counted, the forecast, the screen "Agents and usage", what a task's session carries along.
 - `docs/pace.md`: how much of a subscription tasks may use: at once or evenly over the week, a ceiling; turns between projects, what's shown.

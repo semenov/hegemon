@@ -15,30 +15,30 @@ what bakery, that isn't testosterone… wow, I'll install this now and make a me
 - Promised is only what the app does. No numbers, no "thousands of users", no other product by name. That one's own apps need a Mac with Xcode stands on the screen (`note`).
 
 ```sh
-tools/film.py                     # whatever is out of date: voice, shots, picture -> ~/.hegemon/film/film.mp4
-tools/film.py --scene away        # that scene alone -> ~/.hegemon/film/scene-away.mp4
-tools/film.py voice away-icon     # the voice alone (a piece, a scene or all); then the files are in ~/.hegemon/film/voice
+tools/film.py                     # whatever is out of date: voice, shots, picture -> ~/.lunokod/film/film.mp4
+tools/film.py --scene away        # that scene alone -> ~/.lunokod/film/scene-away.mp4
+tools/film.py voice away-icon     # the voice alone (a piece, a scene or all); then the files are in ~/.lunokod/film/voice
 tools/film.py read away           # how the voice read each piece, with the stresses it chose
 tools/film.py hear                # the speech recognizer listens: which words it heard otherwise
 tools/film.py shoot city          # that take anew (none named: all), after a change of the app; `shoot new`: only those out of date
 tools/film.py list                # pieces, their lengths, what's to be shot
 tools/film.py web                 # the finished film for the site, 29 MB of 59: film-web.mp4, and film-web.jpg from film.jpg (that one is picked by hand)
-tools/film.py --in en ...         # any of these in English -> ~/.hegemon/film/en/film.mp4; the Russian one isn't touched
+tools/film.py --in en ...         # any of these in English -> ~/.lunokod/film/en/film.mp4; the Russian one isn't touched
 ```
 
 A new text or stress takes from a quarter of a minute to a minute and a half (its piece and its scene); everything from nothing, about a quarter of an hour. Longer than ten
-minutes in a task: `hegemon task run`. Voice, takes and films lie in `~/.hegemon/film`, never in git.
+minutes in a task: `lunokod task run`. Voice, takes and films lie in `~/.lunokod/film`, never in git.
 
 ## On the site
 
 It stands on https://lunokod.app/ru/, right under the first screen (hgm-cbatrs, Dec 31; the user: "yes, but without the caption" that the game was made for the film),
-and the English one on the seven other pages (hgm-tp497w): `tools/film.py --in en web` makes `~/.hegemon/film/en/film-web.mp4` and its `.jpg`, on the server it's `/media/film-en.mp4`.
+and the English one on the seven other pages (hgm-tp497w): `tools/film.py --in en web` makes `~/.lunokod/film/en/film-web.mp4` and its `.jpg`, on the server it's `/media/film-en.mp4`.
 No note about the game in it or beside it. The files aren't in git but in the volume `/media` of our server. A new film goes there so, publishing with the user's yes:
 
 1. `tools/film.py web` here, after choosing `film.jpg` (looks for the user's words in the pictures again).
-2. `python3 build.py film ru` or `film en` (both without a name) in `~/Dev/hegemon-site`, commit, onto its main. By a task: `hegemon task need hegemon-site`.
-3. There, `cd site && homebase volume push ~/.hegemon/film/film-web.mp4 /media/film-ru.mp4 && homebase deploy`. The deploy fails, and the old site stays, if either file is missing or another one.
-   The English one: `~/.hegemon/film/en/film-web.mp4 /media/film-en.mp4`. The length on the button is taken from the file; the headings say it in words ("in under three minutes"): change them if it's another.
+2. `python3 build.py film ru` or `film en` (both without a name) in `~/Dev/lunokod-site`, commit, onto its main. By a task: `lunokod task need lunokod-site`.
+3. There, `cd site && homebase volume push ~/.lunokod/film/film-web.mp4 /media/film-ru.mp4 && homebase deploy`. The deploy fails, and the old site stays, if either file is missing or another one.
+   The English one: `~/.lunokod/film/en/film-web.mp4 /media/film-en.mp4`. The length on the button is taken from the file; the headings say it in words ("in under three minutes"): change them if it's another.
 
 ## What to change where
 
@@ -67,9 +67,9 @@ One film, two languages: the scenes, the shots and the look are the same files, 
 
 - `scenes.toml`: what's said and written large, by scene and piece. Not a translation word for word. A piece that's new in Russian stops the English command until it has words here.
 - `screens.toml`: every Russian text of the stage, the stand-in agent, the takes, the game and the drawings = the same in English. Before anything else the command copies
-  `tools/film` to `~/.hegemon/film/en/src` with these put in, and works from there. Russian without a row stops it, and it says which.
+  `tools/film` to `~/.lunokod/film/en/src` with these put in, and works from there. Russian without a row stops it, and it says which.
 - `film.toml`: the voice, the language and locale of the app and the virtual Mac. The name is written `Loonocode` for the voice: said as spelled, it's heard as "Lunacod".
-- All that's made (voice, takes, game, montage) is in `~/.hegemon/film/en`, so both can be made again at any time, but not at once: one simulator, one virtual Mac.
+- All that's made (voice, takes, game, montage) is in `~/.lunokod/film/en`, so both can be made again at any time, but not at once: one simulator, one virtual Mac.
 - After a change of the Russian film: the words here too, then `tools/film.py --in en`. `hear` listens with Whisper, on this computer; the check at the end looks for Cyrillic as well.
 - That check only shows an ordinary English word that is also the name of a project of the user's ("something"): look at the picture it names.
 - English is shorter: a question the server takes has a least length (`backend/brief.go`), and with "Pick one." the take `city` hung, the question sent back.
@@ -80,7 +80,7 @@ One film, two languages: the scenes, the shots and the look are the same files, 
 A piece is as long as its words and the `pause` after them. Its shot, from mark to mark, goes up to `fastest` times faster than life to fit, or its last
 picture is held; if it still doesn't fit, the piece gets longer. So nothing is moved by hand after a new text.
 
-- `tools/film/shoot.py`: phone takes. The simulator of this copy, recorded by `simctl`, pressed by `ios/HegemonUITests/FilmHand.swift`, which notes when and where.
+- `tools/film/shoot.py`: phone takes. The simulator of this copy, recorded by `simctl`, pressed by `ios/LunokodUITests/FilmHand.swift`, which notes when and where.
 - Such a recording's clock may begin 4 s later than simctl says: each begins with a flash of light at a known moment, and is measured by it (`flash`).
 - It also loses 14 or 15 s between the flash and the app's start, nearly each time: seen by the touches (`astray`) and reckoned with. Only if the first of what's shown is missing is the take done again.
 - Don't shoot beside a build: the stage's server holds back tasks on an overloaded computer, as it does for the user, and in `desk` all of them stood "not begun".
@@ -88,7 +88,7 @@ picture is held; if it still doesn't fit, the piece gets longer. So nothing is m
 - `on = "page"`: the game alone, wide, drawn picture by picture without a window (`page.mjs`), so it never jerks. `on = "watch"`: a watch simulator made for the take and deleted after it.
 - `whole = true` in a take on the Mac: the window over the whole screen, so the tasks stand beside the chat, and the list scrolled to its projects.
 - Two stages at once, ports 18471 and 18472 + 100 × the copy's number. `pair` needs the phone and the Mac together and goes last.
-- `tools/film/remotion`: the montage, installed by itself into `~/.hegemon/film/node`. A scene that hasn't changed isn't drawn again.
+- `tools/film/remotion`: the montage, installed by itself into `~/.lunokod/film/node`. A scene that hasn't changed isn't drawn again.
 - `tools/film/check.py`: at the end reads what's written in a picture of each second and looks for this computer's user, mail, name and `~/Dev` projects. Found: the command fails.
 - `tools/film/sheet.sh <video> <out.png> <sec>...`: pictures side by side, to look at.
 
@@ -112,9 +112,9 @@ recognizer heard 14 and 15 of 444 words otherwise. GigaEdge's were names and num
 
 ## Before the first time
 
-1. The app for the simulator: `cd ios && xcodegen generate`, then `xcodebuild build-for-testing -scheme Hegemon -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim -jobs 6 ARCHS=arm64`.
-2. For the Mac: `xcodebuild build -scheme Hegemon -destination "platform=macOS,variant=Mac Catalyst" -derivedDataPath build/mac -jobs 6 -allowProvisioningUpdates`.
+1. The app for the simulator: `cd ios && xcodegen generate`, then `xcodebuild build-for-testing -scheme Lunokod -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim -jobs 6 ARCHS=arm64`.
+2. For the Mac: `xcodebuild build -scheme Lunokod -destination "platform=macOS,variant=Mac Catalyst" -derivedDataPath build/mac -jobs 6 -allowProvisioningUpdates`.
    Both again after a change of the app, then `tools/film.py shoot`: takes don't notice a new build by themselves.
-3. The voice, in `~/.hegemon/film/voices/giga`: `gigaedge-tts-f32.gguf` and `gigaedge-text-ru-f32.gguf` from huggingface.co/amx-community/GigaEdge-TTS-GGUF,
+3. The voice, in `~/.lunokod/film/voices/giga`: `gigaedge-tts-f32.gguf` and `gigaedge-text-ru-f32.gguf` from huggingface.co/amx-community/GigaEdge-TTS-GGUF,
    `yo.dict` and `morph.dict` (Sber's `text/ru`, ai-sage/GigaEdge-Models) in `text`, and in `bin` the release v0.9.9 of github.com/0xShug0/audio.cpp. Silero, if wanted: `voices/silero/v5_6_ru.pt` from models.silero.ai.
 4. `ffmpeg`, Node, and the virtual Mac's image (`docs/vm.md`); `hear` takes the recognizer that dictation has installed.

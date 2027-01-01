@@ -87,5 +87,5 @@ Nothing in git: no card. With a server below API 13 neither. From three reviews;
 `python3 tools/stage-files.py $S`, the server on it (`docs/testing.md`), the UI test `ProjectFiles` (`testTree`, `testChanges`, `testOthers`, `testAround`, `testBig`, `testDocument`; its variables are at its top). On the Mac, where tests can't click: `-demoFiles <project>`, with
 `-demoOpenFile <path>` a file at once, `*` the changes.
 
-How a page scrolls: its frames are in the probe's log ("document", for code "frames"), on the phone too, with "text jumped by" and each change of the height. Through a whole document and back: `-demoFiles hegemon -demoOpenFile samples/notes.md -demoScroll YES -demoScrollAfter 11
+How a page scrolls: its frames are in the probe's log ("document", for code "frames"), on the phone too, with "text jumped by" and each change of the height. Through a whole document and back: `-demoFiles lunokod -demoOpenFile samples/notes.md -demoScroll YES -demoScrollAfter 11
 -demoScrollFor 36 -demoScrollSpan 100000`. `samples/kinds.md` has every kind of block. On the Mac `-shot` itself makes a slow frame every 2 s.

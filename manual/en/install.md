@@ -23,10 +23,10 @@ One command on the computer, one code on the phone. It takes a couple of minutes
 The code works once and for ten minutes. For a new one, run this on the computer:
 
 ```sh
-~/.local/bin/hegemon pair
+~/.local/bin/lunokod pair
 ```
 
-> **Why "hegemon"?** It's the name of the program on the computer. The app is Lunokod, the command is `hegemon`, and they belong together.
+> **Installed before January 2027?** Then the command is `hegemon`, until Lunokod has updated itself. After that both names work.
 
 ## If the Mac has no git
 
@@ -65,4 +65,4 @@ Agents work only while the computer is on. Lunokod keeps it from falling asleep 
 
 The program on the computer updates itself. If agents are at work at that moment, they go on where they stopped.
 
-To remove it, run `~/.local/bin/hegemon uninstall`. It asks whether to delete the chats. Your projects stay where they are.
+To remove it, run `~/.local/bin/lunokod uninstall`. It asks whether to delete the chats. Your projects stay where they are.

@@ -1,7 +1,7 @@
 # How chats, tasks and keys are kept on disk (hgm-fnzuu7, Dec 25)
 
 The user agreed to this from an audit, with one condition above all: not a single chat of theirs may be lost. State folder: `~/Library/Application
-Support/hegemon` (Linux: `~/.local/state/hegemon`).
+Support/lunokod` (Linux: `~/.local/state/lunokod`).
 
 ## A chat: the whole and its tail (`backend/saving.go`)
 
@@ -15,9 +15,9 @@ Since the pages (below) "the whole" is the chat's end; its old part is in pages.
   At a stop, a chat with nothing new isn't written: its file keeps its date, and the daily copy its link.
 - The two are tied by a number: `gen` in the `.json`, the same in the tail's first line; `was` is the number before. A tail of `was` is in the `.json` already. A tail of any other number is stray (an older server wrote meanwhile):
   the messages the chat lacks are taken from it, in their places by time, and the tail is kept in `damaged/`.
-- **A script that reads a real `.json` may lack the last minutes.** `hegemon chats` reads both and writes nothing.
+- **A script that reads a real `.json` may lack the last minutes.** `lunokod chats` reads both and writes nothing.
 
-Measured on this project's chat (11,425 items, 20 MB; `TOWER_BIG=<a copy of the .json> go test -v -run TestSavingMeasure .`):
+Measured on this project's chat (11,425 items, 20 MB; `LUNOKOD_BIG=<a copy of the .json> go test -v -run TestSavingMeasure .`):
 
 | One save | Before | Now |
 |---|---|---|
@@ -34,17 +34,17 @@ Two servers on one state folder would write the same chats over each other, each
   and a new version that only waits isn't taken back as a bad one (`watchNew`). When the other one ends, it takes over within a second.
 - What the server starts doesn't have the lock (Go opens files close-on-exec), so a Claude or a long command that outlives it holds up nobody.
 - **A server from before the lock** has only its socket: if somebody answers there, the folder is taken too.
-- `hegemon backup restore`, `hegemon chats whole`, `hegemon uninstall --delete-chats`, and `hegemon backup now` when no server answers, take the same lock while they work (`lockState`), so a server that starts meanwhile waits for them. A new command that changes the files in the server's place does so too.
+- `lunokod backup restore`, `lunokod chats whole`, `lunokod uninstall --delete-chats`, and `lunokod backup now` when no server answers, take the same lock while they work (`lockState`), so a server that starts meanwhile waits for them. A new command that changes the files in the server's place does so too.
   Turned away, `restore` and `whole` start the service they stopped again.
 - A disk that knows no locks (some network ones): a line in the log, and it works without.
-- `hegemon trial` works on a copy and needs none; `readChats` alone writes nothing.
+- `lunokod trial` works on a copy and needs none; `readChats` alone writes nothing.
 
 `TestOnlyServer`. Tried with a trial service (`docs/release.md`, Trying it): a second one by hand, the service beside one by hand, `kill -9` of that, `chats whole`, `restart`.
 
 ## Going back to an older server
 
 It knows only the `.json`. After an orderly stop (an update, `restart-serve.sh`, launchctl) everything is there, so nothing needs doing. After a crash of ours the last changes are in the tail: start ours once more and stop it, or go back
-anyway, and they're put in when ours runs again. While `hegemon.old` lies beside the program (a released version's first two minutes, `docs/release.md`) every save is whole, since the old one may be put back without asking.
+anyway, and they're put in when ours runs again. While `lunokod.old` lies beside the program (a released version's first two minutes, `docs/release.md`) every save is whole, since the old one may be put back without asking.
 
 Before the first tail was ever written all was copied to `backups/<day>-before-tails` (kept 30 days). Without that copy (a full disk) the server goes on writing whole, and tries again at the next start. The file `tails` in the state folder says it's done.
 
@@ -56,12 +56,12 @@ While a chat isn't saved the server puts off its restart onto a new version, for
 **Tasks, links and the inbox the same** (`backend/late.go`, hgm-we57au, Dec 31; before, only the log had it, and after a restart a new task was gone, a finished one was done again). They're written with `keepFile`: what the disk didn't take, a deletion too,
 is kept by its path as it is now and tried again after 5 s, later every minute, and with each new change of that file. From the second time on the project's chat says it in a red line (the inbox's in HQ), with the same notification, and when it's over; `losing`, `atWork` and
 the last moment of `shutdown` (`lastTry`) know of it. Memory has the newest meanwhile (`taskStore.byID`), so the app shows it right.
-- **A new task that isn't on the disk isn't added** (`notKept`): the app gets an error and keeps the text, an agent hears it from `hegemon task add`. Changes to a task that's there are taken, and wait for the disk.
+- **A new task that isn't on the disk isn't added** (`notKept`): the app gets an error and keeps the text, an agent hears it from `lunokod task add`. Changes to a task that's there are taken, and wait for the disk.
 - Locks: `late` for moments only, `lateFile` for one write; inside `taskStore`, `linkStore`, `inbox.mu` and `c.mu`. The retry holds none of those while it writes, and tells the chats with nothing held.
 - **Only the tasks that changed are written** (hgm-dcqqzp, Dec 31). `saveTasks` compares each with the store's copy (`storeTask`, `reflect.DeepEqual`), so a change made anywhere, however deep, needs no mark; before, all were made into JSON at every step: 15 ms with 350 tasks, now 1.1,
   and 5 for the disk. A task keeps its `order` while that's still after the one before, so finishing the first doesn't write all the others.
 - `taskStore` isn't held while the disk writes: a write is made ready under it (`newWrite`) and done after it (`taskWrite.do`). Each file has a turn (`fileTurn`): one overtaken by a later write of the same task waits for that and writes nothing. `c.mu` is held till the end, as whoever calls `saveTasks` relies on it,
-  and `hegemon task step` and `done` answer only then. What the store holds is only to read; to change it, `storeTask` with a copy (`own`).
+  and `lunokod task step` and `done` answer only then. What the store holds is only to read; to change it, `storeTask` with a copy (`own`).
 - A new file of ours that mustn't be lost: `keepFile`, under a lock of its own, rather than `writeAside` with a line in the log.
 - `TestLateTasks`, `TestLateLinksInbox`.
 
@@ -84,9 +84,9 @@ always stays; none is made when the disk has under 1 GB left. Each file is gzipp
 **To restore**, in Terminal, not in a chat (it stops the server and starts it again):
 
 ```sh
-hegemon backup                                  # the copies there are
-hegemon backup now                              # one more, at once
-hegemon backup restore 2026-12-24 all           # or: keys, devices, tasks, chats, or a chat's ID (its beginning will do)
+lunokod backup                                  # the copies there are
+lunokod backup now                              # one more, at once
+lunokod backup restore 2026-12-24 all           # or: keys, devices, tasks, chats, or a chat's ID (its beginning will do)
 ```
 
 What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and tasks begun after the copy stay, ones deleted since come back. A damaged copy changes nothing. By hand: stop the server, `gunzip -c backups/<day>/chats/<id>.json.gz` over the file, and take its `.tail` away.
@@ -107,7 +107,7 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
   before the lock is let go; a list cut shorter gets `slices.Clip`. Before (hgm-qc5e6q, Dec 31) a task finished or cancelled at once raced with its own beginning. `TestCopiesStay`.
 - The store is read under its own lock, and `storedTasks` gives copies read under none. So the store keeps lists of its own (`Todo.own`), and gives a new chat its own
   too. `TestStoreSharesNothing`, with `-race`.
-- `hegemon.log` past 10 MB is put aside as `hegemon.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
+- `lunokod.log` past 10 MB is put aside as `lunokod.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
   to the new one. Only when they do go to that file: a scratch server's output isn't touched. Looking for something older than today, `grep` in both.
 
 ## Deleted chats, and back (`backend/deleted.go`, hgm-d2r8zr, Dec 31)
@@ -123,7 +123,7 @@ and **Settings › Deleted chats** (the row is there only when there's something
 - The project's copies come back only to the same folder; else they're made anew, their branches are in the project's git.
 - The deleted `*Chat` still saves its agent's last words in `chats/deleted/`: `letGone` ends that before another one is made of the file, or two would write it.
 - Not in the list: chats where nothing was ever said. A project without a chat isn't there either: its folder is in the Trash.
-- **Its agents and commands end first** (`standStill`): the chat's, its tasks' and their `hegemon task run`, and the deletion waits until they're gone. Else one that still wrote made a copy's folder anew behind the Trash, and the copy with the unfinished work didn't come back.
+- **Its agents and commands end first** (`standStill`): the chat's, its tasks' and their `lunokod task run`, and the deletion waits until they're gone. Else one that still wrote made a copy's folder anew behind the Trash, and the copy with the unfinished work didn't come back.
 - On Linux a folder's number is made of the inode and its birth time (`fileNumber`): ext4 gives a deleted folder's inode to the next one, and a restored chat was tied to somebody else's.
 - **What went is written down before and after it goes** (`deleting`): when the chat's file can't be moved then (a full disk) or the server ends in the middle, it stays on the list, and deleting it again goes on from there. So `meta.deleted` may be there in a chat that isn't deleted.
 - **Under another name** the project forgets the copies it had (`dropLostCopies`): another project's may be at those paths by now, and `git worktree repair` would turn them over to it.
@@ -148,7 +148,7 @@ The user saw that three weeks had made all of this, asked for measurements and a
   Who held on to the old `*Chat` and changes it: `comeBack`. Still, don't keep a room's pointer for long without a `getChat`.
 - The events kept for a device that comes back no longer hold the tasks' lists (they come as they are then), and the store has a checksum instead of each task's JSON.
 
-**Going back to an older server.** `hegemon chats whole`, in Terminal: it stops the server, puts everything back into the `.json` files, keeps the pages aside (`pages-<time>/`), starts it, and no more pages are made until `hegemon chats pages`. Without it an older server shows
+**Going back to an older server.** `lunokod chats whole`, in Terminal: it stops the server, puts everything back into the `.json` files, keeps the pages aside (`pages-<time>/`), starts it, and no more pages are made until `lunokod chats pages`. Without it an older server shows
 only the end of the long chats and touches no page; when ours runs again all is there. The state from before the first page is in `backups/<day>-before-pages`, for 30 days.
 
 **A script that reads a chat** gets only its end from the `.json`: `tools/stage-real-chat.py` shows how to add the pages.
@@ -163,14 +163,14 @@ only the end of the long chats and touches no page; when ours runs again all is 
 | Live in all, every room opened once and left | 190 MB | 43 MB | 1.9 GB | 178 MB |
 | Reading the chats at the start | 0.5 s | 0.17 s | 4.5 s | 1.0 s |
 | "Show earlier" in the longest chat | 0.1 s, 5 MB | 1 ms, under 1 MB | 1.1 s, 5 MB | 6 ms, 1 MB |
-| `hegemon trial` | 1.2 s, 294 MB | 0.9 s, 107 MB | 8 s, 2.8 GB | 4 s, 356 MB |
+| `lunokod trial` | 1.2 s, 294 MB | 0.9 s, 107 MB | 8 s, 2.8 GB | 4 s, 356 MB |
 | 500 changes of a project's tasks, kept as events | 51 MB | 1 MB | | |
 | `chats/` on the disk | 92 MB | 56 MB | | 310 MB |
 
 The process takes up to twice what's live (Go). A whole server on the copy, with no agents at work: a footprint of 68 MB after the start (the real one, the old way, had 433 MB after 2 h of work). The first daily copy is about as large as before (47 MB; x10: 460), but of the old parts nothing is copied again.
 What still grows with the history: done tasks (49 MB of the 178 at x10) and tasks' conversations, mostly too short for pages, whole in their `.json` (54 MB on the disk now, 40 MB of it from one day; packed in the daily copy).
 
-Tried on that copy: each item compared before and after; 20 times `kill -9` in the middle of the move; the server ended by `kill -9`, then the version before on the same files, then ours; `hegemon chats whole`; everything restored from `before-pages`. All 51,397 items there, once, in order.
+Tried on that copy: each item compared before and after; 20 times `kill -9` in the middle of the move; the server ended by `kill -9`, then the version before on the same files, then ours; `lunokod chats whole`; everything restored from `before-pages`. All 51,397 items there, once, in order.
 
 SQLite was turned down (measured: 191 MB with a text index against 135 MB as files): the memory needs the same work with it, the daily copy would take all of the file each day, an older server can't read it, and it's a dependency. Its search is no reason yet: the texts are 6% of the data.
 
@@ -178,7 +178,7 @@ SQLite was turned down (measured: 191 MB with a text index against 135 MB as fil
 
 `usage/000000001.json` and following, in the daily copy. Pages of 128 observations. The last is replaced by writeAside under the journal lock. At start restore the first timestamp, hashed replay keys and Codex thread watermarks from those same pages. A missing or broken page sets gap. The journal holds only identifiers, project names, fixed categories, times and counters. Never put the source event, account ID, task title, message or command into it.
 
-Standalone `hegemon describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.
+Standalone `lunokod describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.
 
 ## A wrong clock (`backend/clock.go`, hgm-b4g82g)
 

@@ -44,4 +44,4 @@
 
 - [プライバシーと安全性](privacy.md)
 - [困ったときは](troubleshooting.md)
-- [hegemonコマンド](command.md)
+- [lunokodコマンド](command.md)

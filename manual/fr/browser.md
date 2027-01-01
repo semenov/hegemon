@@ -5,7 +5,7 @@ Ouvrez vos chats et vos tâches sur n’importe quel ordinateur ou téléphone, 
 ## Associer un navigateur
 
 1. Ouvrez [web.lunokod.app](https://web.lunokod.app).
-2. Sur l’ordinateur où se trouvent vos projets, lancez `~/.local/bin/hegemon pair` dans le terminal. Lunokod n’y est pas encore ? Lancez plutôt ceci : la commande [installe Lunokod](install.md) et affiche aussi les chiffres.
+2. Sur l’ordinateur où se trouvent vos projets, lancez `~/.local/bin/lunokod pair` dans le terminal. Lunokod n’y est pas encore ? Lancez plutôt ceci : la commande [installe Lunokod](install.md) et affiche aussi les chiffres.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh

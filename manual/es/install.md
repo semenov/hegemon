@@ -23,10 +23,10 @@ Un comando en el ordenador y un código en el teléfono. Se tarda un par de minu
 El código sirve una sola vez y durante diez minutos. Para obtener otro, ejecuta esto en el ordenador:
 
 ```sh
-~/.local/bin/hegemon pair
+~/.local/bin/lunokod pair
 ```
 
-> **¿Por qué «hegemon»?** Así se llama el programa del ordenador. La app es Lunokod, el comando es `hegemon`, y van juntos.
+> **¿Lo instalaste antes de enero de 2027?** Entonces el comando se llama `hegemon` hasta que Lunokod se actualice solo. Después funcionan los dos nombres.
 
 ## Si el Mac no tiene git
 
@@ -65,4 +65,4 @@ Los agentes solo trabajan mientras el ordenador está encendido. Lunokod evita q
 
 El programa del ordenador se actualiza solo. Si en ese momento hay agentes trabajando, después siguen donde se quedaron.
 
-Para quitarlo, ejecuta `~/.local/bin/hegemon uninstall`. Te pregunta si quieres eliminar los chats. Tus proyectos se quedan donde están.
+Para quitarlo, ejecuta `~/.local/bin/lunokod uninstall`. Te pregunta si quieres eliminar los chats. Tus proyectos se quedan donde están.

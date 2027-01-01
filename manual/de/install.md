@@ -23,10 +23,10 @@ Ein Befehl auf dem Computer, ein Code auf dem Telefon. Das dauert ein paar Minut
 Der Code gilt einmal und zehn Minuten lang. Einen neuen bekommst du mit diesem Befehl auf dem Computer:
 
 ```sh
-~/.local/bin/hegemon pair
+~/.local/bin/lunokod pair
 ```
 
-> **Warum „hegemon“?** So heißt das Programm auf dem Computer. Die App heißt Lunokod, der Befehl `hegemon`, und beide gehören zusammen.
+> **Vor Januar 2027 installiert?** Dann heißt der Befehl `hegemon`, bis Lunokod sich selbst aktualisiert hat. Danach funktionieren beide Namen.
 
 ## Wenn auf dem Mac git fehlt
 
@@ -65,4 +65,4 @@ Agenten arbeiten nur, solange der Computer an ist. Während Aufgaben laufen, sor
 
 Das Programm auf dem Computer aktualisiert sich selbst. Sind in dem Moment Agenten bei der Arbeit, machen sie danach dort weiter, wo sie aufgehört haben.
 
-Zum Entfernen führe `~/.local/bin/hegemon uninstall` aus. Es fragt, ob auch die Chats gelöscht werden sollen. Deine Projekte bleiben, wo sie sind.
+Zum Entfernen führe `~/.local/bin/lunokod uninstall` aus. Es fragt, ob auch die Chats gelöscht werden sollen. Deine Projekte bleiben, wo sie sind.

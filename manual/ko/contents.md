@@ -44,4 +44,4 @@
 
 - [개인정보 보호와 보안](privacy.md)
 - [문제가 생겼을 때](troubleshooting.md)
-- [hegemon 명령어](command.md)
+- [lunokod 명령어](command.md)

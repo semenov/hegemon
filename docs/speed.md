@@ -5,12 +5,12 @@ hgm-5r58pg, Dec 31: the start, a long chat, scrolling, memory, the processor and
 ## To measure
 
 - `python3 tools/process-cost.py <pid> [seconds]`: a process from outside, the real ones too (only looks). `nettop` doesn't see 127.0.0.1.
-- The stand, as large as the largest real one: a chat of 11,000 items with code, tables and pictures, 70 chats, 760 tasks. `<dir>` in `$HEGEMON_TMP` wants `relayd` (`relay/`) and the server,
+- The stand, as large as the largest real one: a chat of 11,000 items with code, tables and pictures, 70 chats, 760 tasks. `<dir>` in `$LUNOKOD_TMP` wants `relayd` (`relay/`) and the server,
   built with `../tools/go.sh build -tags pprof` (`backend/pprof.go`: profiles, never in what's installed).
 - `python3 -u tools/speed-server.py <dir> <port> <server's name> <tasks> [seconds] [profile]`: the server with an app that looks at it. The first run settles for 4 minutes, then 70 s each. Then
   `tools/go.sh tool pprof -top -cum <dir>/<name>-<tasks>.cpu`. `STAGE_QUIET=1`: the tasks are at work and say nothing.
 - `... hold` in place of the seconds leaves it standing. The app: `xcodebuild ... -derivedDataPath build/speed ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O`, installed, paired by
-  `simctl launch <sim> ai.semenov.hegemon -quietPush YES -directAsked YES -pairLink "$(cat <dir>/link.txt)"` (a link is for one use), then `python3 -u tools/speed-app.py <sim> <dir> [start] [chat] [scroll] [idle] [memory]`.
+  `simctl launch <sim> app.lunokod -quietPush YES -directAsked YES -pairLink "$(cat <dir>/link.txt)"` (a link is for one use), then `python3 -u tools/speed-app.py <sim> <dir> [start] [chat] [scroll] [idle] [memory]`.
 - Other tasks load this Mac up to 200 processes at a time, and one pair of runs then says anything: a run gave the list 9% where the next three gave 13 to 15. Take before and after in turns, twice, and look at the processor's time beside the clock's.
 - In the simulator only the comparison means something; a phone's battery and its 120 Hz are to be seen on a phone alone.
 

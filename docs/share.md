@@ -4,9 +4,9 @@ Lunokod in the iPhone's share sheet: text, a link, pictures, files; a few words 
 
 ## How it goes
 
-- **The extension sends by itself** (`ios/HegemonShare`), with the app closed: it has the app's own connection (`Net/Relay.swift` and what it needs, listed in `project.yml`) and reads the phone's key, being in the app's keychain group
-  `<team>.ai.semenov.hegemon`. To the computer it's the same device on one more connection. Only through the relay: it isn't told where the computer is at home (that would be the system's question about the local network, in another app).
-- **What it knows** the app leaves in the shared folder (App Group `group.ai.semenov.hegemon`, `AppGroup.folder`): `share-book.json`, the computers, their projects and topics, the language (`ShareBook`, written by `ShareInbox.learn` when the
+- **The extension sends by itself** (`ios/LunokodShare`), with the app closed: it has the app's own connection (`Net/Relay.swift` and what it needs, listed in `project.yml`) and reads the phone's key, being in the app's keychain group
+  `<team>.app.lunokod`. To the computer it's the same device on one more connection. Only through the relay: it isn't told where the computer is at home (that would be the system's question about the local network, in another app).
+- **What it knows** the app leaves in the shared folder (App Group `group.app.lunokod`, `AppGroup.folder`): `share-book.json`, the computers, their projects and topics, the language (`ShareBook`, written by `ShareInbox.learn` when the
   projects have come and when the app leaves the screen). So a project made since on the Mac isn't there until the app has been opened. No keys in it.
 - **Consent** (`docs/first-launch.md`): each place says whose agent is there (`SharePlace.agent`), and before the first words to it the extension shows the same card.
 - **On the disk first**, `shared/<client_id>/` in that folder (`ShareQueue`): message.json, the pictures, the files. It goes away when the computer has said it has it.
@@ -28,4 +28,4 @@ Lunokod in the iPhone's share sheet: text, a link, pictures, files; a few words 
 
 - A file of the app the extension uses mustn't touch `UIApplication.shared` or the store: `#if !SHARE_EXTENSION`, or another file. A new file it needs goes into its list in `project.yml`.
 - `ShareTests` (`tools/test-app.sh ShareTests`); UI test `ShareSheet` (`testLink` from Safari, with the computer off and back; `testPicture` from Photos): `tools/break-connection.sh` beside it, its comment says how. The simulator has no background tasks: there only the way through opening the app is tried.
-- App ids: `ai.semenov.hegemon.share` and the group; Xcode makes both itself (`-allowProvisioningUpdates`).
+- App ids: `app.lunokod.share` and the group; Xcode makes both itself (`-allowProvisioningUpdates`).

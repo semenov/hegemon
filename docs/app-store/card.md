@@ -84,7 +84,7 @@ Only when a delay of a week does no harm. This line instead of "Works with popul
 
 | Field | Value |
 |---|---|
-| Bundle ID, SKU | `ai.semenov.hegemon`, `hegemon-ios` |
+| Bundle ID, SKU | `app.lunokod`, `lunokod-ios` |
 | Categories | Developer Tools; second: Productivity |
 | Price | Free, no purchases in the app |
 | Privacy policy's address | https://lunokod.semenov.ai/privacy (`relay/privacy.go`; it opens once the relay is deployed) |
@@ -103,7 +103,7 @@ Only when a delay of a week does no harm. This line instead of "Works with popul
 ## Screenshots
 
 PNG or JPEG without transparency, 1 to 10 for each size and language: iPhone 6.9" (1320 × 2868), iPad 13" (2064 × 2752). Smaller ones Apple makes itself.
-**Take them from the example**: made-up projects, nobody's data (`ExampleLook` with `TOWER_SHOTS`, `docs/example.md`). **No agent's or model's name on them** either (Others' names, above).
+**Take them from the example**: made-up projects, nobody's data (`ExampleLook` with `LUNOKOD_SHOTS`, `docs/example.md`). **No agent's or model's name on them** either (Others' names, above).
 In the app they stand in many places, so not every screen can be taken whole. Looked through in the simulator on Dec 31, in English (the changed code only by the app's code: no name there):
 
 | Screen | Names on it |

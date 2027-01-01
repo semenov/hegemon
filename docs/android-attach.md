@@ -1,6 +1,6 @@
 # What goes with a message in the app for Android
 
-Step 4, its second part (hgm-v8ecsu, Dec 31): pictures, files, secrets, the model, "Share". The words and the look are the iPhone's (`AttachSheet.swift`, `SecretSheet.swift`, `ModelSheet.swift`, `HegemonShare/SharePage.swift`), the way it's done is
+Step 4, its second part (hgm-v8ecsu, Dec 31): pictures, files, secrets, the model, "Share". The words and the look are the iPhone's (`AttachSheet.swift`, `SecretSheet.swift`, `ModelSheet.swift`, `LunokodShare/SharePage.swift`), the way it's done is
 Android's.
 
 - **Pictures come by the system's picker**, which needs no permission; a strip of the latest photos as on the iPhone would need the leave to see them all, so there's none. Files by the system's file page. The camera's own app takes the picture;
@@ -23,7 +23,7 @@ Android's.
 - **"Share"** is `ShareActivity`, in the app's own process, over the other app and not among the recent ones. What's shared goes by itself until the computer has it, with the same `client_id`, unlike what's written in a chat (`docs/share.md` says
   why): at each connection, when the app opens, and by a `JobScheduler` job when there's a network (`ShareJob`; no WorkManager, that's a library for the same). Until then it's on a card over the list. What the computer refuses says why and waits for
   the person.
-- `HegemonApp.front` counts our pages on the screen: with two activities, `onStop` of one may come after `onStart` of the other, and the connection would go.
+- `LunokodApp.front` counts our pages on the screen: with two activities, `onStop` of one may come after `onStart` of the other, and the connection would go.
 - **Android closes us under another app** and builds the page anew with the same intent: what was sent from it is noted in the saved state (`USED`), and then the page closes; what wasn't sent is offered again, without the words added to it.
 - **To try it**: `AttachTest.kt`; on the emulator `tools/android-attach.py <dir> [port] [writing|sharing|again]`.
 

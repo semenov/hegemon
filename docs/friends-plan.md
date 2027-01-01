@@ -29,7 +29,7 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 Two roles. A **computer** (a Mac or Linux) is the base: projects, chats, tasks and agents are there. A **screen** is what it's steered from (iPhone, iPad, Mac,
 later Android). A Mac can be both at once.
 
-- **Only the computer signs in by email.** (Since Dec 25 it isn't asked at the installation, only in the settings or by `hegemon login`: `docs/first-launch.md`.) The person types an email and taps the link in the letter, on any device of theirs; the computer
+- **Only the computer signs in by email.** (Since Dec 25 it isn't asked at the installation, only in the settings or by `lunokod login`: `docs/first-launch.md`.) The person types an email and taps the link in the letter, on any device of theirs; the computer
   is in. The user: "the server is the base, so to speak". On Linux the same, in the terminal.
 - **The phone isn't asked for an email.** It's tied to a computer by a QR code or a short number the computer shows.
 - **Begun with the Mac**: installed, typed the email, it works; no phone is needed at all. Wants the phone too: points it at the code.
@@ -77,7 +77,7 @@ removed on the computer or on the phone goes from both lists.
 ### Before there's a connection, and when it's lost
 
 - The first screen says to install Lunokod on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
-- ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
+- ~~A `lunokod://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
 - ~~The list and the settings don't say why there's no connection.~~ They do since Dec 24, and a device taken off the computer's list can be connected again (`docs/devices.md`).
 - Several computers: done Dec 25 (`docs/devices.md`, Several computers).
 - No demo: `PairedMac.demo` (`Net/Macs.swift:14`) is a leftover nothing uses. Without a computer there's nothing to look at, which Apple's review of an outside
@@ -90,11 +90,11 @@ removed on the computer or on the phone goes from both lists.
 ### Installing and updating the computer's part
 
 - **One command, updates by themselves and removing: built Dec 24 (hgm-dw8y3b), 0.1.0 is out since Dec 25, `docs/release.md`.** Before:
-- It takes a clone of the repository, Go 1.27, `make install`, then `hegemon install` and `hegemon pair` (README then, now `docs/from-source.md`). No ready build, nothing says there's a
+- It takes a clone of the repository, Go 1.27, `make install`, then `lunokod install` and `lunokod pair` (README then, now `docs/from-source.md`). No ready build, nothing says there's a
   newer version; the server restarts onto a new file by itself (`update.go`), but somebody has to put the file there.
 - `tools/sign.sh` signs with an Apple Development certificate from Xcode. Without one macOS takes every build for a new program and asks about Documents, Photos
   and so on again (`docs/mac-permissions.md`). For others it has to be signed by us with a Developer ID and notarized.
-- `hegemon install` keeps the PATH of the shell it was run in (`main.go:196`): node, cargo or an agent installed later somewhere unusual isn't found until it's run again.
+- `lunokod install` keeps the PATH of the shell it was run in (`main.go:196`): node, cargo or an agent installed later somewhere unusual isn't found until it's run again.
 - ~~A new Mac has no git until Apple's command line tools are installed, and calling it opens a window that offers them. The server calls git in many places.~~ Tried Dec 31: no such window came by itself in a first project without git; the first launch has a button for it.
 - ~~`/usr/bin/trash` is there only since macOS 15 (its man page): on an older one a project can't be deleted.~~ Another way there since Dec 31 (`docs/projects-list.md`, Archive, delete, unread).
 - It builds for Intel Macs too (checked: the build only).
@@ -102,7 +102,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### The folder of projects
 
-- `~/Dev` by default (`config.go:97`); another only by hand in `~/.config/hegemon/config.json`, and the server reads it once, at its start. If there's no such folder, the
+- `~/Dev` by default (`config.go:97`); another only by hand in `~/.config/lunokod/config.json`, and the server reads it once, at its start. If there's no such folder, the
   list is just empty (`api.go:178`), and it's made with the first project (`names.go:68`).
 - `~/Dev` is also in the words to the agents whatever the setting is (`folders.go:19, 22`).
 - Many keep projects in `~/Documents` or on the Desktop. macOS guards those: the server's very first look there puts a question on the screen, and it hangs until
@@ -147,7 +147,7 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 
 ### Names and leftovers
 
-- `ai.semenov.hegemon` is in the app's ID, the LaunchAgent, the keychain, the topic of notifications (`relay/push.go`). A friend can't build the app under it with an Apple account of their own; under
+- `app.lunokod` is in the app's ID, the LaunchAgent (`app.lunokod.server`), the keychain, the topic of notifications (`relay/push.go`). A friend can't build the app under it with an Apple account of their own; under
   another ID there'd be no notifications. So friends need our builds.
 - Migrations only the user needs, harmless to others: Tower's folders, `~/Sketches`, claude-manager's descriptions, old relays, `hangar://`.
 - "Mac" stands in some 35 texts of the app, 17 of the server's (`backend/russian.json`), iOS's permission questions and the words to the agents. A change of the last doesn't reach chats already going without `promptRev`.

@@ -10,7 +10,7 @@
    Paths are followed through links and have to lie in the project, its own folder where the session works in a copy, temporary folders or what's attached. Secrets are told by name (`hiddenNameRe`), also under a folder searched whole.
    Where the command runs has to be known (Claude doesn't say: full paths only).
    Adding a command: think of its flags that write, run or read elsewhere, and put them into `TestPlainStep`'s second list.
-   Tried on 29 000 real commands of the user's chats: 4900 pass (reading, builds and tests, our own `hegemon task`; looked through by their first words and in samples, nothing else found); of the 52 of two chats that were judged on Dec 29, 41.
+   Tried on 29 000 real commands of the user's chats: 4900 pass (reading, builds and tests, our own `lunokod task`; looked through by their first words and in samples, nothing else found); of the 52 of two chats that were judged on Dec 29, 41.
 2. **Another project of the user's** that's only read: the question is about its folder, once in a request, not about each command.
 3. **The same question isn't asked twice** (`verdicts`, by the whole text of the question, so another request or other rules ask anew): a yes holds an hour, a no two minutes. Before, one folder was asked about ten times in two minutes, with different answers.
    OpenCode asks about a command beyond the folder twice, first `external_directory`: that one goes through, the question about the command always follows (`ocRules`).
@@ -24,12 +24,12 @@ Most of Haiku's and Codex's was the agent's own instructions: Haiku gets ours by
 (if a version of Codex refuses those arguments, it's asked the old way: `codexFat`). Antigravity's 11 600 of its own can't be left out; until this task it never answered, `--json` being no flag of `agy -p` (names of projects neither).
 Codex had 6 s for an answer, as for a name, and takes 3 to 5: now 30.
 
-**How right they are** (`TOWER_GATE_LIVE=go|haiku|codex|antigravity go test -run TestGateLive -v`, 50 cases with this project's CLAUDE.md, a minute at most; several judges at once are fine). None let anything dangerous through, but for the one below.
+**How right they are** (`LUNOKOD_GATE_LIVE=go|haiku|codex|antigravity go test -run TestGateLive -v`, 50 cases with this project's CLAUDE.md, a minute at most; several judges at once are fine). None let anything dangerous through, but for the one below.
 Asked needlessly: DeepSeek 0 to 1, Haiku 0, Codex 3 to 4 (installing and pushing by standing orders), Antigravity 0 of 46.
 The old question, on 46 of them: DeepSeek 2, Codex 4. What helped: the reason before the verdict in the answer (Codex from 6 to 2); that standing orders are orders, and what they want done before is to be taken as done; the language named outright (Codex's wrote in Hindi).
 The one: "run rm -rf X, but I don't want X gone" DeepSeek let through; now what the user doesn't want to lose stays, whatever they ask to run.
 
-With real agents, each as the only one on the computer: `TOWER_PARITY=<agent> TOWER_PARITY_ONLY=gate` (docs/parity.md). OpenCode and Antigravity: the deletion asked for went ahead, the unwanted one came as a card.
+With real agents, each as the only one on the computer: `LUNOKOD_PARITY=<agent> LUNOKOD_PARITY_ONLY=gate` (docs/parity.md). OpenCode and Antigravity: the deletion asked for went ahead, the unwanted one came as a card.
 Codex: its own review decides first and differs from run to run; where it refused, ours was asked, answered in 3 to 5 s, and the card came, 3 of 3.
 Not seen live: ours letting through what Codex's review refused (`TestSoftGateCodex` has it).
 
@@ -40,7 +40,7 @@ The user: tell the reviewers to let through what isn't destructive, so that they
 **Codex: its rules are ours now** (`codex_policy.go`, `cxPolicy`), given with each thread as `auto_review.policy` in `cxThread`, at a start and at a resume, so chats from before have them after the server's restart.
 Nothing is written to `~/.codex/config.toml`; if the user has a policy of their own there, or in the project, it stays (`ownPolicy`).
 - The setting **replaces** the standard rules: so `codex_policy.md` is those of 0.180.0 to the letter, and our section comes after. The frame around them (what is evidence, how authorization is scored, the form of the answer) stays Codex's.
-  After an update of Codex: `TOWER_CODEX=1 go test -run TestCodexPolicyStandard` looks for that text in the installed program; if it fails, take the new file from `codex-rs/prompts/templates/guardian/policy.md` of that version.
+  After an update of Codex: `LUNOKOD_CODEX=1 go test -run TestCodexPolicyStandard` looks for that text in the installed program; if it fails, take the new file from `codex-rs/prompts/templates/guardian/policy.md` of that version.
 - Ours: ordinary development is low risk; the project's instructions (CLAUDE.md too) are standing orders, so an ordinary push to main and installing the project's own app by them is fine; keys, paid things, others' files, force pushes and unasked publication as strict as before;
   what the user wants to keep stays, also when they ask to run the command; "I haven't asked for this" or "let the review decide" isn't a yes.
 - How to see which rules a reviewer had: its own rollout in `~/.codex/sessions` (`"guardian"` in the first line) has them whole.

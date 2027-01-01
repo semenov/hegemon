@@ -27,7 +27,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   Checked with GPT-5.6 Luna: curl and a commit without a card, also in a thread from before; an `rm -rf` the message itself forbade was refused, and after Allow
   approved and done. The reviewer is lenient: an `rm -rf` outside the project that a TODO.md in it asked for, it let through.
 - Threads from before take the new sandbox and reviewer at `thread/resume`; the rules in words go once as a note (`cxAccessNote`, `accessRev`).
-- **The hook against searches of `~`** (`hegemon guard`, `docs/mac-permissions.md`) runs there too, given on the command line
+- **The hook against searches of `~`** (`lunokod guard`, `docs/mac-permissions.md`) runs there too, given on the command line
   (`-c hooks.PreToolUse`). Codex wants it trusted: the first start asks `hooks/list` for its key and hash, the second gets
   `hooks.state` with them. Only our hook is trusted this way; `--dangerously-bypass-hook-trust` would trust the user's others.
 - Instructions (language, quick replies, secrets, what's above) are `developerInstructions` at `thread/start`; they survive a
@@ -38,8 +38,8 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   background one with Stop, but Codex itself isn't woken when it ends, so our server tells it, in a chat since
   hgm-u5tgxu too (`cxWake`; `cxTell` starts a turn with a note and no message of the user's). It has to know that: told only that nothing wakes it, Luna started the command with `nohup … &`,
   which the app doesn't see at all. One ended by the user's Stop wakes nobody in a chat.
-- `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, over the socket now that the
-  network is open; where it's closed the question goes by mail, as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
+- `lunokod secret` works in the sandbox (its folder is writable), the commands that ask the server too, over the socket now that the
+  network is open; where it's closed the question goes by mail, as a file into `state/mail` (`LUNOKOD_MAIL`, `askLocal`, `serveMail`).
 - Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
   and its card on the agents' screen. No money: Codex names no price.
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
@@ -47,8 +47,8 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so it files
   tasks and answers questions itself. Below, "Tasks from a chat on Codex".
 - **Its question tool** (`request_user_input` → the AskUserQuestion card) is in Codex's plan mode only, unless `features.default_mode_request_user_input` is on (`cxThread`, for chats; a task asks by its report).
-  Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=codex TOWER_PARITY_ONLY=question`).
-- **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, what HQ is for) Codex, OpenCode and
+  Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`LUNOKOD_PARITY=codex LUNOKOD_PARITY_ONLY=question`).
+- **What a chat's place is** (`placePrompt`: work for another project and `lunokod handoff`, what HQ is for) Codex, OpenCode and
   Antigravity are told since hgm-u5tgxu (`chatRules`); a thread from before gets it once as a note (`placeRev`). A turn's end goes
   through `turnOver` on all. What a session was told otherwise before is taken back in words too (`changedWord`): with the new instructions alone DeepSeek went on as before.
 - **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).
@@ -71,30 +71,30 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 The user asked for them on Dec 24. Who does a task when nobody is named is in "Who does a task" in `docs/engines.md`; here a task's `model` is `cx:<id>`.
 
 - **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model, effort}`), or by a word in the project's chat: its agent
-  adds with `hegemon task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
+  adds with `lunokod task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
   A task begun on one engine goes to the other with its conversation, as a chat does. Cards say "Codex".
 - **The network is open** (the user, Dec 24: "of course it's needed"), as Claude's have it. So a direct
   call to a service isn't reviewed by anyone: what holds it is the rules of every task (nothing paid, irreversible or public that it
   doesn't ask for), as with Claude.
 - **What the sandbox doesn't allow, Codex's `auto_review` decides**: a second model of OpenAI's looks at the step. `.git` stays closed for writing
-  (hooks in it would run outside), so each commit and push goes through it, 2-4 s; browsers, services and tools with a sandbox of their own (xcodebuild), too, by `hegemon outside` (below).
+  (hooks in it would run outside), so each commit and push goes through it, 2-4 s; browsers, services and tools with a sandbox of their own (xcodebuild), too, by `lunokod outside` (below).
   It isn't counted in the limits. A refusal is a card in the task's session with its reason; after three in a row Codex ends the turn, which
   is an error for us. Its rules are the standard ones and ours after them ("What the agents' own reviewers are told", `docs/step-checks.md`). The caches of the build tools are writable (`cxCaches`).
-- **An approved command doesn't leave the sandbox by itself: `hegemon outside -- <command>`** (hgm-7xarav, Dec 26; `backend/outside.go`). Astra on another project couldn't open a page nor start a service, never asked, and put containers in place of both.
+- **An approved command doesn't leave the sandbox by itself: `lunokod outside -- <command>`** (hgm-7xarav, Dec 26; `backend/outside.go`). Astra on another project couldn't open a page nor start a service, never asked, and put containers in place of both.
   Asking wouldn't have helped: where a profile closes any file for reading, Codex keeps an approved command in the sandbox and only lets it write everywhere (0.180.0, `core/src/tools/sandboxing.rs`, `sandbox_override_for_first_attempt`; no setting changes it).
   Ours closes the computer's keys since Dec 25. So git worked once approved, and nothing did that needs macOS's own services: browsers (`bootstrap_check_in … Permission denied (1100)`, `Abort trap: 6`), `launchctl` (`Bootstrap failed: 5`), `sandbox_apply` in another's sandbox.
   A profile has no words for such services.
   - The server starts the command, with the asker's input, output, folder and environment. **How it knows of the approval**: `<state>/outside` is closed for writing in the sandbox (`"read"` in the profile) and open to an approved command, which has to make a file there that the server names.
     Unapproved it says what to do. Never put that folder among the writable ones.
-  - A process of its own (`hegemon beyond`) runs it: it outlives a restart of the server, and ends with the one who asked, as Stop does. In `hegemon task run`: `hegemon task run … -- hegemon outside -- <command>`, approval for the whole.
+  - A process of its own (`lunokod beyond`) runs it: it outlives a restart of the server, and ends with the one who asked, as Stop does. In `lunokod task run`: `lunokod task run … -- lunokod outside -- <command>`, approval for the whole.
   - A command run so is really outside, and can read the keys too: the reviewer's yes is what stands there, as it was meant from the start (`docs/devices.md`).
-  - What Codex is told: `cxOutside`, chats from before by a note (`accessRev` 27). `TestCodexOutside` (`TOWER_CODEX=1`) says so if an update of Codex lets approved commands out by itself: then all this may go. `TestOutside`; live `TOWER_PARITY_ONLY=browser`.
+  - What Codex is told: `cxOutside`, chats from before by a note (`accessRev` 27). `TestCodexOutside` (`LUNOKOD_CODEX=1`) says so if an update of Codex lets approved commands out by itself: then all this may go. `TestOutside`; live `LUNOKOD_PARITY_ONLY=browser`.
 - **The in-app browser isn't offered** (`cxNoBrowser`): the skill `browser:control-in-app-browser` needs OpenAI's desktop app, here its list of browsers is empty, and it demands to be tried first. Turned off for our server only, not in `~/.codex/config.toml`.
   As one table, `plugins={"browser@openai-bundled"={enabled=false}}`:
   with the name in a dotted key the quotes become a part of it, and nothing is turned off. The skill for Chrome stays: with OpenAI's extension it might work (not tried).
 - **"Changes no files"** can't ask, so nothing gets outside there, but a screenshot works: Chromium's headless shell all in one process, `--no-sandbox --single-process`, needs none of what's closed (`cxReadBrowser`). One page per launch: closing it ends the browser. Chrome itself doesn't start so.
-- **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
-  Everything else works under `hegemon-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
+- **"Changes no files"** is a permission profile of ours, `lunokod-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
+  Everything else works under `lunokod-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
   `codex sandbox -P <name> -- <command>` with `[permissions.<name>]` in a scratch `CODEX_HOME`. The profile is named by the config's `default_permissions`: named by `thread/start`'s `permissions`,
   Codex 0.180.0 failed its first requests, the reviewer's too ("failed to load workspace requirements"); several threads at once lost whole turns.
 - **Limits are each engine's own** (`limitOf`; tasks stop a little before the end, `taskLimit`, docs/task-queue.md "Paused before the limit"): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
@@ -106,10 +106,10 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   git server; pip and npm; two at once in copies with merge, land and push; the server stopped midway; Stop. GitHub with the Mac's login
   from the same sandbox: `git push --dry-run`.
 - Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell.
-- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER; a `<hegemon-note>` in the middle of its steps, as after a step left to the user, doesn't stop them);
+- `LUNOKOD_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER; a `<lunokod-note>` in the middle of its steps, as after a step left to the user, doesn't stop them);
   without Codex `TestCodexLimitQueue`,
-  `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
-  `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
+  `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `LUNOKOD_RU=1`).
+  `LUNOKOD_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
 
 ## Tasks from a chat on Codex
 
@@ -129,11 +129,11 @@ The real app-server with a stand-in model, no login and nothing spent:
 ```sh
 python3 -u tools/codex-mock.py 8797 $S/req.jsonl &      # what it can be told to do is in its header
 export CODEX_HOME=$S/codex                              # an empty folder: never the user's ~/.codex
-export TOWER_CODEX_ARGS='["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8797/v1\",wire_api=\"responses\"}"]'
-# then the scratch server (docs/testing.md), and as a message, with TOWER_SEND_MODEL=codex:
+export LUNOKOD_CODEX_ARGS='["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8797/v1\",wire_api=\"responses\"}"]'
+# then the scratch server (docs/testing.md), and as a message, with LUNOKOD_SEND_MODEL=codex:
 #   Look <<<[{"cmd":"ls"},{"cmd":"git commit -am x","ask":"why"},{"say":"Done"}]>>>
 ```
 
-`TOWER_CODEX=1 go test -race -run 'TestCodex$'` goes through commands, cards, Stop, background, compact, rename and switching
+`LUNOKOD_CODEX=1 go test -race -run 'TestCodex$'` goes through commands, cards, Stop, background, compact, rename and switching
 (7 s). `CodexChat` (UI) has `testNewChat`, `testAsk`, `testSwitch`, `testRussian`; write `$S/state/codex-limits.json` before the
 start to see limits.

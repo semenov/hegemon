@@ -11,7 +11,7 @@ Todo lo que hay en la carpeta `~/Dev` de tu ordenador es un proyecto. Pon ahí u
 ¿La carpeta está en otro sitio y tiene que quedarse allí? Ejecuta esto dentro de ella, en el ordenador:
 
 ```sh
-~/.local/bin/hegemon add
+~/.local/bin/lunokod add
 ```
 
 ## Moverte por la lista
@@ -30,4 +30,4 @@ Si solo tienes un proyecto, la app se abre directamente en su chat, y la lista q
 | **Archivar** | Sale de la lista y vuelve con **Desarchivar** | Se queda |
 | **Eliminar** | Va a **Chats eliminados**, en los ajustes | Va a la papelera |
 
-Una carpeta conectada con `hegemon add` nunca se tira: el proyecto sale de la app y la carpeta se queda donde estaba.
+Una carpeta conectada con `lunokod add` nunca se tira: el proyecto sale de la app y la carpeta se queda donde estaba.

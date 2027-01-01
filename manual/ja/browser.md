@@ -5,7 +5,7 @@
 ## ブラウザを接続する
 
 1. [web.lunokod.app](https://web.lunokod.app)を開きます。
-2. プロジェクトのあるコンピュータのターミナルで、`~/.local/bin/hegemon pair`を実行します。まだLunokodが入っていない場合は、代わりに次のコマンドを実行してください。[Lunokodがインストールされ](install.md)、数字も表示されます。
+2. プロジェクトのあるコンピュータのターミナルで、`~/.local/bin/lunokod pair`を実行します。まだLunokodが入っていない場合は、代わりに次のコマンドを実行してください。[Lunokodがインストールされ](install.md)、数字も表示されます。
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh

@@ -51,3 +51,5 @@ How the notes began (from CLAUDE.md, until Dec 31): "Experimental iPhone chat fo
 (the same E2E crypto; its own relay `wss://hegemon.semenov.ai` in `relay/`, which began as hangar's). If it turns out well it may be
 merged into hangar." It was called Tower until Dec 7: "Tower" and "tower" in the notes, `TOWER_*` variables, the Go module and the
 relay's volume mean this project.
+
+On Dec 31 the app became Lunokod for people, and on Jan 1, 2027 inside too: `docs/renaming.md`. What is above is as it was.

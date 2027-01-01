@@ -110,7 +110,7 @@ The user asked, Dec 24: a Russian interface, by default as the system.
   `activity`/`activity_ru` (`command_title_ru.go`; nouns, so they fit "Claude просит разрешения: …"). Never compare them or use them as ids.
 - Pushes: each device tells its language with its token (`lang` in `POST /api/push`, `push_lang` in `devices.json`), again on a switch. The text for a push that can't be decrypted is in the relay (`pushText`).
 - Stays English: the projects' descriptions (Claude writes them so, `describePrompt`, shared with claude-manager), the slash commands'
-  descriptions (Claude Code's own), errors of other programs, the `hegemon` command in the terminal.
+  descriptions (Claude Code's own), errors of other programs, the `lunokod` command in the terminal.
 - UI tests find things by English names: the scheme runs them with `language: en`. `InRussian`: `testSwitch` picks Russian in the
   settings; `testLook…` shoot the screens in Russian (scratch server with `stage-tasks.py` and `stage-chat.py`).
 
@@ -138,7 +138,7 @@ hgm-2mp4pw, Dec 29. Three reviewers (Astra, Neon, DeepSeek) looked at the app as
 - Where speech is recognized: "On this iPhone" / «На этом айфоне», "On the computer" / «На компьютере» (Dec 31).
 - **"Not started" has to be true**: `Todo.stage` puts there only what nobody has begun. Begun and stopped, answered, to be merged, waiting for others: "Waiting" / «В ожидании», which stays a section of its own (the user asked for it, Dec 27).
 - **Stay as they are**: branch, commit, merge (they are what they are called everywhere), Needs you, In progress, Inbox, Changes no files, Goes alone, Who does it, Task's chat, Topics.
-- **"Session" stays only** in errors of the agents' programs, where it's their word. In the code, on the disk, in the API and in the `hegemon` command nothing is renamed: `planning`, `hq`, `manager`, `session`, `new`. Say HQ and manager in these notes and in the code.
+- **"Session" stays only** in errors of the agents' programs, where it's their word. In the code, on the disk, in the API and in the `lunokod` command nothing is renamed: `planning`, `hq`, `manager`, `session`, `new`. Say HQ and manager in these notes and in the code.
 - What was saved with the old words ("From HQ", "Taken into the session of …") is still known: `ofPlanning` on the server, the old keys in `russian.json`.
 - **The agents** are told the app's words (`backend/words.go`, `wordsPrompt`; `wordsRev` for chats that go on), since they write to the user and the texts of tasks: there stood «Предложения менеджера проекта». Their own instructions go on speaking of the manager and of sessions.
 

@@ -5,7 +5,7 @@ Open your chats and tasks on any computer or phone without installing anything, 
 ## Connect a browser
 
 1. Open [web.lunokod.app](https://web.lunokod.app).
-2. On the computer where your projects are, run `~/.local/bin/hegemon pair` in the terminal. No Lunokod there yet? Run this instead: it [installs Lunokod](install.md) and shows the digits too.
+2. On the computer where your projects are, run `~/.local/bin/lunokod pair` in the terminal. No Lunokod there yet? Run this instead: it [installs Lunokod](install.md) and shows the digits too.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh

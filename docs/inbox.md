@@ -10,7 +10,7 @@ And on the project's chat screen show these questions as cards, simply inside th
 - A chat's open questions (`q/`), requests for a permission or the agents' own question cards (`a/`), tasks that need the user (`t/`), a task list that stopped by itself (`s/`), important notices (`n/`), an agent to sign in to (`l/`, `docs/agent-setup.md`). An entry's ID is that and where it lives, so a notification can lead to it.
 - **What's open isn't kept**: `inboxNow` reads it each time from where it lives. So an answer given anywhere closes it everywhere, and nothing can stay that's no longer asked there. Kept are the history (`inbox.json`, 500 at most), with how each ended, and the notices, which live nowhere else.
 - **A key that's needed** is a question like the others, `q/` or `t/`, with `brief.secret`: a field for the key instead of ready answers. A secret or a file given from a task is a notice (`docs/secrets-push.md`, Cards in the chat).
-- An ordinary "task done" doesn't go there. A notice is `hegemon task notify`, a few a day from a chat at most, and the agents are told what for: something is broken, a deadline, money.
+- An ordinary "task done" doesn't go there. A notice is `lunokod task notify`, a few a day from a chat at most, and the agents are told what for: something is broken, a deadline, money.
 - In the app: on the main screen a block above the projects while something waits, and the tray on the left of the bar with the count (on the Mac tray and count are drawn as one picture: its bar takes one image from a button and drops the text beside it, whatever the button's style; `InboxButton`). No switch, no setting. A notification's tap opens that very entry.
 - It goes with the list ("inbox" in `list` and in `list+`): the open ones whole, the history by pages (`GET /api/inbox?before=`), one entry with its comments by `GET /api/inbox/entry`.
 
@@ -20,7 +20,7 @@ The user, the same day: from each question it has to be clear what happened, wha
 
 - Being told so wasn't enough for the agents (hgm-jygq9j), so the parts are named (`briefWords`: happened, need, then, advice, question, the ready answers) and **the server checks them** (`Brief.missing`): one without goes back to the agent with what's missing, three times at most, then it's taken as it is. A question is never lost over its form.
 - A part may take several lines, with a list in it (`TestBriefList`; `docs/instructions.md`, Steps as a list). An item isn't a part's name, whatever it begins with ("- Дальше: …", or a line further to the right than the first part). In the report as one text (`Brief.markdown`) a part that begins with a list stands below its name: beside it the first item was no item.
-- A task's question is its `blocked` report in that shape. A chat's stands at the end of a message, for somebody who follows the talk; the parts come beside it, `hegemon task context [q3]`. If the chat forgot, it's asked once, by a message nobody sees (`askContexts`), and until then the entry shows the message itself.
+- A task's question is its `blocked` report in that shape. A chat's stands at the end of a message, for somebody who follows the talk; the parts come beside it, `lunokod task context [q3]`. If the chat forgot, it's asked once, by a message nobody sees (`askContexts`), and until then the entry shows the message itself.
 - Given without a number, a context goes by its own `question:`: to an open question in the same words, else it waits for the one the message ends with, and the agent is told the numbers of the open ones. It went to whichever was open, over that one's own (hgm-7ze6ry).
 - For a permission the server adds the very command and whose review stopped it. What follows from Allow and Deny is the same each time: the app says it where the agent hasn't.
 
@@ -40,7 +40,7 @@ The user, Dec 31 (hgm-xnf3jq): "for some reason there are no pictures in these q
 ## Old ones go by themselves
 
 - What the server knows for sure it takes away: answered elsewhere, the task done, cancelled or going on, the chat deleted, the request withdrawn. In the history with a short reason (`Entry.how`). How a task's question ended is read from the events after it by their order (`Todo.since`), not by their time: an answer in the question's own millisecond stood as "The task goes on" (flaky `TestAuthors`, hgm-bsazax).
-- The rest only the agent that asked can tell: it's told to look a day after, then after three days, then a week (`recheck`), and takes it back with `hegemon task unask`, the reason a must. **What it can't tell stays.**
+- The rest only the agent that asked can tell: it's told to look a day after, then after three days, then a week (`recheck`), and takes it back with `lunokod task unask`, the reason a must. **What it can't tell stays.**
 - Over news of something else a cheap model takes back live questions ("the page is ready, so the color isn't needed"). So the first try in a turn the user didn't begin is turned back with the question and its answers (`OpenQuestion.Doubted`); only a second one counts.
 
 ## Closed, in the app
@@ -55,7 +55,7 @@ The user, Dec 31 (hgm-xnf3jq): "for some reason there are no pictures in these q
 - **A task's feed is its whole history in one**: what was asked, passed on, answered, reported, and the text before a change ("was", "now"). Not a second feed beside the history: `TaskHistory` went. Built from the task's events (`taskComments`), nothing is kept twice.
 - Under a chat's question the chat's own agent answers, who knows the matter. An agent has only one conversation, so the comments lie in it, marked `Item.Thread`, and the apps don't get them with the chat (`forApps`): the feed doesn't move for them.
 - Whatever sends an item to the apps checks `inThread()` itself: `put`, `appendTo`, `unveil`. The last two didn't, and the first word of a hidden answer stood in the chat till it was opened anew (hgm-56m986).
-- **Asking back isn't answering**: the question stays open. A comment that decides ("да, ставь") counts as the button: under a question the agent says so (`hegemon task go q3`, only in a turn with a word of the user's); under a permission the server alone reads it (`permitWord`), and only a plain yes.
+- **Asking back isn't answering**: the question stays open. A comment that decides ("да, ставь") counts as the button: under a question the agent says so (`lunokod task go q3`, only in a turn with a word of the user's); under a permission the server alone reads it (`permitWord`), and only a plain yes.
 - While Claude, OpenCode or Antigravity wait for Allow they hear nothing. So a comment takes the request back from them (`takeBack`) and the card stays (`askHeld`): a later Allow lets that step through once, to the letter (`takePermit`).
 
 ## Who wrote it

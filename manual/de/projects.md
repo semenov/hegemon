@@ -11,7 +11,7 @@ Alles im Ordner `~/Dev` auf deinem Computer ist ein Projekt. Leg einen Ordner hi
 Der Ordner liegt woanders und soll dort bleiben? Führe darin auf dem Computer diesen Befehl aus:
 
 ```sh
-~/.local/bin/hegemon add
+~/.local/bin/lunokod add
 ```
 
 ## Dich in der Liste zurechtfinden
@@ -30,4 +30,4 @@ Hast du nur ein Projekt, öffnet sich die App gleich in seinem Chat. Zur Liste k
 | **Archivieren** | Verschwindet aus der Liste, zurück kommt er mit **Aus dem Archiv holen** | Bleibt |
 | **Löschen** | Landet in den Einstellungen unter **Gelöschte Chats** | Landet im Papierkorb |
 
-Ein Ordner, den du mit `hegemon add` verbunden hast, wird nie weggeworfen: Das Projekt verschwindet aus der App, der Ordner bleibt, wo er war.
+Ein Ordner, den du mit `lunokod add` verbunden hast, wird nie weggeworfen: Das Projekt verschwindet aus der App, der Ordner bleibt, wo er war.

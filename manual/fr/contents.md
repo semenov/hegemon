@@ -44,4 +44,4 @@
 
 - [Confidentialité et sécurité](privacy.md)
 - [En cas de problème](troubleshooting.md)
-- [La commande hegemon](command.md)
+- [La commande lunokod](command.md)

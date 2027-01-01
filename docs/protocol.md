@@ -7,7 +7,7 @@ perhaps never, "but Android will have to be made, it seems"). Written from the c
 
 **Examples**: `protocol/` has what the server really sends, with invented contents, and what an app has to make of it: vectors for all the encryption, a chat with every kind of item, its events, the list and its changes, answers. The server's tests and ours read them; a new app's tests should be the third (`protocol/README.md`).
 
-Words: **computer** is the machine with the server (`hegemon serve`; "mac" in names on the wire, also for Linux), **device** the phone, tablet or desktop app ("phone" on the wire), **relay** the server between them.
+Words: **computer** is the machine with the server (`lunokod serve`; "mac" in names on the wire, also for Linux), **device** the phone, tablet or desktop app ("phone" on the wire), **relay** the server between them.
 ‖ joins bytes. base64 is the ordinary one with padding, base64url is without padding.
 
 ## In short
@@ -68,7 +68,7 @@ a file's contents or name, or a notification's text.
 
 ## Tying a device
 
-**The link**: `hegemon://pair?relay=<wss address>&mac=<ID>&key=<base64url, 32 bytes>&secret=<base64url, 16 bytes>&name=<the computer's name>`. The QR code has it as a web page, `https://<relay>/pair#<the same query>`
+**The link**: `lunokod://pair?relay=<wss address>&mac=<ID>&key=<base64url, 32 bytes>&secret=<base64url, 16 bytes>&name=<the computer's name>`. The QR code has it as a web page, `https://<relay>/pair#<the same query>`
 (what's after # never reaches the server; the page opens the app). Good for 10 minutes and one device; up to five at once.
 `mac` is the computer's ID, 32 hex digits; `key` its permanent X25519 public key; `secret` is what proves that this device saw the code.
 
@@ -145,7 +145,7 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 
 The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/web-app.md`) has a door of its own, `ws://127.0.0.1:47434/door`, for that page alone: `Host` and `Origin` must be its. No relay, no handshake, nothing leaves the computer. Text messages, JSON.
 
-- The computer: `{"t":"who","nonce":"<hex>"}`. The browser within 10 s: `{"t":"me","key":"<P-256 point, 65 bytes, base64>","sign":"<ECDSA with SHA-256, r‖s, base64>","ticket"?}`, signed over `hegemon-web-v1\n<nonce>\n<origin>`. `ticket` is the word from the link of `hegemon web`, needed once.
+- The computer: `{"t":"who","nonce":"<hex>"}`. The browser within 10 s: `{"t":"me","key":"<P-256 point, 65 bytes, base64>","sign":"<ECDSA with SHA-256, r‖s, base64>","ticket"?}`, signed over `hegemon-web-v1\n<nonce>\n<origin>`. `ticket` is the word from the link of `lunokod web`, needed once.
 - `{"t":"welcome","name","api","run","system","version","page"}` (`version`: of Lunokod there, empty when built from the sources; another `page` than before: load the page again), or `{"t":"no","why":"unknown"|"ticket"}` and the end.
 - Then requests and subscriptions as below, unpacked. Only what's in `webCalls`; the rest is 403. `PATCH /api/settings` takes only `model`, `effort`, `push_done`, `stay_awake`, `pace`, and `PATCH /api/chats/:id` only `model`, `effort`, `go_on`.
 - `GET /api/devices` → `{computer, devices}`, without the account. `POST /api/unpair` takes off the browser that asks, no other; its connection ends.
@@ -244,7 +244,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 | `GET /api/projects/:id/file?path=&since=&from=&rev=&open=&was=` | a file, 256 KB of text at a time: `{name, kind: text\|picture\|pdf\|binary\|secret, type?, size, rev, same?, changed?, text?, next?, data?, marks?}`. `open=1` for one that may hold keys, after asking |
 | `GET /api/projects/:id/find?q=` | files by name |
 | `GET /api/projects/:id/raw?path=` | the file itself, through the relay's store → as `GET /api/chats/:id/file` |
-| `GET /api/places`, `POST /api/places`, `GET /api/folders`, `POST /api/projects/:id/place` | connecting folders from elsewhere. No app uses them: `hegemon add` does it (`docs/places.md`) |
+| `GET /api/places`, `POST /api/places`, `GET /api/folders`, `POST /api/projects/:id/place` | connecting folders from elsewhere. No app uses them: `lunokod add` does it (`docs/places.md`) |
 
 ## Chats and topics
 
@@ -493,7 +493,7 @@ A `user` item isn't always the user's: `role` says whose it is.
 |---|---|
 | `user` | the person's own words: their bubble |
 | `question` | another task's question to this chat. One card with all that has its `fold`, the answer too; folded, never opened by itself. `from` is "Question from task hgm-… of <project>". The last item in it is the answer; a `turn` with `about` = this item ends it |
-| `letter` | another agent's words, or a program's (`hegemon send`): a card with `from`, not a bubble |
+| `letter` | another agent's words, or a program's (`lunokod send`): a card with `from`, not a bubble |
 | `news` | the app's news of the tasks, for the agent: a quiet card from `news`: `[{what, key?, title?, project?, how?, text?}]`, with the steps that have its `fold` |
 | `nudge` | the app told the agent to go on: a small line, `from` · `text` |
 
@@ -619,7 +619,7 @@ What agents write is Markdown: paragraphs (a line break stays a break), headings
 - **Task numbers**, `hgm-` and six of `a-z0-9`, anywhere but inside a path, a longer code or a link: a link to the task, by `GET /api/tasks?key=`. As the server's `keyRe`: `(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`, any case.
 - **Project links**, `#name` (or an exact inline-code span `` `name` `` of 2+ characters for older messages) matching a known project of the computer on screen, anywhere but inside a path, a longer code or another link: opens that project's chat (or its draft if it has none yet).
 - **Files.** `[name](path)` leads to a file on the computer, unless it has a scheme: open it by `GET …/file?item=&src=`, `src` exactly as written; `:12` or `#L12` at the end is a line, so `main.go:12` is a file and not the scheme `main.go`. `![alt](path)` alone on a line is a picture, by `…/picture`; one with `https:` the device loads itself.
-- **A silent answer.** An agent with nothing to say answers `<hegemon-silent/>` (until Dec 30 `SILENT`). The server takes it out, while it streams too, so an app never gets it and has nothing to do (`backend/silence.go`).
+- **A silent answer.** An agent with nothing to say answers `<lunokod-silent/>` (until Dec 30 `SILENT`). The server takes it out, while it streams too, so an app never gets it and has nothing to do (`backend/silence.go`).
 - Nothing else is markup: cards come from an item's `kind`, `from`, `news` and `todo`, never from its text.
 
 # Languages

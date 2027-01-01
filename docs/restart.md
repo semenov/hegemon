@@ -9,7 +9,7 @@ version starts working by itself, in ten minutes at most. `backend/update.go`; t
 - **How it hears of it**: it looks every 3 s at the file it was started from; `make install` needs to say nothing. The same code
   signed again is no new version (`codePrint` goes by the program's sections, without the signature). The commit is stamped
   into the build, so the same code from another commit is one: harmless.
-- **It's tried first** (`tryNew`): `hegemon trial` of the new file, on a copy of the chats, tasks and settings (an APFS clone, no keys or secrets):
+- **It's tried first** (`tryNew`): `lunokod trial` of the new file, on a copy of the chats, tasks and settings (an APFS clone, no keys or secrets):
   macOS lets it run, and it reads every chat. If not, the log says why, and the old one stays; tried again after 10 min, and when the
   file changes. An older version without `trial` doesn't pass: going back to one takes the script. Not covered: what
   goes wrong only in the loops, the relay or the migrations of a real start (`loadChats` beyond `readChats`).
@@ -25,20 +25,20 @@ version starts working by itself, in ten minutes at most. `backend/update.go`; t
   and the run says "server: not yet", with the minutes: a report says the same. The ten minutes count from the install, as ever. **What can't wait, lost messages or a crash: `tools/deliver.py server` installs at once**, then the usual `tools/deliver.py` for the rest.
 - **The queue goes on meanwhile.** Only when a task ends and nothing else is at work, the next one starts after the restart (seconds; a minute at most, `holdMoment`, if the user goes on in the app all the while), and
   the app says so (`Auto.hold`). Never held: what the user starts or answers. Before Dec 25 it was held also while others ran (after 30 min, for 10 min of every hour): with a limit on the wait there's no need.
-- **What the log says** (`grep update: ~/Library/Logs/hegemon.log`): by when it restarts in any case, every 3 min what it waits for, what it cut off.
+- **What the log says** (`grep update: ~/Library/Logs/lunokod.log`): by when it restarts in any case, every 3 min what it waits for, what it cut off.
 - **No message is lost**: requests hold `serving` until they're answered. The server stops only when none is under way; one that comes
   in that second is left unanswered, and the app sends it again 2 s later (the gap is 1-2 s). Messages have a `client_id`, so not twice.
-- **launchd refusing the new file** (docs/testing.md, Dec 23): `hegemon revive`, left behind by the old server, registers the job again if
+- **launchd refusing the new file** (docs/testing.md, Dec 23): `lunokod revive`, left behind by the old server, registers the job again if
   no new server is there in 30 s.
 - **The new server waits for the old one's end**: only one at a time has the state folder (`serve.lock`, `docs/storage.md`, One server at a time).
 - **On Linux** the same, with systemd in launchd's place (`KillMode=process`, or the reviver would die with the old server): `docs/linux.md`. A new file comes by `make linux HOST=...`.
 - **A released version** comes by itself, over the network, and one that can't stay up is taken back: `docs/release.md`. Not on the user's Mac: a server built from the sources never looks.
-- Scratch servers (`TOWER_STATE`) don't, unless `TOWER_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
+- Scratch servers (`LUNOKOD_STATE`) don't, unless `LUNOKOD_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
   its plist, `projects_dir` and `relay` of its own, a stand-in `claude` first in PATH, builds that differ by `go build -tags v2`.
 - To try the limit: a build with a short `updateCut` (a copy of `backend`, `sed`), a stand-in agent at work, another build moved over the file; started again by hand.
 - By hand, when the user doesn't want to wait: `tools/restart-serve.sh`, detached. Below.
 - The first time (Dec 24): the server running then couldn't do this yet, nor leave a moment between tasks, so a one-off
-  script waits outside for it to be idle, then runs `restart-serve.sh`; it says how it went in `/tmp/hegemon-first-restart.log`.
+  script waits outside for it to be idle, then runs `restart-serve.sh`; it says how it went in `/tmp/lunokod-first-restart.log`.
 
 ## The restart by hand: a minute at most
 
@@ -72,7 +72,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
     without saying what came of it", and the user didn't know what to do with it). At the stop each job is marked (`Job.Cut`), and the message to go on
     after it isn't counted as a nudge, whether the turn was cut or had ended while its command ran. Not after a crash: a task that brings the
     server down every time has to end. What is counted, and what the failed task's page says: `docs/task-queue.md`, "The queue".
-  - A long command handed over with `hegemon task run` isn't cut off, whatever happens to the server (`docs/task-queue.md`, Long commands); only the computer's own restart ends it, and its task is told so.
+  - A long command handed over with `lunokod task run` isn't cut off, whatever happens to the server (`docs/task-queue.md`, Long commands); only the computer's own restart ends it, and its task is told so.
   - The task's session is told of the restart, and what ran in its background, with the next message, whoever sends it (`takeCut`); kept over a second
     restart that comes first.
 - **A chat whose lock is held** doesn't stop the stop or the update: the others are saved first, 3 s are waited for it, then it goes without it, and the log names it (`docs/starting.md`).
@@ -85,13 +85,13 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - Not in a task's conversation: the queue goes on with a task. A talk in a finished task's session that a crash cuts off is still silent.
   - `Answering` changes with the state, so `setActivity` saves when it does: else a turn's end could be on the disk with "at work" beside it.
   - Tests: `TestCrash*`, `TestShuffled` after each of its crashes, and on the screen `CrashCut` with `tools/crash-cut.sh`.
-- **A panic in a `hegemon` command ends the server, on purpose** (`answerLocal`; hgm-h4dua9). Most locks are let go of without a `defer`: caught there, a chat or the whole store could stay locked for good, and a half-made change be saved.
+- **A panic in a `lunokod` command ends the server, on purpose** (`answerLocal`; hgm-h4dua9). Most locks are let go of without a `defer`: caught there, a chat or the whole store could stay locked for good, and a half-made change be saved.
   A crash is over in some 15 s, and what was saved is whole; a lock left held is not over till somebody notices. Nobody can tell from outside which of some hundred locks the command held.
   - Caught only where it's safe: `ordering` (`order.go`), around working out the order of the tasks. It saves and sends nothing and never lets go of the chat's lock; the list goes back to what it was, the trace into the log, an error to the agent.
   - Another such place: only by the same rules. `callAPI` (the apps' requests) does catch all, from the first days, and has that risk.
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
-  `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
-  `TOWER_OPENCODE=1 go test -race -run TestOpenCodeRestarts`.
+  `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `LUNOKOD_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,
+  `LUNOKOD_OPENCODE=1 go test -race -run TestOpenCodeRestarts`.
 
 ## Agents end with the server, however it ends
 
@@ -102,7 +102,7 @@ Until Dec 31 a Claude whose server was killed or crashed went on: it finished it
 - **The commands too**: each runs in its own session, so the agent's group doesn't reach them, and once the agent is dead nothing ties them to it. So the leash notes the tree under the agent before it touches it, by number and time of beginning.
 - **The same way everywhere**: `endAgent`/`now` for one that doesn't listen (`claudeProc.end`, `cxServer.stop`, `agProc.stop`, `ocServer.stop`, `cutOff`) and at the server's stop. `shutdown` waits 3 s and kills nobody itself: whoever isn't gone is the leash's.
 - **The next server waits** (`waitForLeashes`, before it reads the chats): each leash holds `leashes.lock` in the state folder. After a crash 1-4 s, 12 s at most; after an ordinary stop nothing.
-- **What lives on**: `hegemon task run` (the leash passes by its runner, also while it's still under the agent), sites, copying and landing, `hegemon revive`: the server's own or let go of by their parent. A program an agent's command sent off for good (its parent ended) isn't found either.
+- **What lives on**: `lunokod task run` (the leash passes by its runner, also while it's still under the agent), sites, copying and landing, `lunokod revive`: the server's own or let go of by their parent. A program an agent's command sent off for good (its parent ended) isn't found either.
 - **Claude died, the server lives**: its commands are found by the files of its session they write into (`endOrphans`, `writersOf`), and ended before the task goes on. A command with all its output elsewhere isn't found. Codex and Antigravity killed by themselves leave theirs, as before: they have no such files.
 - **Linux**: the same; systemd ends nobody (`KillMode=process`). Under bubblewrap TERM reaches the agent too, it's in `bwrap`'s group. Not with `--die-with-parent`: `bwrap` was gone with the server at once, and the leash, which begins from it, no longer found the agent's commands (seen on GitHub).
 - Tests: `TestLeash*` (a deaf agent with a deaf command, one that leaves its command, one that ends by itself, a long command; in the sandbox too), `TestEndOrphans`. Tried on a scratch server with all four, `kill -9` in the middle of a command; on Claude also its own death and SIGTERM.

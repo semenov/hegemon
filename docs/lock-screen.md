@@ -20,7 +20,7 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
 ## A picture in a notification
 
 - A question's or an important notice's (hgm-xnf3jq): the server seals it with a key of its own and puts it into the relay's store for files (an hour, given once); the key and the address go in the box. So the relay has bytes it can't read, Apple nothing at all.
-- The extension fetches and opens it (`HegemonNotify`, `finish`). iOS shows one picture by a notification: those of the answers go side by side, four at most. What doesn't come in 12 s isn't waited for: the note is shown without. Asked for by the app's name `note_picture`.
+- The extension fetches and opens it (`LunokodNotify`, `finish`). iOS shows one picture by a notification: those of the answers go side by side, four at most. What doesn't come in 12 s isn't waited for: the note is shown without. Asked for by the app's name `note_picture`.
 - Not on the Mac, nor on Android. Tried by `tools/push-check.sh <key.p8> <team> answer`: its first question has two.
 
 ## The work on the lock screen and in the Dynamic Island
@@ -38,21 +38,21 @@ iPhone and iPad; the Mac app has none of it. Everything goes sealed, as notifica
   nothing can be written to the app's group folder and `notify_post` isn't heard. It may read that folder, and write in its own.
   So the app leaves the notifications' keys and its language there too: `ForTheCard`, `card/card.json`, encrypted until the first unlock, in no backup. The widget and the notifications' extension go on reading the keychain. Whatever else the card needs goes the same way, and is tried on a real phone.
 - **When a box doesn't open**: the card says why in small letters under "Work is under way", as a screenshot is all there is; the notifications' extension leaves a line for the app's log ("not opened ... s ago", `Unopened`).
-- Asking the card on a phone: let it write into its `tmp`, and take that with `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier ai.semenov.hegemon.widget --source tmp/unopened.log`. lldb crashes as it attaches.
+- Asking the card on a phone: let it write into its `tmp`, and take that with `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier app.lunokod.widget --source tmp/unopened.log`. lldb crashes as it attaches.
 
 ## The widget
 
-- What's being done and what waits, of all the paired computers: small, medium and large on the home screen, and on the lock screen. A tap opens the task or the entry (`hegemon://open?...`, `OpenLink`).
+- What's being done and what waits, of all the paired computers: small, medium and large on the home screen, and on the lock screen. A tap opens the task or the entry (`lunokod://open?...`, `OpenLink`).
 - It draws the last `Glance` it finds in the keychain group shared with the notifications' extension (`GlanceBoard`). That comes from the open app (`GET /api/glance`), with every notification, and else by a push without a word, every 20 minutes at most: iOS lets an app be woken a few times an hour only. So with the app closed it may lag behind; the activity doesn't.
 
 ## The parts, and versions
 
-- `ios/HegemonWidget` (the widget and the activity's looks), `ios/HegemonNotify`, `ios/Shared`, `Hegemon/Model/NoteAnswers.swift`, `Hegemon/Net/LiveWork.swift`; `backend/note_answer.go`, `backend/live.go`; `relay/live.go`, with limits of its own beside those of notifications.
+- `ios/LunokodWidget` (the widget and the activity's looks), `ios/LunokodNotify`, `ios/Shared`, `Lunokod/Model/NoteAnswers.swift`, `Lunokod/Net/LiveWork.swift`; `backend/note_answer.go`, `backend/live.go`; `relay/live.go`, with limits of its own beside those of notifications.
 - The server says `note_answers`, the relay `apple_live`, the app `glance`: with an older one of any of them there's just what was before. Put on in this order: relay, server, app.
 - A field more in `Glance` is optional in Swift: the widget of an app from before reads it too.
-- A device taken off, in the app or by `hegemon devices revoke`, has its activity ended and its widget emptied (`clearRevoked`, `backend/live.go`): the server sees within seconds that the terminal changed the list (`watchDevices`).
+- A device taken off, in the app or by `lunokod devices revoke`, has its activity ended and its widget emptied (`clearRevoked`, `backend/live.go`): the server sees within seconds that the terminal changed the list (`watchDevices`).
 
 ## Trying it
 
-`tools/push-check.sh <key.p8> <team> answer` (`PushTap/testAnswer`): real pushes to a simulator, the app closed: a button, then on a locked phone with the computer away, and that each answer came once; the Dynamic Island and the lock screen as pictures. Right after it `PushTap/testWidget` puts the widget on the home screen (`TOWER_SHOTS`). `NoteAnswerTests` (`tools/test-app.sh`) and `backend/note_answer_test.go` for the rules.
+`tools/push-check.sh <key.p8> <team> answer` (`PushTap/testAnswer`): real pushes to a simulator, the app closed: a button, then on a locked phone with the computer away, and that each answer came once; the Dynamic Island and the lock screen as pictures. Right after it `PushTap/testWidget` puts the widget on the home screen (`LUNOKOD_SHOTS`). `NoteAnswerTests` (`tools/test-app.sh`) and `backend/note_answer_test.go` for the rules.
 On the Apple Watch iOS shows the same buttons itself; not tried.

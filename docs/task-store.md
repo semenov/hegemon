@@ -10,7 +10,7 @@
     branch than the task began on (`offBranch`): the next one would be built on it.
   - The question has to be seen (the user, Dec 24: three tasks waited and it wasn't clear for what, nor how to answer). The report was
     cut at 1000 characters, and the question with its answers is at its end. Now a report is kept whole, and `clipReport` cuts the middle where it's shown;
-    cards, the history, the push and the note to the project's chat take `theQuestion` (the last paragraph). `hegemon task blocked` without
+    cards, the history, the push and the note to the project's chat take `theQuestion` (the last paragraph). `lunokod task blocked` without
     a clear question at the end is refused, with why (`asksClearly`). On the page the report is read from top to bottom,
     the question with its answers last (until hgm-x46w4m they came first: "I read it and don't understand what it's about"). Reports cut before this stay cut: the whole one is in the task's session.
     `TestBlockedQuestion`, `TaskScreen/testQuestion`.
@@ -20,7 +20,7 @@
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
   beside the chat's; `Todo.Room` names it.
-  - A task that continues the previous one (`follows`; `hegemon task add --after <key>`) runs in that one's room, so it knows
+  - A task that continues the previous one (`follows`; `lunokod task add --after <key>`) runs in that one's room, so it knows
     what was done, and waits for it if it isn't done.
   - Of those that change files, as many at once as the user has set, each in a copy; in a project without git one at a time, in the folder (In copies, below).
     Those that change nothing go beside them (`docs/task-queue.md`, Several at once). In the folder a task that changes files starts only when the
@@ -37,7 +37,7 @@
 
 ## Title and text
 
-- Titles (`backend/todo_titles.go`; the user asked, Dec 24): whoever adds a task writes its title with it, `hegemon task add --title "..."`:
+- Titles (`backend/todo_titles.go`; the user asked, Dec 24): whoever adds a task writes its title with it, `lunokod task add --title "..."`:
   the chats on Claude and Codex, the tasks' own sessions. The rules ask for it always, 2 to 6 words (`titleArg`); chats already going
   are told once (`titlesNote`, `promptRev` 13), the tasks' sessions get their rules with each task. For a day it was DeepSeek's work, from
   the text alone: the chat knows what the talk was about and the title is there at once.
@@ -45,19 +45,19 @@
     text is shown in its place, as for a task added over the app's API. A text changed without `--title` keeps the old one.
   - It's shown wherever a task is named (`Todo.name`, `title ?? text` in the app), and the task's session gets it too (`keyNote`).
   - `TestTodoTitles`, `TestTitleRules`, `Tasks/testTitle`. On a scratch server Codex runs commands in the login shell's PATH, so it finds the
-    installed `hegemon`, not the one being tried (`ZDOTDIR` in `docs/testing.md`).
+    installed `lunokod`, not the one being tried (`ZDOTDIR` in `docs/testing.md`).
 - A task's text is changed by the project's chat, not by hand (`backend/task_edit.go`; the user, Dec 24: it's rare, the chat writes the text
   anyway). Until then the page had a text field and a box that added to the text.
   - Change on a new task's page (a capsule where the box is on the others, and in the menu) opens the chat with "hgm-…: " in its box, the keyboard
     up (`Push.mention`, `Composer.mention`). What was typed there stays, before the number; a number that's there already isn't put twice.
     The chat opens as from a notification (`Push.opened`), so the pages over it go; one borrowed for the page isn't closed with it then.
-  - The chat reads the task whole (`hegemon task show <key>`) and rewrites it (`hegemon task edit <key> --title "..."`, all the new text on
+  - The chat reads the task whole (`lunokod task show <key>`) and rewrites it (`lunokod task edit <key> --title "..."`, all the new text on
     standard input): `editPrompt`, told to chats already going by `promptRev` 14. Attachments stay, those of the user's last message are added.
     The card comes at the chat's end (`showCard`).
   - Only a task that waits is rewritten. For one being done, asking or done, `edit` isn't the way: the user's words go with `task answer`. If it starts
     while the chat writes, `edit` still works and the new text goes to its session: at once, or by `startTask` after the first message
     (`Todo.Changed`, `tellChanged`). `TestEditTask`, `TestEditAsItStarts` (the two at the same moment, 25 times).
-  - Who does it, its model and level: `hegemon task model <key>`, for a task under way too (`docs/engines.md`, "Who does a task").
+  - Who does it, its model and level: `lunokod task model <key>`, for a task under way too (`docs/engines.md`, "Who does a task").
   - In HQ there's no Change.
   - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft` staged by `stage-tasks.py`, `testChange` with a real model.
 
@@ -65,7 +65,7 @@
 
 - **Cancelling a task** (`backend/cancel.go`, `Views/TaskCancel.swift`; hgm-4cb2f4, the user, Dec 25: "a task was made, then things changed and it had to be closed. And there's no such mechanism, to close, I mean cancel it, so that it isn't
   done"). It never starts by itself and stays in the list, the history and the search with when, by whom and why. Deleting is another thing, and leaves nothing. How it works in detail was left to us.
-  - Who can: the user (the page's menu, a swipe left in the project's list; a reason may be given), the project's chat (`hegemon task cancel <ID>`, the reason on standard input and required) when the user says so or it follows directly
+  - Who can: the user (the page's menu, a swipe left in the project's list; a reason may be given), the project's chat (`lunokod task cancel <ID>`, the reason on standard input and required) when the user says so or it follows directly
     from their words, HQ for any project. Not a task's own session: it has `blocked` and `stop`.
   - Any that isn't finished: waiting, at work, waiting for the user, for others or to be merged. One at work is ended that moment with all it runs (`cutOff`), before the rest: giving up the copy takes seconds and goes apart (`clearAfter`); till then no
     other task starts there (`Chat.clearing`). A merge isn't torn in the middle (`landMu`). A long command it had handed over (`docs/task-queue.md`, Long commands) is stopped too, and the copy isn't anybody else's until that has really ended (`runsEnded`).
@@ -74,12 +74,12 @@
   - Stored among the finished ones with the status `done` and the mark `cancelled`, so that an older server, after going back, doesn't take it for work to do. How it stood is in `Was`, for the way back.
   - It counts neither as done nor as failed: not in Done today, the days, the statistics, "usually 5–20m". The history has it on its day, uncounted. In the feed it's a quiet line. It doesn't move its project up the list.
   - The one that was to continue it (`--after`) doesn't start by itself any more, since it mostly made sense only then: `Lost`, said on its card and page; Start or cancel it. The chat is told and has to decide.
-  - Done with others in one session: the others go on; that session is told to take out what was for the cancelled one, which is kept on a branch of its ID, and `hegemon task land` refuses commits that name only cancelled tasks (`cancelledIn`).
+  - Done with others in one session: the others go on; that session is told to take out what was for the cancelled one, which is kept on a branch of its ID, and `lunokod task land` refuses commits that name only cancelled tasks (`cancelledIn`).
   - A task of another project that waits for it wakes: "Cancelled in …", with why. What it had asked others for itself: cancelled along with it if nobody has begun it and nobody else waits for it; what's begun goes on there.
   - The last one of a shared session: all that's left on `<lead>-together`, uncommitted too, goes to the branch of its own ID (`freeShared`, `ownBranch`), which is what the texts name and where "Return to work" looks. While others of that group are at work on the shared branch,
     only what's committed for it is copied (`keepOwn`); if its own branch has something else on it already, the shared one stays and is shown on the page. `TestCancelLastTogether`.
     A server that ended before `keepOwn` does it at the next start (`lookAfterStart`): the others are told to take those commits out of theirs. `TestSeamCancelTogetherCrash`.
-  - "Return to work" (the page, a swipe right, `hegemon task restore`): in its own session from where it stopped, told that it had been cancelled and why. One that waited for the user asks the same again. What was to continue it does so again,
+  - "Return to work" (the page, a swipe right, `lunokod task restore`): in its own session from where it stopped, told that it had been cancelled and why. One that waited for the user asks the same again. What was to continue it does so again,
     unless it was started meanwhile. Until then it's closed: no box to write to its agent.
   - `TestCancel*`; `CancelTask` (UI tests), staged by `tools/stage-cancel.py`; probe `cancel` (`docs/parity.md`).
 - **Undoing what a task changed** (`backend/undo.go`, `Views/TaskUndo.swift`; hgm-n65yh2, Dec 31: tasks merge by themselves, and there was no way back in the app).
@@ -101,7 +101,7 @@
 ## The task store
 
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
-  (`folderKey`: `hegemon`, `idea/<name>`, "" for HQ), one file each in `<state>/tasks/<key>.json`, kept with its whole
+  (`folderKey`: `lunokod`, `idea/<name>`, "" for HQ), one file each in `<state>/tasks/<key>.json`, kept with its whole
   history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
   (`c.todos`, `c.doneTodos`) and works on them as before; `todosChanged` writes them (`saveTasks`, only what changed), the
   chat's file no longer has them. The app's list still gets the last 30 done (`doneList`), and steps made from the timeline (`forApp`).
@@ -147,4 +147,4 @@
       only to read until the chat has loaded. The other chat is opened `borrowed`: it doesn't count as read, and closes with the page. No such task: an alert.
     - `TaskLinks` (UI tests), staged by `tools/stage-task-links.py` after `stage-tasks.py`.
   - Moved from the chats' files once at startup (`migrateTasks`; a copy of each file as it was in `chats/pre-tasks/`).
-    On Dec 23 that was two new tasks of hegemon's chat. `TestTaskStore`, `TestTaskMigration`, `TestFindKeys`, `TaskScreen/testKey`.
+    On Dec 23 that was two new tasks of lunokod's chat. `TestTaskStore`, `TestTaskMigration`, `TestFindKeys`, `TaskScreen/testKey`.

@@ -57,12 +57,12 @@ hgm-pjvdrb, Dec 31: the same behavior and numbers (`RelayConnection.kt`, `Outbox
 - `waits` isn't on the disk: at the start whatever has no `error` waits, if it's all there. The ten minutes go by the clock on the wall (`World.now`), and `Store`'s look every 2 s ends them: `delay` stands still in the phone's sleep.
 - A file's upload gets 30 s without an answer, not 20: OkHttp counts from when the socket's buffer swallowed the end.
 
-To try it: `ConnectionTest`, `WritingTest`; on the emulator `tools/android-bad-net.py <dir with relayd and hegemon> [port] [case ...]`, with the stand below.
+To try it: `ConnectionTest`, `WritingTest`; on the emulator `tools/android-bad-net.py <dir with relayd and lunokod> [port] [case ...]`, with the stand below.
 
 ## The stand
 
 `tools/bad-net.sh [testLift testHotel …]`: the app's own connection, store and outbox (`BadNetTests`, Mac Catalyst, no simulator) against a relay and a server of its own with a pretend Claude, over a network spoiled on purpose. A table comes out, a line a case: seconds from when the network could again.
-All of them in some 4 minutes, seven at once. `BAD_NET_BIN=<folder with relayd and hegemon>` takes others than this folder's, an older server say. Neither the real relay and server nor the Mac's network settings are touched.
+All of them in some 4 minutes, seven at once. `BAD_NET_BIN=<folder with relayd and lunokod>` takes others than this folder's, an older server say. Neither the real relay and server nor the Mac's network settings are touched.
 
 `tools/bad-net.py <folder> <port>` alone is the stand, by GET orders (its head has them all): the ways phone–relay, server–relay and phone–server each by itself `hole` (accepted, nothing passes), `dead` (what's open is dead and doesn't say so), `cut`, `refuse`, `hotel`, with delay, rate and loss; the server stopped, restarted, asleep; the relay off.
 In the simulator: UI test `BadNet`.

@@ -44,4 +44,4 @@
 
 - [Datenschutz und Sicherheit](privacy.md)
 - [Wenn etwas nicht klappt](troubleshooting.md)
-- [Der Befehl hegemon](command.md)
+- [Der Befehl lunokod](command.md)

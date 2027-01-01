@@ -7,36 +7,36 @@ Installing with one command from the internet is in `docs/release.md`. Not in it
 
 Needed there: x86_64 or arm64, systemd (Ubuntu 20.04+, Debian 10+ for Claude Code), ssh, git. No Go, no sources. 4 GB of memory, by Claude Code's own page.
 
-1. On the Mac, in the project: `make linux HOST=me@server`. It builds `dist/hegemon-linux-amd64` and `-arm64` (static, about 10 MB) and puts the right one there as `~/.local/bin/hegemon`. Without `HOST` it only builds.
+1. On the Mac, in the project: `make linux HOST=me@server`. It builds `dist/lunokod-linux-amd64` and `-arm64` (static, about 10 MB) and puts the right one there as `~/.local/bin/lunokod`. Without `HOST` it only builds.
    As the ordinary user the work is to be done by, not root.
-2. There: `~/.local/bin/hegemon install`. It asks for the email, waits for the button behind the letter's link, prints the QR code and the digits.
+2. There: `~/.local/bin/lunokod install`. It asks for the email, waits for the button behind the letter's link, prints the QR code and the digits.
 3. Install at least one agent and sign it in (below).
-4. In the app: Connect, the code. Projects are in `~/Dev` (`projects_dir` in `~/.config/hegemon/config.json`, read at the start).
+4. In the app: Connect, the code. Projects are in `~/Dev` (`projects_dir` in `~/.config/lunokod/config.json`, read at the start).
 5. If wanted: `sudo apt install bubblewrap` (below).
 
 An update is step 1 again: the server goes over to the new file by itself, in ten minutes at most (`docs/restart.md`), as on the Mac.
-By hand: `systemctl --user status hegemon`, the log `~/.local/state/hegemon.log`, the state `~/.local/state/hegemon`. `hegemon uninstall` removes the service, and the program if it's a released one (`docs/release.md`); the lingering stays, other things of the user's may live by it.
+By hand: `systemctl --user status lunokod`, the log `~/.local/state/lunokod.log`, the state `~/.local/state/lunokod`. `lunokod uninstall` removes the service, and the program if it's a released one (`docs/release.md`); the lingering stays, other things of the user's may live by it.
   With `--delete-chats` the trash folder below stays: what's in it are projects.
 
 ## The service
 
-A unit of the user's own systemd, `~/.config/systemd/user/hegemon.service`; no root. Why each line:
+A unit of the user's own systemd, `~/.config/systemd/user/lunokod.service`; no root. Why each line:
 
 - **Lingering** (`loginctl enable-linger`, `install` does it): the user's systemd starts with the computer and outlives the last logout. Where it isn't allowed without a password, `install` prints the `sudo` command and goes on.
 - **`KillMode=process`**: systemd ends only the server, as launchd does. With the default everything in the unit's group dies with it, whatever session it's in: the reviver, a copy of a project being made, a dev server
   an agent left running. The server ends its agents itself (`shutdown.go`). At a reboot everything ends all the same.
 - **`OOMPolicy=continue`**: by default, when the kernel kills one process for want of memory (an agent's build), systemd stops the whole service.
 - **`Restart=always`, `RestartSec=1`, `StartLimitIntervalSec=0`**: started again after any end, however often. **`TasksMax=infinity`**: agents' builds make many processes. **`Type=exec`**: `install` hears it if the file can't be run.
-- PATH is the installing shell's, as on the Mac: an agent's program is found in its usual places all the same (`programAt`), node and the like installed later somewhere unusual only after `hegemon install` again.
+- PATH is the installing shell's, as on the Mac: an agent's program is found in its usual places all the same (`programAt`), node and the like installed later somewhere unusual only after `lunokod install` again.
 - `ownService` goes by the process's cgroup and the unit's MainPID: what a chat runs is in the same cgroup, but isn't the main process. A unit of the whole system (`/etc/systemd/system`) isn't recognised: it works, but doesn't restart by itself onto a new version.
 - `systemctl --user` needs `XDG_RUNTIME_DIR`, which `su` doesn't give (`su me` even leaves the caller's): `userctl` sets it, `runtimeDir` takes only a folder of this user's.
 - **After `su - me` or `sudo -u me -i`** the user has no systemd of their own, unless they linger or are logged in elsewhere too. `serviceReady` finds that out before anything is put on the disk, and the text says what to do: sign in over ssh, or `sudo loginctl enable-linger me`, and run the command again.
   `uninstall` works there too: no systemd of the user's means no service running, so the unit and its link are simply deleted. 0.1.0 has neither: it leaves the program and the unit, and its `uninstall` fails there; the newer command, or `uninstall` over ssh, clears that up.
-- No systemd (Alpine, a container, WSL with it off): `install` says to start `hegemon serve` some other way, then `hegemon login` and `hegemon pair`.
+- No systemd (Alpine, a container, WSL with it off): `install` says to start `lunokod serve` some other way, then `lunokod login` and `lunokod pair`.
 
 ## Deleting a project
 
-With a desktop (a Trash is there already, or a session in `/usr/share/xsessions`, `wayland-sessions`) it goes to freedesktop's Trash, `~/.local/share/Trash`, with the note to restore it by. Without one, to `~/.local/state/hegemon/trash/<name>-<time>`: nobody
+With a desktop (a Trash is there already, or a session in `/usr/share/xsessions`, `wayland-sessions`) it goes to freedesktop's Trash, `~/.local/share/Trash`, with the note to restore it by. Without one, to `~/.local/state/lunokod/trash/<name>-<time>`: nobody
 would find it in a Trash with no window to it. **Nothing empties that folder**; the app says so before deleting (`trash` in the folder's info). From another disk it's copied whole first, then removed (`mv`).
 
 ## Pictures
@@ -49,7 +49,7 @@ HEIC, TIFF, BMP and what's over 2.5 MB become JPEG in our program itself, nothin
 ## Bubblewrap: tasks that change nothing
 
 With bubblewrap such a task runs beside the others, the project's folder and the copies mounted read-only for it, the rest of the system as it is, but for the computer's keys: the state folder is an empty one there with all but those mounted back (`docs/devices.md`, What agents can't get). Without it they take turns, as before; `install` and the log say why. It's tried once at the server's start: after installing it, wait for the next restart (or
-`systemctl --user restart hegemon`, which cuts off what's at work and goes on with it).
+`systemctl --user restart lunokod`, which cuts off what's at work and goes on with it).
 
 - `sudo apt install bubblewrap` is enough on Debian and others. **Ubuntu since 24.04** forbids programs their own namespaces ("setting up uid map: Permission denied"). To allow it to bubblewrap alone:
 
@@ -97,10 +97,10 @@ Checked there on Haiku (Dec 25): a chat with a commit, a task with the service r
 What was learned of our server on the way:
 
 - An ordinary user without any rights reaches more than one thinks: Postgres by its address in Docker's network, all that listens on 127.0.0.1. So a firewall for that user alone (nftables, `meta skuid`), without which their systemd doesn't start.
-- The program may be root's, `/usr/local/bin/hegemon`: `hegemon install` and going over to a new version work the same, and an agent can't replace it. `make linux HOST=...` isn't used then.
+- The program may be root's, `/usr/local/bin/lunokod`: `lunokod install` and going over to a new version work the same, and an agent can't replace it. `make linux HOST=...` isn't used then.
 - The server works with `NoNewPrivileges`, `ProtectProc=invisible`, a `/tmp` of its own and limits, put on `user@<uid>.service` and `user-<uid>.slice`. An agent that takes too much memory is killed alone, the server stays.
 - Signing Claude in from the phone, without a terminal: `claude auth login --claudeai` under `script`, its input a fifo (`exec 3<>in`), as a unit of the user's (`systemd-run --user`), so that it waits as long as needed. The link goes to the user, the code comes back
-  as a secret (`hegemon secret run CLAUDE_CODE -- ...` into the fifo, then `\r` separately). The code worked some minutes after it was given out.
+  as a secret (`lunokod secret run CLAUDE_CODE -- ...` into the fifo, then `\r` separately). The code worked some minutes after it was given out.
 - `su` and `sudo -u` land outside those limits. Inside: `systemd-run --user --machine=<user>@.host --pty bash` as root, no ssh key needed.
 
 ## How much memory there is
@@ -112,7 +112,7 @@ For what's heavy (`docs/computer-room.md`, Room on the computer; `memoryAt` in `
 - `tools/test-linux.sh`: the tests in a container, no systemd, no bubblewrap.
 - **A virtual machine** for the rest. Lima needs no installing: its release from GitHub unpacked into a scratch folder, `LIMA_HOME` in another, `limactl start --vm-type=vz --mount-none --containerd=none <template ubuntu-24.04>`; then a new user with an ssh key, as a person would have.
   Ports the machine listens on at 127.0.0.1 are the Mac's too, so a relay **inside** it (`relay/`, built for Linux, `MAIL_FILE`) is reached by both the server and the simulator at one address. The Mac's own ports aren't reached from there so simply.
-- **Write the relay's address into `config.json` before the first `hegemon install`**, and put `127.0.0.1 lunokod.semenov.ai` into the machine's `/etc/hosts`: without the config it goes to the real relay and asks it for a real letter (it happened once on Dec 24; the letter didn't go).
+- **Write the relay's address into `config.json` before the first `lunokod install`**, and put `127.0.0.1 lunokod.semenov.ai` into the machine's `/etc/hosts`: without the config it goes to the real relay and asks it for a real letter (it happened once on Dec 24; the letter didn't go).
 - A machine where the user has never logged in (`useradd`, then `su - me -c`) shows what happens without a systemd of theirs; back to that: `loginctl disable-linger me; loginctl terminate-user me`, wait until `/run/user/<uid>` is gone.
 - `tools/claude-mock.py` as `~/.local/bin/claude`: a stand-in that does the steps in the message, no login.
 - **multipass** (it's on this Mac) does too: `--cloud-init` with the users and their ssh keys, for `multipass exec` from an agent's session says "No route to host" (macOS lets only Apple's own programs into the local network there; ssh goes).

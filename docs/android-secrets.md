@@ -32,7 +32,7 @@ its own way is `system/OwnSecrets.kt`, the same names in both. No new library.
 `SecretsTest.kt` (names, groups, cards, sending again, nothing on the disk). On the emulator, two minutes:
 
 ```sh
-tools/android.sh run && tools/android-secrets.py <dir with relayd, hegemon and client.test> [port]
+tools/android.sh run && tools/android-secrets.py <dir with relayd, lunokod and client.test> [port]
 ```
 
 It gives the emulator the code 1234 and takes it away at the end, asks for cards with a stand-in for Claude, and looks for the value on the app's disk and in the log. `screencap` of a closed screen is black: that's the check, not a fault.

@@ -6,7 +6,7 @@ The door (`backend/web.go`) is on 127.0.0.1 alone, always, with no setting for t
 
 - **Host** must be `127.0.0.1:<port>`, or 421: a site whose own name was made to lead here (DNS rebinding) says its own name. `localhost` is only led on to 127.0.0.1, so that there's one origin.
 - **Origin** must be the page's on the WebSocket, or 403: a browser lets another site open one, but not lie about where it's from. No CORS headers. The page can't be put in a frame.
-- **`hegemon web`** lets a browser in: a link with a word after `#` (it's in no log), once, for 10 minutes, kept as a hash. An agent's session can't get one for the real server (`pairAllowed`).
+- **`lunokod web`** lets a browser in: a link with a word after `#` (it's in no log), once, for 10 minutes, kept as a hash. An agent's session can't get one for the real server (`pairAllowed`).
 - Then a browser is known by a **key it can't give out** (WebCrypto, ECDSA P-256, not extractable, in IndexedDB): it signs the server's random number with the origin. No cookie: one goes to every port of a host, so any project's site on localhost would get it.
   Nothing secret is sent, so a program that has taken the port while the server is off gets nothing to use later.
 - It may ask only for what's in `webCalls`: chats, their names and order of tasks, schedules, a new topic, pinning and putting away, tasks and undoing what one changed, the inbox, files to look at, what a message, a report or a question names, models, the names of the commands, usage,

@@ -44,4 +44,4 @@
 
 - [Конфиденциальность и безопасность](privacy.md)
 - [Если что-то не работает](troubleshooting.md)
-- [Команда hegemon](command.md)
+- [Команда lunokod](command.md)

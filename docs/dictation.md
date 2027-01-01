@@ -4,7 +4,7 @@ In a browser, on the computer or another device: `docs/web-dictation.md`. On And
 
 ## On the device itself: iPhone, iPad (Dec 27, hgm-ckr3xx) and the Mac app (Dec 28, hgm-jzru56)
 
-GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. The Mac app went through the server to steno until Dec 28; the user: "make the desktop Hegemon use a model too, as the phone does for recognizing the voice, so that it doesn't go over the network but
+GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. The Mac app went through the server to steno until Dec 28; the user: "make the desktop Lunokod use a model too, as the phone does for recognizing the voice, so that it doesn't go over the network but
 is downloaded there by itself and so on". The same code on all three; what's the Mac's own is below, The Mac app. **No sound leaves the device unless its user chose their computer for it** (Dec 31; until then: never; On the computer, below): not after "No", not while it loads, not when the model fails. Never to a cloud or to us. The user, of the time before:
 "we now pretend that there's no recognition over the network on the Mac; the code isn't deleted, but the app has to work as if it weren't there". That was about the old way, steno's.
 The way through the computer (steno, Whisper; most of the rest of this file) is nobody's now, `Dictation.onDevice`: kept in the code, not to be deleted without the user's word. So dictations aren't in `dictations/` any more, from the Mac app neither.
@@ -12,9 +12,9 @@ The way through the computer (steno, Whisper; most of the rest of this file) is 
 - **What the user sees** (their words, Dec 27): the microphone is violet with a small arrow until the model is here (`MicWithoutModel`); a tap asks whether to download; "No" closes the question, the next tap asks again;
   "Download" opens a screen of its own, `VoiceModelScreen`, with the ring, the bar, the checking and preparing. It can be closed: the loading goes on, its progress is round the microphone, a tap brings the screen back. Settings › App › Dictation removes it.
   The microphone is there whatever the computer has (before, only if the computer could recognize).
-- **Where the model comes from**: `<data>/models/<version>/` on the relay (`relay/models.go`), put there by hand: `homebase volume push ~/.hegemon/speech-model/<version> /data/models/<version>` from `~/Dev/hegemon/relay`. The phone gets a token
+- **Where the model comes from**: `<data>/models/<version>/` on the relay (`relay/models.go`), put there by hand: `homebase volume push ~/.lunokod/speech-model/<version> /data/models/<version>` from `~/Dev/lunokod/relay`. The phone gets a token
   from its computer (`GET /api/speech`), so only a device tied to a computer the relay knows loads it. MIT, both the code and the weights' page (huggingface.co/ai-sage/GigaAM-v4): LICENSE goes with the files. Not in git: the repository is public.
-  The Mac's own copy is `~/.hegemon/speech-model/`; the simulator reads that one, so tests don't load it (`-speechLoad YES`: it does). Made by steno's `iphone-demo/convert_gigaam_coreml.py`.
+  The Mac's own copy is `~/.lunokod/speech-model/`; the simulator reads that one, so tests don't load it (`-speechLoad YES`: it does). Made by steno's `iphone-demo/convert_gigaam_coreml.py`.
 - **A new model**: another `version`, sizes and SHA-256 in `VoiceModel.files`, its files on the relay under that name before the app is given out; never change files under an old name. The old one is deleted once the new one is whole.
 - **Loading** (`VoiceModel`): pieces of 16 MB, each a task of a background URLSession, all queued at once, so iOS goes on with the app closed or away; what's here stays. A launch or a new connection asks for the missing ones. Then the SHA-256, and only
   a whole model gets its final folder.
@@ -40,14 +40,14 @@ The way through the computer (steno, Whisper; most of the rest of this file) is 
 
 ### The Mac app
 
-- The model lies in `~/Library/Application Support/ai.semenov.hegemon/speech`, beside the app's keys (Application Support itself is every app's there). Deleting the app leaves it, as macOS does with everything; Settings › App › Dictation › Remove deletes it.
+- The model lies in `~/Library/Application Support/app.lunokod/speech`, beside the app's keys (Application Support itself is every app's there). Deleting the app leaves it, as macOS does with everything; Settings › App › Dictation › Remove deletes it.
 - macOS leaves the graphics chip to an app out of sight, so there's no going over to the processor there (`VoiceModel.noGraphics`). The model goes out of memory after 10 idle minutes. A window hidden or minimized ends the dictation, as leaving the app does on the phone (its scene goes to the background), but the app itself stays "active" for UIKit and hears of nothing, so the model stays its 10 minutes. Another app in front changes nothing.
 - steno isn't installed from the app any more. "This Mac" shows it only where the app itself had put it and no other app uses it, to be removed (`VoiceHere.leftover`, `OldVoiceRow`): 1.2 GB for nothing. The user's own, set up by hand, isn't shown. Removing the server still takes away what the app had put.
 - An Intel Mac has no `Float16` in Swift: there `GigaEngine` turns the model's numbers by Accelerate (Jan 1, when the app began to be built for both processors). Only the conversion was compared, on Apple's chip (no Rosetta here); the app was never started on an Intel Mac.
 - **Memory** (this Mac, a trial copy; `phys_footprint`): the app 65 MB without the model, some 520 while it hears, 150 to 250 between dictations. Loaded in 0.5 to 1.8 s, a step takes about 20 ms. The first preparing after the download took 3.8 s.
 - **Compared** on 157 of the user's recordings (58 min): the graphics chip against the processor, 141 to the letter, 27 other words of 4438; with steno, raw since Dec 27, 8 of 9 to the letter, 2 other words of 290. The phone's build in the simulator hears on the processor only: against the Mac app on the processor, 143 of 157 to the letter, 29 other words of 4435, the same wavering as between the two chips. Not compared: the iPhone itself, on its graphics chip.
 - **The first loading** tried from nothing in a copy with another bundle id, through a slow proxy: the app ended in the middle (macOS goes on loading meanwhile), the network gone for 12 s, then the first dictation; also a model that fails once and twice, the window hidden in the middle, Remove. Nothing about dictation reached the server.
-- **To compare texts**: `open -g -n -W <Hegemon.app> --args -demoHear <folder of wavs> -demoHearOut <file> [-demoHearModel ~/.hegemon/speech-model/<version>] [-demoHearOn processor]` (Debug; `Recognizer.trial`): hears each file as a dictation does, before any window or
+- **To compare texts**: `open -g -n -W <Lunokod.app> --args -demoHear <folder of wavs> -demoHearOut <file> [-demoHearModel ~/.lunokod/speech-model/<version>] [-demoHearOn processor]` (Debug; `Recognizer.trial`): hears each file as a dictation does, before any window or
   connection, writes a line for each and the memory, and quits. `xcrun simctl launch` takes the same arguments. The user's recordings stay on this Mac.
 
 ## From outside the app: the Action button, the Control Center, the lock screen, Siri (hgm-gzkgjd, Dec 31)
@@ -59,7 +59,7 @@ One press and the microphone is on, without looking for a chat. iPhone and iPad.
 - **The page is the chat's own box** (`Composer` with `draftID: "quick"`, `voice`, no plus): the model chosen in the settings, its questions, calls in the middle, the draft. Gone to another app: the dictation ends, the text stays; Cancel drops it.
 - **Pressed again while it listens: what was said goes.** Not listening: the microphone goes on and adds to the text. With a dictation going in a chat's own box nothing happens.
 - **Sending** goes the way of "Share" (`ShareInbox.send`, `docs/share.md`), not of a chat's Outbox: the user walks away, so it goes by itself later if the computer is away. Sent, the chat is under the page. Refused, the words are in the box again with the reason. Before the first words to an agent its consent card comes, as in a chat (`docs/first-launch.md`).
-- **The system's side**: `HegemonWidget/DictateIntent.swift`, in the app and in the widget's extension both (iOS runs it in the app, `DictateAsk` tells RootView), `DictateControl` (the control), `Model/DictateShortcut.swift` (Siri's phrases, Shortcuts). Their texts are read at the build, so not `tr` but `Localizable.strings` and `AppShortcuts.strings` in `en.lproj`, `ru.lproj`.
+- **The system's side**: `LunokodWidget/DictateIntent.swift`, in the app and in the widget's extension both (iOS runs it in the app, `DictateAsk` tells RootView), `DictateControl` (the control), `Model/DictateShortcut.swift` (Siri's phrases, Shortcuts). Their texts are read at the build, so not `tr` but `Localizable.strings` and `AppShortcuts.strings` in `en.lproj`, `ru.lproj`.
 - A page shown by UIKit isn't told `scenePhase`: `followingApp()` gives it, `TaskOver.show` too, so that leaving the app ends a dictation there.
 - Trying it: `-demoQuick YES` is the press; UI test `QuickDictate` (`docs/testing.md`), `ShareTests/testLeftBehind`, `testLastPlace`.
 
@@ -74,14 +74,14 @@ the model runs inside Lunokod for everybody, with nothing to install by hand. So
 - **`hear`, a small program of its own** beside the library, not the server: the server stays one static file (with the library linked in it wouldn't start on some Linuxes at all), a fault in there can't end it, and its 0.5 GB go when it ends. Go without cgo (`purego` opens the library), so all four systems are built on this Mac.
   It gets sound on its input and gives text; opens no file but the model, no connection, keeps nothing. Started at a dictation (1 to 2 s), ended after 10 idle minutes; one that dies is started anew and hears that dictation again.
 - **The files**: `<data>/models/hear-2/<system>/` and a folder for each model on the relay, like the device's model. Sizes and SHA-256 are in `hearing_files.go`, so in the server's signed release: the relay can't slip in a program. Never change what lies under a name: a new `hear` is `hear-3`, there, in `tools/hear.sh` and in the code, and
-  its files go to the relay before that server is installed: `homebase volume push ~/.hegemon/speech-model/<name> /data/models/<name>`. They lie in `hearing/` in the state folder. A load that broke off goes on; it comes only after a yes in the app.
+  its files go to the relay before that server is installed: `homebase volume push ~/.lunokod/speech-model/<name> /data/models/<name>`. They lie in `hearing/` in the state folder. A load that broke off goes on; it comes only after a yes in the app.
 - **It says no by itself**: less than 2 GB of memory in all; less than 700 MB free now; a processor for which there's no build; a step of 640 ms of sound that takes over 400 ms (measured at each start).
 - **Nothing is kept**: the sound is in memory until the final text, a dropped one goes at once, one whose device vanished after 5 minutes. The log has the length only. `keep_dictations` doesn't touch this way. `TestHearing` looks that nothing is written.
 - **A long one goes in parts** (hgm-b4g82g): the computer holds an hour of sound at most (`hearMost`, then 413 with words for the person). The iPhone ends a part at the first pause after 50 minutes, at 55 in any case, takes its text
   and begins the next (`Net/DictationParts.swift`), so the person never meets the limit. `-demoPart <s>` makes parts that short; `SpeechThere.test7Parts`, `SeamsTests`.
 - The gate, its level and the raw text are as on the device. No terms, no replacements.
 - **The quality is the device's**: compared on Dec 31 on 183 of the user's recordings (6,151 words) with what the app's Core ML model gave for them: 0.9% of the words differ, 145 recordings have the same words, 115 are the same to the letter. The differences go both ways ("по токе нам" / "по токенам", "Клод" / "клот") and are mostly one word written together or apart. Neither is better; it isn't a comparison with what was really said.
-  Again: `TestHearingArchive` (`TOWER_HEAR_WAVS`, `_OUT`, `_FILES`), only on this Mac.
+  Again: `TestHearingArchive` (`LUNOKOD_HEAR_WAVS`, `_OUT`, `_FILES`), only on this Mac.
 
 **In the app**: `Voice/SpeechPlace.swift` (where, and what was measured), `ComputerVoice` there (the computer's model), `Net/Dictation.swift` (`hearThere`), the questions in `Views/VoiceModelScreen.swift`, the list in the settings in `Views/SpeechModels.swift`.
 
@@ -136,7 +136,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   - GigaAM v4, the same sentences: ru 5.9, en 8.0.
   - So Multilingual is ahead of Nemotron in every language both know: it's first in the list. Ukrainian found out by itself sometimes comes in Latin letters; told, it doesn't.
 - **Not tried**: `hear-2` on Linux and on an Intel Mac (`hear-1` was); the languages by somebody who speaks them; Bashkir, Tatar, Kyrgyz, Turkmen, Azerbaijani and Nemotron's smaller ones by nothing at all.
-- Again: `TestHearingArchive` with `TOWER_HEAR_MODEL`, `TOWER_HEAR_LANG`.
+- Again: `TestHearingArchive` with `LUNOKOD_HEAR_MODEL`, `LUNOKOD_HEAR_LANG`.
 
 ## The old way through the computer: kept in the code, used by no app since Dec 28
 
@@ -145,8 +145,8 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   one (~2 GB). The backend calls it at `ws://127.0.0.1:8190/v1/stream`, not through steno's relay; the
   app didn't change. The microphone, the panel, the typing and the archive stay here. Its protocol is
   `~/Dev/steno/docs/protocol.md`; it's another project, with its own chat: change nothing there from here.
-  - The key: `steno app add hegemon` printed it into `~/.config/hegemon/steno.key` (0600; a scratch
-    server takes that one). A new one: `steno app revoke hegemon`, then the same again.
+  - The key: `steno app add lunokod` printed it into `~/.config/lunokod/steno.key` (0600; a scratch
+    server takes that one). A new one: `steno app revoke lunokod`, then the same again.
   - steno has the gate and the English words, so it gets all of the sound;
     `"dictation_gate"` in the config goes to it as `gate_db`. **steno puts no words right any more** (Dec 27, its hgm-xhubhc, the user asked): what's said below of terms, `baseTerms` and `chatTerms` is history.
   - A lost connection: the same session goes on. steno restarted: a new session hears everything
@@ -181,13 +181,13 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   rewrites all the time and writes every "э-э-э"; with `no_verbatim` it drops real words. Soniox
   ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: `"whisper"`
   for Whisper alone, else steno. Tests and scratch servers use the real steno too (the user
-  asked, Dec 22; it was Whisper), and with no `models` in their `TOWER_STATE` the installed Whisper (`installed`).
-  `TOWER_STENO_URL=ws://127.0.0.1:1/` on a scratch server is steno not running. `TestDictation` fails if Whisper had to step in, and keeps nothing
+  asked, Dec 22; it was Whisper), and with no `models` in their `LUNOKOD_STATE` the installed Whisper (`installed`).
+  `LUNOKOD_STENO_URL=ws://127.0.0.1:1/` on a scratch server is steno not running. `TestDictation` fails if Whisper had to step in, and keeps nothing
   in the real archive. `TestSteno*` run against a stand-in server, `TestGiga*` a stand-in process.
   OpenAI's `gpt-live-transcribe` did it for a few hours on Dec 22 ($0.017 a minute, ~1.0 s to a
   word) and was taken out that day (the user: not needed now); the code is in git before that,
   `backend/dictation_live.go`. The rule from then stands: nothing from a chat (`chatTerms`) goes to
-  an outside service, and tests don't spend money. `TOWER_DICT_ENGINE=whisper` with `TestDictation`
+  an outside service, and tests don't spend money. `LUNOKOD_DICT_ENGINE=whisper` with `TestDictation`
   tries Whisper alone; `TestGigaDies` checks it takes over.
   Quiet isn't given to the live model (steno's `gate.go`, from `backend/dictation_gate.go`; the user asked, Dec 22): a TV in the room was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
@@ -199,10 +199,10 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
   A dictation that broke off is forgotten after `hearTTL` whether a program of speech runs or not (`sweepWhileHeard`): eight left behind meant "too many at once" till a restart. `TestSeamHeardForgotten`.
   **Recordings are kept only with `"keep_dictations": true` in `config.json`** (Dec 31, hgm-k6ehrr): the user's own Mac has it, for comparing models, and nobody else ever will by
-  themselves: no setting in the app, not said anywhere to people. Without it the sound is recognized and forgotten. What was kept before stays, `hegemon dictations` shows it.
+  themselves: no setting in the app, not said anywhere to people. Without it the sound is recognized and forgotten. What was kept before stays, `lunokod dictations` shows it.
   There every dictation of this old way is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
   and a .json (text, engine, seconds; some of Dec 22's have OpenAI's bill) in `dictations/<day>/` in the state
-  folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
+  folder, dropped ones too; `lunokod dictations [days]` sums up the days. ~2 MB a minute, never
   deleted. Real recordings to try settings on; ask before sending them to any outside service.
   From a word said to a word shown, besides the model (measured Dec 22): the pieces' step half of
   itself each way (it was 0.5 s, now 0.15), the relay ~33 ms there and back from the Mac; typing
@@ -210,7 +210,7 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   The phone logs its round trips after each dictation (`probe.log`: "dictation: N pieces").
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
-  another project of the user's, in `~/Library/Application Support/hegemon/models`), forced to Russian.
+  another project of the user's, in `~/Library/Application Support/lunokod/models`), forced to Russian.
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
   (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac
@@ -239,14 +239,14 @@ So this is a setting for taste on purpose, against the rule of CLAUDE.md, "One w
   ScrollView: following growing text, it left the last line cut in half; the layout holds the
   bottom and a drag pulls older lines back. After a part is committed the Mac answers with the
   text from before it (`settling`) until the tail is read again, or the last lines vanished for a
-  moment. `DictationPanel` drives it (`TEST_RUNNER_TOWER_WAV=<16 kHz mono wav, 25 s or more, a
+  moment. `DictationPanel` drives it (`TEST_RUNNER_LUNOKOD_WAV=<16 kHz mono wav, 25 s or more, a
   plain 44-byte header>`; `say -v Milena -o` makes one silently). Recording stays in
   `.measurement`, iOS's least processed: Apple's voice processing with Voice Isolation was tried
   (a371fe1, 7a2ff2e; the user asked, Dec 22) and taken out, it picked up a YouTube video the plain
   microphone left alone (likely its automatic gain raising quiet sounds between words). The Mac app needs the audio-input entitlement
-  (hardened runtime, `HegemonMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
+  (hardened runtime, `LunokodMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
   dictates a file in the simulator; don't play test audio through the speakers (the user hears
-  it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
+  it). `LUNOKOD_DICT_WAV=<wav> [LUNOKOD_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
   through the server at real pace.
 
 ## Voxtral Realtime, compared and not taken (Dec 22)
@@ -322,7 +322,7 @@ On the iPhone and iPad these stop the engine without an error; the app went on s
 - **Given up** after two minutes of being held (nobody expects to be recorded after a long call), or ten seconds of trying with nobody holding it. Then all that was heard is recognized to the end, goes into the field, and a message says why; it isn't sent by itself.
   Stop and Send work meanwhile as always. A call answered on the full screen puts the app in the background, which ends the dictation as before, with its text in the field.
 - Half a second of silence goes in where it was cut, so that a broken word and the next one don't become one.
-- To try it: `-demoDictateFile <wav> -demoDictateCut <s> [-demoDictateBack <s>]` (Debug): the file stands in for the microphone, and the app sends itself the notices. UI test `DictationCut` (`TOWER_CHAT`, `TOWER_WAVS` with long.wav), server and tie by `tools/speech-there.sh`.
+- To try it: `-demoDictateFile <wav> -demoDictateCut <s> [-demoDictateBack <s>]` (Debug): the file stands in for the microphone, and the app sends itself the notices. UI test `DictationCut` (`LUNOKOD_CHAT`, `LUNOKOD_WAVS` with long.wav), server and tie by `tools/speech-there.sh`.
   A simulator has no calls, no Siri with the microphone, no headsets: which notices a real iPhone sends, and in what order, wasn't seen. The app's log says it: `microphone: taken away, reason ...`, `given back`, `goes on`, `given up`.
 
 ## The microphone on the Mac (Dec 27, hgm-k2xjxy)
@@ -340,6 +340,6 @@ app's log begins that evening, the system's keeps no more), so it isn't known wh
 - On the Mac, while recording (the iPhone: above): no sound at all for 1.5 s takes the next way, sound that stopped for 0.7 s opens it again from the first. It watches the sound,
   not the notices of a changed setup: reopening at each of those went round in a loop on the iPhone once (7a2ff2e).
 - "No microphone" only if there is none; else "The microphone is there, but it didn't turn on (code)". Each failed way goes to the app's log with its code (`microphone: way 0, ...`).
-- **To check it on the Mac** without the user's window: `open -g -n <the built Hegemon.app> --args -demoMic /tmp/mic.txt` (Debug). Before any window or connection it opens the
+- **To check it on the Mac** without the user's window: `open -g -n <the built Lunokod.app> --args -demoMic /tmp/mic.txt` (Debug). Before any window or connection it opens the
   microphone in every way, also after a cut-off engine, after failed ways and after playing (silence), writes how much sound came and its peak (never the sound), and quits, in 25 s. The build signed as the
   app has the app's own permission, so macOS asks nothing. The iPhone's microphone isn't opened. Not in the simulator without need: it takes the Mac's microphone, and macOS may ask for it.

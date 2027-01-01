@@ -48,7 +48,7 @@ To see it: `tools/web-typing.mjs`, either page, any width, with a delay of the n
 
 ## Trying it
 
-- Dictation, Dec 31, on a scratch server with the real model (`TOWER_HEARING`, a local relay with the models for the download, as `tools/speech-there.sh` has it): Chromium at 1440, 1000 and 390, WebKit (not Safari itself) once. Stop, into the middle, Esc, the cross,
+- Dictation, Dec 31, on a scratch server with the real model (`LUNOKOD_HEARING`, a local relay with the models for the download, as `tools/speech-there.sh` has it): Chromium at 1440, 1000 and 390, WebKit (not Safari itself) once. Stop, into the middle, Esc, the cross,
   Enter, a refusal, the download, the server gone in the middle and back: not a word lost. **Not with a real microphone**: Playwright's Chromium hangs in `getUserMedia` on this Mac even with its fake device, so `MediaDevices.prototype.getUserMedia` was replaced by a stream of a recording.
 - From other devices (hgm-bmyzds, Dec 31), a scratch relay and server: Chromium at 1440, WebKit at 390, Safari of the iPhone's simulator, a recording for the microphone in all (the simulator's own is the Mac's). The download, the consent, the relay gone in the middle of a phrase, the computer away: no word lost.
   Safari there can't keep the browser's X25519 key (hgm-66z5ym), so a trial build kept it otherwise. It gives the screen's lock only soon after a tap. The real question about the microphone wasn't seen.

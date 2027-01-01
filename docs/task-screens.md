@@ -72,7 +72,7 @@
     or another agent finds them. The secret is the project's. The app sends these to `answerwith`, not `answertodo`: an older server would drop them without a word, this way it refuses.
     A ready answer takes along what's attached in the box, with the words there (they say what a secret is), since the page closes; words alone stay in the box.
     With files the page stays until they're uploaded. If it fails, everything is back in the box. `TestAnswerAttached`, `TestAnswerWithTask`, `TaskAnswer` (UI).
-  - Answered in the project's chat (hgm-vnnr5x, Dec 25): `hegemon task answer` takes along the pictures, files and secrets of the user's last message (`answerFromChat`,
+  - Answered in the project's chat (hgm-vnnr5x, Dec 25): `lunokod task answer` takes along the pictures, files and secrets of the user's last message (`answerFromChat`,
     `lastAttached`) and says so to the chat's agent. Once per message: a second answer to the task from the same message goes without them (`Todo.AnswerFrom`). Such a secret is
     the chat message's: the session gets its ID, and deleting the task before the answer went leaves it (`todoExtra.Lent`). Chats already going hear of it by `promptRev` 20
     (`answerNote`). `TestAnswerFromChat`.
@@ -118,7 +118,7 @@
     - A card in a list or a chat: the title, the state and one line of what matters now with its name (Question, Result, Now). A new one has no line: its text there looked like the agent's words.
     - `TaskTalk/testStates`, staged by `tools/stage-talk.py`.
   - A talk on the task's page (`backend/task_talk.go`; the user, Dec 25: "I want to ask before I answer"). A tapped answer is the decision, the task goes on and the page closes. What's written in the box is a talk (`saytodo`, API 6): the task stays in "needs you" with its question and
-    buttons, its agent answers on the page. No switch between the two: the agent tells from the words, and says "they have decided" by `hegemon task go`; when in doubt it answers and goes on waiting. `hegemon task blocked` in a talk puts a new question in place of the old one.
+    buttons, its agent answers on the page. No switch between the two: the agent tells from the words, and says "they have decided" by `lunokod task go`; when in doubt it answers and goes on waiting. `lunokod task blocked` in a talk puts a new question in place of the old one.
     - It doesn't wait for the queue nor count among the tasks at once. The session is opened read-only in the project's folder (`settleIn`), so nothing changes until it's decided; `done`, `step` and the like are refused. A session that's doing another task takes the words as they come.
     - A finished task is talked to the same way: a question is answered, more work reopens it.
     - Kept in `Todo.Talking` (a restart sends the words again, twice at most) and in the events `said`, `replied`, `silent`; the app gets the last report and what came after it as `thread`.

@@ -41,7 +41,7 @@ Drafts, sent by nobody yet. In [brackets]: to be filled in. The facts are from t
 > 2. The command shows a QR code. In the app tap "Scan the code", or "Type the digits" and enter the nine digits under it.
 > 3. If no agent is installed there, the app helps to install one and sign in.
 > 4. Create a project and write what to do.
-> To remove it: ~/.local/bin/hegemon uninstall
+> To remove it: ~/.local/bin/lunokod uninstall
 >
 > PERMISSIONS
 > Microphone: dictation, recognized on the device. Camera: scanning the QR code, taking pictures to attach. Photos: attaching and saving pictures. Local network: a direct connection to the user's computer. Notifications: an agent is done or waits for an answer.

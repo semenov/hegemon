@@ -6,14 +6,14 @@
   the text (`secrets` in the message, end to end encrypted as the rest) into
   `secrets/<id>.json` in the state folder (0600; not the Mac's keychain: its dialogs would wait on
   the Mac), the chat keeps only the ID (`Item.secrets`), Claude gets `secretsNote` with the ID, names it
-  and uses it by `hegemon secret run NAME -- command`: an environment variable, `•••` in the output
+  and uses it by `lunokod secret run NAME -- command`: an environment variable, `•••` in the output
   (`redactor`: also in pieces, base64, URL-escaped). `secret write NAME .env` only where git ignores
   the file; `list`, `rm`, `name --replace`. A secret belongs to the chat's folder and moves with a
   rename (`moveFolder`); deleting a project leaves its secrets. `secretsPrompt` (new chats, old ones after a
   compact) tells Claude of them. It stops leaks by accident, not a Claude set on reading the file.
   Talked over and not built: asking before each use, a
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
-  With an answer to a task too (`docs/task-screens.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
+  With an answer to a task too (`docs/task-screens.md`, answer.go). `LUNOKOD_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_LUNOKOD_SECRET`).
 
 - **For all projects, and the screen "Secrets"** (hgm-cbcez4, Jan 1; `backend/secrets_api.go`, `Model/Secrets.swift`, `Views/SecretsSheet.swift`). The user: some secrets are "global, for all chats", and sometimes one has to be fetched from the Mac
   to the iPhone. Of the ways talked over they chose "the screen and cards" (the cards: below).
@@ -26,24 +26,24 @@
   - Both sheets empty their secure field before they close: closed with something typed in it, iOS lays "Save Password?" over the app (seen in the simulator; `.oneTimeCode` didn't help).
   - A name is typed in any words and language, `SecretName` makes `TELEGRAM_BOT_TOKEN` of it. One attached to a message is still named by the agent; the switch "For all projects" there goes as `shared_secrets`.
   - **The agents**: names only, as before; `secret list` marks those for all. `rm` and a new name for one that has it want `--shared`, so that no agent takes it from the other projects by the way. Chats already going aren't told (`promptRev` not raised): `list` says it.
-  - UI test `SecretsScreen` (`TOWER_CHAT`, a scratch server).
+  - UI test `SecretsScreen` (`LUNOKOD_CHAT`, a scratch server).
 
 - **Cards in the chat** (hgm-ewnfey, Jan 1; `backend/secret_cards.go`, `Views/SecretCards.swift`; the protocol: Cards with a secret). The user agreed to both ways:
-  - **Given** (`hegemon secret give NAME`, or `--file path`, up to 1 MB: a signing key, a .p8): a `notice` with `input.secret`, dots, then Face ID, show, copy for a minute, share. From a task it stands in the project's chat and is a notice in the inbox.
+  - **Given** (`lunokod secret give NAME`, or `--file path`, up to 1 MB: a signing key, a .p8): a `notice` with `input.secret`, dots, then Face ID, show, copy for a minute, share. From a task it stands in the project's chat and is a notice in the inbox.
     The card holds the ID or the path; the value is read when the device asks (`GET /api/chats/:id/secret`), not for a browser. A shared file lies on the phone in `tmp/given`, guarded, till the share panel closes; leftovers go at the next start.
-  - **Asked for** (`hegemon secret ask NAME`, why on standard input, 30 characters at least; `--shared` proposes all projects): in a chat an open question without ready answers, in a task `blocked`, so the inbox and the push are as for others.
+  - **Asked for** (`lunokod secret ask NAME`, why on standard input, 30 characters at least; `--shared` proposes all projects): in a chat an open question without ready answers, in a task `blocked`, so the inbox and the push are as for others.
     The key goes by `POST /api/secrets/given`, is kept under the asked name, and the agent gets the same note as with an attached one and goes on. One that exists is refused without `--replace`.
   - Attached by the plus, or added on the screen "Secrets" under that name: that closes the card too (`keysCame`, `secretArrived`).
-  - **Made up** (`hegemon secret new NAME [--length=n]`), or taken from a command's output (`… | hegemon secret put NAME`): kept, only the name is printed.
+  - **Made up** (`lunokod secret new NAME [--length=n]`), or taken from a command's output (`… | lunokod secret put NAME`): kept, only the name is printed.
   - The value is in no item, log, push or inbox entry (`TestSecretAskedInChat`, `TestSecretGiven`). An app without cards (the browser, an old one) shows the item's text: what's needed, and the plus.
   - Chats already going are told by `promptRev`. In the feed no field opens the keyboard: a tap on it opens the sheet.
   - The system's `PasteButton` works in the sheet and gets no touches inside the feed or a scrolled page (seen in the simulator, XCUITest), so the card's field only opens the sheet.
-  - UI test `SecretCards` (`TOWER_CHAT`), on a scratch server with `tools/claude-mock.py`, `CLAUDE_MOCK_RULES`: at "cards please" it runs `secret new`, `give`, `give --file`, two `ask`; at the keys' names it says "goes on".
+  - UI test `SecretCards` (`LUNOKOD_CHAT`), on a scratch server with `tools/claude-mock.py`, `CLAUDE_MOCK_RULES`: at "cards please" it runs `secret new`, `give`, `give --file`, two `ask`; at the keys' names it says "goes on".
 
 - Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.
 - Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple
   key). The computer encrypts a note and signs the request (`backend/push.go`), the relay hands it to Apple with the key
-  (`relay/push.go`, `POST /v1/push`), the phone decrypts it before it's shown (`ios/HegemonNotify`, a notification
+  (`relay/push.go`, `POST /v1/push`), the phone decrypts it before it's shown (`ios/LunokodNotify`, a notification
   service extension; `ios/Shared/PushBox.swift`). It looks as before: the project and the start of the answer. When it can't be
   decrypted, "New message" / "Новое сообщение", which the relay picks by the app's language the computer names (a `loc-key` goes by the phone's), e.g. after the phone restarted and before it's first unlocked,
   or from an app older than Dec 24.
@@ -51,7 +51,7 @@
     between Claude proposed encrypting it, and they didn't object.
   - **The key** of a note: HKDF of the static X25519 keys that pairing left on both sides (`hegemon-push-v1`), so nothing was
     added to the pairing and phones paired before have it. No forward secrecy, unlike the chat's channel. The app leaves it for the
-    extension in a keychain group of the two, `<team>.ai.semenov.hegemon.push` (`PushKeys`), on each connect; the phone's own key stays the app's. For the lock screen's card also in a file (`docs/lock-screen.md`).
+    extension in a keychain group of the two, `<team>.app.lunokod.push` (`PushKeys`), on each connect; the phone's own key stays the app's. For the lock screen's card also in a file (`docs/lock-screen.md`).
   - **What the relay sees**: which computer, which phone's address, when, how long, in which language, with sound or not. Not the chat: it's in the box, and the collapse ID
     is an HMAC of it. The log has the start of the computer's ID, never an address. It keeps nothing on disk.
   - **Who may send, and to whom**: the request is signed with the computer's key (its ID is the key's hash, as when it signs in) over the
@@ -68,7 +68,7 @@
     TestFlight also needs `aps-environment` production, which Xcode puts in itself on export.
   - The computer tries again after 2, 10 and 30 s if the relay or Apple doesn't answer; an address Apple calls dead (410) is dropped.
   - Buttons in a note, the work on the lock screen, the widget: `docs/lock-screen.md`.
-  - `hegemon push-test [--to <device>] [text]` sends one to every phone, or to that one, and says what came of it (no need for the server to run the same version).
+  - `lunokod push-test [--to <device>] [text]` sends one to every phone, or to that one, and says what came of it (no need for the server to run the same version).
     `tools/push-check.sh <key.p8> <team>`: the whole way with real pushes to a simulator with the app closed, one readable and one not
     (`PushTap/testReal`). Simulators on Apple silicon do get real pushes and run the extension.
   - The key on the relay: `docs/mine.md`. Without it the relay says "push: off" at its start and answers 503.

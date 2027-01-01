@@ -11,7 +11,7 @@ Tudo o que está na pasta `~/Dev` do seu computador é um projeto. Coloque uma p
 A pasta está em outro lugar e precisa continuar lá? Execute dentro dela, no computador:
 
 ```sh
-~/.local/bin/hegemon add
+~/.local/bin/lunokod add
 ```
 
 ## Encontre-se na lista
@@ -30,4 +30,4 @@ Se você tem um só projeto, o app abre direto no chat dele, e a lista fica um p
 | **Arquivar** | Sai da lista e volta com **Desarquivar** | Fica |
 | **Excluir** | Vai para **Chats excluídos**, nos ajustes | Vai para o Lixo |
 
-Uma pasta conectada com `hegemon add` nunca é jogada fora: o projeto sai do app, e a pasta fica onde estava.
+Uma pasta conectada com `lunokod add` nunca é jogada fora: o projeto sai do app, e a pasta fica onde estava.

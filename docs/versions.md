@@ -54,7 +54,7 @@ A name is for a thing that one side has to know of the other before it acts. So 
 
 **When something new is made**:
 - it needs the server to have it: a name in `serverCan` and in `docs/protocol.md`, and the app asks `server.can("…")`. `apiVersion` stays;
-- the app is worse without it: raise `apiVersion` and `AppVersion.server` too. Not for every new thing: a nudge that's always there isn't read. In an app for others only after a server with that number is *released*, or `hegemon update` has nothing to give them;
+- the app is worse without it: raise `apiVersion` and `AppVersion.server` too. Not for every new thing: a nudge that's always there isn't read. In an app for others only after a server with that number is *released*, or `lunokod update` has nothing to give them;
 - an old app misses something: raise `AppVersion.api` and `wanted` of *that* app in `appRules`, once its new version can be got;
 - an app is released (people can get it): its version into `appsOut` (`relay/about.go`), and the relay deployed. Empty now, no app is released. Android's: `docs/android-release.md`.
 
@@ -67,7 +67,7 @@ A name is for a thing that one side has to know of the other before it acts. So 
 
 Over the list: the line of rule 4 (`OldComputerNote`), only with a server before API 3. Settings: the app's version under App; the computer's under the computer, and there the note with the command (`UpdateComputerNote`). A mint dot on the gear when either is to be updated.
 In place of what an old server doesn't have: the settings, an agent's card, devices, email, history. Any call it doesn't know (`unknown_call`) becomes `StoreError.oldComputer`, in one place (`AppStore.call`).
-The list of devices names those whose app is old. The command depends on the server (`Update.computerHow`): released, `~/.local/bin/hegemon update`; from the sources, `git pull && make install`; `ready` (a new version is there and
+The list of devices names those whose app is old. The command depends on the server (`Update.computerHow`): released, `~/.local/bin/lunokod update`; from the sources, `git pull && make install`; `ready` (a new version is there and
 the server goes over to it within ten minutes): nothing to do; `newer`, `newer_why`: it couldn't install itself, and why.
 
 ## A request sent twice
@@ -81,12 +81,12 @@ Since API 3 `backend/repeat.go` does it once and gives the first one's answer to
 
 ## Trying it
 
-`Versions` (UI test) beside `tools/versions.sh <dir> <port> <sim>`: `<dir>` has `relayd` and any version's `hegemon`; it loses the answer to one change on the way and breaks the connection. The released 0.1.0:
-`curl -fsSL https://lunokod.semenov.ai/dl/0.1.0/hegemon-darwin-arm64.gz | gunzip`, with `TOWER_OLD=1`. An app from before: `git archive <commit>` into a folder, build there. In `serve.log` the change is once, then "came again: the same answer".
+`Versions` (UI test) beside `tools/versions.sh <dir> <port> <sim>`: `<dir>` has `relayd` and any version's `lunokod`; it loses the answer to one change on the way and breaks the connection. The released 0.1.0:
+`curl -fsSL https://lunokod.semenov.ai/dl/0.1.0/lunokod-darwin-arm64.gz | gunzip`, with `LUNOKOD_OLD=1`. An app from before: `git archive <commit>` into a folder, build there. In `serve.log` the change is once, then "came again: the same answer".
 A release build has to compile: `xcodebuild -configuration Release` now and then; `Log.probe` does nothing in it.
 
 **What was tried, Dec 31** (hgm-8yyjwe), in the simulator and with a Go client: today's app with the released server 0.1.0 (the line over the list, the settings), with today's, and with today's server behind the relay from before; the apps of Dec 24 and of that night
-with today's server and relay; the server from before behind today's relay. For an app that's too old, a wished one and a released one: a server with other `appRules`, a relay with an `appsOut`, `TOWER_LOOK=1`.
+with today's server and relay; the server from before behind today's relay. For an app that's too old, a wished one and a released one: a server with other `appRules`, a relay with an `appsOut`, `LUNOKOD_LOOK=1`.
 
 **The numbers until 16**; since then new things have names only.
 

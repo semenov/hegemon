@@ -11,7 +11,7 @@ Tout ce qui est dans le dossier `~/Dev` de votre ordinateur est un projet. Dépo
 Le dossier est ailleurs et doit y rester ? Lancez ceci dans ce dossier, sur l’ordinateur :
 
 ```sh
-~/.local/bin/hegemon add
+~/.local/bin/lunokod add
 ```
 
 ## S’y retrouver dans la liste
@@ -30,4 +30,4 @@ Si vous n’avez qu’un projet, l’app s’ouvre directement dans son chat, et
 | **Archiver** | Quitte la liste, revient avec **Désarchiver** | Reste |
 | **Supprimer** | Va dans **Chats supprimés**, dans les réglages | Va dans la corbeille |
 
-Un dossier ajouté avec `hegemon add` n’est jamais jeté : le projet quitte l’app, et le dossier reste où il était.
+Un dossier ajouté avec `lunokod add` n’est jamais jeté : le projet quitte l’app, et le dossier reste où il était.

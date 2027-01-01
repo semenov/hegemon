@@ -12,12 +12,12 @@ sees nothing new and has no path of its own for it, nothing is published, no tun
   The chat and what goes to the agent have `localhost`.
   Plain http to such a name has to be allowed: `NSExceptionDomains` in `project.yml`, `NSAllowsLocalNetworking` isn't enough for it.
   On a Mac only when it looks at another computer: on the computer itself the browser opens the site. Not solved: a page that calls `http://localhost:<another port>` by its full address goes to the device itself.
-- **A page from the files has a second way, without the proxy** (`Net/SitePlain.swift`): if its address doesn't load, whatever the reason, it's asked for anew by `hegemon-page://localhost/...`, a scheme of ours, over the same tunnel and from the same handler on the computer, so with the same refusals.
+- **A page from the files has a second way, without the proxy** (`Net/SitePlain.swift`): if its address doesn't load, whatever the reason, it's asked for anew by `lunokod-page://localhost/...`, a scheme of ours, over the same tunnel and from the same handler on the computer, so with the same refusals.
   Not for a project's server: no WebSocket and no cookies there.
 - **Each step is in the app's log**, "site: ...": the proxy listens, the web view came to it, what it asked for, the computer answers, the error's code. From the phone: `Documents/probe.log` (`Net/Log.swift`), copied without starting the app.
-- **Only what there's a reason for opens** (`owns` in `site.go`). The port's listener, or a program above it, was started by a chat or a task of this project (`HEGEMON_CHAT`), or by us for a look, or it works in the project's folder or a copy of it. One that another project's chat started never does; nor does Lunokod's own.
+- **Only what there's a reason for opens** (`owns` in `site.go`). The port's listener, or a program above it, was started by a chat or a task of this project (`LUNOKOD_CHAT`), or by us for a look, or it works in the project's folder or a copy of it. One that another project's chat started never does; nor does Lunokod's own.
   It's asked anew for each connection of the page, so a page can't reach other ports either, nor the home network: the proxy takes only `localhost`. The rest of the internet the page gets from the phone itself, as any page does.
-- **The agent says how a site is started**: `hegemon site --port 5173 -- npm run dev`. The command is tried at once in the agent's own session, stopped and noted (`state/sites.json`). So agents still clean up after themselves, and the site opens weeks later. **The user's tap starts it**: the first time the command is shown and there's a button, afterwards the link
+- **The agent says how a site is started**: `lunokod site --port 5173 -- npm run dev`. The command is tried at once in the agent's own session, stopped and noted (`state/sites.json`). So agents still clean up after themselves, and the site opens weeks later. **The user's tap starts it**: the first time the command is shown and there's a button, afterwards the link
   itself does it, while the command is the same. It ends by itself 15 minutes after nobody looks, in 8 hours at the latest, also over the server's restart (`watchSites`).
 - **Not known how**: the page says so, and the button asks the chat. No guessing by `package.json`: a guess would run something nobody has looked at.
 - **On the very Mac the site is on** it opens in the browser; our page only when there's something to say or to start first. (The opening itself wasn't tried on a Mac in the task: clicks can't be made there, `docs/mac-ipad.md`.)
@@ -59,12 +59,12 @@ The app has long shown `![…](path)` in a report, and nobody had told the agent
 
 ## The code
 
-Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams), `Net/SitePlain.swift` (a page without the proxy),
+Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`lunokod site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams), `Net/SitePlain.swift` (a page without the proxy),
 `Model/Site.swift`, `Views/SitePage.swift`; `Model/SitePlace.swift` and `Views/SitePointing.swift` for places. In the background iOS takes the proxy's socket away: on return it's opened anew and the page stays as it was. Protocol: `docs/protocol.md`, Sites.
 
 ## Trying it
 
-`tools/site.sh <dir> <port> <simulator>` in the background: a project with Vite, a built page, somebody else's port 18499, a command that fails, a relay and a server; `KBPS=400` makes the wire slow. Then the UI test `SiteLook` (`TOWER_SHOTS`, `TOWER_WEB=<dir>/projects/shop/web`; `SLOW=1`); `touch <dir>/stop` ends it.
+`tools/site.sh <dir> <port> <simulator>` in the background: a project with Vite, a built page, somebody else's port 18499, a command that fails, a relay and a server; `KBPS=400` makes the wire slow. Then the UI test `SiteLook` (`LUNOKOD_SHOTS`, `LUNOKOD_WEB=<dir>/projects/shop/web`; `SLOW=1`); `touch <dir>/stop` ends it.
 `NOPROXY=1` with `SiteLook/testPage`: the web view is given a proxy that refuses, and the page comes by the second way. (With none at all the simulator opens what this Mac has on port 80.)
 Before the test wait until the app's settings have `macs` (`plutil -p`), and close it: `xcodebuild` puts the app in anew, and a tie a few seconds old was lost with that.
 **The simulator shares the Mac's localhost**, so a page that opens there doesn't prove that it went by the proxy: what does is "foreign: refused" on the page, whose port is open on the Mac.

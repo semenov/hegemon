@@ -45,10 +45,10 @@ The user, on three reviewers' proposals: "Да, сделай всё". No tour, n
 - **"Around repositories" isn't beside the very first project**, only once there's a folder in the projects.
 - The first launch says what works where, without "server": `docs/first-launch.md`.
 
-UI test `Newcomer/testHints` (`TOWER_CASE` empty, fresh, begun, one or many).
+UI test `Newcomer/testHints` (`LUNOKOD_CASE` empty, fresh, begun, one or many).
 
 ## Looking at it
 
-`tools/person.sh <dir with relayd and hegemon> <port> <simulator> <case>` stages and starts a relay and a server (`tools/stage-person.py`: empty, fresh, begun, one, three, two, many) and ties the app;
-then `FewProjects` with `TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`: `testLook` shoots, `testOne` (case one) goes from the launch in the chat to a second project.
+`tools/person.sh <dir with relayd and lunokod> <port> <simulator> <case>` stages and starts a relay and a server (`tools/stage-person.py`: empty, fresh, begun, one, three, two, many) and ties the app;
+then `FewProjects` with `LUNOKOD_CASE`, `LUNOKOD_SHOTS`, `LUNOKOD_RU=1`: `testLook` shoots, `testOne` (case one) goes from the launch in the chat to a second project.
 A UI test that begins at the list on a server with one project wants `-startAtList YES`. With `-` for the simulator the next case comes to the app tied already.

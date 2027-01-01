@@ -5,7 +5,7 @@ the Mac app is tied by a QR code or digits, and is never asked for an email. The
 
 ## Signing the computer in
 
-- Asked for nowhere by itself since hgm-vjbxzc (Dec 25): everything works without it. `hegemon login [email]`, or Settings, Email in the app (`AccountSheet`). The computer asks the relay
+- Asked for nowhere by itself since hgm-vjbxzc (Dec 25): everything works without it. `lunokod login [email]`, or Settings, Email in the app (`AccountSheet`). The computer asks the relay
   (`POST /v1/computer/signin`, signed with the computer's own key: `hegemon-computer-v1`, `relay/push.go` `signedBody`), the relay sends a letter.
 - The link is `/signin#<token>`: after the `#`, so it's in no log. The page names the computer, shows four digits, the same as the computer does, and
   lets it in by a **button**: mail programs open links by themselves, and that alone must not sign anybody in. 15 minutes, once.
@@ -36,7 +36,7 @@ Apple's rule 5.1.1(v): what can be made in the app can be deleted there. Setting
 - The button is there only when the relay names `erase` in `/v1/about`: until such a relay is deployed nobody sees it.
 - A computer that's off can't sign: the page says to turn it on, or to sign another one in with the same email and delete it there.
 - Letters' limits keep the address in memory for up to a day; without that, deleting would be a way around them. A reported problem's address is a letter of its own (`relay/reports.go`).
-- `hegemon` in a terminal has only `logout`. On Android it's as on the iPhone (`AccountPage`).
+- `lunokod` in a terminal has only `logout`. On Android it's as on the iPhone (`AccountPage`).
 - Tests: `TestErase` in the relay and in `backend/account_test.go`; `Connecting/testEmail`.
 
 ## Strangers (hgm-n8wtg8, Dec 29)
@@ -47,7 +47,7 @@ A computer's key costs nothing to make, so limits by computer alone held nobody 
 - **The network** a computer connected from counts too, unless it has an email: 800 MB of files, 240 notifications, 6 GB of the model, 6 of its 12 turns.
 - **Newcomers**, for their first day, have together no more than a part: 1 GB of files, 120 notifications and one a second, 20 GB of the model. One alone notices nothing.
 - All in memory: nothing is kept on the disk of a computer without an email. After a restart of the relay whoever comes in the first ten minutes counts as here before; one that slept through it is a newcomer for a day.
-- A code's room is still given to a computer that isn't connected (`hegemon pair` right after installing asks before it is), but few: 5 for a network, 100 for all.
+- A code's room is still given to a computer that isn't connected (`lunokod pair` right after installing asks before it is), but few: 5 for a network, 100 for all.
 - `limits.use` keeps a bucket only when it lets through, 50,000 at most. 400 connections and requests for a network. An upload or a load of the model that stands still is ended.
 - `accounts.json` isn't written at each connection: the times go with the next change, or every ten minutes.
 - Left as it is: somebody with many networks who waits a day is no newcomer, and anybody with several emails has a computer for each. Then it's time for `SIGNIN_REQUIRED`.
@@ -82,37 +82,37 @@ The container has 128 MB, and one computer could fill it: 30 messages of 4 MB th
 ## The digits
 
 `481 052 937`: the first three are the room, given out by the relay and saying which computer; the last six are the secret, and the relay never gets them. Both sides
-run CPace, a password-authenticated exchange (`backend/code.go`, `ios/Hegemon/Net/PairCode.swift`), and through it goes the very link the QR code has; from there it's the ordinary pairing.
+run CPace, a password-authenticated exchange (`backend/code.go`, `ios/Lunokod/Net/PairCode.swift`), and through it goes the very link the QR code has; from there it's the ordinary pairing.
 So the relay, or whoever sits on it, can only guess like anybody: 3 wrong tries end the code, 10 minutes, once. Six digits hashed or encrypted plainly would be tried through in a second:
 don't simplify it to that. Go and Swift are kept together by one vector (`code_test.go`; in the app `-demoCode YES` logs the check).
 
 - CryptoKit has no point arithmetic, only key agreement, so it's CPace over x-coordinates on P-256, with the generator found by try-and-increment.
 - Several codes may be alive at once (`pairing.json`): before, a new one cancelled the last.
-- With an old relay or no connection `hegemon pair` prints the QR code and the link without digits.
+- With an old relay or no connection `lunokod pair` prints the QR code and the link without digits.
 
 ## Devices
 
-- `GET/PATCH/DELETE /api/devices`, `POST /api/pairing` (a code for "Add a device"), `backend/devices.go`; `hegemon devices [rename|revoke]`; in the app Settings, Devices (`Views/Devices.swift`).
+- `GET/PATCH/DELETE /api/devices`, `POST /api/pairing` (a code for "Add a device"), `backend/devices.go`; `lunokod devices [rename|revoke]`; in the app Settings, Devices (`Views/Devices.swift`).
 - iOS calls every phone "iPhone", so a second one becomes "iPhone 2"; names can be changed. Tied again, a device keeps its key, name and place in the list (`Net/Relay.swift`).
 - A removed device loses its connection at once, also when it was removed by the command (`dropGone`). Before, what it had subscribed to went on coming.
 - "Forget" in the app takes the device off the computer's list too: the request goes before the connection is dropped (it used to be cut off by that).
-- A browser let in by `hegemon web` is in the list too, its ID begins with `web-`; its door and file are its own, `web.json` (`docs/web-app.md`). One elsewhere is a device of `kind` "browser".
+- A browser let in by `lunokod web` is in the list too, its ID begins with `web-`; its door and file are its own, `web.json` (`docs/web-app.md`). One elsewhere is a device of `kind` "browser".
 - `identity.lock` (flock): the command and the server write the same files.
 - **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, which gives a link to the app alone, below). After "Forget" it doesn't, until asked (`forgotThisMac`).
-  The window for Linux does the same by `hegemon pair` (`docs/linux-app.md`, The same computer).
-- A `hegemon://` link opened while a computer is connected asks before switching.
+  The window for Linux does the same by `lunokod pair` (`docs/linux-app.md`, The same computer).
+- A `lunokod://` link opened while a computer is connected asks before switching.
 
 ## What agents can't get (hgm-jbhfj2, Dec 25)
 
 Being tied to the computer means reading every chat and giving every agent work, from anywhere and for good. An audit found that any agent could get that: `{"cmd":"pair"}` on `local.sock` or by the mail folder gave a link,
 a read-only task's agent included. `backend/keys_closed.go`; what's closed now:
 
-- **The socket gives a link only to our Mac app** (`askedByApp`, `isApp`, platform_darwin.go): the process at the other end is the one launchd started as `application.ai.semenov.hegemon…`, and it's signed as the app by our team. Both, because by the signature alone a program could
-  connect, leave the connection to its child and turn into the app by `exec`. On Linux nobody gets one: the window there asks `hegemon pair`. By mail nobody does. A refusal is in the server's log: "no link given". A scratch server (`TOWER_STATE`) gives it to anybody; `TOWER_CHECK_PEER=1` makes it strict too.
+- **The socket gives a link only to our Mac app** (`askedByApp`, `isApp`, platform_darwin.go): the process at the other end is the one launchd started as `application.app.lunokod…`, and it's signed as the app by our team. Both, because by the signature alone a program could
+  connect, leave the connection to its child and turn into the app by `exec`. On Linux nobody gets one: the window there asks `lunokod pair`. By mail nobody does. A refusal is in the server's log: "no link given". A scratch server (`LUNOKOD_STATE`) gives it to anybody; `LUNOKOD_CHECK_PEER=1` makes it strict too.
   An app under another bundle id or team gets none from the real server: change `appID`, `appTeam` with them.
 - **The key files** (`keyFiles`: `identity.json`, `pairing.json`, `devices.json`, the keys of the app on this computer, a device's too, and the folders with copies of them: `backups`, `damaged`, `before-restore-*`) are closed for reading and writing in the sandboxes: Codex's, chats and tasks (`cxAccess`), and ours, for the tasks that change nothing of Claude, OpenCode and Antigravity (`guarded`). Reading mattered most:
   Codex reads the whole disk with the network open, so it could have sent `identity.json` away, and with that one passes for this computer. A new file of that kind goes into `keyFiles`.
-- **`hegemon pair` in an agent's session** (`HEGEMON_CHAT` is set) refuses and says where the user gets a code. For a scratch server it works.
+- **`lunokod pair` in an agent's session** (`LUNOKOD_CHAT` is set) refuses and says where the user gets a code. For a scratch server it works.
 - **An answer by mail stays in the mail folder** (`mailbox`, by `os.Root`): the agent can write there too, and a link put under the answer's name led our write out of its sandbox, to any file of the user's. In Linux's shared /tmp the folder is taken only if it's this user's own, else another with a random name.
 
 - **The server's git and Antigravity's own hooks** (hgm-ctg3pz, Dec 31): both ran outside of the sandbox what a command inside had written into the project. In Codex's (0.180.0) and Antigravity's (1.6.7) only the project's own `.git` is closed: a repository deeper in it can be made with any settings (tried in both).
@@ -122,12 +122,12 @@ What's **not** closed, and can't be by such means:
 
 - **Merging in the repositories of a project around them** (`repos/`, `docs/workshop.md`): there the server's git switches and merges with the repository's own hooks and filters, which may be needed. Codex or Antigravity in that project's chat can write into their `.git`.
 
-- **Claude and OpenCode in chats and in tasks that change files have no sandbox.** They run as the user: they can read the keys, add a device to `devices.json`, unset `HEGEMON_CHAT`. What stands there is the check of each command (Claude's auto mode, our gate, whose prompt names this), a model's judgement. The same for a command of Codex's or Antigravity's that the reviewer lets out of the sandbox.
-- An agent in a sandbox can have another do something: `hegemon task add` and `handoff` are open to it, on purpose, and the user sees them.
+- **Claude and OpenCode in chats and in tasks that change files have no sandbox.** They run as the user: they can read the keys, add a device to `devices.json`, unset `LUNOKOD_CHAT`. What stands there is the check of each command (Claude's auto mode, our gate, whose prompt names this), a model's judgement. The same for a command of Codex's or Antigravity's that the reviewer lets out of the sandbox.
+- An agent in a sandbox can have another do something: `lunokod task add` and `handoff` are open to it, on purpose, and the user sees them.
 - A sandboxed task's command that runs while the user makes a code: on Linux Codex's sandbox covers `pairing.json` as it was when the command began. `identity.json` stays covered, it isn't written anew.
 - **Docker goes round every sandbox** (tried Dec 26, on a file of our own): with `docker run -v <folder>:/m` a closed file was read and a closed folder written, from Codex's sandbox, from its "changes no files" and from ours, with no approval. Antigravity's has no sockets, so not from there.
   Left open on purpose, it's needed for work (the user, Dec 26). What could be done: Docker Desktop's own list of folders it may share (Settings, Resources, File sharing) without `~/Library`; or Docker only by approval.
-- An approved command of Codex's stays in its sandbox, the keys closed, unless it's run by `hegemon outside` (`docs/codex.md`): then it's outside.
+- An approved command of Codex's stays in its sandbox, the keys closed, unless it's run by `lunokod outside` (`docs/codex.md`): then it's outside.
 - Claude's sandbox for everything was not taken: a sandbox can't start inside another, so xcodebuild, swift build and browsers would fail.
 
 ## Links and errors that anybody can write (hgm-jbhfj2, Dec 25)
@@ -146,7 +146,7 @@ What's **not** closed, and can't be by such means:
 - For the first 7 s of trying (`AppStore.patience`) it's only "Connecting": a server going over to a new version or a change of network passes by itself. After that the reason stays
   until there's a connection; before, the badge jumped between "Offline" and "Connecting" with every try. Back from the background the 7 s start anew. "Taken off" shows at once.
 - A device taken off gets "Connect again" (`connectAgain`): `PairView` as a panel, about a new code only, over the list; nothing is forgotten until the new code works.
-- A `hegemon://` link's question and error are UIKit alerts (`LinkOpened`): the root view's own alert doesn't come up over an open panel. For the computer this device
+- A `lunokod://` link's question and error are UIKit alerts (`LinkOpened`): the root view's own alert doesn't come up over an open panel. For the computer this device
   was taken off it connects without asking, if the key and the server are the same.
 - Texts of `RelayError` say "the computer": they don't know which (a link may be another one's).
 
@@ -201,7 +201,7 @@ The user wants their Mac and a Linux server in one app. Of three drafts (`tools/
 
 ## Taking a device off
 
-By somebody else (the list in an app, `hegemon devices revoke`) it also ends all the codes that wait (`revokeDevice`, hgm-9sumnz): the device may have got one in the last ten minutes and would be back with it. A code just shown for another device has to be made anew. A device that leaves by itself (`/api/unpair`) ends none.
+By somebody else (the list in an app, `lunokod devices revoke`) it also ends all the codes that wait (`revokeDevice`, hgm-9sumnz): the device may have got one in the last ten minutes and would be back with it. A code just shown for another device has to be made anew. A device that leaves by itself (`/api/unpair`) ends none.
 
 ## Traps met
 
@@ -212,8 +212,8 @@ By somebody else (the list in an app, `hegemon devices revoke`) it also ends all
 
 ## A trial through the real relay
 
-`hegemon login delivered@resend.dev` with a scratch `TOWER_STATE`: Resend's test address, and `GET /emails/<id>` with the master key gives the letter and its link back. Done on Dec 24: delivered, let in,
-the link refused the second time; then `hegemon logout`, which takes the trial computer off the relay.
+`lunokod login delivered@resend.dev` with a scratch `LUNOKOD_STATE`: Resend's test address, and `GET /emails/<id>` with the master key gives the letter and its link back. Done on Dec 24: delivered, let in,
+the link refused the second time; then `lunokod logout`, which takes the trial computer off the relay.
 
 ## Not checked yet
 

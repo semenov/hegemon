@@ -13,7 +13,7 @@
 - The steps after tying go on though there's a computer: `FirstLaunch.going` keeps them on the screen, set *before* the pairing. `RootView`'s `.id` stays the same meanwhile, or the page would be made anew in the middle of it.
   A debug build's `-pairLink` skips the agents' page (`-demoLaunch agents` keeps it).
 
-Taken out on Dec 25, each a step that could be put off, so not needed to begin: the voice's box and the computer's email (both are in the settings; the command in a terminal doesn't ask for the email either, `hegemon login`),
+Taken out on Dec 25, each a step that could be put off, so not needed to begin: the voice's box and the computer's email (both are in the settings; the command in a terminal doesn't ask for the email either, `lunokod login`),
 "What are you working on?" with folders to connect (`docs/places.md`), the list of ready agents with "Done". The two cards "Where will the agents work?" became a button and a line. The drafts of all that: `tools/first-launch-drafts`.
 
 **The words** (hgm-338b65, Dec 29): the computer does the work, the phone directs it. "Server" isn't said at the first launch (the user: somebody new shouldn't have to know it), it's "a small program that works in the background";
@@ -46,7 +46,7 @@ comes up (`ConsentCard`; words and storage: `Model/Consent.swift`): what its com
 
 On a clean one, with real clicks, a letter and macOS's questions: `tools/vm.sh test app other` (`docs/vm.md`). On this Mac, for one screen:
 
-A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), opened with `open -g -n <app> --env HOME=<h> --env CFFIXED_USER_HOME=<h> --env TOWER_SERVICE=<label> --env STENO_STATE=<dir> --env STENO_PORT=<port> --args
+A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), opened with `open -g -n <app> --env HOME=<h> --env CFFIXED_USER_HOME=<h> --env LUNOKOD_SERVICE=<label> --env STENO_STATE=<dir> --env STENO_PORT=<port> --args
 -installFrom http://127.0.0.1:<relay> -relay ws://127.0.0.1:<relay> -demoLaunch here|other -shot <png>`; `<h>` short, or the socket's path is too long. `-demoLaunch` presses the button; `-voiceFrom` is another install.sh, for the voice's row in the settings. The trial release: `docs/release.md`.
 
 - **In such a trial macOS takes both services away seconds after the app quits.** It unloads the launchd jobs an app started that it doesn't know as background items ("quitsupport", loginwindow, `/usr/bin/log show`), and it doesn't know those from a scratch `HOME`.
@@ -63,7 +63,7 @@ The command takes 6-7 s, on both; after a restart all is back by itself; a real 
 
 Mended, each a place where one stopped or lost something without a word:
 
-- **`hegemon pair`, `claude auth login`: "command not found".** `~/.local/bin` isn't in a new Mac's PATH at all, on Linux only after the next login. So texts give `~/.local/bin/hegemon ...`, the server's own words what works in that terminal (`calledHere`), and an agent's command comes with its path from the computer (`program` in `agents`).
+- **`lunokod pair`, `claude auth login`: "command not found".** `~/.local/bin` isn't in a new Mac's PATH at all, on Linux only after the next login. So texts give `~/.local/bin/lunokod ...`, the server's own words what works in that terminal (`calledHere`), and an agent's command comes with its path from the computer (`program` in `agents`).
   Turned down: adding a line to the shell's settings; it would help only in the next window, and it's the person's file.
 - **New projects were without git** where git knew no name for commits: `docs/task-copies.md`, In copies.
 - **A sign-in made in a terminal** was seen only with that sheet open, else within 6 hours. Now in 15 s.

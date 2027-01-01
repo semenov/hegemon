@@ -5,7 +5,7 @@ Abra os seus chats e tarefas em qualquer computador ou celular, sem instalar nad
 ## Conecte um navegador
 
 1. Abra [web.lunokod.app](https://web.lunokod.app).
-2. No computador onde estão os seus projetos, execute `~/.local/bin/hegemon pair` no terminal. Ainda não há Lunokod nele? Então execute este comando, que [instala o Lunokod](install.md) e também mostra os dígitos:
+2. No computador onde estão os seus projetos, execute `~/.local/bin/lunokod pair` no terminal. Ainda não há Lunokod nele? Então execute este comando, que [instala o Lunokod](install.md) e também mostra os dígitos:
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh

@@ -11,20 +11,20 @@ L’app le dit au-dessus de la liste des projets et sous le nom du chat. Si les 
 3. Le programme est-il lancé ? Sur l’ordinateur :
 
    ```sh
-   ~/.local/bin/hegemon status
+   ~/.local/bin/lunokod status
    ```
 
-   Sinon, `~/.local/bin/hegemon restart` le démarre.
+   Sinon, `~/.local/bin/lunokod restart` le démarre.
 
 Les messages que vous écrivez entre-temps ne sont pas perdus : ils partent dès que la connexion est rétablie.
 
 ## Le code ne marche pas
 
-Il est valable dix minutes et pour un seul appareil. Obtenez-en un nouveau avec `~/.local/bin/hegemon pair`.
+Il est valable dix minutes et pour un seul appareil. Obtenez-en un nouveau avec `~/.local/bin/lunokod pair`.
 
 ## « command not found »
 
-Ce message veut dire que votre terminal ne cherche pas dans `~/.local/bin`. Écrivez le chemin complet, `~/.local/bin/hegemon`, comme dans ces pages.
+Ce message veut dire que votre terminal ne cherche pas dans `~/.local/bin`. Écrivez le chemin complet, `~/.local/bin/lunokod`, comme dans ces pages.
 
 ## L’agent n’est pas prêt
 
@@ -49,7 +49,7 @@ macOS protège le Bureau, Documents, Téléchargements et quelques autres dossie
 
 ## Il vous manque quelque chose de décrit ici
 
-L’app ou le programme de l’ordinateur est peut-être plus ancien que cette documentation. Mettez l’app à jour, et lancez `~/.local/bin/hegemon update` sur l’ordinateur.
+L’app ou le programme de l’ordinateur est peut-être plus ancien que cette documentation. Mettez l’app à jour, et lancez `~/.local/bin/lunokod update` sur l’ordinateur.
 
 ## Nous prévenir
 

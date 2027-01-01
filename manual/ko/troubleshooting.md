@@ -11,20 +11,20 @@
 3. 프로그램이 실행 중인가요? 컴퓨터에서 확인하세요.
 
    ```sh
-   ~/.local/bin/hegemon status
+   ~/.local/bin/lunokod status
    ```
 
-   실행 중이 아니면 `~/.local/bin/hegemon restart`로 시작하세요.
+   실행 중이 아니면 `~/.local/bin/lunokod restart`로 시작하세요.
 
 그동안 쓴 메시지는 사라지지 않아요. 다시 연결되면 바로 전송돼요.
 
 ## 코드가 안 돼요
 
-코드는 10분 동안, 기기 하나에만 쓸 수 있어요. `~/.local/bin/hegemon pair`로 새 코드를 받으세요.
+코드는 10분 동안, 기기 하나에만 쓸 수 있어요. `~/.local/bin/lunokod pair`로 새 코드를 받으세요.
 
 ## ‘command not found’가 나와요
 
-터미널이 `~/.local/bin`을 찾아보지 않아서 그래요. 이 문서에 나온 것처럼 전체 경로인 `~/.local/bin/hegemon`을 입력하세요.
+터미널이 `~/.local/bin`을 찾아보지 않아서 그래요. 이 문서에 나온 것처럼 전체 경로인 `~/.local/bin/lunokod`을 입력하세요.
 
 ## 에이전트가 준비되지 않았어요
 
@@ -49,7 +49,7 @@ macOS는 데스크탑, 문서, 다운로드를 비롯한 몇몇 폴더를 보호
 
 ## 문서에 있는 기능이 안 보여요
 
-앱이나 컴퓨터의 프로그램이 문서보다 오래된 버전일 수 있어요. 앱을 업데이트하고, 컴퓨터에서 `~/.local/bin/hegemon update`를 실행하세요.
+앱이나 컴퓨터의 프로그램이 문서보다 오래된 버전일 수 있어요. 앱을 업데이트하고, 컴퓨터에서 `~/.local/bin/lunokod update`를 실행하세요.
 
 ## 문제 알리기
 

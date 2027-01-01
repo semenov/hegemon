@@ -6,13 +6,13 @@ The user: "there should be some link between the Mac client and the Mac server, 
 
 Commands of the program itself, which the app starts as it does `version` and `uninstall` (`RunHere`). No relay, no internet; all but the folder's change work with the server hung, crashed or not started. `backend/control.go`; with `--json` for the app.
 
-- **`hegemon status [--check] --json`**: `state` `none`, `stopped` (installed, launchd doesn't have it), `failing` (launchd starts it and it ends), `starting` (under a minute old, no answer yet), `silent`, `running`; `version`, `built`, `folder`, `log`;
+- **`lunokod status [--check] --json`**: `state` `none`, `stopped` (installed, launchd doesn't have it), `failing` (launchd starts it and it ends), `starting` (under a minute old, no answer yet), `silent`, `running`; `version`, `built`, `folder`, `log`;
   `server` only if it answers: its own `version`, `since`, `online` (the relay), `working` (names for the warning), `until` (a new version waits, the restart comes by then). `--check` asks for the latest release (`latest`, `update`, or `offline`): only on opening the section, it needs the network.
   A server from before answers without `server`.
-- **`hegemon restart --json`**: SIGUSR1, so all of `docs/restart.md` holds. No answer: SIGTERM, 15 s, SIGKILL. Not running: the service is registered again. Steps `waiting`, `ending`, `starting`, `running`; errors `none`, `service`, `start`, `back` (a new version that didn't start was taken back), `other`.
-- **Updating** is `InstallHere.run`, there already: it works without a server too. `hegemon update` needs nothing new.
-- **`hegemon folder [<folder>] [--check] --json`** (only in a terminal since hgm-vjbxzc: one working folder, the app doesn't offer another): `folder`, `kept`, with `--check` only what would come of it, or `error` with an English `text`. The server does it, at once, without a restart (`moveRoot`). Not from an agent's session.
-- **`hegemon log --share <file>`**: the log to give to somebody. `hegemon log` says where the real one is.
+- **`lunokod restart --json`**: SIGUSR1, so all of `docs/restart.md` holds. No answer: SIGTERM, 15 s, SIGKILL. Not running: the service is registered again. Steps `waiting`, `ending`, `starting`, `running`; errors `none`, `service`, `start`, `back` (a new version that didn't start was taken back), `other`.
+- **Updating** is `InstallHere.run`, there already: it works without a server too. `lunokod update` needs nothing new.
+- **`lunokod folder [<folder>] [--check] --json`** (only in a terminal since hgm-vjbxzc: one working folder, the app doesn't offer another): `folder`, `kept`, with `--check` only what would come of it, or `error` with an English `text`. The server does it, at once, without a restart (`moveRoot`). Not from an agent's session.
+- **`lunokod log --share <file>`**: the log to give to somebody. `lunokod log` says where the real one is.
 
 ## Another folder for new projects
 
@@ -27,7 +27,7 @@ phrases on a list (`harmless`). All else is "…", and lines we don't know are o
 ## A report of a problem (hgm-kmntg4, Dec 31)
 
 Settings, App, "Report a problem"; also a quiet line on the first screen, where there's no computer yet (`PairView`). The person writes what happened, an email if they want an answer, sees all that goes with it word for word, and sends.
-`Views/ReportSheet.swift`, `Model/ProblemReport.swift`, `relay/reports.go`; the server's part is `GET /api/log`, the same text as `hegemon log --share`, its last 48 KB.
+`Views/ReportSheet.swift`, `Model/ProblemReport.swift`, `relay/reports.go`; the server's part is `GET /api/log`, the same text as `lunokod log --share`, its last 48 KB.
 
 - **The way**: from the app straight to the relay over HTTPS, `POST /v1/report`, so no computer is needed; from there by Resend, as the sign-in letters, to `REPORT_MAIL` in the relay's environment (`docs/mine.md`). No new service. The relay can read it: the only thing an app sends it in the open, on the person's own tap; its page says so.
 - **None is lost on the way**: it lies in `<data>/reports` until its letter is out (tried every ten minutes), a month at most, 200 of them. Without `REPORT_MAIL` they wait. The relay's log says "report: one came", nothing of it.
@@ -53,11 +53,11 @@ Restart, folder and log are the same for it. Not updating and removing: those st
 
 ## Tried
 
-`control_test.go`; a trial service with a scratch `HOME` and `TOWER_SERVICE`, its relay out of reach: restart, a server stopped with SIGSTOP, booted out, a broken new version with and without `hegemon.old`. Not tried: the server switched off in System Settings, Login Items; `ps` and systemd on Linux (only built).
+`control_test.go`; a trial service with a scratch `HOME` and `LUNOKOD_SERVICE`, its relay out of reach: restart, a server stopped with SIGSTOP, booted out, a broken new version with and without `lunokod.old`. Not tried: the server switched off in System Settings, Login Items; `ps` and systemd on Linux (only built).
 The app: `tools/vm.sh test server`, the whole section in the virtual Mac with real clicks: a restart with nobody at work and with an agent at work, the log saved and opened, the server hung, stopped, with a new version out, without a network, ending at its start.
 
 ## The commands' help
 
-- `--help`, `-h` or `help` after any `hegemon` command only prints its help (`backend/help.go`): `main` looks for it before anything else, since `logout --help` once signed out.
-- After `--` it's another program's (`hegemon use phone -- make --help`). A new command needs a line in `helpText` or a case in `helpMore`; `TestHelpOfEvery` reads the names from `main.go`.
+- `--help`, `-h` or `help` after any `lunokod` command only prints its help (`backend/help.go`): `main` looks for it before anything else, since `logout --help` once signed out.
+- After `--` it's another program's (`lunokod use phone -- make --help`). A new command needs a line in `helpText` or a case in `helpMore`; `TestHelpOfEvery` reads the names from `main.go`.
 - `logout`, `install` and `update` refuse any word after them.

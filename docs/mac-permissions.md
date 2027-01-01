@@ -1,14 +1,14 @@
-# macOS's questions: "hegemon would like to access…"
+# macOS's questions: "lunokod would like to access…"
 
-The user (Dec 24): the Mac kept asking whether hegemon may open Photos, Documents and so on, again after
+The user (Dec 24): the Mac kept asking whether lunokod may open Photos, Documents and so on, again after
 each time they allowed it, and the search that caused it hung meanwhile.
 
-- **Why hegemon.** What Claude runs is a child of `hegemon serve`, so macOS holds hegemon responsible
-  (tccd's log: responsible `~/.local/bin/hegemon`, accessing `claude`, which is also `find` and `grep` in Claude's shell).
+- **Why lunokod.** What Claude runs is a child of `lunokod serve`, so macOS holds lunokod responsible
+  (tccd's log: responsible `~/.local/bin/lunokod`, accessing `claude`, which is also `find` and `grep` in Claude's shell).
 - **Why again.** Go signs ad hoc, there a program is its hash, and every `make install` made a new one:
-  "Failed to match existing code requirement for subject …/hegemon" in the log. Now `tools/sign.sh`
+  "Failed to match existing code requirement for subject …/lunokod" in the log. Now `tools/sign.sh`
   (from `make install`) signs with the keychain's "Apple Development" certificate as
-  `ai.semenov.hegemon.server` (the app is `ai.semenov.hegemon`). The requirement names the team, not the
+  `app.lunokod.server` (the app is `app.lunokod`). The requirement names the team, not the
   certificate, so it outlives the yearly renewal (this one ends Mar 10, 2027). Two different builds
   meet the same requirement (checked). It signs from a task's session with no keychain password.
   Without a certificate, or if the keychain is locked, it warns and leaves the ad hoc signature:
@@ -18,7 +18,7 @@ each time they allowed it, and the search that caused it hung meanwhile.
 - **What agents are told**: `foldersPrompt` (`backend/platform_darwin.go`; `foldersWords` puts in the folder the projects are in), in the system prompt of every Claude (chats, tasks,
   HQ); sessions already going get it once with the next message (`promptRev` 7). A guarded folder is
   fine when the user asked for something in it.
-- **What stops them**: words weren't trusted to be enough. Claude Code calls `hegemon guard` before Bash, Grep and
+- **What stops them**: words weren't trusted to be enough. Claude Code calls `lunokod guard` before Bash, Grep and
   Glob (a PreToolUse hook in `--settings`, beside the user's own hooks): a command that walks all of `~`
   or something above it (`find`, `fd`, `rg`, `grep -r`, `du`, `tree`, `ls -R`) is refused with the reason, and Claude picks
   folders by name. It goes by the shell's words (`shellCommands`), so quoted text, here-documents and `ssh host 'find /'`
@@ -27,7 +27,7 @@ each time they allowed it, and the search that caused it hung meanwhile.
 - Not done: a sandbox closing those folders to all sessions. Nested sandboxes don't work, so
   `xcodebuild`, `swift build` and browsers could fail, and a file from Downloads couldn't be read when asked for.
 - To see the questions (reading the log asks nothing):
-  `/usr/bin/log show --last 6h --info --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "hegemon"' | grep -E "PROMPTING|Failed to match"`.
+  `/usr/bin/log show --last 6h --info --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "lunokod"' | grep -E "PROMPTING|Failed to match"`.
   Never touch the TCC database or allow things for the user, and don't suggest Full Disk Access as the only way: every agent would get everything.
 - Codex chats have the same hook, given to `codex app-server` on its command line (`docs/codex.md`, Codex).
 - Antigravity has the same check since hgm-srqprw (Dec 24), through its own hooks: `docs/antigravity.md`, "The hook against searches of `~`". Its sandbox closes `~`, `/Volumes`, `~/Dev`

@@ -7,7 +7,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 
 - `tools/pairs.py <dir> up`, then `shoot [words]`: the app in the simulator and the page in Safari of the same simulator, on the same made-up data, side by side in `<dir>/pairs/`.
   About 20 s a pair. After a change of `web/`: `page`, then `again [words]`, which shoots the page only. At the end `down`. The names of the pairs are in the script.
-- By hand: `do app|web "<line>" …`, the words of `ios/HegemonUITests/Drive.swift` (`tap`, `hold`, `down`, `type`). One driver at a time.
+- By hand: `do app|web "<line>" …`, the words of `ios/LunokodUITests/Drive.swift` (`tap`, `hold`, `down`, `type`). One driver at a time.
 - `link` gives a one-time link for a browser of Playwright: wide (1280) and tablet (820) are looked at there.
 - `web/test/look.test.ts` runs with `tools/web.sh`: the colors of `style.css` are those of `Theme.swift`; an English text that the app has too has the app's Russian; times and sizes are written as the app writes them.
 - Common parts, for a new screen: `Panel` (on a phone a sheet from below, pulled down by its edge; `alert` stays in the middle), `Choices` (`quiet`: gray, for what one looks at; accent for a setting),
@@ -75,7 +75,7 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 
 - Looking at pictures: pinch, pull, turning: picture.
 
-The numbers: `hegemon task list`, they begin with "Веб:".
+The numbers: `lunokod task list`, they begin with "Веб:".
 
 ## Pictures by touch
 
@@ -98,7 +98,7 @@ hgm-gqaddd, Jan 1. `views/looking.tsx`, `looking.css`, the reckoning in `model/z
 - The search field and the computer's name at the top, "New project" in the list's head, chat and task side by side: only on a wide screen, as the window of the Mac app.
 - "Keyboard shortcuts" in the settings: the page's own, it's for a computer.
 - Signs are drawn anew, so they're alike and not the same.
-- First launch: the app scans a code, the page is let in by `hegemon web` or digits; its texts are its own.
+- First launch: the app scans a code, the page is let in by `lunokod web` or digits; its texts are its own.
 
 - A long press has its menu on every row with a file, in the app only in the tree: without one Safari opens its own, for a link. What was copied is said in words: a browser has no haptics.
 - "Share" of a file: only what the page has whole already, a text or a picture; no PDFs, no "Open it as a file", no "Show it" for a file with keys.

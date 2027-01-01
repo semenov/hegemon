@@ -2,7 +2,7 @@
 
 The user asked whether there's anything like Lunokod, and to keep the list to look at later. Their first impression: the same niche, but all of them
 are different, no real counterpart. From the projects' own descriptions, lists of changes and their users' requests; none was installed or tried.
-The second look is the task hgm-ac6vac (`hegemon task show hgm-ac6vac` has it whole): the lists of changes were read in part, by words about the phone. Stars are of Dec 31.
+The second look is the task hgm-ac6vac (`lunokod task show hgm-ac6vac` has it whole): the lists of changes were read in part, by words about the phone. Stars are of Dec 31.
 
 | App | What's like ours | What's different |
 |---|---|---|

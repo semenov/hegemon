@@ -11,7 +11,7 @@ What the server sends, recorded, with invented contents. The tests of every app 
 
 In each, `message` is what comes, and `shows` what an app has to make of it: `rows` the chat's feed in its order and what each row is, `cards` what's folded into which, `asks` an answer's question and its ready answers, `tasks` how each stands.
 
-Who reads them: the server (`backend/examples_test.go`, which also writes them), our app (`ios/HegemonTests/ProtocolTests.swift`). An app for Android takes this folder into its tests as it is.
+Who reads them: the server (`backend/examples_test.go`, which also writes them), our app (`ios/LunokodTests/ProtocolTests.swift`). An app for Android takes this folder into its tests as it is.
 
 The server's test fails when what it sends isn't what stands here. If that's on purpose, from `backend/`:
 

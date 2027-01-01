@@ -8,7 +8,7 @@
     the computer (its state, its sleep, agents, devices, email, secrets, Forget); another computer; on a Mac "This Mac" (`docs/control.md`).
   - **What's fixed**, each with the value the user had: a project's chat compacts from 200 thousand tokens (`compactAt`; "yes, compact from 200 thousand"); work asked for in it becomes tasks; work for another project is offered to that one's chat;
     quick replies are there; the agents answer in the language one writes in (`answersIn`); notifications show their text (a locked iPhone hides it by its own setting, Show Previews); that an agent waits, a task needs one or the work stopped is always told.
-    To try another size for compacting on a scratch server: `TOWER_COMPACT_AT`.
+    To try another size for compacting on a scratch server: `LUNOKOD_COMPACT_AT`.
   - **Old values mean nothing**: what's in an old settings.json, or comes from an older app, is passed over, and the next change leaves it out of the file (`TestGoneSettings`). A chat whose agent was told otherwise (`meta.Told`) hears once,
     with its next message, that the rules hold again (`choicesNote`, `cxNotes`).
   - The notifications' switch, "When it's done" (`push_done`, on): an answer is ready, a task is done. A new key, so that the six switches of before don't decide it.
@@ -21,13 +21,13 @@
     whole app; the chat's own by name (`chat.meta.agent`) where it's known. "Claude" only where it is Claude: its plan and limits, "Starting Claude".
   - The language: the user writes in Russian and got English, from `"language": "English"` in `~/.claude/settings.json`, which stays as it is for the terminal. Ours is Claude Code's own `language`, passed in `--settings`, which wins over that file; its value goes
     into "Always respond in <it>.", so "the language the user writes in" works. The others have the same sentence in their instructions. Code comments and commits stay in the project's language. Not for the projects' descriptions.
-  - **The agent and model of new chats** (`backend/start_model.go`; hgm-ez4vnk, Dec 24), of any agent; it was Claude's only while the others had no `hegemon` in their chats, which they've had
-    since hgm-u5tgxu. However the project is made: New, `hegemon handoff --new`, HQ. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
+  - **The agent and model of new chats** (`backend/start_model.go`; hgm-ez4vnk, Dec 24), of any agent; it was Claude's only while the others had no `lunokod` in their chats, which they've had
+    since hgm-u5tgxu. However the project is made: New, `lunokod handoff --new`, HQ. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
     `Default` picked by hand goes as `default`. Nobody chose: Claude Code's default, and without Claude on the Mac the agent that's there (friends may have only Codex).
     **The chosen one is gone or signed out**: the chat starts on another that's ready, and New, the settings and a notice in the chat say why; just before that the chosen one is asked again,
     the user may have signed in. By itself it never goes to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
     gone: the same agent's first. Nobody ready and the chosen one not installed: refused before a folder is made. Google's warning is in the menu, under the row and on New.
-  `TestSettingsKept`, `TestGoneSettings`, `TestPushDone`, `TestChoicesTold`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_TOWER_LOOK=1` only
+  `TestSettingsKept`, `TestGoneSettings`, `TestPushDone`, `TestChoicesTold`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_LUNOKOD_LOOK=1` only
   looks); `-demoSettings YES` opens it at launch (the Mac).
 
 ## The agents' panel and screen
@@ -58,6 +58,6 @@
   - The screen they open is one with the usage since Dec 31 (hgm-avj5ds), "Agents and usage": `docs/token-usage.md`, The screen. Each agent has a line there; one that's signed out, without a plan or closed has what to do
     (a button, or the command where the server can't), one that isn't installed is behind "Add an agent". Opening it, and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
   - How the Mac finds out: `docs/engines.md`, "What's installed and signed in". An older server sends no `agents`: those whose limits are known count as there.
-  - `AgentsPanel` (UI test) drives it (`TOWER_NONE=1` with no agent there, `TOWER_PAGE=OpenCode` for an agent's page), its `testOtherWays` the ways from a chat whose agent is signed out (`TOWER_CHAT`; `tools/stage-usage.py` has one of each) and from the history; to stage any set:
-    `TOWER_AGENTS=staged` for the scratch server, and `agents.json`
+  - `AgentsPanel` (UI test) drives it (`LUNOKOD_NONE=1` with no agent there, `LUNOKOD_PAGE=OpenCode` for an agent's page), its `testOtherWays` the ways from a chat whose agent is signed out (`LUNOKOD_CHAT`; `tools/stage-usage.py` has one of each) and from the history; to stage any set:
+    `LUNOKOD_AGENTS=staged` for the scratch server, and `agents.json`
     (`{"codex":{"id":"codex","state":"signed_out"},…}`, states in `agents.go`) and the limits' files in its state folder, written while it's stopped. On the Mac `-demoUsage YES` opens the screen, `-demoScreen usage` shows nothing else.

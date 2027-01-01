@@ -27,18 +27,18 @@ should be predefined, we'll change them for everybody at once, so that one can't
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
 - Gestures (drags, swipes, pulls) can't be made with simctl: write an XCUITest in
-  `ios/HegemonUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
+  `ios/LunokodUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
   video while it runs, and look at the frames. Values for the test go in as `TEST_RUNNER_<NAME>`:
-  `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
+  `TEST_RUNNER_LUNOKOD_CHAT=<id> xcodebuild test -scheme Lunokod -destination ... -derivedDataPath build/sim -only-testing:LunokodUITests/ViewerGestures`
 - After every change of the app run `tools/test-app.sh`: its logic (reading what the server sends, lost connections, answers, tasks, encryption) in some 20 s, without a simulator. A new rule in the logic gets a test there (`docs/testing.md`).
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
-  Then push (github.com/semenov/hegemon; the user asked, Dec 8): `tools/deliver.py` does.
-- The real `hegemon serve` runs from launchd (the user asked, as hangar does): `make install` puts
-  the command in `~/.local/bin/hegemon`, `hegemon install` wrote `~/Library/LaunchAgents/ai.semenov.hegemon.plist`
+  Then push (github.com/semenov/lunokod; the user asked, Dec 8): `tools/deliver.py` does.
+- The real `lunokod serve` runs from launchd (the user asked, as hangar does): `make install` puts
+  the command in `~/.local/bin/lunokod`, `lunokod install` wrote `~/Library/LaunchAgents/app.lunokod.server.plist`
   (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
-  log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
-  Support/hegemon`, projects `~/Dev`. Never kill it on your
+  log `~/Library/Logs/lunokod.log`, config `~/.config/lunokod`, state `~/Library/Application
+  Support/lunokod`, projects `~/Dev`. Never kill it on your
   own (sessions from the phone are its children, this one too). After a backend change
   `tools/deliver.py` runs `make install`, only of finished, committed work: the server restarts onto it by itself, at a
   quiet moment or, if none comes, ten minutes after the install, and what that cuts off goes on by itself (`docs/restart.md`). The user, Dec 25, after a night when a version waited for hours
@@ -50,23 +50,23 @@ should be predefined, we'll change them for everybody at once, so that one can't
   message sent in that second was lost (saves wait a second) and its Claude, in a session of its
   own (Setsid), answered on into nothing. A message the server took and Claude never answered
   is sent again after a start; after a crash it shows "Not answered: the server stopped". Only kill test servers started
-  with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
+  with a scratch `LUNOKOD_STATE` (check `ps eww <pid> | grep scratch`).
 
 ## In a copy of the project
 
-A task may work in a copy (`~/.hegemon/copies/hegemon-<n>`, a git worktree; its note says so, `HEGEMON_COPY` is set),
+A task may work in a copy (`~/.lunokod/copies/lunokod-<n>`, a git worktree; its note says so, `LUNOKOD_COPY` is set),
 beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
 - The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`: the copy's own, never the project folder's, and make no others.
   It's shut down after five minutes unused, or within a minute when something waits for memory (what's installed stays), and may wait before it starts: build first, then run the script, anew before each piece of work, with a long timeout. The same for Android's emulator.
-- Before `hegemon task merge`: rebase onto main and run all the checks, once. The turn is for the merge only: rebase if main has moved, a quick build of what changed (`../tools/go.sh vet .`, the app for the simulator), check again only where the others changed the same, `hegemon task land`.
+- Before `lunokod task merge`: rebase onto main and run all the checks, once. The turn is for the merge only: rebase if main has moved, a quick build of what changed (`../tools/go.sh vet .`, the app for the simulator), check again only where the others changed the same, `lunokod task land`.
   That frees the turn. No builds for the phone and the Mac here: `tools/deliver.py` has its own.
-- Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
-- After `hegemon task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.
+- Scratch servers, builds of tests, films: in `$LUNOKOD_TMP` (`mktemp -d "$LUNOKOD_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
+- After `lunokod task land`, before the report: `tools/deliver.py`, in the background (it may wait for one under way; minutes). It installs from main, never from a branch, together with whatever else has landed; if yours went along with another's run, it says so and builds nothing.
   "server: not yet" is no failure: it goes there by itself, and the report says so. Cut off by a restart: run it again, what was under way has gone on.
   Don't install by hand beside it. The report says "installed" only of what its last lines say is in place; what isn't, with why (`docs/task-copies.md`, Merging). If only the Mac app fails to build: a task for that, and report yours.
-- The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`), after landing, held: `hegemon use hegemon-relay -- ...`: the user's uncommitted `homebase.toml` is there.
+- The relay is deployed from the project's own folder (`~/Dev/lunokod/relay`), after landing, held: `lunokod use lunokod-relay -- ...`: the user's uncommitted `homebase.toml` is there.
 
 ## Build and deploy
 
@@ -75,20 +75,20 @@ beside others. Then what's above and below holds with these differences:
 ```sh
 cd ios && xcodegen generate            # after adding files or changing project.yml
 # simulator (iPhone, iOS 18+): <sim> is what tools/sim.sh prints
-xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
+xcodebuild -jobs 6 -scheme Lunokod -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
 # the user's iPhone: <phone> is in docs/mine.md, with these commands filled in
-xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'id=<phone>' -derivedDataPath build/device -allowProvisioningUpdates build
-xcrun devicectl device install app --device <phone> build/device/Build/Products/Debug-iphoneos/Hegemon.app
-xcrun devicectl device process launch --device <phone> --terminate-existing ai.semenov.hegemon
+xcodebuild -jobs 6 -scheme Lunokod -configuration Debug -destination 'id=<phone>' -derivedDataPath build/device -allowProvisioningUpdates build
+xcrun devicectl device install app --device <phone> build/device/Build/Products/Debug-iphoneos/Lunokod.app
+xcrun devicectl device process launch --device <phone> --terminate-existing app.lunokod
 # the user's iPad: the same three commands with its id, from there too
 # (a new device needs -allowProvisioningDeviceRegistration on the first build)
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
-xcodebuild -jobs 6 -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
-pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && touch /Applications/Hegemon.app && open /Applications/Hegemon.app
+xcodebuild -jobs 6 -scheme Lunokod -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
+pkill -f Applications/Lunokod.app; rm -rf /Applications/Lunokod.app && ditto build/mac/Build/Products/Debug-maccatalyst/Lunokod.app /Applications/Lunokod.app && touch /Applications/Lunokod.app && open /Applications/Lunokod.app
 # (touch: ditto keeps the build's dates, and the Dock kept the Dec 7 icon cached by them)
 # (that pkill -f also kills background jobs of the same shell command, their command line has the
 # path in it: install on the phone in a separate command)
-cd backend && ../tools/go.sh build -o hegemon . && ../tools/go.sh vet ./...   # then `make install` from the root for the real one
+cd backend && ../tools/go.sh build -o lunokod . && ../tools/go.sh vet ./...   # then `make install` from the root for the real one
 tools/android.sh test && tools/android.sh run   # the app for Android, on this copy's own emulator (docs/android.md, What there is); `stop` when done
 cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay, to lunokod.semenov.ai
 ```
@@ -105,7 +105,7 @@ A few that are easy to break without knowing:
 - Every text the user sees is in eight languages: `tr("English", "Русский")` in the app, `backend/russian.json` and `backend/words` for the others and the server's (`docs/language.md`).
 - A text in Swift that Android has too is changed in both: `tools/words.py` says where they differ (`tools/test.sh` runs it).
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
-- Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
+- Never kill the real `lunokod serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that.
   A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
 - Go is run as `tools/go.sh build|test|vet` (from `backend/`: `../tools/go.sh test ...`), never as plain `go`: its cache is our own and has a limit, the Mac's shared one grew by 14 GB a day.

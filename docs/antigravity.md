@@ -39,18 +39,18 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   When it reports `blocked` (or stops twice without a report) the task waits as any blocked one, with no place taken and no agy running. `permitReport` puts the question together: the agent's words, that the review was
   Antigravity's own and gave no reason, the very command, what's in `Agreed`, Allow and Deny. It's in the task's language and an ordinary question with replies, so every version of the app shows it.
   - Allow is for that step, to the letter (`Permit.sameWhere`; the project's folder may be another copy by then), and for one run: when agy asks again, `agReviewOver` says `allow_once`. A changed command is asked about anew. A denied one is refused at once.
-  - Only the user's own answer in the app counts: the buttons, or a bare "yes" as long as nothing was said since the question. Not the chat's `hegemon task answer`, another agent's, or `hegemon task go` out of a talk.
+  - Only the user's own answer in the app counts: the buttons, or a bare "yes" as long as nothing was said since the question. Not the chat's `lunokod task answer`, another agent's, or `lunokod task go` out of a talk.
   - Three steps at most in one question. A question for a task done for another project goes to the user too, not to the task that asked.
   - In a talk with a task that isn't being done such a step is refused as before, and so is one whose review couldn't run five times.
-  - The same for Claude, Codex and OpenCode since hgm-bhm8v2 (`permits_agents.go`): Claude by a hook of ours in tasks, `hegemon guard --ask` (PermissionDenied tells of auto mode's refusal; PreToolUse says "allow" for the step the user has allowed, and that goes before the classifier);
+  - The same for Claude, Codex and OpenCode since hgm-bhm8v2 (`permits_agents.go`): Claude by a hook of ours in tasks, `lunokod guard --ask` (PermissionDenied tells of auto mode's refusal; PreToolUse says "allow" for the step the user has allowed, and that goes before the classifier);
     Codex is told of the yes before the task goes on (`approveGuardianDeniedAction`), and its reviewer looks again; OpenCode's gate is ours and isn't asked again about it.
   - **Soft automatic check for all four agents** (`backend/gate.go`, `softGate`, hgm-8u4t5g): when Antigravity's, Codex's, or Claude's own review leaves a step to the user (or refuses it), Lunokod's soft gate judges it first using the user's request/task, `Agreed`,
     and the project's `CLAUDE.md`/`AGENTS.md` (in chats as well as tasks). Routine dev work (builds, `xcodebuild`, simulators, `devicectl` install/launch on the user's devices, `make install`, replacing the project's own `.app` in `/Applications`,
     and normal `git push` when requested or in `CLAUDE.md`) goes ahead automatically: `allow_once` on `agy acp` for Antigravity, `allow` on `can_use_tool` for Claude, `accept` or a single `thread/approveGuardianDeniedAction` + retry for Codex.
     Credentials, force pushes, unrelated deletes outside the project, and unrequested paid/public actions stay blocked and go to the user with the gate's reason (`Permit.Gate`). Who judges, and how little it takes: "The gate" below.
   - Tried on the stand-in, all the way in the simulator; with the real agy not yet (its five hours were used up).
-- Since the sandbox lets nothing through to our server, `hegemon task …` goes by mail, as a file (`agMailDir`, `HEGEMON_MAIL`, `serveMail`).
-- **The hook against searches of `~`** (`hegemon guard`, hgm-srqprw): agy's documented `hooks.json`, `PreToolUse`, matcher `run_command` (the model has no search tool of its own). It runs before every
+- Since the sandbox lets nothing through to our server, `lunokod task …` goes by mail, as a file (`agMailDir`, `LUNOKOD_MAIL`, `serveMail`).
+- **The hook against searches of `~`** (`lunokod guard`, hgm-srqprw): agy's documented `hooks.json`, `PreToolUse`, matcher `run_command` (the model has no search tool of its own). It runs before every
   command, sandboxed or not. No output means no objection: agy's review still looks at the command (an `rm -rf` came as a card with the hook as without).
   - The file is in a settings folder of ours, `<state>/antigravity`, given with `--gemini-dir` (`agHome`, at each start): links to all that's in `~/.gemini`, so the sessions, login and settings are the
     user's own, and `config/hooks.json` with their hooks and ours. Nothing is written to `~/.gemini`. If it can't be made, agy starts without it, with a line in the log.
@@ -75,7 +75,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   give it a log of its own (`--log-file`) and read it (`agWatch`): the chat says that Google's servers are full.
 - Compact works, its summary isn't given: the card says so, and a handoff takes the messages from before it too. Pictures work. No prices.
 - Links come as `[a.go](file:///path#L1-L2)`: `agShown` makes them ordinary, one not yet whole is held back.
-- Tasks: "Who does it" (each model once, its levels apart), `hegemon task add --antigravity` (the first model of the list; another with `--model`), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
+- Tasks: "Who does it" (each model once, its levels apart), `lunokod task add --antigravity` (the first model of the list; another with `--model`), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
   `limitOf` by its window; signed out (run `agy` in a terminal) a task fails at once.
 - **Gemini Helium (High) on the free plan, how it went** (Dec 24; `TestPlay` on a small Python project):
   - Well: read CLAUDE.md first and kept to it; a fix asked for in the chat became a task, one more thing it saw there became a question with ready answers; steps,
@@ -93,11 +93,11 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - What a task takes, of the week / of the 5 hours: Neon (High) about 0.4-0.6% / 1-2%; Carbon (High) 2.4% / 10% for the cart, which Neon did for 0.6% / 2%, no worse; Claude Sonnet 5.5 (Medium)
     2.3% / 4.5% of its own group for a small fix with the chat's part. With Carbon the 5 hours run out first.
   - Time: a small fix 1-1.5 minutes on Neon, 21 s on Sonnet; the cart 3.5 minutes on Neon, 4.5 on Carbon, which thinks for two minutes at a stretch without a word.
-  - Two at once: each in its copy, `hegemon task merge` and `land` by mail from the sandbox; the second resolved a real conflict and kept both changes. A remote with a relative path isn't
+  - Two at once: each in its copy, `lunokod task merge` and `land` by mail from the sandbox; the second resolved a real conflict and kept both changes. A remote with a relative path isn't
     found from a copy; one of them worked around it with `-c url.….insteadOf`, for a folder of the same project.
   - Neon is the first in agy's list, so `--antigravity` takes it. The Orchestrators, Opus and Helium on this plan weren't tried through Lunokod.
   - agy shows commands' output with CRLF: Sonnet took the project's files for CRLF ones and looked again when its edit didn't match.
   - Carbon keeps a list of steps (`update_steps`), shown as TodoWrite.
 - Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:
   `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`, `TestAntigravityPermit`, `TestAntigravityReviewFull`, `TestAntigravityNewPlan`. `AntigravityChat` (UI) on a scratch server with
-  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "antigravity"`.
+  it: `testNewChat`, `testSwitch`, `testTask`, `LUNOKOD_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "antigravity"`.

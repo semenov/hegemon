@@ -68,7 +68,7 @@ What's left of them in the app: the ready answers of an answer that's still bein
 
 **9. One broken row, and the list is empty. Read; mended Dec 31, hgm-de9zhq.** Our app read a message as a whole or not at all (`handlePush`: "can't decode", in the log only): an item, an agent or a task without a field it holds for required (`agents[].state`, `todo.text`, `hold.for`) stopped the list or the chat for good, with nothing on the screen.
 `Hold.for` is still sent empty for that reason alone, and has to be while such apps are about.
-Now rows are read one by one (`ios/Hegemon/Model/RowByRow.swift`): the projects, chats, topics, tasks, agents, models, inbox, feed, history, devices. One that doesn't fit is left out and stands in the log with the field, never what's in it; a part of the list that isn't rows (the limits, the settings) is as one that didn't come.
+Now rows are read one by one (`ios/Lunokod/Model/RowByRow.swift`): the projects, chats, topics, tasks, agents, models, inbox, feed, history, devices. One that doesn't fit is left out and stands in the log with the field, never what's in it; a part of the list that isn't rows (the limits, the settings) is as one that didn't come.
 In the lists that come as changes it keeps its place (`SentRows`): the changes count it, and without it none would fit, so the whole would be asked for each time. In a chat it's an item that says so (10). A new app should be made so from the start.
 Inside a row nothing is spared: a task with one broken step is left out whole. A project's files and what a task changed are still read as a whole.
 
@@ -82,7 +82,7 @@ sends the texts in it. Not at once: `_ru` fields and the file would both have to
 
 **13. What Android's own libraries have. Assumed; tried and the examples made Dec 31, hgm-erc4x9 and hgm-3z9ay6.** ChaCha20-Poly1305 and raw DEFLATE are there; X25519 in newer versions only; points of P-256 for the digits aren't in the ordinary interface. A library (Bouncy Castle or Tink) covers it, so nothing in the encryption need change. Test vectors matter more: there's one for the digits (`TestCodeVector`),
 none for the handshake, a message, a notification's box. Make them, as files both sides' tests read, with a few recorded messages of each kind (invented contents). Small.
-Made: `protocol/`, written and held by `backend/examples_test.go`, read by `ios/HegemonTests/ProtocolTests.swift`.
+Made: `protocol/`, written and held by `backend/examples_test.go`, read by `ios/LunokodTests/ProtocolTests.swift`.
 
 ## Piled up
 

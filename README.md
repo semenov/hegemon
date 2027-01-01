@@ -34,11 +34,11 @@ You need:
 - at least one of the four agents, with your own account there;
 - git, for tasks that work side by side.
 
-To remove it: `~/.local/bin/hegemon uninstall`. It asks whether to delete the chats too; your projects stay. (The command, like this repository, still has the project's earlier name, Hegemon.)
+To remove it: `~/.local/bin/lunokod uninstall`. It asks whether to delete the chats too; your projects stay. (The command, like this repository, still has the project's earlier name, Lunokod.)
 
 ### Without an invitation
 
-**In a browser**, on any computer or phone: open [web.lunokod.app](https://web.lunokod.app) and type the nine digits the installation shows (`~/.local/bin/hegemon pair` gives new ones).
+**In a browser**, on any computer or phone: open [web.lunokod.app](https://web.lunokod.app) and type the nine digits the installation shows (`~/.local/bin/lunokod pair` gives new ones).
 [What is only in the apps](https://lunokod.app/docs/browser/).
 
 **The apps**, less finished than the iPhone's:
@@ -68,7 +68,7 @@ There are no ads, analytics or tracking. The agents work as they always do: what
 - **The same from every agent.** Some things only Claude Code can do; [docs/parity.md](docs/parity.md) says what works with which, and what was only tried with a stand-in.
 - **Work while the computer sleeps.** Close the laptop's lid, and the tasks wait until you open it.
 
-Found a problem? [Open an issue](https://github.com/semenov/hegemon/issues).
+Found a problem? [Open an issue](https://github.com/semenov/lunokod/issues).
 
 ## More
 

@@ -19,8 +19,8 @@ Two settings for each agent (`pace` in the settings, `{claude: {even, cap}}`), o
 - **Ahead, but by less than 10**: new tasks begin one at a time, every 10 minutes, or all projects' lists would start at once as soon as there's room. The project whose last one began the longest ago goes first (`paceTurn`); one that can't start now (full, busy) doesn't count as waiting.
 - **It lets go by itself**: all is worked out from the numbers as they are now, so an early reset, something given back, a better plan or a changed setting is seen with the next reading, every 10 minutes while a task waits.
 - **Old numbers hold nobody for good**: the pace ends at the reset at the latest, the ceiling half an hour after it (`spareTrust`). If the agent can't be asked 18 times in a row (3 hours), neither holds till it answers. By tries, not by the clock: a computer that slept for a day has old numbers, and new ones in a minute.
-- **"Start now"**, an answer or a message of the user goes past both (`usersWord`, `Job.Own`), to the real end of the limit. An agent's `hegemon task start` doesn't.
-  A run by the clock waits like any other task. `hegemon task take` isn't held: done along in a session that goes anyway, it costs less.
+- **"Start now"**, an answer or a message of the user goes past both (`usersWord`, `Job.Own`), to the real end of the limit. An agent's `lunokod task start` doesn't.
+  A run by the clock waits like any other task. `lunokod task take` isn't held: done along in a session that goes anyway, it costs less.
 - **One notification**, at the ceiling, as for the 98%. None for the pace: that comes and goes several times a week, and the task says it.
 
 ## What's seen

@@ -11,7 +11,7 @@ Everything in the folder `~/Dev` on your computer is a project. Put a folder the
 Is the folder somewhere else and has to stay there? Run this in it, on the computer:
 
 ```sh
-~/.local/bin/hegemon add
+~/.local/bin/lunokod add
 ```
 
 ## Find your way in the list
@@ -30,4 +30,4 @@ With a single project the app opens right in its chat, and the list is one step 
 | **Archive** | Leaves the list, comes back with **Unarchive** | Stays |
 | **Delete** | Goes to **Deleted chats** in the settings | Goes to the Trash |
 
-A folder connected with `hegemon add` is never thrown away: the project leaves the app, and the folder stays where it was.
+A folder connected with `lunokod add` is never thrown away: the project leaves the app, and the folder stays where it was.

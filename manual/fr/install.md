@@ -23,10 +23,10 @@ Une commande sur l’ordinateur, un code sur le téléphone : l’installation 
 Le code sert une seule fois et reste valable dix minutes. Pour en obtenir un nouveau, lancez ceci sur l’ordinateur :
 
 ```sh
-~/.local/bin/hegemon pair
+~/.local/bin/lunokod pair
 ```
 
-> **Pourquoi « hegemon » ?** C’est le nom du programme installé sur l’ordinateur. L’app s’appelle Lunokod, la commande `hegemon`, et les deux vont ensemble.
+> **Installé avant janvier 2027 ?** La commande s’appelle alors `hegemon`, jusqu’à ce que Lunokod se mette à jour tout seul. Ensuite, les deux noms fonctionnent.
 
 ## Si git n’est pas présent sur le Mac
 
@@ -65,4 +65,4 @@ Les agents ne travaillent que si l’ordinateur est allumé. Lunokod l’empêch
 
 Le programme de l’ordinateur se met à jour tout seul. Si des agents sont au travail à ce moment-là, ils reprennent là où ils en étaient.
 
-Pour le désinstaller, lancez `~/.local/bin/hegemon uninstall`. Il vous demande s’il faut supprimer les chats. Vos projets restent où ils sont.
+Pour le désinstaller, lancez `~/.local/bin/lunokod uninstall`. Il vous demande s’il faut supprimer les chats. Vos projets restent où ils sont.

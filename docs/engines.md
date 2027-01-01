@@ -3,7 +3,7 @@
 What's the same for all of them is here. Each one's own, and what grew beside it, has been apart since Dec 31:
 
 - `docs/opencode.md`: OpenCode chats, the Go subscription, tasks on OpenCode
-- `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login
+- `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `lunokod outside`, trying it without a login
 - `docs/antigravity.md`: Antigravity: what its terms allow, instructions, the sandbox, how it went
 - `docs/token-usage.md`: tokens counted, the forecast of limits, the screen of agents and usage
 - `docs/step-checks.md`: the gate (our check of steps) and its tokens, what the agents' own reviewers are told
@@ -99,15 +99,15 @@ What's the same for all of them is here. Each one's own, and what grew beside it
       beginning of a foreground command's output, the end of a background one's. Of 2,200 honest outputs the longest was under 10 MB. The log: `grep "a command is stopped"`.
     - A file nobody writes to is never touched, and those of ended sessions aren't cleared: macOS does that itself after some three days, and without the runaways all of them were some 20 MB.
     - Claude itself is spared. Under bubblewrap (a read-only task on Linux) our child is `bwrap`, Claude its child: `insideSandbox` finds that one. `TestRunawaySparesSandboxed`, on Linux only.
-    - That is Claude's. `hegemon task run` has its own limit (`runnerMost`). Antigravity's logs (`brain/*/.system_generated/tasks`) had none over 1 MB.
+    - That is Claude's. `lunokod task run` has its own limit (`runnerMost`). Antigravity's logs (`brain/*/.system_generated/tasks`) had none over 1 MB.
     - **OpenCode** (2.4.6, Dec 31) has no limit either: `~/.local/share/opencode/shell/<folder>/sh_*.out`, written by one helper for all commands (`opencode-pty daemon`), which must not be killed. So the server has OpenCode cancel the command (`job/<id>/cancel`,
-      works for one it waits for too) and cuts the file once it no longer grows (`ocStopRunaways`). The model hears only "Command cancelled", the reason stands in the file. Live: `TOWER_PARITY_ONLY=opencode,opencode-background` with the test below.
+      works for one it waits for too) and cuts the file once it no longer grows (`ocStopRunaways`). The model hears only "Command cancelled", the reason stands in the file. Live: `LUNOKOD_PARITY_ONLY=opencode,opencode-background` with the test below.
     - **Codex** keeps the output for the model itself; the file is ours, for the app to show, and past 16 MB only its last 1 MB stays (`cxRun.cut`), the command goes on. `TestCodexOutputCut`.
-    - `TestRunaway`, `TestRunawaySparesClaude`; live `TOWER_RUNAWAY_LIVE=1 go test -run TestRunawayLive` (20 s).
+    - `TestRunaway`, `TestRunawaySparesClaude`; live `LUNOKOD_RUNAWAY_LIVE=1 go test -run TestRunawayLive` (20 s).
   - How the queue of tasks goes by them: `docs/task-queue.md`, "The queue and background work"; what takes longer than ten minutes, "Long commands" there.
   - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
-  drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
+  drives the panel (`TEST_RUNNER_LUNOKOD_CHAT=<a chat with a task running>`).
 
 ## What's installed and signed in
 
@@ -124,7 +124,7 @@ No answer leaves what was known.
   app-server is asked, since one that runs keeps the login it began with.
 - OpenCode: connected with Go; signed in without it is `no_plan`.
 - Antigravity: `agy usage` signed out: "Please sign in…", 1 (`agy models` says it too, but exits with 0). Once Google has closed it (`agClosed`) it isn't asked again.
-- `TOWER_AGENTS=1 go test -v -run TestAgentsLive .` asks the real four (9 s). Signed out was seen with empty profiles (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*_HOME`, for agy `HOME`);
+- `LUNOKOD_AGENTS=1 go test -v -run TestAgentsLive .` asks the real four (9 s). Signed out was seen with empty profiles (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*_HOME`, for agy `HOME`);
   a login that has run out was not seen with this code.
 
 ## When an agent's program dies, and when nobody needs it (hgm-3rzpf8, Dec 25)
@@ -187,8 +187,8 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
   `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. One being done goes over too ("Switching to another agent"). A finished task keeps what it was really on ("" = Claude).
 - **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is the dollars an old task took through OpenRouter. `PATCH {model}` takes `chat` too. An older
   app sends "" for Claude, which in a chat on another agent is taken as Claude named.
-- **Named in words, in the chat** (`backend/pick_model.go`; hgm-ny2tvd, the user, Dec 25: "so that I tell you who does this task and you can start it"): `hegemon task add --model "Gemini Carbon" --effort high`; for one on the list,
-  begun or not, `hegemon task model <task>` with the same, an agent's flag or `--as-chat` (the same code as the card, `editTodo`), then `hegemon task start`; `hegemon models [<agent>]` lists the names and levels.
+- **Named in words, in the chat** (`backend/pick_model.go`; hgm-ny2tvd, the user, Dec 25: "so that I tell you who does this task and you can start it"): `lunokod task add --model "Gemini Carbon" --effort high`; for one on the list,
+  begun or not, `lunokod task model <task>` with the same, an agent's flag or `--as-chat` (the same code as the card, `editTodo`), then `lunokod task start`; `lunokod models [<agent>]` lists the names and levels.
   The agent is told (`modelsPrompt`, `pickRev`) to use it only when the user named an agent, a model or a level, never by itself because a task looks hard.
   - A name is matched loosely (`findModel`): of versions of one model the newest ("astra" is GPT-6.3 Astra), "carbon" is Gemini Carbon, not Orchestrator (Carbon). If really different ones fit, nothing is done and they're listed. Russian names the agent translates itself.
   - Older versions are marked in the list, and who does it stays out of the task's text: in the first probes Luna and Helium asked "which Haiku, 5.5 or 4.5?", and a session took "let Haiku do it, don't start yet" in its text for its own work.
@@ -212,4 +212,4 @@ What a subagent does is in its card, with every agent (hgm-te57j2; `backend/suba
   A call at step n gives its result at n+1, n+2... in the order of the calls; RUNNING is a command that goes on by itself, its end comes as a message. The answer is its last `send_message` to the one that started it.
   The file isn't documented: if the steps stop coming after an update of agy, look there first.
 - Steps of an agent in the background go on when the turn ends (`finishOpenItems` leaves them), and end with it (`endSteps`); Claude's too.
-- `TestCodexSubagents`, `TestOpenCodeSubagents`, `TestAntigravitySubagents` (events and journals as recorded); live: `TOWER_PARITY=<agent> TOWER_PARITY_ONLY=subagents`.
+- `TestCodexSubagents`, `TestOpenCodeSubagents`, `TestAntigravitySubagents` (events and journals as recorded); live: `LUNOKOD_PARITY=<agent> LUNOKOD_PARITY_ONLY=subagents`.

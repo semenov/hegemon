@@ -5,7 +5,7 @@
 ## Einen Browser verbinden
 
 1. Öffne [web.lunokod.app](https://web.lunokod.app).
-2. Führe auf dem Computer, auf dem deine Projekte liegen, im Terminal `~/.local/bin/hegemon pair` aus. Dort gibt es noch kein Lunokod? Dann nimm diesen Befehl: Er [installiert Lunokod](install.md) und zeigt auch gleich die Ziffern.
+2. Führe auf dem Computer, auf dem deine Projekte liegen, im Terminal `~/.local/bin/lunokod pair` aus. Dort gibt es noch kein Lunokod? Dann nimm diesen Befehl: Er [installiert Lunokod](install.md) und zeigt auch gleich die Ziffern.
 
    ```sh
    curl -fsSL https://lunokod.semenov.ai/install | sh
