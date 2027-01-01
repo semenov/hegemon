@@ -2,7 +2,7 @@ package main
 
 // Projects from anywhere on the computer (the user, Dec 25: not everybody has them side by side in one folder, somebody works
 // on just one, and it lies somewhere else). What's in the projects' folder is a project by itself, as ever; any other folder is
-// connected (`hegemon add`, the app) and stays where it is. places.json in the state folder says where each lies, by the project's
+// connected (`lunokod add`, the app) and stays where it is. places.json in the state folder says where each lies, by the project's
 // name; chats, tasks and all else go by the name only. A server from before doesn't know the file: such a project's folder is
 // gone for it, and nothing is lost. docs/places.md.
 
@@ -74,7 +74,7 @@ func changePlaces(change func(map[string]place)) error {
 	defer placesMu.Unlock()
 	now := maps.Clone(readPlaces())
 	if placesLost {
-		return errors.New("the list of connected folders can't be read: see hegemon's log")
+		return errors.New("the list of connected folders can't be read: see lunokod's log")
 	}
 	change(now)
 	data, _ := json.MarshalIndent(now, "", "  ")
@@ -178,7 +178,7 @@ func projectNamed(name string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("no project %q (hegemon projects lists them)", name)
+	return "", fmt.Errorf("no project %q (lunokod projects lists them)", name)
 }
 
 // goodName: a folder may be called anything; what we make ourselves keeps to nameRe.
@@ -363,13 +363,13 @@ func folderReady(dir string) error {
 
 func closedWord(dir string) string {
 	if guardedFolder(dir) {
-		return "macOS doesn't let Lunokod into " + tildePath(dir) + ": allow it in System Settings, Privacy & Security, Files and Folders, hegemon"
+		return "macOS doesn't let Lunokod into " + tildePath(dir) + ": allow it in System Settings, Privacy & Security, Files and Folders, lunokod"
 	}
 	return "Lunokod may not open " + tildePath(dir) + ": see the folder's permissions"
 }
 
 func askingWord(dir string) string {
-	return "macOS is asking on the computer's screen whether hegemon may open " + tildePath(dir) + ": allow it there, then try again"
+	return "macOS is asking on the computer's screen whether lunokod may open " + tildePath(dir) + ": allow it there, then try again"
 }
 
 // ---- connecting ----

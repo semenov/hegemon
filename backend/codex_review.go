@@ -165,7 +165,7 @@ func (c *Chat) cxAutoApprove(it *Item, d deniedReview) {
 	}
 	json.Unmarshal(it.Input, &in)
 	what := strings.TrimSpace(it.Tool + ": " + in.Command + in.Detail)
-	note := "<hegemon-note>\nThis message is from the app. Lunokod's automatic check has allowed the step your automatic review turned down. Do exactly that now, asking for approval as before, then go on with the work:\n" + what + "\n</hegemon-note>"
+	note := "<lunokod-note>\nThis message is from the app. Lunokod's automatic check has allowed the step your automatic review turned down. Do exactly that now, asking for approval as before, then go on with the work:\n" + what + "\n</lunokod-note>"
 	c.cxTell(note)
 }
 
@@ -293,7 +293,7 @@ func (c *Chat) cxDecided(it *Item, allow bool, message string) error {
 	} else {
 		note += ", and pressed Don't allow. Leave it out:\n" + what
 	}
-	input := []map[string]any{cxText("<hegemon-note>\nThis message is from the app. " + note + "\n</hegemon-note>")}
+	input := []map[string]any{cxText("<lunokod-note>\nThis message is from the app. " + note + "\n</lunokod-note>")}
 	if message != "" {
 		input = append(input, cxText(message))
 	}

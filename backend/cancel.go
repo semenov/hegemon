@@ -44,7 +44,7 @@ const cancelledFirst = "It was cancelled: return it to work first"
 
 // isCancelled is what an agent hears that wants something else of it.
 func (t *Todo) isCancelled() error {
-	return fmt.Errorf("%s was cancelled. If it's to be done after all: hegemon task restore %s", t.Key, t.Key)
+	return fmt.Errorf("%s was cancelled. If it's to be done after all: lunokod task restore %s", t.Key, t.Key)
 }
 
 // asWas is what's kept of a task about to be cancelled: how it stood. The rest it still has.
@@ -222,7 +222,7 @@ func (c *Chat) tellCancelled(r *Chat, t Todo, left []string, reason string, w wo
 		s += " Leave what's done of it in the folder as it is, as long as the project works; undo what is half done and breaks something."
 	}
 	s += " Go on with the rest: " + strings.Join(left, ", ") + "."
-	status, resp := r.send(messageIn{Text: t.Key + " is cancelled.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + s + "\n</hegemon-note>"})
+	status, resp := r.send(messageIn{Text: t.Key + " is cancelled.", From: fromTasks, note: "<lunokod-note>\nThis message is from the app. " + s + "\n</lunokod-note>"})
 	if status != 200 {
 		log.Printf("chat %s: the session of %s wasn't told: %v", c.meta.ID[:8], t.Key, resp)
 	}
@@ -313,7 +313,7 @@ func (c *Chat) freeShared(t Todo, main string) {
 			log.Printf("chat %s: task %s: its copy isn't free: %v", c.meta.ID[:8], t.Key, err)
 			return
 		}
-		if s, _ := git(main, "log", "-1", "--format=%s", "refs/heads/"+shared, "--"); s != wipSubject {
+		if s, _ := git(main, "log", "-1", "--format=%s", "refs/heads/"+shared, "--"); !isWip(s) {
 			return
 		}
 	}
@@ -440,9 +440,9 @@ func (t Todo) cancelNote(stopped bool, runs []Link, lost *Todo) string {
 	if lost != nil {
 		out += fmt.Sprintf(" %s %q was to continue it, and ", lost.Key, clip(oneLine(lost.name()), 100))
 		if lost.asked() {
-			out += "goes on by itself, in a session of its own: hegemon task cancel " + lost.Key + " if it makes no sense alone."
+			out += "goes on by itself, in a session of its own: lunokod task cancel " + lost.Key + " if it makes no sense alone."
 		} else {
-			out += fmt.Sprintf("doesn't start by itself any more: hegemon task start %[1]s if it makes sense alone, hegemon task cancel %[1]s if not.", lost.Key)
+			out += fmt.Sprintf("doesn't start by itself any more: lunokod task start %[1]s if it makes sense alone, lunokod task cancel %[1]s if not.", lost.Key)
 		}
 	}
 	if slices.ContainsFunc(awaited(t.ID), func(l Link) bool { return l.Kind == linkNeed }) {
@@ -588,7 +588,7 @@ func (t Todo) restoredNote() string {
 	}
 	s += ", and is wanted after all: look first what has changed meanwhile."
 	if slices.ContainsFunc(t.Events, func(e TaskEvent) bool { return e.Kind == evNeeds || e.Kind == evInquired }) {
-		s += " What it had asked other projects for was let go then: look what came of it (hegemon task show <ID>), and ask anew for what's still needed."
+		s += " What it had asked other projects for was let go then: look what came of it (lunokod task show <ID>), and ask anew for what's still needed."
 	}
 	if slices.ContainsFunc(t.Events, func(e TaskEvent) bool { return e.Kind == evRuns }) {
 		s += " A long command that it had left running was stopped then: start it again if it's needed."
@@ -643,7 +643,7 @@ func changeTodo(id string, body json.RawMessage, f func(c *Chat, t *Todo, reason
 	return 200, map[string]bool{"ok": true}
 }
 
-// cancelCommand: `hegemon task cancel` and `restore` in the project's chat, or in the one over all the projects. Caller holds c.mu.
+// cancelCommand: `lunokod task cancel` and `restore` in the project's chat, or in the one over all the projects. Caller holds c.mu.
 func (c *Chat) cancelCommand(t *Todo, req localRequest) (string, error) {
 	id, key, by := t.ID, t.Key, byChat
 	if req.above != nil {
@@ -661,7 +661,7 @@ func (c *Chat) cancelCommand(t *Todo, req localRequest) (string, error) {
 		if t := c.anyTask(id); t.Skipped != "" {
 			how = " is back on the list, and needs the user's answer, as before it was cancelled: " + clip(oneLine(theQuestion(t.Skipped)), 600)
 		} else if !t.Auto {
-			how = " is back on the list, and waits to be started: hegemon task start " + key + ", if the user wants that."
+			how = " is back on the list, and waits to be started: lunokod task start " + key + ", if the user wants that."
 		}
 		return key + how, nil
 	}
@@ -676,7 +676,7 @@ func (c *Chat) cancelCommand(t *Todo, req localRequest) (string, error) {
 		return "", err
 	}
 	c.showCard(id)
-	return key + " is cancelled: it won't be done, and stays in the list and the history with the reason." + note + " If it's wanted after all: hegemon task restore " + key + ".", nil
+	return key + " is cancelled: it won't be done, and stays in the list and the history with the reason." + note + " If it's wanted after all: lunokod task restore " + key + ".", nil
 }
 
 // ---- what the chats are told ----
@@ -686,14 +686,14 @@ const cancelRev = 26
 // cancelPrompt goes with editPrompt, to every project's chat.
 const cancelPrompt = `When a task isn't needed any more, because the user says so ("forget it", "cancel that one") or it follows directly from what they said in this conversation (they chose another way, the thing it was about is gone), cancel it, whether it has begun or not:
 
-hegemon task cancel <its ID> <<'EOF'
+lunokod task cancel <its ID> <<'EOF'
 <why, a sentence in the user's language: they read it on the task's page>
 EOF
 
-It stops, never starts by itself, and stays in the history with the reason; what it did and didn't merge is kept. The answer says what is left, and which task was to continue it: decide on that one too. If it's only your guess that it isn't needed, ask first. Wanted after all: hegemon task restore <its ID>. A wish that has only changed is no reason to cancel: change the text, or pass the words on.`
+It stops, never starts by itself, and stays in the history with the reason; what it did and didn't merge is kept. The answer says what is left, and which task was to continue it: decide on that one too. If it's only your guess that it isn't needed, ask first. Wanted after all: lunokod task restore <its ID>. A wish that has only changed is no reason to cancel: change the text, or pass the words on.`
 
 // cancelHere is that for HQ, which has the rest in planningPrompt.
-const cancelHere = `Tasks can be cancelled now, in any project. When one isn't needed any more, because the user says so or it follows directly from what they said in this conversation: hegemon task cancel <its ID>, with why on standard input, a sentence in their language. It stops, never starts by itself, and stays in the history with the reason. If it's only your guess, ask first. Wanted after all: hegemon task restore <its ID>.`
+const cancelHere = `Tasks can be cancelled now, in any project. When one isn't needed any more, because the user says so or it follows directly from what they said in this conversation: lunokod task cancel <its ID>, with why on standard input, a sentence in their language. It stops, never starts by itself, and stays in the history with the reason. If it's only your guess, ask first. Wanted after all: lunokod task restore <its ID>.`
 
 // tellCancel: those that hear of editPrompt now get it there.
 func (c *Chat) tellCancel() bool {

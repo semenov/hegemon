@@ -158,7 +158,7 @@ func TestPickDoer(t *testing.T) {
 			t.Errorf("%q; %q at %q", out, x.Model, x.Effort)
 		}
 	}
-	has(set(localRequest{Model: "astra", Effort: "high"}), "hegemon task start "+task.Key, "cx:gpt-6.3-astra", "high")
+	has(set(localRequest{Model: "astra", Effort: "high"}), "lunokod task start "+task.Key, "cx:gpt-6.3-astra", "high")
 	has(set(localRequest{Model: "luna"}), "GPT-6 Luna · High", "cx:gpt-6-luna", "high") // the level stays with one agent
 	has(set(localRequest{Effort: "max"}), "GPT-6 Luna · Max", "cx:gpt-6-luna", "max")
 	has(set(localRequest{Model: "nope"}), "error: no model", "cx:gpt-6-luna", "max")
@@ -200,12 +200,12 @@ func TestWhoFlags(t *testing.T) {
 	if r.Model != "Gemini Carbon" || r.Effort != "high" {
 		t.Errorf("%+v", r)
 	}
-	for _, s := range []string{"hegemon models", "hegemon models codex", `hegemon models && hegemon task model hgm-k7f3xq --model "Gemini Carbon" --effort high && hegemon task start hgm-k7f3xq`} {
+	for _, s := range []string{"lunokod models", "lunokod models codex", `lunokod models && lunokod task model hgm-k7f3xq --model "Gemini Carbon" --effort high && lunokod task start hgm-k7f3xq`} {
 		if !ownCommand(s) {
 			t.Error(s)
 		}
 	}
-	for _, s := range []string{"hegemon models > x", "hegemon models; rm x"} {
+	for _, s := range []string{"lunokod models > x", "lunokod models; rm x"} {
 		if ownCommand(s) {
 			t.Error(s)
 		}

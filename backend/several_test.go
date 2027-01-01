@@ -83,7 +83,7 @@ func TestParallelCommand(t *testing.T) {
 		t.Fatal("set without git", err)
 	}
 	makeRepo(t, main)
-	if out, err := parallel(id, "2", "rules", "- the db: hegemon use one-db -- <command>"); err != nil || !strings.Contains(out, "Up to 2") || !strings.Contains(out, "one-db") {
+	if out, err := parallel(id, "2", "rules", "- the db: lunokod use one-db -- <command>"); err != nil || !strings.Contains(out, "Up to 2") || !strings.Contains(out, "one-db") {
 		t.Fatal(out, err)
 	}
 	r.c.mu.Lock()
@@ -118,7 +118,7 @@ func TestTwelveAtOnce(t *testing.T) {
 	r := newAutoRig(t)
 	makeRepo(t, r.c.projectDir())
 	if !isNumber("12") {
-		t.Fatal("hegemon parallel 12 isn't taken")
+		t.Fatal("lunokod parallel 12 isn't taken")
 	}
 	if s, err := parallel(r.c.meta.ID, "12", "", ""); err != nil || !strings.Contains(s, "Up to 12 tasks") {
 		t.Fatal(s, err)

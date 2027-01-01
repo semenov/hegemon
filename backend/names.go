@@ -18,9 +18,9 @@ import (
 // that sketches and projects behave differently" (sketches.go moved the old ones here).
 
 // newProjectNote goes with the first message of a project just made for it.
-const newProjectNote = `<hegemon-note>
-This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this ` + computer + `: don't set up more than it needs. If it's about repositories that exist already and are to be worked on, begin with hegemon repos: it says how they're kept clean inside a private project. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the ` + computer + ` itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
-</hegemon-note>`
+const newProjectNote = `<lunokod-note>
+This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this ` + computer + `: don't set up more than it needs. If it's about repositories that exist already and are to be worked on, begin with lunokod repos: it says how they're kept clean inside a private project. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the ` + computer + ` itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
+</lunokod-note>`
 
 // startNamed makes a project from its first message: a folder named after it, and its chat.
 func startNamed(in messageIn, model, effort string, repos ...string) (int, any) {
@@ -110,7 +110,7 @@ func newProjectFolder(name string) error {
 func ownName(dir string) []string {
 	for _, k := range []string{"user.name", "user.email"} {
 		if s, _ := git(dir, "config", k); s == "" {
-			return []string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}
+			return []string{"-c", "user.name=Lunokod", "-c", "user.email=lunokod@localhost"}
 		}
 	}
 	return nil

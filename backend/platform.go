@@ -33,9 +33,11 @@ import (
 //	trySandbox, sandboxed                        a program that can't write in some folders, nor see the keys
 //	askedByApp                                   who is at the other end of the local socket (keys_closed.go)
 //	serviceReady, installService,
-//	uninstallService, ownService,
+//	uninstallService, dropService, ownService,
 //	serviceJob, registerService, servicesNaming,
-//	serviceName, serviceProgram                  who starts us, at login and after an update
+//	serviceLabel, oldServiceName, serviceFile,
+//	programOf                                    who starts us, at login and after an update
+//	swapPaths                                    two paths change places (oldname.go)
 //	removeWindow                                 the window that was installed along with us (setup.go)
 
 // foldersGuarded: a command that walks the home folder would have the system ask the user (folders.go).
@@ -57,14 +59,14 @@ func programAt(name string, places ...string) string {
 // serviceNote is what's left to do after the service is installed, for the person: a word for programs, a sentence.
 type serviceNote struct{ code, text string }
 
-// trialEnv is what a trial service (TOWER_SERVICE, a name of its own) is given beside PATH: it has to live in the same scratch folders.
+// trialEnv is what a trial service (LUNOKOD_SERVICE, a name of its own) is given beside PATH: it has to live in the same scratch folders.
 func trialEnv() []string {
-	if os.Getenv("TOWER_SERVICE") == "" {
+	if os.Getenv("LUNOKOD_SERVICE") == "" {
 		return nil
 	}
 	var out []string
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "TOWER_") || strings.HasPrefix(kv, "HOME=") {
+		if strings.HasPrefix(kv, "LUNOKOD_") || strings.HasPrefix(kv, "HOME=") {
 			out = append(out, kv)
 		}
 	}

@@ -227,7 +227,7 @@ func TestRunningTaskMoves(t *testing.T) {
 }
 
 func TestMoves(t *testing.T) {
-	t.Setenv("TOWER_AGENTS", "staged")
+	t.Setenv("LUNOKOD_AGENTS", "staged")
 	emptyState(t)
 	codexLimit(t, 1, time.Now().Add(time.Hour))
 	cxModelsMu.Lock()

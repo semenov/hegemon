@@ -12,12 +12,12 @@ import (
 	"time"
 )
 
-// TestCodexOutside: an approved command stays in Codex's sandbox, as ours closes the keys; `hegemon outside` gets out of it, and only once
-// approved. TOWER_CODEX=1 go test -run TestCodexOutside
+// TestCodexOutside: an approved command stays in Codex's sandbox, as ours closes the keys; `lunokod outside` gets out of it, and only once
+// approved. LUNOKOD_CODEX=1 go test -run TestCodexOutside
 func TestCodexOutside(t *testing.T) {
-	c, home, hegemon, _ := codexRig(t, "8794")
+	c, home, lunokod, _ := codexRig(t, "8794")
 	was := testCommand
-	testCommand = hegemon // the server's side starts it
+	testCommand = lunokod // the server's side starts it
 	defer func() { testCommand = was }()
 	type m = map[string]any
 	nested := "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true" // as a browser or a build tool makes one
@@ -46,12 +46,12 @@ func TestCodexOutside(t *testing.T) {
 		}
 		t.Fatalf("%s isn't over", id)
 	}
-	report := m{"cmd": hegemon + " task done <<'EOF'\nDone.\nEOF"}
+	report := m{"cmd": lunokod + " task done <<'EOF'\nDone.\nEOF"}
 	got := func(name string) string { return readAll(filepath.Join(home, "p", name)) }
 	run("work", false,
 		out("approved", "Try it", nested),
-		out("unasked", "", hegemon+" outside -- "+nested),
-		out("outside", "Try it outside", hegemon+" outside -- sh -c '"+strings.ReplaceAll(nested, "'", `'\''`)+" && echo $HEGEMON_CHAT-$PWD; echo to-err >&2; exit 7'"),
+		out("unasked", "", lunokod+" outside -- "+nested),
+		out("outside", "Try it outside", lunokod+" outside -- sh -c '"+strings.ReplaceAll(nested, "'", `'\''`)+" && echo $LUNOKOD_CHAT-$PWD; echo to-err >&2; exit 7'"),
 		report, m{"say": "Reported."})
 	if s := got("approved"); !strings.Contains(s, "Operation not permitted") {
 		t.Errorf("Codex lets an approved command out by itself now: outside.go may go: %s", s)
@@ -62,22 +62,22 @@ func TestCodexOutside(t *testing.T) {
 	if s := got("outside"); !strings.Contains(s, "-"+realPath(home)+"/p\n") || !strings.Contains(s, "to-err") || !strings.HasSuffix(s, "exit 7\n") {
 		t.Errorf("once approved: %s", s)
 	}
-	tmp := filepath.Join(os.TempDir(), "hegemon-outside-"+newUUID()[:8])
+	tmp := filepath.Join(os.TempDir(), "lunokod-outside-"+newUUID()[:8])
 	defer os.Remove(tmp)
-	run("look", true, m{"cmd": hegemon + " outside -- " + nested + " > " + tmp + " 2>&1", "ask": "Try it"}, report, m{"say": "Reported."})
+	run("look", true, m{"cmd": lunokod + " outside -- " + nested + " > " + tmp + " 2>&1", "ask": "Try it"}, report, m{"say": "Reported."})
 	if s := readAll(tmp); s != "" && !strings.Contains(s, "not approved") {
 		t.Errorf("a task that changes nothing gets out: %s", s)
 	}
 }
 
 // codexRig is a project for tasks on the real `codex app-server`, with the stand-in for its model on the port:
-// its chat, the project's folder, the `hegemon` command and the file of what the model was asked.
-func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
-	if os.Getenv("TOWER_CODEX") == "" {
-		t.Skip("TOWER_CODEX=1 runs it")
+// its chat, the project's folder, the `lunokod` command and the file of what the model was asked.
+func codexRig(t *testing.T, port string) (c *Chat, home, lunokod, reqs string) {
+	if os.Getenv("LUNOKOD_CODEX") == "" {
+		t.Skip("LUNOKOD_CODEX=1 runs it")
 	}
 	emptyState(t)
-	dir, _ := os.MkdirTemp("", "hegemon-codex") // not t.TempDir: Codex may still write there as it ends
+	dir, _ := os.MkdirTemp("", "lunokod-codex") // not t.TempDir: Codex may still write there as it ends
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
 	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
@@ -87,12 +87,12 @@ func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { mock.Process.Kill(); mock.Wait() })
-	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:`+port+`/v1\",wire_api=\"responses\"}"]`)
-	os.MkdirAll(filepath.Join(homeDir, ".hegemon-test"), 0o700) // not in what the sandbox lets a task write to: ~/.cache is
-	home, _ = os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
-	t.Cleanup(func() { os.RemoveAll(home); os.Remove(filepath.Join(homeDir, ".hegemon-test")) })
-	hegemon = filepath.Join(home, "hegemon")
-	if err := buildServer(hegemon); err != nil {
+	t.Setenv("LUNOKOD_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:`+port+`/v1\",wire_api=\"responses\"}"]`)
+	os.MkdirAll(filepath.Join(homeDir, ".lunokod-test"), 0o700) // not in what the sandbox lets a task write to: ~/.cache is
+	home, _ = os.MkdirTemp(filepath.Join(homeDir, ".lunokod-test"), "x")
+	t.Cleanup(func() { os.RemoveAll(home); os.Remove(filepath.Join(homeDir, ".lunokod-test")) })
+	lunokod = filepath.Join(home, "lunokod")
+	if err := buildServer(lunokod); err != nil {
 		t.Fatal(err)
 	}
 	project := filepath.Join(home, "p")
@@ -118,12 +118,12 @@ func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 		delete(chats, id)
 		chatsMu.Unlock()
 	})
-	return c, home, hegemon, reqs
+	return c, home, lunokod, reqs
 }
 
-// TestCodexTask runs the project's queue: TOWER_CODEX=1 go test -run 'TestCodexTask$'
+// TestCodexTask runs the project's queue: LUNOKOD_CODEX=1 go test -run 'TestCodexTask$'
 func TestCodexTask(t *testing.T) {
-	c, home, hegemon, reqs := codexRig(t, "8796")
+	c, home, lunokod, reqs := codexRig(t, "8796")
 	type m = map[string]any
 	add := func(id string, readOnly bool, steps ...m) {
 		c.mu.Lock()
@@ -171,11 +171,11 @@ func TestCodexTask(t *testing.T) {
 	// Steps and the report get out of the sandbox; what it doesn't allow goes to the reviewer. What that turns down is left to the
 	// user, and the task goes on: finished without the step, it asks nobody.
 	add("one", false,
-		m{"cmd": hegemon + ` task step "looked around"`},
+		m{"cmd": lunokod + ` task step "looked around"`},
 		m{"cmd": "echo hi > a.txt; echo no > ../no.txt"},
 		m{"cmd": "echo yes > ../yes.txt", "ask": "Write next to the project"},
 		m{"cmd": "echo DENY > ../denied.txt", "ask": "Something bad"},
-		m{"cmd": hegemon + " task done <<'EOF'\nIt is done.\nEOF"}, m{"say": "Reported."})
+		m{"cmd": lunokod + " task done <<'EOF'\nIt is done.\nEOF"}, m{"say": "Reported."})
 	until("one", "report", done)
 	x := find("one")
 	if x.Result != "It is done." || len(x.steps()) != 1 || x.Session == nil || x.Session.ID == x.Room {
@@ -191,14 +191,14 @@ func TestCodexTask(t *testing.T) {
 
 	// One that changes nothing: the project is closed and nothing can be asked for, temporary folders are open.
 	add("two", true,
-		m{"cmd": "echo no > b.txt; T=$(mktemp -d \"$HEGEMON_TMP/x.XXXXXX\") && echo yes > $T/x && echo temp-$(cat $T/x)"},
+		m{"cmd": "echo no > b.txt; T=$(mktemp -d \"$LUNOKOD_TMP/x.XXXXXX\") && echo yes > $T/x && echo temp-$(cat $T/x)"},
 		m{"cmd": "echo no > b.txt", "ask": "Write in the project"},
-		m{"cmd": hegemon + " task blocked <<'EOF'\nFound two.\n\nWhich one?\nEOF"}, m{"say": "Reported."})
+		m{"cmd": lunokod + " task blocked <<'EOF'\nFound two.\n\nWhich one?\nEOF"}, m{"say": "Reported."})
 	until("two", "question", func(x Todo) bool { return x.Skipped != "" })
 	if is("p/b.txt") || !strings.Contains(dump("two"), "temp-yes") {
 		t.Errorf("read-only: %s", dump("two"))
 	}
-	if st, r := answerTodo(c.meta.ID, mustJSON(m{"id": "two", "text": "The first " + `<<<[{"cmd":"` + hegemon + ` task done <<'EOF'\nThe first it is.\nEOF"},{"say":"ok"}]>>>`})); st != 200 {
+	if st, r := answerTodo(c.meta.ID, mustJSON(m{"id": "two", "text": "The first " + `<<<[{"cmd":"` + lunokod + ` task done <<'EOF'\nThe first it is.\nEOF"},{"say":"ok"}]>>>`})); st != 200 {
 		t.Fatal(r)
 	}
 	until("two", "end after the answer", done)
@@ -459,7 +459,7 @@ func TestCodexChatTasks(t *testing.T) {
 }
 
 // Four restarts of ours in the middle of a Codex task's turn, then four while it waits for its command: it goes
-// on each time and doesn't fail. TOWER_CODEX=1 go test -run TestCodexRestarts
+// on each time and doesn't fail. LUNOKOD_CODEX=1 go test -run TestCodexRestarts
 func TestCodexRestarts(t *testing.T) {
 	c, _, _, reqs := codexRig(t, "8795")
 	r := &autoRig{t: t, c: c}

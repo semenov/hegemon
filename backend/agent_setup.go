@@ -214,7 +214,7 @@ func (s *agentSetup) open(url, code string, until int64, browser bool) {
 
 func (s *agentSetup) install(ctx context.Context, way agentWay) error {
 	// The whole script first: `curl | bash` runs half of one when the network breaks, and says it's well when curl got nothing.
-	f, err := os.CreateTemp("", "hegemon-install-*.sh")
+	f, err := os.CreateTemp("", "lunokod-install-*.sh")
 	if err != nil {
 		return err
 	}

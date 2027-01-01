@@ -157,7 +157,7 @@ func (c *Chat) learnAuthors() {
 			if it.Kind != "tool" {
 				continue
 			}
-			if s := string(it.Input); strings.Contains(s, "hegemon task answer") || strings.Contains(s, "hegemon task edit") {
+			if s := string(it.Input); strings.Contains(s, "lunokod task answer") || strings.Contains(s, "lunokod task edit") {
 				cmds = append(cmds, said{by, askWhat(it), it.TS.UnixMilli()})
 			}
 		}

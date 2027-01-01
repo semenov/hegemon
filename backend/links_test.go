@@ -77,7 +77,7 @@ func (r *linkRig) room(c *Chat, id string) *Chat {
 	return room
 }
 
-// says: a hegemon command in the task's session.
+// says: a lunokod command in the task's session.
 func (r *linkRig) says(room *Chat, req localRequest) error {
 	req.Cmd, req.Chat = "task", room.meta.ID
 	out, err := handleLocal(req)
@@ -108,7 +108,7 @@ func answers(c *Chat, r *autoRig, text string) {
 	r.lineIn(c, turnDone)
 }
 
-// The user's case: "put the site online" takes homebase to split the domain, then hegemon to free its root.
+// The user's case: "put the site online" takes homebase to split the domain, then lunokod to free its root.
 func TestLinksSite(t *testing.T) {
 	r := newLinkRig(t)
 	r.addTo(r.site, "S")
@@ -396,13 +396,13 @@ func TestLinksRules(t *testing.T) {
 	for _, model := range []string{"", "cx:x", "go:x", "ag:x"} {
 		for _, w := range []*workplace{nil, {Dir: "/x"}} {
 			for _, ro := range []bool{false, true} {
-				if s := rulesFor(Todo{Model: model, ReadOnly: ro}, w, projectRules{}); !strings.Contains(s, "hegemon task need <project>") || strings.Contains(s, "work that belongs to another project") {
+				if s := rulesFor(Todo{Model: model, ReadOnly: ro}, w, projectRules{}); !strings.Contains(s, "lunokod task need <project>") || strings.Contains(s, "work that belongs to another project") {
 					t.Errorf("%q %v %v isn't told", model, w != nil, ro)
 				}
 			}
 		}
 	}
-	for _, s := range []string{"hegemon task wait", "hegemon task ask two <<'EOF'\nx\nEOF"} {
+	for _, s := range []string{"lunokod task wait", "lunokod task ask two <<'EOF'\nx\nEOF"} {
 		if !ownCommand(s) {
 			t.Error(s)
 		}

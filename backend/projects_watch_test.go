@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// What happens to the folders past Hegemon gives another mark; work in them doesn't.
+// What happens to the folders past Lunokod gives another mark; work in them doesn't.
 func TestProjectsRev(t *testing.T) {
 	home := placesHome(t)
 	mustAdd(t, "~/work/client/api")

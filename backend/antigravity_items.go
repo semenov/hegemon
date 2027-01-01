@@ -589,7 +589,7 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 			}
 		}
 		c.put(ask)
-		c.ag.refused = "<hegemon-note>\nThis message is from the app. " + permitTold(a.step, how, a.what) + "\n</hegemon-note>"
+		c.ag.refused = "<lunokod-note>\nThis message is from the app. " + permitTold(a.step, how, a.what) + "\n</lunokod-note>"
 		c.ag.refusals++
 		c.agReply(a, a.said(false))
 		return
@@ -599,7 +599,7 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 		c.ag.unreviewed++
 		ask.Answer = "It asks again in a minute"
 		c.put(ask)
-		c.ag.refused = fmt.Sprintf("<hegemon-note>\nThis message is from the app. This step didn't run: %s\nNobody said no to it: the automatic review itself couldn't run, Google's servers are full. Wait a minute (run `sleep 60` alone, without BypassSandbox), then run the very same command once more, with BypassSandbox as before. Then go on with the task.\n</hegemon-note>", clip(a.what, 500))
+		c.ag.refused = fmt.Sprintf("<lunokod-note>\nThis message is from the app. This step didn't run: %s\nNobody said no to it: the automatic review itself couldn't run, Google's servers are full. Wait a minute (run `sleep 60` alone, without BypassSandbox), then run the very same command once more, with BypassSandbox as before. Then go on with the task.\n</lunokod-note>", clip(a.what, 500))
 		c.agReply(a, a.said(false))
 		return
 	}
@@ -625,7 +625,7 @@ func (c *Chat) agReply(a agAsk, result any) error {
 // agRefuse says no. Antigravity then ends the turn without a word, so why goes to it as a message of
 // its own once it has (agAnswered). Caller holds c.mu.
 func (c *Chat) agRefuse(a agAsk, why string) error {
-	c.ag.refused = fmt.Sprintf("<hegemon-note>\nThis message is from the app. This step wasn't allowed: %s\n%s\nGo on with what doesn't depend on it; don't try it again or look for a way around it.\n</hegemon-note>", clip(a.what, 500), why)
+	c.ag.refused = fmt.Sprintf("<lunokod-note>\nThis message is from the app. This step wasn't allowed: %s\n%s\nGo on with what doesn't depend on it; don't try it again or look for a way around it.\n</lunokod-note>", clip(a.what, 500), why)
 	c.ag.refusals++
 	return c.agReply(a, a.said(false))
 }

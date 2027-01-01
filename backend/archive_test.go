@@ -9,9 +9,9 @@ func TestTrashable(t *testing.T) {
 	defer func() { cfg = old }()
 	cfg.ProjectsDir, cfg.SketchesDir = "/Users/x/Dev", "/Users/x/Sketches"
 	for dir, ok := range map[string]bool{
-		"/Users/x/Dev/hegemon":           true,
+		"/Users/x/Dev/lunokod":           true,
 		"/Users/x/Sketches/quick-walrus": true,
-		"/Users/x/Dev/hegemon/ios":       false, // deeper
+		"/Users/x/Dev/lunokod/ios":       false, // deeper
 		"/Users/x/Dev":                   false, // the projects folder itself
 		"/Users/x/Dev/":                  false,
 		"/Users/x/Sketches":              false,

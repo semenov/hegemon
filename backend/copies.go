@@ -33,7 +33,12 @@ import (
 // Nothing is ever deleted that isn't in main.
 
 // Compared with commits that are there already, so it keeps the old name.
-const wipSubject = "Unfinished work, put aside by Hegemon"
+const wipSubject = "Unfinished work, put aside by Lunokod"
+
+// isWip: one by that subject, or by the one from before the new name.
+func isWip(subject string) bool {
+	return subject == wipSubject || subject == "Unfinished work, put aside by Hegemon"
+}
 
 // workplace is where a task works: the project's folder, or a copy of it.
 type workplace struct {
@@ -225,12 +230,12 @@ func copiesRoot() string {
 	switch {
 	case conf().CopiesDir != "":
 		return conf().CopiesDir
-	case stateDir != ownState(): // a scratch server, tests
+	case !isOwn(stateDir): // a scratch server, tests
 		return filepath.Join(stateDir, "copies")
 	}
 	// Not in the projects' folder, where they'd be taken for projects; no space in the path, which
 	// some builds can't take.
-	return filepath.Join(homeDir, ".hegemon", "copies")
+	return ourHome("copies")
 }
 
 func copyDir(main string, n int) string {
@@ -414,7 +419,7 @@ func (w *workplace) open(from string) error {
 	}
 	if s, err := git(w.Dir, "log", "-1", "--format=%s"); errors.Is(err, errGitLate) {
 		return err
-	} else if s == wipSubject {
+	} else if isWip(s) {
 		if _, err := git(w.Dir, "reset", "-q", "--mixed", "HEAD~1"); err != nil {
 			return err
 		}
@@ -456,7 +461,7 @@ func aheadOf(dir, base string) int {
 	return n
 }
 
-func cutRef(branch string) string { return "refs/hegemon/cut/" + branch }
+func cutRef(branch string) string { return "refs/lunokod/cut/" + branch }
 
 // underWay is the merge, rebase or the like the copy is in the middle of, "" for none.
 func underWay(dir string) string {
@@ -476,7 +481,7 @@ func underWay(dir string) string {
 // undone, what isn't committed goes to the branch as one last commit, which openCopy takes back.
 func park(dir string) error {
 	unlock(dir)
-	id := []string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost", "-c", "commit.gpgsign=false"}
+	id := []string{"-c", "user.name=Lunokod", "-c", "user.email=lunokod@localhost", "-c", "commit.gpgsign=false"}
 	if op := underWay(dir); op != "" {
 		branch := cmp.Or(gitBranch(dir), rebased(dir)) // in a rebase HEAD is off the branch
 		if branch == "" {
@@ -583,7 +588,7 @@ func copyUsed(dir string) string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(gd, "hegemon-used")
+	return filepath.Join(gd, "lunokod-used")
 }
 
 func touchCopy(dir string) {
@@ -849,7 +854,7 @@ func bring(main, dir string) (brought, kept, lacks []string) {
 	if err != nil {
 		return nil, nil, nil
 	}
-	brought, kept = bringFiles(files, main, dir, filepath.Join(gd, "hegemon-brought.json"))
+	brought, kept = bringFiles(files, main, dir, filepath.Join(gd, "lunokod-brought.json"))
 	for _, f := range rest {
 		if !there(filepath.Join(dir, f)) {
 			lacks = append(lacks, f)
@@ -911,7 +916,7 @@ func copyFile(src, dst string, st os.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	tmp := dst + ".hegemon-new"
+	tmp := dst + ".lunokod-new"
 	if err := os.WriteFile(tmp, data, st.Mode().Perm()); err != nil {
 		return err
 	}
@@ -1030,7 +1035,7 @@ func (w workplace) note() string {
 		s += " Until now you worked on this task in the project's folder itself. What you left there uncommitted, or on another branch, isn't here: look (git -C " + w.Main + " status, git branch), bring over what's yours, and only then put those files back there as they were, leaving everything that isn't yours."
 	}
 	if w.Beside != "" {
-		s += " Another task, " + w.Beside + ", works in the project's own folder at the same time. What it hasn't committed isn't in your copy, and may be half done there: if yours touches the same, look there, reading only, and don't do its work. Nothing is merged until it ends; do all of yours meanwhile, and hegemon task merge says what to do then."
+		s += " Another task, " + w.Beside + ", works in the project's own folder at the same time. What it hasn't committed isn't in your copy, and may be half done there: if yours touches the same, look there, reading only, and don't do its work. Nothing is merged until it ends; do all of yours meanwhile, and lunokod task merge says what to do then."
 	}
 	if w.Resumed {
 		s += " Your earlier work on this task is on the branch; what wasn't committed is there too, uncommitted."
@@ -1065,33 +1070,33 @@ func copyRules(w workplace, most int) string {
 const copyRulesText = `This session does one of the user's tasks. {how}, while the user is busy with something else or asleep; then they come and read what came of it. The aim is that as much as possible gets done. Nobody answers questions here while you work.
 {permits}
 - Edit, build, run and commit only here, in {copy}, on the branch {branch}. Where the project's notes name its folder, {main}, take this one. Change nothing in {main} and don't switch its branch: the user and the project's chat work there, and what's uncommitted in it is theirs. What a build makes, or a package manager installs, may be missing here at first: make it. A change to a file git doesn't have (.env and the like) stays in this copy: if the project needs it, make it in {main} too, and say so in the report.
-- Other tasks may be going on in the other copies. What they would want too (a simulator, a port, a database, a test server) is as the project's notes say; if they say nothing, take one of your own, so that nobody waits: another port, another data folder, another simulator (this copy's number, {n}, is in $HEGEMON_COPY). Only what there's really one of on this ` + computer + ` (the phone, an installed app, a test stand) is held, and no longer than the command that needs it, builds and preparations before that: hegemon use <its name> -- <command> waits in line until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile; hegemon task line shows who's there). Install, deploy, push and publish only after merging.
+- Other tasks may be going on in the other copies. What they would want too (a simulator, a port, a database, a test server) is as the project's notes say; if they say nothing, take one of your own, so that nobody waits: another port, another data folder, another simulator (this copy's number, {n}, is in $LUNOKOD_COPY). Only what there's really one of on this ` + computer + ` (the phone, an installed app, a test stand) is held, and no longer than the command that needs it, builds and preparations before that: lunokod use <its name> -- <command> waits in line until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile; lunokod task line shows who's there). Install, deploy, push and publish only after merging.
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
-- Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
-- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files, --alone if it would get in the way of most other work), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
-hegemon task add ` + titleArg + ` <<'EOF'
+- Log the main steps as you take them, a few per task, a short line each, in the user's language: lunokod task step "<what is done or found>"
+- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files, --alone if it would get in the way of most other work), unless it's there already (lunokod task list). What the user might not want: only mention it in the report.
+lunokod task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know; the user's own words as a quote, each line with "> " before it>
 EOF
 - ` + checkTask + `
 - Wait for your background commands; they wake you when they end.
 {long}
 - Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
-- When it's finished, bring your branch up to date first (git rebase {base}) and do the long part on that: the whole build and all the checks, once. Nobody else can merge while you have the turn, so it's for the merge only: rebase again if {base} has moved, see that it builds, land. Then merge: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. That gives the turn to the next one; what the project does with a finished change (push, install, deploy) comes after it, from {base} as it is then, and last the report, which says that something is installed or deployed only if it is. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
+- When it's finished, bring your branch up to date first (git rebase {base}) and do the long part on that: the whole build and all the checks, once. Nobody else can merge while you have the turn, so it's for the merge only: rebase again if {base} has moved, see that it builds, land. Then merge: lunokod task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after lunokod task land. That gives the turn to the next one; what the project does with a finished change (push, install, deploy) comes after it, from {base} as it is then, and last the report, which says that something is installed or deployed only if it is. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
 {links}
 - A blocked task doesn't hold up the others: this copy is given to the next one, so stop what you left running here. Merge first what is finished and works by itself, if there is such; commit the unfinished on {branch}, where it stays. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session, perhaps in another copy.
 - ` + cleanTask + `
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
-hegemon task done <<'EOF'
+lunokod task done <<'EOF'
 <what changed, what you assumed, what you couldn't check, if anything>
 EOF
 
-hegemon task blocked <<'EOF'
+lunokod task blocked <<'EOF'
 ` + blockedWords + `
 EOF
 
-Only if no other task could go on here either ({base} is broken and you can't repair it), instead of these: hegemon task stop, with why on standard input in the same way. It stops the whole list.
+Only if no other task could go on here either ({base} is broken and you can't repair it), instead of these: lunokod task stop, with why on standard input in the same way. It stops the whole list.
 
 Then end your turn.`
 

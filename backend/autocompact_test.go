@@ -269,7 +269,7 @@ func TestNoFreshTold(t *testing.T) {
 	c.send(messageIn{Text: "раз", ClientID: "a"})
 	c.send(messageIn{Text: "два", ClientID: "b"})
 	waitFor(t, "both", func() bool { return strings.Contains(sent(), `"два"`) })
-	if n := strings.Count(sent(), "`hegemon fresh` is gone"); n != 1 {
+	if n := strings.Count(sent(), "`lunokod fresh` is gone"); n != 1 {
 		t.Fatal(n)
 	}
 }

@@ -22,15 +22,15 @@ func (c *Chat) takenBack(id string) string {
 	case "done":
 		again = "You had reported the task as done already. Do what this message asks, or answer it"
 		if j.Copy > 0 {
-			again += "; what you change now has to be committed and merged as before (hegemon task merge, hegemon task land)"
+			again += "; what you change now has to be committed and merged as before (lunokod task merge, lunokod task land)"
 		}
-		again += ". Then report again, also if nothing had to be changed: hegemon task done, with the whole report, since it replaces the first one."
+		again += ". Then report again, also if nothing had to be changed: lunokod task done, with the whole report, since it replaces the first one."
 	case "wait":
-		again = "You had said that only waiting is left. If that's still so after this message: hegemon task wait again."
+		again = "You had said that only waiting is left. If that's still so after this message: lunokod task wait again."
 	case putAsideToMerge:
-		again = "You had asked to merge, and were to be put aside until it's your turn. Once everything is committed, what this message adds too: hegemon task merge again."
+		again = "You had asked to merge, and were to be put aside until it's your turn. Once everything is committed, what this message adds too: lunokod task merge again."
 	default:
-		again = "You had reported the task already (hegemon task " + j.Report + "). Go on by this message, and report again at the end."
+		again = "You had reported the task already (lunokod task " + j.Report + "). Go on by this message, and report again at the end."
 	}
 	return "That earlier word of yours isn't in force any more, because of this message. " + again
 }
@@ -40,7 +40,7 @@ func withTakenBack(note, back string) string {
 	if back == "" {
 		return note
 	}
-	return strings.Replace(note, "\n</hegemon-note>", "\n"+back+"\n</hegemon-note>", 1)
+	return strings.Replace(note, "\n</lunokod-note>", "\n"+back+"\n</lunokod-note>", 1)
 }
 
 // saidMore: a word on the task went into the session at work (resp is what send said): what was reported before it is taken
@@ -94,7 +94,7 @@ func leftOut(w workplace) error {
 	return notLanded(w)
 }
 
-const leftOutNote = "You had reported this task as done, but not everything of it is in %s: %v\nMerge it (commit, hegemon task merge, hegemon task land), or remove what isn't needed, and report again, with the whole report."
+const leftOutNote = "You had reported this task as done, but not everything of it is in %s: %v\nMerge it (commit, lunokod task merge, lunokod task land), or remove what isn't needed, and report again, with the whole report."
 
 // endsShort: the task ends as done though not all of it could be merged: that's put on its branch, and said in the report.
 // The session is over, and c.opening keeps others from it. No lock held but c.autoMu.

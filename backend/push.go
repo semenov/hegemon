@@ -27,7 +27,7 @@ import (
 
 // Push notifications: Apple and Google take them only with our keys, which are on the relay (relay/push.go). Here a note is
 // encrypted for the phone, signed with this computer's key and posted to the relay, for each paired phone that gave its
-// address (POST /api/push). The phone decrypts it before it's shown (ios/HegemonNotify, Notes.kt in android/); if it can't, it shows
+// address (POST /api/push). The phone decrypts it before it's shown (ios/LunokodNotify, Notes.kt in android/); if it can't, it shows
 // a general text. The relay learns that a phone gets a notification, and how long it is, not what it's about.
 
 const pushCtx = "hegemon-push-v1" // in the key's derivation and before what is signed
@@ -199,7 +199,7 @@ func pushTo(d pairedDevice, n pushNote) {
 	for try := 0; ; try++ {
 		gone, again, err := sendPush(d, n)
 		if err == nil {
-			if os.Getenv("TOWER_DEBUG") != "" {
+			if os.Getenv("LUNOKOD_DEBUG") != "" {
 				log.Printf("push to %s: %q", d.Name, n.Body)
 			}
 			return
@@ -457,12 +457,12 @@ func pushPreview(md string) string {
 	return strings.Join(out, "\n")
 }
 
-// pushTest: `hegemon push-test [--to <device>] [text]` sends one notification to each phone, or to that one, and says what came of it.
+// pushTest: `lunokod push-test [--to <device>] [text]` sends one notification to each phone, or to that one, and says what came of it.
 func pushTest(args []string) error {
 	to := ""
 	if len(args) > 0 && strings.HasPrefix(args[0], "-") { // a mistyped option isn't a text for everybody
 		if args[0] != "--to" || len(args) < 2 {
-			return errors.New("hegemon push-test [--to <device>] [text]")
+			return errors.New("lunokod push-test [--to <device>] [text]")
 		}
 		to, args = args[1], args[2:]
 	}
@@ -476,7 +476,7 @@ func pushTest(args []string) error {
 			fmt.Printf("%s: no address yet (open Lunokod on it and allow notifications)\n", d.Name)
 			continue
 		}
-		if _, _, err := sendPush(d, pushNote{Title: "Lunokod", Body: text, Chat: os.Getenv("TOWER_PUSH_CHAT")}); err != nil {
+		if _, _, err := sendPush(d, pushNote{Title: "Lunokod", Body: text, Chat: os.Getenv("LUNOKOD_PUSH_CHAT")}); err != nil {
 			fmt.Printf("%s: %v\n", d.Name, err)
 			continue
 		}

@@ -70,13 +70,13 @@ func TestEngineOf(t *testing.T) {
 }
 
 // TestCodex runs the real `codex app-server` with a stand-in for its model (tools/codex-mock.py), so it
-// needs no login and spends nothing: TOWER_CODEX=1 go test -run 'TestCodex$'
+// needs no login and spends nothing: LUNOKOD_CODEX=1 go test -run 'TestCodex$'
 func TestCodex(t *testing.T) {
-	if os.Getenv("TOWER_CODEX") == "" {
-		t.Skip("TOWER_CODEX=1 runs it")
+	if os.Getenv("LUNOKOD_CODEX") == "" {
+		t.Skip("LUNOKOD_CODEX=1 runs it")
 	}
 	emptyState(t)
-	dir, _ := os.MkdirTemp("", "hegemon-codex") // not t.TempDir: Codex may still write there as it ends
+	dir, _ := os.MkdirTemp("", "lunokod-codex") // not t.TempDir: Codex may still write there as it ends
 	defer os.RemoveAll(dir)
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
 	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
@@ -86,10 +86,10 @@ func TestCodex(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer mock.Process.Kill()
-	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8798/v1\",wire_api=\"responses\"}"]`)
-	os.MkdirAll(filepath.Join(homeDir, ".hegemon-test"), 0o700) // not in what the sandbox lets it write to: ~/.cache is
-	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
-	defer os.Remove(filepath.Join(homeDir, ".hegemon-test"))
+	t.Setenv("LUNOKOD_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8798/v1\",wire_api=\"responses\"}"]`)
+	os.MkdirAll(filepath.Join(homeDir, ".lunokod-test"), 0o700) // not in what the sandbox lets it write to: ~/.cache is
+	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".lunokod-test"), "x")
+	defer os.Remove(filepath.Join(homeDir, ".lunokod-test"))
 	defer os.RemoveAll(home)
 	c := testChat(t, newUUID())
 	project := filepath.Join(home, "p")
@@ -168,7 +168,7 @@ func TestCodex(t *testing.T) {
 
 	// a command, in its sandbox: the chat's variables, the network open, nothing written outside
 	os.WriteFile(identityPath(), []byte("KEYS"), 0o600)
-	do(m{"think": "Let me look"}, m{"cmd": "cat '" + identityPath() + "' || echo closed; echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 5 -s http://127.0.0.1:8798/ && echo online"}, m{"say": "All **done**"})
+	do(m{"think": "Let me look"}, m{"cmd": "cat '" + identityPath() + "' || echo closed; echo $LUNOKOD_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 5 -s http://127.0.0.1:8798/ && echo online"}, m{"say": "All **done**"})
 	until("answer", idle)
 	look(func() bool {
 		r := last("tool").Result

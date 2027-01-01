@@ -33,7 +33,7 @@ func TestHelpOfEvery(t *testing.T) {
 	for _, cmd := range commandsOf(t) {
 		for _, args := range [][]string{{cmd, "--help"}, {cmd, "-h"}, {cmd, "-help"}, {cmd, "help"}, {"help", cmd}, {cmd, "word", "--help"}, {cmd, "--help", "word"}} {
 			text, asked := helpFor(args)
-			if !asked || !strings.Contains(text, "hegemon "+strings.TrimPrefix(cmd, "--")) && !strings.Contains(text, "hegemon "+cmd) {
+			if !asked || !strings.Contains(text, "lunokod "+strings.TrimPrefix(cmd, "--")) && !strings.Contains(text, "lunokod "+cmd) {
 				t.Errorf("%q: %v %q", args, asked, text)
 			}
 			if text == helpText {
@@ -59,7 +59,7 @@ func TestHelpAsked(t *testing.T) {
 		"task step h6 wrote help":               false,
 	} {
 		if _, asked := helpFor(strings.Fields(line)); asked != want {
-			t.Errorf("hegemon %s: help %v", line, asked)
+			t.Errorf("lunokod %s: help %v", line, asked)
 		}
 	}
 }
@@ -69,13 +69,13 @@ func TestHelpDoesNothing(t *testing.T) {
 	home := t.TempDir()
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(os.Args[0], args...)
-		cmd.Env = []string{"HELP_MAIN=1", "HOME=" + home, "PATH=/usr/bin:/bin", "TOWER_STATE=" + filepath.Join(home, "state"),
-			"TOWER_CONFIG=" + filepath.Join(home, "config.json")}
+		cmd.Env = []string{"HELP_MAIN=1", "HOME=" + home, "PATH=/usr/bin:/bin", "LUNOKOD_STATE=" + filepath.Join(home, "state"),
+			"LUNOKOD_CONFIG=" + filepath.Join(home, "config.json")}
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
 	for _, a := range []string{"--help", "-h", "help"} {
-		if out, err := run("logout", a); err != nil || !strings.HasPrefix(out, "hegemon logout: ") {
+		if out, err := run("logout", a); err != nil || !strings.HasPrefix(out, "lunokod logout: ") {
 			t.Errorf("logout %s: %v %s", a, err, out)
 		}
 	}

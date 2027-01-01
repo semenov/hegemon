@@ -15,12 +15,12 @@ import (
 	"time"
 )
 
-// `hegemon make -- <command>`: runs what makes something outside the project (docker run, simctl create, multipass launch, a server
+// `lunokod make -- <command>`: runs what makes something outside the project (docker run, simctl create, multipass launch, a server
 // that goes on running) and notes for the task what came of it (made.go). It looks at what there is before and after: only what's new, and
 // what the command itself names, by its arguments or its output, counts as made by it. Another task may be making the same kind of thing
 // at that moment; what isn't sure is only told, for the agent to say.
 
-const makeUsage = `usage: hegemon make [--memory 4G] [--disk 10G] -- <command>: runs it once the computer has room for it, and notes for this task what it makes: a container, an image, a volume, a network, a simulator, a virtual machine, or itself, if it goes on running`
+const makeUsage = `usage: lunokod make [--memory 4G] [--disk 10G] -- <command>: runs it once the computer has room for it, and notes for this task what it makes: a container, an image, a volume, a network, a simulator, a virtual machine, or itself, if it goes on running`
 
 // makeStays: a command that still runs after this is noted itself.
 var makeStays = 5 * time.Second
@@ -55,7 +55,7 @@ func cmdMake(args []string) error {
 		return err
 	}
 	defer leave()
-	noted := os.Getenv("HEGEMON_CHAT") != "" && os.Getenv("HEGEMON_TMP") != "" // a task's session
+	noted := os.Getenv("LUNOKOD_CHAT") != "" && os.Getenv("LUNOKOD_TMP") != "" // a task's session
 	var tools []string
 	host := ""
 	before := map[string]map[string]MadeThing{}
@@ -108,7 +108,7 @@ func cmdMake(args []string) error {
 				}
 				names = append(names, m.Kind+" "+id)
 			}
-			say("new since it began, but perhaps not from it, so not noted: %s. What this task made and only it needs: hegemon task made <kind> <ID>", clip(strings.Join(names, ", "), 1500))
+			say("new since it began, but perhaps not from it, so not noted: %s. What this task made and only it needs: lunokod task made <kind> <ID>", clip(strings.Join(names, ", "), 1500))
 		}
 	} else {
 		say("this isn't a task's session: nothing is noted, so remove what it made yourself")
@@ -123,7 +123,7 @@ func cmdMake(args []string) error {
 
 func note(say func(string, ...any), a madeAsk) {
 	a.Pids = ownPids()
-	got, err := askLocal(localRequest{Cmd: "task", To: "made", Chat: os.Getenv("HEGEMON_CHAT"), Made: &a})
+	got, err := askLocal(localRequest{Cmd: "task", To: "made", Chat: os.Getenv("LUNOKOD_CHAT"), Made: &a})
 	if err == nil && got.Error != "" {
 		err = errors.New(got.Error)
 	}
@@ -282,7 +282,7 @@ func namesMade(argv []string, out string) map[string][]string {
 	return names
 }
 
-// madeNamed is what `hegemon task made <kind> <ID>` names.
+// madeNamed is what `lunokod task made <kind> <ID>` names.
 func madeNamed(args []string) (m MadeThing, err error) {
 	if len(args) < 2 || args[1] == "" {
 		return m, errors.New(madeUsage)
@@ -296,7 +296,7 @@ func madeNamed(args []string) (m MadeThing, err error) {
 		if m.Host = dockerHost(); m.Host == "" {
 			return m, errors.New("docker doesn't say where it goes: docker context inspect")
 		}
-	case mkVM: // hegemon task made vm [<tool>] <name>
+	case mkVM: // lunokod task made vm [<tool>] <name>
 		if len(args) == 3 {
 			m.Tool, m.ID = toolName(args[1]), args[2]
 			args = args[:2]
@@ -306,7 +306,7 @@ func madeNamed(args []string) (m MadeThing, err error) {
 			for _, v := range things {
 				if v.ID == m.ID || v.Name == m.ID {
 					if m.Tool != "" {
-						return m, errors.New("there are several of that name: hegemon task made vm <multipass | tart | limactl> <name>")
+						return m, errors.New("there are several of that name: lunokod task made vm <multipass | tart | limactl> <name>")
 					}
 					m.Tool, _ = strings.CutPrefix(key, mkVM+" ")
 				}

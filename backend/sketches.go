@@ -188,7 +188,7 @@ func leaveLink(from, to string) {
 	log.Printf("sketches: a link stays at %s, %s runs there", tildePath(from), job)
 }
 
-var chatOfProcess = regexp.MustCompile(`\bHEGEMON_CHAT=([0-9a-f-]{36})\b`)
+var chatOfProcess = regexp.MustCompile(`\b(?:LUNOKOD|HEGEMON)_CHAT=([0-9a-f-]{36})\b`)
 
 // chatsRunning is the chats whose Claude, or something it started, outlived the last server: every
 // process of theirs has the chat in its environment (localEnv).

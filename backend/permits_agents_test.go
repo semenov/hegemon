@@ -76,7 +76,7 @@ func TestClaudePermit(t *testing.T) {
 	}
 }
 
-// With Codex itself, and a stand-in for its model and reviewer: TOWER_CODEX=1 go test -run 'TestCodexPermit$'
+// With Codex itself, and a stand-in for its model and reviewer: LUNOKOD_CODEX=1 go test -run 'TestCodexPermit$'
 func TestCodexPermit(t *testing.T) {
 	c, home, _, _ := codexRig(t, "8797")
 	type m = map[string]any

@@ -14,7 +14,7 @@ import (
 
 // Several small tasks in one session (the user, Dec 24): small things about one place each read the same
 // code, built and installed anew. Whoever starts a task sees what waits and may take a few like it along
-// (`hegemon task take`). Each stays a task of its own, with its steps, commits, report and state.
+// (`lunokod task take`). Each stays a task of its own, with its steps, commits, report and state.
 //
 // Such tasks share a conversation (Todo.Room). One is its lead: the room's meta.Task, whose Job has the state
 // of the session (errors, waits, nudges, the turn to merge); the others' jobs name it (Job.Lead). A task
@@ -120,13 +120,13 @@ func (c *Chat) offer(t Todo) string {
 		return ""
 	}
 	if n > maxOffered {
-		fmt.Fprintf(&b, "- and %d more (hegemon task list)\n", n-maxOffered)
+		fmt.Fprintf(&b, "- and %d more (lunokod task list)\n", n-maxOffered)
 	}
 	return fmt.Sprintf(`These tasks wait on the list, each for a session of its own:
-%sTake along those that are both small (minutes of work each) and about the same place in the project as this one, so that the same code is read and the same thing checked: hegemon task take <ID> [<ID> ...], up to %d. What they share (reading the code, building, checking, installing) is then done once, and each stays a task of its own, with its own commits, steps and report. Being small isn't enough: one about another part of the project stays on the list, however quick it is. Decide it at the start, before you change or build anything; hegemon task show <ID> gives the whole text. Leave what's large or unclear, and take nothing when this task is itself large. Often there's nothing to take: then just do yours.`, b.String(), maxTogether-1)
+%sTake along those that are both small (minutes of work each) and about the same place in the project as this one, so that the same code is read and the same thing checked: lunokod task take <ID> [<ID> ...], up to %d. What they share (reading the code, building, checking, installing) is then done once, and each stays a task of its own, with its own commits, steps and report. Being small isn't enough: one about another part of the project stays on the list, however quick it is. Decide it at the start, before you change or build anything; lunokod task show <ID> gives the whole text. Leave what's large or unclear, and take nothing when this task is itself large. Often there's nothing to take: then just do yours.`, b.String(), maxTogether-1)
 }
 
-// takeTasks: `hegemon task take <ID> ...` in a task's session. No lock held.
+// takeTasks: `lunokod task take <ID> ...` in a task's session. No lock held.
 func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 	c.autoMu.Lock() // the queue may be about to start one of them
 	defer c.autoMu.Unlock()
@@ -171,7 +171,7 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 	for _, k := range keys {
 		x := slices.IndexFunc(c.todos, func(o Todo) bool { return strings.EqualFold(o.Key, k) })
 		if x < 0 {
-			return "", fmt.Errorf("no waiting task %q (hegemon task list). None was taken", k)
+			return "", fmt.Errorf("no waiting task %q (lunokod task list). None was taken", k)
 		}
 		if why := c.cantTake(t, x); why != "" {
 			return "", fmt.Errorf("%s can't be taken: %s. None was taken", c.todos[x].Key, why)
@@ -329,7 +329,7 @@ func (c *Chat) noteTogether(lead string) {
 	}
 }
 
-// leaveTask: `hegemon task leave <ID>`: one taken along turned out to be large, or something else. Caller
+// leaveTask: `lunokod task leave <ID>`: one taken along turned out to be large, or something else. Caller
 // holds c.mu; begun: there are commits for it.
 func (c *Chat) leaveTask(id string, begun bool) (string, error) {
 	j, on := c.auto().job(id)
@@ -413,7 +413,7 @@ func (c *Chat) which(lead, key string) (string, error) {
 	ids := c.together(lead)
 	if key == "" {
 		if len(ids) > 1 {
-			return "", fmt.Errorf("this session does several tasks: say which one, hegemon task <done|blocked> <ID>. Not reported yet: %s", strings.Join(c.keysOf(ids, ""), ", "))
+			return "", fmt.Errorf("this session does several tasks: say which one, lunokod task <done|blocked> <ID>. Not reported yet: %s", strings.Join(c.keysOf(ids, ""), ", "))
 		}
 		return lead, nil
 	}
@@ -504,10 +504,10 @@ func (c *Chat) togetherRules(lead string, w workplace, copied bool) string {
 	}
 	return fmt.Sprintf(`This session does %d tasks: %s. The rules of the session hold for each of them, and besides:
 - Read, build, check and install once for all where you can. But each has its own commits, with its own "Task: <ID>" line; one commit with several such lines only where the changes can't be told apart.
-- Steps: hegemon task step <ID> "<...>"; without an ID the step is noted in all of them, for what's done for all.
-- A report for each, only on that one: hegemon task done <ID> <<'EOF', or hegemon task blocked <ID> <<'EOF'. Give it as soon as that task is finished and checked, not all at the very end if some are ready before.
+- Steps: lunokod task step <ID> "<...>"; without an ID the step is noted in all of them, for what's done for all.
+- A report for each, only on that one: lunokod task done <ID> <<'EOF', or lunokod task blocked <ID> <<'EOF'. Give it as soon as that task is finished and checked, not all at the very end if some are ready before.
 - One that needs the user holds up nothing: report it as blocked right away and go on with the others. Its unfinished work goes on a branch named after its own ID; then back to %s.
-- One you took along that turns out to be large, or something else: hegemon task leave <ID>, before you commit anything for it.%s
+- One you took along that turns out to be large, or something else: lunokod task leave <ID>, before you commit anything for it.%s
 - Your turn ends when all of them are reported on.`, len(ids), strings.Join(c.keysOf(ids, ""), ", "), branch, merge)
 }
 
@@ -570,7 +570,7 @@ func (c *Chat) aboutTask(id, note string) string {
 	if i < 0 || len(c.together(id)) < 2 {
 		return note
 	}
-	return strings.Replace(note, "<hegemon-note>\n", fmt.Sprintf("<hegemon-note>\nThis is about %s (%q), one of the tasks of this session. ", c.todos[i].Key, c.todos[i].name()), 1)
+	return strings.Replace(note, "<lunokod-note>\n", fmt.Sprintf("<lunokod-note>\nThis is about %s (%q), one of the tasks of this session. ", c.todos[i].Key, c.todos[i].name()), 1)
 }
 
 // ---- whose commits ----

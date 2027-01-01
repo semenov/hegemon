@@ -9,12 +9,12 @@ import (
 	"time"
 )
 
-// What `hegemon outside` starts has the asker's folder, environment, input and output and ends with it; from our sandbox for
+// What `lunokod outside` starts has the asker's folder, environment, input and output and ends with it; from our sandbox for
 // tasks that change nothing it isn't open.
 func TestOutside(t *testing.T) {
 	emptyState(t)
 	dir := realPath(t.TempDir())
-	bin := filepath.Join(dir, "hegemon")
+	bin := filepath.Join(dir, "lunokod")
 	if err := buildServer(bin); err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestOutside(t *testing.T) {
 	for i := 0; i < 100 && !isSocket(filepath.Join(outsideDir(), "sock")); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	env := append(os.Environ(), "HEGEMON_OUTSIDE="+outsideDir(), "CODEX_SANDBOX=seatbelt", "MARK=here")
+	env := append(os.Environ(), "LUNOKOD_OUTSIDE="+outsideDir(), "CODEX_SANDBOX=seatbelt", "MARK=here")
 	ask := func(args ...string) *exec.Cmd {
 		cmd := exec.Command(bin, append([]string{"outside", "--"}, args...)...)
 		cmd.Dir, cmd.Env = dir, env

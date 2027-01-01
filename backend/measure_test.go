@@ -17,12 +17,12 @@ import (
 
 // TestMeasure is how much memory and time the history takes (docs/storage.md, "How much it takes"), on a copy of a state folder:
 //
-//	TOWER_STATE=<the copy> TOWER_MEASURE=1 go test -count=1 -v -run 'TestMeasure$' .
+//	LUNOKOD_STATE=<the copy> LUNOKOD_MEASURE=1 go test -count=1 -v -run 'TestMeasure$' .
 //
 // TestMeasurePages, the same way, first puts the old parts into pages, and sees to it that nothing is lost or changed.
 // It writes into the copy (saves, backups).
 func TestMeasure(t *testing.T) {
-	if os.Getenv("TOWER_MEASURE") == "" || os.Getenv("TOWER_STATE") == "" {
+	if os.Getenv("LUNOKOD_MEASURE") == "" || os.Getenv("LUNOKOD_STATE") == "" {
 		t.Skip("measures a copy of a state folder")
 	}
 	syncWrites = false
@@ -189,7 +189,7 @@ func TestMeasure(t *testing.T) {
 }
 
 func TestMeasurePages(t *testing.T) {
-	if os.Getenv("TOWER_MEASURE") == "" || os.Getenv("TOWER_STATE") == "" {
+	if os.Getenv("LUNOKOD_MEASURE") == "" || os.Getenv("LUNOKOD_STATE") == "" {
 		t.Skip("changes a copy of a state folder")
 	}
 	syncWrites, ownsState = true, true

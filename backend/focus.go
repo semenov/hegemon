@@ -18,19 +18,19 @@ import (
 // Chats that keep to their project (the user asked, Dec 22: a chat drifted into another project's
 // work without them noticing, and they had to choose between a compact and a reset themselves).
 // Claude is told (focusPrompt) to offer, with quick replies, to move work that belongs elsewhere to
-// that project's chat. After the user's tap it runs `hegemon handoff` with a summary; the command reaches
+// that project's chat. After the user's tap it runs `lunokod handoff` with a summary; the command reaches
 // the server through a socket in the state folder, and knows its chat from the environment (ensureProc).
 // A long chat compacts itself (autocompact.go); until Dec 24 a new session was offered there for a new task.
 
 const focusPrompt = `Each chat in Lunokod belongs to one project (its folder), and the user wants it to stay on that project.
 
-Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. The projects may have nothing to do with each other: don't look for a connection that neither the user nor this project's files speak of. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
+Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`lunokod projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. The projects may have nothing to do with each other: don't look for a connection that neither the user nor this project's files speak of. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
 
-hegemon handoff <project> <<'EOF'
+lunokod handoff <project> <<'EOF'
 <the task>
 EOF
 
-(or ` + "`hegemon handoff --new`" + ` for something that belongs to none of them: it makes a new project, named after the task, and its chat). The text goes to that project's chat as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
+(or ` + "`lunokod handoff --new`" + ` for something that belongs to none of them: it makes a new project, named after the task, and its chat). The text goes to that project's chat as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
 
 Run this only after the user agreed to it in this chat.
 
@@ -39,7 +39,7 @@ Run this only after the user agreed to it in this chat.
 // focusAlone is for the user's only project.
 const focusAlone = `Each chat in Lunokod belongs to one project (its folder), and the user wants it to stay on that project. When they ask for something that has nothing to do with it and takes real work (another program, a piece of research), don't start on it: say in a sentence that it could be a project of its own and ask whether to make one, with quick replies such as "Make a new project" and "Do it here". Answer quick questions here without asking. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to a new one, run
 
-hegemon handoff --new <<'EOF'
+lunokod handoff --new <<'EOF'
 <the task>
 EOF
 
@@ -49,7 +49,7 @@ Run this only after the user agreed to it in this chat.`
 
 // focusNote brings the above to chats that already go on (promptRev).
 func focusNote(prompt string) string {
-	return "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</hegemon-note>"
+	return "<lunokod-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</lunokod-note>"
 }
 
 // chatRules is what a project's chat, or the one over all projects, is for, for the engines whose instructions follow the
@@ -136,25 +136,25 @@ func socketPath() string {
 	p := filepath.Join(stateDir, "local.sock")
 	if len(p) > 100 {
 		sum := sha256.Sum256([]byte(stateDir))
-		p = fmt.Sprintf("/tmp/hegemon-%x.sock", sum[:8])
+		p = fmt.Sprintf("/tmp/lunokod-%x.sock", sum[:8])
 	}
 	return p
 }
 
 // localEnv tells the commands Claude runs which chat they're in and where the server is.
 func (c *Chat) localEnv() []string {
-	env := []string{"HEGEMON_CHAT=" + c.meta.ID, "HEGEMON_SOCKET=" + socketPath()}
+	env := []string{"LUNOKOD_CHAT=" + c.meta.ID, "LUNOKOD_SOCKET=" + socketPath()}
 	if c.meta.Copy > 0 { // which one, for what each takes for its own (a simulator, a port)
-		env = append(env, fmt.Sprintf("HEGEMON_COPY=%d", c.meta.Copy))
+		env = append(env, fmt.Sprintf("LUNOKOD_COPY=%d", c.meta.Copy))
 	}
 	if c.isRoom() {
-		env = append(env, "HEGEMON_TMP="+c.scratchDir())
+		env = append(env, "LUNOKOD_TMP="+c.scratchDir())
 	}
-	return env
+	return bothNames(env)
 }
 
 func askServer(r localRequest) error {
-	r.Chat = os.Getenv("HEGEMON_CHAT")
+	r.Chat = os.Getenv("LUNOKOD_CHAT")
 	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" && r.Cmd != "add" {
 		return errors.New("this works only in a Lunokod chat (in one that was open before an update, after Claude restarts)")
 	}
@@ -188,7 +188,7 @@ func cmdHandoff(args []string) error {
 		args = args[1:]
 	}
 	if len(args) > 1 || len(args) == 0 && !isNew || len(args) == 1 && (args[0] == "" || strings.HasPrefix(args[0], "-")) {
-		return errors.New("usage: hegemon handoff <project> (or --new [name]), the task on standard input")
+		return errors.New("usage: lunokod handoff <project> (or --new [name]), the task on standard input")
 	}
 	to := ""
 	if len(args) == 1 {
@@ -302,7 +302,7 @@ func handleLocal(r localRequest) (string, error) {
 	}
 	if c.isRoom() {
 		if r.Cmd != "task" && r.Cmd != "parallel" && r.Cmd != "repos" {
-			return "", errors.New("this session does one task: finish it, and mention the rest in your report (or `hegemon task add`)")
+			return "", errors.New("this session does one task: finish it, and mention the rest in your report (or `lunokod task add`)")
 		}
 		of := getChat(c.meta.Of)
 		if of == nil {
@@ -427,7 +427,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		status, resp = startNew(r.To, false, in, "", "")
 	default:
 		if _, err := projectDir(r.To); err != nil {
-			return "", fmt.Errorf("%v (`hegemon projects` lists them; --new makes a new one)", err)
+			return "", fmt.Errorf("%v (`lunokod projects` lists them; --new makes a new one)", err)
 		}
 		status, resp = startChat(ChatMeta{Project: r.To, Title: clip(oneLine(r.Text), 60)}, in, "")
 	}
@@ -459,14 +459,14 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 }
 
 func movedNote(from, folder, by string) string {
-	return fmt.Sprintf(`<hegemon-note>
+	return fmt.Sprintf(`<lunokod-note>
 The user moved this task here from the chat of %q (%s), where it didn't belong. The text below was written by %s there, from what the user asked and what was found out. Take it as the user's request.
-</hegemon-note>`, from, tildePath(folder), by)
+</lunokod-note>`, from, tildePath(folder), by)
 }
 
-const plannedNote = `<hegemon-note>
+const plannedNote = `<lunokod-note>
 The user talked this over in ` + planningName + `, the chat over all their projects, and agreed to start on it here. The text below was written there, from what the user asked and what was found out and decided. Take it as the user's request.
-</hegemon-note>`
+</lunokod-note>`
 
 // turnOver is what follows a turn in a project's chat, whatever its agent: a word to the user, then the queue; a
 // chat that has grown long is compacted a little later. Caller holds c.mu, the chat is idle.

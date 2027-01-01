@@ -86,7 +86,7 @@ func (c *Chat) instructions() string {
 var fourAgents = []string{"", engineCodex, engineOpenCode, engineAntigravity}
 
 // aboutOthers is what somebody with one project shouldn't hear.
-var aboutOthers = regexp.MustCompile(`(?i)other projects?\b|another project|different project|hegemon projects|handoff <project>|task need`)
+var aboutOthers = regexp.MustCompile(`(?i)other projects?\b|another project|different project|lunokod projects|handoff <project>|task need`)
 
 func TestOneProjectOneAgent(t *testing.T) {
 	names := map[string]*regexp.Regexp{"": regexp.MustCompile(`\bClaude\b|--claude|Opus`), engineCodex: regexp.MustCompile(`Codex|--codex|Luna|GPT`),
@@ -103,7 +103,7 @@ func TestOneProjectOneAgent(t *testing.T) {
 				t.Errorf("%q hears of %q", engine, m)
 			}
 		}
-		for _, s := range []string{"- → Yes, at night", "hegemon task add --title", "hegemon handoff --new", "You are the manager", "hegemon models", "hegemon parallel", "--agreed"} {
+		for _, s := range []string{"- → Yes, at night", "lunokod task add --title", "lunokod handoff --new", "You are the manager", "lunokod models", "lunokod parallel", "--agreed"} {
 			if !strings.Contains(text, s) {
 				t.Errorf("%q isn't told of %q", engine, s)
 			}
@@ -111,7 +111,7 @@ func TestOneProjectOneAgent(t *testing.T) {
 		for _, ro := range []bool{true, false} {
 			for _, w := range []*workplace{nil, {Dir: "/x"}} {
 				rules := rulesFor(Todo{ReadOnly: ro, Model: map[string]string{engineCodex: "cx:x"}[engine]}, w, c.ownRules())
-				if m := aboutOthers.FindString(rules); m != "" || !strings.Contains(rules, "hegemon task wait") || strings.Contains(rules, "{") {
+				if m := aboutOthers.FindString(rules); m != "" || !strings.Contains(rules, "lunokod task wait") || strings.Contains(rules, "{") {
 					t.Errorf("a task: %q\n%s", m, rules)
 				}
 			}
@@ -125,7 +125,7 @@ func TestSeveralProjects(t *testing.T) {
 	for _, engine := range fourAgents {
 		c := newChat(ChatMeta{Project: "one", Engine: engine})
 		text := c.instructions()
-		for _, s := range []string{"hegemon handoff <project>", "may have nothing to do with each other", "Tasks ask other projects", "work done in other projects"} {
+		for _, s := range []string{"lunokod handoff <project>", "may have nothing to do with each other", "Tasks ask other projects", "work done in other projects"} {
 			if strings.Count(text, s) != 1 {
 				t.Errorf("%q: %q is there %d times", engine, s, strings.Count(text, s))
 			}
@@ -135,7 +135,7 @@ func TestSeveralProjects(t *testing.T) {
 				t.Errorf("%q isn't told of %s", engine, flag)
 			}
 		}
-		if rules := rulesFor(Todo{}, nil, c.ownRules()); !strings.Contains(rules, "hegemon task need <project>") || !strings.Contains(rules, "nothing to do with it") {
+		if rules := rulesFor(Todo{}, nil, c.ownRules()); !strings.Contains(rules, "lunokod task need <project>") || !strings.Contains(rules, "nothing to do with it") {
 			t.Error(rules)
 		}
 	}
@@ -165,7 +165,7 @@ func TestHasNote(t *testing.T) {
 			t.Fatal(s)
 		}
 		addProjects("two")
-		if s := next(); strings.Count(s, "hegemon handoff <project>") != 1 || strings.Count(s, managerOthers) != 1 || strings.Contains(s, "hegemon models") {
+		if s := next(); strings.Count(s, "lunokod handoff <project>") != 1 || strings.Count(s, managerOthers) != 1 || strings.Contains(s, "lunokod models") {
 			t.Errorf("a second project: %s", s)
 		}
 		if s := next(); s != "" {
@@ -176,7 +176,7 @@ func TestHasNote(t *testing.T) {
 		if engine != "" {
 			other = "--claude"
 		}
-		if s := next(); !strings.Contains(s, other) || !strings.Contains(s, "--opencode") || strings.Count(s, "hegemon models") == 0 || strings.Contains(s, "handoff") {
+		if s := next(); !strings.Contains(s, other) || !strings.Contains(s, "--opencode") || strings.Count(s, "lunokod models") == 0 || strings.Contains(s, "handoff") {
 			t.Errorf("new agents: %s", s)
 		}
 		havingAgents(t, agentID(engine))
@@ -249,7 +249,7 @@ func TestInstructionsFit(t *testing.T) {
 	}
 }
 
-// personal is what only the one who began Hegemon has: their servers, projects, folders, names. No text of the program's may say
+// personal is what only the one who began Lunokod has: their servers, projects, folders, names. No text of the program's may say
 // it, to an agent or to a person (docs/instructions.md). Comments may.
 var personal = regexp.MustCompile(`(?i)homebase|hangar|vladislav|\bvlad\b|/Users/[a-z]|~/Dev\b|~/Sketches\b|\b192\.168\.\d|semenov` + private())
 
@@ -266,13 +266,13 @@ func private() (more string) {
 	return more
 }
 
-// personalMay are the places where such a word does something and is told to nobody, or is Hegemon's own address.
+// personalMay are the places where such a word does something and is told to nobody, or is Lunokod's own address.
 var personalMay = map[string]string{
 	"lunokod.semenov.ai":         "the relay",
 	"hegemon.semenov.ai":         "its address before",
-	"ai.semenov.hegemon":         "the app's id",
+	"app.lunokod":                "the app's id",
 	"ai.semenov.tower":           "its id before",
-	"github.com/semenov/hegemon": "the repository",
+	"github.com/semenov/lunokod": "the repository",
 }
 
 func TestNothingPersonal(t *testing.T) {

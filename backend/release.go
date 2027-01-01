@@ -52,7 +52,7 @@ var (
 	sumRE    = regexp.MustCompile(`^([0-9a-f]{64})  ([a-z0-9.-]+)$`)
 )
 
-// parseRelease reads release.txt: "hegemon 0.1.0 2026-12-24 <commit>", then sums as sha256sum prints them.
+// parseRelease reads release.txt: "hegemon 0.1.0 2026-12-24 <commit>" (the old name: version 0.1.2 and older ones know no other), then sums as sha256sum prints them.
 func parseRelease(data, sig []byte, key string) (*release, error) {
 	pub, err := base64.StdEncoding.DecodeString(key)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
@@ -64,7 +64,7 @@ func parseRelease(data, sig []byte, key string) (*release, error) {
 	}
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	head := strings.Fields(lines[0])
-	if len(head) < 2 || head[0] != "hegemon" || !numberRE.MatchString(head[1]) {
+	if len(head) < 2 || !ours(head[0]) || !numberRE.MatchString(head[1]) {
 		return nil, errors.New("the release's list can't be read")
 	}
 	r := &release{version: head[1], sums: map[string]string{}}
@@ -89,7 +89,8 @@ func newer(a, b string) bool {
 	return false
 }
 
-func programFile() string { return "hegemon-" + runtime.GOOS + "-" + runtime.GOARCH + ".gz" }
+// programFile has a twin under the old name in each release, for the versions before it (tools/release.sh).
+func programFile() string { return "lunokod-" + runtime.GOOS + "-" + runtime.GOARCH + ".gz" }
 
 var releaseClient = &http.Client{Timeout: 15 * time.Minute} // the file is some 8 MB, the network may be slow
 
@@ -140,7 +141,7 @@ func (r *release) download(beside string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(filepath.Dir(beside), ".hegemon-new-")
+	f, err := os.CreateTemp(filepath.Dir(beside), ".lunokod-new-")
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +161,7 @@ func (r *release) download(beside string) (string, error) {
 
 const builtHere = "built"
 
-var versionRE = regexp.MustCompile(`^hegemon (\d+\.\d+\.\d+)\n`)
+var versionRE = regexp.MustCompile(`^` + oursRe + ` (\d+\.\d+\.\d+)\n`)
 
 // programVersion is what the file at path is: a released version's number, builtHere, "" if there's nothing or it doesn't run.
 func programVersion(path string) string {
@@ -173,17 +174,21 @@ func programVersion(path string) string {
 	if m := versionRE.FindSubmatch(out); m != nil {
 		return string(m[1])
 	}
-	if err != nil && !bytes.HasPrefix(out, []byte("hegemon")) {
+	if err != nil && !bytes.HasPrefix(out, []byte(nowWord)) && !bytes.HasPrefix(out, []byte(oldWord)) {
 		return ""
 	}
 	return builtHere // those from before `version` print their help
 }
 
 func versionText() string {
-	if version == "" {
-		return "hegemon, built from the sources"
+	name := nowWord
+	if calledByOldName() {
+		name = oldWord
 	}
-	return "hegemon " + version
+	if version == "" {
+		return name + ", built from the sources"
+	}
+	return name + " " + version
 }
 
 // ---- the old one is kept for a while ----
@@ -286,7 +291,7 @@ func upgrade(path string, try func(string) error) (string, error) {
 }
 
 func releaseLoop() {
-	if version == "" || os.Getenv("TOWER_STATE") != "" && os.Getenv("TOWER_SELF_RESTART") == "" {
+	if version == "" || os.Getenv("LUNOKOD_STATE") != "" && os.Getenv("LUNOKOD_SELF_RESTART") == "" {
 		return
 	}
 	path, err := os.Executable()
@@ -294,7 +299,7 @@ func releaseLoop() {
 		return
 	}
 	every, first := releaseEvery, 2*time.Minute
-	if d, err := time.ParseDuration(os.Getenv("TOWER_RELEASE_EVERY")); err == nil { // for a trial
+	if d, err := time.ParseDuration(os.Getenv("LUNOKOD_RELEASE_EVERY")); err == nil { // for a trial
 		every, first = d, d
 	}
 	time.Sleep(first)

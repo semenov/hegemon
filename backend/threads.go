@@ -15,7 +15,7 @@ import (
 //
 // The comments lie in the chat's conversation, since the agent has only one: the user's word and all that the agent says and does about it
 // have Item.Thread, the item they're under. The apps don't get those with the chat (forApps), only with the entry (comments.go), so the
-// feed doesn't move for them. When the words decide the matter the agent says so (hegemon task go q3); from there on its work stands
+// feed doesn't move for them. When the words decide the matter the agent says so (lunokod task go q3); from there on its work stands
 // in the feed again.
 
 // threaded: the kinds that go under the question; a card of a task or a request to the user stays in the feed.
@@ -194,14 +194,14 @@ func (c *Chat) commentNote(root *Item) string {
 		"- Asking back is no decision: begin nothing of what the question is about.\n"
 	switch {
 	case key != "":
-		s += "- If their words decide it (“yes, do it”, “the first one”, also “the first one, but not now”): first of all hegemon task go " + key + ", else it stays before them as if they had said nothing. Then do what was decided, and say in the end what came of it. If you can't tell whether they have decided, don't guess: answer, and ask.\n" +
-			"- If after what was said the question should be another one, or have other answers: end the message with the new question and its replies as always; it takes the old one's place, comments and all. If it has become pointless: hegemon task unask " + key + " \"<why>\".\n"
+		s += "- If their words decide it (“yes, do it”, “the first one”, also “the first one, but not now”): first of all lunokod task go " + key + ", else it stays before them as if they had said nothing. Then do what was decided, and say in the end what came of it. If you can't tell whether they have decided, don't guess: answer, and ask.\n" +
+			"- If after what was said the question should be another one, or have other answers: end the message with the new question and its replies as always; it takes the old one's place, comments and all. If it has become pointless: lunokod task unask " + key + " \"<why>\".\n"
 	case root.Kind == "ask":
 		s += "- Only the button lets that step run, or a plain yes of theirs, which the app reads by itself and which then doesn't come to you: no word of yours does. Don't try the step again meanwhile. If they seem to want it to run, tell them to press Allow.\n"
 	default:
 		s += "- If they ask for work, treat it as any message of theirs.\n"
 	}
-	return "<hegemon-note>\n" + s + "</hegemon-note>"
+	return "<lunokod-note>\n" + s + "</lunokod-note>"
 }
 
 func (c *Chat) questionAt(id string) (OpenQuestion, bool) {
@@ -226,14 +226,14 @@ func (c *Chat) questionBy(key, how string) (OpenQuestion, error) {
 			return q, nil
 		}
 	}
-	s := "which one? hegemon task " + how + " <number>:"
+	s := "which one? lunokod task " + how + " <number>:"
 	for _, q := range list {
 		s += "\n- " + q.key() + ": " + q.quoted()
 	}
 	return OpenQuestion{}, fmt.Errorf("%s", s)
 }
 
-// goQuestion is `hegemon task go q3` in a chat: the user's words have decided the question. Only in a turn with a word of theirs.
+// goQuestion is `lunokod task go q3` in a chat: the user's words have decided the question. Only in a turn with a word of theirs.
 func (c *Chat) goQuestion(key string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -356,7 +356,7 @@ func (c *Chat) answerHeld(req string, allow bool, answers map[string]string, mes
 	}
 	c.put(&cp)
 	c.mu.Unlock()
-	status, resp := c.send(messageIn{Text: text, ClientID: "held-" + safeName(req), Answers: it.ID, note: "<hegemon-note>\nThis is from the app. " + note + "\n</hegemon-note>"})
+	status, resp := c.send(messageIn{Text: text, ClientID: "held-" + safeName(req), Answers: it.ID, note: "<lunokod-note>\nThis is from the app. " + note + "\n</lunokod-note>"})
 	if status != 200 {
 		c.mu.Lock()
 		c.put(it)

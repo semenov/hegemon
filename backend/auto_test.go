@@ -187,7 +187,7 @@ func TestAuto(t *testing.T) {
 	if first == chat || lastOf(r.c, "user").Text != "hello" || r.last("user").Text != "do A" {
 		t.Fatal("not in a conversation of its own")
 	}
-	r.got("hegemon task done")
+	r.got("lunokod task done")
 	if r.call("DELETE", "todos?todo=A", nil) != 409 || r.call("PATCH", "todos", map[string]any{"id": "A", "text": "x"}) != 409 {
 		t.Fatal("changed while it's being done")
 	}

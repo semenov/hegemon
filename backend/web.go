@@ -27,7 +27,7 @@ import (
 )
 
 // Lunokod in a browser on this very computer (docs/web-app.md): the page and its connection. The door is on 127.0.0.1 alone, never on the
-// network's addresses, and lets in only a browser that the user has let in with `hegemon web`.
+// network's addresses, and lets in only a browser that the user has let in with `lunokod web`.
 //
 // Who may come to a door on localhost: any page open in the browser, and any program on this computer. So:
 //   - Host must be 127.0.0.1 with our port: a site that has its own name lead here (DNS rebinding) is turned away.
@@ -41,7 +41,7 @@ const (
 	webCtx      = "hegemon-web-v1"
 	webGuests   = 16               // connections that haven't said who they are
 	webPatience = 10 * time.Second // for them to say it
-	webTicket   = 10 * time.Minute // how long a link of `hegemon web` works
+	webTicket   = 10 * time.Minute // how long a link of `lunokod web` works
 	webForget   = 90 * 24 * time.Hour
 	webMost     = 20 // browsers on the list, the longest unseen go
 	webLook     = 3 * time.Second
@@ -236,7 +236,7 @@ func webPortPath() string { return filepath.Join(stateDir, "web-port") }
 // chats by a browser that knows the address. A scratch server has any free one, and keeps it.
 func watchWeb() {
 	port := webPort
-	if os.Getenv("TOWER_STATE") != "" {
+	if os.Getenv("LUNOKOD_STATE") != "" {
 		port = 0
 		if data, err := os.ReadFile(webPortPath()); err == nil {
 			fmt.Sscan(string(data), &port)
@@ -471,7 +471,7 @@ func (d *webDoor) session(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// watch ends the connection once the browser is off the list: `hegemon devices revoke` is another program.
+// watch ends the connection once the browser is off the list: `lunokod devices revoke` is another program.
 func (s *webSession) watch() {
 	for {
 		select {
@@ -655,13 +655,13 @@ func browserName(agent string) string {
 	return "Browser"
 }
 
-// ---- hegemon web ----
+// ---- lunokod web ----
 
 // cmdWeb lets the user's browser in: a link with a ticket, opened at once where there's a screen.
 func cmdWeb(args []string) error {
 	show := len(args) == 1 && args[0] == "--link"
 	if len(args) > 0 && !show {
-		return errors.New("hegemon web [--link]")
+		return errors.New("lunokod web [--link]")
 	}
 	if err := webAllowed(stateDir); err != nil {
 		return err
@@ -680,14 +680,14 @@ func cmdWeb(args []string) error {
 	}
 	link := a.Out + "/#" + word
 	if !show && openLink(link) {
-		fmt.Println("Lunokod opens in the browser. If it doesn't, or for another browser on this " + computer + ": ~/.local/bin/hegemon web --link")
+		fmt.Println("Lunokod opens in the browser. If it doesn't, or for another browser on this " + computer + ": ~/.local/bin/lunokod web --link")
 		return nil
 	}
 	fmt.Println("\n  Open this in a browser on this " + computer + ":\n\n  " + link + "\n\n  It works once, for 10 minutes. Afterwards the address is " + a.Out)
 	return nil
 }
 
-// webLocal answers `hegemon web`.
+// webLocal answers `lunokod web`.
 func webLocal() (a localReply) {
 	webAt.Lock()
 	defer webAt.Unlock()
@@ -705,7 +705,7 @@ func webLocal() (a localReply) {
 // webAllowed: a link into the real server is for the user to get, not for an agent.
 func webAllowed(state string) error {
 	if pairAllowed(state) != nil {
-		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `~/.local/bin/hegemon web` in a terminal of their own")
+		return errors.New("not from an agent's session: whoever has the link gets into this " + computer + ". The user can run `~/.local/bin/lunokod web` in a terminal of their own")
 	}
 	return nil
 }

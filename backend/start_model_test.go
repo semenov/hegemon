@@ -8,7 +8,7 @@ import (
 // withAgents says which agents the Mac has, in their states; those not named aren't there.
 func withAgents(t *testing.T, states map[string]string) {
 	t.Helper()
-	t.Setenv("TOWER_AGENTS", "staged")
+	t.Setenv("LUNOKOD_AGENTS", "staged")
 	known := map[string]agentInfo{}
 	for _, c := range agentChecks {
 		known[c.id] = agentInfo{ID: c.id, State: agentAbsent}

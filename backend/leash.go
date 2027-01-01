@@ -21,7 +21,7 @@ import (
 //
 // Agents run each command in a session of its own, so ending the agent's group doesn't reach them, and an agent that's killed doesn't end them
 // either. So the leash notes what the agent has started before it touches it, and ends what's left of that too. A process is known by its number and
-// the time it began. What has let go of the agent (its parent ended: nohup, a daemon) isn't found, and `hegemon task run` is left alone
+// the time it began. What has let go of the agent (its parent ended: nohup, a daemon) isn't found, and `lunokod task run` is left alone
 // also in the moment before it lets go.
 
 // The script's arguments: how long the program may take to end by itself, once its input has ended with us; the folder of long commands; the programs.
@@ -100,7 +100,7 @@ func leash(cmd *exec.Cmd, patience int) *tether { return leashOn(stateDir, patie
 
 // state is the state folder of the server it belongs to.
 func leashOn(state string, patience int, pids ...int) *tether {
-	args := []string{"-c", leashScript, "hegemon-leash", strconv.Itoa(patience), runsIn(state)}
+	args := []string{"-c", leashScript, "lunokod-leash", strconv.Itoa(patience), runsIn(state)}
 	for _, p := range pids {
 		if p <= 1 {
 			return nil

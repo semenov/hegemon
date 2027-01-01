@@ -53,7 +53,7 @@ func (p *claudeProc) tell(v any, late func(error)) error {
 }
 
 func (p *claudeProc) control(req map[string]any) (string, error) {
-	id := fmt.Sprintf("tower-%d", p.nextReq.Add(1))
+	id := fmt.Sprintf("lunokod-%d", p.nextReq.Add(1))
 	return id, p.write(map[string]any{"type": "control_request", "request_id": id, "request": req})
 }
 
@@ -912,7 +912,7 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 	if r.Subtype != "can_use_tool" {
 		// Nothing else is expected; answer so Claude doesn't wait.
 		c.proc.write(map[string]any{"type": "control_response", "response": map[string]any{
-			"subtype": "error", "request_id": reqID, "error": "not supported by tower"}})
+			"subtype": "error", "request_id": reqID, "error": "not supported by Lunokod"}})
 		return
 	}
 	id := "ask-" + reqID

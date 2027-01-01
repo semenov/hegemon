@@ -1,10 +1,10 @@
 package main
 
 // macOS asks the user before a program opens Documents, Photos and the like, and what Claude runs
-// counts as hegemon: a `find ~` put three questions on the Mac's screen and stood there until they were
+// counts as lunokod: a `find ~` put three questions on the Mac's screen and stood there until they were
 // answered (the user, Dec 24: "it drives me mad"). Every agent is told to keep out (foldersPrompt);
 // a search of the whole home folder is also stopped before it runs, by a hook Claude Code calls
-// (`hegemon guard`; Codex and Antigravity call it too, agHome), and for OpenCode's chats by ocPermission. Only that: a folder named outright
+// (`lunokod guard`; Codex and Antigravity call it too, agHome), and for OpenCode's chats by ocPermission. Only that: a folder named outright
 // goes ahead, since the user may have asked for a file in Downloads. When in doubt, it goes ahead.
 
 import (
@@ -21,7 +21,7 @@ func searchRefusal(what string) string {
 	return "Not run: `" + clip(what, 200) + inProjects(searchRefused)
 }
 
-// testCommand is a built hegemon for a live test (TestParity).
+// testCommand is a built lunokod for a live test (TestParity).
 var testCommand string
 
 // selfCommand is our own program, for the hooks; empty in tests, whose binary would run the tests again.
@@ -63,7 +63,7 @@ func claudeSettings(language string, task bool) string {
 	return string(data)
 }
 
-// guardHooks has `hegemon guard` called before those tools; Antigravity's hooks have the same shape. nil in tests, and where
+// guardHooks has `lunokod guard` called before those tools; Antigravity's hooks have the same shape. nil in tests, and where
 // no folders are guarded.
 func guardHooks(matcher string) map[string]any {
 	exe := selfCommand()
@@ -166,7 +166,7 @@ func homeSearch(command, dir string) string {
 				dir = absIn(args[0], dir)
 			}
 			continue
-		case "hegemon": // what it starts: hegemon use … -- <command>
+		case nowWord, oldWord: // what it starts: lunokod use … -- <command>
 			if i := slices.Index(args, "--"); i >= 0 && i+1 < len(args) {
 				inner := shellLine(args[i+1:])
 				if i+2 == len(args) {

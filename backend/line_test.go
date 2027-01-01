@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// using starts `hegemon use` for real; what it does is a line in the file, then it waits for `go-<who>` there.
+// using starts `lunokod use` for real; what it does is a line in the file, then it waits for `go-<who>` there.
 type useRig struct {
 	t        *testing.T
 	bin, dir string
@@ -154,7 +154,7 @@ func TestLineNoDeadlock(t *testing.T) {
 	}
 }
 
-// oldUse is what `hegemon use` was before Dec 26: it tries the lock again and again, and knows no tickets.
+// oldUse is what `lunokod use` was before Dec 26: it tries the lock again and again, and knows no tickets.
 func (r useRig) old(who, name string) {
 	r.t.Helper()
 	os.MkdirAll(locksDir(), 0o700)
@@ -317,11 +317,11 @@ func TestLineTold(t *testing.T) {
 	newNewsRig(t)
 	for rev, times := range map[int]int{lineRev: 0, lineRev - 1: 1, manageRev - 1: 1, managerRev - 1: 1, 2: 1} {
 		c := newChat(ChatMeta{Project: "one", Started: true, PromptRev: rev})
-		if n := strings.Count(c.promptNote(), "hegemon task line shows who holds what"); n != times {
+		if n := strings.Count(c.promptNote(), "lunokod task line shows who holds what"); n != times {
 			t.Error("rev", strconv.Itoa(rev), "hears it", n, "times")
 		}
 		hq := newChat(ChatMeta{Started: true, PromptRev: rev})
-		if n := strings.Count(hq.promptNote(), "hegemon task line shows who holds what"); n != times {
+		if n := strings.Count(hq.promptNote(), "lunokod task line shows who holds what"); n != times {
 			t.Error("HQ, rev", strconv.Itoa(rev), "hears it", n, "times")
 		}
 	}

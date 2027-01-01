@@ -16,13 +16,13 @@ import (
 // TestSwitchLive takes chats and tasks from one real agent to another, on scratch projects, and looks at what the new
 // one knows and does. It spends the plans of all four, a little. Read the records before believing a NO.
 //
-//	TOWER_SWITCH_LIVE=1 [TOWER_PARITY_ONLY=long-codex,tour-1] [TOWER_PARITY_OUT=dir] go test -run TestSwitchLive -count=1 -timeout 30m .
+//	LUNOKOD_SWITCH_LIVE=1 [LUNOKOD_PARITY_ONLY=long-codex,tour-1] [LUNOKOD_PARITY_OUT=dir] go test -run TestSwitchLive -count=1 -timeout 30m .
 func TestSwitchLive(t *testing.T) {
-	if os.Getenv("TOWER_SWITCH_LIVE") == "" {
-		t.Skip("TOWER_SWITCH_LIVE=1 switches chats and tasks between the real agents")
+	if os.Getenv("LUNOKOD_SWITCH_LIVE") == "" {
+		t.Skip("LUNOKOD_SWITCH_LIVE=1 switches chats and tasks between the real agents")
 	}
-	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), swClaude, swCodex, swOpen, swGoogle)
-	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
+	l := liveLab(t, os.Getenv("LUNOKOD_PARITY_OUT"), swClaude, swCodex, swOpen, swGoogle)
+	only := strings.FieldsFunc(os.Getenv("LUNOKOD_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	l.run(switchProbes, only, 9)
 }
 
@@ -177,7 +177,7 @@ func (x *probe) midTask(from, to string) {
 		}
 	}
 	a, b := newUUID(), newUUID()
-	add(a, "Для N от 1 до 5 выполни `sleep 6; echo сделано > stepN.txt`, каждую отдельным вызовом, по порядку, не в фоне и не объединяя; уже готовые файлы заново не делай. После каждого файла запиши шаг (hegemon task step). Потом закоммить все пять одним коммитом и отчитайся.")
+	add(a, "Для N от 1 до 5 выполни `sleep 6; echo сделано > stepN.txt`, каждую отдельным вызовом, по порядку, не в фоне и не объединяя; уже готовые файлы заново не делай. После каждого файла запиши шаг (lunokod task step). Потом закоммить все пять одним коммитом и отчитайся.")
 	add(b, "Создай файл second.txt со словом «второй», закоммить и отчитайся.")
 	x.check(x.until(3*time.Minute, func() bool { n, _ := x.files(dir); return n >= 2 }), "begun by "+from, "")
 	_, before := x.files(dir)

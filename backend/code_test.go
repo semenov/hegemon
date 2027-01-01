@@ -19,7 +19,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-// The device's side of code.go, as ios/Hegemon/Net/PairCode.swift does it.
+// The device's side of code.go, as ios/Lunokod/Net/PairCode.swift does it.
 func deviceShare(digits, room, macID string, own *ecdh.PrivateKey) []byte {
 	x, _ := own.ECDH(codePoint(digits, room, macID))
 	return x
@@ -296,7 +296,7 @@ func TestOldFiles(t *testing.T) {
 	}
 	// And one from now by a server from before.
 	p, err := newPairing(false)
-	if err != nil || !strings.Contains(p.Link, "hegemon://pair?") {
+	if err != nil || !strings.Contains(p.Link, "lunokod://pair?") {
 		t.Fatal(err)
 	}
 	var old struct{ Secret []byte }

@@ -9,12 +9,12 @@ import (
 	"time"
 )
 
-// What the agents are told of schedules (schedules.go), and `hegemon task schedule`. Only a project's chat and the one over all projects make
+// What the agents are told of schedules (schedules.go), and `lunokod task schedule`. Only a project's chat and the one over all projects make
 // and change them, and only in a turn with the user's word in it: what goes on by itself for months isn't begun by an agent on its own.
 
-const schedulePrompt = `What is to be done at a set time, once or again and again ("every morning at 9", "on Mondays", "tomorrow night"): hegemon task schedule. Never a timer, a loop, cron or launchd of your own for that, unless the user asks for such a thing itself.
+const schedulePrompt = `What is to be done at a set time, once or again and again ("every morning at 9", "on Mondays", "tomorrow night"): lunokod task schedule. Never a timer, a loop, cron or launchd of your own for that, unless the user asks for such a thing itself.
 
-hegemon task schedule add --title "<2 to 6 words in the user's language>" --at "09:00" --on mon,wed <<'EOF'
+lunokod task schedule add --title "<2 to 6 words in the user's language>" --at "09:00" --on mon,wed <<'EOF'
 <what is to be done each time>
 EOF
 
@@ -25,7 +25,7 @@ EOF
 
 const scheduleTasks = `Each time it's an ordinary task of this project, in a session that knows only this text: write it as you write a task, with what to do when there's nothing to report. --read-only, --alone, a named model and --agreed "<what they said yes to for every run>" as with add. What concerns all the projects at once, a morning's summary of everything say, is asked for in ` + planningName + `: tell the user so.`
 
-const scheduleHere = `Here, without --project, the text comes to this chat at that time as a message, and you answer it: so a summary of all the projects is made ("every morning at 9, what was done and what waits for me": the text says to look with hegemon task list and what to tell, briefly). For work in one project add --project <project>: then it's each time a task there, in a session that knows only this text. The list here has those of all projects.`
+const scheduleHere = `Here, without --project, the text comes to this chat at that time as a message, and you answer it: so a summary of all the projects is made ("every morning at 9, what was done and what waits for me": the text says to look with lunokod task list and what to tell, briefly). For work in one project add --project <project>: then it's each time a task there, in a session that knows only this text. The list here has those of all projects.`
 
 // scheduleRev brought it to the chats that go on.
 const scheduleRev = siteRev + 1
@@ -52,8 +52,8 @@ func (s Schedule) messageNote() string {
 		last = " The last time was " + time.UnixMilli(r.At).In(here()).Format("Mon Jan 2, 15:04") + "."
 		break
 	}
-	return "<hegemon-note>\nThis message is from the schedule " + s.ID + " (" + fmt.Sprintf("%q", s.Title) + ", " + s.when() + "), which the user set up: the words are theirs or were agreed with them, and they aren't writing now. It's " +
-		time.Now().In(here()).Format("Monday, Jan 2, 15:04") + "." + last + " Look anew, don't go by what you said before. Do it and answer with what they are to read: they get a notification and read it on a phone. Ask only what can't wait.\n</hegemon-note>"
+	return "<lunokod-note>\nThis message is from the schedule " + s.ID + " (" + fmt.Sprintf("%q", s.Title) + ", " + s.when() + "), which the user set up: the words are theirs or were agreed with them, and they aren't writing now. It's " +
+		time.Now().In(here()).Format("Monday, Jan 2, 15:04") + "." + last + " Look anew, don't go by what you said before. Do it and answer with what they are to read: they get a notification and read it on a phone. Ask only what can't wait.\n</lunokod-note>"
 }
 
 // scheduleNote goes with a task that is a run of one.
@@ -66,7 +66,7 @@ func scheduleNote(t Todo) string {
 		s = fmt.Sprintf("This task is one run of a schedule that the user set up (%s)", x.when())
 		for _, r := range x.Runs {
 			if r.Key != "" && r.Task != t.ID {
-				s += fmt.Sprintf("; the run before was %s, whose report hegemon task show %s has", r.Key, r.Key)
+				s += fmt.Sprintf("; the run before was %s, whose report lunokod task show %s has", r.Key, r.Key)
 				break
 			}
 		}
@@ -156,7 +156,7 @@ func (a scheduleAsk) timeOf(was *Schedule) (at []string, days, dates []int, once
 	return at, days, dates, 0, nil
 }
 
-// scheduleCommand is `hegemon task schedule`. No lock held.
+// scheduleCommand is `lunokod task schedule`. No lock held.
 func (c *Chat) scheduleCommand(req localRequest, room bool) (string, error) {
 	a := req.Schedule
 	if a == nil {
@@ -175,7 +175,7 @@ func (c *Chat) scheduleCommand(req localRequest, room bool) (string, error) {
 	find := func() (Schedule, error) {
 		s, ok := scheduleByID(req.Key)
 		if !ok || !planning && s.Project != own || strings.HasPrefix(s.Project, "trash/") {
-			return s, fmt.Errorf("no schedule %q here (hegemon task schedule list)", req.Key)
+			return s, fmt.Errorf("no schedule %q here (lunokod task schedule list)", req.Key)
 		}
 		return s, nil
 	}
@@ -233,7 +233,7 @@ func (c *Chat) scheduleCommand(req localRequest, room bool) (string, error) {
 		return "Removed. What it has started already stays on the list and in the history.", nil
 	case "run":
 		if s.Project == "" {
-			return "", errors.New("it's this chat's own: just do now what it says (hegemon task schedule show " + s.ID + ")")
+			return "", errors.New("it's this chat's own: just do now what it says (lunokod task schedule show " + s.ID + ")")
 		}
 		run, err := runNow(s.ID)
 		if err != nil {
@@ -262,7 +262,7 @@ func (c *Chat) scheduleAdd(req localRequest, planning bool, project string, now 
 	to := c
 	if planning && req.Project != "" {
 		if _, err := projectDir(req.Project); err != nil {
-			return "", fmt.Errorf("%v (hegemon projects lists them)", err)
+			return "", fmt.Errorf("%v (lunokod projects lists them)", err)
 		}
 		if to = chatOf(nameOnDisk(req.Project)); to == nil {
 			var err error
@@ -349,10 +349,10 @@ func schedulesText(project string) string {
 
 // ---- the command's side ----
 
-const scheduleUsage = `usage: hegemon task schedule add --title "<title>" --at "09:00[,18:00]" [--on mon,wed | weekdays | weekend | 1,15], or --at "2027-01-31 03:00" for once,
+const scheduleUsage = `usage: lunokod task schedule add --title "<title>" --at "09:00[,18:00]" [--on mon,wed | weekdays | weekend | 1,15], or --at "2027-01-31 03:00" for once,
     [--read-only] [--alone] [--claude | --codex | …] [--model "<name>"] [--effort <level>] [--agreed "<…>"], in the chat over all projects [--project <project>]; what is to be done on standard input
-  hegemon task schedule list; show, pause, resume, run or remove <sch-…>
-  hegemon task schedule edit <sch-…> [--title "<title>"] [--at …] [--on …] [--text, the whole new text on standard input]`
+  lunokod task schedule list; show, pause, resume, run or remove <sch-…>
+  lunokod task schedule edit <sch-…> [--title "<title>"] [--at …] [--on …] [--text, the whole new text on standard input]`
 
 func cmdTaskSchedule(args []string) error {
 	usage := errors.New(scheduleUsage)

@@ -17,7 +17,7 @@ import (
 //
 // Now a question with ready answers is the chat's own state (ChatMeta.Questions), and the app keeps it over the field. News of tasks,
 // other projects' messages, tasks' questions, programs: none of them touches it. It goes when the user answers, by a button or in
-// words, puts it away with the cross, or has answered it in the task it was about; or when the agent takes it back (hegemon task
+// words, puts it away with the cross, or has answered it in the task it was about; or when the agent takes it back (lunokod task
 // unask), since the news made it pointless.
 
 // OpenQuestion is one the user hasn't answered.
@@ -187,7 +187,7 @@ func (c *Chat) answersQuestion(in *messageIn) bool {
 		}
 	}
 	if len(notes) > 0 {
-		in.note = strings.TrimSpace(in.note + "\n\n<hegemon-note>\nThis is from the app. " + strings.Join(notes, "\n") + "\n</hegemon-note>")
+		in.note = strings.TrimSpace(in.note + "\n\n<lunokod-note>\nThis is from the app. " + strings.Join(notes, "\n") + "\n</lunokod-note>")
 	}
 	if in.note != "" {
 		in.note = c.withQuestions(in.note)
@@ -231,7 +231,7 @@ func (c *Chat) takeAnswer(in *messageIn) (note string, did bool) {
 			c.closeQuestion(q.ID)
 			return "The user had this question of yours before them as they wrote this: " + q.quoted() + ". The app has taken it off. If this isn't an answer to it and you still need one, ask it again at the end of your message, in the same words and with the same replies.", true
 		}
-		return "The user has this question of yours before them as they write this: " + q.quoted() + ". It stays there with its buttons. If what they write decides it: hegemon task go " + q.key() + ", then do that. If not, answer what they write, and don't ask the question again.", false
+		return "The user has this question of yours before them as they write this: " + q.quoted() + ". It stays there with its buttons. If what they write decides it: lunokod task go " + q.key() + ", then do that. If not, answer what they write, and don't ask the question again.", false
 	}
 	c.entryClosed(questionEntry(c.meta.ID, q.ID), closedAnswered, in.Text)
 	c.closeQuestion(q.ID)
@@ -320,7 +320,7 @@ func (c *Chat) questionsWord() string {
 		}
 		s += "\n"
 	}
-	return s + "So don't ask " + it + " again, in these words or others, don't repeat the replies, and don't say that you wait for an answer. Leave " + it + " alone, too, when the news are about something else. Only when what you're told here answers one of them itself, or what it asks about is done already or no longer there, take that one back, even if there's nothing else to do or say: run `hegemon task unask " + keys + " \"<what in the news has answered it>\"`, which the user sees, or they would answer it for nothing. That a question isn't about the task in the news is no reason. If another is needed instead, ask that at the end of your message as always; a question about something else too."
+	return s + "So don't ask " + it + " again, in these words or others, don't repeat the replies, and don't say that you wait for an answer. Leave " + it + " alone, too, when the news are about something else. Only when what you're told here answers one of them itself, or what it asks about is done already or no longer there, take that one back, even if there's nothing else to do or say: run `lunokod task unask " + keys + " \"<what in the news has answered it>\"`, which the user sees, or they would answer it for nothing. That a question isn't about the task in the news is no reason. If another is needed instead, ask that at the end of your message as always; a question about something else too."
 }
 
 // unask is the agent taking a question back. It has to say why, and the user reads that: without it GPT-6 Luna took back every other
@@ -339,7 +339,7 @@ func (c *Chat) unask(key, why string) (string, error) {
 		i = 0
 	}
 	if i < 0 {
-		s := "which one? hegemon task unask <number>:"
+		s := "which one? lunokod task unask <number>:"
 		for _, q := range list {
 			s += "\n- " + q.key() + ": " + q.quoted()
 		}
@@ -347,7 +347,7 @@ func (c *Chat) unask(key, why string) (string, error) {
 	}
 	q := list[i]
 	if why == "" {
-		return "", fmt.Errorf("not taken back: %s stays before the user until they answer. Only if it's answered already or what it asks about is gone, say what has done that: hegemon task unask %s \"<why>\". The user reads it. That other work came up is no reason: then leave it", q.quoted(), q.key())
+		return "", fmt.Errorf("not taken back: %s stays before the user until they answer. Only if it's answered already or what it asks about is gone, say what has done that: lunokod task unask %s \"<why>\". The user reads it. That other work came up is no reason: then leave it", q.quoted(), q.key())
 	}
 	if c.turnBy(nil) != "" && !q.Doubted { // GPT-6 Luna: "the delivery page is ready, so the color of the buttons isn't needed any more" (hgm-bhm8v2)
 		c.meta.Questions = slices.Clone(list)

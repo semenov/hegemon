@@ -20,7 +20,7 @@ import (
 // Tests never write to the real server's state folder: they share one of their own, and a test that
 // needs it empty calls emptyState. Don't set stateDir in a test: a chat saves itself a second after
 // a change, so late saves went to the real folder, put back by then, and test chats showed in the
-// user's list (Dec 22). With TOWER_STATE (TestDictation, TestSend) that folder is used.
+// user's list (Dec 22). With LUNOKOD_STATE (TestDictation, TestSend) that folder is used.
 func TestMain(m *testing.M) {
 	if os.Getenv("HEAR_FAKE") != "" { // hearing_test.go: the program that recognizes speech is this one
 		fakeHear()
@@ -39,7 +39,7 @@ func TestMain(m *testing.M) {
 	}
 	os.Unsetenv(heavyEnv) // tools/test.sh itself runs in one
 	ownCache()
-	if os.Getenv("TOWER_STATE") != "" {
+	if os.Getenv("LUNOKOD_STATE") != "" {
 		os.Exit(m.Run())
 	}
 	dropLeft()
@@ -71,7 +71,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-const testsTop = "hegemon-tests-"
+const testsTop = "lunokod-tests-"
 
 // dropLeft removes what tests left that were killed or ran out of time, once their process is gone: some 350 such folders lay there by Dec 28.
 func dropLeft() {
@@ -112,11 +112,11 @@ func endWithTests(parent int) {
 
 // The program itself, built once for a whole run: each linking is more than a second of a processor, and macOS looks each new program over.
 var builtServer = sync.OnceValues(func() (string, error) {
-	dir, err := os.MkdirTemp("", "hegemon-built") // TestMain's folder, which goes at the end
+	dir, err := os.MkdirTemp("", "lunokod-built") // TestMain's folder, which goes at the end
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, "hegemon")
+	path := filepath.Join(dir, "lunokod")
 	if out, err := exec.Command("go", "build", "-o", path, ".").CombinedOutput(); err != nil {
 		return "", fmt.Errorf("%v %s", err, out)
 	}
@@ -146,11 +146,11 @@ func ownCache() {
 	if os.Getenv("GOCACHE") != "" || os.Getenv("CI") != "" {
 		return
 	}
-	if os.Getenv("HEGEMON_CHAT") != "" && slices.ContainsFunc(os.Args, func(a string) bool { return strings.HasPrefix(a, "-test.paniconexit0") }) {
+	if os.Getenv("LUNOKOD_CHAT") != "" && slices.ContainsFunc(os.Args, func(a string) bool { return strings.HasPrefix(a, "-test.paniconexit0") }) {
 		log.Fatal("Run ../tools/go.sh test instead of go test, with the same arguments, and the same for go build and go vet: docs/testing.md, Build caches.")
 	}
 	if dir, err := os.UserCacheDir(); err == nil {
-		os.Setenv("GOCACHE", filepath.Join(dir, "hegemon-go-build"))
+		os.Setenv("GOCACHE", filepath.Join(dir, "lunokod-go-build"))
 	}
 }
 
@@ -225,7 +225,7 @@ func emptyState(t *testing.T) {
 	scheduleStore.dir = ""
 	scheduleStore.Unlock()
 	if realStateDir == "" {
-		t.Skip("empties the state folder: run it without TOWER_STATE")
+		t.Skip("empties the state folder: run it without LUNOKOD_STATE")
 	}
 	clean := func() {
 		madeChats.end()

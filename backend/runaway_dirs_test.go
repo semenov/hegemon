@@ -13,7 +13,7 @@ func TestSessionOutputs(t *testing.T) {
 	if got := sessionOutputs(id); got != nil {
 		t.Fatal(got)
 	}
-	dir := filepath.Join(claudeTmp(), "hegemon-test-"+id, id, "tasks")
+	dir := filepath.Join(claudeTmp(), "lunokod-test-"+id, id, "tasks")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

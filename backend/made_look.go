@@ -409,7 +409,7 @@ func (m MadeThing) lookMultipass() (now MadeThing, use madeUse, err error) {
 func multipassBorn(name string) (int64, error) {
 	s, err := madeRun(time.Minute, nil, "multipass", "exec", name, "--", "stat", "-c", "%Y", "/etc/machine-id")
 	if err != nil {
-		return 0, fmt.Errorf("it can't be told when it was made, so not whether it's this task's: remove it yourself, and make the next one with hegemon make (%w)", err)
+		return 0, fmt.Errorf("it can't be told when it was made, so not whether it's this task's: remove it yourself, and make the next one with lunokod make (%w)", err)
 	}
 	sec, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
 	return sec * 1000, err

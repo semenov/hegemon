@@ -16,18 +16,17 @@ import (
 	"golang.org/x/term"
 )
 
-// hegemon: chat with Claude Code on this Mac from the Lunokod iPhone app (`tower` is an alias,
-// from before the rename).
+// lunokod: chat with Claude Code on this Mac from the Lunokod iPhone app (`hegemon` is an alias, from before the rename: oldname.go).
 //
-//	hegemon serve            the background service (relay connection + Claude processes)
-//	hegemon install          have `hegemon serve` run by itself (LaunchAgent, systemd); `hegemon uninstall` removes it
-//	hegemon update           a newer released version, now (it also looks by itself); `hegemon version`
-//	hegemon login [<email>]  sign this computer in on the relay; `hegemon logout`
-//	hegemon pair             a QR code and digits for connecting a device
-//	hegemon devices [revoke <name> | rename <name> <new name>]
-//	hegemon add [<folder>]   make a folder a project, wherever it lies
-//	hegemon chats            list chats
-//	hegemon send <project>   a program tells a project's chat something, or gives it a task
+//	lunokod serve            the background service (relay connection + Claude processes)
+//	lunokod install          have `lunokod serve` run by itself (LaunchAgent, systemd); `lunokod uninstall` removes it
+//	lunokod update           a newer released version, now (it also looks by itself); `lunokod version`
+//	lunokod login [<email>]  sign this computer in on the relay; `lunokod logout`
+//	lunokod pair             a QR code and digits for connecting a device
+//	lunokod devices [revoke <name> | rename <name> <new name>]
+//	lunokod add [<folder>]   make a folder a project, wherever it lies
+//	lunokod chats            list chats
+//	lunokod send <project>   a program tells a project's chat something, or gives it a task
 
 func main() {
 	log.SetFlags(log.LstdFlags)
@@ -35,7 +34,6 @@ func main() {
 		fmt.Println(text)
 		return
 	}
-	moveFromTower()
 	cmd := "help"
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
@@ -134,7 +132,7 @@ func main() {
 			break
 		}
 		guardHook(os.Stdin, os.Stdout)
-	case "runner": // long_runner.go; hegemon task run starts it
+	case "runner": // long_runner.go; lunokod task run starts it
 		err = cmdRunner(os.Args[2:])
 	case "push-test":
 		err = pushTest(os.Args[2:])
@@ -156,7 +154,7 @@ func main() {
 		fmt.Println(helpText)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "hegemon:", err)
+		fmt.Fprintln(os.Stderr, "lunokod:", err)
 		if errors.As(err, new(tryLater)) {
 			os.Exit(75)
 		}
@@ -165,6 +163,8 @@ func main() {
 }
 
 func serve() {
+	takeName()
+	dropOldService()
 	os.MkdirAll(stateDir, 0o755)
 	if err := lockForServing(); err != nil { // before anything is written
 		log.Fatalf("not started: %v", err)
@@ -173,6 +173,12 @@ func serve() {
 	ownsState = true
 	if err := waitForLeashes(stateDir, leashMost); err != nil {
 		log.Print(err)
+	}
+	if os.Getenv("LUNOKOD_STATE") == "" && os.Getenv("LUNOKOD_CONFIG") == "" {
+		if moveFolders() {
+			beginAnew()
+		}
+		settleFolders()
 	}
 	ownFolder(outsideDir())
 	ownFolder(longDir()) // the sandboxes on Linux open only what's there when they start
@@ -187,7 +193,7 @@ func serve() {
 	loadChats()
 	backfillSwitched()
 	if onCheap() {
-		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)")
+		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; LUNOKOD_MODELS=app for the app's own)")
 	}
 	moveSketches()
 	handleSignals()
@@ -236,10 +242,10 @@ func serve() {
 	go goLoop()
 	go updateLoop()
 	go releaseLoop()
-	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
+	if useGiga() && os.Getenv("LUNOKOD_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()
 	}
-	log.Printf("hegemon serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
+	log.Printf("lunokod serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)
 }
 
@@ -259,7 +265,7 @@ func cmdPair(noWait bool, under ...string) error { // under: more to say below t
 	// what's above it is off the screen.
 	fmt.Println("\n  The code as a link, to open on the phone:")
 	fmt.Println("  " + p.Link)
-	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
+	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "lunokod://pair?"))
 	fmt.Println()
 	var code strings.Builder
 	qrterminal.GenerateWithConfig(p.Link, qrterminal.Config{
@@ -344,12 +350,12 @@ func cmdDevices(args []string) error {
 			d.Name = name
 			return true
 		}); err != nil || !found {
-			return cmp.Or(err, fmt.Errorf("no device %q (see `hegemon devices`)", args[1]))
+			return cmp.Or(err, fmt.Errorf("no device %q (see `lunokod devices`)", args[1]))
 		}
 		fmt.Println("✓ It's " + name + " now")
 		return nil
 	case len(args) > 0:
-		return errors.New("hegemon devices; hegemon devices revoke <name or ID>; hegemon devices rename <name or ID> <new name>")
+		return errors.New("lunokod devices; lunokod devices revoke <name or ID>; lunokod devices rename <name or ID> <new name>")
 	}
 	ds := loadDevices()
 	for _, b := range webRows() {
@@ -373,11 +379,11 @@ func cmdLogin(args []string) error {
 	mail := strings.Join(args, "")
 	if mail == "" {
 		if a, err := refreshAccount(); err == nil && a.Mail != "" {
-			fmt.Println("Signed in as " + a.Mail + ". Another address: hegemon login <email>; out: hegemon logout")
+			fmt.Println("Signed in as " + a.Mail + ". Another address: lunokod login <email>; out: lunokod logout")
 			return nil
 		}
 		if !term.IsTerminal(int(os.Stdin.Fd())) {
-			return errors.New("hegemon login <email>")
+			return errors.New("lunokod login <email>")
 		}
 		fmt.Print("Your email: ")
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -417,7 +423,7 @@ func cmdLogout() error {
 	if err := signOut(); err != nil {
 		return err
 	}
-	fmt.Println("✓ This " + computer + " is off Lunokod's server, with its devices' names. They still reach it; hegemon devices revoke <name> ends that")
+	fmt.Println("✓ This " + computer + " is off Lunokod's server, with its devices' names. They still reach it; lunokod devices revoke <name> ends that")
 	return nil
 }
 
@@ -437,7 +443,7 @@ func install() error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("✓ hegemon serve runs in the background now, " + startsAt + ". Log: " + logPath())
+	fmt.Println("✓ lunokod serve runs in the background now, " + startsAt + ". Log: " + logPath())
 	for _, n := range notes {
 		fmt.Println("! " + n.text)
 	}

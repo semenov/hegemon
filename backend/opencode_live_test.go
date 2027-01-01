@@ -16,7 +16,7 @@ import (
 // well a model follows our rules is seen only this way. It spends the plan of whoever the model belongs to,
 // never OpenRouter's balance (its address is taken from OpenCode here).
 //
-//	TOWER_PLAY=script.json TOWER_PLAY_OUT=out.txt go test -run TestPlay -count=1 -timeout 30m .
+//	LUNOKOD_PLAY=script.json LUNOKOD_PLAY_OUT=out.txt go test -run TestPlay -count=1 -timeout 30m .
 //
 // {"model": an agent's name (its cheap model) or a model, "setup": "<shell, in the project's folder>", "steps": [
 //
@@ -31,9 +31,9 @@ import (
 //	{"run": "<shell>"}                 its output goes into the record
 //	{"at_once": 2}]}
 func TestPlay(t *testing.T) {
-	file := os.Getenv("TOWER_PLAY")
+	file := os.Getenv("LUNOKOD_PLAY")
 	if file == "" {
-		t.Skip("TOWER_PLAY=<script> plays it with a real model")
+		t.Skip("LUNOKOD_PLAY=<script> plays it with a real model")
 	}
 	type step struct {
 		Say, Task, Answer, During, Run string
@@ -54,7 +54,7 @@ func TestPlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	play.Model = liveModel(play.Model)
-	out, err := os.Create(envOr("TOWER_PLAY_OUT", file+".out"))
+	out, err := os.Create(envOr("LUNOKOD_PLAY_OUT", file+".out"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,11 +63,11 @@ func TestPlay(t *testing.T) {
 	say := func(f string, a ...any) { fmt.Fprintf(out, f+"\n", a...) }
 
 	emptyState(t)
-	home, _ := os.MkdirTemp("", "hegemon-play")
+	home, _ := os.MkdirTemp("", "lunokod-play")
 	home = realPath(home)
 	bin := filepath.Join(home, "bin")
 	os.MkdirAll(bin, 0o755)
-	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
+	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "lunokod"), ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s", b)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))

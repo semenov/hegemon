@@ -12,15 +12,15 @@ import (
 	"time"
 )
 
-// realUse builds the program, for real `hegemon use` with locks of their own; the name is one that nobody on this computer uses.
+// realUse builds the program, for real `lunokod use` with locks of their own; the name is one that nobody on this computer uses.
 func realUse(t *testing.T) (bin, name string) {
 	t.Helper()
 	dir := t.TempDir()
-	bin = filepath.Join(dir, "hegemon")
+	bin = filepath.Join(dir, "lunokod")
 	if err := buildServer(bin); err != nil {
 		t.Skip("no go here: ", err)
 	}
-	t.Setenv("HEGEMON_LOCKS", filepath.Join(dir, "locks"))
+	t.Setenv("LUNOKOD_LOCKS", filepath.Join(dir, "locks"))
 	was := usesKept
 	usesKept = 0
 	t.Cleanup(func() { usesKept = was })
@@ -31,7 +31,7 @@ func realUse(t *testing.T) (bin, name string) {
 func inSession(t *testing.T, chat string, args ...string) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Env = append(os.Environ(), "HEGEMON_CHAT="+chat)
+	cmd.Env = append(os.Environ(), "LUNOKOD_CHAT="+chat)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestQuietWithLine(t *testing.T) {
 	l = age(l, queueQuiet+time.Minute)
 	lookLong(l)
 	l, _ = linkByID(l.ID)
-	if len(l.Replies) != 1 || !strings.Contains(l.Replies[0].Text, "It holds "+name+" (hegemon use), and another command waits for that") {
+	if len(l.Replies) != 1 || !strings.Contains(l.Replies[0].Text, "It holds "+name+" (lunokod use), and another command waits for that") {
 		t.Fatalf("%+v", l.Replies)
 	}
 	lookLong(age(w, queueQuiet+time.Minute))
@@ -175,7 +175,7 @@ func TestSessionHoldsLine(t *testing.T) {
 	if _, err := r.from("halt", "A", strconv.Itoa(os.Getpid()), "x"); err == nil {
 		t.Fatal("any process can be ended")
 	}
-	r.manages("halt", "A", strconv.Itoa(pid), "It was over", "is ended (sleep 7192)", "hegemon task answer")
+	r.manages("halt", "A", strconv.Itoa(pid), "It was over", "is ended (sleep 7192)", "lunokod task answer")
 	waits(t, name, 0, 0)
 	if lookHeld(processes()); holdsLine(room.meta.ID) != "" {
 		t.Fatal("it holds nothing any more")
@@ -214,9 +214,9 @@ func TestHangsSoonerWithLine(t *testing.T) {
 
 func TestUsersIn(t *testing.T) {
 	table := []process{
-		{pid: 10, parent: 1, cmd: "/a/b/hegemon use mac,phone -- sh x"}, {pid: 11, parent: 10, cmd: "sh x"},
-		{pid: 12, parent: 1, cmd: "hegemon use phone -- y"}, {pid: 13, parent: 1, cmd: "hegemon use other -- y"},
-		{pid: 14, parent: 1, cmd: "/bin/sh -c hegemon use phone -- y"}, {pid: 15, parent: 12, cmd: "(y)", stat: "Z"},
+		{pid: 10, parent: 1, cmd: "/a/b/lunokod use mac,phone -- sh x"}, {pid: 11, parent: 10, cmd: "sh x"},
+		{pid: 12, parent: 1, cmd: "lunokod use phone -- y"}, {pid: 13, parent: 1, cmd: "lunokod use other -- y"},
+		{pid: 14, parent: 1, cmd: "/bin/sh -c lunokod use phone -- y"}, {pid: 15, parent: 12, cmd: "(y)", stat: "Z"},
 	}
 	all := usersIn(table)
 	if len(all) != 3 || !all[0].holds || all[1].holds {

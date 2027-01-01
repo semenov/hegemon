@@ -678,7 +678,7 @@ const pagesOff = "off"
 // cmdWhole puts the pages back into the .json files, for a server from before Dec 25, and has ours make no more. The pages are
 // kept aside.
 func cmdWhole() error {
-	job, err := stopForFiles("hegemon chats whole")
+	job, err := stopForFiles("lunokod chats whole")
 	if err != nil {
 		return err
 	}
@@ -689,7 +689,7 @@ func cmdWhole() error {
 	}
 	err = errors.Join(err, startAfterFiles(job))
 	if err == nil {
-		fmt.Printf("✓ %d chats are whole in their files again, as an older server reads them. Nothing is moved out of them until `hegemon chats pages`.\n", n)
+		fmt.Printf("✓ %d chats are whole in their files again, as an older server reads them. Nothing is moved out of them until `lunokod chats pages`.\n", n)
 		if isDir(aside) {
 			fmt.Println("  The parts they were in are kept in " + aside)
 		}

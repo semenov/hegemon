@@ -18,13 +18,18 @@ import (
 // Nothing else is touched: no other simulator, no emulator in ~/.android. docs/task-copies.md, In copies.
 
 // devicesOf is the project whose tools name them so. A variable for the tests.
-var devicesOf = "hegemon"
+var devicesOf = "lunokod"
+
+// namesDevices: the project's folder may still have the old name.
+func namesDevices(project string) bool {
+	return project == devicesOf || devicesOf == nowWord && project == oldWord
+}
 
 var emulatorAPIs = []string{"29", "36"}
 
 // realCopies: these are the copies the devices are named after, not a scratch server's or a test's, which would hit the real ones by
 // the same names. A variable for the tests.
-var realCopies = func() bool { return copiesRoot() == filepath.Join(homeDir, ".hegemon", "copies") }
+var realCopies = func() bool { return copiesRoot() == ourHome("copies") }
 
 // devicesSettle: simctl answers in 0.1 s, and the room of nine came back in 40 s, not in 15. A variable for the tests.
 var devicesSettle = time.Minute
@@ -37,21 +42,25 @@ type copyDevice struct {
 	Asked string // the file its script touches when it's wanted
 }
 
-func avdDir() string { return filepath.Join(homeDir, ".hegemon", "android", "avd") }
+func avdDir() string { return ourHome("android", "avd") }
 
 // devicesOfCopy is those of copy n, by their exact names.
 func devicesOfCopy(n int, sims []simulator) (out []copyDevice) {
-	name := "Hegemon copy " + strconv.Itoa(n)
 	for _, s := range sims {
-		if (s.Name == name || s.Name == name+" iPad" || s.Name == name+" Duo") && s.UDID != "" && s.Data != "" {
-			out = append(out, copyDevice{s.Name, s.UDID, s.State, s.Data, filepath.Join(homeDir, ".hegemon", "sims", s.UDID)})
+		for _, word := range []string{"Lunokod", "Hegemon"} { // the second until Jan 1, 2027
+			name := word + " copy " + strconv.Itoa(n)
+			if (s.Name == name || s.Name == name+" iPad" || s.Name == name+" Duo") && s.UDID != "" && s.Data != "" {
+				out = append(out, copyDevice{s.Name, s.UDID, s.State, s.Data, ourHome("sims", s.UDID)})
+			}
 		}
 	}
-	for _, api := range emulatorAPIs {
-		d := copyDevice{Name: "hegemon-" + strconv.Itoa(n) + "-" + api, Asked: filepath.Join(homeDir, ".hegemon", "android", "emulator-"+strconv.Itoa(5600+2*n))}
-		d.Data = filepath.Join(avdDir(), d.Name+".avd")
-		if isDir(d.Data) || isFile(d.ini()) {
-			out = append(out, d)
+	for _, word := range []string{nowWord, oldWord} {
+		for _, api := range emulatorAPIs {
+			d := copyDevice{Name: word + "-" + strconv.Itoa(n) + "-" + api, Asked: ourHome("android", "emulator-"+strconv.Itoa(5600+2*n))}
+			d.Data = filepath.Join(avdDir(), d.Name+".avd")
+			if isDir(d.Data) || isFile(d.ini()) {
+				out = append(out, d)
+			}
 		}
 	}
 	return out
@@ -122,7 +131,7 @@ func (c *Chat) dropDevices(now time.Time) {
 	buildsMu.Lock()
 	defer buildsMu.Unlock()
 	main, free := c.freeCopiesNow(now)
-	if len(free) == 0 || copiesName(main) != devicesOf {
+	if len(free) == 0 || !namesDevices(copiesName(main)) {
 		return
 	}
 	sims := simulatorsHere()

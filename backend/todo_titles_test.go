@@ -63,7 +63,7 @@ func TestTodoTitles(t *testing.T) {
 // All who add tasks are told to title them.
 func TestTitleRules(t *testing.T) {
 	for i, x := range []string{autoRules, readRules, copyRules(workplace{}, 2), workPrompt} {
-		if !strings.Contains(x, "hegemon task add "+titleArg+" <<'EOF'") {
+		if !strings.Contains(x, "lunokod task add "+titleArg+" <<'EOF'") {
 			t.Errorf("%d has no title", i)
 		}
 	}

@@ -81,7 +81,7 @@ const ocPrompt = `You work in Lunokod: the user reads the chat in an app, often 
 - A command you expect to take more than two minutes (a build, tests, a download) goes to the background ("background": true). Then do what doesn't depend on it, or end your turn: you're woken when it ends. Don't wait for it with sleep or by looking again and again.
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
-const ocTaskPrompt = `You work in Lunokod on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
+const ocTaskPrompt = `You work in Lunokod on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the lunokod commands. A task that isn't reported with ` + "`lunokod task done`" + ` or ` + "`lunokod task blocked`" + ` counts as not done, whatever you write in your messages.
 
 - Each shell command, and work outside the project's folder, is looked at by an automatic reviewer before it runs. If it says no, the command fails with its reason: do it in a safer way or leave it out, and don't look for a way around the refusal. If the task can't go on without it, report the task as blocked and say what was refused.
 - A command you expect to take more than two minutes goes to the background ("background": true). Then do what doesn't depend on it, or end your turn: you're woken when it ends. Don't wait for it with sleep or by looking again and again.
@@ -230,7 +230,7 @@ func (c *Chat) ocOpen(l *starting) (*ocServer, error) {
 	}
 	c.meta.ModelID = ocModelID(c.meta.Model)
 	if text := c.ocInstructions(); text != c.oc.told {
-		if err := call("PUT", ocEntry(c.meta.Session, "hegemon"), map[string]any{"value": text}, nil); err != nil {
+		if err := call("PUT", ocEntry(c.meta.Session, ocKey), map[string]any{"value": text}, nil); err != nil {
 			return fail(cantStart, err)
 		}
 		c.oc.told = text
@@ -238,6 +238,9 @@ func (c *Chat) ocOpen(l *starting) (*ocServer, error) {
 	}
 	return s, nil
 }
+
+// ocKey stays as it was: under another one a session from before would have its instructions twice.
+const ocKey = oldWord
 
 func ocEntry(session, key string) string {
 	return "/api/experimental/session/" + session + "/instructions/entries/" + key
@@ -501,8 +504,8 @@ func (c *Chat) ocRefused(session, req, call, tool string, input any, why string)
 // A word of a command that the shell takes as it is.
 const plainWord = `(?:[\w./:=@,+-]+|'[^']*'|"[^"$` + "`" + `\\]*")`
 
-// One command of ours, or a few in a row ("hegemon task step … && hegemon task ask …").
-const ownOne = `hegemon (?:task(?: ` + plainWord + `)+|models(?: [\w-]+)?)`
+// One command of ours, or a few in a row ("lunokod task step … && lunokod task ask …").
+const ownOne = oursRe + ` (?:task(?: ` + plainWord + `)+|models(?: [\w-]+)?)`
 
 const ownTask = ownOne + `(?:(?: &&|;) ` + ownOne + `)*`
 
@@ -511,10 +514,10 @@ var (
 	taskHereRe = regexp.MustCompile(`^(` + ownTask + `) << ?'(\w+)'$`)
 )
 
-// startsOther: `hegemon task run` in it starts a command, and that's what is to be reviewed.
+// startsOther: `lunokod task run` in it starts a command, and that's what is to be reviewed.
 func startsOther(cmd string) bool {
 	return slices.ContainsFunc(shellCommands(cmd), func(c shellCommand) bool {
-		return len(c.words) > 2 && c.words[0] == "hegemon" && c.words[1] == "task" && c.words[2] == "run"
+		return len(c.words) > 2 && ours(c.words[0]) && c.words[1] == "task" && c.words[2] == "run"
 	})
 }
 

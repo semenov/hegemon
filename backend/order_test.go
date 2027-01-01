@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// moves is `hegemon task move` in the project's chat.
+// moves is `lunokod task move` in the project's chat.
 func (r *autoRig) moves(id, place string, want ...string) string {
 	r.t.Helper()
 	out, err := r.moved(id, place)

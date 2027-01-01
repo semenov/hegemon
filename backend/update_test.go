@@ -22,7 +22,7 @@ func newVersion(t *testing.T, since time.Time) {
 
 // testUpdater looks at a file of its own, whose new contents pass if they say "good".
 func testUpdater(t *testing.T) (u *updater, install func(string)) {
-	path := filepath.Join(t.TempDir(), "hegemon")
+	path := filepath.Join(t.TempDir(), "lunokod")
 	install = func(s string) { // as make install does
 		if err := os.WriteFile(path+".new", []byte(s), 0o755); err != nil {
 			t.Fatal(err)
@@ -440,19 +440,19 @@ func TestTryNew(t *testing.T) {
 		c.mu.Unlock()
 	}
 	for script, ok := range map[string]bool{
-		"echo 'trial ok: 1 chats'":                                       true,
-		`[ -f "$TOWER_STATE"/chats/*.json ] && echo "trial ok: 1 chats"`: true,
-		"echo 'trial ok: 0 chats'":                                       false, // lost one
-		"echo 'hegemon: chat with Claude Code'":                          false, // an older version
-		"echo 'panic: oh' >&2; exit 2":                                   false,
+		"echo 'trial ok: 1 chats'": true,
+		`[ -f "$LUNOKOD_STATE"/chats/*.json ] && echo "trial ok: 1 chats"`: true,
+		"echo 'trial ok: 0 chats'":              false, // lost one
+		"echo 'lunokod: chat with Claude Code'": false, // an older version
+		"echo 'panic: oh' >&2; exit 2":          false,
 	} {
-		path := filepath.Join(t.TempDir(), "hegemon")
+		path := filepath.Join(t.TempDir(), "lunokod")
 		os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755)
 		if err := tryNew(path); (err == nil) != ok {
 			t.Errorf("%s: %v", script, err)
 		}
 	}
-	cut := filepath.Join(t.TempDir(), "hegemon")
+	cut := filepath.Join(t.TempDir(), "lunokod")
 	self, _ := os.Executable()
 	data, _ := os.ReadFile(self)
 	os.WriteFile(cut, data[:len(data)/2], 0o755)

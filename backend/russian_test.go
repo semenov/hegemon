@@ -41,7 +41,7 @@ func TestRussianTitles(t *testing.T) {
 	for _, k := range [][2]string{
 		{"cat backend/tasks.go", "Чтение tasks.go"},
 		{"cat a.go b.go c.go", "Чтение a.go и ещё 2"},
-		{"cd ~/Dev/hegemon/backend; grep -rn 'one\\|two' *.go | head", "Поиск в backend"},
+		{"cd ~/Dev/lunokod/backend; grep -rn 'one\\|two' *.go | head", "Поиск в backend"},
 		{"grep -n \"func summaries\" api.go", "Поиск «func summaries» в api.go"},
 		{"cd x; python3 - <<'E'\np='chat.go'; s=open(p).read()\nopen(p,'w').write(s)\nE\ngo test ./...", "Правка chat.go скриптом, запуск тестов"},
 		{"git commit -qm 'Notes: one' && git push", "Коммит «Notes: one», отправка в git"},

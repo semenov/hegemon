@@ -65,11 +65,11 @@ func TestWhoDoesIt(t *testing.T) {
 // opencodeRig is a chat on the real `opencode` with a stand-in for the subscription's models, so nothing of it is used; reqs is all
 // that it was asked.
 func opencodeRig(t *testing.T, port string) (c *Chat, reqs string) {
-	if os.Getenv("TOWER_OPENCODE") == "" {
-		t.Skip("TOWER_OPENCODE=1 runs it")
+	if os.Getenv("LUNOKOD_OPENCODE") == "" {
+		t.Skip("LUNOKOD_OPENCODE=1 runs it")
 	}
 	emptyState(t)
-	home, _ := os.MkdirTemp("", "hegemon-or")
+	home, _ := os.MkdirTemp("", "lunokod-or")
 	home = realPath(home)
 	t.Cleanup(func() { os.RemoveAll(home) })
 	for _, d := range []string{"DATA", "CONFIG", "STATE", "CACHE"} { // not the user's OpenCode: no login there
@@ -87,7 +87,7 @@ func opencodeRig(t *testing.T, port string) (c *Chat, reqs string) {
 	softGateJudge = defaultSoftGateJudges
 	t.Cleanup(func() { softGateJudge = nil })
 	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"opencode-go":{"options":{"baseURL":"http://127.0.0.1:`+port+`/v1"}}}}`)
-	bin := filepath.Join(home, "bin", "hegemon")
+	bin := filepath.Join(home, "bin", "lunokod")
 	if err := buildServer(bin); err != nil {
 		t.Fatal(err)
 	}
@@ -119,13 +119,13 @@ func opencodeRig(t *testing.T, port string) (c *Chat, reqs string) {
 	return c, reqs
 }
 
-// TOWER_OPENCODE=1 go test -run TestOpenCodeRestarts
+// LUNOKOD_OPENCODE=1 go test -run TestOpenCodeRestarts
 func TestOpenCodeRestarts(t *testing.T) {
 	c, reqs := opencodeRig(t, "8794")
 	(&autoRig{t: t, c: c}).agentRestarts(reqs, goUsual, false) // the stand-in asks no questions
 }
 
-// TOWER_OPENCODE=1 go test -run TestOpenCodeTask (10 s)
+// LUNOKOD_OPENCODE=1 go test -run TestOpenCodeTask (10 s)
 func TestOpenCodeTask(t *testing.T) {
 	c, _ := opencodeRig(t, "8796")
 	add := func(title, script string) string {
@@ -156,9 +156,9 @@ func TestOpenCodeTask(t *testing.T) {
 		t.Fatalf("not over: %+v", x)
 		return x
 	}
-	done := `{"cmd":"hegemon task done <<'EOF'\nAll right\nEOF"},{"say":"ok"}`
+	done := `{"cmd":"lunokod task done <<'EOF'\nAll right\nEOF"},{"say":"ok"}`
 
-	x := over(add("One", `[{"cmd":"hegemon task step 'Half way'"},{"cmd":"echo x > a.txt"},`+done+`]`))
+	x := over(add("One", `[{"cmd":"lunokod task step 'Half way'"},{"cmd":"echo x > a.txt"},`+done+`]`))
 	if x.Result != "All right" || x.Model != goUsual {
 		t.Errorf("%q on %q: %+v", x.Result, x.Model, x)
 	}

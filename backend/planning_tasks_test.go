@@ -258,7 +258,7 @@ func TestPlanningTold(t *testing.T) {
 	if russian("News from the projects") == "News from the projects" {
 		t.Error("no Russian")
 	}
-	for _, s := range []string{"hegemon task list shop --days 7", "hegemon task add --project shop --title \"New name\" <<'EOF'\nx\nEOF"} {
+	for _, s := range []string{"lunokod task list shop --days 7", "lunokod task add --project shop --title \"New name\" <<'EOF'\nx\nEOF"} {
 		if !ownCommand(s) {
 			t.Error(s)
 		}

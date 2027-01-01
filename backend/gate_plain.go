@@ -208,7 +208,7 @@ var (
 	gitReadRe    = flagsOf(`-\d+|-n\d*|-[psbwavr]+|-vv|-U\d+|--|--(?:oneline|stat|name-only|name-status|cached|staged|graph|all|no-color|color=never|decorate|short|porcelain|numstat|shortstat|reverse|follow|branch|no-merges|merges|first-parent|abbrev-ref|abbrev-commit|show-toplevel|show-current|list|others|modified|exclude-standard|tags|always|word-diff|ignored|untracked-files=\w+)|--(?:since|until|after|before|author|grep|format|pretty|date|diff-filter|max-count|unified)=.*`)
 	gitReads     = []string{"status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog", "describe", "rev-list", "merge-base"}
 	gitLists     = []string{"branch", "tag", "remote"} // with an operand they change something
-	hegemonReads = flagsOf(`load|projects|folder|secret list|models|parallel|--help|task list|task runs|task line|task made`)
+	lunokodReads = flagsOf(`load|projects|folder|secret list|models|parallel|--help|task list|task runs|task line|task made`)
 )
 
 // plainBuilds build and test the project where it lies. What a test does isn't known to a judge either: it sees the command.
@@ -333,7 +333,7 @@ func (p *plainLook) command(name string, args []plainWordAt, piped bool) bool {
 		return p.find(args)
 	case "git":
 		return p.git(args)
-	case "hegemon":
+	case nowWord, oldWord:
 		var w []string
 		for _, a := range args {
 			w = append(w, a.text)
@@ -341,7 +341,7 @@ func (p *plainLook) command(name string, args []plainWordAt, piped bool) bool {
 		if i := slices.Index(w, "--"); len(w) > 0 && w[0] == "heavy" && i > 0 && i+1 < len(w) { // what it runs, when there's room
 			return !args[i+1].glob && p.command(w[i+1], args[i+2:], piped)
 		}
-		return hegemonReads.MatchString(strings.Join(w, " ")) || len(w) == 3 && w[0] == "task" && w[1] == "step"
+		return lunokodReads.MatchString(strings.Join(w, " ")) || len(w) == 3 && w[0] == "task" && w[1] == "step"
 	case "sleep":
 		return len(args) == 1 && plainNumberRe.MatchString(args[0].text)
 	case "date":

@@ -3,7 +3,7 @@ package main
 import "strings"
 
 // What agents say to each other in a project's chat isn't said to the user (hgm-ywa979; the user, Dec 26, of a long answer
-// to a task that asked its chat something: "was this message meant for me?"). A task's question (`hegemon task ask`) and all
+// to a task that asked its chat something: "was this message meant for me?"). A task's question (`lunokod task ask`) and all
 // that comes of it till the turn ends is an exchange of theirs: the app folds it into one card (AgentTalk.swift, by the
 // same rules), and here it's no new answer: not unread, no notification, no line in the list, and the chat keeps its place.
 //

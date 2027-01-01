@@ -111,9 +111,9 @@ func TestSearchInChat(t *testing.T) {
 	}
 }
 
-// On a copy of a real chat: TOWER_BIG_STATE=<a state folder> TOWER_CHAT=<id> TOWER_QUERY=<words>.
+// On a copy of a real chat: LUNOKOD_BIG_STATE=<a state folder> LUNOKOD_BIG_CHAT=<id> LUNOKOD_QUERY=<words>.
 func TestSearchMeasure(t *testing.T) {
-	state, id := os.Getenv("TOWER_BIG_STATE"), os.Getenv("TOWER_CHAT")
+	state, id := os.Getenv("LUNOKOD_BIG_STATE"), os.Getenv("LUNOKOD_BIG_CHAT")
 	if state == "" {
 		t.Skip()
 	}
@@ -128,7 +128,7 @@ func TestSearchMeasure(t *testing.T) {
 	os.WriteFile(chatsDir()+"/"+id+".json", b, 0o600)
 	c := readAgain(t, chatsDir(), id)
 	inList(t, c)
-	for _, q := range strings.Split(os.Getenv("TOWER_QUERY")+"|нетакогословавчате", "|") {
+	for _, q := range strings.Split(os.Getenv("LUNOKOD_QUERY")+"|нетакогословавчате", "|") {
 		at := time.Now()
 		_, resp := searchChat(id, q, "")
 		found := resp.(map[string]any)["found"].([]foundItem)

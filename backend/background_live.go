@@ -79,8 +79,8 @@ func hangNote(bg []BgTask, line string) string {
 		}
 		b.WriteString("\n")
 	}
-	return "<hegemon-note>\nThis message is from the app. Your turn ended a while ago, the task isn't reported on, and this still runs in the background:\n" + b.String() +
-		"The next task waits for it. " + lineThen(line) + "Look whether it's getting anywhere. " + insideWords + ". If it is, end your turn: you're woken when it ends. If it hangs, or is something that never ends by itself (a server, a watcher), stop it, and go on with the task or report on it.\n</hegemon-note>"
+	return "<lunokod-note>\nThis message is from the app. Your turn ended a while ago, the task isn't reported on, and this still runs in the background:\n" + b.String() +
+		"The next task waits for it. " + lineThen(line) + "Look whether it's getting anywhere. " + insideWords + ". If it is, end your turn: you're woken when it ends. If it hangs, or is something that never ends by itself (a server, a watcher), stop it, and go on with the task or report on it.\n</lunokod-note>"
 }
 
 func lineThen(line string) string {

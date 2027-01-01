@@ -47,7 +47,7 @@ func askHistory(t *testing.T, args ...string) historyAnswer {
 func TestHistoryPages(t *testing.T) {
 	emptyState(t)
 	for i := range 100 { // in pairs done in the same millisecond
-		project := "hegemon"
+		project := "lunokod"
 		if i%4 == 0 {
 			project = "idea/watch"
 		}
@@ -82,9 +82,9 @@ func TestHistoryPages(t *testing.T) {
 func TestHistorySearch(t *testing.T) {
 	emptyState(t)
 	long := strings.Repeat("слово ", 60)
-	putDone("a", "hgm-k7f3xq", "hegemon", "Чёрный экран", "Экран гаснет", long+"Починил Приёмник целиком. "+long, 3)
-	putDone("b", "hgm-m2xf7c", "hegemon", "Search in chats", "Look in old ones", "Done", 2)
-	putDone("c", "hgm-r4wq8n", "hegemon", "", "Напоминания\nна часах", "", 1)
+	putDone("a", "hgm-k7f3xq", "lunokod", "Чёрный экран", "Экран гаснет", long+"Починил Приёмник целиком. "+long, 3)
+	putDone("b", "hgm-m2xf7c", "lunokod", "Search in chats", "Look in old ones", "Done", 2)
+	putDone("c", "hgm-r4wq8n", "lunokod", "", "Напоминания\nна часах", "", 1)
 	for q, want := range map[string]string{
 		"черный": "a", "ЧЁРНЫЙ экран": "a", "приемник": "a", "экран search": "", "hgm-m2xf7c": "b", "HGM\u2011M2X": "b", "m2xf": "b",
 		"old": "b", "часах напом": "c", "  ": "abc", "nothing": "",
@@ -105,7 +105,7 @@ func TestHistorySearch(t *testing.T) {
 		t.Errorf("found in the title: %q", f)
 	}
 	// A task changed since is searched as it is now; the days count the same ones.
-	putDone("b", "hgm-m2xf7c", "hegemon", "Search in chats", "Look in old ones", "Reworked", 2)
+	putDone("b", "hgm-m2xf7c", "lunokod", "Search in chats", "Look in old ones", "Reworked", 2)
 	if a := askHistory(t, "q", "reworked"); len(a.Tasks) != 1 {
 		t.Error("the new report isn't found")
 	}
@@ -155,7 +155,7 @@ func TestHistoryFast(t *testing.T) {
 	loadTasks()
 	for i := range 10000 { // not through files: that's the disk's time
 		id := fmt.Sprint("t", i)
-		taskStore.byID[id] = &storedTask{Todo: Todo{ID: id, Key: fmt.Sprintf("hgm-%06d", i), Title: "A task", Text: "text", Result: report, Done: int64(i + 1)}, Project: "hegemon", Status: stDone}
+		taskStore.byID[id] = &storedTask{Todo: Todo{ID: id, Key: fmt.Sprintf("hgm-%06d", i), Title: "A task", Text: "text", Result: report, Done: int64(i + 1)}, Project: "lunokod", Status: stDone}
 	}
 	taskStore.Unlock()
 	start := time.Now()

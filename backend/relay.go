@@ -24,7 +24,7 @@ import (
 // relay, a channel per phone, frames are channel (uint32) ‖ kind (1 byte) ‖ payload, and every
 // payload after the handshake is sealed end to end (e2e.go).
 //
-// On top of hangar's request/answer ({id, method, path, body} → {id, status, body}), Tower pushes:
+// On top of hangar's request/answer ({id, method, path, body} → {id, status, body}), we push:
 // a request with method "SUB" subscribes the channel to the chat list ("/chats") or to one chat
 // ("/chats/<id>", body {"after": seq}); the Mac then sends {"t": "list"|"snap"|"evs", ...} messages
 // without an id until "UNSUB" or the channel closes.
@@ -385,7 +385,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		}
 	case "pair":
 		if !checkPairing(h.Key, h.Eph, h.Proof) {
-			m.closeChan(ch, whyPairing, "pairing code expired or already used; run `~/.local/bin/hegemon pair` for a new one")
+			m.closeChan(ch, whyPairing, "pairing code expired or already used; run `~/.local/bin/lunokod pair` for a new one")
 			return
 		}
 		name := strings.TrimSpace(h.Name)
@@ -467,7 +467,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	defer serving.RUnlock()
 	noteUser(req)
 	pc.heard()
-	if os.Getenv("TOWER_DEBUG") != "" {
+	if os.Getenv("LUNOKOD_DEBUG") != "" {
 		log.Printf("req %d %s %s", req.ID, req.Method, req.Path)
 	}
 	if pc.serveSub(req, pc.deflate, reply, func(kind string, msg []byte) error { return m.send(ch, pc, kind, msg) }) {

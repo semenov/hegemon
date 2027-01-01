@@ -301,17 +301,17 @@ func TestChatGoesOnSignedIn(t *testing.T) {
 }
 
 // The real installers and the real beginnings of a sign-in, in a home folder of its own; nobody is signed in, and no browser opens (on
-// the Mac: put it under sandbox-exec too). HOME=<an empty folder> TOWER_SETUP_LIVE=all PATH=/usr/bin:/bin:/usr/sbin:/sbin <the test's binary> -test.v -test.run TestSetupLive
+// the Mac: put it under sandbox-exec too). HOME=<an empty folder> LUNOKOD_SETUP_LIVE=all PATH=/usr/bin:/bin:/usr/sbin:/sbin <the test's binary> -test.v -test.run TestSetupLive
 func TestSetupLive(t *testing.T) {
-	if os.Getenv("TOWER_SETUP_LIVE") == "" {
-		t.Skip("TOWER_SETUP_LIVE=all (or one of them, by its id) installs the agents into HOME, which has to be an empty folder")
+	if os.Getenv("LUNOKOD_SETUP_LIVE") == "" {
+		t.Skip("LUNOKOD_SETUP_LIVE=all (or one of them, by its id) installs the agents into HOME, which has to be an empty folder")
 	}
 	if l, _ := os.ReadDir(homeDir); len(l) > 0 {
 		t.Fatal("HOME isn't empty: ", homeDir)
 	}
 	forgetAgents(t)
 	for _, c := range agentChecks {
-		if one := os.Getenv("TOWER_SETUP_LIVE"); one != "all" && one != c.id {
+		if one := os.Getenv("LUNOKOD_SETUP_LIVE"); one != "all" && one != c.id {
 			continue
 		}
 		for _, kind := range []string{"install", "signin"} {

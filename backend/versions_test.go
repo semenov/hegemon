@@ -169,7 +169,7 @@ func TestRelayAbout(t *testing.T) {
 
 // The app gives an older server its names by the number: the same names as here, and none missing.
 func TestNamesInApp(t *testing.T) {
-	b, err := os.ReadFile("../ios/Hegemon/Model/Versions.swift")
+	b, err := os.ReadFile("../ios/Lunokod/Model/Versions.swift")
 	if err != nil {
 		t.Fatal(err)
 	}

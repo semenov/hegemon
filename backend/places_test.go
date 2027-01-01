@@ -148,7 +148,7 @@ func TestPlaceOfAProject(t *testing.T) {
 	if c.projectDir() != home+"/blog" || c.meta.MovedFrom != dir {
 		t.Fatal(c.projectDir(), c.meta.MovedFrom)
 	}
-	// Moved again under its own name: hegemon add knows it.
+	// Moved again under its own name: lunokod add knows it.
 	os.Mkdir(home+"/new", 0o755)
 	os.Rename(home+"/blog", home+"/new/blog")
 	if got := mustAdd(t, home+"/new/blog"); got.Name != "Блог" || got.Moved != "~/blog" {
@@ -239,7 +239,7 @@ func TestFoundFolders(t *testing.T) {
 	os.MkdirAll(home+"/work/client/api/.git", 0o755)
 	os.MkdirAll(home+"/work/client/api/src", 0o755)
 	projects := map[string]any{}
-	for _, d := range []string{home, "/", "/tmp", home + "/work/client/api/src", home + "/gone", home + "/Dev/shop", home + "/.hegemon/copies/x", home + "/Documents/thesis", home + "/Library/x"} {
+	for _, d := range []string{home, "/", "/tmp", home + "/work/client/api/src", home + "/gone", home + "/Dev/shop", home + "/.lunokod/copies/x", home + "/Documents/thesis", home + "/Library/x"} {
 		projects[d] = map[string]any{}
 	}
 	os.WriteFile(home+"/.claude.json", jsonOf(map[string]any{"projects": projects}), 0o600)

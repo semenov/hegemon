@@ -168,7 +168,7 @@ var modelsOfOne = []string{
 	"lists the models of every agent and their levels", "lists the models and their levels",
 	` ("карбон" is Carbon)`, "",
 	` ("Luna" is GPT-6 Luna, not GPT-5.6 Luna)`, "",
-	"with --model, --effort or the agent's flag (hegemon models has them), or --as-chat", "with --model or --effort, or --as-chat",
+	"with --model, --effort or the agent's flag (lunokod models has them), or --as-chat", "with --model or --effort, or --as-chat",
 	"Name an agent, a model or a level", "Name a model or a level",
 	`("the cleverest of Antigravity's")`, `("the cleverest")`,
 }

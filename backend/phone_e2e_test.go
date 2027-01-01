@@ -25,16 +25,16 @@ import (
 	"golang.org/x/crypto/hkdf"
 )
 
-// A phone, against a running relay and `hegemon serve`:
+// A phone, against a running relay and `lunokod serve`:
 //
-//	TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')" TOWER_E2E_PROJECT=name go test -run TestChatE2E -v
+//	LUNOKOD_E2E_LINK="$(lunokod pair --no-wait | grep -o 'lunokod://[^ ]*')" LUNOKOD_E2E_PROJECT=name go test -run TestChatE2E -v
 //
 // Pairs, subscribes to the list, starts a chat that writes a file, runs a command and asks a
 // question; answers it; checks the stream; reconnects and catches up from a sequence number.
 func TestChatE2E(t *testing.T) {
-	link := os.Getenv("TOWER_E2E_LINK")
+	link := os.Getenv("LUNOKOD_E2E_LINK")
 	if link == "" {
-		t.Skip("TOWER_E2E_LINK not set")
+		t.Skip("LUNOKOD_E2E_LINK not set")
 	}
 	u, _ := url.Parse(link)
 	q := u.Query()
@@ -49,7 +49,7 @@ func TestChatE2E(t *testing.T) {
 	t.Logf("list: %d chats", len(list["chats"].([]any)))
 
 	r := p.call(t, "POST", "/api/chats", map[string]any{
-		"project": os.Getenv("TOWER_E2E_PROJECT"), "model": liveModel(agentClaude), "client_id": "e2e-1",
+		"project": os.Getenv("LUNOKOD_E2E_PROJECT"), "model": liveModel(agentClaude), "client_id": "e2e-1",
 		"text": "Use the Write tool to create notes.txt containing 'hello tower'. Then run `cat notes.txt` with Bash. " +
 			"Then use AskUserQuestion to ask whether to keep the file (options Keep, Delete). Then reply with one short sentence."})
 	chat := r["body"].(map[string]any)["id"].(string)
@@ -112,7 +112,7 @@ done:
 		}
 		t.Log(desc)
 	}
-	data, err := os.ReadFile(os.Getenv("TOWER_E2E_DIR") + "/notes.txt")
+	data, err := os.ReadFile(os.Getenv("LUNOKOD_E2E_DIR") + "/notes.txt")
 	if err != nil || !strings.Contains(string(data), "hello tower") {
 		t.Errorf("notes.txt: %v %q", err, data)
 	}
@@ -181,7 +181,7 @@ func (p *testPhone) next(t *testing.T, ok func(map[string]any) bool) map[string]
 
 func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.PrivateKey, secret []byte) *testPhone {
 	ctx := context.Background()
-	if way := os.Getenv("TOWER_E2E_WAY"); way != "" { // ws://<address>:<port>: past the relay (direct.go)
+	if way := os.Getenv("LUNOKOD_E2E_WAY"); way != "" { // ws://<address>:<port>: past the relay (direct.go)
 		relay = way
 	}
 	c, _, err := websocket.Dial(ctx, relay+"/v1/phone?id="+macID, nil)
@@ -273,7 +273,7 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 		if err := json.Unmarshal(plain, &m); err != nil {
 			t.Logf("bad json: %v %q", err, clip(string(plain), 200))
 		}
-		if os.Getenv("TOWER_E2E_VERBOSE") != "" {
+		if os.Getenv("LUNOKOD_E2E_VERBOSE") != "" {
 			t.Logf("recv t=%v id=%v %d bytes", m["t"], m["id"], len(plain))
 		}
 		return m
@@ -281,18 +281,18 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 	return p
 }
 
-// TestSend sends one message as a phone (for watching the app): TOWER_E2E_LINK, TOWER_SEND_CHAT
-// (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for one named after the message), TOWER_SEND_TEXT.
-// A new chat is on Claude's cheap model; TOWER_SEND_MODEL is another agent (codex: its cheap one) or model, "none"
-// leaves it to the server's default. TOWER_SEND_SWITCH=<the same> takes the chat of TOWER_SEND_CHAT there first.
-// TOWER_SEND_RENAME=<name> with TOWER_SEND_CHAT renames that chat's folder instead. TOWER_SEND_RESET=1 starts it fresh.
-// TOWER_SEND_CALL='PATCH /api/chats/<id>/todos {"id": …}' makes any request.
-// TOWER_SEND_TWO=1|0 switches "Two at once" for its project's tasks.
-// TOWER_SEND_ARCHIVE=1|0 archives it or brings it back; TOWER_SEND_DELETE=1 deletes it, its
+// TestSend sends one message as a phone (for watching the app): LUNOKOD_E2E_LINK, LUNOKOD_SEND_CHAT
+// (or LUNOKOD_SEND_PROJECT for a new chat, LUNOKOD_SEND_IDEA=1 for one named after the message), LUNOKOD_SEND_TEXT.
+// A new chat is on Claude's cheap model; LUNOKOD_SEND_MODEL is another agent (codex: its cheap one) or model, "none"
+// leaves it to the server's default. LUNOKOD_SEND_SWITCH=<the same> takes the chat of LUNOKOD_SEND_CHAT there first.
+// LUNOKOD_SEND_RENAME=<name> with LUNOKOD_SEND_CHAT renames that chat's folder instead. LUNOKOD_SEND_RESET=1 starts it fresh.
+// LUNOKOD_SEND_CALL='PATCH /api/chats/<id>/todos {"id": …}' makes any request.
+// LUNOKOD_SEND_TWO=1|0 switches "Two at once" for its project's tasks.
+// LUNOKOD_SEND_ARCHIVE=1|0 archives it or brings it back; LUNOKOD_SEND_DELETE=1 deletes it, its
 // folder to the Trash.
 func TestSend(t *testing.T) {
-	link := os.Getenv("TOWER_E2E_LINK")
-	if link == "" || os.Getenv("TOWER_SEND_CALL") == "" && os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_RENAME") == "" && os.Getenv("TOWER_SEND_RESET") == "" && os.Getenv("TOWER_SEND_TWO") == "" && os.Getenv("TOWER_SEND_ARCHIVE") == "" && os.Getenv("TOWER_SEND_DELETE") == "" {
+	link := os.Getenv("LUNOKOD_E2E_LINK")
+	if link == "" || os.Getenv("LUNOKOD_SEND_CALL") == "" && os.Getenv("LUNOKOD_SEND_TEXT") == "" && os.Getenv("LUNOKOD_SEND_RENAME") == "" && os.Getenv("LUNOKOD_SEND_RESET") == "" && os.Getenv("LUNOKOD_SEND_TWO") == "" && os.Getenv("LUNOKOD_SEND_ARCHIVE") == "" && os.Getenv("LUNOKOD_SEND_DELETE") == "" {
 		t.Skip("not set")
 	}
 	u, _ := url.Parse(link)
@@ -302,13 +302,13 @@ func TestSend(t *testing.T) {
 	secret, _ := b64.DecodeString(q.Get("secret"))
 	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	p := dialPhone(t, q.Get("relay"), q.Get("mac"), macKey, phone, secret)
-	text := os.Getenv("TOWER_SEND_TEXT")
-	if name := os.Getenv("TOWER_SEND_RENAME"); name != "" {
-		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/rename", map[string]any{"name": name})
+	text := os.Getenv("LUNOKOD_SEND_TEXT")
+	if name := os.Getenv("LUNOKOD_SEND_RENAME"); name != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"/rename", map[string]any{"name": name})
 		fmt.Println("RENAME", r["status"], r["body"])
 		return
 	}
-	if call := os.Getenv("TOWER_SEND_CALL"); call != "" {
+	if call := os.Getenv("LUNOKOD_SEND_CALL"); call != "" {
 		f := strings.SplitN(call, " ", 3)
 		var body any
 		if len(f) == 3 {
@@ -320,32 +320,32 @@ func TestSend(t *testing.T) {
 		fmt.Println("CALL", r["status"], r["body"])
 		return
 	}
-	if two := os.Getenv("TOWER_SEND_TWO"); two != "" {
-		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/auto", map[string]any{"two": two == "1"})
+	if two := os.Getenv("LUNOKOD_SEND_TWO"); two != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"/auto", map[string]any{"two": two == "1"})
 		t.Logf("two at once: %v %v", r["status"], r["body"])
 		return
 	}
-	if a := os.Getenv("TOWER_SEND_ARCHIVE"); a != "" {
-		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/archive", map[string]any{"archived": a == "1"})
+	if a := os.Getenv("LUNOKOD_SEND_ARCHIVE"); a != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"/archive", map[string]any{"archived": a == "1"})
 		fmt.Println("ARCHIVE", r["status"], r["body"])
 		return
 	}
-	if os.Getenv("TOWER_SEND_DELETE") != "" {
-		r := p.call(t, "GET", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/folder", nil)
+	if os.Getenv("LUNOKOD_SEND_DELETE") != "" {
+		r := p.call(t, "GET", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"/folder", nil)
 		fmt.Println("FOLDER", r["status"], r["body"])
-		r = p.call(t, "DELETE", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"?trash=1", nil)
+		r = p.call(t, "DELETE", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"?trash=1", nil)
 		fmt.Println("DELETE", r["status"], r["body"])
 		return
 	}
-	if os.Getenv("TOWER_SEND_RESET") != "" {
-		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/reset", nil)
+	if os.Getenv("LUNOKOD_SEND_RESET") != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("LUNOKOD_SEND_CHAT")+"/reset", nil)
 		fmt.Println("RESET", r["status"], r["body"])
 		return
 	}
-	// TOWER_SEND_IMAGE=<jpeg>: attach it (as its own thumbnail), then fetch it back full size.
+	// LUNOKOD_SEND_IMAGE=<jpeg>: attach it (as its own thumbnail), then fetch it back full size.
 	var images []map[string]any
 	var img []byte
-	if f := os.Getenv("TOWER_SEND_IMAGE"); f != "" {
+	if f := os.Getenv("LUNOKOD_SEND_IMAGE"); f != "" {
 		var err error
 		if img, err = os.ReadFile(f); err != nil {
 			t.Fatal(err)
@@ -353,10 +353,10 @@ func TestSend(t *testing.T) {
 		e := base64.StdEncoding.EncodeToString(img)
 		images = []map[string]any{{"data": e, "media_type": "image/jpeg", "thumb": e}}
 	}
-	// TOWER_SEND_FILE=<path>: upload it encrypted through the relay, as the app does.
+	// LUNOKOD_SEND_FILE=<path>: upload it encrypted through the relay, as the app does.
 	var files []map[string]any
 	var fileData []byte
-	if f := os.Getenv("TOWER_SEND_FILE"); f != "" {
+	if f := os.Getenv("LUNOKOD_SEND_FILE"); f != "" {
 		var err error
 		if fileData, err = os.ReadFile(f); err != nil {
 			t.Fatal(err)
@@ -383,14 +383,14 @@ func TestSend(t *testing.T) {
 		files = []map[string]any{{"blob": up["id"], "key": base64.StdEncoding.EncodeToString(key),
 			"name": filepath.Base(f), "size": len(fileData)}}
 	}
-	// TOWER_SEND_SECRET=<value>: a secret attached to the message (secrets.go).
+	// LUNOKOD_SEND_SECRET=<value>: a secret attached to the message (secrets.go).
 	var secrets []string
-	if v := os.Getenv("TOWER_SEND_SECRET"); v != "" {
+	if v := os.Getenv("LUNOKOD_SEND_SECRET"); v != "" {
 		secrets = []string{v}
 	}
 	clientID := fmt.Sprint(time.Now().UnixNano())
-	chat := os.Getenv("TOWER_SEND_CHAT")
-	if m := os.Getenv("TOWER_SEND_SWITCH"); m != "" && chat != "" { // another model, maybe the other engine (handoff.go)
+	chat := os.Getenv("LUNOKOD_SEND_CHAT")
+	if m := os.Getenv("LUNOKOD_SEND_SWITCH"); m != "" && chat != "" { // another model, maybe the other engine (handoff.go)
 		r := p.call(t, "PATCH", "/api/chats/"+chat, map[string]any{"model": liveModel(m)})
 		fmt.Println("SWITCH", r["status"], r["body"].(map[string]any)["engine"])
 	}
@@ -398,16 +398,16 @@ func TestSend(t *testing.T) {
 		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 	} else {
 		model := "" // as the app sends it when nobody picked one
-		if m := os.Getenv("TOWER_SEND_MODEL"); m != "none" {
+		if m := os.Getenv("LUNOKOD_SEND_MODEL"); m != "none" {
 			model = liveModel(m)
 		}
-		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": model, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("LUNOKOD_SEND_PROJECT"), "idea": os.Getenv("LUNOKOD_SEND_IDEA") != "", "text": text, "model": model, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 		chat = r["body"].(map[string]any)["id"].(string)
 		fmt.Println("CHAT", chat)
 	}
 	if fileData != nil {
-		// The Mac saved it beside the chat (TOWER_STATE is the scratch server's).
-		saved := filepath.Join(os.Getenv("TOWER_STATE"), "files", chat, "u-"+clientID, filepath.Base(os.Getenv("TOWER_SEND_FILE")))
+		// The Mac saved it beside the chat (LUNOKOD_STATE is the scratch server's).
+		saved := filepath.Join(os.Getenv("LUNOKOD_STATE"), "files", chat, "u-"+clientID, filepath.Base(os.Getenv("LUNOKOD_SEND_FILE")))
 		got, err := os.ReadFile(saved)
 		if err != nil || !bytes.Equal(got, fileData) {
 			t.Fatalf("saved file %s: %v (%d bytes, sent %d)", saved, err, len(got), len(fileData))

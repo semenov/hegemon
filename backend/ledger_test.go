@@ -69,7 +69,7 @@ func (r *newsRig) note() string {
 	all := ""
 	waitFor(r.t, "the message", func() bool {
 		all = r.sentText()
-		return strings.Contains(all, "hegemon-note")
+		return strings.Contains(all, "lunokod-note")
 	})
 	time.Sleep(20 * time.Millisecond)
 	all = strings.TrimSpace(r.sentText())
@@ -80,7 +80,7 @@ func (r *newsRig) note() string {
 }
 
 func (r *newsRig) tag(ids ...string) string {
-	return `<hegemon-silent sorted="` + strings.Join(ids, " ") + `"/>`
+	return `<lunokod-silent sorted="` + strings.Join(ids, " ") + `"/>`
 }
 
 func (r *newsRig) must(req localRequest) string {
@@ -94,9 +94,9 @@ func (r *newsRig) must(req localRequest) string {
 
 func TestTagSorted(t *testing.T) {
 	for s, want := range map[string]string{
-		silentTag: "", `<hegemon-silent sorted="hgm-abc123 p4"/>`: "hgm-abc123 p4", `<Hegemon_Silent sorted=HGM-ABC123>`: "hgm-abc123",
-		"&lt;hegemon-silent sorted='hgm-abc123,hgm-def456' /&gt;": "hgm-abc123 hgm-def456", "hgm-abc123 is sorted": "",
-		`<hegemon-silent sorted="` + strings.Repeat("hgm-abc123 ", 30) + `"/>`: strings.TrimSpace(strings.Repeat("hgm-abc123 ", 30)),
+		silentTag: "", `<lunokod-silent sorted="hgm-abc123 p4"/>`: "hgm-abc123 p4", `<Lunokod_Silent sorted=HGM-ABC123>`: "hgm-abc123",
+		"&lt;lunokod-silent sorted='hgm-abc123,hgm-def456' /&gt;": "hgm-abc123 hgm-def456", "hgm-abc123 is sorted": "",
+		`<lunokod-silent sorted="` + strings.Repeat("hgm-abc123 ", 30) + `"/>`: strings.TrimSpace(strings.Repeat("hgm-abc123 ", 30)),
 	} {
 		if got := strings.Join(tagSorted(s), " "); got != want {
 			t.Errorf("%s: %q", s, got)
@@ -122,7 +122,7 @@ func TestReportsSorted(t *testing.T) {
 	if s := r.done("A is built", "A"); !strings.Contains(s, `sorted=\"`+r.key("A")) {
 		t.Fatal(s)
 	}
-	r.says("<hegemon-silent sor", "ted=\""+r.key("A"), "\"/>")
+	r.says("<lunokod-silent sor", "ted=\""+r.key("A"), "\"/>")
 	r.opens("", "")
 	if r.how("A") != "nothing" || strings.Contains(r.seen(from), "silent") || strings.Contains(r.seen(from), "sorted") || r.last("turn").State != "quiet" {
 		t.Fatalf("%q %q", r.how("A"), r.seen(from))
@@ -294,7 +294,7 @@ func TestReportsKept(t *testing.T) {
 	if len(n) != 1 || n[0].What != newsDone {
 		t.Fatalf("%d", len(n))
 	}
-	if _, _, s := wordsOf(n); !strings.Contains(s, "SHORTENED") || !strings.Contains(s, "of 9010 characters") || !strings.Contains(s, cutHere) || !strings.Contains(s, "The end.") || !strings.Contains(s, "hegemon task show hgm-aaaaaa") {
+	if _, _, s := wordsOf(n); !strings.Contains(s, "SHORTENED") || !strings.Contains(s, "of 9010 characters") || !strings.Contains(s, cutHere) || !strings.Contains(s, "The end.") || !strings.Contains(s, "lunokod task show hgm-aaaaaa") {
 		t.Fatal(s)
 	}
 	if _, _, s := wordsOf([]TaskNews{{What: newsDone, ID: "x", Key: "hgm-aaaaaa", Text: strings.Repeat("a", 3000)}}); strings.Contains(s, "SHORTENED") {

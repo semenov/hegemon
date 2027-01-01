@@ -29,7 +29,7 @@ func fakeReleases(t *testing.T, ver string, program []byte) map[string][]byte {
 	w.Write(program)
 	w.Close()
 	files[programFile()] = z.Bytes()
-	files[releaseFile] = fmt.Appendf(nil, "hegemon %s 2026-12-24 abc\n%x  %s\n", ver, sha256.Sum256(z.Bytes()), programFile())
+	files[releaseFile] = fmt.Appendf(nil, "lunokod %s 2026-12-24 abc\n%x  %s\n", ver, sha256.Sum256(z.Bytes()), programFile())
 	files[releaseFile+".sig"] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, files[releaseFile])))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if data, ok := files[filepath.Base(r.URL.Path)]; ok {
@@ -51,7 +51,7 @@ func fakeReleases(t *testing.T, ver string, program []byte) map[string][]byte {
 }
 
 func installedAs(t *testing.T, says string) string {
-	path := filepath.Join(t.TempDir(), "hegemon")
+	path := filepath.Join(t.TempDir(), "lunokod")
 	if err := os.WriteFile(path, script(says), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -73,9 +73,9 @@ func TestReleaseKey(t *testing.T) {
 }
 
 func TestUpgrade(t *testing.T) {
-	files := fakeReleases(t, "0.2.0", script("hegemon 0.2.0"))
+	files := fakeReleases(t, "0.2.0", script("lunokod 0.2.0"))
 	version = "0.1.0"
-	path := installedAs(t, "hegemon 0.1.0")
+	path := installedAs(t, "lunokod 0.1.0")
 
 	refused := func(string) error { return errors.New("it reads only 1 of 2 chats") }
 	if _, err := upgrade(path, refused); err == nil || programVersion(path) != "0.1.0" {
@@ -93,12 +93,12 @@ func TestUpgrade(t *testing.T) {
 	if v, err := upgrade(path, nil); v != "" || err != nil { // the server hasn't restarted yet
 		t.Fatal(v, err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".hegemon*")); len(left) > 0 {
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".lunokod*")); len(left) > 0 {
 		t.Fatal(left)
 	}
 
 	// A damaged file, somebody else's list, a version that was taken back.
-	path = installedAs(t, "hegemon 0.1.0")
+	path = installedAs(t, "lunokod 0.1.0")
 	good := files[programFile()]
 	files[programFile()] = append([]byte{}, good[:len(good)-1]...)
 	if _, err := upgrade(path, nil); err == nil || !strings.Contains(err.Error(), "damaged") {
@@ -119,8 +119,8 @@ func TestUpgrade(t *testing.T) {
 
 // The user's own Mac: what `make install` put there is never replaced.
 func TestUpgradeKeepsBuilt(t *testing.T) {
-	fakeReleases(t, "9.0.0", script("hegemon 9.0.0"))
-	for _, says := range []string{versionText(), "hegemon: chat with Claude Code on this Mac from the Lunokod app"} {
+	fakeReleases(t, "9.0.0", script("lunokod 9.0.0"))
+	for _, says := range []string{versionText(), "lunokod: chat with Claude Code on this Mac from the Lunokod app"} {
 		path := installedAs(t, says)
 		if programVersion(path) != builtHere {
 			t.Fatalf("%q isn't taken for a built one", says)
@@ -141,9 +141,9 @@ func TestWatchNew(t *testing.T) {
 		job  func() (int, string)
 		back bool
 	}{"crashing": {crashing, true}, "steady": {steady, false}, "uninstalled": {gone, false}} {
-		path := installedAs(t, "hegemon 0.1.0")
+		path := installedAs(t, "lunokod 0.1.0")
 		fresh := path + ".new"
-		os.WriteFile(fresh, script("hegemon 0.2.0"), 0o755)
+		os.WriteFile(fresh, script("lunokod 0.2.0"), 0o755)
 		if err := putProgram(fresh, path); err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestWatchNew(t *testing.T) {
 		t.Errorf("bad: %q", badRelease())
 	}
 	// Without an old one beside it (make install) nothing is touched.
-	path := installedAs(t, "hegemon 0.2.0")
+	path := installedAs(t, "lunokod 0.2.0")
 	if watchNew(path, 50*time.Millisecond, 200*time.Millisecond, crashing) || programVersion(path) != "0.2.0" {
 		t.Error("touched")
 	}
@@ -185,13 +185,13 @@ func TestDropState(t *testing.T) {
 func TestTrialKept(t *testing.T) {
 	was := homeDir
 	defer func() { homeDir = was }()
-	for _, k := range []string{"TOWER_STATE", "TOWER_CONFIG", "TOWER_SERVICE"} {
+	for _, k := range []string{"LUNOKOD_STATE", "LUNOKOD_CONFIG", "LUNOKOD_SERVICE"} {
 		t.Setenv(k, "")
 	}
 	if err := trialKept(); err != nil {
 		t.Error("the real one:", err)
 	}
-	t.Setenv("TOWER_SERVICE", "x")
+	t.Setenv("LUNOKOD_SERVICE", "x")
 	if trialKept() == nil {
 		t.Error("a name of its own in the real home")
 	}
@@ -199,7 +199,7 @@ func TestTrialKept(t *testing.T) {
 	if err := trialKept(); err != nil {
 		t.Error("a trial:", err)
 	}
-	t.Setenv("TOWER_SERVICE", "")
+	t.Setenv("LUNOKOD_SERVICE", "")
 	if trialKept() == nil {
 		t.Error("a scratch home and the real name")
 	}

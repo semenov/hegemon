@@ -183,7 +183,7 @@ func goOnAfterLimits() {
 func (c *Chat) goOnAfterLimit() {
 	c.mu.Lock()
 	i, model := c.waitingAt(), c.meta.Model
-	ask := i >= 0 && c.items[i].Until == 0 && os.Getenv("TOWER_AGENTS") != "staged"
+	ask := i >= 0 && c.items[i].Until == 0 && os.Getenv("LUNOKOD_AGENTS") != "staged"
 	c.mu.Unlock()
 	if ask { // the agent is asked first, which costs nothing
 		if err := askLimitsOf(engineOf(model)); err != nil {

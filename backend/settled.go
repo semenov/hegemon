@@ -14,7 +14,7 @@ import (
 // they've answered in the task, the chat's question is marked (Item.Settled) and the app puts its buttons out. And a chat that is still
 // at work hears of the answer at once, not after its turn (midNews), so that it doesn't ask at all.
 //
-// The other way round needs nothing: an answer passed on with hegemon task answer unblocks the task.
+// The other way round needs nothing: an answer passed on with lunokod task answer unblocks the task.
 
 // answeredTask is a question of a task's that the user has answered in the task itself.
 type answeredTask struct {
@@ -201,9 +201,9 @@ func midNote(news []TaskNews) string {
 	for _, n := range news {
 		told = append(told, "- "+time.UnixMilli(n.At).Format("15:04")+" "+n.words())
 	}
-	return "<hegemon-note>\nThis is from the app and came while you're at work here; the user hasn't written in this chat. Go on with what you're doing and answer them as you would have, without mentioning this note.\n\n" +
+	return "<lunokod-note>\nThis is from the app and came while you're at work here; the user hasn't written in this chat. Go on with what you're doing and answer them as you would have, without mentioning this note.\n\n" +
 		strings.Join(told, "\n") +
-		"\n\nSo don't ask them that here any more, and don't say that the task waits for it. Only if your answer was finished already when this came, reply with " + silentAnswer + ". What follows this note is only the task's name.\n</hegemon-note>"
+		"\n\nSo don't ask them that here any more, and don't say that the task waits for it. Only if your answer was finished already when this came, reply with " + silentAnswer + ". What follows this note is only the task's name.\n</lunokod-note>"
 }
 
 // newsAfter: a turn has ended without taking the news sent into it: they belong to the next one, so they come after its

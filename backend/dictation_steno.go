@@ -28,14 +28,14 @@ const (
 	stenoAhead    = 700 << 10       // it wants less than 1 MB on the way, and says what came every 256 KB
 )
 
-var stenoURL = envOr("TOWER_STENO_URL", "ws://127.0.0.1:8190/v1/stream") // another one in tests
+var stenoURL = envOr("LUNOKOD_STENO_URL", "ws://127.0.0.1:8190/v1/stream") // another one in tests
 
-// stenoKey reads the key `steno app add hegemon` gave, kept beside the config; a scratch server
+// stenoKey reads the key `steno app add lunokod` gave, kept beside the config; a scratch server
 // uses the real one's.
 func stenoKey() (string, error) {
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(configPath()), "steno.key"))
 	if errors.Is(err, os.ErrNotExist) {
-		b, err = os.ReadFile(filepath.Join(homeDir, ".config", "hegemon", "steno.key"))
+		b, err = os.ReadFile(filepath.Join(ownConfig(), "steno.key"))
 	}
 	if err != nil {
 		return "", fmt.Errorf("no key for steno: %w", err)
@@ -48,7 +48,7 @@ func stenoKey() (string, error) {
 // A key alone may be left from a steno that was removed.
 func canDictate() bool {
 	if _, err := stenoKey(); err == nil {
-		if _, err := os.Stat(filepath.Join(homeDir, ".local", "bin", "steno")); err == nil || os.Getenv("TOWER_STENO_URL") != "" {
+		if _, err := os.Stat(filepath.Join(homeDir, ".local", "bin", "steno")); err == nil || os.Getenv("LUNOKOD_STENO_URL") != "" {
 			return true
 		}
 	}

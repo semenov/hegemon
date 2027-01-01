@@ -113,7 +113,7 @@ func TestProtocolDoc(t *testing.T) {
 	named("the relay's codes", found(read("../relay/about.go"), `return "([a-z_]+)"`), part("## The relay"))
 	versions := part("# Versions")
 	named("what the server can", serverCan, versions)
-	_, can, _ := strings.Cut(read("../ios/Hegemon/Model/Versions.swift"), "static let can = [")
+	_, can, _ := strings.Cut(read("../ios/Lunokod/Model/Versions.swift"), "static let can = [")
 	can, _, _ = strings.Cut(can, "]")
 	named("what our app can", found(can, `"([a-z_]+)"`), versions)
 
@@ -133,7 +133,7 @@ func TestProtocolDoc(t *testing.T) {
 // TestAppKnowsKinds: an item of a kind that isn't in the app's list gets "This message isn't supported by this version of the app". A new kind goes
 // into `Item.isUnknown` with its case in `ItemRow`, and has a `text` for the apps from before it (docs/protocol.md, Item).
 func TestAppKnowsKinds(t *testing.T) {
-	b, err := os.ReadFile("../ios/Hegemon/Model/RowByRow.swift")
+	b, err := os.ReadFile("../ios/Lunokod/Model/RowByRow.swift")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ import (
 // The ready answers are the decision (answerTask); what's written is a talk. The agent answers at once, whatever the
 // queue does, in the task's own session, which can't write to the project meanwhile (as a task that changes nothing,
 // lanes.go), and the task stays as it was. Whether the words are a question or the decision the agent tells itself:
-// `hegemon task go`, and the task is taken up as after a ready answer; `hegemon task blocked`, and its question is
+// `lunokod task go`, and the task is taken up as after a ready answer; `lunokod task blocked`, and its question is
 // another one from then on. No switch for that in the app: nobody wants to choose it before each word.
 //
 // To the session at work the words go as they did (answerTask), and what the agent says first after them is shown
@@ -374,7 +374,7 @@ func (c *Chat) repliedTo(id, text string) {
 
 // ---- what the agent may say of it ----
 
-// talkCommand is `hegemon task go` and `hegemon task blocked` from a session that talks with the user. false: the
+// talkCommand is `lunokod task go` and `lunokod task blocked` from a session that talks with the user. false: the
 // command is about the work, not the talk.
 func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string, err error, ours bool) {
 	if !slices.Contains([]string{"go", "blocked", "done", "step", "stop", "merge", "land", "wait", "take", "leave"}, how) {
@@ -409,7 +409,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 	case len(with) == 0:
 		return "", nil, false
 	case len(with) > 1:
-		return "", fmt.Errorf("say which task: hegemon task %s <ID>", how), true
+		return "", fmt.Errorf("say which task: lunokod task %s <ID>", how), true
 	}
 	t := with[0]
 	talk := *t.Talking
@@ -424,7 +424,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 		return "Noted. Change nothing yet: tell the user in a sentence what you'll do, and end your turn. The app then takes " + t.Key + " up again in this session, with the project open for writing.", nil, true
 	case "blocked":
 		if t.Skipped == "" {
-			return "", errors.New("this task is done and waits for nothing: answer the user in your message. If they want something more done, hegemon task go"), true
+			return "", errors.New("this task is done and waits for nothing: answer the user in your message. If they want something more done, lunokod task go"), true
 		}
 		text, need, err := r.takeReport(req.Text, t.asksPermit(), t, c.meta.Project)
 		if err != nil {
@@ -438,7 +438,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 		c.todosChanged()
 		return "Noted: the task's page shows this question once your turn is over. Answer the user in your message, and end your turn.", nil, true
 	}
-	return "", errors.New("this task isn't being done now, you're only talking about it with the user. If their words are the decision, or ask for work: hegemon task go, and end your turn; it's taken up again right after"), true
+	return "", errors.New("this task isn't being done now, you're only talking about it with the user. If their words are the decision, or ask for work: lunokod task go, and end your turn; it's taken up again right after"), true
 }
 
 const noQuestion = "the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text (it names the thing and what is proposed, not \"this\" or \"the second option\"); after it, if short answers will do, only the list of them (- → ...)"
@@ -471,17 +471,17 @@ func talkNote(t Todo, back bool, main string) string {
 	s := fmt.Sprintf("The user writes to you about the task %s (%q), which %s. This is a talk before anything is decided. %s until they decide, and they read your answer on the task's page, often on a phone. They may have forgotten what it was about.\n", t.Key, t.name(), how, stays)
 	s += "- Answer in one message, short and in plain words, in their language: what they ask, what it means for them, what you advise and why. No quick replies in it: your question and its ready answers stay on the page.\n"
 	s += "- Change nothing now: no edits, no commits, nothing installed, bought, sent or published. You're in the project's own folder, " + main + ", closed to you for writing; your unfinished work, if there is any, is where you left it (a branch can be read with git show). Read and look up what you need for the answer.\n"
-	s += "- If their words are the decision, or ask for work (\"the first one\", \"yes, go on\", \"then make it blue\"): hegemon task go. Then tell them in a sentence what you'll do, and end your turn; right after it the task is taken up again in this session, and you can write in the project. If you can't tell whether they have decided, don't guess: answer, and ask.\n"
+	s += "- If their words are the decision, or ask for work (\"the first one\", \"yes, go on\", \"then make it blue\"): lunokod task go. Then tell them in a sentence what you'll do, and end your turn; right after it the task is taken up again in this session, and you can write in the project. If you can't tell whether they have decided, don't guess: answer, and ask.\n"
 	if t.asksPermit() {
 		s += permitTalk
 	}
 	if t.awaitsRun() {
-		s += "- How it goes: hegemon task runs, and the end of its output. Only if they want it stopped: hegemon task halt <r1>. The task then goes on by itself.\n"
+		s += "- How it goes: lunokod task runs, and the end of its output. Only if they want it stopped: lunokod task halt <r1>. The task then goes on by itself.\n"
 	}
 	if t.Skipped != "" {
-		s += "- If after what was said the question is another one, or the answers to it: hegemon task blocked, with the new report on standard input. The page then shows that one.\n"
+		s += "- If after what was said the question is another one, or the answers to it: lunokod task blocked, with the new report on standard input. The page then shows that one.\n"
 	}
-	s += "- Nothing else is reported in a talk: no hegemon task done, no steps. A piece of work that isn't part of this task: hegemon task add, if they want it."
+	s += "- Nothing else is reported in a talk: no lunokod task done, no steps. A piece of work that isn't part of this task: lunokod task add, if they want it."
 	if !back {
 		s += "\n\nThe task as the user gave it:\n" + t.Text
 		if t.Skipped != "" {
@@ -490,7 +490,7 @@ func talkNote(t Todo, back bool, main string) string {
 			s += "\n\nWhat came of it:\n" + t.Result
 		}
 	}
-	return "<hegemon-note>\n" + s + "\n</hegemon-note>"
+	return "<lunokod-note>\n" + s + "\n</lunokod-note>"
 }
 
 // sharedTalkNote: the session is at work on other tasks.
@@ -499,9 +499,9 @@ func sharedTalkNote(t Todo) string {
 	if t.asksPermit() {
 		permit = "\n" + permitTalk
 	}
-	return fmt.Sprintf(`<hegemon-note>
-The user writes to you about the task %s (%q) of this session, which isn't being done now: it %s. Answer them first, in one message of its own, short and plain: they read it on that task's page. Then go on with what you're doing.%s If their words are the decision on it, or ask for work: hegemon task go %s; it's taken up again after this session's work, so begin nothing of it now.
-</hegemon-note>`, t.Key, t.name(), map[bool]string{true: "waits for their decision", false: "is done"}[t.Skipped != ""], permit, t.Key)
+	return fmt.Sprintf(`<lunokod-note>
+The user writes to you about the task %s (%q) of this session, which isn't being done now: it %s. Answer them first, in one message of its own, short and plain: they read it on that task's page. Then go on with what you're doing.%s If their words are the decision on it, or ask for work: lunokod task go %s; it's taken up again after this session's work, so begin nothing of it now.
+</lunokod-note>`, t.Key, t.name(), map[bool]string{true: "waits for their decision", false: "is done"}[t.Skipped != ""], permit, t.Key)
 }
 
 // ---- after a restart, and when something got lost ----

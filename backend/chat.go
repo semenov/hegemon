@@ -33,7 +33,7 @@ type Item struct {
 	Takeable bool `json:"takeable,omitempty"`
 	// user: the IDs of attached secrets (secrets.go); never their values
 	Secrets []string `json:"secrets,omitempty"`
-	// user: written by Claude elsewhere, "Moved from hegemon"; notice: the chat it links to (focus.go)
+	// user: written by Claude elsewhere, "Moved from lunokod"; notice: the chat it links to (focus.go)
 	From string `json:"from,omitempty"`
 	Re   string `json:"re,omitempty"` // user: the question it answers, when other words stand between (open_question.go)
 	Chat string `json:"chat,omitempty"`
@@ -415,7 +415,7 @@ func readChats() {
 		tellTrouble("", fmt.Sprintf("Saved chats that can't be read: %d. Their files are kept, and the log says which", len(unread)))
 	}
 	readTopics()
-	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
+	// Chats saved before we kept the context: read it from Claude's transcript, and the
 	// window from another chat on the same model.
 	for _, c := range chats {
 		if c.meta.ContextWindow > 0 {
@@ -442,7 +442,7 @@ func (c *Chat) restore(items []*Item) {
 		if it.Kind == "text" && strings.HasPrefix(it.ID, cxItemID("")) {
 			it.Text = cxShown(it.Text, false) // saved before Dec 24 as Codex wrote it
 		}
-		// Whatever was in flight when tower stopped is over now.
+		// Whatever was in flight when the server stopped is over now.
 		switch {
 		case it.Kind == "user" && it.State == "queued" && !waits[it.ID]: // taken, its echo missed
 			it.State = "sent"

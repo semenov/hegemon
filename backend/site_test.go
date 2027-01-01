@@ -42,7 +42,7 @@ func freeTestPort(t *testing.T) int {
 
 func siteProgram(t *testing.T, dir string, port int, env ...string) {
 	cmd := exec.Command(os.Args[0], "-test.run", "^TestSiteServer$")
-	cmd.Dir, cmd.Env = dir, append(append(os.Environ(), "SITE_PORT="+strconv.Itoa(port), "HEGEMON_CHAT="), env...)
+	cmd.Dir, cmd.Env = dir, append(append(os.Environ(), "SITE_PORT="+strconv.Itoa(port), "LUNOKOD_CHAT="), env...)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +97,8 @@ func TestSitePorts(t *testing.T) {
 	outside := t.TempDir()
 	byFolder, byChat, others, strange := freeTestPort(t), freeTestPort(t), freeTestPort(t), freeTestPort(t)
 	siteProgram(t, one.mainDir(), byFolder)
-	siteProgram(t, outside, byChat, "HEGEMON_CHAT="+siteA)
-	siteProgram(t, one.mainDir(), others, "HEGEMON_CHAT="+siteB) // the other project's, though it works in this folder
+	siteProgram(t, outside, byChat, "LUNOKOD_CHAT="+siteA)
+	siteProgram(t, one.mainDir(), others, "LUNOKOD_CHAT="+siteB) // the other project's, though it works in this folder
 	siteProgram(t, outside, strange)
 	own, _ := net.Listen("tcp", "127.0.0.1:0") // the server's own
 	defer own.Close()

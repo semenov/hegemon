@@ -102,7 +102,7 @@ type agChat struct {
 	remind     string    // the conversation was compacted: the task and its rules, for the next message
 }
 
-// agUp is how many run: hegemon's commands in their sandboxes ask by mail (serveMail).
+// agUp is how many run: lunokod's commands in their sandboxes ask by mail (serveMail).
 var agUp atomic.Int32
 
 // agMailDir is where they put it: the sandbox leaves temporary folders open, and none of ours.
@@ -114,10 +114,10 @@ func agMailDir() string {
 		return agMail.dir
 	}
 	sum := sha256.Sum256([]byte(stateDir))
-	dir := filepath.Join(os.TempDir(), fmt.Sprintf("hegemon-mail-%x", sum[:6]))
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("lunokod-mail-%x", sum[:6]))
 	if err := ownFolder(dir); err != nil {
 		log.Printf("mail: %v", err)
-		if d, err := os.MkdirTemp("", "hegemon-mail-"); err == nil {
+		if d, err := os.MkdirTemp("", "lunokod-mail-"); err == nil {
 			dir = d
 		}
 	}
@@ -133,7 +133,7 @@ var agMail struct {
 var agHomeMu sync.Mutex
 
 // agHome is the settings folder (`--gemini-dir`) our Antigravities run with: the user's ~/.gemini by links, sessions
-// and all, and beside them hooks.json with `hegemon guard`, so that nothing is written to the user's own. Hooks run outside the
+// and all, and beside them hooks.json with `lunokod guard`, so that nothing is written to the user's own. Hooks run outside the
 // sandbox, and it closes this folder to commands; in a working folder they could rewrite the file (seen
 // Dec 24). "" when there's nothing to add or no ~/.gemini yet.
 func agHome() (string, error) {
@@ -160,7 +160,7 @@ func agHome() (string, error) {
 			hooks = map[string]any{}
 		}
 	}
-	hooks["hegemon-guard"] = hook
+	hooks["lunokod-guard"] = hook
 	data, err := json.MarshalIndent(hooks, "", "  ")
 	if err != nil {
 		return "", err
@@ -203,7 +203,7 @@ func agStart(dir string, env []string, readOnly bool, quit <-chan struct{}) (*ag
 	if bin == "" {
 		return nil, errors.New("Antigravity isn't installed on this " + computer)
 	}
-	f, err := os.CreateTemp("", "hegemon-agy-*.log")
+	f, err := os.CreateTemp("", "lunokod-agy-*.log")
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func agStart(dir string, env []string, readOnly bool, quit <-chan struct{}) (*ag
 	over := stopOn(quit, p.gone, p.stop)
 	defer over()
 	if err := p.call("initialize", map[string]any{"protocolVersion": 1,
-		"clientInfo":         map[string]string{"name": "hegemon", "title": "Lunokod", "version": "1"},
+		"clientInfo":         map[string]string{"name": "lunokod", "title": "Lunokod", "version": "1"},
 		"clientCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}}}, nil); err != nil {
 		p.stop()
 		return nil, fmt.Errorf("Antigravity didn't start: %v", err)
@@ -403,21 +403,21 @@ const agPrompt = `You work in Lunokod: the user reads the chat in an app, often 
 
 - Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own, a browser, headless too, a service of the system with ` + serviceTool + `) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
-- The ` + "`hegemon`" + ` commands (task, projects, handoff, topic, parallel) work inside the sandbox: run them as they are written, without BypassSandbox. Only ` + "`hegemon secret`" + ` needs BypassSandbox.
+- The ` + "`lunokod`" + ` commands (task, projects, handoff, topic, parallel) work inside the sandbox: run them as they are written, without BypassSandbox. Only ` + "`lunokod secret`" + ` needs BypassSandbox.
 - Write a file's path in an answer as an ordinary Markdown link with the plain path: [main.go](/path/to/main.go).
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
-const agTaskPrompt = `You work in Lunokod on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
+const agTaskPrompt = `You work in Lunokod on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the lunokod commands. A task that isn't reported with ` + "`lunokod task done`" + ` or ` + "`lunokod task blocked`" + ` counts as not done, whatever you write in your messages.
 
 - Before the first thing you do, read the CLAUDE.md in the project's folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own, a browser, headless too, a service of the system with ` + serviceTool + `) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides. What it doesn't let through by itself the app puts to the user, with the buttons Allow and Deny, and a message tells you how to go on meanwhile. Don't look for a way around it, and don't ask for permission in words.
-- ` + "`hegemon task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`hegemon secret`" + ` and ` + "`hegemon use`" + ` need BypassSandbox, and so do ` + "`hegemon make`" + ` and ` + "`hegemon heavy`" + `. What ` + "`hegemon task run`" + ` starts stays in the sandbox it was started in, for good: if that command needs more, set BypassSandbox on the whole ` + "`hegemon task run`" + `.
+- ` + "`lunokod task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`lunokod secret`" + ` and ` + "`lunokod use`" + ` need BypassSandbox, and so do ` + "`lunokod make`" + ` and ` + "`lunokod heavy`" + `. What ` + "`lunokod task run`" + ` starts stays in the sandbox it was started in, for good: if that command needs more, set BypassSandbox on the whole ` + "`lunokod task run`" + `.
 - An open way is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for.
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
 // agReadOnlyPrompt: a sandbox can't start inside another, so in ours (guarded) each command that goes to its own
 // fails with 71. Outside of it they're still in ours, and its review looks at each.
-const agReadOnlyPrompt = "This task changes nothing in the project: its folder is closed for writing by the app, and that stays so whatever you run. Your own sandbox can't start inside that (sandbox_apply: Operation not permitted), so here set BypassSandbox on every command from the first one, the `hegemon` ones too. Scripts and trial files go to a temporary folder (in $HEGEMON_TMP)."
+const agReadOnlyPrompt = "This task changes nothing in the project: its folder is closed for writing by the app, and that stays so whatever you run. Your own sandbox can't start inside that (sandbox_apply: Operation not permitted), so here set BypassSandbox on every command from the first one, the `lunokod` ones too. Scripts and trial files go to a temporary folder (in $LUNOKOD_TMP)."
 
 // agInstructions go on top of Antigravity's own. They're given each time the session is opened, never when
 // it's made: those it would keep for good, beside any later ones. So they can change at any time, and no
@@ -457,7 +457,7 @@ func (c *Chat) agOpen(l *starting) (*agProc, error) {
 		readOnly, own := c.isRoom() && c.meta.ReadOnly, c.localEnv()
 		if err := c.beside(l, func() (err error) {
 			os.MkdirAll(agMailDir(), 0o700)
-			p, err = agStart(dir, append(cleanEnv(), append(own, "HEGEMON_MAIL="+agMailDir())...), readOnly, l.called())
+			p, err = agStart(dir, append(cleanEnv(), append(own, bothNames([]string{"LUNOKOD_MAIL=" + agMailDir()})...)...), readOnly, l.called())
 			return err
 		}); err != nil {
 			if p != nil { // it was called off
@@ -597,7 +597,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 			}
 		}
 		if c.ag.remind != "" && in.rules == "" { // else they come with it
-			blocks = append(blocks, agText("<hegemon-note>\n"+c.ag.remind+"\n</hegemon-note>"))
+			blocks = append(blocks, agText("<lunokod-note>\n"+c.ag.remind+"\n</lunokod-note>"))
 		}
 		c.ag.remind, c.toldAs = "", nil
 		if len(paths) > 0 {

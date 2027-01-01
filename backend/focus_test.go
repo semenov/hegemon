@@ -12,7 +12,7 @@ import (
 // focusSetup: a state folder of its own, and a stand-in for Claude that keeps what it's sent.
 func focusSetup(t *testing.T) (sent string) {
 	// Not t.TempDir: a stand-in that has only just started may still make its file while the folder is emptied, and the test failed for it.
-	dir, err := os.MkdirTemp("", "hegemon-focus")
+	dir, err := os.MkdirTemp("", "lunokod-focus")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestHandoff(t *testing.T) {
 
 func TestLocalSocket(t *testing.T) {
 	focusSetup(t)
-	t.Setenv("HEGEMON_SOCKET", "") // run from a Hegemon chat, it's the real server's
+	t.Setenv("LUNOKOD_SOCKET", "") // run from a Lunokod chat, it's the real server's
 	go serveLocal(socketPath())
 	waitFor(t, "the socket", func() bool {
 		c, err := net.Dial("unix", socketPath())
@@ -137,11 +137,11 @@ func TestLocalSocket(t *testing.T) {
 		return err == nil
 	})
 	defer os.Remove(socketPath())
-	t.Setenv("HEGEMON_CHAT", "")
+	t.Setenv("LUNOKOD_CHAT", "")
 	if err := askServer(localRequest{Cmd: "projects"}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HEGEMON_CHAT", "nope")
+	t.Setenv("LUNOKOD_CHAT", "nope")
 	if err := askServer(localRequest{Cmd: "handoff", To: "one", Text: "x"}); err == nil {
 		t.Fatal("no such chat, and it went")
 	}

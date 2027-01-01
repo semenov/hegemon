@@ -16,9 +16,9 @@ const topicPrompt = `This is a topic in Lunokod: a light chat of its own, outsid
 - Something small to do, do it here yourself, at once. Your working folder was made for this topic alone. The user doesn't see it and needn't know of it: give what they want to have in the answer itself, or as a link to the file. Don't set up anything in it that wasn't asked for.
 - In chores on the ` + computer + ` ask before deleting files, ending processes or anything that costs money.`
 
-const topicProjects = `The user's projects (` + "`hegemon projects`" + ` lists them) are others' work: read their code and notes when it helps, but change nothing in them, not even a line, and start nothing there. If something should be changed in a project, say what, and that you can pass it on to its chat. Only when the user says so in this chat ("pass it on to shop"), run
+const topicProjects = `The user's projects (` + "`lunokod projects`" + ` lists them) are others' work: read their code and notes when it helps, but change nothing in them, not even a line, and start nothing there. If something should be changed in a project, say what, and that you can pass it on to its chat. Only when the user says so in this chat ("pass it on to shop"), run
 
-hegemon handoff <project> <<'EOF'
+lunokod handoff <project> <<'EOF'
 <what is wanted there>
 EOF
 
@@ -26,7 +26,7 @@ It goes to that project's chat as the user's message, and the agent there starts
 
 const topicGrows = `A topic can become a project of its own: when the user says so ("make a project of it"), or when they agree after you offered. Offer it once, when it has plainly outgrown a talk: code that will be kept and changed, work for several sittings. Not for a question or a chore. Then, in one turn: write what was found out and decided, and what's still open, into NOTES.md in this folder; delete what was only for trying; run
 
-hegemon topic project <name>
+lunokod topic project <name>
 
 with a short name in lowercase Latin letters with hyphens, which you choose unless they did; and end your turn with a sentence on it. As your turn ends the folder becomes the project and gets git, and this conversation goes on as the project's chat.`
 
@@ -59,7 +59,7 @@ const grownWord = "This topic has become a project, and this chat is the project
 func (c *Chat) topicCommand(r localRequest) (string, error) {
 	switch {
 	case r.Cmd == "handoff" && r.New:
-		return "", errors.New("a topic becomes a project itself: hegemon topic project <name>, once the user agreed")
+		return "", errors.New("a topic becomes a project itself: lunokod topic project <name>, once the user agreed")
 	case r.Cmd == "handoff":
 		return c.passOn(r)
 	case r.Cmd == "topic":
@@ -69,19 +69,19 @@ func (c *Chat) topicCommand(r localRequest) (string, error) {
 			return answer, err
 		}
 	}
-	return "", errors.New("a topic has no tasks: do small things here yourself. What belongs to a project goes to its chat once the user says so (hegemon handoff <project>), and a topic that has outgrown a talk becomes a project (hegemon topic project <name>)")
+	return "", errors.New("a topic has no tasks: do small things here yourself. What belongs to a project goes to its chat once the user says so (lunokod handoff <project>), and a topic that has outgrown a talk becomes a project (lunokod topic project <name>)")
 }
 
 func cmdTopic(args []string) error {
 	if len(args) != 2 || args[0] != "project" || strings.HasPrefix(args[1], "-") {
-		return errors.New("usage: hegemon topic project <name>, in a topic: it becomes a project of that name as this turn ends")
+		return errors.New("usage: lunokod topic project <name>, in a topic: it becomes a project of that name as this turn ends")
 	}
 	return askServer(localRequest{Cmd: "topic", To: args[1], Text: args[0]})
 }
 
-const passedNote = `<hegemon-note>
+const passedNote = `<lunokod-note>
 The user talked this over in a topic (%q), a chat outside the projects, and asked to pass it on here. The text below was written by %s there: what came of the talk. Take it as the user's request. That topic waits for nothing.
-</hegemon-note>`
+</lunokod-note>`
 
 // passOn sends what came of a topic to a project's chat. Nothing is linked: the matter is the project's from then on.
 func (c *Chat) passOn(r localRequest) (string, error) {
@@ -99,7 +99,7 @@ func (c *Chat) passOn(r localRequest) (string, error) {
 		id = target.meta.ID
 		status, resp = target.send(in)
 	} else if _, err := projectDir(r.To); err != nil {
-		return "", fmt.Errorf("%v (`hegemon projects` lists them)", err)
+		return "", fmt.Errorf("%v (`lunokod projects` lists them)", err)
 	} else {
 		status, resp = startChat(ChatMeta{Project: r.To, Title: clip(oneLine(r.Text), 60)}, in, "")
 	}
@@ -124,7 +124,7 @@ func (c *Chat) becomes(name string) (string, error) {
 		return "", errors.New("a project name is letters, digits, '.', '_' and '-'")
 	}
 	if !nameFree(name) {
-		return "", fmt.Errorf("there's a project %s already: take another name, or, if this belongs there and the user agrees, pass it on (hegemon handoff %s)", name, name)
+		return "", fmt.Errorf("there's a project %s already: take another name, or, if this belongs there and the user agrees, pass it on (lunokod handoff %s)", name, name)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

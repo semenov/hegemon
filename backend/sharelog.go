@@ -1,6 +1,6 @@
 package main
 
-// The log as it can be given to somebody: `hegemon log --share <file>`. The log itself has projects' names, paths, commands and pushes'
+// The log as it can be given to somebody: `lunokod log --share <file>`. The log itself has projects' names, paths, commands and pushes'
 // words in it. So nothing is taken out of a line; the other way round, a line is put together anew from the words our own source has for
 // it (log_formats.txt, which TestLogFormats keeps up with the source), with numbers and the like, and of an error only what's known to
 // say nothing of anybody (harmless). Any line we don't know is only counted.
@@ -279,7 +279,7 @@ func cmdLog(args []string) error {
 		return nil
 	}
 	if !share || len(args) > 1 {
-		return errors.New("usage: hegemon log (where it is), hegemon log --share [<file>] (without names, paths and words of yours, to give to somebody)")
+		return errors.New("usage: lunokod log (where it is), lunokod log --share [<file>] (without names, paths and words of yours, to give to somebody)")
 	}
 	s := statusNow(false)
 	b, err := sharedLog(s.Version, s.Built, s.State, s.Server)

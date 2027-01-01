@@ -31,7 +31,7 @@ func TestHeavyWritten(t *testing.T) {
 	mine, left := strings.Replace(hold, "%s", "0", 1), strings.Replace(hold, "%s", "1", 1)
 	script := python + " -c '" + left + "' & " + python + " -c '" + mine + "'; exit 3"
 	cmd := exec.Command(r.bin, "heavy", "--memory", "4G", "--", "sh", "-c", "("+strings.Replace(script, "& ", "&) ; ", 1))
-	cmd.Env = append(os.Environ(), "HEGEMON_CHAT=x")
+	cmd.Env = append(os.Environ(), "LUNOKOD_CHAT=x")
 	done := make(chan error, 1)
 	go func() { _, err := cmd.CombinedOutput(); done <- err }()
 	waitFor(t, "it to wait", func() bool {

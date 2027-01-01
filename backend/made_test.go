@@ -323,7 +323,7 @@ func TestMadeNow(t *testing.T) {
 	}
 }
 
-// A machine of multipass is known by its ssh key. Its age only `multipass exec` tells, which may be shut out: then what hegemon make
+// A machine of multipass is known by its ssh key. Its age only `multipass exec` tells, which may be shut out: then what lunokod make
 // has seen appear is noted all the same, and what an agent only names isn't.
 func TestMadeMultipass(t *testing.T) {
 	r := newMadeRig(t)
@@ -403,14 +403,14 @@ func TestMadeMultipass(t *testing.T) {
 }
 
 // With the real programs, where they're there: made by one task and forgotten, another's of the same kind beside it.
-// HEGEMON_MADE=docker,simulator,vm; the machine takes minutes, and an image of 600 MB the first time.
+// LUNOKOD_MADE=docker,simulator,vm; the machine takes minutes, and an image of 600 MB the first time.
 func TestMadeDocker(t *testing.T)    { madeReal(t, "docker") }
 func TestMadeSimulator(t *testing.T) { madeReal(t, "simulator") }
 func TestMadeVM(t *testing.T)        { madeReal(t, "vm") }
 
 func madeReal(t *testing.T, what string) {
-	if !strings.Contains(os.Getenv("HEGEMON_MADE"), what) {
-		t.Skip("HEGEMON_MADE=" + what)
+	if !strings.Contains(os.Getenv("LUNOKOD_MADE"), what) {
+		t.Skip("LUNOKOD_MADE=" + what)
 	}
 	bin, _ := realUse(t)
 	path := os.Getenv("PATH")

@@ -202,7 +202,7 @@ func TestNewsAnswer(t *testing.T) {
 		t.Fatalf("%+v", it)
 	}
 	r.got("A is built")
-	r.says("All as agreed.\n\n<hegemon-silent sorted=\"" + r.key("A") + "\"/>") // as the small ones write
+	r.says("All as agreed.\n\n<lunokod-silent sorted=\"" + r.key("A") + "\"/>") // as the small ones write
 	if x := lastOf(r.c, "text"); x.Text != "I will." {
 		t.Fatalf("%+v", x)
 	}

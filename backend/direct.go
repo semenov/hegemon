@@ -154,7 +154,7 @@ func watchDirect() {
 	d := newDirectDoor(id)
 	if was := directNow(); was != nil {
 		d.port = was.Port
-	} else if os.Getenv("TOWER_STATE") == "" {
+	} else if os.Getenv("LUNOKOD_STATE") == "" {
 		d.port = directPort
 	}
 	var at []netip.Addr

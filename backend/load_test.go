@@ -213,7 +213,7 @@ func TestHeavyAtOnce(t *testing.T) {
 	r := newHeavyRig(t)
 	run := func(chat string, args ...string) (string, error) {
 		cmd := exec.Command(r.bin, args...)
-		cmd.Env = append(os.Environ(), "HEGEMON_CHAT="+chat)
+		cmd.Env = append(os.Environ(), "LUNOKOD_CHAT="+chat)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -258,7 +258,7 @@ func inRoomLine(t *testing.T, n need, ago time.Duration) *ownTicket {
 }
 
 func TestRoomEnds(t *testing.T) {
-	t.Setenv("HEGEMON_LOCKS", filepath.Join(t.TempDir(), "locks"))
+	t.Setenv("LUNOKOD_LOCKS", filepath.Join(t.TempDir(), "locks"))
 	quiet := func(string, ...any) {}
 	setMachine(t, func(m *machine) { m.Load, m.Free = 100, m.keep()+4*gb })
 	// The processors: ten minutes and no longer.
@@ -286,7 +286,7 @@ func TestRoomEnds(t *testing.T) {
 }
 
 func TestRoomOrder(t *testing.T) {
-	t.Setenv("HEGEMON_LOCKS", filepath.Join(t.TempDir(), "locks"))
+	t.Setenv("LUNOKOD_LOCKS", filepath.Join(t.TempDir(), "locks"))
 	setMachine(t, func(m *machine) { m.Free = m.keep() + 4*gb })
 	big := inRoomLine(t, need{Memory: 8 * gb}, time.Minute)
 	if l, _ := inRoomLine(t, need{Memory: gb}, 0).takeRoom(); l != nil {
@@ -408,7 +408,7 @@ func TestRoomShown(t *testing.T) {
 // The task that has the turn to merge gets its room before its project's others, not before another project's.
 func TestMergeGoesFirst(t *testing.T) {
 	r := newAutoRig(t)
-	t.Setenv("HEGEMON_LOCKS", filepath.Join(t.TempDir(), "locks"))
+	t.Setenv("LUNOKOD_LOCKS", filepath.Join(t.TempDir(), "locks"))
 	makeRepo(t, r.c.projectDir())
 	r.call("POST", "auto", map[string]any{"at_once": 2})
 	r.add("A", "B")
@@ -452,7 +452,7 @@ func TestMergeGoesFirst(t *testing.T) {
 // A command that installs the project's finished work goes before its project's others too, whoever started it.
 func TestDeployGoesFirst(t *testing.T) {
 	r := newAutoRig(t)
-	t.Setenv("HEGEMON_LOCKS", t.TempDir())
+	t.Setenv("LUNOKOD_LOCKS", t.TempDir())
 	setMachine(t, func(m *machine) { m.Free = m.keep() + 4*gb })
 	enter := func(names []string, within string, held int64, n *need, waited time.Duration) *ownTicket {
 		me, err := enterLine(ticket{Names: names, At: time.Now().Add(-waited).UnixNano(), Held: held, Within: within, Need: n, Chat: r.c.meta.ID})
@@ -467,7 +467,7 @@ func TestDeployGoesFirst(t *testing.T) {
 	for _, x := range []struct {
 		name  string
 		first bool
-	}{{"hegemon-deliver-mac", false}, {"hegemon-deliver", true}, {"shop-deploy", true}} {
+	}{{"lunokod-deliver-mac", false}, {"lunokod-deliver", true}, {"shop-deploy", true}} {
 		holds := enter([]string{x.name}, "", 1, nil, time.Minute)
 		mine := enter([]string{roomName}, holds.ID, 0, big, time.Minute)
 		if s := goesFirst(r.c, mine.ID); (s == byDeploy) != x.first {

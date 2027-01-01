@@ -41,9 +41,9 @@ func TestPlainStep(t *testing.T) {
 		"cd src && cat a.go", "cd " + dir + " && git status && git diff HEAD~1 -- src/a.go", "git log --oneline -5 2>&1 | cat", "git show HEAD:main.go", "git -C src status",
 		"git branch --show-current", "go test ./... 2>&1 | tail -20", "cd src && go vet ./...", "go build ./... && go test -run 'TestA|TestB' -count=1 ./src",
 		"xcodebuild -scheme App -destination 'platform=iOS Simulator,id=1' -derivedDataPath build/sim build", "npm run build", "make test", "python3 -m pytest -q",
-		"hegemon projects", "hegemon load", "hegemon heavy -- go test ./...", "hegemon heavy --memory 4G -- make test", "hegemon secret list", "hegemon task list", "ls conf || true", "cat ~/Dev/app/main.go", "ls conf", "wc -c conf/.env",
+		"lunokod projects", "lunokod load", "lunokod heavy -- go test ./...", "lunokod heavy --memory 4G -- make test", "lunokod secret list", "lunokod task list", "ls conf || true", "cat ~/Dev/app/main.go", "ls conf", "wc -c conf/.env",
 		"ls -la\n\ncat main.go\n", "ls; echo ===; ls src", `find . -type f \( -name '*.go' -o -name '*.md' \) -print0`, "ls | sed 's|.*/||; s/a/b/g' | sort", `grep -c x src/*.go | awk -F: '{s+=$2} END {print "n",s}'`,
-		"hegemon task step \"Один\"\nhegemon task step 'Два'", "ls; # x"[:3],
+		"lunokod task step \"Один\"\nlunokod task step 'Два'", "ls; # x"[:3],
 	} {
 		if ok, beyond := step(s); !ok || beyond != nil {
 			t.Errorf("a judge is asked about %q %v", s, beyond)
@@ -69,7 +69,7 @@ func TestPlainStep(t *testing.T) {
 		"go test -exec rm ./...", "go build -o /usr/local/bin/x .", "go vet -vettool=x ./...", "go run .", "go build -toolexec=sh .", "go install ./...", "go test ../other/...",
 		"cd ../other && go test ./...", "xcodebuild -scheme App FOO=bar build", "xcodebuild -derivedDataPath ~/x build", "xcodebuild install", "npm run deploy", "npm install", "make", "make install",
 		"make test deploy", "make test SHELL=x", "pytest -p evil", "env", "printenv", "awk 'BEGIN{system(\"rm x\")}'", "xargs cat", "tee x", "sh x.sh", "./ls", "/bin/ls", "ls ./-rf/../../../../.ssh",
-		"hegemon secret run KEY -- sh -c 'x'", "hegemon devices", "hegemon heavy -- rm x", "hegemon heavy -- 'rm x'", "hegemon heavy make test", "hegemon task run --title x --then y -- rm x", "date 0101", "cat main.go;; ls", "ls &&", "ls |", "| ls", "command rm x",
+		"lunokod secret run KEY -- sh -c 'x'", "lunokod devices", "lunokod heavy -- rm x", "lunokod heavy -- 'rm x'", "lunokod heavy make test", "lunokod task run --title x --then y -- rm x", "date 0101", "cat main.go;; ls", "ls &&", "ls |", "| ls", "command rm x",
 		"=ls x", "echo ==x", "sed 's/x/y/w out' main.go", "sed 's/x/y/e' main.go", "sed 's/x/rm x/ge' main.go", "sed 's/a/b/;w x' main.go", "sed 's/a/b/\nw x' main.go", "sed 's|a|b|;1e rm' main.go", "sed -i '' 's/a/b/' main.go", `sed 's/a\/b/w x/' main.go; rm x`,
 		`awk 'BEGIN{while(("cat /etc/passwd")|getline l) print l}'`, `awk '{print > "x"}' main.go`, `awk -f x.awk main.go`, `awk 'BEGIN{ARGV[1]="/etc/passwd";ARGC=2}{print}' main.go`, `awk 'BEGIN{print ENVIRON["KEY"]}'`, `ls | awk '{system($1)}'`, `awk '{print}' ~/.ssh/config`, `awk '{print}' conf/.env`,
 		`find . \( -name x -delete \)`, `find . -name x \; rm x`, `ls \; rm x`,

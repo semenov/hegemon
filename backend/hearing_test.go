@@ -290,17 +290,20 @@ func TestHearing(t *testing.T) {
 
 // Recordings through the real model, as a device sends them but one after another:
 //
-//	TOWER_HEAR_WAVS='<dictations>/*/*.wav' TOWER_HEAR_OUT=<file, "<name>\t<text>" a line, as -demoHear writes> [TOWER_HEAR_FILES=~/.hegemon/speech-model]
-//	[TOWER_HEAR_MODEL=nemotron-3.5] [TOWER_HEAR_LANG=ru]
+//	LUNOKOD_HEAR_WAVS='<dictations>/*/*.wav' LUNOKOD_HEAR_OUT=<file, "<name>\t<text>" a line, as -demoHear writes> [LUNOKOD_HEAR_FILES=~/.lunokod/speech-model]
+//	[LUNOKOD_HEAR_MODEL=nemotron-3.5] [LUNOKOD_HEAR_LANG=ru]
 func TestHearingArchive(t *testing.T) {
-	pattern, out := os.Getenv("TOWER_HEAR_WAVS"), os.Getenv("TOWER_HEAR_OUT")
+	pattern, out := os.Getenv("LUNOKOD_HEAR_WAVS"), os.Getenv("LUNOKOD_HEAR_OUT")
 	if pattern == "" {
 		t.Skip()
 	}
-	if from := os.Getenv("TOWER_HEAR_FILES"); from != "" {
+	if from := os.Getenv("LUNOKOD_HEAR_FILES"); from != "" {
 		hearingAt = filepath.Join(t.TempDir(), "hearing")
 		os.Symlink(from, hearingDir())
-		defer func() { stopHear("the test is over", cmp.Or(os.Getenv("TOWER_HEAR_MODEL"), hearFirst)); hearingAt = "" }()
+		defer func() {
+			stopHear("the test is over", cmp.Or(os.Getenv("LUNOKOD_HEAR_MODEL"), hearFirst))
+			hearingAt = ""
+		}()
 	}
 	files, _ := filepath.Glob(pattern)
 	var said strings.Builder
@@ -311,7 +314,7 @@ func TestHearingArchive(t *testing.T) {
 		start := time.Now()
 		for at := 0; at < len(pcm); at += 4800 {
 			to := min(len(pcm), at+4800)
-			st, m := hearSay(t, id, at, pcm[at:to], to == len(pcm), os.Getenv("TOWER_HEAR_MODEL"), os.Getenv("TOWER_HEAR_LANG"))
+			st, m := hearSay(t, id, at, pcm[at:to], to == len(pcm), os.Getenv("LUNOKOD_HEAR_MODEL"), os.Getenv("LUNOKOD_HEAR_LANG"))
 			if st != 200 {
 				t.Fatal(f, st, m)
 			}

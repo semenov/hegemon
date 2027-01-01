@@ -114,7 +114,7 @@ func TestReminderForClaude(t *testing.T) {
 		}
 		all += out
 	}
-	if !strings.Contains(all, "do A") || !strings.Contains(all, "hegemon task blocked") || !strings.Contains(all, "part 1 of ") {
+	if !strings.Contains(all, "do A") || !strings.Contains(all, "lunokod task blocked") || !strings.Contains(all, "part 1 of ") {
 		t.Fatal(all)
 	}
 	if out, _ := handleLocal(localRequest{Cmd: "rules", Chat: r.c.meta.ID, Key: "1"}); out != "" {
@@ -124,7 +124,7 @@ func TestReminderForClaude(t *testing.T) {
 
 func TestRoomSettings(t *testing.T) {
 	was := testCommand
-	testCommand = "/tmp/hegemon"
+	testCommand = "/tmp/lunokod"
 	defer func() { testCommand = was }()
 	for _, task := range []bool{true, false} {
 		var s struct {

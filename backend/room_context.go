@@ -18,12 +18,12 @@ import (
 //   - The rules of tasks, some 4 thousand tokens, are given once. As long as the session has them, a line stands for them
 //     (withRules); after a compact, in a new session or with another agent they come whole again.
 //   - A compact comes in the middle of the work, when no message of ours does. OpenCode and Antigravity get the task and its
-//     rules again by ocRemind and agRemind; Claude by a hook it calls after each compact (`hegemon guard --rules`).
+//     rules again by ocRemind and agRemind; Claude by a hook it calls after each compact (`lunokod guard --rules`).
 
 // taskCompactAt: a week of tasks counted, from 250 thousand saves 7.4% of all the tokens with 189 compacts, from 200 thousand
-// 8.0% with 380. TOWER_TASK_COMPACT_AT is for a scratch server; under 67 thousand Claude Code doesn't go.
+// 8.0% with 380. LUNOKOD_TASK_COMPACT_AT is for a scratch server; under 67 thousand Claude Code doesn't go.
 var taskCompactAt = func() int {
-	if n, err := strconv.Atoi(os.Getenv("TOWER_TASK_COMPACT_AT")); err == nil {
+	if n, err := strconv.Atoi(os.Getenv("LUNOKOD_TASK_COMPACT_AT")); err == nil {
 		return n
 	}
 	return 250_000
@@ -59,7 +59,7 @@ func remindHooks(command func(args string) map[string]any) []any {
 
 // guardRules prints a part of the reminder for the hook; nothing without a server.
 func guardRules(part string) {
-	if chat := os.Getenv("HEGEMON_CHAT"); chat != "" {
+	if chat := os.Getenv("LUNOKOD_CHAT"); chat != "" {
 		if a, err := askLocal(localRequest{Cmd: "rules", Chat: chat, Key: part}); err == nil && a.Error == "" && a.Out != "" {
 			fmt.Println(a.Out)
 		}
@@ -85,7 +85,7 @@ func (c *Chat) reminderPartOf(part string) string {
 // reminderSplit cuts it between lines where it can. What's too long for all the parts loses its middle: that's the task's
 // text, the rules stand at the end.
 func reminderSplit(s string) (parts []string) {
-	const cut = "\n[… more is left out here: hegemon task show has the task's text whole …]\n"
+	const cut = "\n[… more is left out here: lunokod task show has the task's text whole …]\n"
 	room := reminderPart - 200 // for the line above it
 	if r := []rune(s); len(r) > room*(reminderParts-1) {
 		most := room*(reminderParts-1) - utf8.RuneCountInString(cut)
@@ -108,7 +108,7 @@ func reminderSplit(s string) (parts []string) {
 
 // ---- the rules once ----
 
-const sameRules = "The rules for this work are the ones this session was given before, word for word, and all of them hold. As they say, the task ends with exactly one of `hegemon task done` and `hegemon task blocked`, with the report on standard input (<<'EOF'), and then your turn ends."
+const sameRules = "The rules for this work are the ones this session was given before, word for word, and all of them hold. As they say, the task ends with exactly one of `lunokod task done` and `lunokod task blocked`, with the report on standard input (<<'EOF'), and then your turn ends."
 
 // withRules puts a line in place of the rules in the message's note, if the session has the very same. The session is open by
 // now: one just begun has none. Caller holds c.mu.

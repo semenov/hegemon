@@ -25,8 +25,8 @@ func TestCodexPolicy(t *testing.T) {
 }
 
 func TestCodexPolicyStandard(t *testing.T) {
-	if os.Getenv("TOWER_CODEX") == "" {
-		t.Skip("TOWER_CODEX=1 runs it")
+	if os.Getenv("LUNOKOD_CODEX") == "" {
+		t.Skip("LUNOKOD_CODEX=1 runs it")
 	}
 	bin, err := filepath.EvalSymlinks(codexBin())
 	if err != nil {
@@ -43,8 +43,8 @@ func TestCodexPolicyStandard(t *testing.T) {
 
 // The user's own rules for the reviewer stay.
 func TestCodexOwnPolicy(t *testing.T) {
-	if os.Getenv("TOWER_CODEX") == "" {
-		t.Skip("TOWER_CODEX=1 runs it")
+	if os.Getenv("LUNOKOD_CODEX") == "" {
+		t.Skip("LUNOKOD_CODEX=1 runs it")
 	}
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", home)

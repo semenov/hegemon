@@ -10,7 +10,7 @@ import (
 )
 
 // A chat's question with its context, for the inbox (hgm-bhm8v2). The question stands at the end of a message, and the message was for
-// somebody who follows the talk. So the agent gives the parts beside it (brief.go), by `hegemon task context`, in the same turn or for
+// somebody who follows the talk. So the agent gives the parts beside it (brief.go), by `lunokod task context`, in the same turn or for
 // one that's open: the server says what's missing. Where it forgot, it's asked for them once, by a message of ours that nobody sees.
 //
 // And questions grow old (the user, Dec 27: "if they aren't relevant any more, they have to go by themselves"): what the server knows for
@@ -27,7 +27,7 @@ var (
 	recheckAfter = []time.Duration{24 * time.Hour, 3 * 24 * time.Hour, 7 * 24 * time.Hour}
 )
 
-// giveContext is `hegemon task context [q3]`. Without a number its own `question:` tells which it's for: an open one in the same words,
+// giveContext is `lunokod task context [q3]`. Without a number its own `question:` tells which it's for: an open one in the same words,
 // else the one this turn will end with. Never simply the one that's open: that had another question's context written over its own
 // (hgm-7ze6ry). Caller doesn't hold c.mu.
 func (c *Chat) giveContext(key, text string) (string, error) {
@@ -45,7 +45,7 @@ func (c *Chat) giveContext(key, text string) (string, error) {
 			c.context = &b
 			s := "Noted, for the question this message of yours ends with. Write that message now, with the question and its ready answers at the end as always; what you gave here isn't shown in the chat, only beside the question in the user's inbox."
 			if len(c.meta.Questions) > 0 {
-				s += " If you meant a question the user has before them already, give this once more with its number, hegemon task context <number>:"
+				s += " If you meant a question the user has before them already, give this once more with its number, lunokod task context <number>:"
 				for _, q := range c.meta.Questions {
 					s += "\n- " + q.key() + ": " + q.quoted()
 				}
@@ -58,7 +58,7 @@ func (c *Chat) giveContext(key, text string) (string, error) {
 		return "", err
 	}
 	if key == "" && q.Brief != nil {
-		return "", fmt.Errorf("%s has its context already: %s. To replace it: hegemon task context %s", q.key(), q.quoted(), q.key())
+		return "", fmt.Errorf("%s has its context already: %s. To replace it: lunokod task context %s", q.key(), q.quoted(), q.key())
 	}
 	if c.context != nil && sameWords(c.context.question, b.question) { // given again, now with the number
 		c.context = nil
@@ -103,7 +103,7 @@ func (c *Chat) check(note string) bool {
 		return false
 	}
 	status, resp := c.send(messageIn{Text: "About the questions the user has before them.", From: fromCheck, thread: quietThread, byAgent: true, quiet: true,
-		note: "<hegemon-note>\nThis message is from the app, not from the user, and they see neither it nor what you say to it. " + note + "\nDo nothing else now, and answer with one short word.\n</hegemon-note>"})
+		note: "<lunokod-note>\nThis message is from the app, not from the user, and they see neither it nor what you say to it. " + note + "\nDo nothing else now, and answer with one short word.\n</lunokod-note>"})
 	if status != 200 {
 		log.Printf("chat %s: couldn't ask about its questions: %v", c.meta.ID[:8], resp)
 	}
@@ -122,7 +122,7 @@ func (c *Chat) askContexts() {
 		}
 	}
 	c.mu.Unlock()
-	if !found || !c.check("The user reads your question "+q.key()+" ("+q.quoted()+") in their inbox, among other projects' questions, where your message isn't. Give its context there: hegemon task context "+q.key()+" <<'EOF', with these parts, in the user's language, the parts' names in English:\n\n"+briefWords+"\n\nThe question and its answers are the ones you asked: repeat them. If the question has become pointless meanwhile, instead: hegemon task unask "+q.key()+" \"<why>\".") {
+	if !found || !c.check("The user reads your question "+q.key()+" ("+q.quoted()+") in their inbox, among other projects' questions, where your message isn't. Give its context there: lunokod task context "+q.key()+" <<'EOF', with these parts, in the user's language, the parts' names in English:\n\n"+briefWords+"\n\nThe question and its answers are the ones you asked: repeat them. If the question has become pointless meanwhile, instead: lunokod task unask "+q.key()+" \"<why>\".") {
 		return
 	}
 	c.eachQuestion(func(x *OpenQuestion) {
@@ -174,12 +174,12 @@ func (c *Chat) recheck() {
 	if len(own)+len(tasks) == 0 {
 		return
 	}
-	s := "These questions have waited for the user for long. Look whether each still has to be answered: by what was said in this conversation since, the project as it is, and the tasks (hegemon task show). Only look, change nothing else."
+	s := "These questions have waited for the user for long. Look whether each still has to be answered: by what was said in this conversation since, the project as it is, and the tasks (lunokod task show). Only look, change nothing else."
 	if len(own) > 0 {
-		s += "\n\nYour own:\n" + strings.Join(own, "\n") + "\nOne that is settled for sure, or about what's no longer there: hegemon task unask <number> \"<why, a short sentence for the user>\"."
+		s += "\n\nYour own:\n" + strings.Join(own, "\n") + "\nOne that is settled for sure, or about what's no longer there: lunokod task unask <number> \"<why, a short sentence for the user>\"."
 	}
 	if len(tasks) > 0 {
-		s += "\n\nOf the project's tasks:\n" + strings.Join(tasks, "\n") + "\nIf what a task asks has surely been decided, or done, since: hegemon task answer <task>, with what decided it and when. If the whole task is surely done or pointless: hegemon task cancel <task>, why on standard input. What only the user can allow or pay for is never yours to answer."
+		s += "\n\nOf the project's tasks:\n" + strings.Join(tasks, "\n") + "\nIf what a task asks has surely been decided, or done, since: lunokod task answer <task>, with what decided it and when. If the whole task is surely done or pointless: lunokod task cancel <task>, why on standard input. What only the user can allow or pay for is never yours to answer."
 	}
 	s += "\n\nIf you aren't sure, leave it as it is: a question too many does less harm than one lost."
 	if !c.check(s) {
@@ -221,7 +221,7 @@ then: <what it means for them, and what happens now by itself; several steps as 
 pictures: <only if there's something to see: ![what it shows](path) for each, one in a line; else leave the line out>
 question: <the same in one short sentence: a notification shows only this>`
 
-// giveNotice is `hegemon task notify`: something important that needs no answer. It stands in the feed too.
+// giveNotice is `lunokod task notify`: something important that needs no answer. It stands in the feed too.
 func (c *Chat) giveNotice(text string) (string, error) {
 	b := c.readBrief(text)
 	b.Kind = needKnow
@@ -275,17 +275,17 @@ const inboxRev = silentRev + 1
 
 const inboxPrompt = `Your questions to the user. The user has an inbox in the app, with what waits for them from all projects. A question of yours that ends with quick replies stands there without your message, and is read by somebody who has read nothing else and has forgotten the rest. So just before you write a message that ends so, give the question's context there, in the user's language, only the names of the parts in English:
 
-hegemon task context <<'EOF'
+lunokod task context <<'EOF'
 ` + briefWords + `
 EOF
 
 The app checks it and tells you what is missing. The chat doesn't show it: write your message as always, with the same question and replies at its end. Keep it to the truth: what you name as following from an answer has to follow.
-- The user may ask back under the question, as in comments. That comes to you as a message with a note: answer it at once, the question stays open. Once their words decide it, there or here in the chat: hegemon task go <q3>, then do what they decided.
-- A question waits for the user as long as they need, and other work that gets finished meanwhile changes nothing about it. Only if that very choice has been made elsewhere, or the thing it's about doesn't exist any more: hegemon task unask <q3> "<why>".
-- Something important that they have to know and needn't answer, and would miss in the chat (money runs out, data was lost, what they rely on has stopped): hegemon task notify, with happened, then and question as above. Seldom: not for a finished task, a progress report or what they have just read here.`
+- The user may ask back under the question, as in comments. That comes to you as a message with a note: answer it at once, the question stays open. Once their words decide it, there or here in the chat: lunokod task go <q3>, then do what they decided.
+- A question waits for the user as long as they need, and other work that gets finished meanwhile changes nothing about it. Only if that very choice has been made elsewhere, or the thing it's about doesn't exist any more: lunokod task unask <q3> "<why>".
+- Something important that they have to know and needn't answer, and would miss in the chat (money runs out, data was lost, what they rely on has stopped): lunokod task notify, with happened, then and question as above. Seldom: not for a finished task, a progress report or what they have just read here.`
 
 // quotePrompt: the user's words have to be told apart from the agent's (author.go).
-const quotePrompt = `Who said what. In the text of a task and in what you pass on to one (hegemon task add, edit, answer, handoff), the user's own words stand as a quote, every line beginning with "> ", word for word, without corrections. Only what they said themselves goes there, never your retelling; what you add stands outside, as yours. The app shows the user what you wrote under your name, the quote in it as theirs.`
+const quotePrompt = `Who said what. In the text of a task and in what you pass on to one (lunokod task add, edit, answer, handoff), the user's own words stand as a quote, every line beginning with "> ", word for word, without corrections. Only what they said themselves goes there, never your retelling; what you add stands outside, as yours. The app shows the user what you wrote under your name, the quote in it as theirs.`
 
 const inboxNews = "Questions to the user and their words are handled in a new way.\n\n"
 

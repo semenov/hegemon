@@ -180,7 +180,7 @@ func TestNewNamed(t *testing.T) {
 // startSleeper runs something as a chat's Claude does, with the chat in its environment.
 func startSleeper(t *testing.T, chat string) (stop func()) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestSleeper$") // ps shows no environment of /bin/sleep's
-	cmd.Env = append(os.Environ(), "HEGEMON_CHAT="+chat, "HEGEMON_SLEEPER=1", "TOWER_STATE="+t.TempDir())
+	cmd.Env = append(os.Environ(), "LUNOKOD_CHAT="+chat, "LUNOKOD_SLEEPER=1", "LUNOKOD_STATE="+t.TempDir())
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func startSleeper(t *testing.T, chat string) (stop func()) {
 }
 
 func TestSleeper(t *testing.T) {
-	if os.Getenv("HEGEMON_SLEEPER") == "" {
+	if os.Getenv("LUNOKOD_SLEEPER") == "" {
 		t.Skip("only for TestSketchStillRunning")
 	}
 	time.Sleep(time.Minute)

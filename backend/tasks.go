@@ -128,7 +128,7 @@ const (
 // storedTask is a task's file.
 type storedTask struct {
 	Todo
-	Project string `json:"project"` // folderKey: "hegemon"; "" for Planning
+	Project string `json:"project"` // folderKey: "lunokod"; "" for Planning
 	Status  string `json:"status"`
 	Order   int    `json:"order"` // its place among the project's open ones
 	Updated int64  `json:"updated"`
@@ -301,7 +301,7 @@ func holdsLists(t reflect.Type) bool {
 }
 
 // saveTasks writes those of a project's tasks that changed, as the chat has them, and gives each a key it lacks. When it's back,
-// they're on the disk (or late.go has them): `hegemon task step` and `done` answer after it. The store is locked only to find
+// they're on the disk (or late.go has them): `lunokod task step` and `done` answer after it. The store is locked only to find
 // them, not while the disk writes. Caller holds c.mu.
 func (c *Chat) saveTasks() {
 	if c.deleted { // the project's next chat has them, or they went to the Trash with it
@@ -640,13 +640,13 @@ func storedStatus(id string) string {
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
-const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own, in this folder or in a copy of it (a hegemon-note says how it is here), while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
+const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own, in this folder or in a copy of it (a lunokod-note says how it is here), while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
 
 - When the user asks for work (a change, a fix, something to build or to look into at length), don't do it here: add it as a task. Don't ask whether to. One task per separate thing; what is one piece of work stays one task.
 - Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
-- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done in this folder itself at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
+- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done in this folder itself at that moment (a lunokod-note says so): two sessions must not change the same folder at once.
 
-hegemon task add ` + titleArg + ` <<'EOF'
+lunokod task add ` + titleArg + ` <<'EOF'
 <the task>
 EOF
 
@@ -654,15 +654,15 @@ The session that does it knows nothing of this conversation. So write the task i
 
 {agreed}
 
-A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
+A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): lunokod task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
-Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
+Something that plainly continues a task (a fix to what it did, "now the same for…"): lunokod task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: lunokod task answer <its ID>, with their words on standard input. Also: lunokod task start <its ID>, lunokod task list.
 
 ` + editPrompt + `
 
 ` + cancelPrompt + `
 
-The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
+The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a lunokod-note on how the tasks stand: that's how you know what was done.`
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
 // its rules with the task (autoNote).

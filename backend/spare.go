@@ -545,7 +545,7 @@ func limitsDue() map[string]time.Duration {
 
 // spareLoop keeps the limits fresh while tasks go by them.
 func spareLoop() {
-	if os.Getenv("TOWER_AGENTS") == "staged" { // a scratch server: as the limits' files say
+	if os.Getenv("LUNOKOD_AGENTS") == "staged" { // a scratch server: as the limits' files say
 		return
 	}
 	asked := map[string]time.Time{}

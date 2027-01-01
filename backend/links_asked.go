@@ -17,7 +17,7 @@ import (
 //
 // It's done as a talk with the user is (task_talk.go): in the task's own session, which can't write to the project
 // meanwhile, not counted among those at once. The task stays as it was: it waits on, for the rest of what it asked for. If the
-// answer takes work here (`hegemon task go`) it goes on in its turn; if only the user can tell (`hegemon task blocked`),
+// answer takes work here (`lunokod task go`) it goes on in its turn; if only the user can tell (`lunokod task blocked`),
 // they're asked. If it says nothing, the question comes to it again as its turn does, so it's never lost.
 
 // Answering is another task's question that this one is at.
@@ -277,7 +277,7 @@ func (c *Chat) answeringCommand(r *Chat, how string, req localRequest) (out stri
 		return out, err, true
 	case "go":
 		if t.Skipped != "" {
-			return "", errors.New("this task waits for the user's answer, so it can't go on now. Answer the question if you can; if it takes the user, hegemon task blocked with one question that holds both"), true
+			return "", errors.New("this task waits for the user's answer, so it can't go on now. Answer the question if you can; if it takes the user, lunokod task blocked with one question that holds both"), true
 		}
 		note(func(a *Answering) { a.Go = true })
 		return "Noted. Change nothing yet: this task goes on in its turn, before those not begun, with the project open for writing, and has the question again then." + end, nil, true
@@ -297,11 +297,11 @@ func (c *Chat) answeringCommand(r *Chat, how string, req localRequest) (out stri
 		return "Noted: it's asked once your turn is over, and this task goes on with the answer." + end, nil, true
 	case "wait":
 		if !t.Answering.Done {
-			return "", fmt.Errorf("%s waits for your answer first: hegemon task answer %s", cmp.Or(l.askerKey(), "the other task"), l.askerKey()), true
+			return "", fmt.Errorf("%s waits for your answer first: lunokod task answer %s", cmp.Or(l.askerKey(), "the other task"), l.askerKey()), true
 		}
 		return "It waits already." + end, nil, true
 	}
-	return "", errors.New("this task isn't being done now, you're only answering another task's question. If the answer takes work here: hegemon task go, and end your turn"), true
+	return "", errors.New("this task isn't being done now, you're only answering another task's question. If the answer takes work here: lunokod task go, and end your turn"), true
 }
 
 func (l Link) askerKey() string {
@@ -324,20 +324,20 @@ func questionNote(t Todo, l Link, back bool, main string) string {
 		stands = "waits for its turn"
 	}
 	s := fmt.Sprintf("This message is from the app, with a question of another agent: the one that does the task %s of the project %s, which your task %s (%q) asked for. It can't go on without an answer. Your task isn't being done now, it %s, and stays so: you are only asked. %s\n", key, l.To.Name, t.Key, t.name(), stands, notUser)
-	s += "- If you know it, or the user has agreed to it for this matter, answer right now: hegemon task answer " + key + " <<'EOF' … EOF. That one goes on with it at once.\n"
+	s += "- If you know it, or the user has agreed to it for this matter, answer right now: lunokod task answer " + key + " <<'EOF' … EOF. That one goes on with it at once.\n"
 	s += "- Change nothing: no edits, no commits, nothing installed, sent or published. You're in the project's own folder, " + main + ", closed to you for writing; your unfinished work, if there is any, is where you left it (a branch can be read with git show). Read what you need for the answer, not for long.\n"
 	if t.Skipped == "" {
-		s += "- If the answer takes work in this project first: hegemon task go. This task then goes on in its turn, and has the question again.\n"
-		s += "- If only the user can tell: hegemon task blocked, a short report with one question that holds all you still need from them, on standard input; then pass their words on.\n"
+		s += "- If the answer takes work in this project first: lunokod task go. This task then goes on in its turn, and has the question again.\n"
+		s += "- If only the user can tell: lunokod task blocked, a short report with one question that holds all you still need from them, on standard input; then pass their words on.\n"
 	} else {
-		s += "- If only the user can tell: hegemon task blocked, a short report on standard input, with one question that holds both this and what you had asked them; it takes the place of the former one. Then pass their words on.\n"
+		s += "- If only the user can tell: lunokod task blocked, a short report on standard input, with one question that holds both this and what you had asked them; it takes the place of the former one. Then pass their words on.\n"
 	}
-	s += "- If that work isn't needed any more: hegemon task drop " + key + ".\n"
-	s += "- Then end your turn with one short sentence. No hegemon task done, no steps."
+	s += "- If that work isn't needed any more: lunokod task drop " + key + ".\n"
+	s += "- Then end your turn with one short sentence. No lunokod task done, no steps."
 	if !back {
 		s += "\n\nYour task, as it was given:\n" + t.Text
 	}
-	return "<hegemon-note>\n" + s + "\n</hegemon-note>"
+	return "<lunokod-note>\n" + s + "\n</lunokod-note>"
 }
 
 // resumeAnswering: the server ended meanwhile. What the agent had said by then holds; else it's asked again.

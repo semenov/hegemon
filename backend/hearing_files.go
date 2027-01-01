@@ -170,7 +170,7 @@ func (m *hearModel) language(said string) string {
 // hearingDir is this server's own; a scratch server takes the real one's files if they are there (installed).
 func hearingDir() string { return cmp.Or(hearingAt, filepath.Join(stateDir, "hearing")) }
 
-var hearingAt = os.Getenv("TOWER_HEARING") // another folder and nothing but it, in tests
+var hearingAt = envOr("LUNOKOD_HEARING", "") // another folder and nothing but it, in tests
 
 func hearPath(f string) string {
 	if hearingAt != "" {

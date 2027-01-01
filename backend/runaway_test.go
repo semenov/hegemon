@@ -14,7 +14,7 @@ import (
 func TestRunaway(t *testing.T) {
 	emptyState(t)
 	id := newUUID()
-	dir := filepath.Join(claudeTmp(), "hegemon-test-"+id, id, "tasks")
+	dir := filepath.Join(claudeTmp(), "lunokod-test-"+id, id, "tasks")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

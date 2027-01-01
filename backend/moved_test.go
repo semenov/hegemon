@@ -36,7 +36,7 @@ func TestMovedNote(t *testing.T) {
 	if status, resp := renameChat(c.meta.ID, name("grown")); status != 200 {
 		t.Fatal(status, resp)
 	}
-	if s := say("/context"); strings.Contains(s, "hegemon-note") {
+	if s := say("/context"); strings.Contains(s, "lunokod-note") {
 		t.Fatal("a command goes alone:", s)
 	}
 	s := say("second")

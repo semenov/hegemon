@@ -18,7 +18,7 @@ import (
 //go:embed words/server-*.json words/pieces.json
 var wordFiles embed.FS
 
-// appName is what the translations say for "{app}". The app was Hegemon until Dec 31, and its inner names still are (docs/history.md).
+// appName is what the translations say for "{app}". The app was Hegemon until Dec 31, 2026, its inner names a day longer (docs/renaming.md).
 const appName = "Lunokod"
 
 type wordPattern struct {

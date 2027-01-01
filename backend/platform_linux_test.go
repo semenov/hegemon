@@ -64,7 +64,7 @@ func TestTrash(t *testing.T) {
 
 // Another disk: /dev/shm is one.
 func TestTrashAcross(t *testing.T) {
-	from, err := os.MkdirTemp("/dev/shm", "hegemon")
+	from, err := os.MkdirTemp("/dev/shm", "lunokod")
 	if err != nil {
 		t.Skip(err)
 	}
@@ -174,8 +174,8 @@ func TestTurned(t *testing.T) {
 }
 
 func TestUnit(t *testing.T) {
-	text := unitText(`/home/me/a "b" $c 100%/hegemon`, "/bin:/x y%", "/home/me/a%b.log")
-	for _, want := range []string{`ExecStart="/home/me/a \"b\" $$c 100%%/hegemon" serve`, `Environment="PATH=/bin:/x y%%"`, "StandardOutput=append:/home/me/a%%b.log"} {
+	text := unitText(`/home/me/a "b" $c 100%/lunokod`, "/bin:/x y%", "/home/me/a%b.log")
+	for _, want := range []string{`ExecStart="/home/me/a \"b\" $$c 100%%/lunokod" serve`, `Environment="PATH=/bin:/x y%%"`, "StandardOutput=append:/home/me/a%%b.log"} {
 		if !strings.Contains(text, want+"\n") {
 			t.Errorf("no %s in\n%s", want, text)
 		}
@@ -188,7 +188,7 @@ func TestUnit(t *testing.T) {
 		}
 	}
 	for in, want := range map[string]string{
-		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/hegemon.service\n": "hegemon.service",
+		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/lunokod.service\n": "lunokod.service",
 		"0::/user.slice/user-1000.slice/user@1000.service/init.scope\n":                "",
 		"0::/user.slice/user-1000.slice/session-3.scope\n":                             "",
 		"0::/user.slice/user-1000.slice/user@1000.service\n":                           "",
@@ -207,14 +207,14 @@ func TestUninstallWithoutSystemd(t *testing.T) {
 	if runtimeDir() != run {
 		t.Errorf("own folder: %s", runtimeDir())
 	}
-	link := filepath.Join(userUnits(), "default.target.wants", unitName)
+	link := filepath.Join(userUnits(), "default.target.wants", serviceLabel)
 	os.MkdirAll(filepath.Dir(link), 0o755)
-	os.WriteFile(unitPath(), []byte(unitText("/bin/true", "/bin", "/tmp/x.log")), 0o644)
-	os.Symlink(unitPath(), link)
+	os.WriteFile(serviceFile(serviceLabel), []byte(unitText("/bin/true", "/bin", "/tmp/x.log")), 0o644)
+	os.Symlink(serviceFile(serviceLabel), link)
 	if err := uninstallService(); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{unitPath(), link} {
+	for _, p := range []string{serviceFile(serviceLabel), link} {
 		if _, err := os.Lstat(p); err == nil {
 			t.Errorf("%s is still there", p)
 		}

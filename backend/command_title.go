@@ -423,8 +423,8 @@ func (n *namer) name(c shellCommand) *step {
 			return one(56, "GitHub: "+strings.Join(args[:2], " "))
 		}
 		return one(56, "Ask GitHub")
-	case "hegemon":
-		return n.hegemon(args)
+	case nowWord, oldWord:
+		return n.lunokod(args)
 	case "mkdir":
 		return with(12, "Make folder", n.files(operands(args)), "Make a folder")
 	case "chmod", "chown", "touch", "ln", "open":
@@ -642,7 +642,7 @@ func (n *namer) git(args []string, heredoc string) *step {
 	}
 }
 
-func (n *namer) hegemon(args []string) *step {
+func (n *namer) lunokod(args []string) *step {
 	if len(args) > 1 && args[0] == "task" {
 		switch args[1] {
 		case "step":

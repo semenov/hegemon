@@ -18,14 +18,14 @@ import (
 // conversation, all open. In a pretend time, so that the pauses between messages are the real ones. Conditions stay
 // the same from one version of the server to another (docs/traffic.md):
 //
-//	TOWER_STATE=<copy> TOWER_TRAFFIC=2026-12-24T19:46:00+07:00 TOWER_TRAFFIC_MIN=60 go test -run TestTraffic -v
+//	LUNOKOD_STATE=<copy> LUNOKOD_TRAFFIC=2026-12-24T19:46:00+07:00 LUNOKOD_TRAFFIC_MIN=60 go test -run TestTraffic -v
 func TestTraffic(t *testing.T) {
-	from, err := time.Parse(time.RFC3339, os.Getenv("TOWER_TRAFFIC"))
+	from, err := time.Parse(time.RFC3339, os.Getenv("LUNOKOD_TRAFFIC"))
 	if err != nil {
-		t.Skip("TOWER_TRAFFIC not set")
+		t.Skip("LUNOKOD_TRAFFIC not set")
 	}
 	mins := 60
-	fmt.Sscan(os.Getenv("TOWER_TRAFFIC_MIN"), &mins)
+	fmt.Sscan(os.Getenv("LUNOKOD_TRAFFIC_MIN"), &mins)
 	to := from.Add(time.Duration(mins) * time.Minute)
 	synctest.Test(t, func(t *testing.T) { playTraffic(t, from, to) })
 }
@@ -202,7 +202,7 @@ func (c *Chat) playItem(it *Item, end time.Time) {
 }
 
 func trafficSubs(t *testing.T, chat, room *Chat, count func(string) func([]byte) error) []*subscriber {
-	changes := os.Getenv("TOWER_TRAFFIC_WHOLE") == "" // else as an app from before Dec 24
+	changes := os.Getenv("LUNOKOD_TRAFFIC_WHOLE") == "" // else as an app from before Dec 24
 	list := subscribeList(changes, count("list:"))
 	a, err := subscribeChat(chat.meta.ID, 0, changes, true, count("project's chat:"))
 	if err != nil {

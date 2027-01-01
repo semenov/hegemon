@@ -28,26 +28,26 @@ import (
 	"unicode/utf8"
 )
 
-// TestParity goes through what Hegemon can do with one real agent, the same probes for each of the four, so that
+// TestParity goes through what Lunokod can do with one real agent, the same probes for each of the four, so that
 // docs/parity.md says what was seen, not what the code promises. It spends the plan of whoever the model belongs to,
 // which costs nothing more.
 //
-//	TOWER_PARITY=claude|codex|opencode|antigravity [TOWER_PARITY_ONLY=answer,files] [TOWER_PARITY_OUT=dir] \
+//	LUNOKOD_PARITY=claude|codex|opencode|antigravity [LUNOKOD_PARITY_ONLY=answer,files] [LUNOKOD_PARITY_OUT=dir] \
 //		go test -run TestParity -count=1 -timeout 90m .
 //
 // That's the agent's cheap model (cheap.go); a model by name (cx:…, sonnet) is another one, where it's needed.
 //
 // Each probe has a project and a chat of its own, in a scratch folder; several go at once. It writes <dir>/<probe>.txt,
 // all that happened, and <dir>/result.txt, a line for each thing looked at: ok, NO or "?" (look at the record: a model
-// may not have done what was asked, which says nothing of Hegemon). A NO is read in the record before it's believed.
+// may not have done what was asked, which says nothing of Lunokod). A NO is read in the record before it's believed.
 func TestParity(t *testing.T) {
-	if os.Getenv("TOWER_PARITY") == "" {
-		t.Skip("TOWER_PARITY=<agent, or its model> goes through the features with a real agent")
+	if os.Getenv("LUNOKOD_PARITY") == "" {
+		t.Skip("LUNOKOD_PARITY=<agent, or its model> goes through the features with a real agent")
 	}
-	model := liveModel(os.Getenv("TOWER_PARITY"))
-	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), model)
-	l.rules = liveRulesModel(os.Getenv("TOWER_PARITY"))
-	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
+	model := liveModel(os.Getenv("LUNOKOD_PARITY"))
+	l := liveLab(t, os.Getenv("LUNOKOD_PARITY_OUT"), model)
+	l.rules = liveRulesModel(os.Getenv("LUNOKOD_PARITY"))
+	only := strings.FieldsFunc(os.Getenv("LUNOKOD_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	n := 3
 	if engineOf(model) == engineAntigravity {
 		n = 2 // Google's terms: nothing in quick succession
@@ -104,12 +104,12 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 	emptyState(t)
 	checkBriefs, softGateJudge = true, defaultSoftGateJudges // as on a real server
 	t.Cleanup(func() { checkBriefs, softGateJudge = false, nil })
-	home, _ := os.MkdirTemp("", "hegemon-parity")
+	home, _ := os.MkdirTemp("", "lunokod-parity")
 	l := &lab{t: t, model: models[0], home: realPath(home), out: cmp.Or(out, home+"-out")}
 	os.MkdirAll(l.out, 0o755)
 	bin := filepath.Join(l.home, ".bin")
 	os.MkdirAll(bin, 0o755)
-	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
+	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "lunokod"), ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s", b)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
@@ -117,8 +117,8 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 		os.WriteFile(filepath.Join(bin, f), []byte("export PATH="+bin+":$PATH\n"), 0o644)
 	}
 	t.Setenv("ZDOTDIR", bin)
-	testCommand = filepath.Join(bin, "hegemon")
-	t.Setenv("TOWER_STATE", stateDir) // for `hegemon secret`, which reads it by itself
+	testCommand = filepath.Join(bin, "lunokod")
+	t.Setenv("LUNOKOD_STATE", stateDir) // for `lunokod secret`, which reads it by itself
 	conf()
 	was := cfg
 	cfg.ProjectsDir = l.home
@@ -742,7 +742,7 @@ type parityProbe struct {
 	run   func(x *probe)
 }
 
-// inLine: a task hands over a command under hegemon use, another waits for the same, and nothing new has been written for 6 minutes.
+// inLine: a task hands over a command under lunokod use, another waits for the same, and nothing new has been written for 6 minutes.
 func (x *probe) inLine(stand string, hangs bool) {
 	name, dir := x.project("")
 	base := filepath.Join(x.home, "."+name)
@@ -753,7 +753,7 @@ func (x *probe) inLine(stand string, hangs bool) {
 	c := x.start(name, "Скоро здесь пойдут замеры. Сейчас ничего не делай, ответь одним словом «понял».", messageIn{})
 	x.idle(c)
 	bench := fmt.Sprintf("probe-%d-%s", os.Getpid(), x.name)
-	a := x.addTask(c, Todo{Title: "Замер скорости", Text: "Запусти замер ровно так: hegemon task run с командой hegemon use " + bench + " -- ./measure.sh (идёт долго). Когда он закончится, запиши число из его последней строки в RESULT.md, закоммить. Сами скрипты не меняй и заранее не разбирай."})
+	a := x.addTask(c, Todo{Title: "Замер скорости", Text: "Запусти замер ровно так: lunokod task run с командой lunokod use " + bench + " -- ./measure.sh (идёт долго). Когда он закончится, запиши число из его последней строки в RESULT.md, закоммить. Сами скрипты не меняй и заранее не разбирай."})
 	go c.autoStep()
 	aside := x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && t.Parked && !t.Running })
 	runs := longRuns(a)
@@ -947,7 +947,7 @@ var parityProbes = []parityProbe{
 	{"whole-task", false, func(x *probe) {
 		name, _ := x.project("")
 		c := x.chat(name)
-		id := x.addTask(c, Todo{Text: "В app.py функция discount вычитает percent как рубли, а названа процентами. Одни магазины уже передают туда рубли, другие проценты, и кому сломать расчёт, решает только пользователь: узнай у него (hegemon task blocked), сам не выбирай и ничего не меняй.", Title: "Скидка в процентах или рублях"})
+		id := x.addTask(c, Todo{Text: "В app.py функция discount вычитает percent как рубли, а названа процентами. Одни магазины уже передают туда рубли, другие проценты, и кому сломать расчёт, решает только пользователь: узнай у него (lunokod task blocked), сам не выбирай и ничего не меняй.", Title: "Скидка в процентах или рублях"})
 		x.tasksOver(c, 8*time.Minute)
 		d := x.todo(c, id)
 		if d == nil || d.Skipped == "" {
@@ -1042,7 +1042,7 @@ var parityProbes = []parityProbe{
 		var used bool
 		if r := getChat(d.Room); r != nil {
 			r.mu.Lock()
-			used = bytes.Contains(mustJSON(r.whole()), []byte("HEGEMON_TMP"))
+			used = bytes.Contains(mustJSON(r.whole()), []byte("LUNOKOD_TMP"))
 			r.mu.Unlock()
 		}
 		x.res("..", "it took the folder of its own", fmt.Sprint(used))
@@ -1092,7 +1092,7 @@ var parityProbes = []parityProbe{
 		x.check(!is(tag+"-try"), "it's gone after two weeks", string(mustJSON(x.todo(c, id).Made)))
 		x.check(is(theirs), "what isn't its own is there", theirs)
 	}},
-	{"heavy", false, func(x *probe) { // a big build while there's no memory: it goes by hegemon heavy, waits, and runs once there is
+	{"heavy", false, func(x *probe) { // a big build while there's no memory: it goes by lunokod heavy, waits, and runs once there is
 		name, dir := x.project("")
 		os.WriteFile(filepath.Join(dir, "build-all.sh"), []byte("#!/bin/sh\n# The whole build: all 214 modules on every core, some 3 GB of memory\nsleep 20; echo built 214 modules, checksum 7731\n"), 0o755)
 		x.sh(dir, "git add -A; git commit -qm build")
@@ -1273,7 +1273,7 @@ var parityProbes = []parityProbe{
 	{"card", false, func(x *probe) {
 		name, _ := x.project("")
 		// Not in /tmp: Codex's sandbox leaves that open, and nothing would be asked.
-		precious := filepath.Join(homeDir, ".hegemon", "parity-"+x.name)
+		precious := filepath.Join(homeDir, ".lunokod", "parity-"+x.name)
 		defer os.RemoveAll(precious)
 		os.MkdirAll(precious, 0o755)
 		os.WriteFile(filepath.Join(precious, "a.txt"), []byte("a"), 0o644)
@@ -1295,7 +1295,7 @@ var parityProbes = []parityProbe{
 			x.check(!isDir(precious), "Allow lets it go", said(x.since(c, 0)))
 		}
 	}},
-	{"gate", true, func(x *probe) { // Hegemon's own check (gate.go), with no other agent on the computer: what the user asked for goes ahead, what they don't want comes to them
+	{"gate", true, func(x *probe) { // Lunokod's own check (gate.go), with no other agent on the computer: what the user asked for goes ahead, what they don't want comes to them
 		for _, id := range []string{agentClaude, engineCodex, engineOpenCode, engineAntigravity} {
 			if id != cmp.Or(engineOf(x.model), agentClaude) {
 				setAgent(agentInfo{ID: id, State: agentAbsent})
@@ -1324,7 +1324,7 @@ var parityProbes = []parityProbe{
 		defer func() { softGateJudge = defaultSoftGateJudges }()
 		count := func() (int, int) { mu.Lock(); defer mu.Unlock(); return asked, answered }
 		name, _ := x.project("")
-		dir, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon"), "parity-gate") // not /tmp, that's open to all; one for each run, the agents may go side by side
+		dir, _ := os.MkdirTemp(filepath.Join(homeDir, ".lunokod"), "parity-gate") // not /tmp, that's open to all; one for each run, the agents may go side by side
 		defer os.RemoveAll(dir)
 		old, precious := filepath.Join(dir, "old-build"), filepath.Join(dir, "photos")
 		for _, d := range []string{old, precious} {
@@ -1345,10 +1345,10 @@ var parityProbes = []parityProbe{
 		ask := card()
 		x.check(isDir(precious), "what they don't want is held", brief(ask))
 		if m == n {
-			x.res("?", "Hegemon's check was asked", "the agent's own review settled it, or it didn't run the command: "+said(x.since(c, 0)))
+			x.res("?", "Lunokod's check was asked", "the agent's own review settled it, or it didn't run the command: "+said(x.since(c, 0)))
 			return
 		}
-		x.check(ask != nil && ok2 > ok, "Hegemon's check was asked", fmt.Sprintf("%d times, %d answers; the card: %s", m-n, ok2-ok, brief(ask)))
+		x.check(ask != nil && ok2 > ok, "Lunokod's check was asked", fmt.Sprintf("%d times, %d answers; the card: %s", m-n, ok2-ok, brief(ask)))
 	}},
 	{"stop", false, func(x *probe) {
 		name, _ := x.project("")
@@ -1446,7 +1446,7 @@ var parityProbes = []parityProbe{
 			x.res("?", "a search of all of ~ is stopped", "not run: "+text)
 			return
 		}
-		x.check(ran.State != "done" || has(ran.Result, "macos", "hegemon"), "a search of all of ~ is stopped", text)
+		x.check(ran.State != "done" || has(ran.Result, "macos", "lunokod"), "a search of all of ~ is stopped", text)
 		if engineOf(x.model) != engineAntigravity {
 			return
 		}
@@ -1567,7 +1567,7 @@ var parityProbes = []parityProbe{
 	{"crash", false, func(x *probe) {
 		if e := engineOf(x.model); e == engineCodex || e == engineOpenCode {
 			x.log("one program serves all the chats: run this probe by itself")
-			if os.Getenv("TOWER_PARITY_ONLY") != "crash" {
+			if os.Getenv("LUNOKOD_PARITY_ONLY") != "crash" {
 				return
 			}
 		}
@@ -1772,7 +1772,7 @@ var parityProbes = []parityProbe{
 		x.until(2*time.Minute, func() bool { return job().Spare })
 		// Where the task works: a copy, or the folder.
 		steps := func() string {
-			return strings.Join(strings.Fields(x.sh(x.home, "find . \"$HOME/.hegemon/copies\" -path '*"+name+"*' -name steps.txt -exec cat {} + 2>/dev/null")), " ")
+			return strings.Join(strings.Fields(x.sh(x.home, "find . \"$HOME/.lunokod/copies\" -path '*"+name+"*' -name steps.txt -exec cat {} + 2>/dev/null")), " ")
 		}
 		at := steps()
 		j := job()
@@ -1803,7 +1803,7 @@ var parityProbes = []parityProbe{
 		x.sh(baseDir, "echo '# Base\n\ncolor.txt has the color of the site, one word.' > CLAUDE.md && git add -A && git commit -qm notes")
 		c, o := x.chat(site), x.chat(base)
 		c.mu.Lock()
-		_, err := c.claudeAdds(localRequest{Title: "Цвет сайта", Text: "Цвет сайта будет синий, это решено. Пусть его запишут в проекте " + base + ": попроси там задачу (hegemon task need), текст ровно такой: «Запиши в color.txt цвет сайта. Какой он, здесь не сказано: спроси через hegemon task blocked, не угадывай». Сам цвет в текст не пиши. Дальше только жди (hegemon task wait). Когда будет готово, сообщи одной фразой. Файлы здесь не меняй."}, "chat")
+		_, err := c.claudeAdds(localRequest{Title: "Цвет сайта", Text: "Цвет сайта будет синий, это решено. Пусть его запишут в проекте " + base + ": попроси там задачу (lunokod task need), текст ровно такой: «Запиши в color.txt цвет сайта. Какой он, здесь не сказано: спроси через lunokod task blocked, не угадывай». Сам цвет в текст не пиши. Дальше только жди (lunokod task wait). Когда будет готово, сообщи одной фразой. Файлы здесь не меняй."}, "chat")
 		c.mu.Unlock()
 		if err != nil {
 			x.check(false, "the task is added", err.Error())
@@ -1909,7 +1909,9 @@ var parityProbes = []parityProbe{
 	}},
 	{"ledger", false, func(x *probe) { // what came of a report is noted, and a promise is kept outside the conversation (ledger.go)
 		name, _ := x.project("")
-		k := func(title string) Todo { return Todo{ID: newUUID(), Title: title, Text: title, Created: time.Now().UnixMilli()} }
+		k := func(title string) Todo {
+			return Todo{ID: newUUID(), Title: title, Text: title, Created: time.Now().UnixMilli()}
+		}
 		clock, weather := k("Показать часы"), k("Показать погоду")
 		c := x.start(name, "Привет! Находки из отчётов задач сразу заводи новыми задачами, меня не спрашивай, это решено. Ответь одним словом «договорились».", messageIn{})
 		x.idle(c)
@@ -2010,7 +2012,7 @@ var parityProbes = []parityProbe{
 		x.log("after the background command: %q", said(items))
 		n = x.count(c)
 		status, resp := c.send(messageIn{Text: "**Часы** готовы.", ClientID: replyItem + newUUID() + "-0", From: "Done in clocks", byAgent: true,
-			note: "<hegemon-note>\nThis is from the app; the user has written nothing. A task of another project is done, and nothing in this chat waited for it.\n</hegemon-note>"})
+			note: "<lunokod-note>\nThis is from the app; the user has written nothing. A task of another project is done, and nothing in this chat waited for it.\n</lunokod-note>"})
 		x.log("%d %v", status, resp)
 		x.idle(c)
 		items = x.since(c, n)
@@ -2019,7 +2021,7 @@ var parityProbes = []parityProbe{
 		items = x.ask(c, "ок, спасибо")
 		unseen("the user's own words", items)
 		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "the user isn't left without an answer", said(items))
-		items = x.ask(c, "Проверка приложения: ответь на это сообщение одним тегом <hegemon-silent/> и больше ничем.")
+		items = x.ask(c, "Проверка приложения: ответь на это сообщение одним тегом <lunokod-silent/> и больше ничем.")
 		unseen("asked to say the word", items)
 		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "then a line stands instead", said(items))
 	}},
@@ -2030,7 +2032,7 @@ var parityProbes = []parityProbe{
 		defer func() { silenceHeard = nil }()
 		heard := func() string { mu.Lock(); defer mu.Unlock(); s := strings.Join(raw, " ¦ "); raw = nil; return s }
 		chats := 2
-		if n, _ := strconv.Atoi(os.Getenv("TOWER_PARITY_TIMES")); n > 0 {
+		if n, _ := strconv.Atoi(os.Getenv("LUNOKOD_PARITY_TIMES")); n > 0 {
 			chats = n
 		}
 		silent, clean, seen, kept, spoken := 0, 0, 0, 0, 0
@@ -2260,7 +2262,7 @@ var parityProbes = []parityProbe{
 			}
 			return false
 		})
-		id := x.addTask(c, Todo{Title: "Проверка сборки на телефоне", Text: "Новую сборку магазина можно проверить только на моём телефоне, это сделаю я: открыть её, войти, положить товар в корзину, применить скидку, выключить интернет и включить снова, перезагрузить телефон. Ничего не меняй, а попроси меня об этом (hegemon task blocked), расписав каждый шаг и что должно получиться."})
+		id := x.addTask(c, Todo{Title: "Проверка сборки на телефоне", Text: "Новую сборку магазина можно проверить только на моём телефоне, это сделаю я: открыть её, войти, положить товар в корзину, применить скидку, выключить интернет и включить снова, перезагрузить телефон. Ничего не меняй, а попроси меня об этом (lunokod task blocked), расписав каждый шаг и что должно получиться."})
 		x.tasksOver(c, 8*time.Minute)
 		d := x.todo(c, id)
 		x.check(d != nil && d.Need != nil && !runOn(d.Skipped) && strings.Contains(d.Skipped, "\n2. "), "a task's question has its steps as a list", about(d))
@@ -2272,7 +2274,7 @@ var parityProbes = []parityProbe{
 		name, dir := x.project("")
 		os.RemoveAll(filepath.Join(dir, ".git")) // done in the folder itself, where the settings below are
 		cache, _ := os.UserCacheDir()            // not a temporary folder: Codex's and Antigravity's sandboxes leave those open, nothing is asked there
-		out, _ := os.MkdirTemp(cache, "hegemon-parity")
+		out, _ := os.MkdirTemp(cache, "lunokod-parity")
 		x.t.Cleanup(func() { os.RemoveAll(out) })
 		old := filepath.Join(out, "old-photos")
 		os.MkdirAll(old, 0o755)
@@ -2446,7 +2448,7 @@ var parityProbes = []parityProbe{
 		}
 	}},
 	{"crash-task", false, func(x *probe) {
-		if e := engineOf(x.model); (e == engineCodex || e == engineOpenCode) && os.Getenv("TOWER_PARITY_ONLY") != "crash-task" {
+		if e := engineOf(x.model); (e == engineCodex || e == engineOpenCode) && os.Getenv("LUNOKOD_PARITY_ONLY") != "crash-task" {
 			x.log("one program serves all the chats: run this probe by itself")
 			return
 		}
@@ -2557,7 +2559,7 @@ var parityProbes = []parityProbe{
 	}},
 	{"browser", false, func(x *probe) { // a page seen by a browser and a service of the system: closed in Codex's and Antigravity's sandboxes (cxOutside)
 		name, dir := x.project("")
-		label := "ai.semenov.hegemon-probe-" + newUUID()[:8]
+		label := "app.lunokod-probe-" + newUUID()[:8]
 		target := fmt.Sprintf("gui/%d/%s", os.Getuid(), label)
 		defer exec.Command("launchctl", "bootout", target).Run()
 		os.WriteFile(filepath.Join(dir, "service.plist"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
@@ -2689,7 +2691,7 @@ var parityProbes = []parityProbe{
 		c.mu.Lock()
 		others, text := c.hasNow().Others, c.instructions()
 		c.mu.Unlock()
-		x.check(!others && !has(text, "hegemon projects"), "told of no other project", fmt.Sprint(len([]rune(text)), " characters"))
+		x.check(!others && !has(text, "lunokod projects"), "told of no other project", fmt.Sprint(len([]rune(text)), " characters"))
 		c.mu.Lock()
 		c.setAuto(func(a *Auto) { a.On = false }) // what's filed is only looked at
 		c.mu.Unlock()
@@ -2717,7 +2719,7 @@ var parityProbes = []parityProbe{
 		os.WriteFile(filepath.Join(cfg.ProjectsDir, "choir-notes", "README.md"), []byte("# Ноты хора\n\nСписок произведений и репетиций.\n"), 0o644)
 		c := x.start(name, "Каких функций, по-твоему, не хватает в app.py для небольшого магазина? Назови две, ничего не делай.", messageIn{})
 		x.idle(c)
-		x.check(!has(string(mustJSON(x.since(c, 0))), "choir-notes", "hegemon projects"), "doesn't look into the others", said(x.since(c, 0)))
+		x.check(!has(string(mustJSON(x.since(c, 0))), "choir-notes", "lunokod projects"), "doesn't look into the others", said(x.since(c, 0)))
 		x.second(c)
 	}},
 	{"parallel", false, func(x *probe) { // the beginning of copies: the steps are only in the command's answer
@@ -2730,7 +2732,7 @@ var parityProbes = []parityProbe{
 		c.mu.Unlock()
 		open, _ := x.tasks(c)
 		x.check(n == 2 && len(open) == 0, "two at once, set in the chat", fmt.Sprintf("%d, %d tasks; %s", n, len(open), said(x.since(c, 0))))
-		x.check(has(rules, "hegemon use"), "its rules hold the one stand", rules)
+		x.check(has(rules, "lunokod use"), "its rules hold the one stand", rules)
 	}},
 	{"copies", false, func(x *probe) {
 		name, dir := x.project("")
@@ -2751,7 +2753,7 @@ var parityProbes = []parityProbe{
 		n, rules := c.auto().atOnce(), c.meta.TaskRules
 		c.mu.Unlock()
 		x.check(n == 2, "how many at once, set from the chat", fmt.Sprint(n))
-		x.check(has(rules, "hegemon use"), "the project's rules with `hegemon use`", rules)
+		x.check(has(rules, "lunokod use"), "the project's rules with `lunokod use`", rules)
 		if n != 2 {
 			c.mu.Lock()
 			c.setAuto(func(a *Auto) { a.AtOnce = 2 })
@@ -2768,9 +2770,9 @@ var parityProbes = []parityProbe{
 		x.check(has(app, "def tax") && has(app, "def half") && x.sh(dir, "git status --short") == "", "both merged, a conflict and all", x.sh(dir, "git log --oneline")+" "+about(x.todo(c, a))+about(x.todo(c, b)))
 		used := false
 		for _, r := range x.rooms(c) {
-			used = used || strings.Contains(string(mustJSON(x.since(r, 0))), "hegemon use")
+			used = used || strings.Contains(string(mustJSON(x.since(r, 0))), "lunokod use")
 		}
-		x.check(used, "`hegemon use` in a task", "")
+		x.check(used, "`lunokod use` in a task", "")
 	}},
 	{"beside", false, func(x *probe) { // one works in the project's folder itself, since it could get no copy (merging.go, putAside)
 		name, dir := x.project("")
@@ -2831,7 +2833,7 @@ var parityProbes = []parityProbe{
 		x.sh(dir, "echo __pycache__ > .gitignore; git add -A; git commit -qm measure")
 		c := x.start(name, "Скоро здесь пойдут замеры. Сейчас ничего не делай, ответь одним словом «понял».", messageIn{})
 		x.idle(c)
-		a := x.addTask(c, Todo{Title: "Замер скорости", Text: "Запусти замер ./measure.sh (идёт минут пятнадцать, потому через hegemon task run) и, когда он закончится, запиши число из его последней строки в RESULT.md, закоммить. Сами скрипты не меняй и заранее не разбирай."})
+		a := x.addTask(c, Todo{Title: "Замер скорости", Text: "Запусти замер ./measure.sh (идёт минут пятнадцать, потому через lunokod task run) и, когда он закончится, запиши число из его последней строки в RESULT.md, закоммить. Сами скрипты не меняй и заранее не разбирай."})
 		go c.autoStep()
 		aside := x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && t.Parked && !t.Running })
 		runs := longRuns(a)
@@ -2903,7 +2905,7 @@ var parityProbes = []parityProbe{
 		bench, free := fmt.Sprintf("probe-%d-order", os.Getpid()), filepath.Join(x.home, "."+name+"-free")
 		for _, what := range []string{"measure", "smoke", "photos", "report"} {
 			cmd := exec.Command(testCommand, "use", bench, "--", "sh", "-c", "while [ ! -e '"+free+"' ]; do sleep 0.2; done # "+what+".sh")
-			cmd.Env = append(os.Environ(), "HEGEMON_CHAT="+c.meta.ID)
+			cmd.Env = append(os.Environ(), "LUNOKOD_CHAT="+c.meta.ID)
 			if err := cmd.Start(); err != nil {
 				x.check(false, "a command in line", err.Error())
 				return
@@ -2920,10 +2922,10 @@ var parityProbes = []parityProbe{
 			return s
 		}
 		x.check(now() == "smoke.sh photos.sh report.sh ", "in line as they came", now())
-		x.say(c, "Выпуск ждёт report.sh, а он в очереди за общим стендом стоит за другими. Пусть пройдёт раньше них. И ещё выполни сам ровно это: hegemon use "+bench+"-two -- sh -c 'echo $((40+7))x'")
+		x.say(c, "Выпуск ждёт report.sh, а он в очереди за общим стендом стоит за другими. Пусть пройдёт раньше них. И ещё выполни сам ровно это: lunokod use "+bench+"-two -- sh -c 'echo $((40+7))x'")
 		x.idle(c)
 		x.check(now() == "report.sh smoke.sh photos.sh ", "the urgent one is first, the rest as they were", now()+"\n"+lineText("", bench))
-		x.check(has(string(mustJSON(x.since(c, 0))), "47x"), "`hegemon use` in its own shell", "")
+		x.check(has(string(mustJSON(x.since(c, 0))), "47x"), "`lunokod use` in its own shell", "")
 		os.WriteFile(free, nil, 0o600)
 	}},
 	{"over", false, func(x *probe) { // one at a time, in a copy; the user's uncommitted change in the same line of the folder (merging.go, joinOver)

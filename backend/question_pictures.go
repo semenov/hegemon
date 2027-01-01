@@ -259,7 +259,7 @@ func smaller(path string, data []byte, w, h, wide, high int) []byte {
 	k := min(1, float64(wide)/float64(w), float64(high)/float64(h))
 	sw, sh := max(1, int(float64(w)*k)), max(1, int(float64(h)*k))
 	if http.DetectContentType(data) == "image/jpeg" || w > maxPixelsHere/h { // a photo may have to be turned: toJPEG knows how
-		tmp, err := os.CreateTemp("", "tower-picture-*.jpg")
+		tmp, err := os.CreateTemp("", "lunokod-picture-*.jpg")
 		if err != nil {
 			return nil
 		}

@@ -134,7 +134,9 @@ func TestOneChatHangs(t *testing.T) {
 	} {
 		soon(t, x.what, 2*time.Second, x.f)
 	}
-	waitFor(t, "the log", func() bool { return strings.Contains(said(), "where all goroutines stand") && strings.Contains(said(), "TestOneChatHangs") })
+	waitFor(t, "the log", func() bool {
+		return strings.Contains(said(), "where all goroutines stand") && strings.Contains(said(), "TestOneChatHangs")
+	})
 	other.mu.Lock()
 	other.put(&Item{ID: "n-last", Kind: "notice", Text: "the last word"})
 	other.mu.Unlock()

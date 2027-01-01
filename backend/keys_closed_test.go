@@ -138,7 +138,7 @@ func TestGuardKeys(t *testing.T) {
 // Only the app is given a link by the socket: this test isn't it.
 func TestPairByStranger(t *testing.T) {
 	emptyState(t)
-	path := filepath.Join("/tmp", "hegemon-test-"+newUUID()[:8]+".sock")
+	path := filepath.Join("/tmp", "lunokod-test-"+newUUID()[:8]+".sock")
 	defer os.Remove(path)
 	go serveLocal(path)
 	ask := func() (a localReply) {
@@ -150,25 +150,25 @@ func TestPairByStranger(t *testing.T) {
 		json.NewDecoder(conn).Decode(&a)
 		return a
 	}
-	if a := ask(); !strings.HasPrefix(a.Out, "hegemon://pair?") { // a scratch server's
+	if a := ask(); !strings.HasPrefix(a.Out, "lunokod://pair?") { // a scratch server's
 		t.Errorf("%+v", a)
 	}
 	os.Remove(pairingPath())
-	t.Setenv("TOWER_CHECK_PEER", "1")
+	t.Setenv("LUNOKOD_CHECK_PEER", "1")
 	if a := ask(); a.Out != "" || a.Error == "" || isFile(pairingPath()) {
 		t.Errorf("a link was given: %+v", a)
 	}
 }
 
 func TestPairInSession(t *testing.T) {
-	t.Setenv("HEGEMON_CHAT", "x")
+	t.Setenv("LUNOKOD_CHAT", "x")
 	if pairAllowed(ownState()) == nil {
 		t.Error("an agent gets a code of the real server's")
 	}
 	if err := pairAllowed(t.TempDir()); err != nil {
 		t.Error(err)
 	}
-	t.Setenv("HEGEMON_CHAT", "")
+	t.Setenv("LUNOKOD_CHAT", "")
 	if err := pairAllowed(ownState()); err != nil {
 		t.Error(err)
 	}

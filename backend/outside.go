@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// `hegemon outside -- <command>`: a command of Codex's that its reviewer has let through runs really outside of the sandbox.
+// `lunokod outside -- <command>`: a command of Codex's that its reviewer has let through runs really outside of the sandbox.
 //
 // Codex itself doesn't do that for us: where a profile closes any file for reading, an approved command stays in the sandbox, which then
 // only lets it write everywhere (0.180.0, sandbox_override_for_first_attempt). Ours closes the computer's keys (cxAccess), so from Dec 25
@@ -28,11 +28,11 @@ import (
 // once approved. The server gives each connection a word, and only who has made a file of that name there gets anything started. Tasks that
 // change nothing can never write there: Codex's may not ask, the others' sandbox is ours (guarded).
 //
-// The server only hands over: a process of its own (`hegemon beyond`) gets the asker's input and output and the connection, starts the
+// The server only hands over: a process of its own (`lunokod beyond`) gets the asker's input and output and the connection, starts the
 // command and says how it ended. So it doesn't end with the server, and does end with the one who asked.
 
-const outsideUsage = `usage: hegemon outside -- <command>: runs it outside of the agent's sandbox, once that's approved
-  several commands: hegemon outside -- sh -c '<commands>'`
+const outsideUsage = `usage: lunokod outside -- <command>: runs it outside of the agent's sandbox, once that's approved
+  several commands: lunokod outside -- sh -c '<commands>'`
 
 func outsideDir() string { return filepath.Join(stateDir, "outside") }
 
@@ -193,7 +193,7 @@ func cmdOutside(args []string) error {
 	if err != nil {
 		return err
 	}
-	dir := envOr("HEGEMON_OUTSIDE", outsideDir())
+	dir := envOr("LUNOKOD_OUTSIDE", outsideDir())
 	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: filepath.Join(dir, "sock"), Net: "unix"})
 	if err != nil {
 		return fmt.Errorf("the server doesn't answer: %v", err)

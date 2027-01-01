@@ -36,7 +36,7 @@ func startFakeSteno(t *testing.T) *fakeSteno {
 	os.WriteFile(filepath.Join(dir, "steno.key"), []byte("steno_test\n"), 0o600)
 	by, url := conf().Dictation, stenoURL
 	cfg.Dictation, stenoURL, cfg.KeepDictations = "", "ws"+strings.TrimPrefix(sv.URL, "http"), true
-	t.Setenv("TOWER_CONFIG", filepath.Join(dir, "config.json"))
+	t.Setenv("LUNOKOD_CONFIG", filepath.Join(dir, "config.json"))
 	t.Cleanup(func() { sv.Close(); cfg.Dictation, stenoURL, cfg.KeepDictations = by, url, false })
 	return f
 }

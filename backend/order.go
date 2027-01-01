@@ -11,7 +11,7 @@ import (
 )
 
 // The order of a project's tasks is one, for the user, who drags them, and for the agent of the project's chat, its manager, who has
-// `hegemon task move` (hgm-mdf8nd; the user, Dec 26: "let's have one order, for me and for the agent, so that one can look and
+// `lunokod task move` (hgm-mdf8nd; the user, Dec 26: "let's have one order, for me and for the agent, so that one can look and
 // understand what's going on. If it has changed, I'll know the agent did it, and take it up with the agent"). No priorities, no order of the agent's own, and what
 // the user has moved isn't held against it. What the list shows is what's done next (pick).
 //
@@ -40,17 +40,17 @@ const orderRev = lineRev + 1
 
 // orderPrompt is a part of managerPrompt; chats that knew that before get it by itself.
 const orderPrompt = `- The order of the tasks is yours to keep, without asking. There is one list, the one the user sees and drags tasks in, and the tasks are done in that order. What's broken comes before what's new, and so does what other tasks or projects wait for and what the user calls urgent; what's large and not pressing waits. Mostly the order is right as it is: move a task only for a reason, not to tidy up.
-  - hegemon task move <its ID> --first, --last, --before <another's ID> or --after <another's ID>, with why on standard input: a short sentence in the user's language, which they see on the task ("Without it the build fails for everybody"). Here --after is only the place in the list; in hegemon task add it means that the new task goes on in the other's session. What continues a task moves along with it.
-  - A new one right in its place: hegemon task add --first --why "<why>", or --before <another's ID> --why "<why>", with the rest as usual. Right after one that it has nothing else to do with: add it, then hegemon task move <the new ID> --after <that ID>.
-  - hegemon task start is not for the order: it's for one that has stopped, or that doesn't start by itself.
-  - What has begun isn't interrupted: the first one takes the next free place. "Urgent" means first in the list and no more: don't stop another task for it, and don't ask whether you should. Only if the user says in so many words not to wait for the one being done: put it first, stop one that's being done (hegemon task stop) and start that again straight away (hegemon task start), and it goes on after the urgent one, from where it was.
-  - hegemon task list shows the order, and what was moved by whom. If the user has put something somewhere themselves, move it only for a reason they couldn't know of, and tell them.`
+  - lunokod task move <its ID> --first, --last, --before <another's ID> or --after <another's ID>, with why on standard input: a short sentence in the user's language, which they see on the task ("Without it the build fails for everybody"). Here --after is only the place in the list; in lunokod task add it means that the new task goes on in the other's session. What continues a task moves along with it.
+  - A new one right in its place: lunokod task add --first --why "<why>", or --before <another's ID> --why "<why>", with the rest as usual. Right after one that it has nothing else to do with: add it, then lunokod task move <the new ID> --after <that ID>.
+  - lunokod task start is not for the order: it's for one that has stopped, or that doesn't start by itself.
+  - What has begun isn't interrupted: the first one takes the next free place. "Urgent" means first in the list and no more: don't stop another task for it, and don't ask whether you should. Only if the user says in so many words not to wait for the one being done: put it first, stop one that's being done (lunokod task stop) and start that again straight away (lunokod task start), and it goes on after the urgent one, from where it was.
+  - lunokod task list shows the order, and what was moved by whom. If the user has put something somewhere themselves, move it only for a reason they couldn't know of, and tell them.`
 
 // orderNews goes before it to a chat that has been the manager already.
 const orderNews = "As the manager of this project you can now change the order of its tasks:\n\n"
 
 // orderHere is that for HQ, which has it in planningPrompt.
-const orderHere = "The order in which a project's tasks are done is its list's, the one the user sees and drags tasks in; the project's own chat keeps it. When the user calls something urgent here, or the matter needs it, change it yourself, in any project: hegemon task move <its ID> --first, --last, --before <another's ID> or --after <another's ID> (only the place in the list), with why on standard input, a short sentence in the user's language, which they see on the task; for a new one hegemon task add … --first --why \"<why>\". What has begun isn't interrupted, also for something urgent: the first one takes the next free place."
+const orderHere = "The order in which a project's tasks are done is its list's, the one the user sees and drags tasks in; the project's own chat keeps it. When the user calls something urgent here, or the matter needs it, change it yourself, in any project: lunokod task move <its ID> --first, --last, --before <another's ID> or --after <another's ID> (only the place in the list), with why on standard input, a short sentence in the user's language, which they see on the task; for a new one lunokod task add … --first --why \"<why>\". What has begun isn't interrupted, also for something urgent: the first one takes the next free place."
 
 // tellOrder: those that hear of managerPrompt or planningPrompt now get it there.
 func (c *Chat) tellOrder() bool {
@@ -202,7 +202,7 @@ func placeIn(s string) (how, key string, err error) {
 	return "", "", errors.New("where to? --first, --last, --before <task> or --after <task>")
 }
 
-// moveTask puts a task, with what continues it, to its place in the list: `hegemon task move`, from the project's chat or HQ (by).
+// moveTask puts a task, with what continues it, to its place in the list: `lunokod task move`, from the project's chat or HQ (by).
 // Caller holds c.mu.
 func (c *Chat) moveTask(key, place, why, by string) (string, error) {
 	out, err := c.ordering(func() (string, error) { return c.reorder(key, place, why, by) })
@@ -223,7 +223,7 @@ func (c *Chat) ordering(f func() (string, error)) (out string, err error) {
 		if p := recover(); p != nil {
 			c.todos = was
 			log.Printf("chat %s: ordering its tasks panicked: %v, where follows\n%s", c.meta.ID[:8], p, debug.Stack())
-			out, err = "", errors.New("an error in Hegemon itself, noted in its log: the order is as it was")
+			out, err = "", errors.New("an error in Lunokod itself, noted in its log: the order is as it was")
 		}
 	}()
 	return f()
@@ -242,13 +242,13 @@ func (c *Chat) reorder(key, place, why, by string) (string, error) {
 	t := c.findTask(key)
 	switch {
 	case t == nil:
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", key)
 	case t.Done > 0:
 		return "", fmt.Errorf("%s is over: it has no place in the order", t.Key)
 	case t.Running:
 		return "", fmt.Errorf("%s is being done already", t.Key)
 	case t.Failed:
-		return "", fmt.Errorf("%s has failed: hegemon task start %s has it go on, and next", t.Key, t.Key)
+		return "", fmt.Errorf("%s has failed: lunokod task start %s has it go on, and next", t.Key, t.Key)
 	case t.Skipped != "":
 		return "", fmt.Errorf("%s waits for the user: once they've answered, it goes on before those not begun", t.Key)
 	case t.toMerge():
@@ -261,7 +261,7 @@ func (c *Chat) reorder(key, place, why, by string) (string, error) {
 		o := c.findTask(ref)
 		switch {
 		case o == nil:
-			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", ref)
+			return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", ref)
 		case o.ID == id:
 			return "", errors.New("that's the same task")
 		case o.Done > 0:
@@ -354,7 +354,7 @@ func (c *Chat) orderText(t Todo) string {
 	s := t.Key + " is moved. What has begun goes on, and it starts in its turn."
 	switch {
 	case !t.Auto && !t.asked():
-		s = t.Key + " is moved, but it doesn't start by itself: it waits for hegemon task start."
+		s = t.Key + " is moved, but it doesn't start by itself: it waits for lunokod task start."
 	case t.Parked && !t.asked():
 		s = t.Key + " is moved. It waits for " + t.waitsFor() + ", and takes its turn once that's there."
 	case t.Alone:
@@ -402,7 +402,7 @@ func (c *Chat) startsAnyway(t *Todo) error {
 	if c.auto().Paused || !t.Auto || t.Running || t.asked() || t.begun() || t.Skipped != "" || t.Parked || t.Waits != "" || t.Done > 0 || t.Follows && !t.Ready {
 		return nil
 	}
-	return fmt.Errorf("%s starts by itself in its turn. To have it done sooner: hegemon task move %s --first, with why on standard input", t.Key, t.Key)
+	return fmt.Errorf("%s starts by itself in its turn. To have it done sooner: lunokod task move %s --first, with why on standard input", t.Key, t.Key)
 }
 
 // canPlace: a new task may be put there. Caller holds c.mu.
@@ -416,7 +416,7 @@ func (c *Chat) canPlace(req localRequest, found bool) error {
 	case strings.TrimSpace(req.Why) == "":
 		return errors.New(`why there? --why "<a short sentence in the user's language>": they see it on the task`)
 	case ref != "" && c.findTask(ref) == nil:
-		return fmt.Errorf("no task %q in this project (`hegemon task list`)", ref)
+		return fmt.Errorf("no task %q in this project (`lunokod task list`)", ref)
 	}
 	if last := c.findTask(req.Key); last != nil && last.Done == 0 && how != "last" {
 		return fmt.Errorf("it goes on in the session of %s, so it comes after that one: add it without a place, and move %s if they're urgent", last.Key, last.Key)

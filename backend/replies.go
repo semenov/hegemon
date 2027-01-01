@@ -33,21 +33,21 @@ func (c *Chat) tellWhole() bool { return !c.isRoom() && c.meta.PromptRev < whole
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = secretCardsRev
+const promptRev = commandRev
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
 const sketchRev = 4
 
 // repliesNote goes once, before the next message, to a chat started with an older prompt.
-const repliesNote = `<hegemon-note>
+const repliesNote = `<lunokod-note>
 A change in the app, from now on: write the quick replies at the end of a message not as a "replies" code block, as the system prompt says, but as a Markdown list after a blank line, where every item starts with an arrow, exactly like this:
 
 - → Yes, restart it
 - → No, keep it as is
 
 The rest of the rules for them stay the same. Don't mention this note.
-</hegemon-note>`
+</lunokod-note>`
 
 // ownRev is the last revision that changed what this kind of chat is told of its own (ownPrompt).
 func (c *Chat) ownRev() int {
@@ -72,7 +72,7 @@ const codexRev = 9
 // noSketchesRev took the sketches out of placePrompt.
 const noSketchesRev = 12
 
-const noSketchesNote = "There are no sketches any more, only projects: each is a folder in the projects' folder with a chat of its own. Work that belongs to no project gets a new one: `hegemon handoff --new`, the task on standard input as before, makes it and names it after the task (`--new <name>` with a name agreed on). Where you were told of `hegemon handoff --sketch`, use that instead."
+const noSketchesNote = "There are no sketches any more, only projects: each is a folder in the projects' folder with a chat of its own. Work that belongs to no project gets a new one: `lunokod handoff --new`, the task on standard input as before, makes it and names it after the task (`--new <name>` with a name agreed on). Where you were told of `lunokod handoff --sketch`, use that instead."
 
 // tellNoSketches: only those that heard of them; if older than placePrompt, they get it whole.
 func (c *Chat) tellNoSketches() bool {
@@ -82,7 +82,7 @@ func (c *Chat) tellNoSketches() bool {
 // compactRev took the offer of a new session in a long chat out of placePrompt (autocompact.go).
 const compactRev = 19
 
-const noFreshNote = "The app no longer offers a new session for a new task in a long chat, and the command `hegemon fresh` is gone: don't offer it. A conversation that grows long is compacted by the app between two answers."
+const noFreshNote = "The app no longer offers a new session for a new task in a long chat, and the command `lunokod fresh` is gone: don't offer it. A conversation that grows long is compacted by the app between two answers."
 
 // tellNoFresh: only those that heard of it; if older than placePrompt, they get it whole, as it is now.
 func (c *Chat) tellNoFresh() bool {
@@ -103,10 +103,10 @@ const placeRev = 18
 // cxTasksRev brought the rules on tasks (tasksPart) to the chats on Codex; Claude's have nothing new.
 const cxTasksRev = 11
 
-const codexTasksPrompt = "A task is done by Claude. Only when the user asks for Codex to do it: hegemon task add --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page."
+const codexTasksPrompt = "A task is done by Claude. Only when the user asks for Codex to do it: lunokod task add --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page."
 
 // claudeTasksPrompt is for a chat on Codex begun when Claude wasn't there (hasNote).
-const claudeTasksPrompt = "Claude can do a task too. Only when the user asks for Claude to do it: hegemon task add --claude, with the other options as usual."
+const claudeTasksPrompt = "Claude can do a task too. Only when the user asks for Claude to do it: lunokod task add --claude, with the other options as usual."
 
 // tasksOf: a chat's tasks are done by its own agent (the user, Dec 24), and by which others when the user asks for them.
 func (c *Chat) tasksOf(h having, names ...string) string {
@@ -126,21 +126,21 @@ func (c *Chat) tasksOf(h having, names ...string) string {
 		}
 		return strings.Join(l[:len(l)-1], ", ") + " or " + l[len(l)-1]
 	}
-	return s + " Only when the user asks for " + or(others) + " to do it: hegemon task add " + or(flags) + ", with the other options as usual. One added with --after goes to what did the task it continues, unless it says who. The user can also change it on the task's page."
+	return s + " Only when the user asks for " + or(others) + " to do it: lunokod task add " + or(flags) + ", with the other options as usual. One added with --after goes to what did the task it continues, unless it says who. The user can also change it on the task's page."
 }
 
 // cxTasksPrompt goes on from there for a chat on Codex.
-const cxTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. " + cxHerePrompt + " The hegemon commands work inside the sandbox: run them as they are, without asking for approval."
+const cxTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. " + cxHerePrompt + " The lunokod commands work inside the sandbox: run them as they are, without asking for approval."
 
 // openCodeRev brought openCodeTasksPrompt, for the chats on Claude and Codex.
 const openCodeRev = 16
 
-const openCodeTasksPrompt = "OpenCode can do a task too, on the user's OpenCode Go subscription. Only when they ask for OpenCode to do it, or for a model of its (DeepSeek, GLM, Kimi): hegemon task add --opencode, with the other options as usual."
+const openCodeTasksPrompt = "OpenCode can do a task too, on the user's OpenCode Go subscription. Only when they ask for OpenCode to do it, or for a model of its (DeepSeek, GLM, Kimi): lunokod task add --opencode, with the other options as usual."
 
 // antigravityRev brought antigravityTasksPrompt, for the chats on Claude and Codex.
 const antigravityRev = 17
 
-const antigravityTasksPrompt = "Google's Antigravity can do a task too. Only when the user asks for Antigravity or Gemini to do it: hegemon task add --antigravity, with the other options as usual."
+const antigravityTasksPrompt = "Google's Antigravity can do a task too. Only when the user asks for Antigravity or Gemini to do it: lunokod task add --antigravity, with the other options as usual."
 
 // ocTasksPrompt goes on from tasksOf for a chat on OpenCode or Antigravity.
 const ocTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it." +
@@ -265,6 +265,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellSecrets() {
 		notes = append(notes, focusNote(secretsNews+secretsPrompt))
+	}
+	if c.tellCommand() {
+		notes = append(notes, focusNote(commandNote))
 	}
 	if s := c.hasNote(); s != "" {
 		notes = append(notes, s)

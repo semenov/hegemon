@@ -15,7 +15,7 @@ import (
 // Killed (SIGKILL) in the middle of writing, again and again: every save the process had finished is there, at every start.
 func TestKilledWhileWriting(t *testing.T) {
 	const id = "44444444-0000-4000-8000-000000000001"
-	if os.Getenv("TOWER_KILL_CHILD") != "" {
+	if os.Getenv("LUNOKOD_KILL_CHILD") != "" {
 		checkKept, checkSaved = nil, nil
 		ownsState = true
 		tailsReady.Store(true)
@@ -40,7 +40,7 @@ func TestKilledWhileWriting(t *testing.T) {
 	tails := 0
 	for round := range 25 {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestKilledWhileWriting$")
-		cmd.Env = append(os.Environ(), "TOWER_KILL_CHILD=1", "TOWER_STATE="+dir, "TOWER_CONFIG="+filepath.Join(dir, "config.json"))
+		cmd.Env = append(os.Environ(), "LUNOKOD_KILL_CHILD=1", "LUNOKOD_STATE="+dir, "LUNOKOD_CONFIG="+filepath.Join(dir, "config.json"))
 		out, _ := cmd.StdoutPipe()
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)

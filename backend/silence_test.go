@@ -37,8 +37,8 @@ func TestSilentAnyTurn(t *testing.T) {
 		"switch":          sent(messageIn{Text: "Go on.", From: fromSwitch}),
 	} {
 		for _, words := range [][]string{{"SILENT"}, {"SIL", "ENT"}, {"**SIL", "ENT**\n"}, {"Nothing here.\n\nSIL", "ENT"},
-			{silentTag}, {"<hege", "mon-sil", "ent/>"}, {"`<hegemon-", "silent/>`"}, {"```xml\n<hegemon-sil", "ent/>\n```"}, {"SIL", "ENT reste"}, {"<hegemon-silent/", "> reste"},
-			{"<Hegemon_Silent>", "</Hegemon_Silent>"}, {"<hegemon-sil", "ent"}, {"&lt;hegemon-silent", "/&gt;"}, {"<silent/>"}, {"<hegemon-silent>All ", "is well</hegemon-silent>"}} {
+			{silentTag}, {"<hege", "mon-sil", "ent/>"}, {"`<lunokod-", "silent/>`"}, {"```xml\n<lunokod-sil", "ent/>\n```"}, {"SIL", "ENT reste"}, {"<lunokod-silent/", "> reste"},
+			{"<Lunokod_Silent>", "</Lunokod_Silent>"}, {"<lunokod-sil", "ent"}, {"&lt;lunokod-silent", "/&gt;"}, {"<silent/>"}, {"<lunokod-silent>All ", "is well</lunokod-silent>"}} {
 			t.Run(name+" "+strings.Join(words, "+"), func(t *testing.T) {
 				r := newNewsRig(t)
 				was := r.summary()
@@ -161,11 +161,11 @@ func TestShownText(t *testing.T) {
 	}{
 		{"SILENT", "", ""}, {" `SILENT`. ", "", ""}, {"SIL", "SIL", ""}, {"Silent", "Silent", "Silent"},
 		{"All.\n\nSILENT\n", "All.", "All.\n\n"}, {"All.\n\nSI", "All.\n\nSI", "All.\n\n"}, {"It says SILENT", "It says SILENT", "It says SILENT"},
-		{silentTag, "", ""}, {"<", "<", ""}, {"<hegemon-si", "<hegemon-si", ""}, {"All.\n\n" + silentTag, "All.", "All.\n\n"}, {"All. " + silentTag, "All.", "All. "},
+		{silentTag, "", ""}, {"<", "<", ""}, {"<lunokod-si", "<lunokod-si", ""}, {"All.\n\n" + silentTag, "All.", "All.\n\n"}, {"All. " + silentTag, "All.", "All. "},
 		{silentTag + "\nThe disk is full, and the backup has failed.", "\nThe disk is full, and the backup has failed.", "\nThe disk is full, and the backup has failed."},
-		{"<hegemon-silent>The disk is full, look.</hegemon-silent>", "The disk is full, look.", "The disk is full, look."},
-		{"It answers `<hegemon-silent/>` then.", "It answers `<hegemon-silent/>` then.", "It answers `<hegemon-silent/>` then."},
-		{"So:\n```\n<hegemon-silent/>\n```\nThat's all.", "So:\n```\n<hegemon-silent/>\n```\nThat's all.", "So:\n```\n<hegemon-silent/>\n```\nThat's all."},
+		{"<lunokod-silent>The disk is full, look.</lunokod-silent>", "The disk is full, look.", "The disk is full, look."},
+		{"It answers `<lunokod-silent/>` then.", "It answers `<lunokod-silent/>` then.", "It answers `<lunokod-silent/>` then."},
+		{"So:\n```\n<lunokod-silent/>\n```\nThat's all.", "So:\n```\n<lunokod-silent/>\n```\nThat's all.", "So:\n```\n<lunokod-silent/>\n```\nThat's all."},
 		{"a < b and <b>bold</b>", "a < b and <b>bold</b>", "a < b and <b>bold</b>"}, {"SILENT reste", "SILENT reste", ""}, {"SILENT mode is on now", "SILENT mode is on now", "SILENT mode is on now"},
 		{"SILENT\nis the word", "SILENT\nis the word", "SILENT\nis the word"}, {"", "", ""},
 	} {
@@ -173,7 +173,7 @@ func TestShownText(t *testing.T) {
 			t.Errorf("%q: %q %q", c.in, a, b)
 		}
 	}
-	for _, whole := range []string{"One\n**S**\n\n- S\n```\nSI\n```\nSILENT\n\nend *S", "One <b> <hegemon-silent/> and two\n<hegemon-silent>\nthree four five six\n</hegemon-silent>\n`<hegemon-silent/>` is a < b", silentTag + " and here is more to say"} {
+	for _, whole := range []string{"One\n**S**\n\n- S\n```\nSI\n```\nSILENT\n\nend *S", "One <b> <lunokod-silent/> and two\n<lunokod-silent>\nthree four five six\n</lunokod-silent>\n`<lunokod-silent/>` is a < b", silentTag + " and here is more to say"} {
 		shown := ""
 		for i := range whole { // what's shown only grows
 			now := shownText(whole[:i+1], true)
@@ -247,7 +247,7 @@ func TestSilentTold(t *testing.T) {
 // Words that say something stay, whatever stands beside them; what's nothing to somebody who hasn't asked goes with the mark.
 func TestSilentBesideWords(t *testing.T) {
 	const real = "The upload has failed: the disk is full."
-	for _, words := range []string{real + "\n\n" + silentTag, silentTag + "\n\n" + real, real + "\n\nSILENT", "SILENT\n" + real, "<hegemon-silent>" + real + "</hegemon-silent>"} {
+	for _, words := range []string{real + "\n\n" + silentTag, silentTag + "\n\n" + real, real + "\n\nSILENT", "SILENT\n" + real, "<lunokod-silent>" + real + "</lunokod-silent>"} {
 		r := newNewsRig(t)
 		r.bgEnds()
 		r.says(words)
@@ -266,7 +266,7 @@ func TestSilentBesideWords(t *testing.T) {
 	r := newNewsRig(t)
 	r.userAsks("is it done?", "me")
 	from := r.seq()
-	if r.says("Yes, done.\n\n<hegemon-", "silent/>"); lastOf(r.c, "text").Text != "Yes, done." || strings.Contains(r.seen(from), "hegemon-") {
+	if r.says("Yes, done.\n\n<lunokod-", "silent/>"); lastOf(r.c, "text").Text != "Yes, done." || strings.Contains(r.seen(from), "lunokod-") {
 		t.Fatalf("%q", r.seen(from))
 	}
 }

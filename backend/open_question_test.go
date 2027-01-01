@@ -45,7 +45,7 @@ func (r *newsRig) event(id, says string) {
 	r.c.mu.Lock()
 	r.c.meta.Telling, r.c.meta.TellingID = []TaskNews{{What: newsDone, ID: "x", Title: "A"}}, "u-"+newsPrefix+id
 	r.c.mu.Unlock()
-	if st, resp := r.c.send(messageIn{Text: "**A**", ClientID: newsPrefix + id, From: "A task is done", note: "<hegemon-note>\n" + askAgain + "\n</hegemon-note>", byAgent: true, quiet: true}); st != 200 {
+	if st, resp := r.c.send(messageIn{Text: "**A**", ClientID: newsPrefix + id, From: "A task is done", note: "<lunokod-note>\n" + askAgain + "\n</lunokod-note>", byAgent: true, quiet: true}); st != 200 {
 		r.t.Fatal(st, resp)
 	}
 	r.taken()
@@ -150,7 +150,7 @@ func TestQuestionAnswered(t *testing.T) {
 	}
 	r.wantOpen("")
 	ask("4")
-	if note, _ := r.noteFor(messageIn{Text: "How is the roof?"}); !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "hegemon task go q4") { // asking back answers nothing
+	if note, _ := r.noteFor(messageIn{Text: "How is the roof?"}); !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "lunokod task go q4") { // asking back answers nothing
 		t.Fatal(note)
 	}
 	r.wantOpen("Which colour? Blue/Red")

@@ -8,7 +8,7 @@ import (
 )
 
 // Codex "couldn't load workspace requirements" (Dec 24): the chat lets the server go, and the end of the turn
-// then asked it for the limits: the whole of hegemon went down.
+// then asked it for the limits: the whole of lunokod went down.
 func TestCodexTurnEndsWithoutServer(t *testing.T) {
 	emptyState(t)
 	c := testChat(t, "cx-gone")
@@ -34,17 +34,17 @@ func TestEnginesRules(t *testing.T) {
 		c := testChat(t, "rules-"+engine)
 		c.meta.Engine = engine
 		text := rules(c)
-		for _, s := range []string{"hegemon handoff", "hegemon task add"} {
+		for _, s := range []string{"lunokod handoff", "lunokod task add"} {
 			if !strings.Contains(text, s) {
 				t.Errorf("%s isn't told of %q", engine, s)
 			}
 		}
-		if strings.Contains(text, "Claude there") || strings.Contains(text, "hegemon fresh") {
+		if strings.Contains(text, "Claude there") || strings.Contains(text, "lunokod fresh") {
 			t.Errorf("%s: %s", engine, text)
 		}
 		p := testChat(t, "planning-"+engine)
 		p.meta.Engine, p.meta.Project = engine, ""
-		if text := rules(p); !strings.Contains(text, "--new") || !strings.Contains(text, "hegemon task add --project") {
+		if text := rules(p); !strings.Contains(text, "--new") || !strings.Contains(text, "lunokod task add --project") {
 			t.Errorf("%s doesn't know what the chat over all projects is", engine)
 		}
 		c.meta.Session, c.meta.Told = "s", cxTold

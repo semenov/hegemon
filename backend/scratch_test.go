@@ -17,13 +17,13 @@ func TestScratch(t *testing.T) {
 	later := func(d time.Duration) { dropScratch(time.Now().Add(d)) }
 	mark := func(room string) string {
 		c := newChat(ChatMeta{ID: room, Of: r.c.meta.ID})
-		if env := c.localEnv(); !slices.Contains(env, "HEGEMON_TMP="+scratchOf(room)) {
+		if env := c.localEnv(); !slices.Contains(env, "LUNOKOD_TMP="+scratchOf(room)) {
 			t.Fatal(env)
 		}
 		write(t, filepath.Join(scratchOf(room), "x.txt"), "x")
 		return scratchOf(room)
 	}
-	if env := strings.Join(r.c.localEnv(), " "); strings.Contains(env, "HEGEMON_TMP") {
+	if env := strings.Join(r.c.localEnv(), " "); strings.Contains(env, "LUNOKOD_TMP") {
 		t.Fatal("a chat has one too: ", env)
 	}
 	now := time.Now().UnixMilli()

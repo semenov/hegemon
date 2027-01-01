@@ -19,7 +19,7 @@ import (
 // own (rooms.go) beside the project's chat, which stays free to talk in. Since the last step of the
 // plan every task goes by itself; one with its switch off (Todo.Auto) waits for Start, and the
 // project's switch holds them all (Paused). Claude decides ordinary things itself, and ends each
-// task with `hegemon task done` or `hegemon task blocked`; a blocked one waits for the user's answer
+// task with `lunokod task done` or `lunokod task blocked`; a blocked one waits for the user's answer
 // while the others go on (task_work.go).
 //
 // A task that changes nothing in the project's files (Todo.ReadOnly) doesn't take a turn in the queue:
@@ -562,7 +562,7 @@ func (c *Chat) stepJob(id string) {
 		if len(hangs) > 0 {
 			still = "\nSomething of yours still runs in the background. Nobody else can merge while you have the turn, so don't wait for it if you can do without: stop it if it isn't needed."
 		}
-		c.tellRoom(r, id, messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + still + "\n</hegemon-note>"})
+		c.tellRoom(r, id, messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<lunokod-note>\nThis message is from the app. " + mergeText(w) + still + "\n</lunokod-note>"})
 	case j.Err == "" && (!j.Cut || !cut) && c.expects(id): // an answer from another chat, in minutes: it keeps its place
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
@@ -925,12 +925,12 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 		said := permitNote(now, r.projectDir())
 		r.mu.Unlock()
 		if said != "" {
-			in.note += "\n\n<hegemon-note>\nThis is from the app. " + said + "\n</hegemon-note>"
+			in.note += "\n\n<lunokod-note>\nThis is from the app. " + said + "\n</lunokod-note>"
 		}
 		if job.Merge == mergeNow && w != nil {
-			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can meanwhile. " + mergeText(*w) + "\n</hegemon-note>"
+			in.note += "\n\n<lunokod-note>\nIt's this task's turn to merge, and nobody else can meanwhile. " + mergeText(*w) + "\n</lunokod-note>"
 		} else if job.Merge == mergeWaits && w != nil { // another has asked for it this very moment
-			in.note += "\n\n<hegemon-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</hegemon-note>"
+			in.note += "\n\n<lunokod-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</lunokod-note>"
 		}
 		if merges && back {
 			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: fromTasks, note: in.note, rules: in.rules}
@@ -942,7 +942,7 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 			in.Text, in.From = got.text, got.from
 			in.note = strings.TrimSpace(in.note + "\n\n" + got.note)
 		} else if !strings.HasPrefix(in.Text, "/") {
-			in.note = strings.TrimSpace(in.note + "\n\n" + strings.Replace(got.note, "\n</hegemon-note>", "\n\nWhat they wrote:\n"+got.text+"\n</hegemon-note>", 1))
+			in.note = strings.TrimSpace(in.note + "\n\n" + strings.Replace(got.note, "\n</lunokod-note>", "\n\nWhat they wrote:\n"+got.text+"\n</lunokod-note>", 1))
 		} else {
 			any = false
 		}
@@ -1196,9 +1196,9 @@ const blockedWords = briefWords
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and read what came of it. The aim is that as much as possible gets done. Nobody answers questions here while you work.
 {permits}
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
-- Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
-- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
-hegemon task add ` + titleArg + ` <<'EOF'
+- Log the main steps as you take them, a few per task, a short line each, in the user's language: lunokod task step "<what is done or found>"
+- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (lunokod task list). What the user might not want: only mention it in the report.
+lunokod task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know; the user's own words as a quote, each line with "> " before it>
 EOF
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
@@ -1212,16 +1212,16 @@ EOF
 - ` + cleanTask + `
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
-hegemon task done <<'EOF'
+lunokod task done <<'EOF'
 <what changed, what you assumed, what you couldn't check, if anything>
 EOF
 
-hegemon task blocked <<'EOF'
+lunokod task blocked <<'EOF'
 ` + blockedWords + `
 EOF
 (The names of the parts stay in English, what's in them is in the user's language. What is done already, and where the rest of the work is, goes into a step instead. If something is missing it isn't taken, and you're told what.)
 
-Only if no other task could go on here either (the project is broken and you can't put it back into a working state), instead of these: hegemon task stop, with why on standard input in the same way. It stops the whole list.
+Only if no other task could go on here either (the project is broken and you can't put it back into a working state), instead of these: lunokod task stop, with why on standard input in the same way. It stops the whole list.
 
 Then end your turn.`
 
@@ -1272,7 +1272,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 			s += ", and after it what they add."
 		}
 	case handed:
-		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped, don't begin anew: its commits, its files and the steps it logged stay (hegemon task show " + t.Key + "). The message below is the task as the user gave it, whole."
+		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped, don't begin anew: its commits, its files and the steps it logged stay (lunokod task show " + t.Key + "). The message below is the task as the user gave it, whole."
 	case t.Follows && t.Ready:
 		s += " It continues the work of this session."
 	case t.answered() && t.Asked != "":
@@ -1310,7 +1310,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + after(matterNote(t)) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</hegemon-note>"
+	return "<lunokod-note>\n" + s + after(matterNote(t)) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</lunokod-note>"
 }
 
 // after puts a part at the end, if there's one.
@@ -1332,9 +1332,9 @@ func (t Todo) lastHow() string {
 }
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
-const userNote = `<hegemon-note>
-The user writes this while you work on the task: take it into account and go on. If they ask something, answer that first, in one message of its own, short and plain: they read it on the task's page. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
-</hegemon-note>`
+const userNote = `<lunokod-note>
+The user writes this while you work on the task: take it into account and go on. If they ask something, answer that first, in one message of its own, short and plain: they read it on the task's page. The task still ends with ` + "`lunokod task done`" + ` or ` + "`lunokod task blocked`" + `.
+</lunokod-note>`
 
 // agentNote is userNote for what another agent says to it.
 func agentNote(by string, t Todo) string {
@@ -1342,7 +1342,7 @@ func agentNote(by string, t Todo) string {
 	if a := agreedOf(t); a != "" {
 		s += " What the user has agreed to for the whole matter: “" + a + "”, and nothing else."
 	}
-	return "<hegemon-note>\n" + s + "\nTake it into account and go on. The task still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
+	return "<lunokod-note>\n" + s + "\nTake it into account and go on. The task still ends with `lunokod task done` or `lunokod task blocked`.\n</lunokod-note>"
 }
 
 // autoNudge names the task again: one short enough to be done in a word was taken for talk, and
@@ -1350,7 +1350,7 @@ func agentNote(by string, t Todo) string {
 func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) string {
 	place, waits := "", ""
 	if len(awaited(t.ID)) > 0 {
-		waits = " If only waiting is left, for what you asked of others or for a long command: hegemon task wait."
+		waits = " If only waiting is left, for what you asked of others or for a long command: lunokod task wait."
 	}
 	if w != nil {
 		place = "\nYou work in " + w.Dir + ", on the branch " + w.Branch + "."
@@ -1358,10 +1358,10 @@ func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) strin
 			place += " It's your turn to merge, and nobody else can meanwhile. " + mergeText(*w)
 		}
 	}
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</hegemon-note>"
+	return "<lunokod-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</lunokod-note>"
 }
 
-const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."
+const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `lunokod task blocked`."
 
 // autoAnswer answers Claude's permission request or question in a task's conversation. Caller holds c.mu.
 func (c *Chat) autoAnswer(ask *Item) {

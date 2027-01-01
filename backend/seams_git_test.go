@@ -108,8 +108,8 @@ func TestSeamPlainTricks(t *testing.T) {
 		return ok
 	}
 	for _, s := range []string{
-		`hegemon heavy -- 'rm -rf ~/x; /bin/ls'`, `hegemon heavy -- ./evil/ls`, `hegemon heavy -- /tmp/evil/make test`,
-		"hegemon task done <<-'X'\n\tX\nrm x\nX", "hegemon task done <<'X'\nX\nrm x\nX",
+		`lunokod heavy -- 'rm -rf ~/x; /bin/ls'`, `lunokod heavy -- ./evil/ls`, `lunokod heavy -- /tmp/evil/make test`,
+		"lunokod task done <<-'X'\n\tX\nrm x\nX", "lunokod task done <<'X'\nX\nrm x\nX",
 		`printf -v 'a[$(rm -rf ~/x)]' y`, `printf -v PATH /tmp/evil; ls`,
 		`python/deploy.sh -m pytest`, `python3/../../other/x.sh -m pytest`,
 		`sed 's/[/]/;s/w src/../9' main.go`, `sed 's|[|]|;s|w /etc/x||' main.go`,
@@ -121,7 +121,7 @@ func TestSeamPlainTricks(t *testing.T) {
 		}
 	}
 	for _, s := range []string{
-		"hegemon task done <<'X'\nall done\nX", `printf '%s' x`, `hegemon heavy -- go test ./...`, `python3 -m pytest`, `python3.12 -m pytest`,
+		"lunokod task done <<'X'\nall done\nX", `printf '%s' x`, `lunokod heavy -- go test ./...`, `python3 -m pytest`, `python3.12 -m pytest`,
 		`sed 's/[0-9 ]*x/y/' main.go`, `diff main.go main.go`, `git diff HEAD~1`, `awk -F : '{print}' main.go`,
 		`xcodebuild -scheme App -destination generic/platform=iOS build`,
 	} {

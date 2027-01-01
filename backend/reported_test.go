@@ -215,7 +215,7 @@ func TestMoreAfterOthers(t *testing.T) {
 	if j := r.jobOf("A"); j.Report != "" || j.Before != "" {
 		t.Fatalf("%+v", j)
 	}
-	r.got("hegemon task blocked). Go on by this message")
+	r.got("lunokod task blocked). Go on by this message")
 	r.idle("A")
 	r.still("A")
 	r.reads("A")

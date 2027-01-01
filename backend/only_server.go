@@ -90,14 +90,14 @@ func tryLockState(what string) error {
 
 func orAnother(who string) string {
 	if who == "" {
-		return "another hegemon serve"
+		return "another lunokod serve"
 	}
 	return who
 }
 
 // lockForServing is the server's first step, before it writes anything.
 func lockForServing() error {
-	const me = "hegemon serve"
+	const me = "lunokod serve"
 	err := tryLockState(me)
 	if !errors.As(err, new(stateTaken)) {
 		return err

@@ -126,10 +126,10 @@ func TestAgentsNow(t *testing.T) {
 	}
 }
 
-// TOWER_AGENTS=1: the real programs on this Mac; no model is called.
+// LUNOKOD_AGENTS=1: the real programs on this Mac; no model is called.
 func TestAgentsLive(t *testing.T) {
-	if os.Getenv("TOWER_AGENTS") == "" {
-		t.Skip("TOWER_AGENTS not set")
+	if os.Getenv("LUNOKOD_AGENTS") == "" {
+		t.Skip("LUNOKOD_AGENTS not set")
 	}
 	forgetAgents(t)
 	for _, c := range agentChecks {

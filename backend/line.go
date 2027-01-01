@@ -14,19 +14,19 @@ import (
 	"time"
 )
 
-// The line for a thing there's only one of (`hegemon use`, use.go; hgm-mwyvn4, the user, Dec 26: "make it honest, and let the project's
+// The line for a thing there's only one of (`lunokod use`, use.go; hgm-mwyvn4, the user, Dec 26: "make it honest, and let the project's
 // manager change the priority"): who came first goes first, unless a manager has moved somebody (line_move.go).
 //
-// It's all in files beside the locks, so it needs no server, and one that's restarting holds nobody up. Each `hegemon use` has a ticket
+// It's all in files beside the locks, so it needs no server, and one that's restarting holds nobody up. Each `lunokod use` has a ticket
 // there, held by a lock as long as it lives: whoever died, however, is out of the line at once. The tickets only say whose turn it is.
-// That two never have the same thing at once is, as before, the lock on the thing itself: so a `hegemon use` from before Dec 26, which
+// That two never have the same thing at once is, as before, the lock on the thing itself: so a `lunokod use` from before Dec 26, which
 // knows no tickets, gets on with the others, only that its turn comes by chance.
 
 const (
 	ticketPrefix = "w-"
 	newTicket    = ".new-" // not whole yet
-	usingEnv     = "HEGEMON_USING"
-	runEnv       = "HEGEMON_RUN" // the long command it's in: its link (long_runner.go)
+	usingEnv     = "LUNOKOD_USING"
+	runEnv       = "LUNOKOD_RUN" // the long command it's in: its link (long_runner.go)
 )
 
 var (
@@ -40,7 +40,7 @@ func lineDir() string { return filepath.Join(locksDir(), ".line") }
 // movesFile has the places that aren't by the time of coming. Only the server writes it.
 func movesFile() string { return filepath.Join(lineDir(), "moves.json") }
 
-// ticket is one `hegemon use`, waiting or at work.
+// ticket is one `lunokod use`, waiting or at work.
 type ticket struct {
 	ID     string   `json:"id"`
 	Names  []string `json:"names"`

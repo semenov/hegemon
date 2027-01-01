@@ -13,7 +13,7 @@ import (
 
 // With "keep_dictations" in the config, as on the Mac Lunokod is made on (the user asked, Dec 22), every dictation is kept, to hear what was
 // said against what came out; anywhere else it's recognized and forgotten (Dec 31). What the new way hears (hearing.go) is never kept, there too: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
-// beside it. Dropped ones too, marked. `hegemon dictations [days]`
+// beside it. Dropped ones too, marked. `lunokod dictations [days]`
 // sums them up. About 2 MB a minute; nothing deletes them.
 
 type dictationRecord struct {
@@ -65,7 +65,7 @@ func cmdDictations(args []string) error {
 	if len(args) > 0 {
 		v, err := strconv.Atoi(args[0])
 		if err != nil || v < 1 {
-			return fmt.Errorf("usage: hegemon dictations [days]")
+			return fmt.Errorf("usage: lunokod dictations [days]")
 		}
 		n = v
 	}

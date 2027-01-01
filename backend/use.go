@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-// `hegemon use <name> -- <command>`: holds a thing there's only one of on this Mac (a simulator, the phone,
+// `lunokod use <name> -- <command>`: holds a thing there's only one of on this Mac (a simulator, the phone,
 // a port) while the command runs; others that ask for it wait in line (line.go). For tasks done at once (copies.go), in any
 // project. A lock on a file, so it's free as soon as the process ends, however it does.
 
-const useUsage = "usage: hegemon use <name>[,<name>] -- <command>: runs it once nobody else uses these (a simulator, the phone, a port); who comes first goes first"
+const useUsage = "usage: lunokod use <name>[,<name>] -- <command>: runs it once nobody else uses these (a simulator, the phone, a port); who comes first goes first"
 
-func locksDir() string { return envOr("HEGEMON_LOCKS", filepath.Join(homeDir, ".hegemon", "locks")) }
+func locksDir() string { return envOr("LUNOKOD_LOCKS", ourHome("locks")) }
 
 func cmdUse(args []string) error {
 	i := slices.Index(args, "--")
@@ -37,7 +37,7 @@ func cmdUse(args []string) error {
 			return fmt.Errorf("%q can't be a name: letters, digits, '.', '_' and '-'", n)
 		}
 		if n == roomName {
-			return fmt.Errorf("%s is the line for room on the computer: hegemon heavy -- <command>", n)
+			return fmt.Errorf("%s is the line for room on the computer: lunokod heavy -- <command>", n)
 		}
 		f, err := os.OpenFile(filepath.Join(locksDir(), n), os.O_RDWR|os.O_CREATE, 0o600)
 		if err != nil {
@@ -48,7 +48,7 @@ func cmdUse(args []string) error {
 	}
 	words := clip(oneLine(shellLine(args[2:])), 200)
 	me, err := enterLine(ticket{Names: names, At: time.Now().UnixNano(), Pid: os.Getpid(), Pids: ownPids(), Dir: here, Cmd: words,
-		Chat: os.Getenv("HEGEMON_CHAT"), Run: os.Getenv(runEnv), Within: os.Getenv(usingEnv)})
+		Chat: os.Getenv("LUNOKOD_CHAT"), Run: os.Getenv(runEnv), Within: os.Getenv(usingEnv)})
 	if err != nil {
 		return err
 	}

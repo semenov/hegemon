@@ -38,7 +38,7 @@ import (
 // The queue goes on meanwhile. Only where a task has ended and nothing else is at work, the next one isn't started: the
 // restart comes first, in seconds (holdTasks, holdMoment at most). A task that's just begun when the server cuts in goes on too.
 //
-// Only the server launchd runs does this; a scratch one with TOWER_SELF_RESTART=1 (its starting again is
+// Only the server launchd runs does this; a scratch one with LUNOKOD_SELF_RESTART=1 (its starting again is
 // up to whoever set that).
 
 const (
@@ -373,8 +373,8 @@ func (u *updater) cutIn() bool {
 }
 
 func updateLoop() {
-	forced := os.Getenv("TOWER_SELF_RESTART") != ""
-	if os.Getenv("TOWER_STATE") != "" && !forced {
+	forced := os.Getenv("LUNOKOD_SELF_RESTART") != ""
+	if os.Getenv("LUNOKOD_STATE") != "" && !forced {
 		return
 	}
 	label := ownService()
@@ -436,10 +436,10 @@ var trialFiles = []string{"chats", "rooms", "topics", "tasks", "folders.json", "
 
 var trialOK = regexp.MustCompile(`(?m)^trial ok: (\d+) chats$`)
 
-// tryNew runs `hegemon trial` of the new file on a copy of the chats: whether macOS lets it run, and
+// tryNew runs `lunokod trial` of the new file on a copy of the chats: whether macOS lets it run, and
 // it reads what's there. An older version doesn't know the command, and doesn't pass.
 func tryNew(path string) error {
-	dir, err := os.MkdirTemp("", "hegemon-trial")
+	dir, err := os.MkdirTemp("", "lunokod-trial")
 	if err != nil {
 		return err
 	}
@@ -473,7 +473,8 @@ func tryNew(path string) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "trial")
 	cmd.Dir = dir
-	cmd.Env = append(cleanEnv(), "TOWER_STATE="+state, "TOWER_CONFIG="+filepath.Join(dir, "config.json"))
+	cmd.Env = append(cleanEnv(), "LUNOKOD_STATE="+state, "LUNOKOD_CONFIG="+filepath.Join(dir, "config.json"),
+		"TOWER_STATE="+state, "TOWER_CONFIG="+filepath.Join(dir, "config.json")) // what a version from before Jan 1, 2027 reads
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -495,7 +496,7 @@ func tryNew(path string) error {
 // cmdTrial is the new version's part: all that a start does with what's saved, short of moving folders
 // about (loadChats), connecting and starting Claude.
 func cmdTrial() error {
-	if os.Getenv("TOWER_STATE") == "" || os.Getenv("TOWER_CONFIG") == "" {
+	if os.Getenv("LUNOKOD_STATE") == "" || os.Getenv("LUNOKOD_CONFIG") == "" {
 		return errors.New("trial is what the server runs to try a new version, on a copy of its state")
 	}
 	conf()
@@ -567,14 +568,17 @@ func cmdRevive(args []string) error {
 		return err
 	}
 	label := args[1]
-	_, file := serviceJob(label)
-	err = revive(old, 30*time.Second, func() int { pid, _ := serviceJob(label); return pid }, func() error {
+	_, file := jobNow(label)
+	err = revive(old, 30*time.Second, func() int { pid, _ := jobNow(label); return pid }, func() error {
 		if file == "" {
 			return errors.New("the service's file isn't known")
 		}
 		return registerService(label, file)
 	})
-	if path, perr := os.Executable(); perr == nil && watchNew(path, 20*time.Second, 2*time.Minute, func() (int, string) { return serviceJob(label) }) {
+	if path, perr := os.Executable(); perr == nil && watchNew(path, 20*time.Second, 2*time.Minute, func() (int, string) { return jobNow(label) }) {
+		if _, now := jobNow(label); now != file { // it has gone over to the new name
+			label, file = serviceLabel, now
+		}
 		return registerService(label, file)
 	}
 	return err

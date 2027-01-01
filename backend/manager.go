@@ -81,7 +81,7 @@ var (
 
 const (
 	newsTries   = 3
-	newsReport  = 4000 // of a report; the rest is in hegemon task show
+	newsReport  = 4000 // of a report; the rest is in lunokod task show
 	newsMost    = 16000
 	newsKept    = 200
 	maxByItself = 5 // tasks the chat adds, starts or answers with no word of the user's in between
@@ -589,10 +589,10 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 	}
 	nothing := "\n\nIf nothing follows from it, which is usual, answer with " + silentAnswer + ": then the user sees nothing of this."
 	nothing = cmp.Or(sortAsk(news), nothing)
-	note = "<hegemon-note>\n" + intro + "\n\n" +
+	note = "<lunokod-note>\n" + intro + "\n\n" +
 		strings.Join(told, "\n") + more +
 		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that. " + askAgain +
-		nothing + "\n</hegemon-note>"
+		nothing + "\n</lunokod-note>"
 	return from, strings.Join(shown, "\n\n"), note
 }
 
@@ -656,7 +656,7 @@ func (n TaskNews) shortened() string {
 	if n.Whole == 0 {
 		return ""
 	}
-	return fmt.Sprintf(" (SHORTENED: %d of %d characters are here. Read it whole before you judge it: hegemon task show %s)", len([]rune(n.Text)), n.Whole, n.Key)
+	return fmt.Sprintf(" (SHORTENED: %d of %d characters are here. Read it whole before you judge it: lunokod task show %s)", len([]rune(n.Text)), n.Whole, n.Key)
 }
 
 // words is one of the news for the agent.
@@ -696,15 +696,15 @@ func (n TaskNews) words() string {
 	case newsTalked:
 		return who + " still needs the user, but asks something else now: they talked it over there with its agent and haven't decided. They see it there, so don't ask it here" + more + ":" + body
 	case newsFailed:
-		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (hegemon task start)." + by + " Why" + more + ":" + body
+		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (lunokod task start)." + by + " Why" + more + ":" + body
 	case newsQuiet:
-		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (hegemon task runs " + n.Key + "), and put it right if it does. " + insideWords + ". The command: " + n.Text
+		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (lunokod task runs " + n.Key + "), and put it right if it does. " + insideWords + ". The command: " + n.Text
 	case newsHolds:
 		what := "A command that you started here yourself holds up others: "
 		end := "end the process that hangs, whatever it is."
 		if n.Key != "" {
 			what = "The session of " + who + " holds up others with a command of its own: "
-			end = "end the process that hangs (hegemon task runs " + n.Key + " lists them, hegemon task halt " + n.Key + " <process number> ends one), and say it to the session if it has to know (hegemon task answer)."
+			end = "end the process that hangs (lunokod task runs " + n.Key + " lists them, lunokod task halt " + n.Key + " <process number> ends one), and say it to the session if it has to know (lunokod task answer)."
 		}
 		return what + n.Text + " See whether it hangs. " + insideWords + ". If it only takes long, leave it. If it hangs: see that what it has made isn't lost, and " + end
 	case newsStopped:
@@ -731,7 +731,7 @@ func (n TaskNews) words() string {
 	case newsLetGo:
 		return "The user has let the project's tasks go on."
 	case newsHalted:
-		return "The project's tasks have stopped by themselves, none starts until they're let go on: by the user, or by you once the cause is gone (hegemon task start all). The user has got a notification. Why: " + n.Text
+		return "The project's tasks have stopped by themselves, none starts until they're let go on: by the user, or by you once the cause is gone (lunokod task start all). The user has got a notification. Why: " + n.Text
 	case newsLimit:
 		return n.Text
 	case newsSaid:
@@ -752,12 +752,12 @@ const managerRev = 23
 // managerPrompt is the role itself, for every project's chat, whatever its agent.
 const managerPrompt = `You are the manager of this project. You answer for its tasks: that they're the right ones, that they come to their end, and that what was agreed with the user gets done; and for its dealings with other projects. You don't do the tasks' work yourself, their sessions do.
 
-- The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…" (hegemon task later, below).
+- The app tells you by itself, in a message with a lunokod-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…" (lunokod task later, below).
 - Look at each on the surface, without going into the code: is it the right task, done by the agent and model the user wanted, does the report say that what they asked for was done, does anything in it go against what was agreed here, or was something left undone?
 - Mostly there's nothing to say. Then answer such a message with ` + silentAnswer + `, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
 ` + silentPrompt + `
 - Do something when it follows from this conversation: go on with what you promised, add the next task you agreed on with the user, start or answer a task with what they have already decided here. Write to the user only when they gain something by it: what they must decide, what went wrong and what you suggest, a promised word, a whole matter finished. Then briefly, and if you did something, say what.
-- A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
+- A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with lunokod task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (lunokod task answer); don't decide in their place.
 ` + managePrompt + `
 ` + orderPrompt + `
 ` + ledgerPrompt + `

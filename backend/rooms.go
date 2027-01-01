@@ -277,7 +277,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 		b.WriteString("- the whole list is on hold, by the user: none starts\n")
 		if a.Why != "" {
 			b.Reset()
-			b.WriteString("- the whole list has stopped, none starts until it's let go on (hegemon task start all): " + clip(oneLine(a.Why), 300) + "\n")
+			b.WriteString("- the whole list has stopped, none starts until it's let go on (lunokod task start all): " + clip(oneLine(a.Why), 300) + "\n")
 		}
 	}
 	line := func(what string, t Todo, more string) {
@@ -312,7 +312,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 		default:
 			left++
 			if who, why, ok := t.stoppedBy(); ok && who != "" {
-				line("stopped by its manager, waits for hegemon task start", t, why)
+				line("stopped by its manager, waits for lunokod task start", t, why)
 				continue
 			} else if ok {
 				line("stopped by the user, who starts it again themselves", t, "")
@@ -377,7 +377,7 @@ func (c *Chat) tasksNote() (note, text string) {
 	}
 	about += c.aroundNote()
 	if c.meta.TaskRules != "" {
-		about += "\nThe project's rules for tasks, which each of them gets (hegemon parallel):\n" + c.meta.TaskRules
+		about += "\nThe project's rules for tasks, which each of them gets (lunokod parallel):\n" + c.meta.TaskRules
 	}
 	text = list + about
 	open := "" // an agent that begins, or has lost the conversation, gets what's open too
@@ -402,11 +402,11 @@ func (c *Chat) tasksNote() (note, text string) {
 	}
 	if changes != "" {
 		about = ""
-		note = "<hegemon-note>\nWhat has changed in the list of the project's tasks since you were last told (don't mention this note); the rest stands as it was:\n" + changes
+		note = "<lunokod-note>\nWhat has changed in the list of the project's tasks since you were last told (don't mention this note); the rest stands as it was:\n" + changes
 	} else if list == "" {
-		note = "<hegemon-note>\nThe project has no tasks now."
+		note = "<lunokod-note>\nThe project has no tasks now."
 	} else {
-		note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
+		note = "<lunokod-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
 	}
 	if changes == "" && len(c.meta.Telling) > 0 && list != "" { // with the news of them: only how the list stands
 		short := []string{}
@@ -418,11 +418,11 @@ func (c *Chat) tasksNote() (note, text string) {
 		if note = ""; len(short) > 0 {
 			note = "\nThe rest of the list now:\n" + strings.Join(short, "\n")
 		}
-		note = "<hegemon-note>" + note
+		note = "<lunokod-note>" + note
 	}
 	note += about + open
 	if f := c.inFolder(); f != nil {
 		note += "\nWhile " + f.Key + " is being done, change nothing in this folder yourself: its session works there."
 	}
-	return note + "\n</hegemon-note>", text
+	return note + "\n</lunokod-note>", text
 }

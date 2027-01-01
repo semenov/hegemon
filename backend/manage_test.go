@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// from is `hegemon task ...` in the project's chat, in its words "do X". Chat is r.c's, or HQ's.
+// from is `lunokod task ...` in the project's chat, in its words "do X". Chat is r.c's, or HQ's.
 func (r *autoRig) from(how, id, part, text string) (string, error) {
 	return handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: how, Key: r.todo(id).Key, Part: part, Text: text})
 }
@@ -99,7 +99,7 @@ func TestHaltWhole(t *testing.T) {
 	r.mustSay("A", "wait", "", "Noted")
 	r.idle("A")
 	waitFor(t, "aside", func() bool { return r.parked("A") })
-	if _, err := r.from("stop", "A", "", "x"); err == nil || !strings.Contains(err.Error(), "hegemon task halt") {
+	if _, err := r.from("stop", "A", "", "x"); err == nil || !strings.Contains(err.Error(), "lunokod task halt") {
 		t.Fatal(err)
 	}
 	r.manages("halt", "A", "r1", "It hung on the stand", "r1 is stopped")
@@ -199,7 +199,7 @@ func TestQuietToManager(t *testing.T) {
 		for _, x := range slices.Concat(r.c.meta.News, r.c.meta.Telling) {
 			if x.What == newsQuiet {
 				n++
-				if w := x.words(); !strings.Contains(w, "r1, Tests of A") || !strings.Contains(w, "hegemon task runs "+r.c.todos[r.c.todoAt("A")].Key) {
+				if w := x.words(); !strings.Contains(w, "r1, Tests of A") || !strings.Contains(w, "lunokod task runs "+r.c.todos[r.c.todoAt("A")].Key) {
 					t.Error(w)
 				}
 			}

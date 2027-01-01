@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -186,7 +185,7 @@ var farTime = 90 * time.Second
 
 // farWays: not to a folder on this computer, whose own hooks a push would run; there's nobody there to review it either. Tests and staged
 // servers have nothing else.
-var farWays = "https:http:ssh:git" + map[bool]string{true: ":file"}[os.Getenv("TOWER_AGENTS") == "staged"]
+var farWays = "https:http:ssh:git" + map[bool]string{true: ":file"}[envOr("LUNOKOD_AGENTS", "") == "staged"]
 
 // farGit is git with the server: it asks nobody, and nothing runs that the repository itself names (git_view.go: hooks, credential.helper, a
 // remote's programs), since agents could have written it and this is outside their sandbox. So it doesn't know the remotes either: it's given
@@ -1052,7 +1051,7 @@ func requestTodo(id string, body json.RawMessage) (int, any) {
 
 func fixText(said string, why []string) string {
 	return strings.TrimSpace(said + "\n\nThe task's branch can't be sent for review as it is:\n" + strings.Join(why, "\n") +
-		"\nPut it right on the task's own branch, in this copy: git fetch there, then git rebase --onto origin/<that branch> <where your work begins>, so that only your commits are on it (or merge what others added to it); a name that's taken is changed with hegemon repos request. Check that all still works. Push nothing: the user sends it once you've reported.")
+		"\nPut it right on the task's own branch, in this copy: git fetch there, then git rebase --onto origin/<that branch> <where your work begins>, so that only your commits are on it (or merge what others added to it); a name that's taken is changed with lunokod repos request. Check that all still works. Push nothing: the user sends it once you've reported.")
 }
 
 // remarksText passes on what the reviewers wrote: anybody can write there, so it's said whose words they are.
@@ -1141,10 +1140,10 @@ func (c *Chat) sendRequests(t Todo, main string, heads map[string]string) (sent 
 
 // ---- the commands ----
 
-// draftRequest: `hegemon repos request` in a task's session: what the request is to say, once the person sends it.
+// draftRequest: `lunokod repos request` in a task's session: what the request is to say, once the person sends it.
 func (c *Chat) draftRequest(r localRequest, room *Chat) (string, error) {
 	if room == nil {
-		return "", errors.New("the task's own session writes that, the one that knows what was done. To send a branch: hegemon repos send <task>")
+		return "", errors.New("the task's own session writes that, the one that knows what was done. To send a branch: lunokod repos send <task>")
 	}
 	room.mu.Lock()
 	id := room.meta.Task
@@ -1179,9 +1178,9 @@ func (c *Chat) draftRequest(r localRequest, room *Chat) (string, error) {
 	return "Noted. Nothing was sent: the user sees it on the task's page once it's done, and sends it from there if they want to. The report needs no question about it.", nil
 }
 
-const requestUsage = `hegemon repos request <repository> --title "<title>" [--branch <name on the server>], the text on standard input`
+const requestUsage = `lunokod repos request <repository> --title "<title>" [--branch <name on the server>], the text on standard input`
 
-// sendCommand: `hegemon repos send <task>` in the project's chat: what would go, and with --agreed it goes. That only the person's word allows
+// sendCommand: `lunokod repos send <task>` in the project's chat: what would go, and with --agreed it goes. That only the person's word allows
 // it, forAgents sees to.
 func (c *Chat) sendCommand(r localRequest, room *Chat) (string, error) {
 	if room != nil {
@@ -1191,7 +1190,7 @@ func (c *Chat) sendCommand(r localRequest, room *Chat) (string, error) {
 	t := c.findTask(r.Key)
 	if t == nil {
 		c.mu.Unlock()
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", r.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", r.Key)
 	}
 	x, main := t.own(), c.mainDir()
 	c.mu.Unlock()
@@ -1244,7 +1243,7 @@ func (c *Chat) sendCommand(r localRequest, room *Chat) (string, error) {
 	if n == 0 {
 		return b.String(), nil
 	}
-	return b.String() + "\nIf the user has asked for just this, or once they say yes: hegemon repos send " + x.Key + " --agreed. It sends all of the above.", nil
+	return b.String() + "\nIf the user has asked for just this, or once they say yes: lunokod repos send " + x.Key + " --agreed. It sends all of the above.", nil
 }
 
 // mergedThere is the branches ("repository task") whose requests were accepted: here they look unmerged until the main branch is fetched, and

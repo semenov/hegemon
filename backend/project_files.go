@@ -716,7 +716,7 @@ func projectPicture(c content) ([]byte, error) {
 			return data, nil
 		}
 	}
-	tmp, err := os.CreateTemp("", "hegemon-file-*"+filepath.Ext(c.at))
+	tmp, err := os.CreateTemp("", "lunokod-file-*"+filepath.Ext(c.at))
 	if err != nil {
 		return nil, err
 	}

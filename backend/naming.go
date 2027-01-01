@@ -166,7 +166,7 @@ func askCodexOnce(a allocation, model, text string, wait time.Duration, more ...
 		args = append(args, "-m", m)
 	}
 	var extra []string // as in cxSpawn
-	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
+	json.Unmarshal([]byte(os.Getenv("LUNOKOD_CODEX_ARGS")), &extra)
 	out, err := askOnce(wait, text, bin, slices.Concat(args, more, extra, []string{"-"})...)
 	return a.codexResult(model, out), err
 }

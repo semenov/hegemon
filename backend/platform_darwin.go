@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 // All that ties the server to macOS; what each is for: platform.go.
@@ -427,9 +429,10 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 
 // ---- who asks on the socket (keys_closed.go) ----
 
-const appID, appTeam = "ai.semenov.hegemon", "5453DCJL87"
+// oldAppID was the Mac app's until Jan 1, 2027; it's let in as long as it may still be there.
+const appID, oldAppID, appTeam = "app.lunokod", "ai.semenov.hegemon", "5453DCJL87"
 
-var appJob = regexp.MustCompile(`(?m)^(\d+)\s+\S+\s+application\.` + regexp.QuoteMeta(appID) + `\.[\d.]+$`)
+var appJob = regexp.MustCompile(`(?m)^(\d+)\s+\S+\s+application\.` + `(?:` + regexp.QuoteMeta(appID) + `|` + regexp.QuoteMeta(oldAppID) + `)\.[\d.]+$`)
 
 // askedByApp: at the other end is our Mac app. Its signature alone doesn't say so: a program can connect, leave the connection to
 // a child of its own and turn into the app (exec). So it's also the one that launchd started as the app.
@@ -458,7 +461,7 @@ func isApp(pid int) error {
 	if !slices.ContainsFunc(appJob.FindAllSubmatch(out, -1), func(m [][]byte) bool { return string(m[1]) == strconv.Itoa(pid) }) {
 		return fmt.Errorf("process %d isn't the app", pid)
 	}
-	signed := `-R=anchor apple generic and identifier "` + appID + `" and certificate leaf[subject.OU] = "` + appTeam + `"`
+	signed := `-R=anchor apple generic and (identifier "` + appID + `" or identifier "` + oldAppID + `") and certificate leaf[subject.OU] = "` + appTeam + `"`
 	if out, err := exec.Command("/usr/bin/codesign", "--verify", signed, strconv.Itoa(pid)).CombinedOutput(); err != nil {
 		return fmt.Errorf("process %d isn't signed as the app: %s", pid, strings.TrimSpace(string(out)))
 	}
@@ -467,13 +470,17 @@ func isApp(pid int) error {
 
 // ---- launchd ----
 
-var agentLabel = envOr("TOWER_SERVICE", "ai.semenov.hegemon")
+// serviceLabel isn't the app's own id: launchd has a job for that too.
+var serviceLabel = envOr("LUNOKOD_SERVICE", "app.lunokod.server")
 
-// oldAgentLabel is the LaunchAgent from before the rename: install replaces it.
-const oldAgentLabel = "ai.semenov.tower"
+const oldServiceName = "ai.semenov.hegemon"
 
 func launchAgents() string { return filepath.Join(homeDir, "Library", "LaunchAgents") }
-func agentPath() string    { return filepath.Join(launchAgents(), agentLabel+".plist") }
+
+func serviceFile(label string) string { return filepath.Join(launchAgents(), label+".plist") }
+
+// swapPaths has two paths change places in one step.
+func swapPaths(a, b string) error { return unix.RenamexNp(a, b, unix.RENAME_SWAP) }
 
 // installService has `<self> serve` run in the background now, at login, and again whenever it ends.
 func installService(self, path, logPath string) (notes []serviceNote, err error) {
@@ -496,28 +503,24 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, agentLabel, xmlEscape(self), env, xmlEscape(logPath), xmlEscape(logPath))
+`, serviceLabel, xmlEscape(self), env, xmlEscape(logPath), xmlEscape(logPath))
 	os.MkdirAll(launchAgents(), 0o755)
 	os.MkdirAll(filepath.Dir(logPath), 0o755)
-	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
+	if err := os.WriteFile(serviceFile(serviceLabel), []byte(plist), 0o644); err != nil {
 		return nil, err
 	}
-	if out, err := exec.Command("plutil", "-lint", agentPath()).CombinedOutput(); err != nil {
+	if out, err := exec.Command("plutil", "-lint", serviceFile(serviceLabel)).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("plist doesn't validate: %s", out)
 	}
-	exec.Command("launchctl", "bootout", launchdDomain()+"/"+oldAgentLabel).Run()
-	os.Remove(filepath.Join(launchAgents(), oldAgentLabel+".plist"))
-	return nil, registerService(agentLabel, agentPath())
+	return nil, registerService(serviceLabel, serviceFile(serviceLabel))
 }
 
 // serviceReady: launchd is always there to ask.
 func serviceReady() error { return nil }
 
-// serviceName is what launchd knows us by; serviceProgram is the file it starts, "" if there's no such job.
-func serviceName() string { return agentLabel }
-
-func serviceProgram() string {
-	data, _ := os.ReadFile(agentPath())
+// programOf is the file that the job starts, "" if there's no such job.
+func programOf(label string) string {
+	data, _ := os.ReadFile(serviceFile(label))
 	m := regexp.MustCompile(`<array><string>([^<]+)</string><string>serve</string>`).FindSubmatch(data)
 	if m == nil {
 		return ""
@@ -525,15 +528,18 @@ func serviceProgram() string {
 	return strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(string(m[1]))
 }
 
-func uninstallService() error {
-	exec.Command("launchctl", "bootout", launchdDomain()+"/"+agentLabel).Run()
-	os.Remove(agentPath())
+func uninstallService() error { return dropService(serviceName()) }
+
+// dropService ends the job and forgets it. Ending our own, it may not come back from it: so the file goes first.
+func dropService(label string) error {
+	os.Remove(serviceFile(label))
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+label).Run()
 	return nil
 }
 
 // stopService ends the server until registerService.
 func stopService() error {
-	exec.Command("launchctl", "bootout", launchdDomain()+"/"+agentLabel).Run()
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+serviceName()).Run()
 	return nil
 }
 
@@ -549,7 +555,7 @@ func openLink(link string) bool {
 
 // sayOnScreen is for when the server can't even start, so no phone can be told. Not from a scratch server.
 func sayOnScreen(text string) {
-	if os.Getenv("TOWER_STATE") != "" {
+	if os.Getenv("LUNOKOD_STATE") != "" {
 		return
 	}
 	note := filepath.Join(stateDir, "said-on-screen") // launchd starts us again every ten seconds

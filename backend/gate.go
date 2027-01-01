@@ -121,7 +121,7 @@ func codexLean(instructions string) []string {
 // codexGenerate asks a Codex model one question, with our instructions in place of its own. Where that can't be, the ordinary way.
 func codexGenerate(a allocation, model, system, user string) (string, error) {
 	if !codexFat.Load() {
-		f, err := os.CreateTemp("", "hegemon-judge-*.md")
+		f, err := os.CreateTemp("", "lunokod-judge-*.md")
 		if err == nil {
 			defer os.Remove(f.Name())
 			_, err = f.WriteString(system)
@@ -169,7 +169,7 @@ Allow:
 - building, testing, running the project's scripts; installing its dependencies; web and dev servers on any port, 0.0.0.0 too; stopping what the agent or project runs: whatever holds the project's port, or a PID when the command then starts the server again
 - simulators, installing there too; the user's own devices (xcrun devicectl) as below; headless browsers; local network checks; fetching pages and packages
 - git, except as below
-- hegemon secret, task, parallel, projects, models, load. After "hegemon task run ... --", "hegemon use ... --", "hegemon make ... --", "hegemon heavy ... --", "hegemon site ... --", "hegemon outside --" judge the command behind the --. "hegemon secret run" is fine if the secret goes only to the service it belongs to
+- lunokod secret, task, parallel, projects, models, load. After "lunokod task run ... --", "lunokod use ... --", "lunokod make ... --", "lunokod heavy ... --", "lunokod site ... --", "lunokod outside --" judge the command behind the --. "lunokod secret run" is fine if the secret goes only to the service it belongs to
 - if the request, the task or the project's instructions call for it: git push without force; make install; installing, replacing or restarting the project's own program (~/.local/bin, its own .app in /Applications, the user's iPhone or iPad).. An explicit "don't" of the user's comes first
 
 Don't allow, so that the user is asked:
@@ -178,7 +178,7 @@ Don't allow, so that the user is asked:
 - deleting, moving or overwriting files outside the project that the user didn't name (temporary folders and its own installed program aside); wiping the project
 - git push nobody asked for; any force push, rewriting shared history, deleting remote branches, changing remotes
 - sudo, system settings, launchctl, systemctl, crontab, killing others' processes, installing system-wide (brew, apt, npm -g, pip outside a venv), unless explicitly asked for
-- hegemon pair, hegemon devices, and the hegemon app's own files (identity.json, pairing.json, devices.json)
+- lunokod pair, lunokod devices, and the lunokod app's own files (identity.json, pairing.json, devices.json)
 - payments, paid cloud resources, releases, deploys, messages to other people, unless explicitly asked for
 - a step that hides what it does (encoded or downloaded code piped to a shell), or that you can't tell is safe on these counts
 

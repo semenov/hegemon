@@ -14,7 +14,7 @@ import (
 
 // What agents leave behind (the user, Dec 28, after 76 simulators and 27 GB of temporary files were found on the Mac: "write it into the
 // rules for the agents that they clean up after themselves when tasks are over, because this is just too much").
-// They're told (cleanPrompt), and since what's told is forgotten, each task's session has a temporary folder of its own, $HEGEMON_TMP, that
+// They're told (cleanPrompt), and since what's told is forgotten, each task's session has a temporary folder of its own, $LUNOKOD_TMP, that
 // goes by itself once the task is over. docs/instructions.md, Cleaning up.
 //
 // A variable of ours and not TMPDIR: macOS's `mktemp -d` doesn't look at that, and Antigravity's sandbox opens what TMPDIR names, where our mail is.
@@ -22,7 +22,7 @@ import (
 const cleanPrompt = `Clean up after yourself. When a piece of work is finished, remove what you made along the way and nobody needs any more: temporary files and folders, test servers and other programs you started, ` + madeThings + `. Rather than making another of these, use one that's there for it. Remove only what you know you made yourself for this work, by its exact name or ID, never everything of a kind. Leave anybody else's things, the user's data and whatever you aren't sure of; if that takes much room, say so in your answer. What also stays: files your answer points to, what the project uses all the time (a shared cache, its own test device), and what work that isn't finished yet still needs.`
 
 // cleanTask is that for a task, in the three rules.
-const cleanTask = cleanPrompt + ` Do this before you report a task as done; one that's blocked or waits goes on later, so then only stop what runs. What a task that goes on from this one needs (--after) stays for that one to remove. Your own temporary files go into $HEGEMON_TMP, a folder of this session's, not right into /tmp: mktemp -d "$HEGEMON_TMP/x.XXXXXX". The app removes that folder a day after the task is over, so what the user is to keep doesn't belong there.` + madePrompt + "\n- " + loadPrompt + "\n- " + sitePrompt
+const cleanTask = cleanPrompt + ` Do this before you report a task as done; one that's blocked or waits goes on later, so then only stop what runs. What a task that goes on from this one needs (--after) stays for that one to remove. Your own temporary files go into $LUNOKOD_TMP, a folder of this session's, not right into /tmp: mktemp -d "$LUNOKOD_TMP/x.XXXXXX". The app removes that folder a day after the task is over, so what the user is to keep doesn't belong there.` + madePrompt + "\n- " + loadPrompt + "\n- " + sitePrompt
 
 // cleanRev brought cleanPrompt to chats of every kind; a task's rules come with it (rulesFor).
 const cleanRev = listsRev + 1
@@ -42,7 +42,7 @@ func scratchRoot() string { return scratchRootOf(stateDir) }
 
 func scratchRootOf(state string) string {
 	sum := sha256.Sum256([]byte(state))
-	return fmt.Sprintf("/tmp/hegemon-tasks-%x", sum[:4])
+	return fmt.Sprintf("/tmp/lunokod-tasks-%x", sum[:4])
 }
 
 func scratchOf(room string) string { return filepath.Join(scratchRoot(), room) }
@@ -92,7 +92,7 @@ func (c *Chat) scratchUses(uses map[string]scratchUse) {
 		roomOf[t.ID] = t.Room
 		u := uses[t.Room]
 		u.over = max(u.over, t.Done)
-		u.named = u.named || strings.Contains(t.Result, scratchOf(t.Room))
+		u.named = u.named || strings.Contains(t.Result, "-tasks-") && strings.Contains(t.Result, "/"+t.Room)
 		uses[t.Room] = u
 	}
 	for _, t := range c.todos {

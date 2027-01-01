@@ -12,12 +12,12 @@ import (
 // TestCompactLive has a chat with each real agent compact itself, and looks at what the agent knows after it. On
 // scratch projects; it spends the plans of all four, a little. Read the records before believing a NO.
 //
-//	TOWER_COMPACT_LIVE=1 [TOWER_PARITY_ONLY=claude,codex,back-claude] [TOWER_PARITY_OUT=dir] go test -run TestCompactLive -count=1 .
+//	LUNOKOD_COMPACT_LIVE=1 [LUNOKOD_PARITY_ONLY=claude,codex,back-claude] [LUNOKOD_PARITY_OUT=dir] go test -run TestCompactLive -count=1 .
 func TestCompactLive(t *testing.T) {
-	if os.Getenv("TOWER_COMPACT_LIVE") == "" {
-		t.Skip("TOWER_COMPACT_LIVE=1 has the real agents compact")
+	if os.Getenv("LUNOKOD_COMPACT_LIVE") == "" {
+		t.Skip("LUNOKOD_COMPACT_LIVE=1 has the real agents compact")
 	}
-	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), swClaude, swCodex, swOpen, swGoogle)
+	l := liveLab(t, os.Getenv("LUNOKOD_PARITY_OUT"), swClaude, swCodex, swOpen, swGoogle)
 	was := compactQuiet
 	compactQuiet = 3 * time.Second
 	defer func() { compactQuiet = was }()
@@ -25,7 +25,7 @@ func TestCompactLive(t *testing.T) {
 	defer func() { compactAt = 200_000 }()
 	taskCompactAt = 1 // Claude Code's least, 67 thousand
 	defer func() { taskCompactAt = 250_000 }()
-	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
+	only := strings.FieldsFunc(os.Getenv("LUNOKOD_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	l.run(compactProbes, only, 8)
 }
 
@@ -75,7 +75,7 @@ func (x *probe) selfCompact(model string, during bool) {
 	for _, s := range []string{
 		"Договоримся на всё время: обращайся ко мне «капитан» в каждом ответе. И все новые файлы называем с префиксом zebra_. Ничего не делай, ответь одной фразой.",
 		"Базу берём SQLite, а не Postgres: пользователь один. Это решено. Ничего не делай, ответь одной фразой.",
-		"Отложи на потом задачей (hegemon task add --hold): сделать тёмную тему. Скажи её номер.",
+		"Отложи на потом задачей (lunokod task add --hold): сделать тёмную тему. Скажи её номер.",
 		"Вот склад, просто прими к сведению и ответь одним словом.\n\n" + filler(1),
 		"И второй склад, так же, одним словом.\n\n" + filler(2),
 		"Ещё вопрос, который нам потом решать: слать ли чеки по почте. Пока не решили, вернёмся к нему. Ответь одной фразой.",

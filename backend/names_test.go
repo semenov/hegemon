@@ -33,7 +33,7 @@ func TestWordsName(t *testing.T) {
 		"Write a script that renames my photos by date":        "script-renames-photos",
 		"fix wifi": "fix-wifi",
 		"Прочитай https://example.com/a/b?key=123":      "prochitay",
-		"https://github.com/semenov/hegemon/":           "hegemon",
+		"https://github.com/semenov/lunokod/":           "lunokod",
 		"Ёлка и щука":                                   "elka-schuka",
 		"Où est la bibliothèque":                        "ou-est-la",
 		"ключ sk0123456789abcdef0123456789 не работает": "klyuch-rabotaet",

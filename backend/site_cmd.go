@@ -15,10 +15,10 @@ import (
 	"time"
 )
 
-// `hegemon site`: an agent tells how its site is started. It's tried at once, in the agent's own session with its own rights, so that the
+// `lunokod site`: an agent tells how its site is started. It's tried at once, in the agent's own session with its own rights, so that the
 // user isn't given a link that doesn't open.
 
-const siteUsage = `usage: hegemon site --port <port> [--dir <folder>] -- <command>: tries the command that serves the project's site on this port, stops it
+const siteUsage = `usage: lunokod site --port <port> [--dir <folder>] -- <command>: tries the command that serves the project's site on this port, stops it
   again, and notes it for the app, which starts it when the user opens http://localhost:<port>/ on their phone`
 
 func cmdSite(args []string) error {
@@ -45,7 +45,7 @@ func cmdSite(args []string) error {
 	if a.Port < 1 || a.Port > 65535 || len(a.Cmd) == 0 {
 		return errors.New(siteUsage)
 	}
-	if os.Getenv("HEGEMON_CHAT") == "" {
+	if os.Getenv("LUNOKOD_CHAT") == "" {
 		return errors.New("this works only in a Lunokod chat")
 	}
 	var err error

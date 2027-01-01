@@ -86,7 +86,7 @@ func whisperModel() string {
 }
 
 // installed finds a model's file in the state folder, or else in the real server's: tests and
-// scratch servers (TOWER_STATE) use the same models without linking them.
+// scratch servers (LUNOKOD_STATE) use the same models without linking them.
 func installed(path ...string) string {
 	p := filepath.Join(append([]string{stateDir}, path...)...)
 	if _, err := os.Stat(p); err == nil {

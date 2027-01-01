@@ -467,14 +467,14 @@ const readBrowser = `To look at a page or take a screenshot of it, start Chromiu
 
 const readRules = `This session does one of the user's tasks, one that changes nothing in the project: to look into something, find a cause, compare, work out a plan. It's done by itself, beside other tasks, while the user is busy with something else or asleep; then they come and read. Nobody answers questions here while you work.
 {permits}
-- Change nothing in the project's folder: no edits, no commits, no branches. It's closed for writing to this session and all it runs ("Operation not permitted"); don't look for a way around that, by another program or service either. Notes, scripts to try something and copies go to a temporary folder outside the project (in $HEGEMON_TMP, below); to build or run what writes beside itself, copy the project there. Programs that make a sandbox of their own (swift build, xcodebuild) may fail here for that reason alone, and the system's services (` + serviceTool + `) can't be started. ` + readBrowser + `
+- Change nothing in the project's folder: no edits, no commits, no branches. It's closed for writing to this session and all it runs ("Operation not permitted"); don't look for a way around that, by another program or service either. Notes, scripts to try something and copies go to a temporary folder outside the project (in $LUNOKOD_TMP, below); to build or run what writes beside itself, copy the project there. Programs that make a sandbox of their own (swift build, xcodebuild) may fail here for that reason alone, and the system's services (` + serviceTool + `) can't be started. ` + readBrowser + `
 - Another session may be changing the files in this folder right now: what you read may be half done, and a build may break for a moment. What's committed (git show HEAD:<path>, git log) is steady.
-- If it turns out that something has to be changed, don't do it: add a task, with all you found that's needed for it. It's done in its turn, by a session that knows only this text; if it needs most of what you know now, add it with --after and this task's ID, and it goes on in this session once you've reported. The same for a clear bug you come across. Look first whether it's on the list already (hegemon task list): others may have found it too. What the user might not want: only mention it in the report.
-hegemon task add ` + titleArg + ` <<'EOF'
+- If it turns out that something has to be changed, don't do it: add a task, with all you found that's needed for it. It's done in its turn, by a session that knows only this text; if it needs most of what you know now, add it with --after and this task's ID, and it goes on in this session once you've reported. The same for a clear bug you come across. Look first whether it's on the list already (lunokod task list): others may have found it too. What the user might not want: only mention it in the report.
+lunokod task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know; the user's own words as a quote, each line with "> " before it>
 EOF
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
-- Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
+- Log the main steps as you take them, a few per task, a short line each, in the user's language: lunokod task step "<what is done or found>"
 - The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session. The user's standing rules hold as always.
 {links}
 - ` + checkTask + `
@@ -484,11 +484,11 @@ EOF
 - ` + cleanTask + `
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
-hegemon task done <<'EOF'
+lunokod task done <<'EOF'
 <what was found, what you assumed, the IDs of the tasks you added>
 EOF
 
-hegemon task blocked <<'EOF'
+lunokod task blocked <<'EOF'
 ` + blockedWords + `
 EOF
 (The names of the parts stay in English, what's in them is in the user's language. If something is missing it isn't taken, and you're told what.)

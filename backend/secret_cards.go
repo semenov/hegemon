@@ -19,8 +19,8 @@ import (
 )
 
 // Secrets on cards in the chat, both ways (the user, Jan 1: "sometimes I need to take a secret from the Mac to the iPhone", of a card for that and one
-// to paste into: "yes, the screen and the cards"). The agent names a secret or a file and never sees or prints its value: `hegemon secret give` puts
-// a card, and the phone fetches the value when the user opens it with Face ID. `hegemon secret ask` is a question to the user with a field in place of
+// to paste into: "yes, the screen and the cards"). The agent names a secret or a file and never sees or prints its value: `lunokod secret give` puts
+// a card, and the phone fetches the value when the user opens it with Face ID. `lunokod secret ask` is a question to the user with a field in place of
 // the ready answers; what they paste is kept under the name asked for, and the agent goes on. What an app without cards shows is the item's
 // text, or the entry's in the inbox. docs/secrets-push.md.
 
@@ -104,7 +104,7 @@ func secretPut(dir, name string, made int, shared, replace bool) error {
 	if folder == sharedFolder {
 		whose = "all projects"
 	}
-	fmt.Printf("%s as %s, for %s. The value isn't shown: use it with hegemon secret run or write; the user gets it with hegemon secret give %s.\n", what, name, whose, name)
+	fmt.Printf("%s as %s, for %s. The value isn't shown: use it with lunokod secret run or write; the user gets it with lunokod secret give %s.\n", what, name, whose, name)
 	return nil
 }
 
@@ -158,7 +158,7 @@ func newPassword(n int) string {
 	}
 }
 
-// secretGive is `hegemon secret give NAME`, or --file: the server puts the card.
+// secretGive is `lunokod secret give NAME`, or --file: the server puts the card.
 func secretGive(dir, name string, file bool) error {
 	card := &SecretCard{Kind: cardGive, Name: name}
 	if file {
@@ -204,7 +204,7 @@ func givenFile(path string) ([]byte, error) {
 	return b, err
 }
 
-// secretAsk is `hegemon secret ask NAME`, what it's for on standard input.
+// secretAsk is `lunokod secret ask NAME`, what it's for on standard input.
 func secretAsk(dir, name string, shared, replace bool) error {
 	if !secretNameRe.MatchString(name) {
 		return errors.New("a secret's name is like an environment variable's: TELEGRAM_BOT_TOKEN")

@@ -26,7 +26,7 @@ import (
 // works in the project's folder or a copy of it. On localhost there are databases and panels without a password, so all else is refused,
 // and each connection is asked about anew, whatever the page asks for.
 
-// Site is one that an agent has told how to start: `hegemon site --port 5173 -- npm run dev`.
+// Site is one that an agent has told how to start: `lunokod site --port 5173 -- npm run dev`.
 type Site struct {
 	Chat   string   `json:"chat"` // the project's, or a topic
 	Port   int      `json:"port"`

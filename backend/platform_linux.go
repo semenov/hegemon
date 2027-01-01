@@ -689,7 +689,7 @@ func codePrint(path string) (string, error) { return fileHash(path) }
 // trySandbox: whether bubblewrap is there, may work (Ubuntu since 24.04 forbids it by itself, docs/linux.md), and does
 // close a folder.
 func trySandbox() error {
-	dir, err := os.MkdirTemp("", "hegemon-sandbox")
+	dir, err := os.MkdirTemp("", "lunokod-sandbox")
 	if err != nil {
 		return err
 	}
@@ -744,18 +744,25 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 	return bwrap, append(append(a, "--", bin), args...), nil
 }
 
-// askedByApp: nobody here gets a link by the socket: the window takes one from `hegemon pair` (docs/linux-app.md).
+// askedByApp: nobody here gets a link by the socket: the window takes one from `lunokod pair` (docs/linux-app.md).
 func askedByApp(net.Conn) error { return errors.New("no app gets one here") }
 
 // ---- the service: systemd's, of the user's own ----
 
-var unitName = envOr("TOWER_SERVICE", "hegemon") + ".service"
+var serviceLabel = envOr("LUNOKOD_SERVICE", "lunokod") + ".service"
+
+const oldServiceName = "hegemon.service"
+
+// swapPaths has two paths change places in one step.
+func swapPaths(a, b string) error {
+	return unix.Renameat2(unix.AT_FDCWD, a, unix.AT_FDCWD, b, unix.RENAME_EXCHANGE)
+}
 
 func userUnits() string {
 	return filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(homeDir, ".config")), "systemd", "user")
 }
 
-func unitPath() string { return filepath.Join(userUnits(), unitName) }
+func serviceFile(unit string) string { return filepath.Join(userUnits(), unit) }
 
 // runtimeDir is this user's own: `su me` leaves the variable of whoever called it.
 func runtimeDir() string {
@@ -823,7 +830,7 @@ func unitText(self, path, logPath string) string {
 	for _, kv := range trialEnv() {
 		env += ` "` + quote.Replace(kv) + `"`
 	}
-	return fmt.Sprintf(`# Written by "hegemon install".
+	return fmt.Sprintf(`# Written by "lunokod install".
 [Unit]
 Description=Lunokod: chats and tasks of coding agents
 StartLimitIntervalSec=0
@@ -850,7 +857,7 @@ WantedBy=default.target
 // not, and again whenever it ends.
 func installService(self, path, logPath string) (notes []serviceNote, err error) {
 	if !isDir("/run/systemd/system") {
-		return nil, errors.New("this system isn't run by systemd: have `hegemon serve` started some way of your own, then `hegemon login` and `hegemon pair`")
+		return nil, errors.New("this system isn't run by systemd: have `lunokod serve` started some way of your own, then `lunokod login` and `lunokod pair`")
 	}
 	if err := serviceReady(); err != nil {
 		return nil, err
@@ -863,26 +870,24 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
 	if err := os.MkdirAll(userUnits(), 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(unitPath(), []byte(unitText(self, path, logPath)), 0o644); err != nil {
+	if err := os.WriteFile(serviceFile(serviceLabel), []byte(unitText(self, path, logPath)), 0o644); err != nil {
 		return nil, err
 	}
-	if err := registerService(unitName, unitPath()); err != nil {
+	if err := registerService(serviceLabel, serviceFile(serviceLabel)); err != nil {
 		return nil, err
 	}
 	if !lingers(u.Username) {
 		notes = append(notes, serviceNote{"linger", "It ends when you log out, and doesn't start with the computer, until this is run once: sudo loginctl enable-linger " + u.Username})
 	}
 	if err := trySandbox(); err != nil {
-		notes = append(notes, serviceNote{"bubblewrap", fmt.Sprintf("If you like: tasks that only look into something could run beside the others, but %v. How: github.com/semenov/hegemon, docs/linux.md, Bubblewrap", err)})
+		notes = append(notes, serviceNote{"bubblewrap", fmt.Sprintf("If you like: tasks that only look into something could run beside the others, but %v. How: github.com/semenov/lunokod, docs/linux.md, Bubblewrap", err)})
 	}
 	return notes, nil
 }
 
-// serviceName is what systemd knows us by; serviceProgram is the file it starts, "" if there's no such unit.
-func serviceName() string { return unitName }
-
-func serviceProgram() string {
-	data, _ := os.ReadFile(unitPath())
+// programOf is the file that the unit starts, "" if there's no such unit.
+func programOf(unit string) string {
+	data, _ := os.ReadFile(serviceFile(unit))
 	m := regexp.MustCompile(`(?m)^ExecStart="((?:[^"\\]|\\.)+)" serve$`).FindSubmatch(data)
 	if m == nil {
 		return ""
@@ -890,28 +895,31 @@ func serviceProgram() string {
 	return strings.NewReplacer(`\\`, `\`, `\"`, `"`, "%%", "%", "$$", "$").Replace(string(m[1]))
 }
 
-func uninstallService() error {
-	if !isFile(unitPath()) {
+func uninstallService() error { return dropService(serviceName()) }
+
+// dropService ends the unit and forgets it.
+func dropService(unit string) error {
+	if !isFile(serviceFile(unit)) {
 		return nil
 	}
 	if !userSystemd() { // so the service doesn't run either, and what "disable" does is done by hand
-		links, _ := filepath.Glob(filepath.Join(userUnits(), "*.wants", unitName))
+		links, _ := filepath.Glob(filepath.Join(userUnits(), "*.wants", unit))
 		for _, l := range links {
 			os.Remove(l)
 		}
-		return os.Remove(unitPath())
+		return os.Remove(serviceFile(unit))
 	}
-	if _, err := userctl("disable", "--now", unitName); err != nil {
+	if _, err := userctl("disable", "--now", unit); err != nil {
 		return err
 	}
-	os.Remove(unitPath())
+	os.Remove(serviceFile(unit))
 	_, err := userctl("daemon-reload")
 	return err
 }
 
 // stopService ends the server until registerService.
 func stopService() error {
-	_, err := userctl("stop", unitName)
+	_, err := userctl("stop", serviceName())
 	return err
 }
 
@@ -923,7 +931,7 @@ func openLink(link string) bool {
 	return exec.Command("xdg-open", link).Start() == nil
 }
 
-// sayOnScreen: nobody may be at the screen of a server; `hegemon` in the terminal and the log say it.
+// sayOnScreen: nobody may be at the screen of a server; `lunokod` in the terminal and the log say it.
 func sayOnScreen(string) {}
 
 // ownService is the unit this process is, "" if systemd doesn't run it: what a chat runs is in the same group of

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// One-line project descriptions for the project picker, Tower's own (the user asked to drop the
+// One-line project descriptions for the project picker, our own (the user asked to drop the
 // dependency on hangar, which made them before): descriptions.json in the state folder, written
 // by `claude -p --model haiku` from each project's README and file list. The server describes
 // projects that have none an hour after it starts and every 6 hours after, but only those the user
@@ -110,7 +110,7 @@ func describeLoop() {
 }
 
 // anyTalk: somebody has written to an agent from here. Before that nothing of the projects goes to anybody's model: the app asks for the
-// consent with the first words, and says there that projects are described (ios/Hegemon/Model/Consent.swift).
+// consent with the first words, and says there that projects are described (ios/Lunokod/Model/Consent.swift).
 func anyTalk() bool { return len(allChats()) > 0 || len(allTopics()) > 0 || len(storedTasks()) > 0 }
 
 // usedProjects are those the user has to do with: opened in the app, or with a chat or a task.
@@ -296,7 +296,7 @@ func plausible(text string) bool {
 		!strings.HasPrefix(low, "i ") && !strings.HasPrefix(low, "i'") && !strings.Contains(low, "can't tell")
 }
 
-// cmdDescribe: `tower describe [project...]` describes those projects now (all without a
+// cmdDescribe: `lunokod describe [project...]` describes those projects now (all without a
 // description when none are named), replacing what they had.
 func cmdDescribe(names []string) error {
 	meter.dir, meter.standalone = filepath.Join(stateDir, "usage"), true

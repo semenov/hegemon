@@ -59,7 +59,7 @@ func withTask(key string) *Chat {
 	return nil
 }
 
-// planningCommand is `hegemon task` in the chat over all the projects. No lock held.
+// planningCommand is `lunokod task` in the chat over all the projects. No lock held.
 func (c *Chat) planningCommand(req localRequest) (string, error) {
 	c.mu.Lock()
 	req.above = &fromPlanning{with: c.lastAttached(), by: c.turnBy(nil)}
@@ -81,7 +81,7 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 	}
 	to := withTask(req.Key)
 	if to == nil {
-		return "", fmt.Errorf("no task %q in any project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in any project (`lunokod task list`)", req.Key)
 	}
 	to.mu.Lock()
 	t, name := *to.findTask(req.Key), to.name()
@@ -127,12 +127,12 @@ func (c *Chat) giveTask(req localRequest) (string, error) {
 	title := taskTitle(req.Title)
 	switch {
 	case req.Project == "":
-		return "", errors.New(`which project? hegemon task add --project <project> --title "<title>", the text on standard input (hegemon projects lists them; hegemon handoff --new makes a new one)`)
+		return "", errors.New(`which project? lunokod task add --project <project> --title "<title>", the text on standard input (lunokod projects lists them; lunokod handoff --new makes a new one)`)
 	case title == "":
-		return "", errors.New(`give it a title: hegemon task add --project ` + req.Project + ` --title "<what's to be done>", the text on standard input`)
+		return "", errors.New(`give it a title: lunokod task add --project ` + req.Project + ` --title "<what's to be done>", the text on standard input`)
 	}
 	if _, err := projectDir(req.Project); err != nil {
-		return "", fmt.Errorf("%v (hegemon projects lists them; hegemon handoff --new makes a new one)", err)
+		return "", fmt.Errorf("%v (lunokod projects lists them; lunokod handoff --new makes a new one)", err)
 	}
 	to := chatOf(nameOnDisk(req.Project))
 	if to == nil {
@@ -145,7 +145,7 @@ func (c *Chat) giveTask(req localRequest) (string, error) {
 	for _, t := range to.todos {
 		if strings.EqualFold(t.name(), title) {
 			to.mu.Unlock()
-			return "", fmt.Errorf("%s has that on its list already: %s. What's new about it goes there with hegemon task answer %s", req.Project, t.Key, t.Key)
+			return "", fmt.Errorf("%s has that on its list already: %s. What's new about it goes there with lunokod task answer %s", req.Project, t.Key, t.Key)
 		}
 	}
 	to.mu.Unlock()
@@ -210,7 +210,7 @@ func projectsTasks(project string, days int) (string, error) {
 	chats, waiting, where := everyProject(), listWaiting, "All projects"
 	if project != "" {
 		if _, err := projectDir(project); err != nil {
-			return "", fmt.Errorf("%v (hegemon projects lists them)", err)
+			return "", fmt.Errorf("%v (lunokod projects lists them)", err)
 		}
 		chats, waiting, where = nil, 50, project
 		if c := chatOf(project); c != nil {
@@ -325,7 +325,7 @@ func tellApart(l Link, t LinkTask) {
 func (n TaskNews) givenWords() string {
 	title := clip(oneLine(n.Title), 120)
 	if n.What == newsApart {
-		return fmt.Sprintf("%s %q of the project %s has waited a day for %s, and nothing has come of it. Each of the two projects' chats sees only its half: look with hegemon task show what holds it up, and if the user can help, tell them.", n.Key, title, n.Project, n.Text)
+		return fmt.Sprintf("%s %q of the project %s has waited a day for %s, and nothing has come of it. Each of the two projects' chats sees only its half: look with lunokod task show what holds it up, and if the user can help, tell them.", n.Key, title, n.Project, n.Text)
 	}
 	who := fmt.Sprintf("%s %q of the project %s, which you gave out,", n.Key, title, n.Project)
 	if n.Key == "" {
@@ -350,7 +350,7 @@ func (n TaskNews) givenWords() string {
 	case "paused", "held":
 		return who + " is held up until the user lets it go:" + body
 	case "late":
-		return who + " hasn't come to anything in a day. hegemon task list " + n.Project + " tells what's before it."
+		return who + " hasn't come to anything in a day. lunokod task list " + n.Project + " tells what's before it."
 	}
 	return who + " won't be done:" + body
 }

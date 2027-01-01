@@ -20,22 +20,22 @@ import (
 
 // Room on the computer for what's heavy (hgm-ubqr36; the user, Dec 31: "they should also take into account how far the machine's resources are
 // used up. Say, they want to start so many virtual machines that it doesn't fit into the memory"). A big build or a whole test run goes by
-// `hegemon heavy -- <command>`, a machine, a simulator or a container by `hegemon make` (make.go): both look at the memory, the disk and
-// the processors, and wait in the line of `hegemon use` (line.go) while there's no room. All else runs as ever, and nothing that runs is stopped.
+// `lunokod heavy -- <command>`, a machine, a simulator or a container by `lunokod make` (make.go): both look at the memory, the disk and
+// the processors, and wait in the line of `lunokod use` (line.go) while there's no room. All else runs as ever, and nothing that runs is stopped.
 //
 // Two at once can't both take the same room: who goes is decided under one lock, and what it's going to take is written down (grant) and
 // counted until it can be measured. No server is needed, as with the line. docs/computer-room.md, Room on the computer.
 
-const heavyUsage = `usage: hegemon heavy [--memory 4G] [--disk 10G] -- <command>: runs a big build or a whole test run once the computer has room for it
-  without the numbers it counts on 2G of memory and 5G of disk; how things are now: hegemon load`
+const heavyUsage = `usage: lunokod heavy [--memory 4G] [--disk 10G] -- <command>: runs a big build or a whole test run once the computer has room for it
+  without the numbers it counts on 2G of memory and 5G of disk; how things are now: lunokod load`
 
 // roomName is what the line calls it. The app has words of its own for that.
 const roomName = "this-computer"
 
 // loadPrompt is an item of its own after madePrompt: at the end of that long one DeepSeek missed it, twice of two.
-const loadPrompt = `A big build or a whole test run is never started directly, but by hegemon heavy [--memory 4G] [--disk 10G] -- <the command>: other tasks work on this ` + computer + ` at the same time, and it runs as usual once there's room for it. What hegemon make starts waits for room by itself; if a machine or a container needs more than its command says, hegemon make takes --memory and --disk too. That can take minutes: run both in the background or with a long timeout, and don't go around the wait. Small things, one test or a quick build, run as they are. What's free, and what heavy things run: hegemon load.`
+const loadPrompt = `A big build or a whole test run is never started directly, but by lunokod heavy [--memory 4G] [--disk 10G] -- <the command>: other tasks work on this ` + computer + ` at the same time, and it runs as usual once there's room for it. What lunokod make starts waits for room by itself; if a machine or a container needs more than its command says, lunokod make takes --memory and --disk too. That can take minutes: run both in the background or with a long timeout, and don't go around the wait. Small things, one test or a quick build, run as they are. What's free, and what heavy things run: lunokod load.`
 
-const heavyEnv = "HEGEMON_HEAVY" // inside one: what it starts has its room already
+const heavyEnv = "LUNOKOD_HEAVY" // inside one: what it starts has its room already
 
 const (
 	gb       = int64(1) << 30
@@ -95,7 +95,7 @@ func (g grant) starts(now time.Time) bool {
 }
 
 // machineEnv names a file with the numbers to go by instead, for tests: none of them loads the computer.
-const machineEnv = "TOWER_MACHINE"
+const machineEnv = "LUNOKOD_MACHINE"
 
 func machineIs() (m machine) {
 	if path := os.Getenv(machineEnv); path != "" {
@@ -375,7 +375,7 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 			s = "others that came first go first"
 		}
 		if time.Since(time.Unix(0, t.At)) >= roomWait {
-			return later("not run: no room on this %s for %s: %s. Something smaller, or say what it really needs with --memory and --disk; what's heavy now: hegemon load", computer, inWords(roomWait), s)
+			return later("not run: no room on this %s for %s: %s. Something smaller, or say what it really needs with --memory and --disk; what's heavy now: lunokod load", computer, inWords(roomWait), s)
 		}
 		if said == "" { // the server knows whether others wait for it to merge or to install, and puts it first then (goesFirst)
 			go func(id string) {
@@ -389,7 +389,7 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 		default:
 		}
 		if l.What != said || time.Since(saidAt) > 30*time.Second {
-			say("waiting for room on this %s, %s (it waits by itself, %s at most; hegemon load shows what's heavy)", computer, s, inWords(roomWait))
+			say("waiting for room on this %s, %s (it waits by itself, %s at most; lunokod load shows what's heavy)", computer, s, inWords(roomWait))
 			said, saidAt = l.What, time.Now()
 		}
 	}
@@ -400,7 +400,7 @@ func (t *ownTicket) waitRoom(say func(string, ...any)) error {
 // waited, if it isn't nil, gets the seconds it waited by what was missing.
 func enterRoom(n need, stays bool, argv []string, say func(string, ...any), waited map[string]int64) (leave func(), err error) {
 	leave = func() {}
-	if n == (need{}) || os.Getenv("HEGEMON_CHAT") == "" || os.Getenv(heavyEnv) != "" {
+	if n == (need{}) || os.Getenv("LUNOKOD_CHAT") == "" || os.Getenv(heavyEnv) != "" {
 		return leave, nil
 	}
 	if err := machineIs().never(n); err != nil {
@@ -409,7 +409,7 @@ func enterRoom(n need, stays bool, argv []string, say func(string, ...any), wait
 	here, _ := os.Getwd()
 	os.MkdirAll(locksDir(), 0o700) // of the first one here
 	me, err := enterLine(ticket{Names: []string{roomName}, At: time.Now().UnixNano(), Pid: os.Getpid(), Pids: ownPids(), Dir: here, Cmd: clip(oneLine(shellLine(argv)), 200),
-		Chat: os.Getenv("HEGEMON_CHAT"), Run: os.Getenv(runEnv), Within: os.Getenv(usingEnv), Need: &n})
+		Chat: os.Getenv("LUNOKOD_CHAT"), Run: os.Getenv(runEnv), Within: os.Getenv(usingEnv), Need: &n})
 	if err != nil { // a sandbox that closes the line: rather without it than not at all
 		say("can't wait in line here (%v), so it runs at once", err)
 		return leave, nil
@@ -424,7 +424,7 @@ func enterRoom(n need, stays bool, argv []string, say func(string, ...any), wait
 
 func inWords(d time.Duration) string { return fmt.Sprintf("%d minutes", int(d.Minutes())) }
 
-func sayErr(format string, a ...any) { fmt.Fprintf(os.Stderr, "hegemon: "+format+"\n", a...) }
+func sayErr(format string, a ...any) { fmt.Fprintf(os.Stderr, "lunokod: "+format+"\n", a...) }
 
 // roomFlags takes --memory and --disk off, up to the --.
 func roomFlags(args []string, n need) (need, []string, error) {
@@ -525,7 +525,7 @@ func passSignals(cmd *exec.Cmd) {
 	}()
 }
 
-// needOf is what a command of `hegemon make` is going to take, by the programs it calls; nothing for one that only makes a volume, say.
+// needOf is what a command of `lunokod make` is going to take, by the programs it calls; nothing for one that only makes a volume, say.
 func needOf(argv []string) (n need) {
 	line := shellLine(argv)
 	if len(argv) == 3 && argv[1] == "-c" { // a whole line (wholeLine)
@@ -611,11 +611,11 @@ func cmdLoad(args []string) error {
 		return nil
 	}
 	if len(args) > 0 {
-		return errors.New("usage: hegemon load: free memory, disk and processors, and what heavy things run; hegemon load past: what those that are over really took")
+		return errors.New("usage: lunokod load: free memory, disk and processors, and what heavy things run; lunokod load past: what those that are over really took")
 	}
 	list := readLine()
 	fmt.Println(loadText(machineIs(), grantsNow(time.Now(), list), list))
-	r := localRequest{Cmd: "load", Chat: os.Getenv("HEGEMON_CHAT")}
+	r := localRequest{Cmd: "load", Chat: os.Getenv("LUNOKOD_CHAT")}
 	if a, err := askLocal(r); err == nil && a.Out != "" { // what tasks have made only the server knows
 		fmt.Println(a.Out)
 	}

@@ -8,8 +8,8 @@ import (
 
 // The server's log, a limit to its size (Dec 25: it only grew, 7.6 MB in 20 days). launchd and systemd open the file and give it
 // to us as stdout and stderr; those already installed too, so it's done here rather than in their settings: past maxLog the file is
-// put aside as hegemon.log.1, over the one before, and stdout and stderr go on in a new one, a panic's words too. A service that
-// starts again opens hegemon.log by its name. A server whose output goes elsewhere (a scratch one) isn't touched.
+// put aside as lunokod.log.1, over the one before, and stdout and stderr go on in a new one, a panic's words too. A service that
+// starts again opens lunokod.log by its name. A server whose output goes elsewhere (a scratch one) isn't touched.
 
 const maxLog = 10 << 20
 

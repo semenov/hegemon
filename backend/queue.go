@@ -9,15 +9,15 @@ import (
 	"time"
 )
 
-// Who holds a thing there's only one of (`hegemon use`, use.go), and who stands in line for it (hgm-7a3kn5; the user, Dec 26: twice in
+// Who holds a thing there's only one of (`lunokod use`, use.go), and who stands in line for it (hgm-7a3kn5; the user, Dec 26: twice in
 // one night a command had done its work and didn't end, and three other tasks waited for it until they asked themselves; "so that it's
 // noticed by itself, in every project and with every agent, and mended quickly, above all when there's a queue behind it").
 //
 // Nothing is ended here. A quiet command may be an honest one, and only somebody who looks can tell: what works in a container or a virtual
 // machine isn't seen from outside. What's done is to have the one who can tell look soon: the task's session, or the project's chat, its manager (manage.go).
 //
-// It's all read from the list of processes, so it needs nothing of the scripts, nor of the `hegemon use` itself: one with a process under
-// it holds what it names, one with none waits. Whose it is stands in its environment (HEGEMON_CHAT).
+// It's all read from the list of processes, so it needs nothing of the scripts, nor of the `lunokod use` itself: one with a process under
+// it holds what it names, one with none waits. Whose it is stands in its environment (LUNOKOD_CHAT).
 
 var (
 	runQuiet   = 15 * time.Minute // nothing new from a long command: somebody looks; after twice that, again
@@ -25,9 +25,9 @@ var (
 	usesKept   = 20 * time.Second // the list of processes is as old as this at most
 )
 
-var useRe = regexp.MustCompile(`^\S*(?:hegemon|tower)[^/ ]* use (\S+) -- `)
+var useRe = regexp.MustCompile(`^\S*(?:lunokod|hegemon)[^/ ]* use (\S+) -- `)
 
-// useOf is a `hegemon use` that runs.
+// useOf is a `lunokod use` that runs.
 type useOf struct {
 	process
 	names []string
@@ -78,7 +78,7 @@ func lineWords(names []string, n int) string {
 	if n > 1 {
 		others = fmt.Sprintf("%d other commands wait", n)
 	}
-	return "It holds " + strings.Join(names, " and ") + " (hegemon use), and " + others + " for that"
+	return "It holds " + strings.Join(names, " and ") + " (lunokod use), and " + others + " for that"
 }
 
 var lastTable struct {
@@ -307,7 +307,7 @@ func tellHeld(u useOf, r *Chat, line string) {
 	defer c.mu.Unlock()
 	text := fmt.Sprintf("process %d, %s, running for %s. %s. Nothing has been heard of it for %s.", u.pid, clip(oneLine(u.cmd), 300), u.age, line, quiet.Round(time.Minute))
 	if !room {
-		c.addNews(TaskNews{At: time.Now().UnixMilli(), What: newsHolds, ID: fmt.Sprintf("held-%d", u.pid), Title: "hegemon use " + strings.Join(u.names, ","), Text: text})
+		c.addNews(TaskNews{At: time.Now().UnixMilli(), What: newsHolds, ID: fmt.Sprintf("held-%d", u.pid), Title: "lunokod use " + strings.Join(u.names, ","), Text: text})
 		c.scheduleSave()
 		return
 	}
@@ -316,7 +316,7 @@ func tellHeld(u useOf, r *Chat, line string) {
 	}
 }
 
-// describeUse is for `hegemon task runs`.
+// describeUse is for `lunokod task runs`.
 func describeUse(u useOf, all []useOf) string {
 	s := "- in its session itself: " + clip(oneLine(u.cmd), 300) + "\n"
 	if !u.holds {

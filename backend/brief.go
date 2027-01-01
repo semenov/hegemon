@@ -269,7 +269,7 @@ func takeBrief(b Brief, text string, permit bool, returned *int, asked func(stri
 	return b, err
 }
 
-// briefWords is the shape every question to the user has, for a task's report and a chat's (hegemon task context).
+// briefWords is the shape every question to the user has, for a task's report and a chat's (lunokod task context).
 const briefWords = `happened: <what this is about and what has come up, in two to four plain sentences for somebody who has forgotten it all and will read only this; no names from the code>
 need: <one word: decide, allow, do or know> <what exactly is needed from them, and why it's theirs; several steps as a Markdown list on the lines below, each on its own: 1. …>
 then: <what happens after each answer, and what happens while there's none; more than two things, a list too>

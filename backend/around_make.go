@@ -1,6 +1,6 @@
 package main
 
-// `hegemon repos`: making a project around repositories (around.go), and bringing them in. The server does the work, not the
+// `lunokod repos`: making a project around repositories (around.go), and bringing them in. The server does the work, not the
 // command: an agent's sandbox may close the network or .git, and a clone outlives the agent's turn.
 
 import (
@@ -20,17 +20,17 @@ import (
 	"time"
 )
 
-const reposUsage = `usage: hegemon repos                                the repositories this project lies around, and how it works
-       hegemon repos add <address or folder>...     bring repositories in, into repos/ (--name <name>: under that name, for one)
-       hegemon repos clone                          bring in those that hegemon.json names and that aren't here
-       hegemon repos around                         what would be done to make this project one around repositories; changes nothing
-       hegemon repos around --agreed                do it, once the user has said yes
-       hegemon repos send <task> [--agreed]         what of a finished task would be sent to its repositories' servers for review; --agreed sends it, once the user has said yes
+const reposUsage = `usage: lunokod repos                                the repositories this project lies around, and how it works
+       lunokod repos add <address or folder>...     bring repositories in, into repos/ (--name <name>: under that name, for one)
+       lunokod repos clone                          bring in those that lunokod.json names and that aren't here
+       lunokod repos around                         what would be done to make this project one around repositories; changes nothing
+       lunokod repos around --agreed                do it, once the user has said yes
+       lunokod repos send <task> [--agreed]         what of a finished task would be sent to its repositories' servers for review; --agreed sends it, once the user has said yes
        ` + requestUsage + `
                                                     in a task's session: what the request for its branch is to say; sends nothing`
 
-// aroundPrompt is for the chats: it leads to `hegemon repos`, which says the rest.
-const aroundPrompt = `A project around clean repositories. Lunokod can keep a private project (notes, tools, rules for the agents, with a git of its own) around one or several repositories in which nothing of the user's own may lie: a company's, a public one's, somebody else's; on any server, or on none. Offer it, in a sentence, when it's plainly the case: the user wants private notes, plans or tools kept, or you're about to write them, in a repository that others see; or the project's folder holds several repositories and no git of its own. Once is enough: if they don't want it, leave it. How it works and what to run: hegemon repos. A project that's there already is made into one only after the user's yes.`
+// aroundPrompt is for the chats: it leads to `lunokod repos`, which says the rest.
+const aroundPrompt = `A project around clean repositories. Lunokod can keep a private project (notes, tools, rules for the agents, with a git of its own) around one or several repositories in which nothing of the user's own may lie: a company's, a public one's, somebody else's; on any server, or on none. Offer it, in a sentence, when it's plainly the case: the user wants private notes, plans or tools kept, or you're about to write them, in a repository that others see; or the project's folder holds several repositories and no git of its own. Once is enough: if they don't want it, leave it. How it works and what to run: lunokod repos. A project that's there already is made into one only after the user's yes.`
 
 const aroundRev = inboxRev + 1
 
@@ -38,17 +38,17 @@ func (c *Chat) tellAround() bool {
 	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < aroundRev
 }
 
-const aroundSteps = `How it lies: the project's folder has a private git (CLAUDE.md, notes, tools), and in repos/ are the repositories, each with its own git, which the private one ignores. hegemon.json in the project's folder says so, and names their addresses. Tasks work in copies that have the repositories in the same places; what a task does in one stays on the task's branch there, not merged and not sent, until the user says so.
+const aroundSteps = `How it lies: the project's folder has a private git (CLAUDE.md, notes, tools), and in repos/ are the repositories, each with its own git, which the private one ignores. lunokod.json in the project's folder says so, and names their addresses. Tasks work in copies that have the repositories in the same places; what a task does in one stays on the task's branch there, not merged and not sent, until the user says so.
 
 To make one:
-- a new project: hegemon handoff --new, with the addresses in the text; or the user does it in the app: New, "Around repositories";
-- this project: hegemon repos around says what would be moved where, and what's in the way. Tell the user that in a few sentences, ask, and on their yes: hegemon repos around --agreed;
-- one more repository: hegemon repos add <address or folder>. With a private git here already, that alone makes the project one around repositories.`
+- a new project: lunokod handoff --new, with the addresses in the text; or the user does it in the app: New, "Around repositories";
+- this project: lunokod repos around says what would be moved where, and what's in the way. Tell the user that in a few sentences, ask, and on their yes: lunokod repos around --agreed;
+- one more repository: lunokod repos add <address or folder>. With a private git here already, that alone makes the project one around repositories.`
 
 // ---- the command ----
 
 func cmdRepos(args []string) error {
-	r := localRequest{Cmd: "repos", Chat: os.Getenv("HEGEMON_CHAT")}
+	r := localRequest{Cmd: "repos", Chat: os.Getenv("LUNOKOD_CHAT")}
 	if len(args) > 0 {
 		r.To, args = args[0], args[1:]
 	}
@@ -147,7 +147,7 @@ func (c *Chat) reposCommand(r localRequest, room *Chat) (string, error) {
 	list, made := readAround(main)
 	if r.To == "clone" {
 		if !made {
-			return "", errors.New("there's no " + aroundFile + " here that names repositories: hegemon repos says how to begin")
+			return "", errors.New("there's no " + aroundFile + " here that names repositories: lunokod repos says how to begin")
 		}
 		for name, e := range list.Repos {
 			if !there(repoAt(main, name)) || cloneOf(main, name) != nil {
@@ -167,7 +167,7 @@ func (c *Chat) reposCommand(r localRequest, room *Chat) (string, error) {
 		}
 	} else {
 		if !isRepo(main) {
-			return "", errors.New("the project's folder has no git of its own: hegemon repos around first")
+			return "", errors.New("the project's folder has no git of its own: lunokod repos around first")
 		}
 		for _, s := range strings.Split(r.Text, "\n") {
 			link, err := repoLink(s)
@@ -293,7 +293,7 @@ func (c *Chat) reposText(main string) string {
 		}
 	}
 	if slices.Sort(lacks); len(lacks) > 0 {
-		b.WriteString("Named in " + aroundFile + ", but not here: " + strings.Join(lacks, ", ") + ". hegemon repos clone brings them; it may take minutes, so run it in the background. One that isn't wanted any more: take it out of the file.\n")
+		b.WriteString("Named in " + aroundFile + ", but not here: " + strings.Join(lacks, ", ") + ". lunokod repos clone brings them; it may take minutes, so run it in the background. One that isn't wanted any more: take it out of the file.\n")
 	}
 	if why, _ := oneByOne(main); why != "" {
 		b.WriteString(why + "\n")
@@ -597,7 +597,7 @@ func cloneTrouble(link, said string) error {
 
 // ---- a project that's there already ----
 
-const movingFolder = ".hegemon-around"
+const movingFolder = ".lunokod-around"
 
 // makeAround makes the project one around repositories: where its folder is itself a repository, all that's in it moves one level
 // down, into repos/<name>; where it holds several side by side and has no git, those move into repos/. Nothing is
@@ -631,7 +631,7 @@ func (c *Chat) makeAround(main string, agreed bool) (string, error) {
 			}
 		}
 		if len(names) == 0 && len(reposIn(main)) == 0 {
-			return "", errors.New("there's no repository in this project's folder, nor right inside it. hegemon repos add <address> brings one in" + map[bool]string{true: "", false: "; the folder needs git of its own first (git init and a first commit; mind what must not be committed)"}[isRepo(main)])
+			return "", errors.New("there's no repository in this project's folder, nor right inside it. lunokod repos add <address> brings one in" + map[bool]string{true: "", false: "; the folder needs git of its own first (git init and a first commit; mind what must not be committed)"}[isRepo(main)])
 		}
 		if slices.Contains(names, reposFolder) {
 			return "", errors.New("one of the repositories is called " + reposFolder + ", which is where they would go: rename it first")
@@ -841,7 +841,7 @@ func aroundPlan(main string, one bool, names []string) string {
 	}
 	fmt.Fprintf(&b, "- the folder itself gets a new private git, with %s and a .gitignore that leaves %s/ out. It isn't sent anywhere.\n", aroundFile, reposFolder)
 	b.WriteString("The project keeps its name, its chat and its tasks; tasks begun go on in their branches in the repository. Nothing is deleted, and it can be put back by moving the folders.\n\n")
-	b.WriteString("Before you ask the user, look for what would break by the new paths, reading only: a program or a dev server that runs from there, a service that names the path, an editor's workspace, scripts with the full path in them. Then tell them in a few sentences what they get and what would have to be put right, and ask. On their yes: hegemon repos around --agreed.")
+	b.WriteString("Before you ask the user, look for what would break by the new paths, reading only: a program or a dev server that runs from there, a service that names the path, an editor's workspace, scripts with the full path in them. Then tell them in a few sentences what they get and what would have to be put right, and ask. On their yes: lunokod repos around --agreed.")
 	return b.String()
 }
 
@@ -906,12 +906,12 @@ func newAround(links []string) (name string, err error) {
 }
 
 // aroundFirst goes with the first message of such a project, instead of newProjectNote.
-const aroundFirst = `<hegemon-note>
+const aroundFirst = `<lunokod-note>
 This is a new project around clean repositories: its folder, %s, was made for this message. Begin with
 
-hegemon repos clone
+lunokod repos clone
 
 which brings the repositories into repos/. It may take minutes, so run it in the background, and tell the user that it's under way. If one can't be had, tell them plainly why and what to do about it; nobody is asked for a password by itself. Once they're here, look what each is (its notes, how it's built and tested, whether they belong together), without building or installing anything yet; write a short CLAUDE.md in the project's folder (every agent gets this one by itself, but not those in the repositories) with what the agents have to know: what lies where, that a repository's own CLAUDE.md or AGENTS.md is read before anything is changed in it, the user's own rules once they give some; and commit it. Then tell the user in a few sentences what's in the repositories, that notes and tools of their own go into the project's folder and never into the repositories, and that what tasks do stays on branches there until they say otherwise. Don't mention this note.
 
 %s
-</hegemon-note>`
+</lunokod-note>`

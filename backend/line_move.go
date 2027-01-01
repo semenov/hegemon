@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// The line for shared things (line.go) as the server sees it: whose each command is, for the managers (`hegemon task line`), who may
-// change the order (`hegemon task move w-…`), and for the app, where a task's page shows who waits for whom and what a manager has moved.
+// The line for shared things (line.go) as the server sees it: whose each command is, for the managers (`lunokod task line`), who may
+// change the order (`lunokod task move w-…`), and for the app, where a task's page shows who waits for whom and what a manager has moved.
 //
 // A project's manager moves its own project's commands only, and never past another project's that wants the same thing: that one's
 // manager knows nothing of it. HQ moves any. What has begun is never interrupted.
@@ -117,9 +117,9 @@ func oldHolder(name string) string {
 	return cmp.Or(oneLine(strings.ToValidUTF8(string(b[:n]), "")), "somebody")
 }
 
-const noLine = "Nobody holds or waits for a shared thing (hegemon use) just now."
+const noLine = "Nobody holds or waits for a shared thing (lunokod use) just now."
 
-// lineText is `hegemon task line [<name>]`: for a project's chat the things its own commands are in line for, for HQ (project "") all.
+// lineText is `lunokod task line [<name>]`: for a project's chat the things its own commands are in line for, for HQ (project "") all.
 func lineText(project, only string) string {
 	all := lineNowIn()
 	var b strings.Builder
@@ -131,7 +131,7 @@ func lineText(project, only string) string {
 		}
 		b.WriteString(name)
 		if name == roomName {
-			b.WriteString(": room for what's heavy (hegemon load)")
+			b.WriteString(": room for what's heavy (lunokod load)")
 		}
 		b.WriteString("\n")
 		for _, h := range holds {
@@ -167,7 +167,7 @@ func since(ms int64) string {
 	return max(0, time.Since(time.UnixMilli(ms))).Round(time.Second).String()
 }
 
-const moveUsage = "usage: hegemon task move <what> --first | --last | --before <another> | --after <another>, why on standard input. <what> is a task, for its place in the list (hegemon task list), or <w-...>, a command that waits for a shared thing (hegemon task line shows them)"
+const moveUsage = "usage: lunokod task move <what> --first | --last | --before <another> | --after <another>, why on standard input. <what> is a task, for its place in the list (lunokod task list), or <w-...>, a command that waits for a shared thing (lunokod task line shows them)"
 
 func isTicket(key string) bool { return strings.HasPrefix(strings.ToLower(key), ticketPrefix) }
 
@@ -205,7 +205,7 @@ func (r *localRequest) placeFlags(args []string) bool {
 
 var movingInLine sync.Mutex
 
-// moveInLine is `hegemon task move w-…`: project "" (HQ) moves any. No lock held.
+// moveInLine is `lunokod task move w-…`: project "" (HQ) moves any. No lock held.
 func moveInLine(req localRequest, project, by string) (string, error) {
 	why := clip(oneLine(req.Text), 1000)
 	id := strings.ToLower(req.Key)
@@ -225,11 +225,11 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 	me := find(id)
 	switch {
 	case me == nil:
-		return "", fmt.Errorf("no command %s waits: it has had its turn, or was ended (hegemon task line)", id)
+		return "", fmt.Errorf("no command %s waits: it has had its turn, or was ended (lunokod task line)", id)
 	case project != "" && me.project != project:
 		return "", fmt.Errorf("%s isn't this project's: %s. Only the chat over all projects moves that", id, me.whose())
 	case me.Held > 0:
-		return "", fmt.Errorf("%s runs already, and isn't interrupted. If it hangs: hegemon task runs, hegemon task halt", id)
+		return "", fmt.Errorf("%s runs already, and isn't interrupted. If it hangs: lunokod task runs, lunokod task halt", id)
 	}
 	x := *me
 	line := slices.DeleteFunc(slices.Clone(all), func(o inLine) bool { return o.Held > 0 })
@@ -251,7 +251,7 @@ func moveInLine(req localRequest, project, by string) (string, error) {
 			return "", fmt.Errorf("%s runs already: nothing goes before it, and all the others come after it", beside)
 		}
 		if at < 0 || !rivals(line[at]) {
-			return "", fmt.Errorf("%s doesn't wait for the same thing as %s (hegemon task line)", cmp.Or(beside, "that"), id)
+			return "", fmt.Errorf("%s doesn't wait for the same thing as %s (lunokod task line)", cmp.Or(beside, "that"), id)
 		}
 		if to = at; at > from {
 			to--
@@ -380,10 +380,10 @@ func deploys(id string) bool {
 const lineRev = manageRev + 1
 
 // linePrompt is a part of managerPrompt.
-const linePrompt = `- What there's only one of (a simulator, a phone, a test stand) the tasks' commands share by hegemon use, and wait for it in line: who came first goes first. hegemon task line shows who holds what, and who waits in what order. That order is yours to change, without asking, where it helps: what's broken, what others wait for and what the user calls urgent goes before what can wait. hegemon task move <w-..., as that list shows it> --first, --last, --before <w-...> or --after <w-...>, with why on standard input, a sentence in the user's language: the user sees the new order, that you changed it, and why. What has begun isn't interrupted.`
+const linePrompt = `- What there's only one of (a simulator, a phone, a test stand) the tasks' commands share by lunokod use, and wait for it in line: who came first goes first. lunokod task line shows who holds what, and who waits in what order. That order is yours to change, without asking, where it helps: what's broken, what others wait for and what the user calls urgent goes before what can wait. lunokod task move <w-..., as that list shows it> --first, --last, --before <w-...> or --after <w-...>, with why on standard input, a sentence in the user's language: the user sees the new order, that you changed it, and why. What has begun isn't interrupted.`
 
 // lineHere is that for HQ.
-const lineHere = "For what there's only one of (a simulator, a test stand) commands of all projects wait in line (hegemon use): who came first goes first. hegemon task line shows who holds what and who waits; hegemon task move <w-..., as shown there> --first, --last, --before <w-...> or --after <w-...>, with why on standard input, a sentence in the user's language, changes that order, across projects too. The user sees that you did it, and why. What has begun isn't interrupted."
+const lineHere = "For what there's only one of (a simulator, a test stand) commands of all projects wait in line (lunokod use): who came first goes first. lunokod task line shows who holds what and who waits; lunokod task move <w-..., as shown there> --first, --last, --before <w-...> or --after <w-...>, with why on standard input, a sentence in the user's language, changes that order, across projects too. The user sees that you did it, and why. What has begun isn't interrupted."
 
 // tellLine: those that hear of managerPrompt or planningPrompt now get it there.
 func (c *Chat) tellLine() bool {

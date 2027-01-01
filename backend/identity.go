@@ -80,7 +80,7 @@ type pairingsFile struct {
 
 var idMu sync.Mutex
 
-// lockIdentity guards the files here, from the `hegemon` command in a terminal too: it changes them beside the server.
+// lockIdentity guards the files here, from the `lunokod` command in a terminal too: it changes them beside the server.
 func lockIdentity() (unlock func()) {
 	idMu.Lock()
 	os.MkdirAll(stateDir, 0o755)
@@ -157,7 +157,7 @@ func loadIdentity() (*identity, error) {
 		return nil, fmt.Errorf("the keys can't be read: %w", err)
 	}
 	if ds, _ := readDevices(); len(ds) > 0 {
-		log.Printf("%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup", path)
+		log.Printf("%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: lunokod backup", path)
 	}
 	_, sk, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -327,7 +327,7 @@ func takeOff(nameOrID string, codes bool) (pairedDevice, error) {
 			return d, forgetInBackups(d.ID) // or a copy would let it in again
 		}
 	}
-	return pairedDevice{}, fmt.Errorf("no paired device %q (see `hegemon devices`)", nameOrID)
+	return pairedDevice{}, fmt.Errorf("no paired device %q (see `lunokod devices`)", nameOrID)
 }
 
 // pairingLink is what the QR code holds.
@@ -342,7 +342,7 @@ func pairingLink(id *identity, p pendingPairing) string {
 	if at := directNow().inLink(); at != "" {
 		q.Set("at", at)
 	}
-	return "hegemon://pair?" + q.Encode()
+	return "lunokod://pair?" + q.Encode()
 }
 
 // checkPairing verifies a phone's proof against the pending secrets and uses that secret up.

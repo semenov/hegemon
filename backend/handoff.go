@@ -249,7 +249,7 @@ func (c *Chat) attachedTo(it *Item) string {
 		out = append(out, "[attached file: "+p+"]")
 	}
 	if len(it.Secrets) > 0 {
-		out = append(out, "[a secret was attached; `hegemon secret list` shows the names of those there are]")
+		out = append(out, "[a secret was attached; `lunokod secret list` shows the names of those there are]")
 	}
 	if len(out) == 0 {
 		return ""

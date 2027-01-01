@@ -15,10 +15,10 @@ import (
 	"time"
 )
 
-// The side of a long command that lives outside of the server (long.go): `hegemon task run`, in the session's sandbox, starts `hegemon
+// The side of a long command that lives outside of the server (long.go): `lunokod task run`, in the session's sandbox, starts `lunokod
 // runner` in a session of its own, and that one starts the command, keeps its output and notes how it ended.
 
-const runUsage = `usage: hegemon task run --title "<what runs>" --then "<what you do when it's over>" [--no-files] -- <command>
+const runUsage = `usage: lunokod task run --title "<what runs>" --then "<what you do when it's over>" [--no-files] -- <command>
   --no-files: the command neither reads nor writes the project's folder while it runs`
 
 // runnerState is what the runner says of the command, in state.json.
@@ -31,12 +31,12 @@ type runnerState struct {
 	Slept   int64  `json:"slept,omitempty"` // ms the computer slept meanwhile
 }
 
-// secretsOpen marks the environment of a command under `hegemon secret run`: what it writes is cleaned of the secrets there, and
+// secretsOpen marks the environment of a command under `lunokod secret run`: what it writes is cleaned of the secrets there, and
 // what it leaves behind wouldn't be.
-const secretsOpen = "HEGEMON_SECRETS_OPEN"
+const secretsOpen = "LUNOKOD_SECRETS_OPEN"
 
 func cmdTaskRun(args []string) error {
-	r := localRequest{Cmd: "task", To: "run", Chat: os.Getenv("HEGEMON_CHAT"), Run: &runAsk{Pids: ownPids()}}
+	r := localRequest{Cmd: "task", To: "run", Chat: os.Getenv("LUNOKOD_CHAT"), Run: &runAsk{Pids: ownPids()}}
 	var argv []string
 	for ; len(args) > 0; args = args[1:] {
 		if args[0] == "--" {
@@ -66,7 +66,7 @@ func cmdTaskRun(args []string) error {
 	case len(argv) == 0 || r.Title == "" || r.Run.Then == "":
 		return errors.New(runUsage)
 	case os.Getenv(secretsOpen) != "":
-		return errors.New("the other way round, or the secret could end up in the output: hegemon task run … -- hegemon secret run <NAME> -- <command>")
+		return errors.New("the other way round, or the secret could end up in the output: lunokod task run … -- lunokod secret run <NAME> -- <command>")
 	}
 	if len(argv) == 1 && strings.ContainsAny(argv[0], " \t\n;|&<>$") { // a whole line in quotes
 		argv = []string{"/bin/sh", "-c", argv[0]}
@@ -146,10 +146,10 @@ const (
 	runnerKill = 10 * time.Second
 )
 
-// cmdRunner is `hegemon runner <folder>`.
+// cmdRunner is `lunokod runner <folder>`.
 func cmdRunner(args []string) error {
 	if len(args) != 1 {
-		return errors.New("hegemon task run starts it")
+		return errors.New("lunokod task run starts it")
 	}
 	signal.Ignore(syscall.SIGHUP, syscall.SIGINT)
 	folder := args[0]

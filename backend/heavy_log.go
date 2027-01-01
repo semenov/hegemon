@@ -14,7 +14,7 @@ import (
 )
 
 // What heavy commands really took (hgm-t573fr): what they ask for was set by eye at first, and each gigabyte too many keeps others waiting.
-// `hegemon heavy` writes a line for each: how long it waited and for what, how long it ran, the most memory all its programs had at once.
+// `lunokod heavy` writes a line for each: how long it waited and for what, how long it ran, the most memory all its programs had at once.
 // docs/testing.md, What heavy commands take.
 
 const heavyLogMost = 1 << 20 // then it becomes heavy.old.jsonl, and the one before that goes

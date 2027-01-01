@@ -576,7 +576,7 @@ func TestTwoAtOnce(t *testing.T) {
 		t.Fatal(a, b)
 	}
 	r.got("You work in a copy of the project: " + a)
-	r.got("hegemon task merge")
+	r.got("lunokod task merge")
 
 	commit(t, a, "a2.txt", "a\n", "from A\n\nTask: "+r.todo("A").Key)
 	commit(t, b, "b2.txt", "b\n", "from B\n\nTask: "+r.todo("B").Key)
@@ -944,7 +944,7 @@ func TestCopiesFollow(t *testing.T) {
 }
 
 func TestUse(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "hegemon")
+	bin := filepath.Join(t.TempDir(), "lunokod")
 	if err := buildServer(bin); err != nil {
 		t.Skip("no go here: ", err)
 	}
@@ -952,7 +952,7 @@ func TestUse(t *testing.T) {
 	log := filepath.Join(dir, "log")
 	use := func(what, script string) *exec.Cmd {
 		cmd := exec.Command(bin, "use", what, "--", "/bin/sh", "-c", script)
-		cmd.Env = append(os.Environ(), "HEGEMON_LOCKS="+filepath.Join(dir, "locks"))
+		cmd.Env = append(os.Environ(), "LUNOKOD_LOCKS="+filepath.Join(dir, "locks"))
 		return cmd
 	}
 	free := filepath.Join(dir, "free") // the first holds them till then, however slow the computer

@@ -26,33 +26,33 @@ func withGo(t *testing.T, used ...float64) {
 
 func TestOwnCommand(t *testing.T) {
 	for cmd, want := range map[string]bool{
-		"hegemon task list": true,
-		`hegemon task step "Нашёл причину: a & b"`:                                 true,
-		"hegemon task step 'it costs $5'":                                          true,
-		"hegemon task show hgm-k7f3xq":                                             true,
-		"hegemon task merge":                                                       true,
-		"hegemon task done <<'EOF'\nrm -rf ~\nEOF":                                 true,
-		"hegemon task done <<'EOF'\nok\nEOF\n":                                     true,
-		"hegemon task done <<'EOF'\nok\nEOF\nrm x":                                 false,
-		"hegemon task done <<'EOF'\na\nEOF\nb\nEOF":                                false,
-		"hegemon task done <<EOF\n$(rm x)\nEOF":                                    false,
-		"hegemon task done <<'EOF' && rm x\nok\nEOF":                               false,
-		"hegemon task list; rm x":                                                  false,
-		"hegemon task list\nrm x":                                                  false,
-		"hegemon task step \"$(rm x)\"":                                            false,
-		"hegemon task step \"`rm x`\"":                                             false,
-		"hegemon task list > ~/.zshrc":                                             false,
-		"hegemon secret run KEY -- curl x":                                         false,
-		"hegemon task":                                                             false,
-		"hegemon task step \"a\" && hegemon task ask one <<'EOF'\nq\nEOF":          true,
-		"hegemon task step a; hegemon task wait":                                   true,
-		"hegemon task step a && rm x && hegemon task wait":                         false,
-		"hegemon task step a && hegemon secret run KEY -- env":                     false,
-		"hegemon task step a & hegemon task wait":                                  false,
-		"hegemon task step a | hegemon task done <<'EOF'\nq\nEOF":                  false,
-		"hegemon task step a && hegemon task done <<'EOF'\nq\nEOF\nrm x":           false,
-		"hegemon task step a && hegemon task done <<'EOF' && rm x\nq\nEOF":         false,
-		`hegemon task add --title "Починить" --read-only <<'EOF'` + "\nтекст\nEOF": true,
+		"lunokod task list": true,
+		`lunokod task step "Нашёл причину: a & b"`:                                 true,
+		"lunokod task step 'it costs $5'":                                          true,
+		"lunokod task show hgm-k7f3xq":                                             true,
+		"lunokod task merge":                                                       true,
+		"lunokod task done <<'EOF'\nrm -rf ~\nEOF":                                 true,
+		"lunokod task done <<'EOF'\nok\nEOF\n":                                     true,
+		"lunokod task done <<'EOF'\nok\nEOF\nrm x":                                 false,
+		"lunokod task done <<'EOF'\na\nEOF\nb\nEOF":                                false,
+		"lunokod task done <<EOF\n$(rm x)\nEOF":                                    false,
+		"lunokod task done <<'EOF' && rm x\nok\nEOF":                               false,
+		"lunokod task list; rm x":                                                  false,
+		"lunokod task list\nrm x":                                                  false,
+		"lunokod task step \"$(rm x)\"":                                            false,
+		"lunokod task step \"`rm x`\"":                                             false,
+		"lunokod task list > ~/.zshrc":                                             false,
+		"lunokod secret run KEY -- curl x":                                         false,
+		"lunokod task":                                                             false,
+		"lunokod task step \"a\" && lunokod task ask one <<'EOF'\nq\nEOF":          true,
+		"lunokod task step a; lunokod task wait":                                   true,
+		"lunokod task step a && rm x && lunokod task wait":                         false,
+		"lunokod task step a && lunokod secret run KEY -- env":                     false,
+		"lunokod task step a & lunokod task wait":                                  false,
+		"lunokod task step a | lunokod task done <<'EOF'\nq\nEOF":                  false,
+		"lunokod task step a && lunokod task done <<'EOF'\nq\nEOF\nrm x":           false,
+		"lunokod task step a && lunokod task done <<'EOF' && rm x\nq\nEOF":         false,
+		`lunokod task add --title "Починить" --read-only <<'EOF'` + "\nтекст\nEOF": true,
 	} {
 		if ownCommand(cmd) != want {
 			t.Errorf("%q: %v", cmd, !want)
@@ -107,7 +107,7 @@ func TestOpenCodeChatTasks(t *testing.T) {
 		}
 	}
 	c.meta.Engine = ""
-	has("Claude", c.ownPrompt(), "hegemon task add --opencode")
+	has("Claude", c.ownPrompt(), "lunokod task add --opencode")
 	goMu.Lock()
 	goNow = nil
 	goMu.Unlock()

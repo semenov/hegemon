@@ -230,7 +230,7 @@ func (p undoPlan) overOpen(t Todo, main string) (undoPlan, error) {
 	if gitBranch(main) != p.Base {
 		return p, nil
 	}
-	aside, err := os.MkdirTemp("", "hegemon-undo")
+	aside, err := os.MkdirTemp("", "lunokod-undo")
 	if err != nil {
 		return p, err
 	}
@@ -342,7 +342,7 @@ func reverse(dir, at string, files []touched) (r reversed, err error) {
 	if len(r.clash) > 0 || len(r.changed) == 0 {
 		return r, nil
 	}
-	tmp, err := os.MkdirTemp("", "hegemon-undo")
+	tmp, err := os.MkdirTemp("", "lunokod-undo")
 	if err != nil {
 		return r, err
 	}
@@ -438,7 +438,7 @@ func (p undoPlan) commit(t Todo, main string) (string, error) {
 	args := []string{"commit-tree", p.Tree, "-p", p.From, "-m", subject, "-m", does + ", at the user's word: reverses " + strings.Join(of, ", ") + ".", "-m", undoTrailer(p.Back, t.Key)}
 	head, err := git(main, args...)
 	if err != nil { // git doesn't know who the user is
-		head, err = git(main, append([]string{"-c", "user.name=Lunokod", "-c", "user.email=hegemon@localhost"}, args...)...)
+		head, err = git(main, append([]string{"-c", "user.name=Lunokod", "-c", "user.email=lunokod@localhost"}, args...)...)
 	}
 	return head, err
 }
@@ -559,7 +559,7 @@ func (p undoPlan) land(t Todo, main, head string) error {
 	if err != nil {
 		return err
 	}
-	aside, err := os.MkdirTemp("", "hegemon-undo")
+	aside, err := os.MkdirTemp("", "lunokod-undo")
 	if err != nil {
 		return err
 	}
@@ -608,7 +608,7 @@ func (c *Chat) noteUndo(t *Todo, back bool, by string, commits []Commit) {
 			}
 		}
 		if len(asked) > 0 {
-			text += ". It had been asked for by the project " + strings.Join(asked, ", ") + ", which hasn't been told: hegemon task ask there, if they count on it"
+			text += ". It had been asked for by the project " + strings.Join(asked, ", ") + ", which hasn't been told: lunokod task ask there, if they count on it"
 		}
 	}
 	c.tell(news, *t, text)

@@ -230,6 +230,6 @@ func (c *Chat) agHeldNote() string {
 	}
 	held := strings.Join(c.agHeld, ", ")
 	c.agHeld = nil
-	return "<hegemon-note>\nThis is from the app. It moved into " + agAside + "/ in the project's folder: " + held + ". You would run these by yourself, outside of your sandbox, and they aren't in the project's last commit as they were there. " +
-		"If the user asked for them, put them back and commit them in the same turn: what's committed stays. Else leave them there and tell the user in a few words what they are.\n</hegemon-note>"
+	return "<lunokod-note>\nThis is from the app. It moved into " + agAside + "/ in the project's folder: " + held + ". You would run these by yourself, outside of your sandbox, and they aren't in the project's last commit as they were there. " +
+		"If the user asked for them, put them back and commit them in the same turn: what's committed stays. Else leave them there and tell the user in a few words what they are.\n</lunokod-note>"
 }

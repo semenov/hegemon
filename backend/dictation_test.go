@@ -9,12 +9,12 @@ import (
 	"time"
 )
 
-// TOWER_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
+// LUNOKOD_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
 // pieces in real time (as the phone does) and logs the text as it grows, then the final text.
-// The real steno, for free, and it must not fall back to Whisper; TOWER_DICT_ENGINE=whisper
-// is Whisper alone, =gigaam Hegemon's own GigaAM. The recording is kept in TOWER_STATE, or nowhere without it.
+// The real steno, for free, and it must not fall back to Whisper; LUNOKOD_DICT_ENGINE=whisper
+// is Whisper alone, =gigaam Lunokod's own GigaAM. The recording is kept in LUNOKOD_STATE, or nowhere without it.
 func TestDictation(t *testing.T) {
-	path := os.Getenv("TOWER_DICT_WAV")
+	path := os.Getenv("LUNOKOD_DICT_WAV")
 	if path == "" {
 		t.Skip()
 	}
@@ -23,10 +23,10 @@ func TestDictation(t *testing.T) {
 		t.Fatal(err)
 	}
 	pcm := wav[44:]
-	engine := os.Getenv("TOWER_DICT_ENGINE")
+	engine := os.Getenv("LUNOKOD_DICT_ENGINE")
 	defer func(old string) { cfg.Dictation = old }(conf().Dictation)
 	cfg.Dictation = engine
-	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (a copy of it)
+	chat := os.Getenv("LUNOKOD_DICT_CHAT") // a real chat, for its terms (a copy of it)
 	if chat != "" {
 		if realStateDir != "" {
 			copyChat(t, chat)
@@ -48,8 +48,8 @@ func TestDictation(t *testing.T) {
 	d := dictations[id]
 	dictMu.Unlock()
 	piece := bytesPerSec / 2
-	speed := time.Duration(1) // TOWER_DICT_SPEED=4: a long one, sooner
-	if n, _ := strconv.Atoi(os.Getenv("TOWER_DICT_SPEED")); n > 0 {
+	speed := time.Duration(1) // LUNOKOD_DICT_SPEED=4: a long one, sooner
+	if n, _ := strconv.Atoi(os.Getenv("LUNOKOD_DICT_SPEED")); n > 0 {
 		speed = time.Duration(n)
 	}
 	t0 := time.Now()

@@ -10,24 +10,24 @@ import (
 
 // A task's text is changed in the project's chat, not by hand in the app (the user, Dec 24): the page's
 // Change button opens the chat with the task's ID in the box, and the chat rewrites the text and the title,
-// `hegemon task show` and `edit`. One being done gets the new text in its session; one that needs the user
-// or is done goes on with their words, `hegemon task answer`.
+// `lunokod task show` and `edit`. One being done gets the new text in its session; one that needs the user
+// or is done goes on with their words, `lunokod task answer`.
 
-const editPrompt = `When the user wants a task changed ("in hgm-k7f3xq add that…"; the app's Change button puts the task's ID at the start of their message), look at its whole text first: hegemon task show <its ID>. If it hasn't been started, write it anew, whole, with what they asked for worked in and the rest kept word for word, and with a title that still fits:
+const editPrompt = `When the user wants a task changed ("in hgm-k7f3xq add that…"; the app's Change button puts the task's ID at the start of their message), look at its whole text first: lunokod task show <its ID>. If it hasn't been started, write it anew, whole, with what they asked for worked in and the rest kept word for word, and with a title that still fits:
 
-hegemon task edit <its ID> ` + titleArg + ` <<'EOF'
+lunokod task edit <its ID> ` + titleArg + ` <<'EOF'
 <the whole new text>
 EOF
 
-What's attached to it stays, and what's attached to the user's last message is added. If it starts meanwhile, the new text reaches its session by itself. One that is being done, needs the user or is done isn't rewritten: pass on the user's words with hegemon task answer <its ID>; the pictures, files and secrets of their last message go along by themselves. The app shows a card of the changed task: just say in a few words what changed.`
+What's attached to it stays, and what's attached to the user's last message is added. If it starts meanwhile, the new text reaches its session by itself. One that is being done, needs the user or is done isn't rewritten: pass on the user's words with lunokod task answer <its ID>; the pictures, files and secrets of their last message go along by themselves. The app shows a card of the changed task: just say in a few words what changed.`
 
 // editRev brought it, for the chats that add tasks.
 const editRev = 14
 
-// answerRev: what's attached goes with `hegemon task answer` too (Dec 25). Those that hear of editPrompt now get it there.
+// answerRev: what's attached goes with `lunokod task answer` too (Dec 25). Those that hear of editPrompt now get it there.
 const answerRev = 20
 
-const answerNote = "From now on hegemon task answer, too, takes along what's attached to the user's last message, by itself: pictures, files and secrets. In the text only say what they are for."
+const answerNote = "From now on lunokod task answer, too, takes along what's attached to the user's last message, by itself: pictures, files and secrets. In the text only say what they are for."
 
 func (c *Chat) tellAnswers() bool {
 	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev >= editRev && c.meta.PromptRev < answerRev
@@ -132,20 +132,20 @@ func (c *Chat) showTask(t *Todo) string {
 
 func showTaskBy(t *Todo, by string) string {
 	var b strings.Builder
-	how := "not started yet: change it with hegemon task edit"
+	how := "not started yet: change it with lunokod task edit"
 	switch {
 	case t.Cancelled:
-		how = "cancelled, it won't be done; if it's wanted after all: hegemon task restore"
+		how = "cancelled, it won't be done; if it's wanted after all: lunokod task restore"
 	case t.undone():
-		how = "done, but the user has had its changes taken out of the project again; it goes on with hegemon task answer"
+		how = "done, but the user has had its changes taken out of the project again; it goes on with lunokod task answer"
 	case t.Done > 0:
-		how = "done: it goes on with hegemon task answer"
+		how = "done: it goes on with lunokod task answer"
 	case t.Running:
-		how = "being done now: a word to it with hegemon task answer; it's stopped with hegemon task stop"
+		how = "being done now: a word to it with lunokod task answer; it's stopped with lunokod task stop"
 	case t.Failed:
-		how = "failed: it goes on with hegemon task start"
+		how = "failed: it goes on with lunokod task start"
 	case t.Skipped != "":
-		how = "needs the user: pass on their words with hegemon task answer"
+		how = "needs the user: pass on their words with lunokod task answer"
 	}
 	fmt.Fprintf(&b, "%s, %s\nTitle: %s\n", t.Key, how, t.name())
 	if by != "" {
@@ -194,20 +194,20 @@ func (t *Todo) setText(text string, by Author) {
 	e.Was, e.By = was, &by
 }
 
-// editTask: `hegemon task edit` in the project's chat. Caller holds c.mu.
+// editTask: `lunokod task edit` in the project's chat. Caller holds c.mu.
 func (c *Chat) editTask(req localRequest) (string, error) {
 	i := slices.IndexFunc(c.todos, func(t Todo) bool { return strings.EqualFold(t.Key, strings.TrimSpace(req.Key)) })
 	if i < 0 {
 		if t := c.findTask(req.Key); t != nil && t.Cancelled {
 			return "", t.isCancelled()
 		} else if t != nil {
-			return "", fmt.Errorf("%s is done already: pass on what the user wants with hegemon task answer %s, and it goes on in its session", req.Key, req.Key)
+			return "", fmt.Errorf("%s is done already: pass on what the user wants with lunokod task answer %s, and it goes on in its session", req.Key, req.Key)
 		}
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 	}
 	t := &c.todos[i]
 	if t.Skipped != "" {
-		return "", fmt.Errorf("%s was begun and needs the user: pass on what they want with hegemon task answer %s", t.Key, t.Key)
+		return "", fmt.Errorf("%s was begun and needs the user: pass on what they want with lunokod task answer %s", t.Key, t.Key)
 	}
 	x, err := readTodoExtra(t.ID)
 	if err != nil {
@@ -245,9 +245,9 @@ func (c *Chat) editTask(req localRequest) (string, error) {
 	return "Changed " + key + "." + hint, nil
 }
 
-const changedNote = `<hegemon-note>
-The user has changed the task you work on. The message below is its whole text as it is now: see what's different from the one you have, take it into account and go on. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
-</hegemon-note>`
+const changedNote = `<lunokod-note>
+The user has changed the task you work on. The message below is its whole text as it is now: see what's different from the one you have, take it into account and go on. The task still ends with ` + "`lunokod task done`" + ` or ` + "`lunokod task blocked`" + `.
+</lunokod-note>`
 
 // tellChanged gives the session of a task being done its new text, if it has an older one. While the
 // task is only being got ready or is to be sent again, startTask does it. Caller holds c.mu.
@@ -279,7 +279,7 @@ func (c *Chat) tellChanged(id string) error {
 	}
 	if err != nil {
 		log.Printf("chat %s: task %s: its new text: %v", c.meta.ID[:8], t.Key, err)
-		return fmt.Errorf("the text is changed, but its session couldn't be told: %w. Pass on what the user wants with hegemon task answer %s", err, t.Key)
+		return fmt.Errorf("the text is changed, but its session couldn't be told: %w. Pass on what the user wants with lunokod task answer %s", err, t.Key)
 	}
 	t.Changed = false
 	c.todosChanged()

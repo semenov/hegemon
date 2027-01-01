@@ -21,11 +21,11 @@ var cheapModels = map[string][]string{
 	engineAntigravity: {agPrefix + "gemini-helium-medium", agPrefix + "gemini-helium-low"},
 }
 
-// onCheap: this isn't the real server but a scratch one (TOWER_STATE) or a test. TOWER_MODELS=app gives it the
+// onCheap: this isn't the real server but a scratch one (LUNOKOD_STATE) or a test. LUNOKOD_MODELS=app gives it the
 // app's own defaults, for a look at those.
 func onCheap() bool { return cheapIn(stateDir) }
 
-func cheapIn(state string) bool { return state != ownState() && os.Getenv("TOWER_MODELS") != "app" }
+func cheapIn(state string) bool { return !isOwn(state) && os.Getenv("LUNOKOD_MODELS") != "app" }
 
 // cheapOf is the engine's cheap model, of those there are; "" where it has none of them.
 func cheapOf(engine string, there []modelInfo) string {

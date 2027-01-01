@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// run: the task hands a command over, as `hegemon task run` does it.
+// run: the task hands a command over, as `lunokod task run` does it.
 func (r *autoRig) run(id, cmd string, noFiles bool) Link {
 	r.t.Helper()
 	out, err := handleLocal(localRequest{Cmd: "task", Chat: r.room(id).meta.ID, To: "run", Title: "Tests of " + id,
@@ -302,21 +302,21 @@ func TestAwayInBackground(t *testing.T) {
 
 // What starts another command isn't let through as our own.
 func TestLongIsJudged(t *testing.T) {
-	for _, s := range []string{"hegemon task run --title a --then b -- rm -rf /x", "cd /tmp && hegemon task run --title a -- ls"} {
+	for _, s := range []string{"lunokod task run --title a --then b -- rm -rf /x", "cd /tmp && lunokod task run --title a -- ls"} {
 		if ownCommand(s) {
 			t.Error(s)
 		}
 	}
-	if !ownCommand("hegemon task runs") || !ownCommand("hegemon task step 'run it'") {
+	if !ownCommand("lunokod task runs") || !ownCommand("lunokod task step 'run it'") {
 		t.Error("ours are asked about")
 	}
-	if foldersGuarded && (homeSearch("hegemon task run --title a --then b -- find ~ -name x", "/tmp") == "" || homeSearch("hegemon use sim -- sh -c 'find ~ -name x'", "/tmp") == "") {
+	if foldersGuarded && (homeSearch("lunokod task run --title a --then b -- find ~ -name x", "/tmp") == "" || homeSearch("lunokod use sim -- sh -c 'find ~ -name x'", "/tmp") == "") {
 		t.Error("the search of home isn't seen")
 	}
-	if homeSearch("hegemon task run --title a --then b -- make test", "/tmp") != "" {
+	if homeSearch("lunokod task run --title a --then b -- make test", "/tmp") != "" {
 		t.Error("make test is stopped")
 	}
-	t.Setenv("HEGEMON_CHAT", "x")
+	t.Setenv("LUNOKOD_CHAT", "x")
 	t.Setenv(secretsOpen, "1")
 	if err := cmdTaskRun([]string{"--title", "a", "--then", "b", "--", "ls"}); err == nil || !strings.Contains(err.Error(), "the other way round") {
 		t.Error(err)
@@ -424,8 +424,8 @@ func TestLongTalk(t *testing.T) {
 
 // Nothing the tests start outlives them, whether they end or break off (main_test.go: endLeft, endWithTests).
 func TestNothingLeft(t *testing.T) {
-	if how := os.Getenv("TOWER_LEAVES"); how != "" {
-		folder := os.Getenv("TOWER_LEAVES_IN")
+	if how := os.Getenv("LUNOKOD_LEAVES"); how != "" {
+		folder := os.Getenv("LUNOKOD_LEAVES_IN")
 		if err := startRunner(folder, []string{"/bin/sh", "-c", "sleep 7195 & while :; do sleep 0.1; done"}); err != nil {
 			t.Fatal(err)
 		}
@@ -442,7 +442,7 @@ func TestNothingLeft(t *testing.T) {
 		folder := filepath.Join(t.TempDir(), "run")
 		os.Mkdir(folder, 0o700)
 		cmd := exec.Command(os.Args[0], "-test.run", "^TestNothingLeft$")
-		cmd.Env = append(os.Environ(), "TOWER_LEAVES="+how, "TOWER_LEAVES_IN="+folder)
+		cmd.Env = append(os.Environ(), "LUNOKOD_LEAVES="+how, "LUNOKOD_LEAVES_IN="+folder)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != (how == "ends") {

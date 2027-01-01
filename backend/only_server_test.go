@@ -20,7 +20,7 @@ import (
 func lockHolder(t *testing.T) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestOnlyServer$")
-	cmd.Env = append(os.Environ(), "TOWER_LOCK_CHILD=1", "TOWER_STATE="+stateDir, "TOWER_CONFIG="+filepath.Join(stateDir, "config.json"))
+	cmd.Env = append(os.Environ(), "LUNOKOD_LOCK_CHILD=1", "LUNOKOD_STATE="+stateDir, "LUNOKOD_CONFIG="+filepath.Join(stateDir, "config.json"))
 	out, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -56,8 +56,8 @@ func stateSum(t *testing.T) string {
 
 // One process at a time has the state folder, for as long as it lives and no longer, whatever it started.
 func TestOnlyServer(t *testing.T) {
-	if os.Getenv("TOWER_LOCK_CHILD") != "" {
-		if err := lockState("hegemon serve", 0); err != nil {
+	if os.Getenv("LUNOKOD_LOCK_CHILD") != "" {
+		if err := lockState("lunokod serve", 0); err != nil {
 			t.Fatal(err)
 		}
 		child := exec.Command("sleep", "60")
@@ -75,13 +75,13 @@ func TestOnlyServer(t *testing.T) {
 	other := lockHolder(t)
 	was := stateSum(t)
 
-	err := lockState("hegemon serve", 300*time.Millisecond)
-	if !errors.As(err, new(stateTaken)) || !strings.Contains(err.Error(), fmt.Sprintf("hegemon serve (process %d) is already at work", other.Process.Pid)) {
+	err := lockState("lunokod serve", 300*time.Millisecond)
+	if !errors.As(err, new(stateTaken)) || !strings.Contains(err.Error(), fmt.Sprintf("lunokod serve (process %d) is already at work", other.Process.Pid)) {
 		t.Fatalf("a second one: %v", err)
 	}
-	t.Setenv("HEGEMON_CHAT", "")
-	t.Setenv("TOWER_STATE", stateDir) // no service to stop
-	if _, err := stopForFiles("hegemon backup restore"); !errors.As(err, new(stateTaken)) {
+	t.Setenv("LUNOKOD_CHAT", "")
+	t.Setenv("LUNOKOD_STATE", stateDir) // no service to stop
+	if _, err := stopForFiles("lunokod backup restore"); !errors.As(err, new(stateTaken)) {
 		t.Errorf("a command that changes the files: %v", err)
 	}
 	if now := stateSum(t); now != was {
@@ -90,7 +90,7 @@ func TestOnlyServer(t *testing.T) {
 
 	// Killed while another waits: that one gets it, though the child lives on.
 	time.AfterFunc(300*time.Millisecond, func() { other.Process.Kill() })
-	if err := lockState("hegemon serve", 5*time.Second); err != nil {
+	if err := lockState("lunokod serve", 5*time.Second); err != nil {
 		t.Fatalf("after its end: %v", err)
 	}
 	unlockState()
@@ -101,11 +101,11 @@ func TestOnlyServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.(*net.UnixListener).SetUnlinkOnClose(false)
-	if err := lockState("hegemon serve", 0); !errors.As(err, new(stateTaken)) {
+	if err := lockState("lunokod serve", 0); !errors.As(err, new(stateTaken)) {
 		t.Errorf("beside an older server: %v", err)
 	}
 	l.Close()
-	if err := lockState("hegemon serve", 0); err != nil {
+	if err := lockState("lunokod serve", 0); err != nil {
 		t.Errorf("a dead server's socket: %v", err)
 	}
 	unlockState()

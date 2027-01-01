@@ -219,7 +219,7 @@ func (c *Chat) unaskPermits(task, why string) (string, error) {
 		return "", errors.New("no step of this task waits for the user's Allow")
 	}
 	if why == "" {
-		return "", errors.New("say why the step isn't needed: hegemon task unask \"<why>\"")
+		return "", errors.New("say why the step isn't needed: lunokod task unask \"<why>\"")
 	}
 	for _, id := range c.together(task) {
 		if i := c.todoAt(id); i >= 0 && len(c.todos[i].permits(permitOpen)) > 0 {
@@ -467,21 +467,21 @@ func (p Permit) left() string {
 }
 
 // permitRules is in every task's rules: Claude's and Codex's own reviews refuse in words of their own, which say nothing of it.
-const permitRules = `- A step that an automatic review doesn't let through isn't lost: the app has noted it, and asks the user once you report, with that very step and the buttons Allow and Deny. So don't try it again and don't look for a way around it; do what doesn't depend on it. If the task can't be finished without it: hegemon task blocked, saying what the step is for, with no question of your own. Finished without it, or with something harmless instead: report as usual, nobody is asked. If you have to ask the user something else: first hegemon task unask "<why the step isn't needed>".`
+const permitRules = `- A step that an automatic review doesn't let through isn't lost: the app has noted it, and asks the user once you report, with that very step and the buttons Allow and Deny. So don't try it again and don't look for a way around it; do what doesn't depend on it. If the task can't be finished without it: lunokod task blocked, saying what the step is for, with no question of your own. Finished without it, or with something harmless instead: report as usual, nobody is asked. If you have to ask the user something else: first lunokod task unask "<why the step isn't needed>".`
 
 // permitTold is the message after a step was put before the user.
 func permitTold(p Permit, how, what string) string {
 	what = clip(what, 500)
 	switch how {
 	case permitDenied:
-		return "This step wasn't allowed: " + what + "\nThe user has said no to this very step. Don't try it again or look for a way around it. Go on with what doesn't depend on it; if the task can't be finished without it, hegemon task blocked."
+		return "This step wasn't allowed: " + what + "\nThe user has said no to this very step. Don't try it again or look for a way around it. Go on with what doesn't depend on it; if the task can't be finished without it, lunokod task blocked."
 	case permitFull:
-		return "This step didn't run: " + what + "\n" + p.left() + " The user is about to be asked about other steps of yours, and this one isn't added to them. Stop here: put your work into the state in which a blocked task is left, then hegemon task blocked, with a few sentences on what those steps are for. You can come to this one after the answer."
+		return "This step didn't run: " + what + "\n" + p.left() + " The user is about to be asked about other steps of yours, and this one isn't added to them. Stop here: put your work into the state in which a blocked task is left, then lunokod task blocked, with a few sentences on what those steps are for. You can come to this one after the answer."
 	}
 	return "This step didn't run: " + what + "\n" + p.left() + `
 The app will ask the user, once you've reported: they see this very step with the buttons Allow and Deny, and may answer in hours. Your session goes on then.
 - Now do what doesn't depend on it. Don't try the step again, and don't look for a way around it: no other command that does the same, no script for the user to run instead.
-- When only this is left: put your work into the state in which a blocked task is left, then hegemon task blocked, with these two parts on standard input, in the user's language, the names of the parts in English:
+- When only this is left: put your work into the state in which a blocked task is left, then lunokod task blocked, with these two parts on standard input, in the user's language, the names of the parts in English:
 
 ` + permitWords + `
 
@@ -517,11 +517,11 @@ func permitNudge(t Todo) string {
 	if len(t.permits(permitOpen)) == 0 {
 		return ""
 	}
-	return "A step of this task waits for the user's Allow. The app asks them as soon as you report: hegemon task blocked, with a few sentences on what the step is for, no question and no ready answers."
+	return "A step of this task waits for the user's Allow. The app asks them as soon as you report: lunokod task blocked, with a few sentences on what the step is for, no question and no ready answers."
 }
 
 // permitTalk goes with what the user writes while the question is before them.
-const permitTalk = "- What they're asked is whether a step may run that the agent's own automatic review has left to them. Only the button Allow allows it, or a plain yes of theirs, which the app reads by itself (\"allow\", \"yes, run it\", «разрешаю», «да, ставь») and which then doesn't come to you: neither hegemon task go nor your word does. If they seem to want it to run, but said it another way, tell them to press Allow, and don't use go. If they want the task done another way, without that step: hegemon task go.\n"
+const permitTalk = "- What they're asked is whether a step may run that the agent's own automatic review has left to them. Only the button Allow allows it, or a plain yes of theirs, which the app reads by itself (\"allow\", \"yes, run it\", «разрешаю», «да, ставь») and which then doesn't come to you: neither lunokod task go nor your word does. If they seem to want it to run, but said it another way, tell them to press Allow, and don't use go. If they want the task done another way, without that step: lunokod task go.\n"
 
 // permitNews goes to the project's chat with the question.
 const permitNews = "\n\n(Whether this step may run only the user can say, with the button of that question, which stands in the inbox and on the task's page: a yes passed on by you isn't taken. So don't ask them for it here; if they say it here, send them to that button.)"

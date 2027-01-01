@@ -16,7 +16,7 @@ import (
 
 // A project around clean repositories (docs/workshop.md; the user, Dec 27: a company's repository, or a public one, where nothing
 // of one's own may go, and still notes, tools and rules for the agents are wanted, and several agents at once). The project itself is a private
-// git as any other; the repositories lie in repos/, which it ignores, each with its own git. The file hegemon.json in the
+// git as any other; the repositories lie in repos/, which it ignores, each with its own git. The file lunokod.json in the
 // project's folder says that it's such a project, and where the repositories come from, to have them again on another computer.
 //
 // A task's copy has a worktree of each of them in the same place, on the task's branch. The project's own files are merged as
@@ -24,11 +24,11 @@ import (
 // Nothing here knows of GitHub or any other server: any address git takes will do, or none.
 
 const (
-	aroundFile  = "hegemon.json"
+	aroundFile  = "lunokod.json"
 	reposFolder = "repos"
 )
 
-const aroundAbout = "A Lunokod project around clean repositories. They lie in repos/, each with its own git, and nothing of this folder goes into them; notes, tools and rules stay here, in this folder's private git. To have the repositories again on another computer: hegemon repos clone, in the project's chat."
+const aroundAbout = "A Lunokod project around clean repositories. They lie in repos/, each with its own git, and nothing of this folder goes into them; notes, tools and rules stay here, in this folder's private git. To have the repositories again on another computer: lunokod repos clone, in the project's chat."
 
 type repoEntry struct {
 	URL string `json:"url,omitempty"` // "": it has no address, it's only on this computer
@@ -112,7 +112,7 @@ func innerBase(repo string) string {
 	return ""
 }
 
-func baseKey(branch string) string { return "branch." + branch + ".hegemonBase" }
+func baseKey(branch string) string { return "branch." + branch + ".lunokodBase" }
 
 // innerPlace is the repository in the task's copy.
 func (w workplace) innerPlace(name string) workplace {
@@ -417,7 +417,7 @@ func innerBuilds(dir string) (out []build) {
 	return out
 }
 
-// landInner: `hegemon task land <repository>`, once the user has said that the work is to be merged there: on this computer only.
+// landInner: `lunokod task land <repository>`, once the user has said that the work is to be merged there: on this computer only.
 // No lock held.
 func (c *Chat) landInner(id, name string) (string, error) {
 	c.landMu.Lock()
@@ -498,7 +498,7 @@ func (w workplace) innerNote() string {
 	return b.String()
 }
 
-const aroundEmpty = "This project is made to lie around clean repositories, in " + reposFolder + "/, but none is there yet. hegemon repos says what's missing."
+const aroundEmpty = "This project is made to lie around clean repositories, in " + reposFolder + "/, but none is there yet. lunokod repos says what's missing."
 
 // aroundOwn is told to all agents: they read by themselves only what lies in the folder they work in or above it. Claude Code also takes a
 // CLAUDE.md from deeper once it opens a file there, but no AGENTS.md; Codex and Antigravity take neither (docs/workshop.md).
@@ -530,11 +530,11 @@ const aroundRules = `What holds for the repositories in ` + reposFolder + `/, al
 - Nothing of the project's own goes into them: no notes, no tools, no private names, no word of Lunokod. Such things go into the project's folder.
 - ` + aroundOwn + `
 - Commit there by itself, on that branch, in the style of its log, without the "Task:" line that commits elsewhere get.
-- Your work there stays on that branch. It isn't merged and isn't sent anywhere: no push, no pull or merge request: the user sends it from the task's page, if they want to. git fetch is fine. hegemon task merge and hegemon task land are for the project's own files; if you changed none, you need neither.
-- If a repository has an address, leave what a request for review of your branch would say, in the language and manner of that repository: hegemon repos request <repository> --title "<title>", the text on standard input (what changed and why, how it was checked). It sends nothing. If branches there are named in some way of their own, add --branch <name>.
+- Your work there stays on that branch. It isn't merged and isn't sent anywhere: no push, no pull or merge request: the user sends it from the task's page, if they want to. git fetch is fine. lunokod task merge and lunokod task land are for the project's own files; if you changed none, you need neither.
+- If a repository has an address, leave what a request for review of your branch would say, in the language and manner of that repository: lunokod repos request <repository> --title "<title>", the text on standard input (what changed and why, how it was checked). It sends nothing. If branches there are named in some way of their own, add --branch <name>.
 - Name in the report each repository you changed and its branch, as they're written here.
-- Only if the user has said in so many words that it's to be merged there: git rebase its main branch in it, check, then hegemon task land <repository>. That's on this computer only.
-- Another repository is needed: hegemon repos add <address>, also from here.`
+- Only if the user has said in so many words that it's to be merged there: git rebase its main branch in it, check, then lunokod task land <repository>. That's on this computer only.
+- Another repository is needed: lunokod repos add <address>, also from here.`
 
 // aroundInFolder is for a task that works in the project's folder itself.
 const aroundInFolder = `This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. The project's own git is private. In a repository you change make a branch %s, commit only there, and at the end put the repository back on the branch it was on. ` + aroundRules
@@ -546,9 +546,9 @@ const aroundChat = `
 This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. The project's own git is private.
 - Nothing of the project's own goes into them: notes, tools, rules, plans and private names stay in the project's folder. Notes useful to all who work on that code belong in the repository.
 - ` + aroundOwn + `
-- What a task does in one stays there on a branch named after the task (hgm-…), not merged and not sent. hegemon repos lists these branches. A new task begins without them: one that builds on another's work is added with --after and its ID. More to be done in the same branch, after a review say: hegemon task answer <its ID>.
+- What a task does in one stays there on a branch named after the task (hgm-…), not merged and not sent. lunokod repos lists these branches. A new task begins without them: one that builds on another's work is added with --after and its ID. More to be done in the same branch, after a review say: lunokod task answer <its ID>.
 - Merge such a branch or delete it only when the user says so: here, with git, in ` + reposFolder + `/<name>.
-- To send it to the repository's server for review (a pull or merge request) the user presses the button on the task's page; or, when they ask you: hegemon repos send <task> says what would go, and sends nothing; with --agreed, once they have said yes to that, it goes. Never push it yourself. The task is in review then; more to be done in it goes there with hegemon task answer, and the new commits are sent the same way.
+- To send it to the repository's server for review (a pull or merge request) the user presses the button on the task's page; or, when they ask you: lunokod repos send <task> says what would go, and sends nothing; with --agreed, once they have said yes to that, it goes. Never push it yourself. The task is in review then; more to be done in it goes there with lunokod task answer, and the new commits are sent the same way.
 - No right to write to a repository, and the user wants to send there all the same: a copy of theirs on the server, a fork. Making one is public, so ask first; then add it as a remote and set it as remote.pushDefault in that repository.`
 
 // aroundNote is what the chat is told, "" in other projects. Caller holds c.mu.

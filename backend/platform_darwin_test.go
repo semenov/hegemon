@@ -40,7 +40,7 @@ func TestMoveToTrash(t *testing.T) {
 				}
 			}
 			top := t.TempDir()
-			for _, n := range []string{`hegemon-test "Про ект" é'\ $(x)`, "-hegemon-test"} {
+			for _, n := range []string{`lunokod-test "Про ект" é'\ $(x)`, "-lunokod-test"} {
 				dir := filepath.Join(top, n)
 				os.MkdirAll(filepath.Join(dir, "in"), 0o755)
 				os.WriteFile(filepath.Join(dir, "in", "a"), []byte("whole"), 0o644)

@@ -11,7 +11,7 @@ import (
 // reviewer, that's another model.
 //
 // codex_policy.md is codex-rs/prompts/templates/guardian/policy.md of rust-v0.180.0 (Apache 2.0), to the letter. With a newer Codex compare
-// it: TestCodexPolicyStandard (TOWER_CODEX=1) looks whether the installed one still has this text.
+// it: TestCodexPolicyStandard (LUNOKOD_CODEX=1) looks whether the installed one still has this text.
 
 //go:embed codex_policy.md
 var cxPolicyStandard string

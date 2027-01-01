@@ -14,7 +14,7 @@ import (
 //
 //   - The local socket gives a link only to our Mac app (askedByApp), and the mail folders never do.
 //   - The key files are closed in the sandboxes: Codex's own (cxClosed), and ours for tasks that change nothing (guarded).
-//   - `hegemon pair` says no in an agent's session. That one is only a sign on the door: Claude and OpenCode run as the user, with
+//   - `lunokod pair` says no in an agent's session. That one is only a sign on the door: Claude and OpenCode run as the user, with
 //     no sandbox, and can write these files themselves. docs/devices.md, What agents can't get.
 
 // keyFiles are the computer's keys, the links that work now, the list of devices, the keys of the app on this
@@ -31,15 +31,17 @@ func keyFiles() []string {
 	return out
 }
 
-// appKeys is where the app on this computer has its keys: ios/Hegemon/Net/Keychain.swift, and the window for Linux, ThisComputer.kt in android/desktop.
-func appKeys() string { return filepath.Join(stateHome(), "ai.semenov.hegemon", "keys") }
+// appKeys is where the app on this computer has its keys: ios/Lunokod/Net/Keychain.swift, and the window for Linux, ThisComputer.kt in android/desktop.
+func appKeys() string {
+	return filepath.Join(placeNow(filepath.Join(stateHome(), "app.lunokod"), filepath.Join(stateHome(), "ai.semenov.hegemon")), "keys")
+}
 
 // pairLocal gives the app on this very computer a link, so that it ties itself without a code.
 func pairLocal(conn net.Conn) (a localReply) {
-	if stateDir == ownState() || os.Getenv("TOWER_CHECK_PEER") != "" { // a scratch server's keys are nobody's
+	if isOwn(stateDir) || os.Getenv("LUNOKOD_CHECK_PEER") != "" { // a scratch server's keys are nobody's
 		if err := askedByApp(conn); err != nil {
 			log.Printf("local socket: no link given: %v", err)
-			a.Error = "Only the Lunokod app gets a link here. A code for a device: Settings, Devices in the app, or `hegemon pair` in a terminal"
+			a.Error = "Only the Lunokod app gets a link here. A code for a device: Settings, Devices in the app, or `lunokod pair` in a terminal"
 			return a
 		}
 	}
@@ -54,10 +56,10 @@ func pairLocal(conn net.Conn) (a localReply) {
 
 // pairAllowed: not in an agent's session, but for a scratch server's. state is the server's folder.
 func pairAllowed(state string) error {
-	if os.Getenv("HEGEMON_CHAT") == "" || state != ownState() {
+	if os.Getenv("LUNOKOD_CHAT") == "" || !isOwn(state) {
 		return nil
 	}
-	return errors.New("not from an agent's session: whoever has the code gets into this " + computer + ". The user can get one in the app, Settings, Devices, Add a device, or by `hegemon pair` in a terminal of their own")
+	return errors.New("not from an agent's session: whoever has the code gets into this " + computer + ". The user can get one in the app, Settings, Devices, Add a device, or by `lunokod pair` in a terminal of their own")
 }
 
 // ownFolder makes a folder for this user alone, or takes the one that's there if it's such: in a /tmp shared with others anybody could

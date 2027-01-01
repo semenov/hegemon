@@ -1,4 +1,4 @@
-module tower
+module lunokod
 
 go 1.27.3
 

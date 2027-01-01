@@ -161,5 +161,5 @@ func choicesNote(told choices) string {
 	if told.Plain {
 		out = append(out, "Quick replies are on again: end a message that asks something with the list of possible replies, as the system prompt says.")
 	}
-	return "<hegemon-note>\nChanged in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</hegemon-note>"
+	return "<lunokod-note>\nChanged in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</lunokod-note>"
 }

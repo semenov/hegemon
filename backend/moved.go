@@ -38,9 +38,9 @@ func (c *Chat) movedFrom(from string) {
 
 func folderMovedNote(from, to string) string {
 	if to == conf().ProjectsDir { // Planning: the folder is another one, and nothing was moved
-		return fmt.Sprintf(`<hegemon-note>
-The user picked another folder for new projects: it was %s, now it's %s, and this chat is in the new one. Nothing was moved: the projects from before stay where they were and on the list (hegemon projects says where), and so do files of this chat's own, IDEAS.md for one: if there is one in the old folder, go on with it in the new one, copying it over the first time you need it. Don't bring up this note.
-</hegemon-note>`, from, to)
+		return fmt.Sprintf(`<lunokod-note>
+The user picked another folder for new projects: it was %s, now it's %s, and this chat is in the new one. Nothing was moved: the projects from before stay where they were and on the list (lunokod projects says where), and so do files of this chat's own, IDEAS.md for one: if there is one in the old folder, go on with it in the new one, copying it over the first time you need it. Don't bring up this note.
+</lunokod-note>`, from, to)
 	}
 	who, gone := "The user moved this chat's folder in the app", "The old path is gone: paths"
 	if inFolder(from, conf().SketchesDir) {
@@ -52,9 +52,9 @@ The user picked another folder for new projects: it was %s, now it's %s, and thi
 	if fi, err := os.Lstat(from); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 		gone = "At the old path there's only a link to the new one, for what launchd runs from there (look for the job that names it): don't remove it while something uses it. Paths"
 	}
-	return fmt.Sprintf(`<hegemon-note>
+	return fmt.Sprintf(`<lunokod-note>
 %s: it was %s, now it's %s, with everything in it. %s from earlier in this conversation now start with the new one. Files may still have the old path in them (scripts, configs, notes, virtual environments), and so may things set up outside the folder (launchd jobs, symlinks). Keep that in mind: before you run or rely on something that could have it, search for the old path and correct it. Don't bring up this note unless something is broken by the move.
-</hegemon-note>`, who, from, to, gone)
+</lunokod-note>`, who, from, to, gone)
 }
 
 // nowAt is where a file is now that a text from before names by a folder's old path: an answer's link
@@ -203,7 +203,7 @@ func nameChat(id string, body json.RawMessage) (int, any) {
 		return 200, c.summary().wire()
 	}
 	to := filepath.Join(filepath.Dir(from), in.Name)
-	// The Mac's disk ignores case: tower → Tower is the same folder, renamed in place.
+	// The Mac's disk ignores case: shop → Shop is the same folder, renamed in place.
 	if _, err := os.Stat(to); err == nil && !strings.EqualFold(old, in.Name) {
 		return 409, errBody("There's a folder " + in.Name + " already")
 	}

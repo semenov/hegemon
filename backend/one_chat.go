@@ -242,4 +242,3 @@ func (c *Chat) linkPages(from, to string) error {
 	}
 	return nil
 }
-

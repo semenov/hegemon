@@ -132,7 +132,7 @@ func (c *Chat) forgetDone(i int) {
 	os.RemoveAll(filepath.Join(filesDir(c.meta.ID), safeName("u-"+id)))
 }
 
-// taskCommand: `hegemon task ...` from Claude: in a task's conversation (r) about that task, in the
+// taskCommand: `lunokod task ...` from Claude: in a task's conversation (r) about that task, in the
 // project's chat about any of them (chatCommand).
 func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	how := req.To
@@ -159,13 +159,13 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		id := r.meta.Task
 		r.mu.Unlock()
 		if c.leftToMerge(id, req.Key) {
-			return "Noted already, with hegemon task merge: you go on by yourself once it ends. End your turn now with one short sentence.", nil
+			return "Noted already, with lunokod task merge: you go on by yourself once it ends. End your turn now with one short sentence.", nil
 		}
 		c.mu.Lock()
 		permits := c.permitsIn(id)
 		c.mu.Unlock()
 		if permits && len(longRuns(id)) == 0 {
-			return "", errors.New("a step of this task waits for the user's Allow, and they're asked only once you report: hegemon task blocked, with a few sentences on what the step is for. What else you wait for comes to you all the same")
+			return "", errors.New("a step of this task waits for the user's Allow, and they're asked only once you report: lunokod task blocked, with a few sentences on what the step is for. What else you wait for comes to you all the same")
 		}
 		if err := c.mayWait(id, req.Key); err != nil {
 			return "", err
@@ -198,7 +198,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		for _, f := range findTask(req.Key) { // another project's, which it waits for; it locks each chat in turn
 			return "In " + f.Project + ", to read only.\n" + showTask(&f.Todo), nil
 		}
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 	case "list": // two at once found the same bug, and each added a task for it
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -225,7 +225,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		runs = longRuns(id)
 	}
 	if len(runs) > 0 && how != "wait" {
-		return "", fmt.Errorf("%s of this task still runs (%s): hegemon task wait, and you go on when it ends; or stop it, if it isn't needed: hegemon task halt %s. Then report", longName(runs[0]), runs[0].Run.Title, longName(runs[0]))
+		return "", fmt.Errorf("%s of this task still runs (%s): lunokod task wait, and you go on when it ends; or stop it, if it isn't needed: lunokod task halt %s. Then report", longName(runs[0]), runs[0].Run.Title, longName(runs[0]))
 	}
 	c.mu.Lock()
 	if how == "wait" && needFiles(runs) { // as it is: nobody else gets into its files meanwhile
@@ -282,7 +282,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		unlanded = ownCommits(t, w, copied, dir)
 	}
 	if len(unlanded) > 0 && how == "done" {
-		return "", fmt.Errorf("commits of %s aren't in %s yet (%s): hegemon task merge, then hegemon task land; then report", t.Key, w.Base, strings.Join(unlanded, ", "))
+		return "", fmt.Errorf("commits of %s aren't in %s yet (%s): lunokod task merge, then lunokod task land; then report", t.Key, w.Base, strings.Join(unlanded, ", "))
 	}
 	if copied && how == "blocked" && !last {
 		if underWay(w.Dir) != "" || !w.onBranch() {
@@ -291,7 +291,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	}
 	if copied && how == "done" && last {
 		if err := notLanded(w); err != nil {
-			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then hegemon task merge, then hegemon task land; then report", w.Base, err)
+			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then lunokod task merge, then lunokod task land; then report", w.Base, err)
 		}
 		if err := w.innerLoose(); err != nil {
 			return "", fmt.Errorf("%v; then report", err)
@@ -336,11 +336,11 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if how == "blocked" {
 		if permits { // the app puts the question (permitReport)
 			if _, replies := splitReplies(req.Text); len(replies) > 0 || strings.HasSuffix(theQuestion(req.Text), "?") {
-				return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, in these parts:\n\n" + permitWords + "\n\nIf the task doesn't need that step, and you ask something else: hegemon task unask \"<why it isn't needed>\", then report")
+				return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, in these parts:\n\n" + permitWords + "\n\nIf the task doesn't need that step, and you ask something else: lunokod task unask \"<why it isn't needed>\", then report")
 			}
 		}
 		if need = req.needs; need != nil && permits {
-			return "", errors.New("a step of this task waits for the user's Allow, and they're asked that first: hegemon task blocked, with a few sentences on what the step is for. If the task doesn't need the step: hegemon task unask \"<why>\", then ask for the key")
+			return "", errors.New("a step of this task waits for the user's Allow, and they're asked that first: lunokod task blocked, with a few sentences on what the step is for. If the task doesn't need the step: lunokod task unask \"<why>\", then ask for the key")
 		}
 		var err error
 		if need != nil {
@@ -498,7 +498,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	}
 	if req.above == nil && (req.Project != "" && req.Project != c.meta.Project || req.To == "list" && req.Key != "" && req.Key != c.meta.Project) {
 		c.mu.Unlock()
-		return "", errors.New("this chat has only its own project's tasks. Work for another project: hegemon handoff <project>, once the user agreed")
+		return "", errors.New("this chat has only its own project's tasks. Work for another project: lunokod handoff <project>, once the user agreed")
 	}
 	by := byChat
 	if req.above != nil {
@@ -553,7 +553,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 	}
 	if req.To == "show" {
 		return c.showTask(t), nil
@@ -626,7 +626,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		t.For = []string{req.above.link}
 	}
 	if req.Why != "" && req.Place == "" && req.Key != "" { // a place was meant
-		return "", fmt.Errorf("in add, --after means that it goes on in the session of %s. If it does, leave out --why. If it only comes after it in the list, add it without --after, then hegemon task move <the new ID> --after %s", req.Key, req.Key)
+		return "", fmt.Errorf("in add, --after means that it goes on in the session of %s. If it does, leave out --why. If it only comes after it in the list, add it without --after, then lunokod task move <the new ID> --after %s", req.Key, req.Key)
 	}
 	if req.Place != "" {
 		if err := c.canPlace(req, found); err != nil {
@@ -643,7 +643,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 		switch {
 		case last == nil:
-			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+			return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 		case last.Cancelled:
 			return "", fmt.Errorf("%w; or add this one without --after", last.isCancelled())
 		case last.Done > 0: // on in its conversation, in its turn
@@ -886,41 +886,41 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--first | --before <task>, --why "<why>"] [<who>] [--agreed "<what the user said yes to>"]
+  lunokod task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--first | --before <task>, --why "<why>"] [<who>] [--agreed "<what the user said yes to>"]
     <who>, only if the user named it: [--claude | --codex | --opencode | --antigravity] [--model "<name>"] [--effort <level>];
-    hegemon models lists the names and the levels
-  hegemon task list
-  in the chat over all projects: hegemon task list [<project>] [--days <n>]; hegemon task add --project <project>, the rest as above;
+    lunokod models lists the names and the levels
+  lunokod task list
+  in the chat over all projects: lunokod task list [<project>] [--days <n>]; lunokod task add --project <project>, the rest as above;
     show, edit, model, answer, start, stop, runs, halt, line, move, cancel and restore as below, for a task of any project
-  in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
-    hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
-    hegemon task move <task> --first | --before <task> | --after <task> | --last, why on standard input: its place in the list
+  in the project's chat: lunokod task show <task>; lunokod task edit <task> [--title "<title>"], the whole new text;
+    lunokod task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
+    lunokod task move <task> --first | --before <task> | --after <task> | --last, why on standard input: its place in the list
     (here --after is only the place; in add it goes on in that one's session);
-    hegemon task answer <task>; hegemon task start <task>, or all: the list goes on that has stopped;
-    hegemon task stop <task>, why on standard input: it waits for start; hegemon task runs [<task>]: the long commands, with their processes;
-    hegemon task halt <task> <r1, or the number of a process in it>, why on standard input;
-    hegemon task line [<name>]: who holds the shared things (hegemon use) and who waits for them, in what order;
-    hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
-    hegemon task cancel <task>, why on standard input; hegemon task restore <task>;
-    hegemon task later [--when <task>]... [--at "2027-01-31 09:00"] "<what to do then>": comes back to you then; alone, the list of it;
-    hegemon task sorted <task or p3>... ["<what came of it>"]: a report you've read, or what you had put off, is dealt with;
-    hegemon task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
-    hegemon task context [<q3>]: what the user has to know to answer it, in the parts it names; hegemon task go [<q3>]: their words have decided it;
-    hegemon task schedule add, list, show, edit, pause, resume, run, remove: tasks at a set time, once or again and again (alone it says how);
-    hegemon task notify: something important that they have to know and needn't answer
+    lunokod task answer <task>; lunokod task start <task>, or all: the list goes on that has stopped;
+    lunokod task stop <task>, why on standard input: it waits for start; lunokod task runs [<task>]: the long commands, with their processes;
+    lunokod task halt <task> <r1, or the number of a process in it>, why on standard input;
+    lunokod task line [<name>]: who holds the shared things (lunokod use) and who waits for them, in what order;
+    lunokod task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
+    lunokod task cancel <task>, why on standard input; lunokod task restore <task>;
+    lunokod task later [--when <task>]... [--at "2027-01-31 09:00"] "<what to do then>": comes back to you then; alone, the list of it;
+    lunokod task sorted <task or p3>... ["<what came of it>"]: a report you've read, or what you had put off, is dealt with;
+    lunokod task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
+    lunokod task context [<q3>]: what the user has to know to answer it, in the parts it names; lunokod task go [<q3>]: their words have decided it;
+    lunokod task schedule add, list, show, edit, pause, resume, run, remove: tasks at a set time, once or again and again (alone it says how);
+    lunokod task notify: something important that they have to know and needn't answer
   in a question's parts, a blocked report's too, pictures: ![what it shows](path), one in a line, or one beside the ready answer it stands for:
     - → The moon ![](moon.png)
-  in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
-    hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
-    hegemon heavy [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once there's room for it; hegemon load: what's free;
-    hegemon make -- <command>: what it makes outside the project is noted for the task; hegemon task made [<kind> <ID>];
-    hegemon task keep <ID> "<why>"; hegemon task gone "<what was elsewhere>";
-    hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
-    a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
-    then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>; hegemon task line [<name>];
-    in a copy of the project: hegemon task merge, then hegemon task land (--hold: nobody else merges until you report);
-    other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
-    hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
+  in a task's own session: lunokod task go [<task>], in a talk with the user, once they have decided;
+    lunokod task done, blocked or stop [<task>]; lunokod task step [<task>] "<text>";
+    lunokod heavy [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once there's room for it; lunokod load: what's free;
+    lunokod make -- <command>: what it makes outside the project is noted for the task; lunokod task made [<kind> <ID>];
+    lunokod task keep <ID> "<why>"; lunokod task gone "<what was elsewhere>";
+    lunokod task take <task>..., before the work begins, to do others along with it; lunokod task leave <task>;
+    a command that takes longer than ten minutes: lunokod task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
+    then lunokod task wait; lunokod task runs; lunokod task halt <r1, or the number of a process in it>; lunokod task line [<name>];
+    in a copy of the project: lunokod task merge, then lunokod task land (--hold: nobody else merges until you report);
+    other projects: lunokod task ask [<project>]; lunokod task need <project> --title "<title>" [--read-only]; lunokod task wait [<task>];
+    lunokod task answer <task>; lunokod task drop <task>; lunokod task agreed`
 
 var unaskKey = regexp.MustCompile(`^[qQ]?\d+$`)
 
@@ -945,7 +945,7 @@ func (r *localRequest) whoFlag(args []string) int {
 	return 0
 }
 
-// placeFlag takes a new task's place in the list off the arguments, as whoFlag; hegemon task move has placeFlags. No --after: in add
+// placeFlag takes a new task's place in the list off the arguments, as whoFlag; lunokod task move has placeFlags. No --after: in add
 // that means something else.
 func (r *localRequest) placeFlag(args []string) int {
 	if args[0] == "--first" || args[0] == "--last" {

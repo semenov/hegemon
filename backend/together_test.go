@@ -70,7 +70,7 @@ func TestTogether(t *testing.T) {
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B,C,D,E|true")
 	r.got(": do B")
-	r.got("hegemon task take")
+	r.got("lunokod task take")
 
 	r.cantCmd("A", "take", k[4], "", "starts it by hand")
 	r.cantCmd("A", "take", "hgm-zzzzzz", "", "no waiting task")

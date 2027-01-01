@@ -715,12 +715,12 @@ func TestCopyBeforeTails(t *testing.T) {
 // In a process of its own: the limit is a whole process's, and `go test` has it keep a log of the files opened, whose write failed now and
 // then ("can't write testlog.txt: file too large"), and with it the whole run after every test had passed.
 func TestSaveHalfWritten(t *testing.T) {
-	if os.Getenv("TOWER_TEST_HALF") == "" {
+	if os.Getenv("LUNOKOD_TEST_HALF") == "" {
 		if realStateDir == "" {
-			t.Skip("empties the state folder: run it without TOWER_STATE")
+			t.Skip("empties the state folder: run it without LUNOKOD_STATE")
 		}
 		cmd := exec.Command(os.Args[0], "-test.run=^TestSaveHalfWritten$", "-test.v")
-		cmd.Env = append(os.Environ(), "TOWER_TEST_HALF=1")
+		cmd.Env = append(os.Environ(), "LUNOKOD_TEST_HALF=1")
 		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "--- PASS: TestSaveHalfWritten") {
 			t.Fatalf("%v\n%s", err, out)
 		}

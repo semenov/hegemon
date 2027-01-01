@@ -1,8 +1,8 @@
 package main
 
 // The model and its level named for a task in words (the user, Dec 25, hgm-ny2tvd: "so that I tell you who does this task
-// and you can start it"): `hegemon task add --model "Gemini Carbon" --effort high`, `hegemon task model <task> ...` for one
-// that's on the list already, begun or not, as "Who does it" on its page, and `hegemon models`, what there is to name.
+// and you can start it"): `lunokod task add --model "Gemini Carbon" --effort high`, `lunokod task model <task> ...` for one
+// that's on the list already, begun or not, as "Who does it" on its page, and `lunokod models`, what there is to name.
 //
 // A model is named loosely: "carbon", "opus", "gpt astra". Of versions of the same model the newest is meant; when what
 // fits is really different, the command lists it and does nothing.
@@ -19,7 +19,7 @@ import (
 // pickRev brought modelsPrompt, for the chats that add tasks.
 const pickRev = 22
 
-const modelsPrompt = `The user can also say which model does a task, or how hard it thinks ("let Carbon do it", "on Opus, high"): hegemon task add --model "<name>" --effort <level>, both or one of them, with the other options as usual. hegemon models lists the models of every agent and their levels: look there instead of guessing, and write the name as it is there ("карбон" is Carbon). A name without a version means the newest one ("Luna" is GPT-6 Luna, not GPT-5.6 Luna): don't ask about that. If the command answers that several fit, ask the user which, unless what they said settles it. For a task that's on the list already, begun or not: hegemon task model <its ID> with --model, --effort or the agent's flag (hegemon models has them), or --as-chat for the chat's own model again; then, if they want it started and it waits for that, hegemon task start <its ID>. Name an agent, a model or a level only when the user named it, or asked for one by what it is ("the cleverest of Antigravity's"); never choose one yourself because a task looks hard or easy. Who does the task, its level and whether it starts now go only into the command, not into the task's text, even where the text is the user's message word for word: the session that does it would take them for its own work. Say in your answer which one does it.`
+const modelsPrompt = `The user can also say which model does a task, or how hard it thinks ("let Carbon do it", "on Opus, high"): lunokod task add --model "<name>" --effort <level>, both or one of them, with the other options as usual. lunokod models lists the models of every agent and their levels: look there instead of guessing, and write the name as it is there ("карбон" is Carbon). A name without a version means the newest one ("Luna" is GPT-6 Luna, not GPT-5.6 Luna): don't ask about that. If the command answers that several fit, ask the user which, unless what they said settles it. For a task that's on the list already, begun or not: lunokod task model <its ID> with --model, --effort or the agent's flag (lunokod models has them), or --as-chat for the chat's own model again; then, if they want it started and it waits for that, lunokod task start <its ID>. Name an agent, a model or a level only when the user named it, or asked for one by what it is ("the cleverest of Antigravity's"); never choose one yourself because a task looks hard or easy. Who does the task, its level and whether it starts now go only into the command, not into the task's text, even where the text is the user's message word for word: the session that does it would take them for its own work. Say in your answer which one does it.`
 
 func (c *Chat) tellModels() bool {
 	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < pickRev
@@ -83,7 +83,7 @@ func findModel(name, agent string) (m modelInfo, effort string, err error) {
 		return m, "", fmt.Errorf("several models fit %q, name one of them:\n%s", name, modelLines(fit, agent == ""))
 	}
 	if len(there) == 0 {
-		return m, "", fmt.Errorf("%s has no models on this %s now (hegemon models)", agentName(agent), computer)
+		return m, "", fmt.Errorf("%s has no models on this %s now (lunokod models)", agentName(agent), computer)
 	}
 	return m, "", fmt.Errorf("no model %q. There are:\n%s", name, modelLines(there, agent == ""))
 }
@@ -221,7 +221,7 @@ func modelLines(list []modelInfo, agents bool) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// modelsText: `hegemon models [<agent>]`.
+// modelsText: `lunokod models [<agent>]`.
 func modelsText(agent string) (string, error) {
 	agents := []string{agentClaude, engineCodex, engineOpenCode, engineAntigravity}
 	if agent = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(agent)), "--"); agent != "" {
@@ -251,7 +251,7 @@ func modelsText(agent string) (string, error) {
 			parts = append(parts, head+": none on this "+computer+" now")
 		}
 	}
-	return "A model and its levels, from the least; for hegemon task add or hegemon task model <task>: --model \"<name>\" --effort <level>\n\n" + strings.Join(parts, "\n\n"), nil
+	return "A model and its levels, from the least; for lunokod task add or lunokod task model <task>: --model \"<name>\" --effort <level>\n\n" + strings.Join(parts, "\n\n"), nil
 }
 
 // pickWarnings is why a task on these models wouldn't go now, said once for each limit.
@@ -381,11 +381,11 @@ func (c *Chat) doerName(t Todo) string {
 	return what
 }
 
-// modelOfTask: `hegemon task model` in the project's chat, the same as "Who does it" on the task's page. Caller holds c.mu.
+// modelOfTask: `lunokod task model` in the project's chat, the same as "Who does it" on the task's page. Caller holds c.mu.
 func (c *Chat) modelOfTask(req localRequest) (string, error) {
 	t := c.findTask(req.Key)
 	if t == nil {
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 	}
 	if t.Cancelled {
 		return "", t.isCancelled()
@@ -420,11 +420,11 @@ func (c *Chat) modelOfTask(req localRequest) (string, error) {
 	case was != "" && now.Skipped == "":
 		then = "It had stopped for want of the other one, and goes on by itself now."
 	case now.Failed:
-		then = "It has failed before: hegemon task start " + key + " has it go on, if the user wants that."
+		then = "It has failed before: lunokod task start " + key + " has it go on, if the user wants that."
 	case now.Skipped != "":
 		then = "It needs the user's answer first, and goes on with that then."
 	case !now.Auto && !now.asked():
-		then = "It waits to be started: hegemon task start " + key + ", if the user wants that."
+		then = "It waits to be started: lunokod task start " + key + ", if the user wants that."
 	}
 	return key + " is done by " + c.doerWords(c.todos[i]) + ". " + then, nil
 }

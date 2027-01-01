@@ -7,7 +7,7 @@ import (
 )
 
 // How an agent says nothing: its answer is silentTag alone. Until Dec 30 it was the word SILENT (silentWord), which the chats of before
-// may go on saying. A tag, since the app's own words to the agents stand in one too (<hegemon-note>), and since it can't be taken for
+// may go on saying. A tag, since the app's own words to the agents stand in one too (<lunokod-note>), and since it can't be taken for
 // words of an answer whatever stands beside it: GPT-6.2 Sol wrote "SILENT reste", and the user saw it (hgm-6a72aj).
 //
 // Neither is ever seen by the user, whatever led to it (hgm-wbnzqw; the user, Dec 27, of a "SILENT" with its time and price under it:
@@ -20,7 +20,7 @@ import (
 // answer.
 
 const (
-	silentTag  = "<hegemon-silent/>"
+	silentTag  = "<lunokod-silent/>"
 	silentWord = "SILENT"
 )
 
@@ -34,7 +34,7 @@ func isWord(s string) bool { return trimWord(s) == silentWord }
 
 const (
 	tagOpen = `(?:<|&lt;)[ \t]*/?[ \t]*`
-	tagName = `hegemon[-_ ]?silent`
+	tagName = oursRe + `[-_ ]?silent` // chats of before Jan 1, 2027 may go on saying the old one
 )
 
 var (
@@ -169,10 +169,11 @@ func mayTag(s string) bool {
 		return tagLine.MatchString(s) || s != "" && strings.HasPrefix("&lt;", s)
 	}
 	name := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(s[m[2]:m[3]]))
-	if m[4] == m[5] && (strings.HasPrefix("hegemonsilent", name) || strings.HasPrefix("silent", name)) {
+	if m[4] == m[5] && (strings.HasPrefix("lunokodsilent", name) || strings.HasPrefix("hegemonsilent", name) || strings.HasPrefix("silent", name)) {
 		return true
 	}
-	return strings.HasPrefix(name, "hegemonsilent") && (len(s) <= 48 || strings.HasPrefix(name, "hegemonsilentsorted"))
+	name = strings.Replace(name, oldWord, nowWord, 1)
+	return strings.HasPrefix(name, "lunokodsilent") && (len(s) <= 48 || strings.HasPrefix(name, "lunokodsilentsorted"))
 }
 
 // forApp is the item as the apps get it: itself, or a copy.

@@ -14,9 +14,9 @@ import (
 )
 
 // TestWatch is an app that looks at the list and one chat and does nothing else, for what the server takes meanwhile (tools/speed-server.py,
-// docs/speed.md): TOWER_E2E_LINK, TOWER_WATCH_CHAT, TOWER_WATCH_FOR=<seconds>. First says how soon the list, the chat, its older part and a search come.
+// docs/speed.md): LUNOKOD_E2E_LINK, LUNOKOD_WATCH_CHAT, LUNOKOD_WATCH_FOR=<seconds>. First says how soon the list, the chat, its older part and a search come.
 func TestWatch(t *testing.T) {
-	link, chat := os.Getenv("TOWER_E2E_LINK"), os.Getenv("TOWER_WATCH_CHAT")
+	link, chat := os.Getenv("LUNOKOD_E2E_LINK"), os.Getenv("LUNOKOD_WATCH_CHAT")
 	if link == "" || chat == "" {
 		t.Skip("not set")
 	}
@@ -41,8 +41,10 @@ func TestWatch(t *testing.T) {
 		first = p.next(t, is("snap"))["items"].([]any)[0].(map[string]any)["id"].(string)
 	})
 	timed("earlier", func() { p.call(t, "GET", "/api/chats/"+chat+"/earlier?before="+first, nil) })
-	timed("search", func() { p.call(t, "GET", "/api/chats/"+chat+"/search?q="+url.QueryEscape("прокрутка замер"), nil) })
-	secs, _ := strconv.Atoi(os.Getenv("TOWER_WATCH_FOR"))
+	timed("search", func() {
+		p.call(t, "GET", "/api/chats/"+chat+"/search?q="+url.QueryEscape("прокрутка замер"), nil)
+	})
+	secs, _ := strconv.Atoi(os.Getenv("LUNOKOD_WATCH_FOR"))
 	var mu sync.Mutex
 	n := map[any]int{}
 	go func() {

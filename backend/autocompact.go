@@ -53,9 +53,9 @@ type heldMessage struct {
 const compactPrompt = `The app does this by itself between two answers, and the user goes on as if nothing had happened. So keep, in the user's language and as exactly as it was said: every question to the user that's still open, with the answers offered; every decision and agreement, with why, and what was turned down; the user's standing requests and preferences; the tasks talked about, by their keys (abc-123456) and how they stand; names, paths, links, numbers and commands that may be needed again; what was promised and not done yet. Leave out how the finished work went.`
 
 // compactAt: a project's chat is compacted by itself from so many tokens (the user, Dec 24: "yes, compact from 200 thousand").
-// TOWER_COMPACT_AT is for a scratch server, to have it soon.
+// LUNOKOD_COMPACT_AT is for a scratch server, to have it soon.
 var compactAt = func() int {
-	if n, err := strconv.Atoi(os.Getenv("TOWER_COMPACT_AT")); err == nil {
+	if n, err := strconv.Atoi(os.Getenv("LUNOKOD_COMPACT_AT")); err == nil {
 		return n
 	}
 	return 200_000
@@ -318,7 +318,7 @@ func (c *Chat) compactNote() string {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("<hegemon-note>\nThe conversation had grown long, and the app compacted it by itself after your last answer. The user goes on as if nothing had happened: don't mention it. What you agreed on with them holds: decisions, standing requests, questions still open, tasks. So that nothing is lost, this is from before it, word for word.")
+	b.WriteString("<lunokod-note>\nThe conversation had grown long, and the app compacted it by itself after your last answer. The user goes on as if nothing had happened: don't mention it. What you agreed on with them holds: decisions, standing requests, questions still open, tasks. So that nothing is lost, this is from before it, word for word.")
 	if said := inShort(parts); said != "" {
 		b.WriteString("\n\nWhat the user said, the latest of it, and how your answers ended:\n\n" + said)
 	}
@@ -328,7 +328,7 @@ func (c *Chat) compactNote() string {
 	if path := c.keepConversation(whole, c.heldIDs()); path != "" {
 		fmt.Fprintf(&b, "\n\nThe whole conversation, with what the commands gave, is in %s. It may be long: search it when something said earlier matters and isn't here.", path)
 	}
-	return b.String() + "\n</hegemon-note>"
+	return b.String() + "\n</lunokod-note>"
 }
 
 func (c *Chat) heldIDs() []string {

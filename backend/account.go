@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// This computer signs in on the relay by email (relay/accounts.go), so that it's clear who is where: `hegemon login`, or the
+// This computer signs in on the relay by email (relay/accounts.go), so that it's clear who is where: `lunokod login`, or the
 // app's settings. Nobody is asked for a password: the relay sends a link, and a button behind it lets this
 // computer's key in. The devices tied here ask for no email; the relay is told their names, never who may come in: that's
 // devices.json's to say. Without an email everything works as before, unless the relay is told to want one.
@@ -211,7 +211,7 @@ func deviceNotes(ds []pairedDevice) []deviceNote {
 	return out
 }
 
-// watchDevices looks at the list every other second, whoever changed it, the app or `hegemon devices revoke`: a device taken off
+// watchDevices looks at the list every other second, whoever changed it, the app or `lunokod devices revoke`: a device taken off
 // it loses its connection, and the relay hears of a change. Also waits for the button behind the letter's link.
 func watchDevices() {
 	var told string // what the relay knows

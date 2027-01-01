@@ -207,7 +207,7 @@ Your commands run in a sandbox: they read everywhere, write in the project's fol
 
 An open network is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for, as its rules say.
 
-The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking; hegemon make -- <command> and hegemon heavy -- <command> need what the command in them needs. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run, and for the three kinds above write hegemon task run ... -- hegemon outside -- <command>.
+The lunokod commands (lunokod task, lunokod secret, lunokod use itself) work inside the sandbox: run them as they are, without asking; lunokod make -- <command> and lunokod heavy -- <command> need what the command in them needs. What lunokod task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole lunokod task run, and for the three kinds above write lunokod task run ... -- lunokod outside -- <command>.
 
 Don't end your turn while a command you need still runs: wait for it. If one goes on after your turn all the same, the app tells you when it ends.`
 
@@ -227,13 +227,13 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-const cxWorkProfile, cxReadProfile = "hegemon-work", "hegemon-read"
+const cxWorkProfile, cxReadProfile = "lunokod-work", "lunokod-read"
 
 // cxAccess is what the thread's sandbox lets it do: write in the project and where tools need to, or, for a task that changes
 // nothing, not in the project. A profile of ours for both: Codex's "workspace-write" can't close a file for reading, and with the
 // network open a thread could have sent the computer's keys anywhere. Caller holds c.mu.
 func (c *Chat) cxAccess(p, cfg map[string]any) {
-	// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
+	// `lunokod secret` names the user's secrets there; the other commands may ask the server by mail.
 	ownFolder(longDir()) // a long command's output (long.go)
 	files := map[string]string{realPath(secretsDir()): "write", realPath(mailDir()): "write", realPath(longDir()): "write"}
 	for _, d := range cxCaches() {
@@ -277,11 +277,11 @@ func cxRules(rules string) string {
 func (c *Chat) cxWake(what, name, status, outIs, out string) {
 	command := what == "A command"
 	what = fmt.Sprintf("%s you left running has ended (%s): %s\n%s:\n%s", what, status, name, outIs, out)
-	ended := "<hegemon-note>\nThis message is from the app. " + what + "\n"
+	ended := "<lunokod-note>\nThis message is from the app. " + what + "\n"
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
 	if !c.isRoom() {
-		c.cxTell(ended + "Go on with what waited for it, or tell the user in a few words how it ended.\n</hegemon-note>")
+		c.cxTell(ended + "Go on with what waited for it, or tell the user in a few words how it ended.\n</lunokod-note>")
 		c.mu.Unlock()
 		return
 	}
@@ -300,7 +300,7 @@ func (c *Chat) cxWake(what, name, status, outIs, out string) {
 	if !on || restarting.Load() {
 		return
 	}
-	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
+	note := ended + "Go on with the task; it still ends with `lunokod task done` or `lunokod task blocked`.\n</lunokod-note>"
 	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[command], From: fromTasks, note: note}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
@@ -327,7 +327,7 @@ func (c *Chat) cxTell(note string) {
 	}
 }
 
-// ---- hegemon's commands from inside Codex's sandbox ----
+// ---- lunokod's commands from inside Codex's sandbox ----
 
 // The sandbox lets nothing connect to our socket while the network is closed, so there the question goes
 // as a file in a folder open to it, and the answer comes the same way.
@@ -535,9 +535,9 @@ func writeLetter(box *os.Root, name string, data []byte) error {
 
 // askLocal asks the server, over the socket, or by mail where a sandbox is in between.
 func askLocal(r localRequest) (a localReply, err error) {
-	conn, err := net.Dial("unix", envOr("HEGEMON_SOCKET", socketPath()))
+	conn, err := net.Dial("unix", envOr("LUNOKOD_SOCKET", socketPath()))
 	if err != nil {
-		if dir := os.Getenv("HEGEMON_MAIL"); dir != "" && errors.Is(err, os.ErrPermission) {
+		if dir := os.Getenv("LUNOKOD_MAIL"); dir != "" && errors.Is(err, os.ErrPermission) {
 			if a, err := askByMail(dir, r); err == nil {
 				return a, nil
 			} else {

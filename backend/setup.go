@@ -21,7 +21,7 @@ import (
 	"golang.org/x/term"
 )
 
-// `hegemon setup` is the second half of the one command that installs Lunokod (relay/install.sh downloads and checks, then runs it
+// `lunokod setup` is the second half of the one command that installs Lunokod (relay/install.sh downloads and checks, then runs it
 // from the downloaded file): it puts the program in place, has the service run, and goes on with the code. Run again it
 // updates. With --json it asks nothing and prints a line of JSON for each step, for the app (docs/release.md).
 
@@ -63,8 +63,7 @@ func cmdSetup(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	os.Unsetenv("HEGEMON_SOCKET") // run from a chat, it would ask that chat's server instead of the one it starts
-	os.Unsetenv("HEGEMON_MAIL")
+	unsetEnv("SOCKET", "MAIL") // run from a chat, it would ask that chat's server instead of the one it starts
 	say := setupSay{*asJSON, os.Stdout}
 	err := setup(say, *replace)
 	if err != nil && say.json {
@@ -95,7 +94,7 @@ func setup(say setupSay, replace bool) error {
 	}
 	path := serviceProgram()
 	if path == "" {
-		path = filepath.Join(homeDir, ".local", "bin", "hegemon")
+		path = filepath.Join(homeDir, ".local", "bin", "lunokod")
 	}
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
@@ -120,7 +119,7 @@ func setup(say setupSay, replace bool) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return setupFails("write", "%v", err)
 		}
-		if err := putProgram(self, path); err != nil {
+		if err := errors.Join(freeCommand(path), putProgram(self, path)); err != nil {
 			return setupFails("write", "%v", err)
 		}
 		os.Remove(badReleasePath()) // the person asks for it
@@ -172,7 +171,7 @@ func setup(say setupSay, replace bool) error {
 }
 
 // firstSteps is for the first time: the first device. The email isn't asked for, everything works without it (the user, Dec 25:
-// "started it and off we go"): `hegemon login`, or Settings, Email.
+// "started it and off we go"): `lunokod login`, or Settings, Email.
 func firstSteps(path string, notes []serviceNote, under ...string) error {
 	name := calledAs(path)
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
@@ -199,9 +198,9 @@ func firstSteps(path string, notes []serviceNote, under ...string) error {
 // calledAs is what to type in this terminal for our program: its name, if that finds it. ~/.local/bin isn't in PATH on a new Mac, and on
 // Linux only after the next login.
 func calledAs(path string) string {
-	if p, err := exec.LookPath("hegemon"); err == nil {
+	if p, err := exec.LookPath("lunokod"); err == nil {
 		if p, _ = filepath.EvalSymlinks(p); p == path {
-			return "hegemon"
+			return "lunokod"
 		}
 	}
 	return tildePath(path)
@@ -221,7 +220,7 @@ func calledHere() string {
 
 func signedIn() bool { return accountNow().Mail != "" }
 
-// trialKept keeps a trial apart from the real server: scratch folders go with a service's name of their own (TOWER_SERVICE), and such a
+// trialKept keeps a trial apart from the real server: scratch folders go with a service's name of their own (LUNOKOD_SERVICE), and such a
 // name with a home folder of its own (HOME), or the trial would overwrite, or delete, what's the real one's.
 func trialKept() error {
 	u, err := user.Current()
@@ -229,11 +228,11 @@ func trialKept() error {
 		return err
 	}
 	ownHome := filepath.Clean(u.HomeDir) != filepath.Clean(homeDir)
-	switch named := os.Getenv("TOWER_SERVICE") != ""; {
+	switch named := os.Getenv("LUNOKOD_SERVICE") != ""; {
 	case named && !ownHome:
-		return errors.New("TOWER_SERVICE is for a trial, and that needs a scratch HOME too")
-	case !named && (ownHome || os.Getenv("TOWER_STATE") != "" || os.Getenv("TOWER_CONFIG") != ""):
-		return errors.New("scratch folders, but the service would be the real one: give it a name of its own in TOWER_SERVICE")
+		return errors.New("LUNOKOD_SERVICE is for a trial, and that needs a scratch HOME too")
+	case !named && (ownHome || os.Getenv("LUNOKOD_STATE") != "" || os.Getenv("LUNOKOD_CONFIG") != ""):
+		return errors.New("scratch folders, but the service would be the real one: give it a name of its own in LUNOKOD_SERVICE")
 	}
 	return nil
 }
@@ -262,7 +261,7 @@ func shellPath(shell string, wait time.Duration) string {
 	if shell == "" {
 		return ""
 	}
-	const mark = "hegemon-path:"
+	const mark = "lunokod-path:"
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	// printenv, not $PATH: in fish that's a list.
@@ -320,8 +319,8 @@ func uninstall(args []string) error {
 	}
 	fmt.Println("✓ The service is removed")
 	if *drop {
-		if err := lockState("hegemon uninstall", lockWait); err != nil && !errors.Is(err, os.ErrNotExist) { // no folder: never started
-			return fmt.Errorf("the service is removed, but the chats aren't deleted: %w. Stop it, then once more: hegemon uninstall --delete-chats", err)
+		if err := lockState("lunokod uninstall", lockWait); err != nil && !errors.Is(err, os.ErrNotExist) { // no folder: never started
+			return fmt.Errorf("the service is removed, but the chats aren't deleted: %w. Stop it, then once more: lunokod uninstall --delete-chats", err)
 		}
 		defer unlockState()
 		if signedIn() {

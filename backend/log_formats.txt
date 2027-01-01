@@ -5,7 +5,7 @@
 %s can't be read: %v
 %s has none of the cheap models %s any more, so it's %s: look at cheapModels (cheap.go)
 %s is DAMAGED (%d bytes); kept as %s
-%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup
+%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: lunokod backup
 %s is back from the copy of %s
 %s is damaged, and no copy of it can be kept: %v
 %s isn't saved: %v
@@ -249,7 +249,6 @@ hearing: it failed: %v
 hearing: stopped, %s
 hearing: the model came in %s
 hearing: the model: %v
-hegemon serve: projects in %s, permission mode %s
 item %s (%s) can't be saved as it is, only its text
 limits of %s: %v
 line: a command moved from %s
@@ -264,6 +263,7 @@ local socket: no link given: %v
 lock screen of %s: %s
 lock screen of %s: %s: %v
 log: %v
+lunokod serve: projects in %s, permission mode %s
 machine %s stays: %v
 mail: %v
 models: %v
@@ -272,7 +272,7 @@ no copy could be made of the chats, so they're kept as before: %v
 no leash for %v, it may outlive the server: %v
 no sandbox (%v): tasks that change nothing take turns with the others
 not started: %v
-not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)
+not the real server: where no model is named, a cheap one (cheap.go; LUNOKOD_MODELS=app for the app's own)
 opencode go: %v
 opencode: %s panicked: %v
 opencode: %v
@@ -388,6 +388,13 @@ the copy %s is removed: %d days are kept, %d MB at most
 the copy %s: %v
 the log had grown to %d MB: what was before is in %s
 the log: %v
+the new name: %s is %s now, with a link at the old path
+the new name: %s: %v
+the new name: %v
+the new name: starting again: %v
+the new name: the service goes over from %s to %s
+the new name: the service is %s now, %s is gone
+the new name: the service stays %s for now: %v
 the settings file: %v
 today's copy of the chats couldn't be made, trying again in an hour: %v
 topic %s can't be read, and stays where it is: %v

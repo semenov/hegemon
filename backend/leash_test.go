@@ -15,7 +15,7 @@ import (
 // An agent runs a command in a session of its own (python's setsid: macOS has no program for it).
 const ownSession = `python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' `
 
-// What the stand-ins do; each says "child <number>" of all it starts. $HEGEMON_RUNS is the folder of long commands.
+// What the stand-ins do; each says "child <number>" of all it starts. $LUNOKOD_RUNS is the folder of long commands.
 var leashKinds = map[string]string{
 	"plain": `exec sleep 300`,
 	// Hears neither the end of its input nor TERM, nor does its command.
@@ -25,7 +25,7 @@ var leashKinds = map[string]string{
 	// Ends with its input, by itself: it isn't asked before.
 	"input": `trap 'echo asked > "$ASKED"' TERM; cat; sleep 0.5`,
 	// Hands over a long command, which outlives it.
-	"runner": ownSession + `sh -c 'echo keeps $$; sleep 300; :' hegemon runner "$HEGEMON_RUNS/r1" & wait`,
+	"runner": ownSession + `sh -c 'echo keeps $$; sleep 300; :' lunokod runner "$LUNOKOD_RUNS/r1" & wait`,
 }
 
 // TestLeashHelper is the server that's killed: it starts a program on the leash, says its number, and sits there.
@@ -43,7 +43,7 @@ func TestLeashHelper(t *testing.T) {
 		}
 	}
 	cmd := exec.Command(bin, args...)
-	cmd.Env = append(os.Environ(), "HEGEMON_RUNS="+runsIn(state), "ASKED="+filepath.Join(state, "asked"))
+	cmd.Env = append(os.Environ(), "LUNOKOD_RUNS="+runsIn(state), "ASKED="+filepath.Join(state, "asked"))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout = os.Stdout
 	if _, err := cmd.StdinPipe(); err != nil {

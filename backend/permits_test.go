@@ -50,7 +50,7 @@ func TestPermitSame(t *testing.T) {
 // The agent hears at once which parts its report has, so that it needn't go back for them.
 func TestPermitTold(t *testing.T) {
 	p := Permit{Agent: "Antigravity", State: permitOpen, Tool: "Bash", Input: mustJSON(map[string]string{"command": "make deploy"})}
-	if s := permitTold(p, permitOpen, "make deploy"); !strings.Contains(s, "happened: <") || !strings.Contains(s, "then: <") || !strings.Contains(s, "hegemon task blocked") {
+	if s := permitTold(p, permitOpen, "make deploy"); !strings.Contains(s, "happened: <") || !strings.Contains(s, "then: <") || !strings.Contains(s, "lunokod task blocked") {
 		t.Error(s)
 	}
 }
@@ -105,7 +105,7 @@ func TestAntigravityPermit(t *testing.T) {
 	if s := said(); strings.Contains(s, "wasn't allowed") || !strings.Contains(s, "not Lunokod, and nobody has said no") {
 		t.Error("it's told of a refusal")
 	}
-	if _, err := c.taskCommand(room, localRequest{Cmd: "task", To: "wait"}); err == nil || !strings.Contains(err.Error(), "hegemon task blocked") {
+	if _, err := c.taskCommand(room, localRequest{Cmd: "task", To: "wait"}); err == nil || !strings.Contains(err.Error(), "lunokod task blocked") {
 		t.Errorf("it may wait with nobody asked: %v", err)
 	}
 	if out, err := c.taskCommand(room, localRequest{Cmd: "task", To: "blocked", Text: "Ставлю приложение на телефон."}); err != nil {

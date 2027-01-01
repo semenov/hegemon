@@ -57,12 +57,12 @@ func TestDevicesGo(t *testing.T) {
 	r.doing("A") // in copy 1
 	workIn(t, main, 902, "hgm-bbbbbb")
 	workIn(t, main, 903, "hgm-cccccc")
-	for i, name := range []string{"Hegemon copy 1", "Hegemon copy 902", "Hegemon copy 902 iPad", "Hegemon copy 902 Duo", "Hegemon copy 9022", "Hegemon copy 902 mine", "My Hegemon copy 902", "iPhone 17", "Hegemon copy 903"} {
+	for i, name := range []string{"Lunokod copy 1", "Lunokod copy 902", "Lunokod copy 902 iPad", "Lunokod copy 902 Duo", "Lunokod copy 9022", "Lunokod copy 902 mine", "My Lunokod copy 902", "iPhone 17", "Lunokod copy 903"} {
 		*sims = append(*sims, simulator{UDID: "ID-" + strconv.Itoa(i), Name: name, State: "Shutdown", Data: filepath.Join(t.TempDir(), "data")})
 	}
 	(*sims)[8].State = "Booted"
-	ours := []string{emulatorMade(t, "hegemon-902-29"), emulatorMade(t, "hegemon-902-36")}
-	theirs := []string{emulatorMade(t, "hegemon-1-36"), emulatorMade(t, "hegemon-902-30"), emulatorMade(t, "hegemon-9022-36"), emulatorMade(t, "other-902-36")}
+	ours := []string{emulatorMade(t, "lunokod-902-29"), emulatorMade(t, "lunokod-902-36")}
+	theirs := []string{emulatorMade(t, "lunokod-1-36"), emulatorMade(t, "lunokod-902-30"), emulatorMade(t, "lunokod-9022-36"), emulatorMade(t, "other-902-36")}
 
 	now := time.Now()
 	late := now.Add(buildIdle + time.Minute)
@@ -112,7 +112,7 @@ func TestDevicesInUse(t *testing.T) {
 	devicesOf = "one"
 	dir := workIn(t, main, 902, "hgm-bbbbbb").Dir
 	data := t.TempDir()
-	*sims = []simulator{{UDID: "ABCD-2", Name: "Hegemon copy 902", State: "Shutdown", Data: data}}
+	*sims = []simulator{{UDID: "ABCD-2", Name: "Lunokod copy 902", State: "Shutdown", Data: data}}
 	late := time.Now().Add(buildIdle + time.Minute)
 	stays := func(what string) {
 		t.Helper()
@@ -122,7 +122,7 @@ func TestDevicesInUse(t *testing.T) {
 	}
 	for _, x := range []struct{ what, dir, arg string }{
 		{"a program names its ID", "/", "ABCD-2"},
-		{"a program names it", "/", "Hegemon copy 902"},
+		{"a program names it", "/", "Lunokod copy 902"},
 		{"a program works in the copy", dir, "x"},
 		{"a program works in its folder", data, "x"},
 	} {
@@ -138,7 +138,7 @@ func TestDevicesInUse(t *testing.T) {
 		in.Close()
 		cmd.Wait()
 	}
-	asked := filepath.Join(homeDir, ".hegemon", "sims", "ABCD-2")
+	asked := filepath.Join(homeDir, ".lunokod", "sims", "ABCD-2")
 	write(t, asked, "")
 	os.Chtimes(asked, late, late)
 	stays("its script was just asked for it")
@@ -157,16 +157,16 @@ func TestDevicesInUse(t *testing.T) {
 	}
 }
 
-// What would go from the real copies, nothing deleted: TOWER_DEVICES_DRY=1 ../tools/go.sh test -run TestDevicesDry -v .
-// (which copies tasks are in isn't known here). TOWER_DEVICES_DROP=<n>: those of that copy really go, whoever is in it.
+// What would go from the real copies, nothing deleted: LUNOKOD_DEVICES_DRY=1 ../tools/go.sh test -run TestDevicesDry -v .
+// (which copies tasks are in isn't known here). LUNOKOD_DEVICES_DROP=<n>: those of that copy really go, whoever is in it.
 func TestDevicesDry(t *testing.T) {
-	dry, drop := os.Getenv("TOWER_DEVICES_DRY"), os.Getenv("TOWER_DEVICES_DROP")
+	dry, drop := os.Getenv("LUNOKOD_DEVICES_DRY"), os.Getenv("LUNOKOD_DEVICES_DROP")
 	if dry == "" && drop == "" {
-		t.Skip("TOWER_DEVICES_DRY isn't set")
+		t.Skip("LUNOKOD_DEVICES_DRY isn't set")
 	}
 	sims := simulatorsHere()
 	for n := 1; n < 100; n++ {
-		dir := filepath.Join(homeDir, ".hegemon", "copies", devicesOf+"-"+strconv.Itoa(n))
+		dir := filepath.Join(homeDir, ".lunokod", "copies", devicesOf+"-"+strconv.Itoa(n))
 		for _, d := range devicesOfCopy(n, sims) {
 			used := time.Duration(0)
 			if st, err := os.Stat(copyUsed(dir)); err == nil {

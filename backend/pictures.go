@@ -84,7 +84,7 @@ func preparePicture(path string) ([]byte, error) {
 			return data, nil
 		}
 	}
-	tmp, err := os.CreateTemp("", "tower-picture-*.jpg")
+	tmp, err := os.CreateTemp("", "lunokod-picture-*.jpg")
 	if err != nil {
 		return nil, err
 	}

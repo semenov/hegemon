@@ -16,7 +16,7 @@ import (
 // The project's chat puts right what hangs or is stuck in its tasks (hgm-5v2emw; the user, Dec 26, of a chat that had found a hung
 // command, knew what to do, and asked for leave since "a task started the process, not me": "explain to the projects' chats that they're
 // managers and answer for the work of the agents, so they can stop their tasks, start them and so on"). managePrompt says so, and these are its means:
-// `hegemon task stop`, `runs`, `halt` and `start all`.
+// `lunokod task stop`, `runs`, `halt` and `start all`.
 //
 // They go through the server, so they work the same from the sandboxes of Codex and Antigravity, where a command can end no process
 // but its own; and they reach nothing but what this project's tasks have started.
@@ -27,8 +27,8 @@ const manageRev = 28
 // managePrompt is a part of managerPrompt; chats that knew that before get it by itself.
 const managePrompt = `- What hangs, is stuck or has fallen over in this project's tasks is yours to put right, at once and without asking. The user has asked you for that once and for all: whatever these tasks have started (their sessions, their long commands, the processes in those) counts as yours, also where you're told to stop only what you started yourself. So never "a task started it, not I: shall I stop it?". Do it, then tell the user in a sentence or two what it was and what you did.
   - First make sure that it hangs and isn't only slow: when its output last changed, whether its processes use the processor, what it waits for. And see that what it has made so far isn't lost: end the one process that hangs rather than all of the command, if the rest can go on without it. If much would be lost and you can't prevent it, ask.
-  - hegemon task runs: the tasks' long commands, with their output and processes; hegemon task runs <task's ID>: of one. hegemon task halt <task's ID> <r1> ends such a command, hegemon task halt <task's ID> <process number> one process in it, and the rest goes on. hegemon task stop <task's ID> stops a task where it is, with its commands: nothing is lost, and it waits for hegemon task start, which has it go on in its session. Both take why on standard input, a sentence in the user's language: the task's session gets it, and the user sees it in the task's history.
-  - A task that goes wrong or round in circles: a word to it with hegemon task answer, also while it works. One that failed: look why (hegemon task show). If the cause is gone, or it was chance, start it again; if something has to be put right first, do that or add a task for it. If it fails the same way again, don't try a third time: tell the user what's in the way and what you suggest. If the whole list has stopped by itself: hegemon task start all, once the cause is gone.
+  - lunokod task runs: the tasks' long commands, with their output and processes; lunokod task runs <task's ID>: of one. lunokod task halt <task's ID> <r1> ends such a command, lunokod task halt <task's ID> <process number> one process in it, and the rest goes on. lunokod task stop <task's ID> stops a task where it is, with its commands: nothing is lost, and it waits for lunokod task start, which has it go on in its session. Both take why on standard input, a sentence in the user's language: the task's session gets it, and the user sees it in the task's history.
+  - A task that goes wrong or round in circles: a word to it with lunokod task answer, also while it works. One that failed: look why (lunokod task show). If the cause is gone, or it was chance, start it again; if something has to be put right first, do that or add a task for it. If it fails the same way again, don't try a third time: tell the user what's in the way and what you suggest. If the whole list has stopped by itself: lunokod task start all, once the cause is gone.
   - Not yours: what the user stopped, put on hold or keeps for later themselves; programs that no task of this project started; other projects' tasks; what others use on a server. Stopping isn't cancelling: for that the rule above holds.`
 
 // manageWords is it alone, for a chat going on.
@@ -45,7 +45,7 @@ const manageNews = "As the manager of this project you now have the means to sto
 // manageHere is that for HQ, which has it in planningPrompt.
 const manageHere = "What hangs or is stuck in something you gave out from here, and the project's own chat hasn't put right, you put right yourself, without asking, and then say what you did; in other tasks when the user says so. " + manageMeans
 
-const manageMeans = "hegemon task runs <task's ID>: its long commands, with their output and processes. hegemon task halt <task's ID> <r1, or the number of one process in it> ends that; hegemon task stop <task's ID> stops the task where it is, and hegemon task start has it go on: both with why on standard input, a sentence in the user's language. First make sure that it hangs and isn't only slow, and that what it has made isn't lost. What the user stopped or put on hold themselves you don't start."
+const manageMeans = "lunokod task runs <task's ID>: its long commands, with their output and processes. lunokod task halt <task's ID> <r1, or the number of one process in it> ends that; lunokod task stop <task's ID> stops the task where it is, and lunokod task start has it go on: both with why on standard input, a sentence in the user's language. First make sure that it hangs and isn't only slow, and that what it has made isn't lost. What the user stopped or put on hold themselves you don't start."
 
 // tellManage: those that hear of managerPrompt or planningPrompt now get it there.
 func (c *Chat) tellManage() bool {
@@ -115,7 +115,7 @@ func (c *Chat) stopTask(key, why, by string) (string, error) {
 	switch {
 	case t == nil:
 		c.mu.Unlock()
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", key)
 	case t.Cancelled || t.Done > 0:
 		c.mu.Unlock()
 		return "", fmt.Errorf("%s isn't being done: it's over", t.Key)
@@ -132,7 +132,7 @@ func (c *Chat) stopTask(key, why, by string) (string, error) {
 	}
 	if j.Report != "" && j.Report != putAsideToMerge {
 		c.mu.Unlock()
-		return "", fmt.Errorf("%s has just reported: look again in a moment (hegemon task show %s)", key, key)
+		return "", fmt.Errorf("%s has just reported: look again in a moment (lunokod task show %s)", key, key)
 	}
 	ids := c.together(j.Task)
 	others := c.keysOf(ids, id)
@@ -180,9 +180,9 @@ func (c *Chat) stopTask(key, why, by string) (string, error) {
 		return "", fmt.Errorf("%s is gone", key)
 	}
 	if who, _, ok := now.stoppedBy(); !ok || who == "" {
-		return key + " had come to its end by itself just then: hegemon task show " + key, nil
+		return key + " had come to its end by itself just then: lunokod task show " + key, nil
 	}
-	s := key + " is stopped where it was, and its session keeps all it knows. It goes on with hegemon task start " + key + ", and then hears why you stopped it."
+	s := key + " is stopped where it was, and its session keeps all it knows. It goes on with lunokod task start " + key + ", and then hears why you stopped it."
 	if len(others) > 0 {
 		s += " The same session did these too, so they're stopped as well: " + strings.Join(others, ", ") + "."
 	}
@@ -193,9 +193,9 @@ func (c *Chat) stopTask(key, why, by string) (string, error) {
 func (c *Chat) holdTask(t *Todo, why, by string) (string, error) {
 	switch {
 	case t.Parked:
-		return "", fmt.Errorf("%s isn't at work: it waits for %s. A command of its own is ended with hegemon task halt (hegemon task runs %s)", t.Key, t.waitsFor(), t.Key)
+		return "", fmt.Errorf("%s isn't at work: it waits for %s. A command of its own is ended with lunokod task halt (lunokod task runs %s)", t.Key, t.waitsFor(), t.Key)
 	case t.Skipped != "":
-		return "", fmt.Errorf("%s isn't being done: it has stopped by itself (hegemon task show %s)", t.Key, t.Key)
+		return "", fmt.Errorf("%s isn't being done: it has stopped by itself (lunokod task show %s)", t.Key, t.Key)
 	case t.answered():
 		return "", fmt.Errorf("%s isn't being done yet: it goes on with an answer in a moment. Stop it then", t.Key)
 	case !t.Auto && !t.Go:
@@ -204,7 +204,7 @@ func (c *Chat) holdTask(t *Todo, why, by string) (string, error) {
 	t.Auto, t.Go = false, false
 	t.stopped(by, why)
 	c.todosChanged()
-	return t.Key + " hadn't begun. It doesn't start by itself now, till hegemon task start " + t.Key + ".", nil
+	return t.Key + " hadn't begun. It doesn't start by itself now, till lunokod task start " + t.Key + ".", nil
 }
 
 func (t *Todo) stopped(by, why string) {
@@ -241,7 +241,7 @@ func (c *Chat) unhold() {
 
 // ---- the long commands ----
 
-// chatRuns is `hegemon task runs` in the project's chat: of one task, or of all. No lock held.
+// chatRuns is `lunokod task runs` in the project's chat: of one task, or of all. No lock held.
 func (c *Chat) chatRuns(key string) (string, error) {
 	id := ""
 	if key != "" {
@@ -252,7 +252,7 @@ func (c *Chat) chatRuns(key string) (string, error) {
 		}
 		c.mu.Unlock()
 		if t == nil {
-			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", key)
+			return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", key)
 		}
 	}
 	runs := linksWhere(func(l *Link) bool {
@@ -281,7 +281,7 @@ func (c *Chat) chatRuns(key string) (string, error) {
 		}
 	}
 	if b.Len() == 0 {
-		return "No long command (hegemon task run) runs, nor one under hegemon use. What a session has under way itself ends with hegemon task stop.", nil
+		return "No long command (lunokod task run) runs, nor one under lunokod use. What a session has under way itself ends with lunokod task stop.", nil
 	}
 	return strings.TrimSpace(b.String()), nil
 }
@@ -310,7 +310,7 @@ func describeTree(list []process) string {
 	return b.String()
 }
 
-// haltRun is `hegemon task halt <task> <r1 or a process number>` in the project's chat. No lock held.
+// haltRun is `lunokod task halt <task> <r1 or a process number>` in the project's chat. No lock held.
 func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 	c.mu.Lock()
 	t := c.findTask(req.Key)
@@ -321,9 +321,9 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 	c.mu.Unlock()
 	switch {
 	case t == nil:
-		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		return "", fmt.Errorf("no task %q in this project (`lunokod task list`)", req.Key)
 	case req.Part == "" || req.Text == "":
-		return "", errors.New("which one, and why? hegemon task halt " + key + " <r1, or the number of a process in it (hegemon task runs " + key + ")>, with why on standard input")
+		return "", errors.New("which one, and why? lunokod task halt " + key + " <r1, or the number of a process in it (lunokod task runs " + key + ")>, with why on standard input")
 	}
 	runs, why := longRuns(id), clip(oneLine(req.Text), 1000)
 	for _, l := range runs {
@@ -335,7 +335,7 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 	}
 	pid, err := strconv.Atoi(req.Part)
 	if err != nil {
-		return "", fmt.Errorf("no command %q of %s runs (hegemon task runs %s)", req.Part, key, key)
+		return "", fmt.Errorf("no command %q of %s runs (lunokod task runs %s)", req.Part, key, key)
 	}
 	for _, l := range runs {
 		name, err := endProcess(l, pid)
@@ -356,13 +356,13 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 		lookLong(l)
 		s := fmt.Sprintf("Process %d is ended (%s). ", pid, clip(oneLine(name), 160))
 		if now, ok := linkByID(l.ID); ok && now.Run.How == "" {
-			return s + longName(l) + " goes on without it: look in a moment whether it gets anywhere (hegemon task runs " + key + ").", nil
+			return s + longName(l) + " goes on without it: look in a moment whether it gets anywhere (lunokod task runs " + key + ").", nil
 		} else if ok {
 			return s + longName(l) + " has come to its end with that (" + now.Run.How + "), and the session of " + key + " goes on by itself.", nil
 		}
 		return strings.TrimSpace(s), nil
 	}
-	name, err := endOne(func() (list []process) { // one under hegemon use in the session itself (queue.go)
+	name, err := endOne(func() (list []process) { // one under lunokod use in the session itself (queue.go)
 		table := processes()
 		for _, u := range sessionUses(room, table) {
 			list = append(list, treeOf(u.process, table)...)
@@ -375,9 +375,9 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 	if name != "" {
 		log.Printf("task %s: process %d of its session ended from %s", key, pid, by)
 		c.noteFreed(id, why, by)
-		return fmt.Sprintf("Process %d is ended (%s). It was started in the session of %s itself, which sees that it ended but not why: if it has to know, tell it with hegemon task answer %s.", pid, clip(oneLine(name), 160), key, key), nil
+		return fmt.Sprintf("Process %d is ended (%s). It was started in the session of %s itself, which sees that it ended but not why: if it has to know, tell it with lunokod task answer %s.", pid, clip(oneLine(name), 160), key, key), nil
 	}
-	return "", fmt.Errorf("no process %d in the long commands of %s, nor under hegemon use in its session (hegemon task runs %s). Only those can be ended so; what else its session has under way ends with hegemon task stop %s", pid, key, key, key)
+	return "", fmt.Errorf("no process %d in the long commands of %s, nor under lunokod use in its session (lunokod task runs %s). Only those can be ended so; what else its session has under way ends with lunokod task stop %s", pid, key, key, key)
 }
 
 // noteFreed puts it into the task's history. No lock held.

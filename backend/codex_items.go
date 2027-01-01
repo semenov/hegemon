@@ -765,7 +765,7 @@ func (c *Chat) cxLeave(turn string, stopped bool) {
 			delete(c.cx.runs, id)
 			continue
 		}
-		f, err := os.CreateTemp("", "hegemon-codex-*.out")
+		f, err := os.CreateTemp("", "lunokod-codex-*.out")
 		if err != nil {
 			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
 			continue

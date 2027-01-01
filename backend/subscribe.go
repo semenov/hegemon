@@ -133,7 +133,7 @@ func (s *subscriber) run() {
 			s.stop()
 			return
 		}
-		if os.Getenv("TOWER_DEBUG") != "" {
+		if os.Getenv("LUNOKOD_DEBUG") != "" {
 			log.Printf("push %s: %d events, %d bytes", s.chatID, len(evs), len(msg))
 		}
 	}

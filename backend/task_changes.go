@@ -94,12 +94,12 @@ type touched struct {
 }
 
 type taskPart struct {
-	Repo   string     `json:"repo,omitempty"` // "" for the project's folder itself
-	Branch string     `json:"branch,omitempty"`
+	Repo   string    `json:"repo,omitempty"` // "" for the project's folder itself
+	Branch string    `json:"branch,omitempty"`
 	Files  []touched `json:"files"`
-	More   int        `json:"more,omitempty"` // not named
-	Gone   int        `json:"gone,omitempty"` // commits git no longer has
-	Cut    bool       `json:"cut,omitempty"`  // of very many commits only the last ones are known
+	More   int       `json:"more,omitempty"` // not named
+	Gone   int       `json:"gone,omitempty"` // commits git no longer has
+	Cut    bool      `json:"cut,omitempty"`  // of very many commits only the last ones are known
 }
 
 // Commits don't change, so neither does what they come to.

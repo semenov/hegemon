@@ -161,7 +161,7 @@ func TestPlaceInList(t *testing.T) {
 	}{
 		{100, nil, nil},
 		{100, nil, []TaskEvent{ev(50, evStarted), ev(60, evDone)}}, // the chat spoke later
-		{200, nil, []TaskEvent{ev(200, evAdded)}}, // it only waits in the list
+		{200, nil, []TaskEvent{ev(200, evAdded)}},                  // it only waits in the list
 		{200, nil, []TaskEvent{ev(200, evAdded), ev(210, evEdited), ev(220, evMoved)}},
 		{201, nil, []TaskEvent{ev(200, evAdded), ev(201, evStarted), ev(210, evStep), ev(220, evHeard), ev(230, evWaits)}},
 		{230, nil, []TaskEvent{ev(201, evStarted), ev(230, evAsked), ev(240, evSaid)}},

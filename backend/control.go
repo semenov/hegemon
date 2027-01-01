@@ -203,7 +203,7 @@ func cmdStatus(args []string) error {
 	args, asJSON := takeFlag(args, "--json")
 	args, check := takeFlag(args, "--check")
 	if len(args) > 0 {
-		return errors.New("usage: hegemon status [--check] [--json]; --check asks whether a newer version is out")
+		return errors.New("usage: lunokod status [--check] [--json]; --check asks whether a newer version is out")
 	}
 	s := statusNow(check)
 	if asJSON {
@@ -211,9 +211,9 @@ func cmdStatus(args []string) error {
 		return nil
 	}
 	words := map[string]string{
-		stateNone: "isn't installed as a service (hegemon install)", stateStopped: "doesn't run (hegemon restart starts it)",
+		stateNone: "isn't installed as a service (lunokod install)", stateStopped: "doesn't run (lunokod restart starts it)",
 		stateFailing: "ends as soon as it's started; its log says why: " + s.Log, stateStarting: "is starting",
-		stateSilent: "runs, but doesn't answer (hegemon restart)", stateRunning: "runs",
+		stateSilent: "runs, but doesn't answer (lunokod restart)", stateRunning: "runs",
 	}
 	fmt.Println("The server " + words[s.State])
 	if s.Built {
@@ -231,7 +231,7 @@ func cmdStatus(args []string) error {
 		}
 	}
 	if s.Update {
-		fmt.Println(s.Latest + " is out: hegemon update")
+		fmt.Println(s.Latest + " is out: lunokod update")
 	}
 	fmt.Println("New projects go to: " + s.Folder)
 	fmt.Println("Log: " + s.Log)
@@ -250,10 +250,9 @@ func (s setupSay) object(v any) {
 func cmdRestart(args []string) error {
 	args, asJSON := takeFlag(args, "--json")
 	if len(args) > 0 {
-		return errors.New("usage: hegemon restart [--json]")
+		return errors.New("usage: lunokod restart [--json]")
 	}
-	os.Unsetenv("HEGEMON_SOCKET") // of the chat it may be run from
-	os.Unsetenv("HEGEMON_MAIL")
+	unsetEnv("SOCKET", "MAIL") // of the chat it may be run from
 	say := setupSay{asJSON, os.Stdout}
 	err := restartServer(say)
 	if err != nil && asJSON {
@@ -274,7 +273,7 @@ func restartServer(say setupSay) error {
 	}
 	program := serviceProgram()
 	if program == "" {
-		return setupFails("none", "no service is installed here: hegemon install")
+		return setupFails("none", "no service is installed here: lunokod install")
 	}
 	label := serviceName()
 	pid, file := serviceJob(label)
@@ -355,14 +354,14 @@ func cmdFolder(args []string) error {
 	args, asJSON := takeFlag(args, "--json")
 	args, check := takeFlag(args, "--check") // whether it could be, and how many projects would stay; for the app's question
 	if len(args) > 1 || check && len(args) == 0 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
-		return errors.New("usage: hegemon folder [<folder>]")
+		return errors.New("usage: lunokod folder [<folder>]")
 	}
 	say := setupSay{asJSON, os.Stdout}
 	if len(args) == 0 {
 		say.folder(-1)
 		return nil
 	}
-	if os.Getenv("HEGEMON_CHAT") != "" {
+	if os.Getenv("LUNOKOD_CHAT") != "" {
 		return errors.New("where new projects go is the user's to change, not an agent's")
 	}
 	dir := expandHome(args[0])
@@ -376,7 +375,7 @@ func cmdFolder(args []string) error {
 	a, err := askSoon(localRequest{Cmd: "root", Text: dir, Hold: check}, time.Minute)
 	switch {
 	case err != nil:
-		err = errors.New("the server doesn't answer, and it's the one that changes the folder: hegemon restart, then again")
+		err = errors.New("the server doesn't answer, and it's the one that changes the folder: lunokod restart, then again")
 	case a.Error != "":
 		err = errors.New(a.Error)
 	}

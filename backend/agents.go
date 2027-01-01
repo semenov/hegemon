@@ -129,7 +129,7 @@ func setAgent(a agentInfo) {
 
 // agentsAnew asks those not asked for so long, all at once, and waits for them.
 func agentsAnew(least func(id string) time.Duration) {
-	if os.Getenv("TOWER_AGENTS") == "staged" { // a scratch server: as agents.json and the limits' files say
+	if os.Getenv("LUNOKOD_AGENTS") == "staged" { // a scratch server: as agents.json and the limits' files say
 		return
 	}
 	var wg sync.WaitGroup

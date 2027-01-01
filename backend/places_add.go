@@ -1,6 +1,6 @@
 package main
 
-// `hegemon add`: the folder one is in, or the named ones, become projects in the app (places.go).
+// `lunokod add`: the folder one is in, or the named ones, become projects in the app (places.go).
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const addUsage = "usage: hegemon add [<folder>] [--name <name in the app>], or hegemon add <where it is now> --as <project whose folder was moved>"
+const addUsage = "usage: lunokod add [<folder>] [--name <name in the app>], or lunokod add <where it is now> --as <project whose folder was moved>"
 
 const waitWord = "waiting" // the answer while the system's question is on the screen
 
@@ -44,7 +44,7 @@ func cmdAdd(args []string) error {
 		}
 		dir = filepath.Join(here, dir)
 	}
-	r.Text, r.Chat = dir, os.Getenv("HEGEMON_CHAT")
+	r.Text, r.Chat = dir, os.Getenv("LUNOKOD_CHAT")
 	for told, until := false, time.Now().Add(3*time.Minute); ; time.Sleep(time.Second) {
 		a, err := askLocal(r)
 		if err != nil {
@@ -59,10 +59,10 @@ func cmdAdd(args []string) error {
 		}
 		if !told {
 			told = true
-			fmt.Println("macOS is asking on the screen whether hegemon may open " + tildePath(dir) + ". Press Allow there.")
+			fmt.Println("macOS is asking on the screen whether lunokod may open " + tildePath(dir) + ". Press Allow there.")
 		}
 		if time.Now().After(until) {
-			return errors.New("nobody answered macOS's question; when it's allowed: hegemon add again")
+			return errors.New("nobody answered macOS's question; when it's allowed: lunokod add again")
 		}
 	}
 }
@@ -103,7 +103,7 @@ func addCommand(r localRequest) (string, error) {
 		out += fmt.Sprintf("\n  There's a project %s already, so this one is %s; it can be renamed in the app", base, c.Name)
 	}
 	if c.Repo != "" {
-		out += "\n  It's a part of the git repository " + c.Repo + ": for the whole one, hegemon add there"
+		out += "\n  It's a part of the git repository " + c.Repo + ": for the whole one, lunokod add there"
 	}
 	if c.Inside != "" {
 		out += "\n  It lies in the folder of the project " + c.Inside + ": two chats may now work on the same files"

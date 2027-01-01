@@ -188,7 +188,7 @@ func TestLimitUnknown(t *testing.T) {
 		r.c.setWait(r.c.waitingAt(), 0, time.Now().Add(-time.Second).Unix())
 	}
 	due()
-	t.Setenv("TOWER_AGENTS", "")
+	t.Setenv("LUNOKOD_AGENTS", "")
 	askLimitsOf = func(string) error { limitTill(time.Now().Add(2 * time.Hour)); return nil }
 	goOnAfterLimits()
 	if it := lastOf(r.c, "turn"); it.Until == 0 || time.Until(time.Unix(it.GoesOn, 0)) < 2*time.Hour || users(r.c) != "paint it:sent" {

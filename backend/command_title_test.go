@@ -7,9 +7,9 @@ import (
 
 func TestCommandTitle(t *testing.T) {
 	for _, k := range [][2]string{
-		{"cd ~/Dev/hegemon; cat backend/tasks.go", "Read tasks.go"},
+		{"cd ~/Dev/lunokod; cat backend/tasks.go", "Read tasks.go"},
 		{"# look first\ncd backend && sed -n 1,80p a.go b.go | head -40; cat c.go", "Read a.go and 2 more"},
-		{"cd ~/Dev/hegemon/backend; grep -rn 'one\\|two' *.go | head", "Search in backend"},
+		{"cd ~/Dev/lunokod/backend; grep -rn 'one\\|two' *.go | head", "Search in backend"},
 		{"grep -n \"func summaries\" api.go", "Search for “func summaries” in api.go"},
 		{"grep -n a.*b x.go; grep -n c y.go", "Search in x.go, y.go"},
 		{"cd backend && go vet ./... && go test -race -run 'TestOne|TestTwo' ./... 2>&1 | tail -5", "Check the code, run test TestOne"},

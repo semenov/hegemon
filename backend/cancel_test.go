@@ -457,7 +457,7 @@ func TestCancelCommands(t *testing.T) {
 		t.Fatal("cancelled with no reason")
 	}
 	out, err := do("cancel", k[0], "They took another way")
-	if err != nil || !strings.Contains(out, k[0]+" is cancelled") || !strings.Contains(out, k[1]) || !strings.Contains(out, "hegemon task restore "+k[0]) {
+	if err != nil || !strings.Contains(out, k[0]+" is cancelled") || !strings.Contains(out, k[1]) || !strings.Contains(out, "lunokod task restore "+k[0]) {
 		t.Fatal(out, err)
 	}
 	if x := r.todo("A"); x.cancelledWho() != byChat || x.Result != "They took another way" {

@@ -13,8 +13,8 @@ func TestCanDictate(t *testing.T) {
 	t.Cleanup(func() { homeDir = home })
 	homeDir = t.TempDir()
 	t.Setenv("HOME", homeDir)
-	t.Setenv("TOWER_STENO_URL", "")
-	t.Setenv("TOWER_CONFIG", filepath.Join(homeDir, ".config", "hegemon", "config.json"))
+	t.Setenv("LUNOKOD_STENO_URL", "")
+	t.Setenv("LUNOKOD_CONFIG", filepath.Join(homeDir, ".config", "lunokod", "config.json"))
 	t.Setenv("PATH", filepath.Join(homeDir, "bin"))
 	putAt := func(p string) string {
 		os.MkdirAll(filepath.Dir(p), 0o755)
@@ -31,7 +31,7 @@ func TestCanDictate(t *testing.T) {
 		}
 	}
 	is(false, "nothing")
-	put(".config", "hegemon", "steno.key")
+	put(".config", "lunokod", "steno.key")
 	is(false, "a key without steno")
 	steno := put(".local", "bin", "steno")
 	is(true, "steno")

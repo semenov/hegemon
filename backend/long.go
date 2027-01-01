@@ -18,12 +18,12 @@ import (
 )
 
 // Commands that go on for hours (hgm-bfdg6r; the user, Dec 25: "the session does nothing, it just waits for a job in the background… it
-// takes a lane in our queue, and if there's one lane, everybody stands in line"). A task hands one over, `hegemon task run`, says what it
-// will do when it's over, and waits as for another project (`hegemon task wait`, links.go): its place goes to the next one, and it goes
+// takes a lane in our queue, and if there's one lane, everybody stands in line"). A task hands one over, `lunokod task run`, says what it
+// will do when it's over, and waits as for another project (`lunokod task wait`, links.go): its place goes to the next one, and it goes
 // on in the same session once there's news.
 //
 // The command isn't run by the server, which would give it more rights than the session has. It's started from within
-// the session, by the very `hegemon task run` that its sandbox and its agent's check of commands let through, and cut loose from it
+// the session, by the very `lunokod task run` that its sandbox and its agent's check of commands let through, and cut loose from it
 // (long_runner.go): so it has the session's sandbox, environment and folder, and outlives the session, its agent and the server.
 // The server goes by what the runner leaves in a folder of the run's own: a lock held while it lives, the output, how it ended.
 //
@@ -552,7 +552,7 @@ func (c *Chat) setAway(j Job, away bool) {
 
 // ---- the commands in the task's session ----
 
-// runAsk is what `hegemon task run` asks for.
+// runAsk is what `lunokod task run` asks for.
 type runAsk struct {
 	Cmd     string `json:"cmd"`
 	Then    string `json:"then"`
@@ -590,7 +590,7 @@ func stopAndSee(l Link, by string) string {
 	return longName(l) + " is being stopped."
 }
 
-// longCommand is `hegemon task run`, `runs` and `halt`. No lock held; r is the task's conversation.
+// longCommand is `lunokod task run`, `runs` and `halt`. No lock held; r is the task's conversation.
 func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 	r.mu.Lock()
 	id := r.meta.Task
@@ -635,12 +635,12 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 				lookLong(l)
 				s := fmt.Sprintf("Process %d is ended (%s). ", pid, clip(oneLine(name), 160))
 				if now, ok := linkByID(l.ID); ok && now.Run.How == "" {
-					return s + longName(l) + " goes on without it: look in a moment whether it gets anywhere (hegemon task runs), then hegemon task wait.", nil
+					return s + longName(l) + " goes on without it: look in a moment whether it gets anywhere (lunokod task runs), then lunokod task wait.", nil
 				}
 				return s + longName(l) + " has come to its end with that: its output is in " + filepath.Join(l.Run.Folder, "output") + ".", nil
 			}
 		}
-		return "", fmt.Errorf("no command or process %q of this task runs (hegemon task runs)", req.Key)
+		return "", fmt.Errorf("no command or process %q of this task runs (lunokod task runs)", req.Key)
 	}
 	// run
 	in := req.Run
@@ -648,7 +648,7 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 		return "", errors.New(runUsage)
 	}
 	if in.Pids != ownPids() {
-		return "", errors.New("your sandbox ends all that a command has started as soon as that command is over, so nothing could go on from here. Run this same hegemon task run outside of the sandbox, asking for approval as for any command that needs it")
+		return "", errors.New("your sandbox ends all that a command has started as soon as that command is over, so nothing could go on from here. Run this same lunokod task run outside of the sandbox, asking for approval as for any command that needs it")
 	}
 	c.mu.Lock()
 	i := c.todoAt(id)
@@ -659,7 +659,7 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 	}
 	if len(c.together(id)) > 1 {
 		c.mu.Unlock()
-		return "", errors.New("this session does several tasks: report on the others first, or give them back with hegemon task leave <ID>")
+		return "", errors.New("this session does several tasks: report on the others first, or give them back with lunokod task leave <ID>")
 	}
 	t := c.todos[i]
 	me := LinkSide{Chat: c.meta.ID, Project: c.folderKey(), Name: c.name(), Task: id, Key: t.Key, Title: t.name()}
@@ -693,13 +693,13 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 	c.mu.Unlock()
 	log.Printf("run %s of task %s begins, files: %v", longName(l), t.Key, !in.NoFiles)
 	go keepAwake()
-	say := longName(l) + " runs, on its own from now on. Its output: " + filepath.Join(run.Folder, "output") + "\nDo what doesn't depend on it. When only waiting is left, hegemon task wait, and end your turn: "
+	say := longName(l) + " runs, on its own from now on. Its output: " + filepath.Join(run.Folder, "output") + "\nDo what doesn't depend on it. When only waiting is left, lunokod task wait, and end your turn: "
 	if in.NoFiles || j.Aside || j.Copy > 0 {
 		say += "another task gets this place, and this session goes on by itself when the command has ended, failed or gone quiet."
 	} else {
 		say += "this session goes on by itself when the command has ended, failed or gone quiet. It uses the project's own folder, so no other task that changes files starts till then."
 	}
-	data, _ := json.Marshal(runGiven{Name: longName(l), Folder: run.Folder, Say: say + " Don't look for it with sleep or loops. To see how it goes: hegemon task runs; to stop it: hegemon task halt " + longName(l) + "."})
+	data, _ := json.Marshal(runGiven{Name: longName(l), Folder: run.Folder, Say: say + " Don't look for it with sleep or loops. To see how it goes: lunokod task runs; to stop it: lunokod task halt " + longName(l) + "."})
 	return string(data), nil
 }
 
@@ -717,19 +717,19 @@ func (l Link) explainRun(r Reply) string {
 		if l.Run.Stopped == byChat || l.Run.Stopped == byPlanning {
 			return "- Stopped: " + what + "." + out + " The agent of the project's chat, its manager, did it, since it hung or was in the way: why is in the message. What it did before may be whole and of use: look. Start it again if it's still needed, so that it doesn't come to the same." + then
 		}
-		return "- Stopped: " + what + "." + out + " If the user did it, they don't want it to go on: don't start the same again without a word of theirs. Go on with what can be done without it, or ask them with hegemon task blocked."
+		return "- Stopped: " + what + "." + out + " If the user did it, they don't want it to go on: don't start the same again without a word of theirs. Go on with what can be done without it, or ask them with lunokod task blocked."
 	case "lost":
 		return "- Cut off in the middle: " + what + "." + out + " See how far it got and start it again if it's needed, from where it stopped if it can do that." + then
 	}
-	return "- It still runs: " + what + "." + out + " Look whether it's getting anywhere. " + insideWords + ". If it is, hegemon task wait again: you're told when it ends. If it hangs, see that what it has made isn't lost, and end only the process that hangs: hegemon task runs shows the numbers, hegemon task halt <number> ends one, and the rest of the command goes on, with what comes after it (a result it still has to fetch or print). All of it (hegemon task halt " + longName(l) + ") only if nothing is left for it to do."
+	return "- It still runs: " + what + "." + out + " Look whether it's getting anywhere. " + insideWords + ". If it is, lunokod task wait again: you're told when it ends. If it hangs, see that what it has made isn't lost, and end only the process that hangs: lunokod task runs shows the numbers, lunokod task halt <number> ends one, and the rest of the command goes on, with what comes after it (a result it still has to fetch or print). All of it (lunokod task halt " + longName(l) + ") only if nothing is left for it to do."
 }
 
 // longRules is the part of a task's rules on them. copied: it works in a copy of the project; else reads, or in its folder.
 func longRules(copied, reads bool) string {
 	s := `- A command that will take longer than about ten minutes (a long test run, training, a measurement, waiting for something on a server) isn't waited for in this session: that would hold this place in the queue for hours. Hand it over:
-hegemon task run --title "<2 to 6 words in the user's language: what runs>" --then "<what you do when it's over>" -- <command>
-  It goes on by itself, with this session's rights and environment, after your turn, this session and a restart of the server. The user sees its last line in the app: have it print its progress, a line per step with a count ("37/200"), unbuffered, and don't catch or cut its output (no tail, no $(…)): all of it is kept in a file for you. What comes after it, looking at the result and committing, is yours to do then, not the command's. What it starts in a container, a virtual machine or on another computer and leaves running there (a server) is to write into a file and be stopped at the end: else docker exec, multipass exec or ssh may never return. A script of yours may also log finished parts with hegemon task step. Several commands in a row are one: -- sh -c '…'. A secret goes inside: -- hegemon secret run <NAME> -- <command>. What there's only one of is held inside, too: -- hegemon use <name> -- <command>.
-  Then do what doesn't depend on it. When only waiting is left: hegemon task wait, and end your turn. `
+lunokod task run --title "<2 to 6 words in the user's language: what runs>" --then "<what you do when it's over>" -- <command>
+  It goes on by itself, with this session's rights and environment, after your turn, this session and a restart of the server. The user sees its last line in the app: have it print its progress, a line per step with a count ("37/200"), unbuffered, and don't catch or cut its output (no tail, no $(…)): all of it is kept in a file for you. What comes after it, looking at the result and committing, is yours to do then, not the command's. What it starts in a container, a virtual machine or on another computer and leaves running there (a server) is to write into a file and be stopped at the end: else docker exec, multipass exec or ssh may never return. A script of yours may also log finished parts with lunokod task step. Several commands in a row are one: -- sh -c '…'. A secret goes inside: -- lunokod secret run <NAME> -- <command>. What there's only one of is held inside, too: -- lunokod use <name> -- <command>.
+  Then do what doesn't depend on it. When only waiting is left: lunokod task wait, and end your turn. `
 	switch {
 	case reads:
 		s += "The place goes to another task."
@@ -738,5 +738,5 @@ hegemon task run --title "<2 to 6 words in the user's language: what runs>" --th
 	default:
 		s += "While the command uses this folder, no other task that changes files can start. If it needs nothing from this folder while it runs, neither to read nor to write (it only waits for a server, say; a script of the project's is copied to a temporary folder first), add --no-files: then leave the folder as for a blocked task before you wait, and the next task starts."
 	}
-	return s + " This session goes on by itself when the command has ended, failed or gone quiet for long. hegemon task runs shows how they go, hegemon task halt <r1> stops one, hegemon task halt <number> only one process in it."
+	return s + " This session goes on by itself when the command has ended, failed or gone quiet for long. lunokod task runs shows how they go, lunokod task halt <r1> stops one, lunokod task halt <number> only one process in it."
 }

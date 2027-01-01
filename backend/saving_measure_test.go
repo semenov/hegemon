@@ -10,11 +10,11 @@ import (
 )
 
 // TestSavingMeasure says how long a save holds the chat and how much it writes, on a copy of a real chat:
-// TOWER_BIG=<a chat's .json> go test -count=1 -v -run TestSavingMeasure .
+// LUNOKOD_BIG=<a chat's .json> go test -count=1 -v -run TestSavingMeasure .
 func TestSavingMeasure(t *testing.T) {
-	src := os.Getenv("TOWER_BIG")
+	src := os.Getenv("LUNOKOD_BIG")
 	if src == "" {
-		t.Skip("TOWER_BIG: a saved chat")
+		t.Skip("LUNOKOD_BIG: a saved chat")
 	}
 	emptyState(t)
 	kept, saved := checkKept, checkSaved

@@ -16,9 +16,9 @@ import (
 // reach the agent is manager.go's; here is what becomes of them:
 //
 //   - A report of a task that's done or has failed is unsorted (ChatMeta.Unsorted) from the turn in which it was told until it's known what came
-//     of it. The agent says so without a step of its own, in the tag with which it says nothing (<hegemon-silent sorted="hgm-…"/>); or the app sees
-//     it from what the agent did in that turn (sortReports); or by `hegemon task sorted`. It's noted in the task's history (evSorted).
-//   - What the agent promised or put off is on a list (ChatMeta.Later, `hegemon task later`), and comes back as news when the tasks it waits for
+//     of it. The agent says so without a step of its own, in the tag with which it says nothing (<lunokod-silent sorted="hgm-…"/>); or the app sees
+//     it from what the agent did in that turn (sortReports); or by `lunokod task sorted`. It's noted in the task's history (evSorted).
+//   - What the agent promised or put off is on a list (ChatMeta.Later, `lunokod task later`), and comes back as news when the tasks it waits for
 //     are over, or at its time.
 //   - What of both is still open goes along with other news, once by itself, and with the first message to an agent that has lost the
 //     conversation, to a compact or a switch (ledgerNote).
@@ -288,13 +288,13 @@ func (l Later) news(at int64) TaskNews {
 // ledgerWords is one of these news for the agent.
 func (n TaskNews) ledgerWords() string {
 	if n.What == newsDue {
-		return n.By + ", which you put off, can be done now:\n" + indent(n.Text) + "\n  Do it, then: hegemon task sorted " + n.By + " \"<what came of it>\"."
+		return n.By + ", which you put off, can be done now:\n" + indent(n.Text) + "\n  Do it, then: lunokod task sorted " + n.By + " \"<what came of it>\"."
 	}
 	how := "is done"
 	if n.Text == newsFailed {
 		how = "has failed"
 	}
-	return fmt.Sprintf("%s %q %s, you had its report on %s, and what came of it isn't noted. If you don't remember it: hegemon task show %s.", n.Key, clip(oneLine(n.Title), 120), how, n.How, n.Key)
+	return fmt.Sprintf("%s %q %s, you had its report on %s, and what came of it isn't noted. If you don't remember it: lunokod task show %s.", n.Key, clip(oneLine(n.Title), 120), how, n.How, n.Key)
 }
 
 // sortAsk is what the agent is to do about the reports among the news, and the tag it answers with if that's nothing; "" with no reports.
@@ -312,7 +312,7 @@ func sortAsk(news []TaskNews) string {
 	} else if len(ids) == 0 {
 		return ""
 	}
-	return "\n\nSort each: is there anything in it found, left undone or suggested that isn't a task yet, or anything promised here? Then add it (hegemon task add), put it off (hegemon task later) or say it, naming the ID it's from. If nothing is left to do about any of them, which is usual, the whole answer is this tag alone, with the IDs you have sorted: <hegemon-silent sorted=\"" +
+	return "\n\nSort each: is there anything in it found, left undone or suggested that isn't a task yet, or anything promised here? Then add it (lunokod task add), put it off (lunokod task later) or say it, naming the ID it's from. If nothing is left to do about any of them, which is usual, the whole answer is this tag alone, with the IDs you have sorted: <lunokod-silent sorted=\"" +
 		strings.Join(ids, " ") + "\"/>: then the user sees nothing of this."
 }
 
@@ -329,7 +329,7 @@ func (c *Chat) ledgerNote() string {
 		}
 	}
 	if len(ids) > 0 {
-		s += "\nReports you've had with nothing noted of what came of them (hegemon task show; then hegemon task sorted): " + strings.Join(ids, ", ")
+		s += "\nReports you've had with nothing noted of what came of them (lunokod task show; then lunokod task sorted): " + strings.Join(ids, ", ")
 	}
 	return strings.TrimSpace(s)
 }
@@ -340,7 +340,7 @@ func (c *Chat) laterText() string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("What you promised or put off (hegemon task later):\n")
+	b.WriteString("What you promised or put off (lunokod task later):\n")
 	for _, l := range c.meta.Later {
 		b.WriteString("- " + l.key() + l.until() + ": " + oneLine(l.Text) + "\n")
 	}
@@ -366,9 +366,9 @@ func (l Later) until() string {
 
 // ---- commands ----
 
-const laterUsage = `usage: hegemon task later [--when <task>]... [--at "2027-01-31 09:00"] "<what to do then>"; alone it shows the list. Off it: hegemon task sorted <p3> "<what came of it>"`
+const laterUsage = `usage: lunokod task later [--when <task>]... [--at "2027-01-31 09:00"] "<what to do then>"; alone it shows the list. Off it: lunokod task sorted <p3> "<what came of it>"`
 
-// laterCommand is `hegemon task later`. Caller holds c.mu.
+// laterCommand is `lunokod task later`. Caller holds c.mu.
 func (c *Chat) laterCommand(r localRequest) (string, error) {
 	text := strings.TrimSpace(r.Text)
 	if text == "" {
@@ -378,7 +378,7 @@ func (c *Chat) laterCommand(r localRequest) (string, error) {
 		return "Nothing is put off, and all reports are sorted.", nil
 	}
 	if len(c.meta.Later) >= maxLater {
-		return "", fmt.Errorf("%d things are put off already: that's the limit. Sort some of them first (hegemon task later shows them)", maxLater)
+		return "", fmt.Errorf("%d things are put off already: that's the limit. Sort some of them first (lunokod task later shows them)", maxLater)
 	}
 	if utf8.RuneCountInString(text) > 2000 {
 		return "", errors.New("up to 2000 characters: say it shorter, or make a task of it")
@@ -386,7 +386,7 @@ func (c *Chat) laterCommand(r localRequest) (string, error) {
 	l := Later{Text: text, Made: time.Now().UnixMilli()}
 	for _, k := range strings.Fields(strings.ToLower(strings.ReplaceAll(r.When, ",", " "))) {
 		if c.findTask(k) == nil && storedByKey(k) == nil {
-			return "", fmt.Errorf("no task %q (hegemon task list)", k)
+			return "", fmt.Errorf("no task %q (lunokod task list)", k)
 		}
 		if !slices.Contains(l.When, k) {
 			l.When = append(l.When, k)
@@ -411,7 +411,7 @@ func (c *Chat) laterCommand(r localRequest) (string, error) {
 	if len(l.When) == 0 && l.At == 0 {
 		back = "With no task or time to wait for, it comes back only after a compact."
 	}
-	return "Noted as " + l.key() + ". " + back + " Once it's done: hegemon task sorted " + l.key() + " \"<what came of it>\".", nil
+	return "Noted as " + l.key() + ". " + back + " Once it's done: lunokod task sorted " + l.key() + " \"<what came of it>\".", nil
 }
 
 // laterAt reads a time: "2027-01-31 09:00", "09:00" (the next one), "+2h".
@@ -437,7 +437,7 @@ func laterAt(s string, now time.Time) (time.Time, error) {
 	return at, nil
 }
 
-// sortedCommand is `hegemon task sorted`. Caller holds c.mu.
+// sortedCommand is `lunokod task sorted`. Caller holds c.mu.
 func (c *Chat) sortedCommand(r localRequest) (string, error) {
 	text, how := clip(oneLine(r.Text), 600), sortedSaid
 	if text == "" {
@@ -460,7 +460,7 @@ func (c *Chat) sortedCommand(r localRequest) (string, error) {
 		}
 	}
 	if len(done) == 0 {
-		return "", fmt.Errorf("nothing open under %s: it's sorted already, or was never there (hegemon task later shows what's open)", strings.Join(not, ", "))
+		return "", fmt.Errorf("nothing open under %s: it's sorted already, or was never there (lunokod task later shows what's open)", strings.Join(not, ", "))
 	}
 	s := "Noted: " + strings.Join(done, ", ") + "."
 	if len(not) > 0 {
@@ -505,7 +505,7 @@ func (r *localRequest) sortedArgs(args []string) error {
 		n++
 	}
 	if n == 0 {
-		return errors.New(`usage: hegemon task sorted <task or p3>... ["<what came of it>"]`)
+		return errors.New(`usage: lunokod task sorted <task or p3>... ["<what came of it>"]`)
 	}
 	r.Key, r.Text = strings.ToLower(strings.Join(args[:n], " ")), strings.Join(args[n:], " ")
 	return nil
@@ -514,8 +514,8 @@ func (r *localRequest) sortedArgs(args []string) error {
 // ---- what the agents are told ----
 
 // ledgerPrompt is a part of managerPrompt; chats that knew that before get it by itself.
-const ledgerPrompt = `- Nothing that a task reports, and nothing you promise, may get lost: this conversation gets compacted, the app's lists don't. So the report of each finished or failed task has to be sorted, once: does it name something found, left undone or suggested that isn't a task yet? Add the task, put it off or tell the user, and name the ID of the task whose report it's from (in the new task's text, in what you put off, in your words). If nothing is left to do, name its ID in the tag instead, which costs nothing: <hegemon-silent sorted="hgm-abc123 hgm-def456"/>. Otherwise: hegemon task sorted <ID>... "<what came of it, briefly>". What isn't sorted the app reminds you of. If the news say that a report is shortened, read it whole first (hegemon task show).
-- What you promise ("when that's done, I'll…") or put off goes on the app's list in the same turn, not only into your words: hegemon task later --when <task> "<what to do then, so that you understand it with all of this forgotten>". Several --when wait for all of them; --at "2027-01-31 09:00" for a time; with neither it's only kept. It comes back to you by itself then, and after a compact; hegemon task later shows the list. Once it's done or pointless: hegemon task sorted <p3> "<what came of it>", or its number in the tag. What can be a task right away is a task.`
+const ledgerPrompt = `- Nothing that a task reports, and nothing you promise, may get lost: this conversation gets compacted, the app's lists don't. So the report of each finished or failed task has to be sorted, once: does it name something found, left undone or suggested that isn't a task yet? Add the task, put it off or tell the user, and name the ID of the task whose report it's from (in the new task's text, in what you put off, in your words). If nothing is left to do, name its ID in the tag instead, which costs nothing: <lunokod-silent sorted="hgm-abc123 hgm-def456"/>. Otherwise: lunokod task sorted <ID>... "<what came of it, briefly>". What isn't sorted the app reminds you of. If the news say that a report is shortened, read it whole first (lunokod task show).
+- What you promise ("when that's done, I'll…") or put off goes on the app's list in the same turn, not only into your words: lunokod task later --when <task> "<what to do then, so that you understand it with all of this forgotten>". Several --when wait for all of them; --at "2027-01-31 09:00" for a time; with neither it's only kept. It comes back to you by itself then, and after a compact; lunokod task later shows the list. Once it's done or pointless: lunokod task sorted <p3> "<what came of it>", or its number in the tag. What can be a task right away is a task.`
 
 const ledgerNews = "What you have to do about the tasks' reports, and what you promise, is now kept by the app too.\n\n"
 

@@ -160,7 +160,7 @@ func TestSeam3InnerBaseGone(t *testing.T) {
 	}
 }
 
-// `hegemon devices revoke` in a terminal: another process takes the device off, and its lock screen and widget are cleared all the same.
+// `lunokod devices revoke` in a terminal: another process takes the device off, and its lock screen and widget are cleared all the same.
 func TestSeam3RevokedInTerminal(t *testing.T) {
 	r := newLockRig(t)
 	r.work(true)
@@ -168,7 +168,7 @@ func TestSeam3RevokedInTerminal(t *testing.T) {
 	noteLive(r.key, mustJSON(map[string]any{"id": "i1", "to": "cdcd"}))
 	r.step(10*time.Second, "live cd")
 	was := loadDevices()
-	takenOff.Clear() // other tests' devices have the same IDs
+	takenOff.Clear()                         // other tests' devices have the same IDs
 	if err := saveDevices(nil); err != nil { // as that process does
 		t.Fatal(err)
 	}

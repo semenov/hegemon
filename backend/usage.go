@@ -268,7 +268,7 @@ func (j *journal) record(o observation) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.standalone {
-		// A simultaneous hegemon describe must never write the server's open page.
+		// A simultaneous lunokod describe must never write the server's open page.
 		o.At = time.Now().UnixMilli()
 		return writeAside(filepath.Join(j.dir, "cli-"+o.ID+".json"), mustJSON([]observation{o})) == nil
 	}

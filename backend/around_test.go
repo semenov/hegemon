@@ -519,12 +519,12 @@ func TestReposSaysItsChat(t *testing.T) {
 		got <- r
 		json.NewEncoder(conn).Encode(localReply{Out: "fine"})
 	}()
-	t.Setenv("HEGEMON_SOCKET", filepath.Join(dir, "s"))
-	t.Setenv("HEGEMON_CHAT", "")
+	t.Setenv("LUNOKOD_SOCKET", filepath.Join(dir, "s"))
+	t.Setenv("LUNOKOD_CHAT", "")
 	if cmdRepos([]string{"clone"}) == nil {
 		t.Fatal("outside a chat")
 	}
-	t.Setenv("HEGEMON_CHAT", "abc")
+	t.Setenv("LUNOKOD_CHAT", "abc")
 	if err := cmdRepos([]string{"clone"}); err != nil {
 		t.Fatal(err)
 	}

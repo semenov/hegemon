@@ -13,7 +13,7 @@ import (
 	"sync"
 )
 
-// Config lives in ~/.config/hegemon/config.json.
+// Config lives in ~/.config/lunokod/config.json.
 type Config struct {
 	// Folder with one subfolder per project.
 	ProjectsDir string `json:"projects_dir"`
@@ -23,7 +23,7 @@ type Config struct {
 	CopiesDir   string `json:"copies_dir,omitempty"`
 	TopicsDir   string `json:"topics_dir,omitempty"` // for the topics' own folders (topics.go)
 	OldIdeasDir string `json:"ideas_dir,omitempty"`  // what it was called before Dec 8
-	// Relay the phone connects through: Tower's own (relay/ in this repo).
+	// Relay the phone connects through: Lunokod's own (relay/ in this repo).
 	Relay string `json:"relay"`
 	// Name shown in the app.
 	MacName string `json:"mac_name"`
@@ -47,13 +47,13 @@ type Config struct {
 
 const defaultRelay = "wss://lunokod.semenov.ai"
 
-// Older relays, whose configs move to the current one: Tower started on hangar's relay, then
+// Older relays, whose configs move to the current one: we started on hangar's relay, then
 // had its own at tower.semenov.ai, then at hegemon.semenov.ai (an alias of the same one: older apps and links are there).
 var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.semenov.ai": true, "wss://hegemon.semenov.ai": true}
 
 var (
 	homeDir  = home()
-	stateDir = envOr("TOWER_STATE", ownState())
+	stateDir = envOr("LUNOKOD_STATE", ownState())
 	cfgOnce  sync.Once
 	cfg      Config
 	cfgMu    sync.RWMutex // the projects' folder may change while it runs (moveRoot)
@@ -71,43 +71,14 @@ func home() string {
 }
 
 func configPath() string {
-	if p := os.Getenv("TOWER_CONFIG"); p != "" {
+	if p := os.Getenv("LUNOKOD_CONFIG"); p != "" {
 		return p
 	}
-	return filepath.Join(homeDir, ".config", "hegemon", "config.json")
+	return filepath.Join(ownConfig(), "config.json")
 }
 
-func logPath() string { return filepath.Join(logsDir(), "hegemon.log") }
-
-// ownState is the state folder of the real server.
-func ownState() string { return filepath.Join(stateHome(), "hegemon") }
-
-// moveFromTower moves the folders and the log from before the rename (Tower → Hegemon, Dec 8)
-// to their new names, once, and leaves a symlink at each old path: chats, Claude's transcripts
-// and its memory name pictures and files by their old paths. Not for test servers.
-func moveFromTower() {
-	if os.Getenv("TOWER_STATE") != "" || os.Getenv("TOWER_CONFIG") != "" {
-		return
-	}
-	for _, m := range [][2]string{
-		{filepath.Join(homeDir, ".config", "tower"), filepath.Dir(configPath())},
-		{filepath.Join(stateHome(), "tower"), stateDir},
-		{filepath.Join(logsDir(), "tower.log"), logPath()},
-	} {
-		old, now := m[0], m[1]
-		fi, err := os.Lstat(old)
-		if err != nil || fi.Mode()&os.ModeSymlink != 0 {
-			continue // nothing there, or moved already
-		}
-		if _, err := os.Lstat(now); err == nil {
-			continue // both exist: leave them to a person
-		}
-		if err := os.Rename(old, now); err != nil {
-			fmt.Fprintf(os.Stderr, "hegemon: moving %s: %v\n", old, err)
-			continue
-		}
-		os.Symlink(now, old)
-	}
+func logPath() string {
+	return placeNow(filepath.Join(logsDir(), nowWord+".log"), filepath.Join(logsDir(), oldWord+".log"))
 }
 
 func conf() Config {
@@ -233,8 +204,9 @@ func cleanEnv() []string {
 	return env
 }
 
+// envOr names envAdopted so that Go sets that before all the package's variables that come by here.
 func envOr(k, def string) string {
-	if v := os.Getenv(k); v != "" {
+	if v := os.Getenv(k); envAdopted && v != "" {
 		return v
 	}
 	return def

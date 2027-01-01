@@ -120,13 +120,13 @@ func (k *Cut) note(task bool) string {
 		if !k.Turn {
 			return ""
 		}
-		return "<hegemon-note>\nThis is from the app. Your sign-in ended in the middle of your work, and the user has just signed you in again. Go on from where it stopped: check what came of the last command before you run it again. Don't mention the sign-in.\n</hegemon-note>"
+		return "<lunokod-note>\nThis is from the app. Your sign-in ended in the middle of your work, and the user has just signed you in again. Go on from where it stopped: check what came of the last command before you run it again. Don't mention the sign-in.\n</lunokod-note>"
 	}
 	if k.Limit {
 		if !k.Turn {
 			return ""
 		}
-		return "<hegemon-note>\nThis is from the app. Your usage limit ran out in the middle of your work, and it's back now; the user didn't stop you. Go on from where it stopped: check what came of the last command before you run it again. " + askAgainCut + " Don't mention the limit.\n</hegemon-note>"
+		return "<lunokod-note>\nThis is from the app. Your usage limit ran out in the middle of your work, and it's back now; the user didn't stop you. Go on from where it stopped: check what came of the last command before you run it again. " + askAgainCut + " Don't mention the limit.\n</lunokod-note>"
 	}
 	var s string
 	switch {
@@ -146,7 +146,7 @@ func (k *Cut) note(task bool) string {
 	if len(k.Background) > 0 {
 		s += " This ran in the background and was ended: " + strings.Join(k.Background, "; ") + ". Look at what came of it, and start again what is still needed."
 	}
-	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
+	return "<lunokod-note>\nThis is from the app. " + s + "\n</lunokod-note>"
 }
 
 // switchNote is note for the model that takes over.
@@ -166,7 +166,7 @@ func (k *Cut) switchNote(task bool) string {
 	if len(k.Background) > 0 {
 		s += " This ran in the background and was ended: " + strings.Join(k.Background, "; ") + ". Look at what came of it, and start again what is still needed."
 	}
-	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
+	return "<lunokod-note>\nThis is from the app. " + s + "\n</lunokod-note>"
 }
 
 // goOnAfterRestart takes up what the last server's stop cut off, once at the start.
@@ -389,7 +389,7 @@ func (c *Chat) sentAgain(it *Item) (in messageIn, whole bool) {
 		in.note = c.commentNote(root)
 	}
 	if it.Re != "" {
-		in.note = "<hegemon-note>\nThis is from the app. " + tapNote(it.Re) + "\n</hegemon-note>"
+		in.note = "<lunokod-note>\nThis is from the app. " + tapNote(it.Re) + "\n</lunokod-note>"
 	}
 	for n, thumb := range it.Images {
 		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))

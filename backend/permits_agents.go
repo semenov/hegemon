@@ -14,7 +14,7 @@ import (
 // Antigravity's were asked about, the others were told "nobody is here" and the user's yes changed nothing).
 //
 //   - Claude: auto mode's classifier refuses the step itself, and nothing else hears of it but a hook, PermissionDenied, with the very
-//     call. So `hegemon guard --ask` stands there in tasks, and before each step (PreToolUse), where it says "allow" for the one the
+//     call. So `lunokod guard --ask` stands there in tasks, and before each step (PreToolUse), where it says "allow" for the one the
 //     user has allowed, to the letter: a hook's allow goes before the classifier. Where Claude asks instead (can_use_tool, after
 //     several refusals in a row), it's the same.
 //   - Codex: its reviewer's refusal comes as a notification. A yes is told to Codex itself before the task goes on
@@ -43,7 +43,7 @@ func permitCard(ask *Item, how string) {
 
 // guardAsks: the hook's question to the server; "" if there's nothing to say.
 func guardAsks(call []byte) string {
-	chat := os.Getenv("HEGEMON_CHAT")
+	chat := os.Getenv("LUNOKOD_CHAT")
 	if chat == "" {
 		return ""
 	}
@@ -63,7 +63,7 @@ type hookCall struct {
 	Reason string          `json:"reason"`
 }
 
-// guardStep answers `hegemon guard --ask`, which a task's Claude has at each step beside the guard of the folders.
+// guardStep answers `lunokod guard --ask`, which a task's Claude has at each step beside the guard of the folders.
 func guardStep(in io.Reader, out io.Writer) {
 	data, err := io.ReadAll(io.LimitReader(in, 1<<20))
 	if err != nil {
@@ -253,7 +253,7 @@ func (c *Chat) cxPermit(p Permit, ask *Item, status string) {
 	switch {
 	case again:
 		ask.State, ask.Answer = "denied", stepAgain
-		word = "This step didn't run: " + clip(p.brief(), 500) + "\nThe user has allowed it, and your automatic review turned it down all the same: it doesn't take their word for this one. Don't try it again or look for a way around it. If the task can't be finished without it, hegemon task blocked: say so plainly, give the exact command for them to run by hand, and ask them to tell you when it's done."
+		word = "This step didn't run: " + clip(p.brief(), 500) + "\nThe user has allowed it, and your automatic review turned it down all the same: it doesn't take their word for this one. Don't try it again or look for a way around it. If the task can't be finished without it, lunokod task blocked: say so plainly, give the exact command for them to run by hand, and ask them to tell you when it's done."
 	case how == "" || how == permitAllowed:
 	default:
 		permitCard(ask, how)
@@ -261,7 +261,7 @@ func (c *Chat) cxPermit(p Permit, ask *Item, status string) {
 	}
 	c.put(ask)
 	if word != "" && c.cx.turn != "" {
-		c.cxTell("<hegemon-note>\nThis message is from the app. " + word + "\n</hegemon-note>")
+		c.cxTell("<lunokod-note>\nThis message is from the app. " + word + "\n</lunokod-note>")
 	}
 }
 

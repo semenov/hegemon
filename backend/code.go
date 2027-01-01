@@ -37,7 +37,7 @@ import (
 // G is a point of P-256 made from the digits, the room and the computer's ID (codePoint); K = x(ab·G); k1 and k2 come by
 // HKDF-SHA256 from K, salt SHA-256(codeCtx ‖ device's share ‖ computer's share). Only x is sent and used: that is what CryptoKit
 // gives, and the sign of y changes nothing in x(ab·G). A share that isn't on the curve is refused. The app's side:
-// ios/Hegemon/Net/PairCode.swift; TestCodeVector holds the two together.
+// ios/Lunokod/Net/PairCode.swift; TestCodeVector holds the two together.
 
 const (
 	codeCtx    = "hegemon-code-v1"

@@ -336,9 +336,9 @@ func backupLoop() {
 	}
 }
 
-// ---- hegemon backup ----
+// ---- lunokod backup ----
 
-const backupUsage = "hegemon backup; hegemon backup now; hegemon backup restore <copy> <what>, where <what> is all, keys, devices, tasks, chats, or a chat's ID or its beginning"
+const backupUsage = "lunokod backup; lunokod backup now; lunokod backup restore <copy> <what>, where <what> is all, keys, devices, tasks, chats, or a chat's ID or its beginning"
 
 func cmdBackup(args []string) error {
 	switch {
@@ -366,7 +366,7 @@ func cmdBackup(args []string) error {
 			fmt.Println(a.Out)
 			return nil
 		}
-		if err := lockState("hegemon backup now", lockCommand); err != nil { // it's there, and only doesn't answer
+		if err := lockState("lunokod backup now", lockCommand); err != nil { // it's there, and only doesn't answer
 			return err
 		}
 		defer unlockState()
@@ -386,13 +386,13 @@ func cmdRestore(name, what string) error {
 	all := backups()
 	i := slices.IndexFunc(all, func(b backup) bool { return b.name == name })
 	if i < 0 {
-		return fmt.Errorf("no copy %q; hegemon backup lists them", name)
+		return fmt.Errorf("no copy %q; lunokod backup lists them", name)
 	}
 	files, err := all[i].pick(what)
 	if err != nil {
 		return err
 	}
-	if os.Getenv("HEGEMON_CHAT") != "" {
+	if os.Getenv("LUNOKOD_CHAT") != "" {
 		return errors.New("this stops the server, and this chat with it: run it in Terminal")
 	}
 	fmt.Printf("%d files come back as they were on %s. What's there now goes into a folder of its own, nothing is deleted; chats and tasks begun since stay, ones deleted since come back.\n", len(files), all[i].At.Local().Format("2006-01-02 15:04"))
@@ -403,7 +403,7 @@ func cmdRestore(name, what string) error {
 			return errors.New("nothing was changed")
 		}
 	}
-	job, err := stopForFiles("hegemon backup restore")
+	job, err := stopForFiles("lunokod backup restore")
 	if err != nil {
 		return err
 	}
@@ -420,10 +420,10 @@ func cmdRestore(name, what string) error {
 
 // stopForFiles stops the service and takes the state folder, so that the files can be changed by hand; job is for startAfterFiles.
 func stopForFiles(what string) (job string, err error) {
-	if os.Getenv("HEGEMON_CHAT") != "" {
+	if os.Getenv("LUNOKOD_CHAT") != "" {
 		return "", errors.New("this stops the server, and this chat with it: run it in Terminal")
 	}
-	if os.Getenv("TOWER_STATE") == "" { // a scratch server is its owner's to stop
+	if os.Getenv("LUNOKOD_STATE") == "" { // a scratch server is its owner's to stop
 		var pid int
 		if pid, job = serviceJob(serviceName()); job != "" {
 			if err := stopService(); err != nil {

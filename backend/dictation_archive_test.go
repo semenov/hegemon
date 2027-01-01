@@ -18,12 +18,12 @@ import (
 // Kept recordings, dictated again as the phone does it: through the relay to a scratch server
 // (docs/testing.md), in 0.15 s pieces, several at once. Compares each text with the one kept.
 //
-//	TOWER_E2E_LINK=... TOWER_DICT_WAVS='<dictations>/*/*.wav' [TOWER_DICT_SPEED=6] [TOWER_DICT_AT_ONCE=6]
-//	[TOWER_DICT_OUT=<json: when each text came>] go test -run TestDictationArchive -v
+//	LUNOKOD_E2E_LINK=... LUNOKOD_DICT_WAVS='<dictations>/*/*.wav' [LUNOKOD_DICT_SPEED=6] [LUNOKOD_DICT_AT_ONCE=6]
+//	[LUNOKOD_DICT_OUT=<json: when each text came>] go test -run TestDictationArchive -v
 //
 // Only GigaAM's own are taken. The recordings go nowhere but this Mac (and, encrypted, the relay).
 func TestDictationArchive(t *testing.T) {
-	link, pattern := os.Getenv("TOWER_E2E_LINK"), os.Getenv("TOWER_DICT_WAVS")
+	link, pattern := os.Getenv("LUNOKOD_E2E_LINK"), os.Getenv("LUNOKOD_DICT_WAVS")
 	if link == "" || pattern == "" {
 		t.Skip()
 	}
@@ -33,7 +33,7 @@ func TestDictationArchive(t *testing.T) {
 		}
 		return or
 	}
-	speed, atOnce := number("TOWER_DICT_SPEED", 1), int(number("TOWER_DICT_AT_ONCE", 1))
+	speed, atOnce := number("LUNOKOD_DICT_SPEED", 1), int(number("LUNOKOD_DICT_AT_ONCE", 1))
 	u, _ := url.Parse(link)
 	q := u.Query()
 	macKey, _ := base64.RawURLEncoding.DecodeString(q.Get("key"))
@@ -142,7 +142,7 @@ func TestDictationArchive(t *testing.T) {
 		wait += r.Wait / float64(len(runs))
 	}
 	t.Logf("%d of %d the same; the final text %.2f s after Stop on average", same, len(runs), wait)
-	if out := os.Getenv("TOWER_DICT_OUT"); out != "" {
+	if out := os.Getenv("LUNOKOD_DICT_OUT"); out != "" {
 		b, _ := json.MarshalIndent(runs, "", " ")
 		os.WriteFile(out, b, 0o600)
 	}

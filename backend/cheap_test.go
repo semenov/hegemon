@@ -70,7 +70,7 @@ func liveModels(t *testing.T, models ...string) {
 
 func TestCheapModels(t *testing.T) {
 	emptyState(t)
-	t.Setenv("TOWER_MODELS", "")
+	t.Setenv("LUNOKOD_MODELS", "")
 	list := func(engine string, values ...string) (ms []modelInfo) {
 		for _, v := range values {
 			ms = append(ms, modelInfo{Value: v, Engine: engine})
@@ -103,7 +103,7 @@ func TestCheapModels(t *testing.T) {
 		{agentClaude, "haiku", ""},
 	} {
 		for i, mode := range []string{"", "app"} {
-			os.Setenv("TOWER_MODELS", mode)
+			os.Setenv("LUNOKOD_MODELS", mode)
 			c.mu.Lock()
 			c.todos = nil
 			_, err := c.claudeAdds(localRequest{Text: "x", Title: "x", Engine: x[0], Hold: true}, "chat")
@@ -116,11 +116,11 @@ func TestCheapModels(t *testing.T) {
 				got = claudeRuns(got)
 			}
 			if err != nil || got != x[1+i] {
-				t.Errorf("a task for %s, TOWER_MODELS=%q: on %q, want %q (%v)", x[0], mode, got, x[1+i], err)
+				t.Errorf("a task for %s, LUNOKOD_MODELS=%q: on %q, want %q (%v)", x[0], mode, got, x[1+i], err)
 			}
 		}
 	}
-	os.Setenv("TOWER_MODELS", "")
+	os.Setenv("LUNOKOD_MODELS", "")
 	if got := claudeRuns("opus"); got != "opus" {
 		t.Errorf("a named model became %q", got)
 	}

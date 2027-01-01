@@ -15,22 +15,22 @@ import (
 
 // What a task has made outside the project's folder and its temporary one (hgm-mjpkvc; the user, Dec 31: "add something like a resource…
 // first of all so that it's clear what it has cleaned up after itself. Say it created a virtual machine: that it deleted it"): containers,
-// images, volumes, networks, simulators, virtual machines, processes left running. What's made by `hegemon make -- <command>` (make.go)
-// is noted by itself, the rest by `hegemon task made`. Once nothing needs it any more, as with the temporary folder (scratch.go), the
+// images, volumes, networks, simulators, virtual machines, processes left running. What's made by `lunokod make -- <command>` (make.go)
+// is noted by itself, the rest by `lunokod task made`. Once nothing needs it any more, as with the temporary folder (scratch.go), the
 // server removes what's still there: only what's noted, and only if it's the very same thing that nobody has used since.
 // How each is told from another: made_look.go. docs/instructions.md, Cleaning up.
 
 // madePrompt goes with cleanTask.
-const madePrompt = ` What you make outside the project's folder and that one (a container, its image or volume, ` + madeOnes + `, a server left running), make with hegemon make -- <the command>: it runs as usual, and what it makes is noted for this task. Made without it: hegemon task made <` + madeKinds + `> <ID>. Remove it yourself when it's done with; what's noted and forgotten the app removes a day after the task is over. What has to stay: hegemon task keep <ID> "<why>". What isn't on this computer, a server in a cloud say, the app only shows: hegemon task made elsewhere "<what, where>".`
+const madePrompt = ` What you make outside the project's folder and that one (a container, its image or volume, ` + madeOnes + `, a server left running), make with lunokod make -- <the command>: it runs as usual, and what it makes is noted for this task. Made without it: lunokod task made <` + madeKinds + `> <ID>. Remove it yourself when it's done with; what's noted and forgotten the app removes a day after the task is over. What has to stay: lunokod task keep <ID> "<why>". What isn't on this computer, a server in a cloud say, the app only shows: lunokod task made elsewhere "<what, where>".`
 
-const madeUsage = `usage: hegemon task made: what's noted; hegemon task made <` + madeKinds + `> <ID>: notes what this task has made
-  hegemon task made elsewhere "<what and where>": in a cloud, on another computer; the app only shows it
-  hegemon task keep <ID> "<why>": it stays; hegemon task gone "<what>": what was elsewhere is removed`
+const madeUsage = `usage: lunokod task made: what's noted; lunokod task made <` + madeKinds + `> <ID>: notes what this task has made
+  lunokod task made elsewhere "<what and where>": in a cloud, on another computer; the app only shows it
+  lunokod task keep <ID> "<why>": it stays; lunokod task gone "<what>": what was elsewhere is removed`
 
-// madeAsk is what `hegemon make` and `hegemon task made` say.
+// madeAsk is what `lunokod make` and `lunokod task made` say.
 type madeAsk struct {
 	Things []MadeThing `json:"things,omitempty"`
-	Fresh  bool        `json:"fresh,omitempty"` // hegemon make has seen that they weren't there before
+	Fresh  bool        `json:"fresh,omitempty"` // lunokod make has seen that they weren't there before
 	Pids   string      `json:"pids,omitempty"`
 }
 
@@ -51,7 +51,7 @@ func (c *Chat) madeCommand(r *Chat, req localRequest) (string, error) {
 			return m.ID == req.Key || m.Name == req.Key || len(req.Key) >= 8 && strings.HasPrefix(m.ID, req.Key) || m.Kind == mkImage && m.ID == req.Key+":latest"
 		})
 		if i < 0 {
-			return "", fmt.Errorf("%q isn't noted for this task. First: hegemon task made <kind> <ID>\n%s", req.Key, madeText(t.Made))
+			return "", fmt.Errorf("%q isn't noted for this task. First: lunokod task made <kind> <ID>\n%s", req.Key, madeText(t.Made))
 		}
 		m := t.Made[i]
 		if req.To == "gone" {
@@ -97,7 +97,7 @@ func (c *Chat) madeCommand(r *Chat, req localRequest) (string, error) {
 	}
 	out := ""
 	if len(said) > 0 {
-		out = "Noted for this task: " + strings.Join(said, ", ") + ". The app removes what's left of it a day after the task is over; what has to stay: hegemon task keep <ID> \"<why>\"."
+		out = "Noted for this task: " + strings.Join(said, ", ") + ". The app removes what's left of it a day after the task is over; what has to stay: lunokod task keep <ID> \"<why>\"."
 	}
 	if len(refused) > 0 {
 		return "", errors.New(strings.TrimSpace(out + "\nNot noted, so the app won't remove it: " + strings.Join(refused, "; ")))
@@ -125,7 +125,7 @@ func (a madeAsk) check(m MadeThing, r *Chat, began int64) (MadeThing, error) {
 		return m, errors.New("your sandbox has process numbers of its own, and ends all with the command")
 	}
 	if m.Host != "" && !dockerHere(m.Host) {
-		return m, errors.New("that Docker is on another computer: hegemon task made elsewhere \"<what and where>\"")
+		return m, errors.New("that Docker is on another computer: lunokod task made elsewhere \"<what and where>\"")
 	}
 	now, _, err := m.look()
 	if err != nil {
@@ -266,7 +266,7 @@ func (t Todo) madeLeft() string {
 	for _, m := range left {
 		names = append(names, m.label())
 	}
-	return " Noted for this task: " + clip(strings.Join(names, ", "), 600) + ". What of it is still there the app removes in a day; if something has to stay, say so now: hegemon task keep <ID> \"<why>\"."
+	return " Noted for this task: " + clip(strings.Join(names, ", "), 600) + ". What of it is still there the app removes in a day; if something has to stay, say so now: lunokod task keep <ID> \"<why>\"."
 }
 
 // The order in which they go: what uses another comes first.
@@ -379,9 +379,9 @@ func (c *Chat) madeDue(t Todo, m MadeThing, use scratchUse, now time.Time) bool 
 
 // inTmp: the folder is one of a task's own, a copy of the project or its temporary one.
 func inTmp(dir string) bool {
-	if os.Getenv("HEGEMON_COPY") != "" {
+	if os.Getenv("LUNOKOD_COPY") != "" {
 		return true
 	}
-	tmp := os.Getenv("HEGEMON_TMP")
+	tmp := os.Getenv("LUNOKOD_TMP")
 	return tmp != "" && dir != "" && within(realPath(filepath.Clean(dir)), realPath(tmp))
 }

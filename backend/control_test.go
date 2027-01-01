@@ -76,7 +76,7 @@ func TestControlSocket(t *testing.T) {
 
 func TestMoveRoot(t *testing.T) {
 	home := placesHome(t)
-	t.Setenv("TOWER_CONFIG", filepath.Join(home, "config.json"))
+	t.Setenv("LUNOKOD_CONFIG", filepath.Join(home, "config.json"))
 	os.WriteFile(configPath(), []byte(`{"projects_dir":"~/Dev","relay":"wss://x","something":[1]}`), 0o644)
 	mustAdd(t, "~/work/client/api")
 	os.MkdirAll(home+"/code/shop", 0o755) // the same name as in ~/Dev
@@ -158,7 +158,7 @@ func TestMoveRoot(t *testing.T) {
 // A folder of projects inside the one before isn't a project any more, unless there's a chat about it.
 func TestMoveRootInside(t *testing.T) {
 	home := placesHome(t)
-	t.Setenv("TOWER_CONFIG", filepath.Join(home, "config.json"))
+	t.Setenv("LUNOKOD_CONFIG", filepath.Join(home, "config.json"))
 	os.MkdirAll(home+"/Dev/clients/one", 0o755)
 	if _, err := moveRoot("~/Dev/clients", false); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestMoveRootInside(t *testing.T) {
 
 func TestMoveRootBusy(t *testing.T) {
 	home := placesHome(t)
-	t.Setenv("TOWER_CONFIG", filepath.Join(home, "config.json"))
+	t.Setenv("LUNOKOD_CONFIG", filepath.Join(home, "config.json"))
 	plan := newChat(ChatMeta{ID: "plan-1"})
 	plan.state.Status = "running"
 	chatsMu.Lock()
@@ -256,7 +256,7 @@ func TestShareLog(t *testing.T) {
 			t.Errorf("%s\n got %q\nwant %q", in, got, want)
 		}
 	}
-	log := at + "stopped\nvera's words\nmore of them\n" + at + "loaded 7 chats\npanic: runtime error: index out of range [3] with length 2 vera\n\ngoroutine 1 [running]:\nmain.(*Chat).put(0xc0001, {0x12, 0x5})\n\t/Users/vera/hegemon/backend/chat.go:42 +0x1d\n"
+	log := at + "stopped\nvera's words\nmore of them\n" + at + "loaded 7 chats\npanic: runtime error: index out of range [3] with length 2 vera\n\ngoroutine 1 [running]:\nmain.(*Chat).put(0xc0001, {0x12, 0x5})\n\t/Users/vera/lunokod/backend/chat.go:42 +0x1d\n"
 	var b bytes.Buffer
 	if err := shareLog(strings.NewReader(log), &b); err != nil {
 		t.Fatal(err)
@@ -271,10 +271,10 @@ func TestShareLog(t *testing.T) {
 }
 
 func TestEndOfLog(t *testing.T) {
-	if got := endOfLog("Hegemon\nnow\n\none\ntwo\nthree\n", 9); got != "Hegemon\nnow\n\nthree\n" {
+	if got := endOfLog("Lunokod\nnow\n\none\ntwo\nthree\n", 9); got != "Lunokod\nnow\n\nthree\n" {
 		t.Errorf("%q", got)
 	}
-	if got := endOfLog("Hegemon\n\none\n", 100); got != "Hegemon\n\none\n" {
+	if got := endOfLog("Lunokod\n\none\n", 100); got != "Lunokod\n\none\n" {
 		t.Errorf("%q", got)
 	}
 }

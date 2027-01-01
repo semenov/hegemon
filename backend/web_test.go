@@ -427,7 +427,7 @@ func TestWebGuests(t *testing.T) {
 }
 
 func TestWebNotForAgents(t *testing.T) {
-	t.Setenv("HEGEMON_CHAT", "x")
+	t.Setenv("LUNOKOD_CHAT", "x")
 	if err := webAllowed(ownState()); err == nil || !strings.Contains(err.Error(), "agent's session") {
 		t.Fatal(err)
 	}

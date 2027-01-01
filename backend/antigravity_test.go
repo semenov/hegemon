@@ -136,7 +136,7 @@ func agRig(t *testing.T) (c *Chat, project, sent string) {
 	os.MkdirAll(bin, 0o755)
 	mock, _ := filepath.Abs("../tools/agy-mock.py")
 	os.Symlink(mock, filepath.Join(bin, "agy"))
-	if err := buildServer(filepath.Join(bin, "hegemon")); err != nil {
+	if err := buildServer(filepath.Join(bin, "lunokod")); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
@@ -222,7 +222,7 @@ func TestAntigravity(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(project, "a.txt"), []byte("one\ntwo\n"), 0o644)
 
-	say("Look", m{"say": "Looking at [a](file:///x/a.txt#L1)."}, m{"cmd": "cat a.txt; echo $HEGEMON_CHAT"}, m{"edit": "a.txt", "to": "one\nthree\n"}, m{"say": "Done"})
+	say("Look", m{"say": "Looking at [a](file:///x/a.txt#L1)."}, m{"cmd": "cat a.txt; echo $LUNOKOD_CHAT"}, m{"edit": "a.txt", "to": "one\nthree\n"}, m{"say": "Done"})
 	agWait(t, c, "the first answer", idle)
 	c.mu.Lock()
 	var got []string
@@ -354,7 +354,7 @@ func TestAntigravityTasks(t *testing.T) {
 		c.mu.Unlock()
 		go c.autoStep()
 	}
-	add("T-a", m{"cmd": "hegemon task step 'Half way'"}, m{"cmd": "curl example.com", "ask": 1}, m{"say": "never"})
+	add("T-a", m{"cmd": "lunokod task step 'Half way'"}, m{"cmd": "curl example.com", "ask": 1}, m{"say": "never"})
 	agWait(t, c, "the task under way", func() bool { return find("T-a").Room != "" })
 	c.mu.Lock()
 	room := getChat(find("T-a").Room)
@@ -380,7 +380,7 @@ func TestAntigravityTasks(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(project, "b.txt")); err == nil {
 		t.Error("a read-only task wrote in the project")
 	}
-	add("T-b", m{"cmd": "echo 'All right' | hegemon task done"})
+	add("T-b", m{"cmd": "echo 'All right' | lunokod task done"})
 	c.mu.Lock()
 	steps := string(mustJSON(find("T-a").Events))
 	c.mu.Unlock()
@@ -448,7 +448,7 @@ func TestAntigravityNewPlan(t *testing.T) {
 	reset := time.Now().Add(time.Hour)
 	agLimitsNow = &codexLimits{Windows: []codexWindow{{Used: 1, Minutes: 10080, Resets: reset.Unix()}}}
 	c.mu.Lock()
-	c.todos = append(c.todos, Todo{ID: "T-w", Text: `<<<[{"cmd":"echo Done | hegemon task done"}]>>>`, Created: time.Now().UnixMilli(), Auto: true, Model: "ag:gemini-helium-high"})
+	c.todos = append(c.todos, Todo{ID: "T-w", Text: `<<<[{"cmd":"echo Done | lunokod task done"}]>>>`, Created: time.Now().UnixMilli(), Auto: true, Model: "ag:gemini-helium-high"})
 	c.saveTasks()
 	c.mu.Unlock()
 	c.autoStep()
@@ -472,7 +472,7 @@ func TestAntigravityHome(t *testing.T) {
 	needGuardedFolders(t)
 	emptyState(t)
 	was, command := homeDir, testCommand
-	homeDir, testCommand = t.TempDir(), "/opt/it's/hegemon"
+	homeDir, testCommand = t.TempDir(), "/opt/it's/lunokod"
 	defer func() { homeDir, testCommand = was, command }()
 	if home, err := agHome(); home != "" || err != nil {
 		t.Fatal("without ~/.gemini:", home, err)
@@ -525,8 +525,8 @@ func TestAntigravityHome(t *testing.T) {
 	if err := json.Unmarshal(data, &hooks); err != nil {
 		t.Fatal(err)
 	}
-	g := hooks["hegemon-guard"].PreToolUse
-	if _, ok := hooks["lint"]; !ok || len(g) != 1 || g[0].Matcher != "run_command" || g[0].Hooks[0].Command != `'/opt/it'\''s/hegemon' guard` {
+	g := hooks["lunokod-guard"].PreToolUse
+	if _, ok := hooks["lint"]; !ok || len(g) != 1 || g[0].Matcher != "run_command" || g[0].Hooks[0].Command != `'/opt/it'\''s/lunokod' guard` {
 		t.Errorf("%s", data)
 	}
 }

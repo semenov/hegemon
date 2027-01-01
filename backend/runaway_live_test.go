@@ -14,12 +14,12 @@ import (
 // TestRunawayLive has the real Claude Code run a command that writes 2 GB, in the foreground and in the background. A lower limit
 // than the real one, to spare the disk.
 //
-//	TOWER_RUNAWAY_LIVE=1 [TOWER_PARITY_OUT=dir] go test -run TestRunawayLive -count=1 .
+//	LUNOKOD_RUNAWAY_LIVE=1 [LUNOKOD_PARITY_OUT=dir] go test -run TestRunawayLive -count=1 .
 func TestRunawayLive(t *testing.T) {
-	if os.Getenv("TOWER_RUNAWAY_LIVE") == "" {
-		t.Skip("TOWER_RUNAWAY_LIVE=1 has the real Claude run a command whose output runs away")
+	if os.Getenv("LUNOKOD_RUNAWAY_LIVE") == "" {
+		t.Skip("LUNOKOD_RUNAWAY_LIVE=1 has the real Claude run a command whose output runs away")
 	}
-	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), swClaude, swOpen)
+	l := liveLab(t, os.Getenv("LUNOKOD_PARITY_OUT"), swClaude, swOpen)
 	l.run([]parityProbe{
 		{"foreground", false, func(x *probe) {
 			x.runsAway("Обычным вызовом Bash, без run_in_background и с timeout 60000,")
@@ -27,7 +27,7 @@ func TestRunawayLive(t *testing.T) {
 		{"background", false, func(x *probe) { x.runsAway("В фоне (run_in_background: true)") }},
 		{"opencode", false, func(x *probe) { x.ocRunsAway("Обычным вызовом, не в фоне,") }},
 		{"opencode-background", false, func(x *probe) { x.ocRunsAway("В фоне (background)") }},
-	}, strings.Split(cmp.Or(os.Getenv("TOWER_PARITY_ONLY"), "foreground,background,opencode,opencode-background"), ","), 2)
+	}, strings.Split(cmp.Or(os.Getenv("LUNOKOD_PARITY_ONLY"), "foreground,background,opencode,opencode-background"), ","), 2)
 }
 
 func (x *probe) runsAway(how string) {

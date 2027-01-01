@@ -112,7 +112,7 @@ func landNow(w workplace) (l landing, err error) {
 	}
 	if s, err := git(w.Dir, "log", "--format=%s", base+".."+head); err != nil {
 		return l, err
-	} else if slices.Contains(strings.Split(s, "\n"), wipSubject) {
+	} else if slices.ContainsFunc(strings.Split(s, "\n"), isWip) {
 		return l, fmt.Errorf("there's a commit %q among yours: make proper commits of it", wipSubject)
 	}
 	commits, err := git(w.Dir, "log", "--no-merges", "-n", "100", "--format=%h%x09%s", base+".."+head)
@@ -168,7 +168,7 @@ func (w workplace) move(l *landing) error {
 			}
 			return nil
 		}
-		_, err := git(w.Main, "update-ref", "-m", "hegemon: "+w.Branch, "refs/heads/"+w.Base, l.Head, l.From)
+		_, err := git(w.Main, "update-ref", "-m", "lunokod: "+w.Branch, "refs/heads/"+w.Base, l.Head, l.From)
 		return err
 	}
 	over, err := w.joinOver(l)
@@ -234,7 +234,7 @@ func (w workplace) forward(l *landing) error {
 		return err
 	}
 	files := nulls(list)
-	kept, err := os.MkdirTemp("", "hegemon-land")
+	kept, err := os.MkdirTemp("", "lunokod-land")
 	if err != nil {
 		return err
 	}
@@ -324,7 +324,7 @@ func setBack(dir, commit string, files []string) error {
 // ---- what isn't committed in the project's folder, where the task has changed the same ----
 
 // joinFolder is in the copy: there its session settles what can't be joined by itself. It has a .gitignore that hides it whole.
-const joinFolder = ".hegemon-join"
+const joinFolder = ".lunokod-join"
 
 func (w workplace) joinDir() string { return cmp.Or(w.Join, filepath.Join(w.Dir, joinFolder)) }
 
@@ -736,7 +736,7 @@ func blob(dir, commit, file string) ([]byte, bool, error) {
 
 // joinTexts is mine with what changed from old to now, marked where they meet, and whether they don't; nil if these aren't texts.
 func joinTexts(mine, old, now []byte) ([]byte, bool) {
-	dir, err := os.MkdirTemp("", "hegemon-join")
+	dir, err := os.MkdirTemp("", "lunokod-join")
 	if err != nil {
 		return nil, false
 	}
@@ -850,7 +850,7 @@ func (c *Chat) mergeAfter() *Todo {
 	return nil
 }
 
-// leaveToMerge: `hegemon task merge` while a task works in the project's folder itself. done is false when there's
+// leaveToMerge: `lunokod task merge` while a task works in the project's folder itself. done is false when there's
 // none any more. No lock held.
 func (c *Chat) leaveToMerge(id string, w workplace, bg int) (out string, done bool, err error) {
 	if notLanded(w) == nil {
@@ -860,7 +860,7 @@ func (c *Chat) leaveToMerge(id string, w workplace, bg int) (out string, done bo
 		return "", true, err
 	}
 	if bg > 0 {
-		return "", true, fmt.Errorf("%d background task(s) of this session still run, and it closes until your turn to merge: wait for them, or stop what isn't needed, then hegemon task merge again", bg)
+		return "", true, fmt.Errorf("%d background task(s) of this session still run, and it closes until your turn to merge: wait for them, or stop what isn't needed, then lunokod task merge again", bg)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -870,7 +870,7 @@ func (c *Chat) leaveToMerge(id string, w workplace, bg int) (out string, done bo
 	}
 	c.setJob(id, func(j *Job) { j.Merge, j.MergeAt, j.Report = mergeWaits, time.Now().UnixNano(), putAsideToMerge })
 	c.todosChanged()
-	return fmt.Sprintf("Not yet: the task %s %q works in the project's folder itself, and nothing is merged until it ends, perhaps in hours. If anything of yours isn't finished or checked, do that first. Then end your turn, without a report and without hegemon task wait: this session closes and gives its place to others, your work stays on %s, and you go on here by yourself once it's your turn.", f.Key, clip(oneLine(f.name()), 100), w.Branch), true, nil
+	return fmt.Sprintf("Not yet: the task %s %q works in the project's folder itself, and nothing is merged until it ends, perhaps in hours. If anything of yours isn't finished or checked, do that first. Then end your turn, without a report and without lunokod task wait: this session closes and gives its place to others, your work stays on %s, and you go on here by yourself once it's your turn.", f.Key, clip(oneLine(f.name()), 100), w.Branch), true, nil
 }
 
 // leftToMerge: it's to be put aside already, and says besides that it waits for the task in the project's folder (key), as
@@ -925,7 +925,7 @@ func (c *Chat) putAside(j Job) {
 	}
 }
 
-// askMerge: `hegemon task merge`; bg: what its session has running in the background. No lock held.
+// askMerge: `lunokod task merge`; bg: what its session has running in the background. No lock held.
 func (c *Chat) askMerge(id string, bg int) (string, error) {
 	c.mu.Lock()
 	w, ok := c.workplaceOf(id)
@@ -968,11 +968,11 @@ func (c *Chat) askMerge(id string, bg int) (string, error) {
 // mergeText is what to do with the turn.
 func mergeText(w workplace) string {
 	if ahead, err := git(w.Main, "rev-list", "--count", w.Base+".."+w.Branch); err == nil && ahead == "0" && notLanded(w) == nil {
-		return fmt.Sprintf("Everything of yours is in %s already. If you kept the turn (hegemon task land --hold), finish what you kept it for and report; `hegemon task land` gives it to the next at once.", w.Base)
+		return fmt.Sprintf("Everything of yours is in %s already. If you kept the turn (lunokod task land --hold), finish what you kept it for and report; `lunokod task land` gives it to the next at once.", w.Base)
 	}
 	n, _ := git(w.Dir, "rev-list", "--count", "HEAD.."+w.Base)
 	if n == "0" {
-		return fmt.Sprintf("%s hasn't moved since you brought your branch up to date: with everything committed and checked, run `hegemon task land` now. %s", w.Base, holdText)
+		return fmt.Sprintf("%s hasn't moved since you brought your branch up to date: with everything committed and checked, run `lunokod task land` now. %s", w.Base, holdText)
 	}
 	log, _ := git(w.Dir, "log", "-n", "15", "--format=- %h %s", "HEAD.."+w.Base)
 	news := fmt.Sprintf("%s has %s commits you don't have:", w.Base, n)
@@ -982,17 +982,17 @@ func mergeText(w workplace) string {
 	return fmt.Sprintf(`%[1]s
 1. Commit all your work, then `+"`git rebase %[2]s`"+` here. In a conflict keep what both changes were for: read the other one (git show; its message names its task). Look also for what git can't see: something you use that was renamed, two notes on the same thing.
 2. See that it builds, by the quickest build there is. If theirs changed the same places as yours, check those again, and only those. Don't run all the checks a second time.
-3. `+"`hegemon task land`"+`: moves %[2]s to exactly what you have here.
+3. `+"`lunokod task land`"+`: moves %[2]s to exactly what you have here.
 Nobody else merges until then, so do nothing meanwhile that could have been done before or can be done after: no install, no deploy, no report. %[3]s`, news, w.Base, holdText)
 }
 
 // holdText is said while the task has the turn.
-const holdText = "Landing gives the turn to the next task. Only if this project's notes want nobody to merge while it's deployed: `hegemon task land --hold`, and the turn is yours until you report."
+const holdText = "Landing gives the turn to the next task. Only if this project's notes want nobody to merge while it's deployed: `lunokod task land --hold`, and the turn is yours until you report."
 
 // deliverText is what to do once it's in main and others may merge. Each deploy takes main as it is when its turn comes, so none
 // puts an older state over a newer one.
 func deliverText(w workplace) string {
-	return fmt.Sprintf(`Do now what the project does with a finished change (push, install, deploy), if anything, always from %[1]s and never from work that isn't in it. Others may merge meanwhile, so if the project's notes have a command of their own for this, use it as they say; else hold what you install or deploy to and take the newest %[1]s first: hegemon use %[2]s-deploy -- sh -c 'git merge -q --ff-only %[1]s && <the command>'. Then report. Say that it's installed or deployed only if you saw that end well; if it didn't, or hasn't yet, say that.`,
+	return fmt.Sprintf(`Do now what the project does with a finished change (push, install, deploy), if anything, always from %[1]s and never from work that isn't in it. Others may merge meanwhile, so if the project's notes have a command of their own for this, use it as they say; else hold what you install or deploy to and take the newest %[1]s first: lunokod use %[2]s-deploy -- sh -c 'git merge -q --ff-only %[1]s && <the command>'. Then report. Say that it's installed or deployed only if you saw that end well; if it didn't, or hasn't yet, say that.`,
 		w.Base, strings.ReplaceAll(filepath.Base(w.Main), " ", "-"))
 }
 
@@ -1010,7 +1010,7 @@ func (c *Chat) passTurn(id string) {
 	c.stepSoon()
 }
 
-// landTask: `hegemon task land`; hold: it keeps the turn to merge until it reports. No lock held.
+// landTask: `lunokod task land`; hold: it keeps the turn to merge until it reports. No lock held.
 func (c *Chat) landTask(id string, hold bool) (string, error) {
 	c.landMu.Lock()
 	defer c.landMu.Unlock()
@@ -1022,7 +1022,7 @@ func (c *Chat) landTask(id string, hold bool) (string, error) {
 	case !ok:
 		return "", errors.New("this task works in the project's folder itself: there's nothing to merge")
 	case j.Merge != mergeNow:
-		return "", errors.New("ask for your turn first: hegemon task merge")
+		return "", errors.New("ask for your turn first: lunokod task merge")
 	}
 	if n := c.cancelledIn(w); n != "" {
 		return "", fmt.Errorf("the branch has commits of what was cancelled, which may not be merged: %s. Take them out (git rebase --onto, or git rebase with those lines dropped), check, and merge then", n)
@@ -1070,7 +1070,7 @@ func (c *Chat) landTask(id string, hold bool) (string, error) {
 // turnText is what follows the landing.
 func turnText(w workplace, hold bool) string {
 	if hold {
-		return fmt.Sprintf("The turn is still yours, and nobody else merges until you report: this folder is the same as %s and stays so. Do from here what the project does with a finished change (push, install, deploy), and nothing else, then report, or give the turn away with `hegemon task land`. Say that it's installed or deployed only if you saw that end well.", w.Base)
+		return fmt.Sprintf("The turn is still yours, and nobody else merges until you report: this folder is the same as %s and stays so. Do from here what the project does with a finished change (push, install, deploy), and nothing else, then report, or give the turn away with `lunokod task land`. Say that it's installed or deployed only if you saw that end well.", w.Base)
 	}
 	return "The turn to merge has gone to the next task. " + deliverText(w)
 }

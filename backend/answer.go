@@ -275,7 +275,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	return 200, ok
 }
 
-// answerFromChat: `hegemon task answer` in the project's chat: Claude's words there, with what's attached to the
+// answerFromChat: `lunokod task answer` in the project's chat: Claude's words there, with what's attached to the
 // user's message it answers. A second answer from the same message doesn't take it along again. Caller holds c.mu.
 func (c *Chat) answerFromChat(t *Todo, req localRequest) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
@@ -328,7 +328,7 @@ func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
 	if in.decided { // in a talk: what they said is there already, and turns out to be the answer
 		for i := range slices.Backward(t.Events) {
 			if t.Events[i].Kind == evSaid {
-				t.Events = slices.Clone(t.Events) // copies of the task are about
+				t.Events = slices.Clone(t.Events)                                    // copies of the task are about
 				t.Events[i].Kind, t.Events[i].By = evAnswered, &Author{Kind: auUser} // only they say things in a talk
 				return
 			}

@@ -176,7 +176,7 @@ func TestBuildsOfWaiting(t *testing.T) {
 
 // The program of the next test.
 func TestBuildsProgram(t *testing.T) {
-	if os.Getenv("TOWER_BUILDS_PROGRAM") == "" {
+	if os.Getenv("LUNOKOD_BUILDS_PROGRAM") == "" {
 		t.Skip("run by TestBuildsInUse")
 	}
 	fmt.Println("up")
@@ -193,7 +193,7 @@ func TestBuildsInUse(t *testing.T) {
 	late := time.Now().Add(buildIdle + time.Minute)
 	start := func(dir, name string, args ...string) (stop func()) {
 		cmd := exec.Command(name, args...)
-		cmd.Dir, cmd.Env = dir, append(os.Environ(), "TOWER_BUILDS_PROGRAM=1")
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), "LUNOKOD_BUILDS_PROGRAM=1")
 		in, _ := cmd.StdinPipe()
 		out, _ := cmd.StdoutPipe()
 		if err := cmd.Start(); err != nil {
@@ -270,12 +270,12 @@ func TestBuildsPrograms(t *testing.T) {
 	}
 }
 
-// What would go from real copies, with nothing deleted: TOWER_BUILDS_OF=~/.hegemon/copies tools/go.sh test -run TestBuildsDry -v
+// What would go from real copies, with nothing deleted: LUNOKOD_BUILDS_OF=~/.lunokod/copies tools/go.sh test -run TestBuildsDry -v
 // (every copy: which ones tasks are in isn't known here).
 func TestBuildsDry(t *testing.T) {
-	root := os.Getenv("TOWER_BUILDS_OF")
+	root := os.Getenv("LUNOKOD_BUILDS_OF")
 	if root == "" {
-		t.Skip("TOWER_BUILDS_OF isn't set")
+		t.Skip("LUNOKOD_BUILDS_OF isn't set")
 	}
 	procs, err := programs()
 	if err != nil {

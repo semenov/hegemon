@@ -86,10 +86,10 @@ func TestTopic(t *testing.T) {
 	c.mu.Lock()
 	rules, note, needs := c.ownPrompt(), func() string { n, _ := c.tasksNote(); return n }(), c.needsNote()
 	c.meta.PromptRev = 1 // whatever comes later about tasks isn't for it
-	needs = needs || c.needsNote() && strings.Contains(c.promptNote(), "hegemon task")
+	needs = needs || c.needsNote() && strings.Contains(c.promptNote(), "lunokod task")
 	c.meta.PromptRev = promptRev
 	c.mu.Unlock()
-	if strings.Contains(rules, "hegemon task") || !strings.Contains(rules, "This is a topic") || !strings.Contains(rules, "hegemon handoff") || note != "" || needs {
+	if strings.Contains(rules, "lunokod task") || !strings.Contains(rules, "This is a topic") || !strings.Contains(rules, "lunokod handoff") || note != "" || needs {
 		t.Fatalf("%s\n%q %v", rules, note, needs)
 	}
 	for _, r := range []localRequest{{Cmd: "task", To: "add", Text: "x"}, {Cmd: "task", To: "list"}, {Cmd: "handoff", New: true, Text: "x"}, {Cmd: "parallel"}, {Cmd: "topic", To: "one", Text: "project"}, {Cmd: "topic", To: "../x", Text: "project"}} {
@@ -229,7 +229,7 @@ func TestTopicBecomesProject(t *testing.T) {
 	note := c.promptNote()
 	moved := c.movedWord()
 	c.mu.Unlock()
-	if !strings.Contains(note, "hegemon task add") || !strings.Contains(note, "belongs to one project") || !strings.Contains(moved, "has become a project") {
+	if !strings.Contains(note, "lunokod task add") || !strings.Contains(note, "belongs to one project") || !strings.Contains(moved, "has become a project") {
 		t.Fatalf("%s\n%s", note, moved)
 	}
 	// A name taken meanwhile: it stays a topic, and says so.
