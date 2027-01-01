@@ -57,7 +57,7 @@ hgm-gqaddd, Jan 1. `views/looking.tsx`, `looking.css`, the reckoning in `model/z
 - Each `<img>` is a layer of its own (`will-change`), moved by its parent: Safari keeps it sharp when enlarged. An SVG isn't one: it would be blurred.
 - "Download" gives the picture to the system's "Share" ("Save Image" is there) if the browser can, else downloads it. More than 15 pictures: a count instead of dots.
 - A picture opened as a file has the file's page first, and a tap on it opens this, as in the app.
-- `tools/pairs.py`: the pair `picture`; by hand `double`, `drag`, `pinch` (`Drive.swift`).
+- After: `docs/web-parity/picture.jpg`. `tools/pairs.py`: the pair `picture`; by hand `double`, `drag`, `pinch` (`Drive.swift`).
 
 ## Left as it is, and why
 

@@ -188,7 +188,7 @@ export function Looking({ of, close, leave }: { of: Look; close(): void; leave: 
       put={b => { if (b) boxes.current.set(i, b); else boxes.current.delete(i) }} />)}</div></div>
     <div className={"look-over" + (calmly ? " out" : "")} inert={calmly}>
       <div className="look-top">
-        <button aria-label={tr("Download", "Скачать")} onClick={keep}>{saving === "now" ? <span className="spinner" /> : <Icon of={saving === at ? "check" : "saveIn"} size={18} color={saving === at ? "var(--accent)" : undefined} />}</button>
+        <button aria-label={tr("Download", "Скачать")} onClick={keep}>{saving === "now" ? <span className="spinner" /> : <Icon of={saving === at ? "check" : "saveIn"} size={20} color={saving === at ? "var(--accent)" : undefined} />}</button>
         <button aria-label={tr("Close", "Закрыть")} onClick={() => out()}><Icon of="cross" size={17} /></button>
       </div>
       <div className="look-foot">
