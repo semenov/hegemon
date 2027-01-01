@@ -39,7 +39,8 @@ of a comparison, after the Kotlin ones; `views/files.tsx`, `views/changes.tsx`, 
 - **Undoing what a task changed** (hgm-safdwz; `model/undo.ts`, `views/undo.tsx`): the server's rules and words, `GET /api/chats/<id>/undo` and `POST …/undotodo` (`docs/task-store.md`, Undoing). Opening the window changes nothing. Open to other devices too.
 - A task beyond the last 30 comes shortened in the list, with no commits: its page asks for it whole by its number (`App.findBygone`), or it has neither changes nor the undoing.
 - A link `main.go:12` is a line of a file, not an address with the scheme `main.go` (`linkOf`). A link to a site on the computer, from another device, says that it opens there or in the app.
-- Left out: PDFs in a project's files and saving a file (that's `raw`).
+- On a phone it looks as the app does (`.leaf-page`, `docs/web-parity.md`), and what has changed is a page, not a tab.
+- Left out: PDFs in a project's files and saving a file (that's `raw`). "Share" gives what the page has already.
 
 ## Settings, devices, usage
 

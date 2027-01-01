@@ -9,8 +9,9 @@ import { diffOf } from "../model/sheet.ts"
 import { langOf } from "../model/syntax.ts"
 import { statusOf, type Todo, toMerge } from "../model/tasks.ts"
 import { CodeView } from "./code.tsx"
-import { Branch, Keys, Note, PathRow, StateWord } from "./files.tsx"
+import { About, Branch, Keys, Note, NotText, PathRow, StateWord, useFileActs } from "./files.tsx"
 import { Icon } from "./icons.tsx"
+import { Held } from "./menu.tsx"
 import { Empty, IconPress } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { useApp, useOpenChat, useWatched, useWide } from "./use.ts"
@@ -46,24 +47,24 @@ function Card({ t, chat }: { t: Todo; chat: string }) {
 
 export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
   const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.bygone.get(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat)
-  const c = useChanges(route.chat, route.task, commitsOf(t)), two = useWide(900), all = c.all, { n } = route, at = n === undefined ? undefined : all[n]
+  const c = useChanges(route.chat, route.task, commitsOf(t)), two = useWide(900), phone = !useWide(800), acts = useFileActs(), all = c.all, { n } = route, at = n === undefined ? undefined : all[n]
   const to = (n: number): Route => ({ at: "changes", chat: route.chat, task: route.task, n })
   const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack(!two && n !== undefined ? { ...route, n: undefined } : { at: "task", chat: route.chat, task: route.task })} />
   const turn = two ? go : goInstead // on a phone the arrow leads to the list, whatever file one has come to
   let from = 0
   return <div className="panes">
-    {(two || n === undefined) && <section className={"pane" + (two ? " files-list" : "")}>
-      <header>{back}<div className="head-name"><h1 className="cut">{tr("What changed", "Что изменилось")}</h1>{t?.title && <span className="small muted cut"><Words of={t.title} /></span>}</div></header>
-      <div className="entries">
+    {(two || n === undefined) && <section className={"pane" + (two ? " files-list" : phone ? " leaf-page" : "")}>
+      <header>{back}<div className="head-name"><h1 className="cut">{tr("What changed", "Что изменилось")}</h1>{!phone && t?.title && <span className="small muted cut"><Words of={t.title} /></span>}</div></header>
+      <Held className="entries" acts={acts}>
         {!c.parts ? c.problem ? <p className="muted pad">{c.problem}</p> : <div className="wait"><span className="spinner big" /></div> : <>
-          <div className="part-head muted">{filesWords(c.count)}<Counts add={c.add} del={c.del} /></div>
+          <div className="part-head all-of-it muted">{filesWords(c.count)}<Counts add={c.add} del={c.del} /></div>
           {c.parts.map((p, i) => { const first = from; from += p.files.length; return <PartOf key={i} p={p} t={t} many={c.parts!.length > 1} on={n === undefined ? undefined : n - first} href={k => hrefOf(to(first + k))} /> })}
         </>}
-      </div>
+      </Held>
     </section>}
-    {at ? <ChangePane key={[at.part.repo, at.part.branch, at.file.path].join("\n")} c={c} say={t && statusOf(t) !== "cancelled" ? (text, enclosed, id) => open.say(route.task, text, false, enclosed, id) : undefined} part={at.part} file={at.file} back={two ? null : back} place={tr(`${n! + 1} of ${all.length}`, `${n! + 1} из ${all.length}`)}
+    {at ? <ChangePane key={[at.part.repo, at.part.branch, at.file.path].join("\n")} c={c} say={t && statusOf(t) !== "cancelled" ? (text, enclosed, id) => open.say(route.task, text, false, enclosed, id) : undefined} part={at.part} file={at.file} back={two ? null : back} phone={phone} place={tr(`${n! + 1} of ${all.length}`, `${n! + 1} из ${all.length}`)}
       before={n! > 0 ? () => turn(to(n! - 1)) : undefined} next={n! + 1 < all.length ? () => turn(to(n! + 1)) : undefined} />
-      : n !== undefined && !two ? <main className="pane"><header>{back}</header>{c.parts ? <Note>{tr("No such file", "Такого файла нет")}</Note> : <div className="wait"><span className="spinner big" /></div>}</main>
+      : n !== undefined && !two ? <main className={"pane" + (phone ? " leaf-page" : "")}><header>{back}</header>{c.parts ? <Note>{tr("No such file", "Такого файла нет")}</Note> : <div className="wait"><span className="spinner big" /></div>}</main>
         : two && <main className="pane empty-pane"><Empty title={tr("Choose a file", "Выберите файл")} words={tr("It opens here.", "Он откроется здесь.")} /></main>}
   </div>
 }
@@ -82,14 +83,14 @@ function PartOf({ p, t, many: several, on, href }: { p: TouchedPart; t?: Todo; m
 }
 
 /** One file, and from it to the next: a result is looked through without going back to the list each time. */
-function ChangePane({ c, say, part, file, back, place, before, next }: { c: TaskChanges; /** To the task: a comment. */ say?(text: string, enclosed: Enclosed[], id: string): Promise<unknown>; part: TouchedPart; file: OpenedChange["file"]; back: React.ReactNode; place: string; before?: () => void; next?: () => void }) {
+function ChangePane({ c, say, part, file, back, phone, place, before, next }: { c: TaskChanges; /** To the task: a comment. */ say?(text: string, enclosed: Enclosed[], id: string): Promise<unknown>; part: TouchedPart; file: OpenedChange["file"]; back: React.ReactNode; phone: boolean; place: string; before?: () => void; next?: () => void }) {
   const app = useWatched(useApp()), columns = useWide(1200), box = `changes:${c.chat} ${c.task}`, o = useWatched(useMemo(() => new OpenedChange(c, part, file), [c, file.path, part.repo, part.branch])), online = app.link.state === "online", [folder, name] = splitPath(file.path)
   useEffect(() => { if (online) o.load() }, [o, online])
   const later = tr("Later, after other work on this file", "Позже, после чужих изменений в этом файле")
   const lines = useMemo(() => o.text ? diffOf(o.text, langOf(file.path), later) : undefined, [o.text, file.path, later]), is = o.change
   const runs = is?.runs === undefined ? "" : is.runs ? tr("It may be run as a program now", "Теперь его можно запускать как программу") : tr("It may no longer be run as a program", "Его больше нельзя запускать как программу")
   const sizes = [file.state === "added" ? undefined : is?.was ?? 0, file.state === "deleted" ? undefined : is?.size ?? 0].filter(x => x !== undefined).map(sizeWords).join(" → ")
-  const notText = <Note>{tr(`It isn't text: ${sizes}`, `Это не текст: ${sizes}`)}</Note>
+  const notText = <NotText name={name}>{tr(`It isn't text: ${sizes}`, `Это не текст: ${sizes}`)}</NotText>
   const body = () => {
     switch (is?.kind) {
       case undefined: return o.problem ? <Note>{o.problem}</Note> : <div className="wait"><span className="spinner big" /></div>
@@ -104,10 +105,12 @@ function ChangePane({ c, say, part, file, back, place, before, next }: { c: Task
       default: return notText
     }
   }
-  const step = (of: "up" | "down", label: string, to?: () => void) => <button className="icon-press" aria-label={label} title={label} disabled={!to} onClick={to}><Icon of={of} size={18} color={to ? undefined : "var(--faint)"} /></button>
-  return <main className="pane file-pane">
-    <header>{back}<div className="head-name"><h1 className="cut">{name}</h1><span className="path-line"><span className="folder"><bdi>{[part.repo, folder].filter(Boolean).join("/")}</bdi></span><span className="faint">{place}</span></span></div>
-      <Counts add={file.add} del={file.del} /><StateWord of={file.state} />{step("up", tr("The file before", "Предыдущий файл"), before)}{step("down", tr("The next file", "Следующий файл"), next)}</header>
+  const step = (of: "up" | "down", label: string, to?: () => void) => <button className="icon-press" aria-label={label} title={label} disabled={!to} onClick={to}><Icon of={of} size={phone ? 19 : 18} color={to ? undefined : "var(--faint)"} /></button>
+  const where = [part.repo, folder].filter(Boolean).join("/"), steps = <>{step("up", tr("The file before", "Предыдущий файл"), before)}{step("down", tr("The next file", "Следующий файл"), next)}</>
+  return <main className={"pane file-pane" + (phone ? " leaf-page" : "")}>
+    {phone ? <><header>{back}<h1 className="cut">{name}</h1>{(before || next) && <div className="head-acts glass">{steps}</div>}</header>
+      <About folder={where || file.path}><span className="size faint">{place}</span><Counts add={file.add} del={file.del} /><StateWord of={file.state} /></About></> : <header>{back}<div className="head-name"><h1 className="cut">{name}</h1><span className="path-line"><span className="folder"><bdi>{where}</bdi></span><span className="faint">{place}</span></span></div>
+      <Counts add={file.add} del={file.del} /><StateWord of={file.state} />{steps}</header>}
     {body()}
     {say && <WritesAbout at={box} hint={tr("Write a comment", "Написать комментарий")} went={tr("The task has it", "Передано в задачу")} send={say} />}
   </main>

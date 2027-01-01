@@ -82,11 +82,9 @@ const back = (steps: number) => { if (pressed) return; pressed = setTimeout(() =
 /** True: it isn't a place to come to by a step on, and that's seen to here. */
 function otherwise(r: Route): boolean {
   if (!narrow()) return false
-  const href = hrefOf(r), here = routeOf(location.hash), steps = way.under(href)
+  const steps = way.under(hrefOf(r))
   if (steps) back(steps)
-  else if (r.at === "files" && here.at === "files" && r.project === here.project && !r.path && !here.path) goInstead(r) // the same list, all of it or what has changed
-  else return false
-  return true
+  return !!steps
 }
 export const go = (r: Route) => { if (!otherwise(r)) location.hash = hrefOf(r) }
 /** In place of the page one is on: Back doesn't come here again. */

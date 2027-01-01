@@ -32,6 +32,10 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **Discuss separately** (`views/aside.tsx`, `#/aside/<chat>/<item>`): under an answer, and beside "Reply" for what's selected, which is the app's long press: in its feed there's no other menu on messages, pictures or files.
   Looked at in Playwright's Chromium and WebKit at 402 wide (the app's halves of `feed.jpg` are the review's), with `claude-mock.py`: a topic begun, a message taken back, one sent again.
 - **From screen to screen** on a phone (hgm-f7v74q): the next from the right, the last aside and darker, back the same way; the last one stays as it was, its scroll too; the arrow leads to where one came from. `docs/web-app.md`, On a phone.
+- **Files and changes** (hgm-6nf53n), on a phone: `.leaf-page`, a page on the ground of the app's sheets (`--surface`): the search a capsule, under it the branch and "No changes" or a capsule with how many, which opens a page of its own, "Changed";
+  rows, signs and sizes of `FilesPage.swift`; a file's head with the name in the middle and one capsule of glass (`.head-acts`), under it the folder and the size (`About`); a task's changes the same way, with up and down in the capsule.
+  On a wide window the list keeps its two tabs and the file its buttons in the head.
+- **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu.
 
 ## Tasks filed
 
@@ -42,7 +46,6 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 - A chat's head, its panel, the field (the model in it, the pills, "/"): chat-head, chat-field.
 - Lists of tasks, history, statistics, a new task: tasks.
 - A task's page: task.
-- Files and changes: files.
 - Looking at pictures: pinch, pull, turning: picture.
 
 The numbers: `hegemon task list`, they begin with "Веб:".
@@ -69,6 +72,9 @@ hgm-gqaddd, Jan 1. `views/looking.tsx`, `looking.css`, the reckoning in `model/z
 - "Keyboard shortcuts" in the settings: the page's own, it's for a computer.
 - Signs are drawn anew, so they're alike and not the same.
 - First launch: the app scans a code, the page is let in by `hegemon web` or digits; its texts are its own.
+
+- A long press has its menu on every row with a file, in the app only in the tree: without one Safari opens its own, for a link. What was copied is said in words: a browser has no haptics.
+- "Share" of a file: only what the page has whole already, a text or a picture; no PDFs, no "Open it as a file", no "Show it" for a file with keys.
 
 ## Closed in a browser for safety
 

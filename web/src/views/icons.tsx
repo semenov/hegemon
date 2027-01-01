@@ -95,9 +95,18 @@ const paths = {
   minusCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M8 12h8",
   box: "M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4z",
   ticked: "M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4zM8 12.3l3 3L16 9",
+  folderFull: "M4.4 4h4.5c.6 0 1.1.2 1.5.6l1 1h8.2A2.4 2.4 0 0 1 22 8H2V6.4A2.4 2.4 0 0 1 4.4 4zM2 9.5h20v8.1a2.4 2.4 0 0 1-2.4 2.4H4.4A2.4 2.4 0 0 1 2 17.6z",
+  parcel: "M12 3l8 4.3v9.4L12 21l-8-4.3V7.3zM4 7.3l8 4.4 8-4.4M12 11.7V21M8 5.2l8 4.3",
+  film: "M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4",
+  wave: "M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10v4",
+  letters: "M2.5 18L7.5 6l5 12M4.3 14h6.4M21 11.5V18M21 14.7a3 3 0 1 0-6 0 3 3 0 0 0 6 0",
+  dots: "M5 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4M19 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4",
+  share: "M12 15V3M8 6.5L12 3l4 3.5M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16",
+  chain: "M10 14a4.3 4.3 0 0 0 6.3.4l3-3a4.3 4.3 0 0 0-6.1-6.1l-1.5 1.5M14 10a4.3 4.3 0 0 0-6.3-.4l-3 3a4.3 4.3 0 0 0 6.1 6.1l1.5-1.5",
+  crossFull: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M8.5 7.1L12 10.6l3.5-3.5 1.4 1.4L13.4 12l3.5 3.5-1.4 1.4L12 13.4l-3.5 3.5-1.4-1.4L10.6 12 7.1 8.5z",
   boxFull: "M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3zM10.7 16.6L6.7 12.6l1.5-1.5 2.5 2.5 5.1-5.8 1.5 1.4z",
 }
-const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "alertFull", "bars", "trayFull", "stack", "pin", "warningFull", "checkFull", "handFull", "boxFull", "docFull"])
+const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "alertFull", "bars", "trayFull", "stack", "pin", "warningFull", "checkFull", "handFull", "boxFull", "docFull", "folderFull", "dots", "crossFull"])
 /** Of one that is lines and a full shape, the shape: a list's first line is done. */
 const shape: Partial<Record<string, string>> = { list: "M5.5 2.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 1 0 0-8.4M4.9 8.6L2.9 6.6l1-1 1 1L7.1 4.2l1 1z" }
 /** Drawn bolder, as the app has them: semibold among words of a medium weight. */

@@ -54,7 +54,7 @@ export function pickedLines(sheet: HTMLElement, r: Range): { quote?: string; at:
  */
 export function CodeView({ lines, two, more, write }: { lines: Line[]; two?: boolean; more?: () => void; write?: { box: string; path: string } }) {
   const ref = useRef<HTMLDivElement>(null), end = useRef<HTMLDivElement>(null), rows = useMemo<(Line | Pair)[]>(() => two ? pairsOf(lines) : lines, [lines, two])
-  const digits = useMemo(() => String(lines.reduce((n, l) => Math.max(n, l.number ?? 0), 99)).length, [lines]), top = useRef(0), shown = useRef(rows)
+  const digits = useMemo(() => String(lines.reduce((n, l) => Math.max(n, l.number ?? 0), lines[0]?.diff ? 99 : 999)).length, [lines]), top = useRef(0), shown = useRef(rows)
 
   // The place that's read stays when the file has changed under it
   useLayoutEffect(() => {
