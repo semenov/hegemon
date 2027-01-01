@@ -7,20 +7,22 @@ import { Icon } from "./icons.tsx"
 import { Choices, Panel, Press } from "./parts.tsx"
 import { useApp, useWatched } from "./use.ts"
 
-/** The chat's model and level, in its head; a click opens the choice. With `name`, on a phone: the chat's name in the middle, the agent and the model under it. */
-export function ChatModel({ open, name }: { open: OpenChat; name?: string }) {
-  const app = useWatched(useApp()), chat = useWatched(open.model), [choosing, choose] = useState(false), all = app.models, m = chat.meta
-  if (!all) return null
-  const now: ModelPick = { model: m.model ?? "", effort: m.effort ?? "" }, level = levelOf(all, now)
-  const set = async (p: ModelPick) => {
-    try { await app.link.call("PATCH", `/api/chats/${chat.id}`, { ...p, go_on: running(p.model) !== (m.engine ?? "claude") }) } catch (e) { app.tell(why(e)) }
+/** What runs in the chat, in words, and how another is chosen. */
+export type ChatPick = { now: ModelPick; agent: string; /** "Haiku 5.5" */ name: string; /** "Medium"; "" isn't known. */ level: string; words: string; ask(p: ModelPick): string[]; set(p: ModelPick): void }
+/** Undefined until the models have come. */
+export function useChatPick(open: OpenChat): ChatPick | undefined {
+  const app = useWatched(useApp()), chat = useWatched(open.model), all = app.models, m = chat.meta
+  if (!all || !chat.loaded) return
+  const now: ModelPick = { model: m.model ?? "", effort: m.effort ?? "" }, id = levelOf(all, now), level = id && effortName(id), name = modelLabel(all, now.model, m.model_id)
+  return {
+    now, agent: engineName[running(now.model)], name, level, words: [name, level].filter(Boolean).join(" · "), ask: p => switchAsks(chat, p, app.list?.rest.switched ?? {}),
+    set: async p => { try { await app.link.call("PATCH", `/api/chats/${chat.id}`, { ...p, go_on: running(p.model) !== (m.engine ?? "claude") }) } catch (e) { app.tell(why(e)) } },
   }
-  const words = [modelLabel(all, now.model, m.model_id), level && effortName(level)].filter(Boolean).join(" · ")
-  const head = name !== undefined && <button className="capsule" aria-label={name + ". " + tr("Agent and model", "Агент и модель") + ": " + words} onClick={() => choose(true)}><h1 className="cut">{name}</h1>
-    <span className="cut"><span>{engineName[running(now.model)]} · </span>{modelLabel(all, now.model, m.model_id)}</span></button>
-  return <>{head || <button className="chat-model line" aria-label={tr("Agent and model", "Агент и модель") + ": " + words} onClick={() => choose(true)}><span className="cut">{words}</span><Icon of="down" size={10} /></button>}
-    {choosing && <ModelPanel now={now} begun ask={p => switchAsks(chat, p, app.list?.rest.switched ?? {})} close={() => choose(false)} set={set} />}</>
 }
+export const ChatModelPanel = ({ pick, close }: { pick: ChatPick; close(): void }) => <ModelPanel now={pick.now} begun ask={pick.ask} close={close} set={pick.set} />
+/** The chat's model and level, in a wide chat's head; a click opens the choice. */
+export const ChatModel = ({ pick, choose }: { pick: ChatPick; choose(): void }) =>
+  <button className="chat-model line" aria-label={tr("Agent and model", "Агент и модель") + ": " + pick.words} onClick={choose}><span className="cut">{pick.words}</span><Icon of="down" size={10} /></button>
 
 /**
  * Where a model is picked and how hard it thinks (ModelPanel.kt, ModelSheet.swift): the agents, an agent's models, the chosen one's levels, a button. What's picked

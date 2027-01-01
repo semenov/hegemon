@@ -25,7 +25,7 @@ Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agent
 
 ## Was dort geht
 
-Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
+Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel. Tippe auf dem Smartphone auf den Namen eines Chats: Du siehst, wie viel vom Kontext belegt ist, und kannst das Gespräch durchsuchen oder komprimieren. Gib `/` ein, um einen Befehl zu wählen.
 
 Die Liste aller Aufgaben hat eine Suche, eine Taste für eine neue Aufgabe und am Ende den Verlauf des Erledigten mit Statistik. Halte eine Aufgabe gedrückt oder klicke mit der rechten Maustaste darauf, um sie zu starten, abzubrechen oder zu löschen.
 
@@ -49,6 +49,7 @@ Die Zahl im Titel des Tabs sagt, wie vieles auf dich wartet.
 
 ## Was nur die App kann
 
+- ein Gespräch neu anfangen sowie Chats umbenennen, anheften, archivieren und löschen;
 - weitere Geräte hinzufügen, umbenennen und entfernen;
 - Sprachmodelle vom Computer entfernen;
 - Secrets und Dateien, in denen Schlüssel oder Passwörter stehen könnten;

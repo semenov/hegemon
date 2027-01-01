@@ -25,7 +25,7 @@ Se nenhum agente puder trabalhar no computador ainda, a página leva a **Agentes
 
 ## O que dá para fazer ali
 
-Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, uso e os principais ajustes. Você pode buscar na lista e em qualquer chat, selecionar palavras para responder a elas, discutir uma resposta à parte, em um tópico próprio, e retirar uma mensagem que ainda está na fila. Selecione linhas de um arquivo, ou do que uma tarefa alterou, para escrever sobre elas; na página de uma tarefa concluída, dá para desfazer as alterações e trazê-las de volta. `⌘/` (`Ctrl+/` no Windows e no Linux) mostra os atalhos de teclado.
+Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, uso e os principais ajustes. Você pode buscar na lista e em qualquer chat, selecionar palavras para responder a elas, discutir uma resposta à parte, em um tópico próprio, e retirar uma mensagem que ainda está na fila. Selecione linhas de um arquivo, ou do que uma tarefa alterou, para escrever sobre elas; na página de uma tarefa concluída, dá para desfazer as alterações e trazê-las de volta. `⌘/` (`Ctrl+/` no Windows e no Linux) mostra os atalhos de teclado. No celular, toque no nome de um chat para ver quanto do contexto está em uso e para buscar na conversa ou compactá-la. Digite `/` para escolher um comando.
 
 A lista de todas as tarefas tem uma busca, um botão para uma nova tarefa e, no fim, o histórico do que foi feito, com estatísticas. Toque e segure uma tarefa, ou clique nela com o botão direito, para iniciar, cancelar ou excluir.
 
@@ -49,6 +49,7 @@ O número no título da aba é a quantidade de coisas que esperam por você.
 
 ## O que fica só no app
 
+- começar uma conversa do zero e renomear, fixar, arquivar e excluir chats;
 - adicionar, renomear e remover outros dispositivos;
 - remover modelos de fala do computador;
 - os segredos e os arquivos que podem conter chaves ou senhas;

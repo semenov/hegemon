@@ -555,6 +555,7 @@ var webCalls = map[string]bool{
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 	"GET tasks history": true, "GET tasks days": true, "GET tasks stats": true, "GET tasks feed": true, // what's finished, and what happened
 	"GET chats :id parallel": true, "DELETE chats :id todos": true,
+	"GET commands": true, // their names and what they do, for the list after "/"
 	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,

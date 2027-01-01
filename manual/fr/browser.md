@@ -25,7 +25,7 @@ Si aucun agent ne peut encore travailler sur l’ordinateur, la page vous amène
 
 ## Ce que vous pouvez y faire
 
-Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, discuter à part d’une réponse, dans un sujet à elle, et récupérer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier.
+Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, discuter à part d’une réponse, dans un sujet à elle, et récupérer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier. Sur un téléphone, touchez le nom d’un chat pour voir quelle part du contexte est utilisée, faire une recherche dans la conversation ou la résumer. Tapez `/` pour choisir une commande.
 
 La liste de toutes les tâches a une recherche, un bouton pour une nouvelle tâche et, à la fin, l’historique de ce qui est fait, avec des statistiques. Maintenez le doigt sur une tâche, ou faites un clic droit, pour la lancer, l’annuler ou la supprimer.
 
@@ -49,6 +49,7 @@ Le nombre dans le titre de l’onglet indique combien de choses vous attendent.
 
 ## Ce qui reste réservé à l’app
 
+- repartir de zéro dans une conversation, et renommer, épingler, archiver ou supprimer des chats ;
 - ajouter, renommer et retirer d’autres appareils ;
 - supprimer des modèles vocaux de l’ordinateur ;
 - les secrets, et les fichiers qui peuvent contenir des clés ou des mots de passe ;

@@ -25,7 +25,7 @@ Si en el ordenador aún no puede trabajar ningún agente, la página te lleva a 
 
 ## Qué puedes hacer ahí
 
-Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado.
+Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado. En el teléfono, toca el nombre de un chat para ver cuánto contexto se ha usado y para buscar en la conversación o compactarla. Escribe `/` para elegir un comando.
 
 La lista de todas las tareas tiene una búsqueda, un botón para una tarea nueva y, al final, el historial de lo hecho con estadísticas. Mantén pulsada una tarea, o haz clic derecho en ella, para iniciarla, cancelarla o eliminarla.
 
@@ -49,6 +49,7 @@ El número en el título de la pestaña es cuántas cosas te esperan.
 
 ## Qué queda solo en la app
 
+- empezar de cero una conversación, y cambiar el nombre de los chats, fijarlos, archivarlos y eliminarlos;
 - añadir otros dispositivos, cambiarles el nombre y quitarlos;
 - quitar modelos de voz del ordenador;
 - los secretos y los archivos que pueden contener claves o contraseñas;

@@ -22,6 +22,9 @@ if args[:2] == ["auth", "status"]:
 
 RULES = os.environ.get("CLAUDE_MOCK_RULES")
 
+# After "/" in the field
+COMMANDS = [{"name": n, "description": d, "argumentHint": ""} for n, d in (("compact", "Sum up the conversation so far"), ("code-review", "Review the current changes"), ("context", "Show what fills the context"), ("init", "Write the project's CLAUDE.md"))]
+
 def rule(text, key):
     with open(RULES + ".heard", "a") as f:
         f.write(text + "\n=====\n")
@@ -178,7 +181,7 @@ for line in sys.stdin:
     if m.get("type") == "control_request":
         if m["request"].get("subtype") == "interrupt":
             stop()
-        r = {"models": []} if m["request"].get("subtype") == "initialize" else {}
+        r = {"models": [], "commands": COMMANDS} if m["request"].get("subtype") == "initialize" else {}
         if m["request"].get("subtype") == "cancel_async_message": # one not taken up yet can be had back
             with messages.mutex:
                 mine = [q for q in messages.queue if q and q.get("uuid") == m["request"]["message_uuid"]]

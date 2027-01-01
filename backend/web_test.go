@@ -444,6 +444,24 @@ func TestWebInbox(t *testing.T) {
 	}
 }
 
+// The names of the commands after "/" are all the page is told of them: what else stands in a chat's panel in the apps isn't a browser's.
+func TestWebCommands(t *testing.T) {
+	id := "aaaaaaaa-1111-4222-8333-444444444444"
+	for at, want := range map[string]bool{
+		"GET /api/commands?project=x": true, "POST /api/commands": false,
+		"POST /api/chats/" + id + "/reset": false, "DELETE /api/chats/" + id: false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
+		}
+	}
+	for body, want := range map[string]bool{`{"model":"haiku","effort":"low"}`: true, `{"pinned":true}`: false, `{"archived":true}`: false, `{"name":"x"}`: false} {
+		if webBodyFits(rpcRequest{Method: "PATCH", Path: "/api/chats/" + id, Body: json.RawMessage(body)}) != want {
+			t.Error(body)
+		}
+	}
+}
+
 func TestWebHearing(t *testing.T) {
 	for at, want := range map[string]bool{
 		"GET /api/hearing": true, "POST /api/hearing": true, "POST /api/hearing/d1": true, "DELETE /api/hearing/d1": true,

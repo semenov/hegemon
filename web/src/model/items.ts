@@ -30,7 +30,7 @@ export type Item = {
 export type ChatState = { status: string; activity?: string; activity_ru?: string; turn_start?: string; compacting?: boolean; own?: boolean; background?: BgTask[] }
 /** A question the person hasn't answered; `id` is the item that ends with it. */
 export type OpenQuestion = { id: string; text?: string; replies?: string[]; pictures?: QuestionPicture[] }
-export type ChatMeta = { id: string; holds?: boolean; project: string; title: string; engine?: string; model?: string; model_id?: string; effort?: string; questions?: OpenQuestion[]; auto?: Queue; /** What every task of the project is told. */ task_rules?: string }
+export type ChatMeta = { id: string; holds?: boolean; project: string; title: string; engine?: string; model?: string; model_id?: string; effort?: string; questions?: OpenQuestion[]; auto?: Queue; /** How big the conversation is, and of how much; what it has cost, its answers, its first moment in unix seconds. */ context_tokens?: number; context_window?: number; session_cost?: number; session_turns?: number; session_since?: number; /** What every task of the project is told. */ task_rules?: string }
 
 const known = new Set(["user", "text", "thinking", "tool", "ask", "notice", "turn", "compact", "fresh", "task"])
 let unreadable = 0

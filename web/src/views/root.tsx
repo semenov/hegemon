@@ -74,7 +74,7 @@ function Main({ route, back }: { route: Route; back: boolean }) {
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
     case "dictation": return <Alone title={tr("Dictation", "Диктовка")} back={{ at: "settings" }}><DictationPage /></Alone>
-    case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? { at: app.fromSettings ? "settings" : "home" } : undefined}><UsagePage /></Alone>
+    case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? app.before ?? { at: "home" } : undefined}><UsagePage /></Alone>
     case "usageOf": return <Alone key={hrefOf(route)} title={usageOfTitle(app, route)} back={{ at: "usage" }}><UsageOfPage of={route} /></Alone>
     default: return <ChatPanes route={route} back={back} />
   }

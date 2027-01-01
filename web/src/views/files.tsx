@@ -17,7 +17,7 @@ import { Fresh, WritesAbout } from "./writes.tsx"
 // A project's files (docs/files.md; FilesPage.kt, FilePage.kt): the branch, the tree with what git says of each, a search by name, and the file itself. Only to look at, and to write about its lines.
 // On a phone as FilesPage.swift and FilePage.swift have it, what has changed a page of its own; on a wide window the list with two tabs, and the file beside it.
 
-export const FilesPill = ({ project }: { project: string }) => <a className="pill" href={hrefOf({ at: "files", project })} title={tr("Files", "Файлы")}><Icon of="folder" size={15} color="var(--violet)" /><span className="pill-word">{tr("Files", "Файлы")}</span></a>
+export const FilesPill = ({ project, small }: { project: string; /** Its sign alone: there are others beside it. */ small?: boolean }) => <a className="pill" href={hrefOf({ at: "files", project })} title={tr("Files", "Файлы")} aria-label={tr("The project's files", "Файлы проекта")}><Icon of="folder" size={15} color="var(--violet)" />{!small && <span className="pill-word">{tr("Files", "Файлы")}</span>}</a>
 
 type At = Route & { at: "files" }
 

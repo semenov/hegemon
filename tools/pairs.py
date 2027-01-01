@@ -136,7 +136,8 @@ def pairs():
         'question': (app('tap Какой значок поставить'), web('#/', 'tap Какой значок поставить')), 'question-2': (app('tap Какой значок поставить', 'up'), web('#/', 'tap Какой значок поставить', 'up')),
         'permission': chat(STENO), 'atlas': chat(ATLAS),
         'permission-page': (app('tap Спросить подробнее', at='-openChat|' + STENO), web(f'#/chat/{STENO}', 'tap Спросить подробнее')),
-        'model': chat(SHOW, 'tap chat.title', 'sleep 1', w=['tap Агент и модель', 'sleep 1']),
+        'model': chat(SHOW, 'tap chat.title', 'sleep 1', w=['tap atelier. Claude', 'sleep 1']),
+        'pick': chat(SHOW, 'tap Haiku 5.5', 'sleep 1', w=['tap Агент и модель', 'sleep 1']), 'slash': chat(SHOW, 'tap Сообщение', 'sleep 1', 'type /co', w=['tap Сообщение', 'sleep 1', 'type /co']),
         'attach': chat(SHOW, 'tap Прикрепить', 'sleep 1', w=['tap Прикрепить', 'sleep 1']),
         'field': chat(SHOW, 'tap Сообщение', 'sleep 1', 'type Привет', w=['tap Сообщение', 'sleep 1', 'type Привет']),
         'new': (app('tap Новый проект', 'sleep 1'), web('#/new')), 'hold': chat(SHOW, 'down', 'hold Старый код', w=['down', 'hold Старый код']),
@@ -160,7 +161,8 @@ def sheet(name, sides):
 
 def tie():
     page = link(); open(S + '/page', 'w').write(page.split('#')[0]); pair = re.search(r'hegemon://\S+', run(S + '/bin/hegemon', 'pair', '--no-wait', env=ENV, capture_output=True, text=True).stdout)[0]
-    drive([f'launch {RU}|-pairLink|{pair}', 'sleep 6', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
+    for k, v in (('AppleLanguages', ['-array', 'ru-RU']), ('AppleLocale', ['ru_RU'])): subprocess.run(['xcrun', 'simctl', 'spawn', read('sim'), 'defaults', 'write', '-g', k, *v]) # the page goes by Safari's
+    drive([f'launch {RU}|-pairLink|{pair}', 'sleep 12', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
 
 if what == 'up':
     os.makedirs(S + '/bin', exist_ok=True); build(); run(HERE + '/tools/go.sh', 'build', '-o', S + '/relayd', '.', cwd=HERE + '/relay'); stage()

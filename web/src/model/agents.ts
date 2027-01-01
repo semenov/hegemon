@@ -98,6 +98,12 @@ function partOf(windows: LimitWindow[]): Part {
   const all = windows.filter(isCommon), session = all.find(isShort), long = most(all.filter(w => !isShort(w) && known(w) !== undefined), w => [w.used])
   return part(long && (!session || long.used >= 0.8 && long.used > (known(session) ?? 0)) ? long : session && known(session) !== undefined ? session : undefined)
 }
+/** In a chat's head (LimitRing.swift): the limit its model goes by. */
+export function chatPart(agents: Agent[], engine: Engine, model: string): Part {
+  const pool = engine === "antigravity" && !model.startsWith("ag:gemini") ? poolsOf[engine][1] : poolsOf[engine][0]
+  const all = (agents.find(a => a.engine === engine)?.pools.find(p => p[0].pool === pool) ?? []).filter(isCommon)
+  return part(all.find(w => w.state === "full") ?? all[0])
+}
 const gaugeOf = (a: Agent): Gauge => ({ engine: a.engine, parts: a.pools.length ? a.pools.map(partOf) : [part()], metered: a.metered })
 const worst = (g: Gauge) => most(g.parts, p => [used(p) ?? -1])
 export const gaugeColor = (g: Gauge) => { const p = worst(g); return used(p) === undefined ? MUTED : p!.color === MINT ? "var(--text)" : p!.color }

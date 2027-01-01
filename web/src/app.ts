@@ -1,6 +1,7 @@
 import { Chat, idThere, LOCAL } from "./model/chat.ts"
 import { Drafts } from "./model/drafts.ts"
 import { type Enclosed, Enclosures } from "./model/enclosed.ts"
+import type { SlashCommand } from "./model/commands.ts"
 import { type EntryWhole, entryWaits, type InboxEntry } from "./model/inbox.ts"
 import { hasId, type Item, readItem } from "./model/items.ts"
 import { onLinux, said, tr } from "./model/language.ts"
@@ -11,7 +12,7 @@ import { Searching } from "./model/search.ts"
 import { type Asked, askedNow, latestOf } from "./model/queue.ts"
 import type { Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
-import type { ModelInfo } from "./model/models.ts"
+import type { ModelInfo, ModelPick } from "./model/models.ts"
 import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
 import { Watched } from "./model/watched.ts"
 import { Way } from "./model/way.ts"
@@ -271,6 +272,8 @@ export class App extends Watched {
   route: Route = { at: "home" }
   /** The list a task was opened from, if it's one of all projects: its page leads back there. */
   over: Route | undefined
+  /** The chat, or the settings, from where the usage was opened: its way back leads there. */
+  before: Route | undefined
   list: List | undefined
   /** Undefined until they have come. */
   projects: Project[] | undefined
@@ -287,8 +290,6 @@ export class App extends Watched {
   keys = false
   /** The search in the list is to have the keyboard as soon as it's there. */
   seeking = false
-  /** The usage was opened there, and its way back leads there. */
-  fromSettings = false
   private old = false
   private noticeOver: ReturnType<typeof setTimeout> | undefined
   /** Those to choose from; undefined until they have come. */
@@ -384,7 +385,7 @@ export class App extends Watched {
       const was = this.route, from = was.at
       this.route = routeOf(location.hash)
       this.over = overOf(was, this.route, this.over)
-      if (from !== "usageOf" && from !== "usage") this.fromSettings = from === "settings"
+      if (from !== "usageOf" && from !== "usage") this.before = from === "chat" || from === "settings" ? was : undefined
       this.shown = undefined; this.changed()
     }
     addEventListener("popstate", moved); addEventListener("hashchange", moved)
@@ -405,6 +406,19 @@ export class App extends Watched {
       took(await this.link.call("GET", `/api/${what}`))
       this.changed()
     } catch { this.asked.delete(what); setTimeout(() => this.look(what, took), 5000) }
+  }
+
+  /** What can be written after "/", by the project; asked for at the first one. Nothing where the computer's Lunokod doesn't tell a page. */
+  readonly commands = new Map<string, SlashCommand[]>()
+  private asking = new Set<string>()
+  async lookForCommands(project: string) {
+    if (this.commands.has(project) || this.asking.has(project)) return
+    this.asking.add(project)
+    try {
+      const b = await this.link.call("GET", `/api/commands?project=${encodeURIComponent(project)}`), all = (Array.isArray(b) ? b : []).filter((c: any) => typeof c?.name === "string")
+      if (all.length) { this.commands.set(project, all); this.changed() }
+    } catch { /* at the next "/" */ }
+    this.asking.delete(project)
   }
 
   /** Some limits are measured only every few hours by themselves, and one may be back from signing in. What's found comes with the list. */
@@ -512,8 +526,8 @@ export class App extends Watched {
   }
 
   /** The first message of a project that has no chat yet; with `project` "" the computer makes one, with a folder and a name after the message. */
-  async begin(project: string, text: string, enclosed: Enclosed[], id: string): Promise<void> {
-    const row = await this.link.call("POST", "/api/chats", { ...(project ? { project } : { idea: true }), text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
+  async begin(project: string, text: string, enclosed: Enclosed[], id: string, on?: ModelPick): Promise<void> {
+    const row = await this.link.call("POST", "/api/chats", { ...(project ? { project } : { idea: true }), text, client_id: id, ...(on ? { model: on.model || "default", effort: on.effort } : {}), ...await this.pack(enclosed) }, { timeout: PATIENCE })
     goInstead({ at: "chat", chat: row.id })
   }
 

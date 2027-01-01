@@ -48,6 +48,12 @@ export function modelLabel(all: ModelInfo[], chosen: string, id?: string): strin
   }
   return modelOf(all, chosen)?.displayName ?? (raw ? chosen.slice(3) : chosen.startsWith("claude-") ? parse(chosen) : chosen.slice(0, 1).toUpperCase() + chosen.slice(1))
 }
+/** What tells a model from its neighbors, in one word, where there's no room: "DeepSeek V4.1 Flash" → "Flash", "Opus 5.6" → "Opus" (Models.swift). */
+export function shortModel(name: string): string {
+  const whole = name.replace(/ \([^()]*\)$/, ""), words = whole.split(" ").filter(Boolean), last = words.at(-1) ?? "", big = (w: string) => /^\p{Lu}/u.test(w)
+  if (words.length < 2 || /^\p{Ll}/u.test(last)) return whole // "По умолчанию"
+  return words.filter(w => big(w) && !/\d/.test(w)).at(-1) ?? whole
+}
 /** A model by the name the statistics have for it. */
 export function modelName(all: ModelInfo[] | undefined, value: string): string {
   const m = all?.find(m => m.value !== "default" && (m.resolvedModel === value || m.value.endsWith(`:${value}`) || m.levels?.some(l => l.model?.endsWith(`:${value}`))))

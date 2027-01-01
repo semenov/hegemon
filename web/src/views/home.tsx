@@ -5,12 +5,14 @@ import { chatName, isBusy } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
 import { atWork, type ChatRow, doing, type Entry, findIn, homeOf, projectAbout, rank } from "../model/lists.ts"
 import { plain } from "../model/markdown.ts"
+import { effortName, levelOf, modelLabel, type ModelPick } from "../model/models.ts"
 import { doneToday, section, standing, type Todo, worksOf } from "../model/tasks.ts"
 import { ago, type Ms, moment } from "../model/times.ts"
 import { Composer } from "./composer.tsx"
 import { FilesPill } from "./files.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { mod } from "./keys.tsx"
+import { ModelPanel } from "./model.tsx"
 import { Beacon, connectionWords, Empty, IconPress, Press } from "./parts.tsx"
 import { SearchField } from "./search.tsx"
 import { stageColor, tasksWords } from "./tasks.tsx"
@@ -116,12 +118,15 @@ const aboutFresh = () => tr("Write what you want to build, research or try. The 
 export function NewChat({ project, back }: { project: string; back: boolean }) {
   const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project), noAgent = useNoAgent(), name = project || tr("New project", "Новый проект"), room = useWide(800)
   const files = project && <FilesPill project={project} />
+  // As it will begin: with what's picked here, else with the settings' one
+  const all = app.models, [picked, pick] = useState<ModelPick>(), [choosing, choose] = useState(false), now = picked ?? { model: app.settings?.model ?? "", effort: app.settings?.effort ?? "" }, level = all && levelOf(all, now)
   return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}{room ? <><div className="head-name"><h1 className="cut">{name}</h1></div>{files}</> : <><div className="head-room"><div className="capsule"><h1 className="cut">{name}</h1></div></div>{back && <span className="icon-press" />}</>}</header>
     <div className="wait"><Empty title={name} words={project ? projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.") : aboutFresh()} /></div>
-    {noAgent ?? <Composer key={project} keep={"new " + project} note={!room && files ? <div className="over-field">{files}</div> : undefined} focus hint={tr("Message", "Сообщение")} send={async (text, enclosed) => {
+    {noAgent ?? <Composer key={project} keep={"new " + project} note={!room && files ? <div className="over-field">{files}</div> : undefined} focus hint={tr("Message", "Сообщение")} commands={project || undefined} model={!room && all ? { name: modelLabel(all, now.model), level: level ? effortName(level) : "", choose: () => choose(true) } : undefined} send={async (text, enclosed) => {
       const said = project + "\n" + [text, ...enclosed.map(e => e.id)].join("\n")
-      try { await app.begin(project, text, enclosed, numberOf(said)); numbers.delete(said); return true } catch (e) { app.tell(why(e)); return false }
+      try { await app.begin(project, text, enclosed, numberOf(said), picked); numbers.delete(said); return true } catch (e) { app.tell(why(e)); return false }
     }} />}
+    {choosing && <ModelPanel now={now} close={() => choose(false)} set={pick} />}
   </main>
 }
 /** Beside the list with nothing chosen in it. Without a project the first message can be written right here; and it stays so while it's on its way, though the project is in the list by then. */
