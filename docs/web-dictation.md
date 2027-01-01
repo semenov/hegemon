@@ -19,6 +19,19 @@ hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'
 - The screen stays on while the microphone does (`navigator.wakeLock`): a phone gone dark takes the microphone from the page.
 - **What stays**: the browser remembers its leave for the microphone by the address, `http://127.0.0.1:47434`. A program that has taken the port while the server is off could then listen without a question. Who minds gives the leave for one time.
 
+## Safari asks again
+
+hgm-qq9knj, Jan 1 (the user: "why does it ask for the microphone each time I dictate?"). Read in WebKit's source (`UserMediaPermissionRequestManagerProxy.cpp`, main), and looked at in Safari of iOS 27.3's simulator:
+
+- **Within one open page it isn't asked at every `getUserMedia`**: the answer holds after the tracks stop and when only `#…` changes, until ten minutes without the microphone (`InactiveMediaCaptureStreamRepromptIntervalInMinutes`), or a day of it on end. A page loaded anew by the person, or by Safari that had dropped it, asks again.
+- **We can't make it longer**: only a microphone kept on would hold it, with the sign of recording lit. Not done, on purpose.
+- **Only the person can, for good**: the button left of the address → Website Settings… → Microphone → Allow. Seen: it holds over a new load and Safari started anew (chosen and Done pressed; Safari killed a second after the choice had lost it once).
+  The names in all languages are Safari's own, from the simulator's `SafariServices.framework/<lang>.lproj`. On iOS 26, by others' word, Website Settings is under More.
+- **A page on the Home Screen has a leave of its own**: it asks though Safari allows the site, and has no such menu. WebKit's [bug 215884](https://bugs.webkit.org/show_bug.cgi?id=215884) says it asked there at every change of `#…`; not tried on 27.
+- So once for good (`mic-tip` in `localStorage`), after the first dictation Safari asked before, the page says that path: `Voice.tip`, `forgetsLeave`. Not in other browsers, nor on the Home Screen, where it couldn't be followed.
+- Our own question of consent is kept (`speech` in `localStorage`, `agreed`) and comes once; only taking the browser off its computer brings it back.
+- To look at Safari's leave without the microphone: `navigator.permissions.query` tells it. The simulator's microphone is the Mac's, not a made-up one. The menu has the row only on https (a certificate of one's own: `simctl keychain add-root-cert`).
+
 ## How it moves
 
 Since Jan 1 (hgm-mnhygz; the user: "the same jerking of the text as on Android"). Not the recognition: the text that comes only grows. Both pages drew it so, whatever the network; worse than Android (`docs/android-dictation.md`, How it moves). Counted on `say`'s voice, 33 s, before and after:

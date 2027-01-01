@@ -44,6 +44,8 @@ export function useMic(keep: string, begin: () => void): [press: () => void, ove
     {ask?.is === "loading" && <Loading close={close} speak={press} />}
     {models && <Panel wide close={() => choose(false)} label={title}><div className="model-panel"><h2>{title}</h2><div className="models"><SpeechModels /></div><Press onClick={() => choose(false)}>{tr("Done", "Готово")}</Press></div></Panel>}
     {voice.trouble?.keep === keep && <Asked title={title} words={voice.trouble.text} close={() => voice.say()}>{ok(() => voice.say())}</Asked>}
+    {voice.tip === keep && <Asked title={tr("So that Safari doesn't ask every time", "Чтобы Safari не спрашивал каждый раз")} close={() => voice.tipRead()}
+      words={tr("Safari soon forgets that the microphone is allowed. To have it remember: the button to the left of the address → Website Settings → Microphone → Allow.", "Safari быстро забывает, что микрофон разрешён. Чтобы он запомнил: кнопка слева от адреса → Настройки сайта → Микрофон → Разрешить.")}>{ok(() => voice.tipRead())}</Asked>}
     {d?.stuck && <Stuck of={d} />}
   </>
   return [press, over]

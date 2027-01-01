@@ -3,7 +3,7 @@ import { Dictation } from "./model/dictation.ts"
 import { Speech } from "./model/speech.ts"
 import { Splice } from "./model/splice.ts"
 import { Watched } from "./model/watched.ts"
-import { openMic, willAsk } from "./net/mic.ts"
+import { forgetsLeave, openMic, willAsk } from "./net/mic.ts"
 
 /** The dictations of the page, by the field they go to. They belong to the field, not to what's drawn of it: one that's left is heard to its end, into its draft. */
 export class Voice extends Watched {
@@ -12,6 +12,8 @@ export class Voice extends Watched {
   asking = false
   /** What went wrong, to be said at its field. */
   trouble: { keep: string; text: string } | undefined
+  /** The field at which it's said, once for good, how Safari stops asking for the microphone. */
+  tip: string | undefined
   private all = new Map<string, Dictation>()
   private fields = new Map<string, (cursor: number) => void>()
   private readonly app: App
@@ -29,6 +31,12 @@ export class Voice extends Watched {
     return () => { if (this.fields.get(keep) === took) this.fields.delete(keep) }
   }
   say(trouble?: Voice["trouble"]) { this.trouble = trouble; this.changed() }
+  tipRead() { this.tip = undefined; this.changed() }
+  private tell(keep: string) {
+    if (!forgetsLeave(navigator.userAgent, matchMedia("(display-mode: standalone)").matches) || localStorage.getItem("mic-tip")) return
+    try { localStorage.setItem("mic-tip", "1") } catch { return } // else it would be said every time
+    this.tip = keep
+  }
 
   /** `from`, `to`: what's selected there, or the cursor; none: the end. */
   begin(keep: string, text: string, from?: number, to?: number) {
@@ -36,6 +44,7 @@ export class Voice extends Watched {
     for (const d of this.all.values()) d.finish() // there's one microphone
     const { app, speech } = this, model = speech.model
     this.trouble = undefined
+    let asked = false
     // A message taken back out of the queue meanwhile was put before what the draft had: it stays there
     let ours = text
     const put = (t: string) => {
@@ -45,7 +54,7 @@ export class Voice extends Watched {
     }
     const d: Dictation = new Dictation({
       call: (m, p, b) => app.link.call(m, p, b, { timeout: 40_000, repeat: false }), online: () => app.link.state === "online",
-      mic: async () => { this.asking = await willAsk(); this.changed(); try { return await openMic() } finally { this.asking = false; this.changed() } },
+      mic: async () => { asked = this.asking = await willAsk(); this.changed(); try { return await openMic() } finally { this.asking = false; this.changed() } },
       model, language: speech.languages(model).join("-"), lacks: () => speech.gone(model),
       keep: put,
       over: (t, cursor, trouble) => {
@@ -53,6 +62,7 @@ export class Voice extends Watched {
         const before = put(t), field = this.fields.get(keep)
         field?.(before + cursor)
         if (trouble) if (field) this.trouble = { keep, text: trouble }; else app.tell(trouble)
+        if (!trouble && asked && field) this.tell(keep)
         this.changed()
         app.renew()
       },

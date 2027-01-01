@@ -31,6 +31,8 @@ Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’un
 
 Cliquez sur le micro près du champ de message. C’est votre ordinateur qui transforme la parole en texte : le son y arrive chiffré et n’est pas conservé. La première fois, la page vous demande si cela vous convient, et le navigateur demande l’accès au micro.
 
+Sur iPhone, Safari redemande l’accès au micro après dix minutes sans dictée et à chaque chargement de la page. Pour qu’il retienne la réponse, touchez le bouton à gauche de l’adresse, puis « Réglages du site web… », « Micro », « Autoriser ». Une page sur l’écran d’accueil n’a pas ce réglage : Safari continuera à y poser la question.
+
 Si l’ordinateur n’a pas encore de modèle vocal, la page propose d’en télécharger un sur celui-ci. Pour en choisir un autre, ouvrez **Réglages**, **Dictée**. Pour supprimer un modèle, passez par l’app.
 
 Si la connexion est coupée, continuez à parler : la page garde le son et l’envoie dès que l’ordinateur est de retour. Sans connexion, une dictée ne peut pas commencer.

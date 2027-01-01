@@ -31,6 +31,8 @@ Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhä
 
 Klicke auf das Mikrofon am Textfeld. Dein Computer macht aus der Sprache Text: Der Ton geht verschlüsselt dorthin und wird nicht aufbewahrt. Beim ersten Mal fragt die Seite, ob das in Ordnung ist, und der Browser bittet um das Mikrofon.
 
+Safari auf dem iPhone fragt nach zehn Minuten ohne Diktat und nach jedem Laden der Seite erneut nach dem Mikrofon. Damit es sich die Antwort merkt, tippe auf die Taste links neben der Adresse, dann auf „Website-Einstellungen …“, „Mikrofon“, „Erlauben“. Eine Seite auf dem Home-Bildschirm hat diese Einstellung nicht: Dort fragt Safari weiterhin.
+
 Hat der Computer noch kein Sprachmodell, bietet die Seite an, eines dorthin zu laden. Ein anderes wählst du unter **Einstellungen**, **Diktat**. Entfernen lässt sich ein Modell in der App.
 
 Bricht die Verbindung ab, sprich einfach weiter: Die Seite behält den Ton und schickt ihn, sobald der Computer wieder da ist. Ohne Verbindung lässt sich kein Diktat beginnen.

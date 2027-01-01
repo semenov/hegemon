@@ -31,6 +31,8 @@ Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos
 
 Pulsa el micrófono junto al campo del mensaje. Tu ordenador convierte la voz en texto: el sonido le llega cifrado y no se guarda. La primera vez, la página pregunta si te parece bien, y el navegador pide permiso para usar el micrófono.
 
+Safari en el iPhone vuelve a preguntar por el micrófono tras diez minutos sin dictar y cada vez que se carga la página. Para que recuerde la respuesta, pulsa el botón a la izquierda de la dirección y luego «Ajustes del sitio web…», «Micrófono», «Permitir». Una página en la pantalla de inicio no tiene ese ajuste: ahí Safari seguirá preguntando.
+
 Si el ordenador aún no tiene un modelo de voz, la página ofrece descargar uno en él. Elige otro en **Ajustes**, **Dictado**. Para quitar un modelo, usa la app.
 
 Si se corta la conexión, sigue hablando: la página guarda el sonido y lo envía cuando el ordenador vuelve. Sin conexión no se puede empezar un dictado.

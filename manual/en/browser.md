@@ -31,6 +31,8 @@ Chats, questions, tasks, files and what a task changed in them, attachments, usa
 
 Press the microphone at the message box. Your computer turns the speech into text: the sound goes there encrypted and isn't kept. The first time, the page asks whether that's all right, and the browser asks for the microphone.
 
+Safari on an iPhone asks for the microphone again after ten minutes without dictation and each time the page is loaded. To have it remember, press the button to the left of the address, then “Website Settings…”, “Microphone”, “Allow”. A page on the Home Screen has no such setting: Safari goes on asking there.
+
 If the computer has no speech model yet, the page offers to download one there. Choose another in **Settings**, **Dictation**. To remove a model, use the app.
 
 If the connection breaks, go on speaking: the page holds the sound and sends it once the computer is back. Without a connection a dictation can't begin.

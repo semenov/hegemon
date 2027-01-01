@@ -31,6 +31,8 @@ Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, us
 
 Clique no microfone ao lado do campo de mensagem. O seu computador transforma a fala em texto: o som chega lá criptografado e não fica guardado. Na primeira vez, a página pergunta se está tudo bem, e o navegador pede acesso ao microfone.
 
+No iPhone, o Safari volta a pedir o microfone depois de dez minutos sem ditado e a cada carregamento da página. Para ele lembrar a resposta, toque no botão à esquerda do endereço e depois em “Ajustes do Site…”, “Microfone”, “Permitir”. Uma página na Tela de Início não tem esse ajuste: ali o Safari continua perguntando.
+
 Se o computador ainda não tiver um modelo de fala, a página se oferece para baixar um nele. Escolha outro em **Ajustes**, **Ditado**. Para remover um modelo, use o app.
 
 Se a conexão cair, continue falando: a página guarda o som e o envia assim que o computador voltar. Sem conexão, não dá para começar um ditado.

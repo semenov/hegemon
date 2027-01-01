@@ -9,6 +9,9 @@ export async function willAsk(): Promise<boolean> {
   try { return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "prompt" } catch { return false }
 }
 
+/** Safari on an iPhone asks anew after ten minutes without the microphone and after every load, unless its menu for the site says otherwise (docs/web-dictation.md, Safari asks again). A page on the Home Screen has no such menu, other browsers have their own. */
+export const forgetsLeave = (agent: string, alone: boolean) => !alone && /iPhone/.test(agent) && /Version\/[\d.]+ .*Safari\//.test(agent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(agent)
+
 /** A phone's screen that goes dark takes the microphone from the page. The browser lets the lock go with a hidden page: asked for anew. */
 function stayAwake(): () => void {
   let over = false, lock: WakeLockSentinel | undefined

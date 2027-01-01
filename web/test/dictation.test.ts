@@ -5,6 +5,7 @@ import { BYTES, loud, Parts, RATE, Resampler, Sound } from "../src/model/sound.t
 import { type Asks, Speech } from "../src/model/speech.ts"
 import { Splice } from "../src/model/splice.ts"
 import { CallError } from "../src/net/link.ts"
+import { forgetsLeave } from "../src/net/mic.ts"
 
 // By the cases of Android's DictationTest.kt: nothing that was said is lost or goes twice, whatever happens to the connection, the server and the microphone.
 
@@ -274,4 +275,22 @@ test("what's asked before the first dictation", async () => {
   // A model the computer has no more isn't held on to
   models = [models[0]]; saved = JSON.stringify({ model: "gone" })
   assert.deepEqual(await speech(["ru"]).before(), { is: "go" })
+})
+
+test("only Safari on an iPhone is told how to keep the leave for the microphone", () => {
+  const phone = (rest: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest}`, safari = phone("Version/27.3 Mobile/15E148 Safari/604.1")
+  assert.equal(forgetsLeave(safari, false), true)
+  assert.equal(forgetsLeave(safari, true), false) // on the Home Screen there's no such menu
+  for (const other of [phone("CriOS/140.0.0.0 Mobile/15E148 Safari/604.1"), phone("FxiOS/140.0 Mobile/15E148 Safari/604.1"), phone("Version/27.0 EdgiOS/140.0 Mobile/15E148 Safari/604.1"),
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15"]) assert.equal(forgetsLeave(other, false), false, other)
+})
+
+test("the consent is asked once: a page loaded anew has it", async () => {
+  let kept: string | null = null
+  const store = { read: () => kept, write: (s: string) => { kept = s } }, model = { id: "gigaam-v4", name: "GigaAM", about: "", languages: ["ru"], state: "ready", size: 1 }
+  const load = () => new Speech({ call: async () => ({ models: [model] }), online: () => true, why: String, tell() {} }, store, ["ru"], false)
+  const first = load()
+  assert.deepEqual(await first.before(), { is: "consent" })
+  first.agree()
+  assert.deepEqual(await load().before(), { is: "go" })
 })
