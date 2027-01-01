@@ -229,20 +229,24 @@ func (r siteRoom) find(port int, fresh bool) (string, error) {
 	return addr, err
 }
 
+var siteListeners = listenersOn // a test opens the port right after
+
 func (r siteRoom) look(port int) (string, error) {
 	if port < 1 || port > 65535 {
 		return "", errNotOurs
 	}
-	all, err := listenersOn(port)
+	all, err := siteListeners(port)
 	if err != nil {
 		return "", err
 	}
 	if len(all) == 0 {
-		if portAnswers(port) { // another user's, the system's
-			return "", errNotOurs
+		if !portAnswers(port) {
+			return "", errNobody
 		}
-		return "", errNobody
-	}
+		if all, err = siteListeners(port); err != nil { // it may have opened since the list was made: a site just started
+			return "", err
+		}
+	} // still none: another user's, the system's
 	table, dirs := processes(), r.dirs()
 	run := 0
 	if s, ok := siteOf(r.chat, port); ok && s.alive() {

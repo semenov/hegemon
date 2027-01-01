@@ -131,6 +131,29 @@ func TestSitePorts(t *testing.T) {
 	_ = two
 }
 
+// A port that opens between the list of listeners and the try to connect is the project's all the same (hgm-yrtrat).
+func TestSiteJustOpened(t *testing.T) {
+	focusSetup(t)
+	emptySites(t)
+	dir, outside := siteChat(t, siteA, "one").mainDir(), t.TempDir()
+	r, _ := roomOfChat(siteA)
+	t.Cleanup(func() { siteListeners = listenersOn })
+	for _, k := range []struct{ dir, want string }{{dir, "running"}, {outside, "busy"}} {
+		opened := false
+		siteListeners = func(port int) ([]listener, error) {
+			all, err := listenersOn(port)
+			if !opened {
+				opened = true
+				siteProgram(t, k.dir, port)
+			}
+			return all, err
+		}
+		if s := r.state(freeTestPort(t)); s.State != k.want {
+			t.Errorf("in %s: %s, want %s", k.dir, s.State, k.want)
+		}
+	}
+}
+
 // A site is told, started by a tap, found again, and ended when nobody looks.
 func TestSiteStart(t *testing.T) {
 	focusSetup(t)
