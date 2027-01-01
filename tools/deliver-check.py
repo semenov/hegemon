@@ -9,7 +9,7 @@ top = Path(tempfile.mkdtemp(prefix="deliver-", dir=os.environ.get("LUNOKOD_TMP")
 project, copy, bins, log, apps = top / "p", top / "copy", top / "bin", top / "log", top / "apps"
 for d in (project / "ios", project / "backend", project / "docs", bins, apps):
     d.mkdir(parents=True)
-env = {k: v for k, v in os.environ.items() if not k.startswith("LUNOKOD")} | {
+env = {k: v for k, v in os.environ.items() if not k.startswith(("LUNOKOD", "HEGEMON", "TOWER"))} | {
     "PATH": f"{bins}:{os.environ['PATH']}", "LUNOKOD_LOCKS": str(top / "locks"), "LUNOKOD_DELIVER": str(top / "deliver"), "LUNOKOD_APPS": str(apps), "LUNOKOD_MAC_EVERY": "0", "LUNOKOD_SERVER_EVERY": "0",
     "LUNOKOD_MACHINE": str(top / "machine.json")}  # an idle computer, whatever this one is doing
 (top / "machine.json").write_text('{"Memory": 34359738368, "Free": 30000000000, "Disk": 900000000000, "DiskFree": 800000000000, "Cores": 10}')

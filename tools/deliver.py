@@ -194,7 +194,7 @@ def changed(x, old, new):
 def leave(x):
     """Leaves a process that puts x in place when its time comes, unless one waits already. It outlives the session and its folder."""
     subprocess.Popen([sys.executable, "-u", str(MAIN / "tools/deliver.py"), "--later", x], cwd="/", start_new_session=True,
-                     env={k: v for k, v in os.environ.items() if not k.startswith("LUNOKOD_") or k in ("LUNOKOD_DELIVER", "LUNOKOD_APPS", "LUNOKOD_LOCKS", "LUNOKOD_MAC_EVERY", "LUNOKOD_SERVER_EVERY")},
+                     env={k: v for k, v in os.environ.items() if not k.startswith(("LUNOKOD_", "HEGEMON_", "TOWER_")) or k in ("LUNOKOD_DELIVER", "LUNOKOD_APPS", "LUNOKOD_LOCKS", "LUNOKOD_MAC_EVERY", "LUNOKOD_SERVER_EVERY")},
                      stdin=subprocess.DEVNULL, stdout=open(HOME / "later.log", "a"), stderr=subprocess.STDOUT)
 
 

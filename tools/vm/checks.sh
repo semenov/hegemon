@@ -85,7 +85,7 @@ builds() { # what's needed from outside: there's no Xcode there
   mkdir -p "$W"
   (cd "$root/backend" && "$root/tools/go.sh" test -c -o "$W/client.test" .) & pids="$pids $!"
   (cd "$root/ios" && xcodegen generate) >/dev/null || die "xcodegen makes no project" # each time: main may have brought files
-  if [[ " $* " =~ " app " || " $* " =~ " server " || " $* " =~ " other " ]]; then
+  if [[ " $* " =~ " app " || " $* " =~ " server " || " $* " =~ " other " || " $* " =~ " cut " ]]; then
     (cd "$root/ios" && xcodebuild -scheme Lunokod -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build) \
       > "$W/build-mac.log" 2>&1 & pids="$pids $!"
   fi
@@ -110,7 +110,7 @@ checks() { # [part ...]
     relay_on; new; good=0 wrong=0
     "part_$part"
     all=$((all + wrong))
-    [ $wrong = 0 ] || into "cat ~/Library/Logs/lunokod.log" > "$SHOTS/$part.log" 2>/dev/null
+    [ $wrong = 0 ] || into "cat ~/Library/Logs/lunokod.log || cat ~/Library/Logs/hegemon.log" > "$SHOTS/$part.log" 2>/dev/null
     echo "$part: $good went well, $wrong didn't"
   done
   echo "pictures of its screen: $SHOTS"
@@ -351,13 +351,17 @@ was_hegemon() { # the old one installed, with a device, a chat and what LUNOKOD_
   if [ -n "${LUNOKOD_VM_DATA:-}" ]; then tar -C "$LUNOKOD_VM_DATA" -cf - . | into "mkdir -p -m 700 $OLD && tar -C $OLD -xf -" || return 1; fi
   put "$W/old/hegemon" .local/bin && put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude; ln -s hegemon ~/.local/bin/tower; ~/.local/bin/hegemon install' || return 1
   soon 60 into '~/.local/bin/hegemon devices' || return 1
-  local l; l=$(into '~/.local/bin/hegemon pair --no-wait' | grep -o 'hegemon://[^ ]*' | head -1)
-  LUNOKOD_E2E_LINK=$l LUNOKOD_SEND_PROJECT=demo LUNOKOD_SEND_MODEL=none LUNOKOD_SEND_TEXT='<<<[{"say":"remember the lighthouse"}]>>>' "$W/client.test" -test.run 'TestSend$' -test.timeout 30s 2>&1 | grep -a '^CHAT' || return 1
-  soon 30 into "grep -rqs lighthouse $OLD/chats $OLD/tails" || return 1
+  soon 60 old_tell || { echo "no first chat"; return 1; }
+  soon 30 into "grep -rqs lighthouse $OLD/chats $OLD/tails" || { echo "no answer"; return 1; }
   sleep 8; into "cd $OLD && $(names) " > "$W/before"; into "shasum < $OLD/identity.json; ~/.local/bin/hegemon devices | wc -l" > "$W/before-keys"
   [ -s "$W/before" ]
 }
-names() { echo "find chats tails tasks topics rooms files secrets images usage inbox.json devices.json -type f ! -name '.*' ! -name '*.tmp' 2>/dev/null | sort"; }
+old_tell() {
+  local l; l=$(into '~/.local/bin/hegemon pair --no-wait' | grep -o 'hegemon://[^ ]*' | head -1)
+  LUNOKOD_E2E_LINK=$l LUNOKOD_SEND_PROJECT=demo LUNOKOD_SEND_MODEL=none LUNOKOD_SEND_TEXT='<<<[{"say":"remember the lighthouse"}]>>>' "$W/client.test" -test.run 'TestSend$' -test.timeout 30s 2>&1 | grep -a '^CHAT'
+}
+names() { # not a .tail: its lines go into the .json as the chat is read
+  echo "find chats tails tasks topics rooms files secrets images usage inbox.json devices.json -type f ! -name '.*' ! -name '*.tmp' ! -name '*.tail' 2>/dev/null | sort"; }
 went_over() { # all that the new name promises
   is "it runs under the new name" soon 90 runs "$1"
   is "the old service is gone, its file too" into '! launchctl list ai.semenov.hegemon >/dev/null 2>&1 && ! ls ~/Library/LaunchAgents/ai.semenov.hegemon.plist 2>/dev/null'
@@ -368,10 +372,11 @@ went_over() { # all that the new name promises
   is "every file of the chats and tasks is there ($(wc -l < "$W/before" | tr -d ' '))" eval '[ -z "$(comm -23 "$W/before" "$W/after")" ] || { comm -23 "$W/before" "$W/after"; false; }'
   into "shasum < $STATE/identity.json; $HG devices | wc -l" > "$W/after-keys"
   is "the keys and the devices are the same" cmp "$W/before-keys" "$W/after-keys"
-  is "as many chats are read as before" eval 'n=$(into "grep -ohE \"loaded [0-9]+ chats\" ~/Library/Logs/lunokod.log" | sort | uniq -c); echo "$n"; [ "$(echo "$n" | wc -l)" -eq 1 ]'
+  is "every chat is read" eval '[ "$(into "grep -ohE \"loaded [0-9]+ chats\" ~/Library/Logs/lunokod.log | tail -1")" = "loaded $(into "ls $STATE/chats/*.json" | wc -l | tr -d " ") chats" ]'
   is "the old commands answer" into '~/.local/bin/hegemon devices && ~/.local/bin/tower devices && [ "$(readlink ~/.local/bin/hegemon)" = lunokod ]'
   tell '<<<[{"cmd":"echo $HEGEMON_CHAT | wc -c; command -v hegemon lunokod"},{"say":"still burning"}]>>>' >/dev/null
   is "an agent answers in it" soon 20 chats_say "still burning"
+  into "shasum < $STATE/identity.json; $HG devices | wc -l" > "$W/before-keys" # that message came from a new device
 }
 
 part_renamed() {
@@ -390,20 +395,34 @@ part_renamed() {
   is "the next update" into "$HG update"
   is "is gone over to" soon 200 moved "$p"
   went_over 9.0.2
-  into 'echo {} > ~/keep; '"$HG"' uninstall --delete-chats; ls -d ~/.local/bin/{lunokod,hegemon,tower}* ~/Library/LaunchAgents/*{lunokod,hegemon}* ~/Library/Logs/{lunokod,hegemon}* ~/.config/{lunokod,hegemon} ~/Library/Application\ Support/{lunokod,hegemon} 2>/dev/null' > "$RUN/left"
+  into 'setopt nonomatch; '"$HG"' uninstall --delete-chats; ls -d ~/.local/bin/{lunokod,hegemon,tower}* ~/Library/LaunchAgents/*{lunokod,hegemon}* ~/Library/Logs/{lunokod,hegemon}* ~/.config/{lunokod,hegemon} ~/Library/Application\ Support/{lunokod,hegemon} 2>/dev/null' > "$RUN/left"
   cat "$RUN/left" | sed 's/^/    left after removing: /'
 }
 
 part_cut() {
   need "a server from before the new name works" was_hegemon || return
-  into 'mkdir -p ~/new'; gzip -dc "$W/files/download/v9.0.1/lunokod-darwin-arm64.gz" > "$W/lunokod"; chmod +x "$W/lunokod"; put "$W/lunokod" new
-  # as the Makefile does it
+  local app=
+  if [ -d "${LUNOKOD_VM_OLD_APP:-/Applications/Hegemon.app}" ]; then # the app from before, if this Mac has one still
+    app=1; put "${LUNOKOD_VM_OLD_APP:-/Applications/Hegemon.app}" /Applications; into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY"
+    is "the app from before connects" soon 60 into '~/.local/bin/hegemon devices | grep -qi mac'
+    sleep 5; shot old-app; into 'osascript -e "quit app id \"ai.semenov.hegemon\""'; sleep 3
+    into "shasum < $OLD/identity.json; ~/.local/bin/hegemon devices | wc -l" > "$W/before-keys"
+  fi
+  gzip -dc "$W/files/download/v9.0.1/lunokod-darwin-arm64.gz" > "$W/lunokod"; chmod +x "$W/lunokod"; put "$W/lunokod" new
+  # As the Makefile does it.
   into 'cd ~/.local/bin && mv ~/new/lunokod lunokod && for n in hegemon tower; do ln -sfn lunokod .$n.link && mv -f .$n.link $n; done'
-  soon 300 into 'test -e ~/Library/LaunchAgents/app.lunokod.server.plist' || no "it doesn't begin to go over"
+  is "it begins to go over" soon 300 into 'test -e ~/Library/LaunchAgents/app.lunokod.server.plist'
   into 'for i in $(seq 150); do pkill -9 -f "(lunokod|hegemon) serve"; sleep 0.$((RANDOM % 9 + 1)); done; true'
   ok "killed again and again while it goes over"
   went_over 9.0.1
-  into "cat ~/Library/Logs/lunokod.log" | grep "the new name" | cut -c1-160 | sort | uniq -c
+  into "cat ~/Library/Logs/lunokod.log" | grep "the new name" | cut -c21-180 | sort | uniq -c
+  [ -n "$app" ] || return
+  put "$root/ios/build/mac/Build/Products/Debug-maccatalyst/Lunokod.app" /Applications
+  app_opens; sleep 20; shot new-app
+  into "shasum < $STATE/identity.json; $HG devices | wc -l" > "$W/after-keys"
+  is "the new app is the same device, tied already" cmp "$W/before-keys" "$W/after-keys"
+  is "it took over the folder of the one before" into 'cd ~/Library/Application\ Support && [ -L ai.semenov.hegemon ] && [ -d app.lunokod/keys ]'
+  into "$HG devices" | sed 's/^/    /'
 }
 
 part_site() {

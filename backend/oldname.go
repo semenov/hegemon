@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -72,10 +73,14 @@ func isOwn(state string) bool {
 var envAdopted = adoptEnv()
 
 func adoptEnv() bool {
+	both := os.Getenv(bothEnv) != ""
 	for _, kv := range os.Environ() {
 		k, v, _ := strings.Cut(kv, "=")
 		for _, old := range []string{"HEGEMON_", "TOWER_"} {
 			if name, ok := strings.CutPrefix(k, old); ok && name != "" {
+				if both && slices.Contains(givenBoth, name) {
+					continue // we gave it as LUNOKOD_X too, and who has taken that away means it: a test server of a script, say
+				}
 				if _, set := os.LookupEnv("LUNOKOD_" + name); !set {
 					os.Setenv("LUNOKOD_"+name, v)
 				}
@@ -84,6 +89,11 @@ func adoptEnv() bool {
 	}
 	return true
 }
+
+// bothEnv says that what sessions are given came under both names.
+const bothEnv = "LUNOKOD_BOTH"
+
+var givenBoth = []string{"CHAT", "SOCKET", "COPY", "TMP", "MAIL", "OUTSIDE"}
 
 func unsetEnv(names ...string) {
 	for _, n := range names {
@@ -102,7 +112,7 @@ func bothNames(env []string) []string {
 			out = append(out, "HEGEMON_"+rest)
 		}
 	}
-	return out
+	return append(out, bothEnv+"=1")
 }
 
 // ---- the folders ----

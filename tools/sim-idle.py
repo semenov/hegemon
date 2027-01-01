@@ -36,7 +36,7 @@ def simulators():  # None: it can't be told now
     return [Device(d['udid'], d['name'], int(m[1]), f"{top}/{d['udid']}") for l in all.values() for d in l
             if d['state'] != 'Shutdown' and (m := re.fullmatch(r'(?:Lunokod|Hegemon) copy (\d+)( iPad| Duo)?', d['name']))]
 def emulators(ps):
-    return [Device(f'emulator-{m[3]}', f'{m[1]}-{m[2]}-{m[3]}', int(m[2]), f'{home}/android/emulator-{m[4]}') for _, c in ps.values()
+    return [Device(f'emulator-{m[4]}', f'{m[1]}-{m[2]}-{m[3]}', int(m[2]), f'{home}/android/emulator-{m[4]}') for _, c in ps.values()
             if (m := re.match(r'\S*/qemu-system\S* .*-avd (lunokod|hegemon)-(\d+)-(\d+) .*-port (\d+)', c))]
 def waiting():  # (what it lacks, its copy) of each heavy command that waits for room (backend/load.go), and their processes
     out, pids = [], set()

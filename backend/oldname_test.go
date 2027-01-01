@@ -93,8 +93,18 @@ func TestOldVariables(t *testing.T) {
 	if os.Getenv("HEGEMON_T1")+os.Getenv("LUNOKOD_T1") != "" {
 		t.Error("it's still there under a name")
 	}
-	if got := bothNames([]string{"A=1", "LUNOKOD_CHAT=x=y"}); !slices.Equal(got, []string{"A=1", "LUNOKOD_CHAT=x=y", "HEGEMON_CHAT=x=y"}) {
+	if got := bothNames([]string{"A=1", "LUNOKOD_CHAT=x=y"}); !slices.Equal(got, []string{"A=1", "LUNOKOD_CHAT=x=y", "HEGEMON_CHAT=x=y", "LUNOKOD_BOTH=1"}) {
 		t.Error(got)
+	}
+	t.Setenv("LUNOKOD_BOTH", "1")
+	t.Setenv("LUNOKOD_SOCKET", "")
+	os.Unsetenv("LUNOKOD_SOCKET")
+	t.Setenv("HEGEMON_SOCKET", "the real one's")
+	t.Setenv("LUNOKOD_T4", "")
+	os.Unsetenv("LUNOKOD_T4")
+	t.Setenv("HEGEMON_T4", "h")
+	if adoptEnv(); os.Getenv("LUNOKOD_SOCKET") != "" || os.Getenv("LUNOKOD_T4") != "h" {
+		t.Error("what a script has taken away from a session's variables came back, or what it set is lost")
 	}
 }
 
