@@ -288,6 +288,19 @@ final class GigaAMEngine {
         return (proj, nextH, nextC)
     }
 
+    #if !arch(arm64)
+    private static func floats(of halves: inout [UInt16], into out: inout [Float]) {
+        let n = vImagePixelCount(out.count)
+        halves.withUnsafeMutableBytes { h in
+            out.withUnsafeMutableBytes { o in
+                var from = vImage_Buffer(data: h.baseAddress, height: 1, width: n, rowBytes: h.count)
+                var to = vImage_Buffer(data: o.baseAddress, height: 1, width: n, rowBytes: o.count)
+                vImageConvert_Planar16FtoPlanarF(&from, &to, 0)
+            }
+        }
+    }
+    #endif
+
     private func decodeRNNT(encProjArr: MLMultiArray, validFrames: Int) {
         guard validFrames > 0 else { return }
         let s1 = encProjArr.strides[1].intValue
@@ -296,6 +309,7 @@ final class GigaAMEngine {
 
         var encFrames = [Float](repeating: 0, count: validFrames * 320)
         if isFP16 {
+            #if arch(arm64)
             let ptr16 = encProjArr.dataPointer.assumingMemoryBound(to: Float16.self)
             for t in 0..<validFrames {
                 let rowBase = t * s1
@@ -304,6 +318,15 @@ final class GigaAMEngine {
                     encFrames[dstBase + d] = Float(ptr16[rowBase + d * s2])
                 }
             }
+            #else
+            // An Intel Mac: Swift has no Float16 there, Accelerate turns the same bits into Float.
+            let bits = encProjArr.dataPointer.assumingMemoryBound(to: UInt16.self)
+            var halves = [UInt16](repeating: 0, count: validFrames * 320)
+            for t in 0..<validFrames {
+                for d in 0..<320 { halves[t * 320 + d] = bits[t * s1 + d * s2] }
+            }
+            Self.floats(of: &halves, into: &encFrames)
+            #endif
         } else {
             let ptr32 = encProjArr.dataPointer.assumingMemoryBound(to: Float.self)
             if s1 == 320 && s2 == 1 {
