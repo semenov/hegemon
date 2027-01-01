@@ -34,6 +34,12 @@ final class SidePages {
         if sides == 0 { (columnRoom, column) = (nil, nil) }
     }
 
+    /// An iPhone Duo folded: what's open stays, over the whole screen (PhoneStack).
+    func folded() {
+        sides -= 1
+        if sides == 0 { (columnRoom, column) = (nil, nil) }
+    }
+
     /// The chats on the screens (ChatScreen). Several screens have the same one for a moment as an iPad's window changes between narrow and
     /// wide: one comes before the last one goes, another only comes and goes.
     private var screens: [(id: UUID, chat: ChatModel)] = []

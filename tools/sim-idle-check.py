@@ -34,6 +34,7 @@ check('it only waits', named([a], (shell, 1, f'zsh -c x {a.id}'), (heavy, shell,
 check('a script given its id', named([a], (shell, 1, f'sh check.sh {a.id}')), {a.name})
 check('3 is not 31, nor its iPad', named([a], (me, 1, 'x Hegemon copy 31'), (shell, 1, 'x Hegemon copy 3 iPad')), set())
 check('the iPad', named([sim(3, ' iPad')], (shell, 1, "x Hegemon copy 3 iPad'")), {'Hegemon copy 3 iPad'})
+check('nor its Duo', named([a], (shell, 1, 'x Hegemon copy 3 Duo')), set())
 q = '/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd hegemon-5-36 -port 5610 -no-window'
 check('its own programs', named([a, b], (me, 1, f'/L/CoreSimulator/Devices/{a.id}/x'), (heavy, 1, q), (shell, 1, 'hegemon make -- /sdk/emulator/emulator -avd hegemon-5-36 -port 5610')), set())
 check('adb', named([b], (me, 1, 'adb -s emulator-5610 shell')), {b.name})

@@ -6,7 +6,7 @@ La misma app que en el iPhone, con más cosas a la vez en la pantalla y, en el M
 
 La lista se queda junto al chat abierto. Si la ventana es lo bastante ancha y el proyecto tiene tareas, estas tienen su propia columna a la derecha. Una tarea abierta desde ahí ocupa el lugar del chat, y la columna se queda.
 
-Una ventana estrecha en el iPad funciona como en el iPhone: una pantalla cada vez.
+Una ventana estrecha en el iPad funciona como en el iPhone: una pantalla cada vez. También un iPhone Duo plegado o en vertical. Desplegado y en horizontal, muestra la lista junto al chat. Lo que estabas escribiendo y lo que tenías abierto se conservan al plegarlo.
 
 ## Archivos
 

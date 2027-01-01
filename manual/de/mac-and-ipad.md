@@ -6,7 +6,7 @@ Dieselbe App wie auf dem iPhone, mit mehr auf einmal auf dem Bildschirm und auf 
 
 Die Liste bleibt neben dem offenen Chat. Ist das Fenster breit genug und hat das Projekt Aufgaben, bekommen sie rechts eine eigene Spalte. Eine dort geöffnete Aufgabe nimmt den Platz des Chats ein, die Spalte bleibt.
 
-Ein schmales Fenster auf dem iPad funktioniert wie auf dem iPhone: ein Bildschirm nach dem anderen.
+Ein schmales Fenster auf dem iPad funktioniert wie auf dem iPhone: ein Bildschirm nach dem anderen. Das gilt auch für ein iPhone Duo, das zugeklappt ist oder hochkant gehalten wird. Aufgeklappt im Querformat steht die Liste neben dem Chat. Beim Auf- und Zuklappen bleibt erhalten, was du gerade tippst und was geöffnet ist.
 
 ## Dateien
 

@@ -6,7 +6,7 @@ La même app que sur l’iPhone, avec plus de choses à l’écran à la fois et
 
 La liste reste à côté du chat ouvert. Quand la fenêtre est assez large et que le projet a des tâches, elles ont leur propre colonne à droite. Une tâche ouverte de là prend la place du chat, et la colonne reste.
 
-Une fenêtre étroite sur l’iPad fonctionne comme sur l’iPhone : un écran à la fois.
+Une fenêtre étroite sur l’iPad fonctionne comme sur l’iPhone : un écran à la fois. Un iPhone Duo aussi, plié ou tenu à la verticale. Déplié à l’horizontale, il montre la liste à côté du chat. Le texte en cours de saisie et ce qui était ouvert restent en place quand on le plie.
 
 ## Fichiers
 

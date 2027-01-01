@@ -52,27 +52,11 @@ struct RootView: View {
                 WideSplit(route: route)
                 #else
                 // The iPad full screen (or a wide half) gets the Mac's layout, a narrow one the phone's.
-                if sizeClass == .regular {
+                // The phone has one of its own, folding too (PhoneStack).
+                if sizeClass == .regular, UIDevice.current.userInterfaceIdiom != .phone {
                     WideSplit(route: route).exampleBar(store.isExample)
                 } else {
-                    NavigationStack(path: pathBinding) {
-                        ChatListView(path: pathBinding)
-                            .navigationDestination(for: Route.self) { r in
-                                switch r {
-                                // .id: a push or a link goes from one chat straight to another, and the
-                                // screen kept the first one's model.
-                                case .chat(let id): ChatScreen(id: id).id(id)
-                                case .draft(let project): DraftChatView(project: project, path: pathBinding).id("draft:" + project)
-                                case .topic(let a): DraftChatView(project: DraftChatView.topic, aside: a, path: pathBinding).id(a)
-                                case .tasks(let from): AllTasksView(from: from)
-                                case .history: DoneHistory()
-                                case .usage: UsageScreen()
-                                case .feed: FeedView { path.append($0) }
-                                case .inbox: InboxView()
-                                }
-                            }
-                    }
-                    .exampleBar(store.isExample)
+                    PhoneStack(path: pathBinding).exampleBar(store.isExample)
                 }
                 #endif
             }
@@ -198,7 +182,7 @@ extension RootView {
         #if targetEnvironment(macCatalyst)
         true
         #else
-        sizeClass == .regular
+        SidePages.shared.on
         #endif
     }
 
@@ -1830,12 +1814,7 @@ struct WideSplit: View {
                     case .inbox:
                         InboxView()
                     case nil:
-                        VStack(spacing: 14) {
-                            Text(store.onTopics ? tr("Pick a topic, or start a new one", "Выберите тему или начните новую") : store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
-                                 : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Theme.ground)
+                        NothingOpen()
                     }
                 }
                 .besideList()

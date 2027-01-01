@@ -9,7 +9,7 @@ What only waits for its turn (hegemon heavy) isn't use, nor the shell around it:
 SIM_IDLE=<seconds> (no wait is longer then), SIM_ONLY=<id or serial>, HEGEMON_LOCKS, SIM_TOP=<folder>, for trying it."""
 import collections, fcntl, glob, json, os, re, subprocess, sys, time
 MOST = 3  # together: a simulator takes 9 GB, packed memory too, an emulator 4 to 5, a build beside them 3, of the Mac's 36
-VERSION = 2  # raise it when this file changes: a newer one takes over from an older that still runs, from another copy
+VERSION = 3  # raise it when this file changes: a newer one takes over from an older that still runs, from another copy
 IDLE = float(os.environ.get('SIM_IDLE', 300)); SOON, OWN = min(60, IDLE), min(20, IDLE); ONLY = os.environ.get('SIM_ONLY')
 home = os.path.expanduser('~/.hegemon')
 top = os.environ.get('SIM_TOP', f'{home}/sims'); locks = os.environ.get('HEGEMON_LOCKS', f'{home}/locks')
@@ -33,7 +33,7 @@ def simulators():  # None: it can't be told now
     try: all = json.loads(run('xcrun', 'simctl', 'list', 'devices', '-j'))['devices']
     except (ValueError, KeyError): return None
     return [Device(d['udid'], d['name'], int(m[1]), f"{top}/{d['udid']}") for l in all.values() for d in l
-            if d['state'] != 'Shutdown' and (m := re.fullmatch(r'Hegemon copy (\d+)( iPad)?', d['name']))]
+            if d['state'] != 'Shutdown' and (m := re.fullmatch(r'Hegemon copy (\d+)( iPad| Duo)?', d['name']))]
 def emulators(ps):
     return [Device(f'emulator-{m[3]}', f'hegemon-{m[1]}-{m[2]}', int(m[1]), f'{home}/android/emulator-{m[3]}') for _, c in ps.values()
             if (m := re.match(r'\S*/qemu-system\S* .*-avd hegemon-(\d+)-(\d+) .*-port (\d+)', c))]
@@ -64,7 +64,7 @@ def named(on, ps, idle):  # those that a running program names; idle: the proces
     out = set()
     for pid, (_, c) in ps.items():
         if pid in idle or '/CoreSimulator/Devices/' in c or re.match(r'\S*(qemu-system|launchd_sim|pgrep|crashpad)', c) or '/emulator/emulator -avd ' in c or 'hegemon-android-idle' in c: continue
-        out |= {d.id for d in on if re.search(re.escape(d.id) + r'(?!\d)|' + re.escape(d.name) + r'(?!\d| iPad)', c)}
+        out |= {d.id for d in on if re.search(re.escape(d.id) + r'(?!\d)|' + re.escape(d.name) + r'(?!\d| iPad| Duo)', c)}
     return out
 def unused(on, used, now, lines, starts):
     """The next to go, and how long nobody has used it; used: when each was in use last."""

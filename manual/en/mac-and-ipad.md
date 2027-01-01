@@ -6,7 +6,7 @@ The same app as on the iPhone, with more on the screen at once, and with keys on
 
 The list stays beside the open chat. When the window is wide enough and the project has tasks, they get a column of their own on the right. A task opened there takes the chat's place, and the column stays.
 
-A narrow window on the iPad works as on the iPhone: one screen at a time.
+A narrow window on the iPad works as on the iPhone: one screen at a time. An iPhone Duo does too, folded or held upright. Unfolded and lying, it has the list beside the chat. What you were typing and what you had open stay as you fold it.
 
 ## Files
 

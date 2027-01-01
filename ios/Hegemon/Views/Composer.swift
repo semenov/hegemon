@@ -22,6 +22,8 @@ struct Composer: View {
     var covered = false
     /// The same for a page beside the list.
     @Environment(\.coveredByPage) private var under
+    @Environment(\.isBesideList) private var beside
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// The chat's tasks, a capsule over the box.
     var tasksLine: TasksLine? = nil
     /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
@@ -117,6 +119,8 @@ struct Composer: View {
             LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom)
             Theme.ground
         }
+        // Over the whole of an unfolded iPhone the column is narrower than the page, which is lighter: its edges were seen.
+        .padding(.horizontal, sizeClass == .regular && !beside ? -400 : 0)
         .ignoresSafeArea()
     }
 
@@ -521,7 +525,8 @@ struct Composer: View {
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             let screen = window?.bounds.height ?? end.maxY
             // The secret sheet's keyboard, or the task editor's, isn't ours to rise with.
-            let h = addingSecret || covered || under ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            // One of no height is none, wherever it is: an iPhone Duo being unfolded says -24, and the box flew to the top.
+            let h = addingSecret || covered || under || end.height < 1 ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
             // Next turn of the run loop: inside the keyboard's animation block UIKit would take
             // the change over and move it on the keyboard's curve instead of ours.
             DispatchQueue.main.async {

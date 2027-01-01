@@ -57,10 +57,10 @@ func TestDevicesGo(t *testing.T) {
 	r.doing("A") // in copy 1
 	workIn(t, main, 902, "hgm-bbbbbb")
 	workIn(t, main, 903, "hgm-cccccc")
-	for i, name := range []string{"Hegemon copy 1", "Hegemon copy 902", "Hegemon copy 902 iPad", "Hegemon copy 9022", "Hegemon copy 902 mine", "My Hegemon copy 902", "iPhone 17", "Hegemon copy 903"} {
+	for i, name := range []string{"Hegemon copy 1", "Hegemon copy 902", "Hegemon copy 902 iPad", "Hegemon copy 902 Duo", "Hegemon copy 9022", "Hegemon copy 902 mine", "My Hegemon copy 902", "iPhone 17", "Hegemon copy 903"} {
 		*sims = append(*sims, simulator{UDID: "ID-" + strconv.Itoa(i), Name: name, State: "Shutdown", Data: filepath.Join(t.TempDir(), "data")})
 	}
-	(*sims)[7].State = "Booted"
+	(*sims)[8].State = "Booted"
 	ours := []string{emulatorMade(t, "hegemon-902-29"), emulatorMade(t, "hegemon-902-36")}
 	theirs := []string{emulatorMade(t, "hegemon-1-36"), emulatorMade(t, "hegemon-902-30"), emulatorMade(t, "hegemon-9022-36"), emulatorMade(t, "other-902-36")}
 
@@ -81,7 +81,7 @@ func TestDevicesGo(t *testing.T) {
 		t.Fatal("too early with little room: ", *gone)
 	}
 	r.c.dropDevices(now.Add(buildShort + time.Minute))
-	if want := []string{"delete ID-1", "delete ID-2"}; !slices.Equal(*gone, want) {
+	if want := []string{"delete ID-1", "delete ID-2", "delete ID-3"}; !slices.Equal(*gone, want) {
 		t.Fatalf("got %q, want %q", *gone, want)
 	}
 	for _, p := range ours {

@@ -8,6 +8,7 @@
 - `docs/manual.md`: the docs for people, `manual/`, eight languages, on the site as lunokod.app/docs: how they are written, checked and put there, how the pictures and schemes are made.
 - `docs/film.md`: the film about the app that makes one want it, made anew by `tools/film.py`: where the words, the stresses and what's pressed are changed, the draft voice, how it is shot on a made-up computer.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, the tasks as a third column, header, Return key, screenshots, UI tests there).
+- `docs/duo.md`: the iPhone Duo: its sizes, the list beside the chat when it's unfolded, what has to survive a fold, folding the simulator.
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling, search in a chat.
 - `docs/inbox.md`: the inbox: questions, permissions and notices from all projects, what a question has to say, comments under questions and tasks, who wrote what (authors), a yes that's carried out.
 - `docs/projects-list.md`: projects, one chat per project, names and folders, old sketches, New, the list and its search, archive, delete, unread; where the rest of it went.

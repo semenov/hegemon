@@ -6,7 +6,7 @@ O mesmo app do iPhone, com mais coisas na tela ao mesmo tempo e, no Mac, com ata
 
 A lista fica ao lado do chat aberto. Quando a janela é larga o bastante e o projeto tem tarefas, elas ganham uma coluna própria à direita. Uma tarefa aberta dali ocupa o lugar do chat, e a coluna continua.
 
-Uma janela estreita no iPad funciona como no iPhone: uma tela por vez.
+Uma janela estreita no iPad funciona como no iPhone: uma tela por vez. O iPhone Duo também, dobrado ou na vertical. Aberto na horizontal, ele mostra a lista ao lado do chat. O que você estava digitando e o que estava aberto continuam lá ao dobrar.
 
 ## Arquivos
 

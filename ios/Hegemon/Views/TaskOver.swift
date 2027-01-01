@@ -101,17 +101,19 @@ private struct TaskOverOpener: ViewModifier {
     @Binding var over: TaskOver?
     @Environment(\.isList) private var isList
     @State private var problem: String?
+    /// It came over the whole screen, on an iPhone Duo still folded: it stays so when that is opened.
+    @State private var covers = false
 
     func body(content: Content) -> some View {
         content.background { // apart: the screen may have a cover and alerts of its own
             Color.clear
                 // Beside the list, where there's one, it's a page there.
                 .onChange(of: over?.id) {
-                    guard let o = over, SidePages.shared.on else { return }
+                    guard let o = over, SidePages.shared.on, !covers else { return covers = over != nil }
                     over = nil
                     SidePages.shared.open(o, fresh: isList)
                 }
-                .fullScreenCover(item: Binding(get: { SidePages.shared.on ? nil : over }, set: { over = $0 })) { o in
+                .fullScreenCover(item: Binding(get: { SidePages.shared.on && !covers ? nil : over }, set: { over = $0 })) { o in
                     if let store = o.chat.store { // not from the environment: a sheet on the Mac doesn't have it
                         TaskOverPage(over: o, store: store) { e in
                             if over != nil { return false }
@@ -119,6 +121,8 @@ private struct TaskOverOpener: ViewModifier {
                             return true
                         }
                         .exampleBar(store.isExample) // it covers the list's
+                        // Opened from a page that was beside the list: this one is left by itself.
+                        .environment(\.leavePage, nil).environment(\.pageSteps, nil).environment(\.coveredByPage, false).environment(\.isBesideList, false)
                     }
                 }
                 // A chat opens (a notification): it would come under the page.

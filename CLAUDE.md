@@ -29,10 +29,10 @@ What each holds in full: `docs/contents.md`.
 - `testing.md`: scratch server, simulator, UI tests, build caches, checks on GitHub
 - `vm.md`: a clean macOS for trying the installation
 - `manual.md`: the docs for people, `manual/`, on lunokod.app/docs: **what a person sees or does changes, so does its page there**, in all eight languages at once (`tools/manual.py --changed`)
-- `film.md`: the film that shows the app, `tools/film.py`: its words, voice, shots
+- `film.md`: the film, `tools/film.py`: its words, voice, shots
 - `look.md`: colors, fonts, icon; before anything visible
 - `chat-ui.md`: the chat's screen: composer, keyboard, replies, answers, scrolling, search in it
-- `mac-ipad.md`: the Mac app and the iPad
+- `mac-ipad.md`: the Mac app and the iPad; `duo.md`: iPhone Duo
 - `inbox.md`: questions, permissions and notices from all projects
 - `projects-list.md`: projects, names, the list, archive
 - `project-chat.md`: the chat as the project's manager, news of tasks

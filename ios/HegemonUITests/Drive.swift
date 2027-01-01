@@ -58,6 +58,11 @@ final class Drive: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         case "back": app.navigationBars.buttons.firstMatch.tap()
         case "type": app.typeText(rest)
+        case "fold": // fold <degrees>: an iPhone Duo's hinge, 0 closed, 180 open
+            guard let hinge = XCUIDevice.shared.hinge else { return "NO HINGE" }
+            hinge.angle = (Double(rest) ?? 0) * .pi / 180
+        case "turn": // turn up|left|right|over
+            XCUIDevice.shared.orientation = ["left": .landscapeLeft, "right": .landscapeRight, "over": .portraitUpsideDown][rest] ?? .portrait
         case "sleep": usleep(UInt32((Double(rest) ?? 1) * 1_000_000))
         case "shot":
             usleep(700_000)

@@ -43,7 +43,7 @@ func avdDir() string { return filepath.Join(homeDir, ".hegemon", "android", "avd
 func devicesOfCopy(n int, sims []simulator) (out []copyDevice) {
 	name := "Hegemon copy " + strconv.Itoa(n)
 	for _, s := range sims {
-		if (s.Name == name || s.Name == name+" iPad") && s.UDID != "" && s.Data != "" {
+		if (s.Name == name || s.Name == name+" iPad" || s.Name == name+" Duo") && s.UDID != "" && s.Data != "" {
 			out = append(out, copyDevice{s.Name, s.UDID, s.State, s.Data, filepath.Join(homeDir, ".hegemon", "sims", s.UDID)})
 		}
 	}
