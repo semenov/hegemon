@@ -32,7 +32,6 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
-import kotlin.math.max
 
 // What the shared code (shared/kotlin) wants of the system, here a computer's. Android has the same names in app/src/main/kotlin/system/Shell.kt: a new
 // one goes into both, or one of the two isn't built. docs/linux-app.md
@@ -107,18 +106,23 @@ fun elapsed() = System.nanoTime() / 1_000_000 + slept
 @Composable fun rememberMicLeave(done: (yes: Boolean, forGood: Boolean) -> Unit): () -> Unit = { done(true, false) }
 @Composable fun rememberNearLeave(done: () -> Unit): (String) -> Unit = { done() }
 
-/** A picture, its longer side at most `side`; an IOException if it isn't one, or has more than `most` pixels. */
-internal fun decodePicture(data: ByteArray, side: Int, most: Long): ImageBitmap = try {
+/** Made smaller by halves (`Room.halvings`): in one step pixels would be left out. `ground`: what's under its see-through parts. */
+internal fun Image.shrunk(to: Pair<Int, Int>, ground: Int = org.jetbrains.skia.Color.TRANSPARENT): Image {
+    fun one(from: Image, w: Int, h: Int) = Surface.makeRasterN32Premul(w, h).use { s ->
+        s.canvas.clear(ground); s.canvas.drawImageRect(from, Rect.makeWH(from.width.toFloat(), from.height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()), SamplingMode.LINEAR, null, true)
+        s.makeImageSnapshot()
+    }
+    val times = Room.halvings(width, height, to); var i = one(this, to.first shl times, to.second shl times)
+    for (n in times - 1 downTo 0) i = i.use { one(it, to.first shl n, to.second shl n) }
+    return i
+}
+
+/** A picture for `room`; an IOException if it isn't one, or has more than `most` pixels. */
+internal fun decodePicture(data: ByteArray, room: Room, most: Long): ImageBitmap = try {
     Codec.makeFromData(Data.makeFromBytes(data)).use { if (it.width.toLong() * it.height > most) throw IOException("too large") }
     Image.makeFromEncoded(data).use { full ->
-        val much = max(full.width, full.height).toFloat() / side
-        if (much <= 1) full.toComposeImageBitmap() else {
-            val w = max(1, (full.width / much).toInt()); val h = max(1, (full.height / much).toInt())
-            Surface.makeRasterN32Premul(w, h).use { s ->
-                s.canvas.drawImageRect(full, Rect.makeWH(full.width.toFloat(), full.height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()), SamplingMode.MITCHELL, null, true)
-                s.makeImageSnapshot().use { it.toComposeImageBitmap() }
-            }
-        }
+        val to = room.size(full.width, full.height)
+        if (to == full.width to full.height) full.toComposeImageBitmap() else full.shrunk(to).use { it.toComposeImageBitmap() }
     }
 } catch (e: IllegalArgumentException) { throw IOException("not a picture", e) }
 

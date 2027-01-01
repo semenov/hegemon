@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,13 +76,15 @@ private val round = RoundedCornerShape(18.dp)
 
 @Composable fun SmallPicture(e: Enclosure, away: (() -> Unit)?) {
     val world = LocalShell.current.world; var viewing by rememberSaveable { mutableStateOf(false) }
-    suspend fun small() = Unpacked.get("${e.id} small", 240) { e.thumb.orEmpty().base64() }
-    val image by produceState<ImageBitmap?>(Unpacked.now("${e.id} small", 240), e.id) { if (value == null) value = try { small() } catch (_: PictureTrouble) { null } }
+    val room = with(LocalDensity.current) { Room(72.dp.roundToPx(), cover = true) }
+    // Of the picture itself: the small one that goes with the message has fewer pixels than this place
+    suspend fun small() = Unpacked.get("${e.id} small", room) { try { world?.enclosed(e) } catch (_: PictureTrouble) { null } ?: e.thumb.orEmpty().base64() }
+    val image by produceState<ImageBitmap?>(Unpacked.now("${e.id} small", room), e.id) { if (value == null) value = try { small() } catch (_: PictureTrouble) { null } }
     Box(Modifier.size(72.dp).clip(round).background(Theme.raised).clickable { viewing = true }) {
         image?.let { Image(it, tr("Picture", "Картинка"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (away != null) Away(Modifier.align(Alignment.TopEnd), away)
     }
-    if (viewing && world != null) Viewer(1, 0, { viewing = false }, { small() }) { Unpacked.get(e.id, 4096) { world.enclosed(e) } }
+    if (viewing && world != null) Viewer(1, 0, { viewing = false }, { small() }) { Unpacked.get(e.id, Room(4096)) { world.enclosed(e) } }
 }
 
 @Composable fun FileChip(e: Enclosure, away: (() -> Unit)?) = Chip(Glyph.Doc, Theme.violet, e.name, LocalShell.current.size(e.size), away)

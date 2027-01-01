@@ -52,6 +52,13 @@ class AttachTest {
     }
     private fun TestScope.wait(ms: Long = 100) { advanceTimeBy(ms); runCurrent() }
     private fun TestScope.opened(s: Store) = s.chat("a").also { s.enter(it); wait() }
+    @Test fun roomForAPicture() {
+        assertEquals(216 to 482, Room(216, cover = true).size(705, 1572)); assertEquals(97 to 216, Room(216).size(705, 1572)); assertEquals(50 to 20, Room(216, cover = true).size(50, 20))
+        assertEquals(4096 to 41, Room(216, cover = true).size(40_000, 400)) // a strip doesn't take all the memory
+        assertEquals(1, Room.halvings(705, 1572, 216 to 482)); assertEquals(2, Room.halvings(864, 1928, 216 to 482)); assertEquals(0, Room.halvings(300, 300, 216 to 216))
+        assertEquals(3, Room.halvings(12_000, 9_000, 216 to 162).also { n -> assertTrue((216L shl n) * (162L shl n) <= 9_000_000) }.coerceAtMost(3))
+    }
+
     private fun picture(bytes: String = "jpeg") = Enclosure(disk.enclose { it.write(bytes.toByteArray()) }, size = bytes.length.toLong(), thumb = "AAAA")
     private fun file(bytes: ByteArray = "pdf".toByteArray()) = Enclosure(disk.enclose { it.write(bytes) }, "Plan.pdf", bytes.size.toLong())
     private val lying get() = folder.root.resolve("enclosed").listFiles().orEmpty().size

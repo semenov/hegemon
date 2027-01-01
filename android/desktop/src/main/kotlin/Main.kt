@@ -134,7 +134,7 @@ private fun begin(args: Array<String>) {
     if (computers.all.isEmpty() && !ThisComputer.forgotten && ThisComputer.there) scope.launch { try { computers.tying.typed(ThisComputer.link()) } catch (e: IOException) { Log.add("no code from the server here") } }
     PairLink.of(link)?.let(computers.tying::opened)
 
-    val icon = resource("icon.png")?.let { BitmapPainter(decodePicture(it, 256, 10_000_000)) }
+    val icon = resource("icon.png")?.let { BitmapPainter(decodePicture(it, Room(256), 10_000_000)) }
     application(exitProcessOnExit = false) {
         val state = remember { placeKept() }; val here = remember { Desk(world, computers, hidden).also { desk = it; Hears.quit = it::quit } }
         LaunchedEffect(Unit) { leave.await(); here.quit() } // a newer one is in place

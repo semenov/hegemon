@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,16 +47,16 @@ import androidx.compose.ui.unit.dp
 val LocalShots = staticCompositionLocalOf<suspend (entry: String, id: String, small: Boolean) -> ByteArray> { { _, _, _ -> throw PictureTrouble("") } }
 
 private val corner = RoundedCornerShape(14.dp)
-private const val CARD = 2000
-private const val WHOLE = 4096
+private val CARD = Room(2000)
+private val WHOLE = Room(4096)
 
 private class Got(val image: ImageBitmap?, val failed: Boolean = false)
 
-@Composable private fun Shot(entry: String, p: QuestionPicture, modifier: Modifier, scale: ContentScale = ContentScale.Fit, whole: Boolean = false) {
+@Composable private fun Shot(entry: String, p: QuestionPicture, modifier: Modifier, scale: ContentScale = ContentScale.Fit, room: Room = CARD, whole: Boolean = false) {
     val shots = LocalShots.current; val key = "shot/${p.id}/s"
-    val got by produceState(Got(Unpacked.now(key, CARD)), p.id, shots) {
-        if (value.image == null) value = try { Got(Unpacked.get(key, CARD) { shots(entry, p.id, true) }) } catch (_: PictureTrouble) { Got(null, true) }
-        if (whole && p.w > 800 && value.image != null) try { value = Got(Unpacked.get("shot/${p.id}", WHOLE) { shots(entry, p.id, false) }) } catch (_: PictureTrouble) {}
+    val got by produceState(Got(Unpacked.now(key, room)), p.id, shots, room) {
+        if (Unpacked.now(key, room).let { it == null || it !== value.image }) value = try { Got(Unpacked.get(key, room) { shots(entry, p.id, true) }) } catch (_: PictureTrouble) { Got(value.image, value.image == null) }
+        if (whole && p.w > 800 && value.image != null) try { value = Got(Unpacked.get("shot/${p.id}", room) { shots(entry, p.id, false) }) } catch (_: PictureTrouble) {}
     }
     val image = got.image
     if (image != null) Image(image, p.name, modifier, Alignment.TopCenter, scale)
@@ -81,14 +82,15 @@ private fun Modifier.framed() = clip(corner).background(Theme.codeBg).border(1.d
     val plain = replies.filter { r -> own.none { it.reply == r } }; var viewing by rememberSaveable { mutableIntStateOf(-1) }
     // As high for its width as the highest of them, within reason
     val shape = own.minOf { it.shape }.coerceIn(1 / if (own.size > 3) 1.5f else 2.2f, 1 / 0.45f)
-    @Composable fun Cell(n: Int, modifier: Modifier) = Box(modifier.aspectRatio(shape).framed().clickable(role = Role.Image) { viewing = n }) { Shot(entry, own[n], Modifier.fillMaxSize()) }
+    val window = roomWide(640.dp); val density = LocalDensity.current
+    @Composable fun Cell(n: Int, modifier: Modifier, wide: Int) = Box(modifier.aspectRatio(shape).framed().clickable(role = Role.Image) { viewing = n }) { Shot(entry, own[n], Modifier.fillMaxSize(), room = Room(wide, 4096)) }
     Column(Modifier.widthIn(max = 640.dp), Arrangement.spacedBy(14.dp)) {
         if (own.size == 3 && shape < 1.7f && own.any { it.reply.length > 14 }) for (n in own.indices) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cell(n, Modifier.width(if (shape < 0.6f) 104.dp else 124.dp)); Box(Modifier.weight(1f)) { Replies(listOf(own[n].reply), on, send) }
+            Cell(n, Modifier.width(if (shape < 0.6f) 104.dp else 124.dp), with(density) { 124.dp.roundToPx() }); Box(Modifier.weight(1f)) { Replies(listOf(own[n].reply), on, send) }
         } else {
             val columns = if (shape > 1.7f || own.size == 1) 1 else if (own.size == 3) 3 else 2
             for (line in own.indices.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (n in line) Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Cell(n, Modifier.fillMaxWidth()); Replies(listOf(own[n].reply), on, send) }
+                for (n in line) Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Cell(n, Modifier.fillMaxWidth(), window / columns); Replies(listOf(own[n].reply), on, send) }
                 repeat(columns - line.size) { Box(Modifier.weight(1f)) }
             }
         }
@@ -102,20 +104,20 @@ private fun Modifier.framed() = clip(corner).background(Theme.codeBg).border(1.d
     if (list.isEmpty()) return
     var viewing by rememberSaveable { mutableIntStateOf(-1) }; val p = list[0]
     if (list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        for (n in list.indices) Box(Modifier.framed().clickable(role = Role.Image) { viewing = n }.size((200 * list[n].shape).coerceIn(90f, 300f).dp, 200.dp)) { Shot(entry, list[n], Modifier.fillMaxSize(), ContentScale.Crop) }
+        for (n in list.indices) Box(Modifier.framed().clickable(role = Role.Image) { viewing = n }.size((200 * list[n].shape).coerceIn(90f, 300f).dp, 200.dp)) { Shot(entry, list[n], Modifier.fillMaxSize(), ContentScale.Crop, with(LocalDensity.current) { Room(90.dp.roundToPx(), 200.dp.roundToPx(), true) }) }
     } else if (p.shape < 0.4f) Box(Modifier.widthIn(max = 460.dp).fillMaxWidth().aspectRatio(0.8f).framed().clickable(role = Role.Image) { viewing = 0 }) { // a sheet: fitted into the height nothing in it could be read
-        Shot(entry, p, Modifier.fillMaxSize(), ContentScale.Crop, true)
+        Shot(entry, p, Modifier.fillMaxSize(), ContentScale.Crop, Room(roomWide(460.dp), 1, true), true)
         Text(tr("Show all", "Показать целиком"), Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(CircleShape).background(Theme.raised).padding(horizontal = 12.dp, vertical = 7.dp), style = ui(13.5, FontWeight.Medium))
-    } else Box(Modifier.heightIn(max = 440.dp).aspectRatio(p.shape, p.shape < 0.8f).framed().clickable(role = Role.Image) { viewing = 0 }) { Shot(entry, p, Modifier.fillMaxSize(), whole = true) }
+    } else Box(Modifier.heightIn(max = 440.dp).aspectRatio(p.shape, p.shape < 0.8f).framed().clickable(role = Role.Image) { viewing = 0 }) { Shot(entry, p, Modifier.fillMaxSize(), room = Room(roomWide(760.dp), with(LocalDensity.current) { 440.dp.roundToPx() }), whole = true) }
     if (viewing >= 0) Large(entry, list, viewing, { viewing = -1 })
 }
 
 /** In a list: small, only to be seen. */
 @Composable fun PictureThumbs(entry: String, list: List<QuestionPicture>) {
     if (list.isEmpty()) return
-    val shape = RoundedCornerShape(10.dp); val some = list.take(4)
+    val shape = RoundedCornerShape(10.dp); val some = list.take(4); val room = with(LocalDensity.current) { Room(60.dp.roundToPx(), 84.dp.roundToPx(), true) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (p in some) Box(Modifier.weight(1f, false).widthIn(max = (84 * p.shape).coerceIn(60f, 200f).dp).fillMaxWidth().heightIn(min = 84.dp, max = 84.dp).clip(shape).background(Theme.codeBg).border(1.dp, Theme.line, shape)) { Shot(entry, p, Modifier.fillMaxSize(), ContentScale.Crop) }
+        for (p in some) Box(Modifier.weight(1f, false).widthIn(max = (84 * p.shape).coerceIn(60f, 200f).dp).fillMaxWidth().heightIn(min = 84.dp, max = 84.dp).clip(shape).background(Theme.codeBg).border(1.dp, Theme.line, shape)) { Shot(entry, p, Modifier.fillMaxSize(), ContentScale.Crop, room) }
         if (list.size > some.size) Text("+${list.size - some.size}", style = ui(13.5, FontWeight.Medium, Theme.muted))
     }
 }

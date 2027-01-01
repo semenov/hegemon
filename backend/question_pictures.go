@@ -278,7 +278,19 @@ func smaller(path string, data []byte, w, h int) []byte {
 	return jpegOf(scaled(img, sw, sh))
 }
 
+// halved makes a picture twice smaller until it's less than twice as large as wanted: in one step ApproxBiLinear leaves
+// pixels out, and small letters fall apart into dots. The kinds that don't would hold a long screenshot in floats, 32 bytes a pixel.
+func halved(img image.Image, w, h int) image.Image {
+	for b := img.Bounds(); b.Dx() >= 2*w && b.Dy() >= 2*h; b = img.Bounds() {
+		half := image.NewRGBA(image.Rect(0, 0, b.Dx()/2, b.Dy()/2))
+		draw.ApproxBiLinear.Scale(half, half.Bounds(), img, b, draw.Src, nil)
+		img = half
+	}
+	return img
+}
+
 func scaled(img image.Image, w, h int) *image.RGBA {
+	img = halved(img, w, h)
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(out, out.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
 	draw.ApproxBiLinear.Scale(out, out.Bounds(), img, img.Bounds(), draw.Over, nil)
@@ -536,7 +548,8 @@ func sideBySide(imgs []image.Image) image.Image {
 		w, h := max(1, int(float64(b.Dx())*k)), max(1, int(float64(b.Dy())*k))
 		x := noteGap + i%cols*(cell+noteGap) + (cell-w)/2
 		y := noteGap + i/cols*(cell+noteGap) + (cell-h)/2
-		draw.ApproxBiLinear.Scale(out, image.Rect(x, y, x+w, y+h), img, b, draw.Over, nil)
+		img = halved(img, w, h)
+		draw.ApproxBiLinear.Scale(out, image.Rect(x, y, x+w, y+h), img, img.Bounds(), draw.Over, nil)
 	}
 	return out
 }

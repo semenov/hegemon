@@ -70,8 +70,8 @@ class Taking(private val context: Context, private val world: World) {
         keep(if (much > 1) b.scale(max(1, (b.width / much).toInt()), max(1, (b.height / much).toInt())) else b).it
     } catch (e: IOException) { Log.add("no picture of a site: ${e.brief}"); null } }
     private fun keep(full: Bitmap): Took.Got {
-        val much = max(max(full.width, full.height) / 240f, 1f)
-        val small = ByteArrayOutputStream().also { full.scale(max(1, (full.width / much).toInt()), max(1, (full.height / much).toInt())).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        val to = Room(240).size(full.width, full.height); val times = Room.halvings(full.width, full.height, to)
+        val small = ByteArrayOutputStream().also { halved(full.scale(to.first shl times, to.second shl times), times).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
         val id = world.disk.enclose { if (!full.compress(Bitmap.CompressFormat.JPEG, 82, it)) throw IOException("no JPEG") }
         return Took.Got(Enclosure(id, size = world.disk.enclosed(id).length(), thumb = small.base64()))
     }

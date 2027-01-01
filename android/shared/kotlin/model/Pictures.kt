@@ -10,6 +10,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.IDN
 import java.net.URL
+import kotlin.math.roundToInt
 
 /** Where a chat's pictures come from: whoever has the connection says it. Fails with words for the person (`PictureTrouble`). */
 interface Pictures {
@@ -31,21 +32,44 @@ private class Lately<V : Any>(private val most: Int, private val size: (V) -> In
     }
 }
 
+/**
+ * The place a picture is shown in, in pixels of the screen: it's whole in there, or with `cover` fills it and is cut by it. Never made larger.
+ * Drawing it smaller than it is leaves pixels out, and small letters fall apart into dots: so it's made as large as it's shown.
+ */
+data class Room(val wide: Int, val high: Int = wide, val cover: Boolean = false) {
+    fun size(w: Int, h: Int): Pair<Int, Int> {
+        val x = wide.toFloat() / w; val y = high.toFloat() / h
+        val much = minOf(if (cover) maxOf(x, y) else minOf(x, y), 1f, if (cover) 4096f / maxOf(w, h) else 1f) // a strip a hundred times longer than wide
+        return maxOf(1, (w * much).roundToInt()) to maxOf(1, (h * much).roundToInt())
+    }
+    companion object {
+        /** More than that isn't unpacked only to be made smaller: 36 MB. */
+        private const val MOST = 9_000_000L
+        /** One step takes four pixels at most into one, whatever it leaves out. So a picture is unpacked 2, 4, 8... times larger than it'll be and then halved that many times. */
+        fun halvings(w: Int, h: Int, to: Pair<Int, Int>): Int {
+            var n = 0; val (x, y) = to
+            while (x.toLong() shl n + 1 <= w && y.toLong() shl n + 1 <= h && (x.toLong() shl n + 1) * (y.toLong() shl n + 1) <= MOST) n++
+            return n
+        }
+    }
+}
+
 /** Unpacked no larger than it's shown: a picture of 48 megapixels takes 190 MB. Kept while there's room, so that scrolling back doesn't unpack it again. */
 object Unpacked {
     /** Few bytes can unpack into gigabytes: a picture's size is looked at first. */
     private const val PIXELS = 100_000_000L
     private val kept = Lately<ImageBitmap>(48 shl 20) { it.width * it.height * 4 }
+    /** As they came: the same one is wanted small in a list, larger on its page and whole in full screen, and the way to the computer may be slow. */
+    private val packed = Lately<ByteArray>(8 shl 20) { it.size }
     /** width / height of those seen: their place is as large as they'll be before they're there. */
     private val shapes = Lately<Float>(500) { 1 }
 
-    fun now(key: String, side: Int): ImageBitmap? = kept["$key@$side"]
+    fun now(key: String, room: Room): ImageBitmap? = kept["$key@$room"]
     fun shape(key: String): Float? = shapes[key]
 
-    /** `side`: the most its longer side may have, in pixels. */
-    suspend fun get(key: String, side: Int, bytes: suspend () -> ByteArray): ImageBitmap = now(key, side) ?: withContext(Dispatchers.Default) {
-        val data = bytes(); ensureActive()
-        (try { decodePicture(data, side, PIXELS) } catch (_: IOException) { throw PictureTrouble(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }).also { kept.put("$key@$side", it); shapes.put(key, it.width.toFloat() / it.height) }
+    suspend fun get(key: String, room: Room, bytes: suspend () -> ByteArray): ImageBitmap = now(key, room) ?: withContext(Dispatchers.Default) {
+        val data = packed[key] ?: bytes().also { if (it.size < 3 shl 20) packed.put(key, it) }; ensureActive()
+        (try { decodePicture(data, room, PIXELS) } catch (_: IOException) { throw PictureTrouble(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }).also { kept.put("$key@$room", it); shapes.put(key, it.width.toFloat() / it.height) }
     }
 
 }

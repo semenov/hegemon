@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
+import androidx.core.graphics.scale
 import androidx.core.view.WindowCompat
 import java.io.File
 import java.io.IOException
@@ -136,13 +138,22 @@ fun elapsed() = SystemClock.elapsedRealtime()
 /** Asks for what the network at home wants (`LocalNetwork.wants`). */
 @Composable fun rememberNearLeave(done: () -> Unit): (String) -> Unit { val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { done() }; return { ask.launch(it) } }
 
-/** A picture, its longer side at most `side`; an IOException if it isn't one, or has more than `most` pixels. */
-internal fun decodePicture(data: ByteArray, side: Int, most: Long): ImageBitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
-    val (w, h) = info.size.let { it.width to it.height }
-    if (w.toLong() * h > most) throw IOException("too large")
-    val much = max(w, h).toFloat() / side
-    if (much > 1) d.setTargetSize(max(1, (w / much).toInt()), max(1, (h / much).toInt()))
-}.asImageBitmap()
+/** Twice smaller, as many times: each pixel is the middle of four, none is left out. */
+internal fun halved(b: Bitmap, times: Int): Bitmap = (1..times).fold(b) { i, _ -> i.scale(max(1, i.width / 2), max(1, i.height / 2)) }
+
+/** A picture for `room`; an IOException if it isn't one, or has more than `most` pixels. */
+internal fun decodePicture(data: ByteArray, room: Room, most: Long): ImageBitmap {
+    var times = 0
+    val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
+        val (w, h) = info.size.let { it.width to it.height }
+        if (w.toLong() * h > most) throw IOException("too large")
+        val to = room.size(w, h); times = Room.halvings(w, h, to)
+        if (to != w to h) d.setTargetSize(to.first shl times, to.second shl times)
+        if (times > 0) d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+    // Where it's drawn from, as the decoder itself leaves them
+    return (if (times == 0) b else halved(b, times).let { it.copy(Bitmap.Config.HARDWARE, false) ?: it }).asImageBitmap()
+}
 
 /** A dialog over everything, the system's bars too. */
 internal val wholeScreen = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)

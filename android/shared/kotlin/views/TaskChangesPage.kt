@@ -151,10 +151,10 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
 
 /** A picture as it was and as it became. */
 @Composable private fun Sides(o: OpenedChange, notText: String) {
-    val rev = o.change?.rev; val side = with(LocalDensity.current) { 1000.dp.roundToPx() }; val gone = o.file.state == FileState.Deleted; val new = o.file.state == FileState.Added
+    val rev = o.change?.rev; val room = Room(roomWide(1000.dp), with(LocalDensity.current) { 520.dp.roundToPx() }); val gone = o.file.state == FileState.Deleted; val new = o.file.state == FileState.Added
     var asked by remember(o) { mutableStateOf(false) }
-    val both by produceState(Pair<ImageBitmap?, ImageBitmap?>(null, null), o) {
-        suspend fun one(old: Boolean) = try { Unpacked.get("${o.key}@$rev $old", side) { o.side(old) } } catch (_: PictureTrouble) { null }
+    val both by produceState(Pair<ImageBitmap?, ImageBitmap?>(null, null), o, room) {
+        suspend fun one(old: Boolean) = try { Unpacked.get("${o.key}@$rev $old", room) { o.side(old) } } catch (_: PictureTrouble) { null }
         if (!new) value = one(true) to null
         if (!gone) value = value.first to one(false)
         asked = true

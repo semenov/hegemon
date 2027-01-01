@@ -59,7 +59,7 @@ internal class Taking(private val world: World) {
             Image.makeFromEncoded(bytes)
         } catch (_: IllegalArgumentException) { return null }
         full.use {
-            val one = jpeg(full, 1568f, 82); val thumb = jpeg(full, 240f, 70)
+            val one = jpeg(full, 1568f, 82); val thumb = full.shrunk(Room(240).size(full.width, full.height), Color.WHITE).use { s -> s.encodeToData(EncodedImageFormat.JPEG, 70)?.use { it.bytes } ?: throw IOException("no JPEG") }
             return Enclosure(world.disk.enclose { it.write(one) }, size = one.size.toLong(), thumb = thumb.base64())
         }
     }

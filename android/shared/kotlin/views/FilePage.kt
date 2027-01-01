@@ -149,12 +149,12 @@ fun Store.fetchFile(name: String?, get: suspend () -> File, then: (File) -> Unit
 }
 
 @Composable fun FilePicture(key: String, bytes: ByteArray?) {
-    val side = with(LocalDensity.current) { 1200.dp.roundToPx() }; var viewing by rememberSaveable { mutableStateOf(false) }; var trouble by remember(key) { mutableStateOf<String?>(null) }
-    suspend fun one(side: Int) = Unpacked.get(key, side) { bytes ?: throw PictureTrouble(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
-    val image by produceState<ImageBitmap?>(null, key) { try { value = one(side) } catch (e: PictureTrouble) { trouble = e.words } }
+    val room = Room(roomWide(1200.dp), 4096); var viewing by rememberSaveable { mutableStateOf(false) }; var trouble by remember(key) { mutableStateOf<String?>(null) }
+    suspend fun one(room: Room) = Unpacked.get(key, room) { bytes ?: throw PictureTrouble(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
+    val image by produceState<ImageBitmap?>(null, key, room) { try { value = one(room) } catch (e: PictureTrouble) { trouble = e.words } }
     val i = image ?: return trouble?.let { Note(it) } ?: Waiting()
     Image(i, tr("Picture", "Картинка"), Modifier.padding(16.dp).widthIn(max = with(LocalDensity.current) { i.width.toDp() }).aspectRatio(i.width.toFloat() / i.height).drawBehind { checks() }.clickable { viewing = true })
-    if (viewing) Viewer(1, 0, { viewing = false }) { one(4096) }
+    if (viewing) Viewer(1, 0, { viewing = false }) { one(Room(4096)) }
 }
 /** Under a picture with nothing behind it. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.checks() {

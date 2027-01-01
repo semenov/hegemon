@@ -164,3 +164,19 @@ func TestPictureCalled(t *testing.T) {
 		}
 	}
 }
+
+// Lines one pixel wide are an even gray in the small one: none is left out.
+func TestSmallerPictureIsEven(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1290, 2000))
+	for y := range 2000 {
+		for x := range 1290 {
+			img.Set(x, y, color.Gray{uint8(y % 2 * 255)})
+		}
+	}
+	small := scaled(img, 200, 310)
+	for y := range 310 {
+		if v := small.RGBAAt(100, y).R; v < 100 || v > 156 {
+			t.Fatalf("line %d is %d", y, v)
+		}
+	}
+}

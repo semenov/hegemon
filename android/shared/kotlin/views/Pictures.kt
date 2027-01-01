@@ -56,11 +56,13 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
@@ -73,7 +75,13 @@ val LocalPictures = staticCompositionLocalOf<Pictures?> { null }
 val LocalGrows = staticCompositionLocalOf<(item: String, by: Int) -> Unit> { { _, _ -> } }
 
 private val corner = RoundedCornerShape(14.dp)
-private const val LARGE = 4096
+private val LARGE = Room(4096)
+
+/** How wide a picture may be here, in pixels: by the window, in steps, so that a window being drawn wider doesn't unpack them anew at every pixel. */
+@Composable internal fun roomWide(most: Dp): Int {
+    val window = LocalWindowInfo.current.containerSize.width
+    return with(LocalDensity.current) { val step = 200.dp.roundToPx(); minOf((window + step - 1) / step * step, most.roundToPx()).coerceAtLeast(1) }
+}
 
 /** One as it's shown, and why not if it isn't. */
 private class Shown(val image: ImageBitmap?, val trouble: String? = null)
@@ -83,19 +91,20 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
     val pictures = LocalPictures.current; val item = LocalItem.current; val grows by rememberUpdatedState(LocalGrows.current); val density = LocalDensity.current
     val web = remember(src) { WebPicture.of(src) }; val key = if (web != null) src else "$item/$src"
     var asked by remember(src) { mutableIntStateOf(if (web?.allowed == false) 0 else 1) }
-    val side = with(density) { 760.dp.roundToPx() }; var viewing by rememberSaveable { mutableStateOf(false) }
+    val room = Room(roomWide(760.dp), with(density) { 360.dp.roundToPx() }); var viewing by rememberSaveable { mutableStateOf(false) }
     var high by remember { mutableIntStateOf(0) }; var wide by remember { mutableIntStateOf(0) }
     suspend fun bytes() = web?.load() ?: (pictures ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))).file(item, src)
-    val shown by produceState(Shown(Unpacked.now(key, side)), key, asked) {
-        if (value.image != null || asked == 0) return@produceState
-        value = Shown(null)
+    val shown by produceState(Shown(Unpacked.now(key, room)), key, asked, room) {
+        Unpacked.now(key, room)?.let { if (it !== value.image) value = Shown(it); return@produceState }
+        if (asked == 0) return@produceState
+        if (value.image == null) value = Shown(null)
         value = try {
             val had = Unpacked.shape(key) != null
-            val image = Unpacked.get(key, side, ::bytes)
+            val image = Unpacked.get(key, room, ::bytes)
             // One that came after a tap grows downwards: it's looked at
             if (!had && web == null && wide > 0) with(density) { grows(item, (minOf(wide.toFloat(), image.width.toFloat()) * image.height / image.width).coerceAtMost(360.dp.toPx()).toInt() - high) }
             Shown(image)
-        } catch (e: PictureTrouble) { Shown(null, e.words) }
+        } catch (e: PictureTrouble) { if (value.image != null) value else Shown(null, e.words) }
     }
     Column(modifier.fillMaxWidth().onSizeChanged { high = it.height; wide = it.width }, Arrangement.spacedBy(6.dp)) {
         val image = shown.image; val shape = Unpacked.shape(key); val name = alt.ifEmpty { src.substringAfterLast('/') }
@@ -118,10 +127,10 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
 
 /** What a step gave: a screenshot, a picture it read. */
 @Composable fun PictureStrip(item: String, count: Int, modifier: Modifier = Modifier) = Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-    val pictures = LocalPictures.current; var viewing by rememberSaveable { mutableIntStateOf(-1) }; val side = with(LocalDensity.current) { 280.dp.roundToPx() }
+    val pictures = LocalPictures.current; var viewing by rememberSaveable { mutableIntStateOf(-1) }; val room = with(LocalDensity.current) { Room(60.dp.roundToPx(), 120.dp.roundToPx(), true) }
     for (n in 0..<count) {
         val key = "$item/$n"
-        val image by produceState(Unpacked.now(key, side), key) { if (value == null && pictures != null) value = try { Unpacked.get(key, side) { pictures.of(item, n) } } catch (_: PictureTrouble) { null } }
+        val image by produceState(Unpacked.now(key, room), key) { if (value == null && pictures != null) value = try { Unpacked.get(key, room) { pictures.of(item, n) } } catch (_: PictureTrouble) { null } }
         val shape = RoundedCornerShape(10.dp); val it = image; val ratio = it?.let { i -> i.width.toFloat() / i.height } ?: Unpacked.shape(key) ?: 1f
         Box(Modifier.size(width = (120 * ratio).coerceIn(60f, 280f).dp, height = 120.dp).clip(shape).background(Theme.raised).border(1.dp, Theme.line, shape).clickable(it != null) { viewing = n }, Alignment.Center) {
             if (it != null) Image(it, tr("Picture", "Картинка"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Sign(Glyph.Photo, 17, Theme.faint)
@@ -132,10 +141,10 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
 
 /** The person's own pictures: small ones come with the message, the picture itself when it's looked at. */
 @Composable fun Thumbs(item: String, small: List<String>) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-    val pictures = LocalPictures.current; var viewing by rememberSaveable { mutableIntStateOf(-1) }; val side = with(LocalDensity.current) { 176.dp.roundToPx() }
-    suspend fun thumb(n: Int) = Unpacked.get("$item/$n small", side) { try { Base64.getMimeDecoder().decode(small[n]) } catch (_: IllegalArgumentException) { throw PictureTrouble("") } }
+    val pictures = LocalPictures.current; var viewing by rememberSaveable { mutableIntStateOf(-1) }; val room = with(LocalDensity.current) { Room(88.dp.roundToPx(), cover = true) }
+    suspend fun thumb(n: Int) = Unpacked.get("$item/$n small", room) { try { Base64.getMimeDecoder().decode(small[n]) } catch (_: IllegalArgumentException) { throw PictureTrouble("") } }
     for (n in small.indices) {
-        val image by produceState<ImageBitmap?>(Unpacked.now("$item/$n small", side), item, n) { if (value == null) value = try { thumb(n) } catch (_: PictureTrouble) { null } }
+        val image by produceState<ImageBitmap?>(Unpacked.now("$item/$n small", room), item, n) { if (value == null) value = try { thumb(n) } catch (_: PictureTrouble) { null } }
         Box(Modifier.size(88.dp).clip(corner).background(Theme.userBubble).clickable { viewing = n }, Alignment.Center) {
             image?.let { Image(it, tr("Picture", "Картинка"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Sign(Glyph.Photo, 17, Theme.muted)
         }
