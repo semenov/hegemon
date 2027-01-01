@@ -270,10 +270,10 @@ part_server() {
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
   is "it says the version" screen wait "Version 9.0.2" 40
 
-  screen key esc; sleep 1
-  kill $relay # no network
-  is "no connection: the list shows this Mac's server is alive" screen wait "connection to the internet" 90
+  kill $relay # no network; the app here goes to the server directly (docs/devices.md), so only the settings tell of it
+  is "no connection: the settings say so, the server is alive" screen wait "connection to the internet" 90
   shot offline
+  screen key esc; sleep 1
   into "mv ~/.local/bin/hegemon ~/good; printf '#!/bin/sh\n[ \"\$1\" = serve ] && exit 1\nexec ~/good \"\$@\"\n' > ~/.local/bin/hegemon; chmod +x ~/.local/bin/hegemon; kill -9 $(server_pid)"
   is "one that ends at its start: it says so" screen wait "The server doesn't start" 60
   shot fails
@@ -308,7 +308,10 @@ part_other() {
   d=$(there pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ')
   screen click 1513,1023; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
-  is "the digits connect it to the other computer, whose agent is ready: it begins at once" screen wait "Usage" 40
+  is "the digits connect it to the other computer, and it asks to work directly" screen wait "Work directly at home" 40
+  shot directly
+  screen click "Continue" 5; screen click "Allow" 10 # macOS's own question about the local network
+  is "the other computer's agent is ready: it begins at once" screen wait "Usage" 40
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
