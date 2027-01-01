@@ -223,7 +223,7 @@ class Store(val computer: Paired, private val world: World) {
             if ((connection as? Connection.Offline)?.trouble.let { it != null && it != Trouble.Removed }) connection = Connection.Connecting
         }
         // Away for long: the socket is dead, or will turn out to be, and checking it would cost seconds. The clock says it also where the app was frozen meanwhile.
-        if (leftAt?.let { world.clock() - it > linger } == true) conn.drop("back after a while")
+        if (leftAt?.let { world.clock() - it > linger } == true) conn.drop("back after a while") else if (!active) conn.back()
         leftAt = null
         active = true
         tellPage()

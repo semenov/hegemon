@@ -85,9 +85,11 @@ internal class Pretend : Net {
     inner class Wire(/** Null: by the relay. */ val host: String? = null) : RelaySocket {
         /** It never opens. */
         var shut = false
+        /** Nobody listens there. */
+        var refused = false
         /** Says welcome, and then nothing that the computer has sealed. */
         var impostor = false
-        override suspend fun ready() { if (shut) kotlinx.coroutines.awaitCancellation() }
+        override suspend fun ready() { if (refused) throw java.net.ConnectException("Failed to connect").initCause(IOException("connect failed: ECONNREFUSED (Connection refused)")); if (shut) kotlinx.coroutines.awaitCancellation() }
         private val out = Channel<ByteArray>(Channel.UNLIMITED)
         override val incoming get() = out
         override var closeCode = 0
@@ -569,6 +571,34 @@ class DirectTest {
         val n = far.wires.size
         all.networkChanged(); wait()
         assertEquals("the direct one stays", n, far.wires.size)
+    }
+
+    /** The server goes over to a new version: it refuses for a moment, and the relay doesn't see it yet either. Back directly as soon as it listens. */
+    @Test fun theServerStartsAnew() = test { all ->
+        local.now("home")
+        val s = tied(all)
+        far.home = { it.refused = true }; far.refuses = { it.breaks(RelaySocket.offline) }
+        val n = far.relayed.size
+        far.wires.last { it.open }.breaks(); wait(150)
+        assertEquals("the relay at once, not after the direct one's head start", n + 1, far.relayed.size)
+        wait(850)
+        assertEquals(Connection.Connecting, s.connection)
+        far.home = {}; wait(300)
+        assertEquals(Connection.Online, s.connection)
+        assertTrue(s.direct)
+        assertEquals(1, far.wires.count { it.open })
+    }
+
+    /** Away for half a minute, and the connection died meanwhile without a word: back in 1.5 s, not 4. */
+    @Test fun backWithADeadOne() = test { all ->
+        val s = tied(all)
+        all.pause(); far.wires.last().dead = true; wait(30_000)
+        val n = far.wires.size
+        all.start(); wait(1_400)
+        assertEquals(n, far.wires.size)
+        wait(300)
+        assertEquals(Connection.Online, s.connection)
+        assertTrue(far.wires.size > n)
     }
 
     /** Somebody else's network, where another device has that address: a moment's wait, then the relay, and next time no wait at all. */

@@ -3,6 +3,7 @@ package app.lunokod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,16 +52,28 @@ class Whereabouts(private val id: String, private val disk: Disk) {
 /**
  * Opens a connection straight to the computer, at the first of its addresses where it really is: one may be another device's by now, and in somebody
  * else's network anybody may answer there. So it counts only once the computer has said something sealed (`Handshake.shake`, `direct`).
+ * Who refuses there is asked again for so long (`again`, ms), and the first refusal is told (`refused`): a server going over to a new version is there within a second.
  * Whoever calls it closes what's in `made` but the one it takes (`closeBut`): a result may be lost on its way back if the caller is cancelled.
  */
-suspend fun Net.directly(near: Any, info: DirectInfo, computer: Paired, own: ByteArray, made: MutableCollection<RelaySocket>, pairing: Handshake.Pairing? = null): Opened = coroutineScope {
+suspend fun Net.directly(near: Any, info: DirectInfo, computer: Paired, own: ByteArray, made: MutableCollection<RelaySocket>, pairing: Handshake.Pairing? = null, again: Long = 0, refused: () -> Unit = {}): Opened = coroutineScope {
     val came = Channel<Result<Opened>>(Channel.UNLIMITED)
     val turn = Mutex() // one handshake after another: a code is good for one
     val tries = info.at.map { host ->
         launch {
             came.send(attempt {
-                val socket = connect(host, info.port, near).also { made += it }
-                within(4_000) { socket.ready() }
+                var left = again / AGAIN
+                var open: RelaySocket? = null
+                while (open == null) {
+                    val s = connect(host, info.port, near).also { made += it }
+                    attempt { within(4_000) { s.ready() } }.onSuccess { open = s }.onFailure { e ->
+                        made -= s; s.close()
+                        if (!e.isRefusal) throw e
+                        refused()
+                        if (left-- <= 0) throw e
+                        delay(AGAIN)
+                    }
+                }
+                val socket = open
                 turn.withLock { Handshake.shake(socket, computer.key.base64(), own, pairing, 3_000, direct = computer.id) }
             })
         }
@@ -76,6 +89,11 @@ suspend fun Net.directly(near: Any, info: DirectInfo, computer: Paired, own: Byt
         throw why
     } finally { tries.forEach { it.cancel() } }
 }
+
+private const val AGAIN = 200L
+
+/** The address is right as far as it goes, but nobody listens there. Android's word for it, and Java's on a computer. */
+private val Throwable.isRefusal get() = generateSequence(this) { it.cause }.take(5).any { e -> e is IOException && e.message.orEmpty().let { "ECONNREFUSED" in it || "Connection refused" in it } }
 
 fun MutableCollection<RelaySocket>.closeBut(taken: RelaySocket?) { forEach { if (it !== taken) it.close() }; clear() }
 

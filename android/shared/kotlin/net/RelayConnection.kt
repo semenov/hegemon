@@ -110,6 +110,10 @@ class RelayConnection(
         val handshake: Long = 15_000,
         /** For any sign of life from a connection that's being checked. */
         val probe: Long = 4_000,
+        /** The same just back on the screen or in another network: there the old connection is more often dead than slow. */
+        val back: Long = 1_500,
+        /** Who refuses at the computer's address is asked again for so long, beside the relay. */
+        val refused: Long = 2_000,
         /** Quiet for so long, a connection is checked before the next request: a phone holds on to dead sockets for minutes. */
         val idle: Long = 12_000,
         /** A connection being opened that says nothing for so long gets another beside it: one begun in a lift comes to life late, a new one at once. */
@@ -150,6 +154,9 @@ class RelayConnection(
     private var words = 0L
     /** How long a word may take here, by how long connecting took. */
     private var patience = 0L
+    /** The same just back, until then. */
+    private var hurry = 0L
+    private var hurryUntil = 0L
 
     // A long message goes in parts, each a frame, if the computer takes that: over a slow network a picture took the whole way for minutes, nothing
     // got past it, and the connection was given up as dead, time and again (docs/bad-network.md)
@@ -194,10 +201,13 @@ class RelayConnection(
     private fun direct(near: Any): DirectInfo? = if (near == Here) portHere(computer.id)?.let { DirectInfo(it, listOf(Here.ADDRESS)) } else place?.direct
 
     /** The phone's way out is another one. A direct connection stays if the network at home is the same: it doesn't go by that. */
-    fun networkChanged() { scope.launch { if (open == null || here == null || here != near()) letGo("another network") } }
+    fun networkChanged() { scope.launch { if (open == null || here == null || here != near()) letGo("another network") else hurryUntil = clock() + 3_000 } }
 
     /** The network at home has come or gone, or the system lets us into it now. */
     suspend fun nearChanged() = withContext(line) { if (here == null) tryDirect(soon = true) else if (here != near()) letGo("out of the network") }
+
+    /** The app is on the screen again: what there is has to prove itself quickly. */
+    fun back() { scope.launch { hurryUntil = clock() + 3_000 } }
 
     /** For good. */
     fun close() { scope.launch { shaking.toList().forEach { it.close() }; reset(RelayError.Lost()); sink.close(); scope.cancel() } }
@@ -318,7 +328,7 @@ class RelayConnection(
             try {
                 val heard = CompletableDeferred<Unit>().also { sign = it }
                 val id = nextID++ // its answer has nobody waiting: it's the sign that counts
-                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); heard(o, heard, maxOf(timing.probe, patience, atLeast)) } catch (_: RelayError) { false }
+                val ok = try { say(o, buildJsonObject { put("id", id); put("method", "GET"); put("path", "/api/version") }); heard(o, heard, if (clock() < hurryUntil) maxOf(hurry, atLeast) else maxOf(timing.probe, patience, atLeast)) } catch (_: RelayError) { false }
                 if (!ok && o === open) { Log.add("the connection is dead"); reset(RelayError.Lost(), o) }
                 ok && o === open
             } finally { probing = null; sign = null }
@@ -342,6 +352,7 @@ class RelayConnection(
             val info = if (near != null) withContext(io) { direct(near) } else null
             if (near != null && info != null) both(own, near, info) else take(byRelay(own), null)
             patience = (clock() - began).coerceAtMost(10_000) // a word is one way there and back, opening took three or four
+            hurry = maxOf(timing.back, patience)
             Log.add("connected in ${clock() - began} ms${if (here != null) ", directly" else ""}")
         } catch (e: Exception) {
             Log.add("couldn't connect: ${e.brief}")
@@ -391,7 +402,7 @@ class RelayConnection(
         val came = Channel<Pair<Any?, Result<Opened>>>(Channel.UNLIMITED)
         val over = CompletableDeferred<Unit>()
         val tries = listOf(
-            scope.launch { came.send(near to attempt { net.directly(near, info, computer, own, shaking) }); over.complete(Unit) },
+            scope.launch { came.send(near to attempt { net.directly(near, info, computer, own, shaking, again = timing.refused) { over.complete(Unit) } }); over.complete(Unit) },
             scope.launch { withTimeoutOrNull(ahead) { over.await() }; came.send(null to attempt { byRelay(own) }) })
         try {
             val (way, first) = came.receive()
