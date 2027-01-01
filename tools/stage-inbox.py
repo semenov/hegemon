@@ -10,7 +10,7 @@ S=os.path.abspath(sys.argv[1]); ru='ru' in sys.argv[2:]; tr=lambda en,r: r if ru
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ('state/chats','state/tasks','bin'): os.makedirs(f'{S}/{d}',exist_ok=True)
 json.dump(dict(projects_dir=S+'/projects'),open(S+'/config.json','w'))
-shutil.copy(root+'/backend/hegemon',S+'/bin/hegemon')
+if not os.path.exists(S+'/bin/hegemon'): shutil.copy(root+'/backend/hegemon',S+'/bin/hegemon')
 mock=open(root+'/tools/claude-mock.py').read()
 a='def steps(text):\n'; assert mock.count(a)==1
 mock=mock.replace(a,a+'''    words = text.split("</hegemon-note>")[-1].lower()
