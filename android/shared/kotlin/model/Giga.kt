@@ -18,7 +18,7 @@ import kotlin.math.sin
  * GigaAM v4 (Sber, MIT) in ONNX, INT8, 640 ms ahead: voice/giga.go in Kotlin, step for step, with the same files. The sound's spectrum is ours, then 64
  * frames of it at once go through the encoder, and a greedy decoder writes the words. What's written is never taken back.
  */
-class Giga(dir: File) : Ears {
+class Giga(dir: File, graph: Boolean = true) : Ears {
     private val env = OrtEnvironment.getEnvironment()
     private val words = File(dir, "tokens.e2e.txt").readLines().map { it.substringBefore(' ') }
     private val sessions = ArrayList<OrtSession>()
@@ -26,13 +26,21 @@ class Giga(dir: File) : Ears {
 
     init {
         check(words.size >= BLANK) { "${words.size} words in the vocabulary" }
-        fun open(name: String) = OrtSession.SessionOptions().use { o ->
+        fun open(name: String, graph: ByteArray? = null) = OrtSession.SessionOptions().use { o ->
             o.setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)); o.setInterOpNumThreads(1)
-            o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            o.setOptimizationLevel(if (graph == null) OrtSession.SessionOptions.OptLevel.ALL_OPT else OrtSession.SessionOptions.OptLevel.NO_OPT)
             o.addConfigEntry("session.intra_op.allow_spinning", "0") // between two steps it would warm the phone for nothing
-            env.createSession(File(dir, "v4_rnnt_640ms_$name.onnx").path, o).also { sessions += it }
+            if (graph != null) o.addConfigEntry("session.model_external_initializers_file_folder_path", dir.path)
+            (if (graph != null) env.createSession(graph, o) else env.createSession(File(dir, "v4_rnnt_640ms_$name.onnx").path, o)).also { sessions += it }
         }
-        try { front = open("stream_frontend"); step = open("stream_step.int8"); dec = open("e2e_decoder"); joint = open("e2e_joint") } catch (e: Throwable) { close(); throw e }
+        /** The large one. Its own graph is made of 8800 nodes, most of which count sizes that are always the same here, and that's where the time of loading went:
+         * ours has them worked out, and reads the weights from the same file (tools/speech/gigaam_graph.py). */
+        fun encoder(): OrtSession {
+            try { if (graph) return open("stream_step.int8", Giga::class.java.getResourceAsStream("/speech/${dir.name}.step.onnx")?.use { it.readBytes() } ?: error("no graph for ${dir.name}")) }
+            catch (e: Exception) { Log.add("speech: not by our graph: ${e.brief}") }
+            return open("stream_step.int8")
+        }
+        try { front = open("stream_frontend"); step = encoder(); dec = open("e2e_decoder"); joint = open("e2e_joint") } catch (e: Throwable) { close(); throw e }
     }
     override fun close() { sessions.forEach { it.close() }; sessions.clear() }
     override fun begin(): Hearing = Said()

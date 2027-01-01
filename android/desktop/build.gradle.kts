@@ -51,6 +51,7 @@ sourceSets.main {
     kotlin.srcDir("../shared/kotlin")
     kotlin.srcDir(config)
     resources.srcDir(shared)
+    resources.srcDir("../shared/resources")
 }
 
 /** Which computer it's built for, "linux-arm64", "linux-x64", "macos-arm64": this one, or -Pfor. The window is drawn by a library of each system's own. */

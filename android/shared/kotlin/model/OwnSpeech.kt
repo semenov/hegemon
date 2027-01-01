@@ -171,7 +171,7 @@ class OwnSpeech(private val world: World, private val speech: Speech) {
         try {
             // On the disk before the memory is taken: the app may be ended for it
             speech.keep(speech.kept.copy(trying = true)); withContext(world.writing) {}
-            withContext(line) { h = (ears ?: world.phone.open(home).also { ears = it }).begin() }
+            withContext(line) { h = (ears ?: world.clock().let { t -> world.phone.open(home).also { ears = it; Log.add("speech: the model is in memory after ${world.clock() - t} ms") } }).begin() }
             return work(h!!).also { fine = true }
         } catch (e: CancellationException) { fine = true; throw e } finally {
             withContext(NonCancellable) {

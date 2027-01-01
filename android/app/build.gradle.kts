@@ -30,6 +30,7 @@ android {
     }
     // The code that has nothing of Android in it, the window on a computer is built of it too (docs/linux-app.md)
     sourceSets.getByName("main").kotlin.directories.add("../shared/kotlin")
+    sourceSets.getByName("main").resources.directories.add("../shared/resources")
     buildTypes {
         release {
             isMinifyEnabled = true

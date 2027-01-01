@@ -49,6 +49,9 @@ class Dictation(private val world: World, private val store: Store, private val 
     fun seconds() = ((world.clock() - startedAt) / 1000).coerceAtLeast(0)
 
     private var tappedAt = 0L
+    /** What the first words waited for, in ms after the tap: the log says it once for each dictation. */
+    private val marks = LinkedHashMap<String, Long>()
+    private fun mark(what: String) { if (what !in marks) marks[what] = world.clock() - tappedAt }
     private var mic: Mic? = null
     private var sound = Sound()
     private var parts = DictationParts.of(world.mostSound)
@@ -67,7 +70,7 @@ class Dictation(private val world: World, private val store: Store, private val 
     fun start(from: Int? = null, to: Int? = from) {
         if (active) return
         splice = Splice.of(field.text, from, to)
-        heard = ""; error = null; sound = Sound(); parts = DictationParts.of(world.mostSound); allIn = false; tappedAt = world.clock(); startedAt = tappedAt
+        heard = ""; error = null; sound = Sound(); parts = DictationParts.of(world.mostSound); allIn = false; tappedAt = world.clock(); startedAt = tappedAt; marks.clear()
         session = UUID.randomUUID().toString(); told = false
         phase = Phase.Starting
         world.dictating = this
@@ -77,7 +80,7 @@ class Dictation(private val world: World, private val store: Store, private val 
             val m = world.mic(); mic = m
             try { withContext(world.io) { m.open() } } catch (e: MicTrouble) { return@launch fail(e.text) }
             if (phase != Phase.Starting) return@launch
-            startedAt = world.clock(); phase = Phase.Recording
+            startedAt = world.clock(); phase = Phase.Recording; mark("microphone")
             listen()
         }
     }
@@ -169,7 +172,7 @@ class Dictation(private val world: World, private val store: Store, private val 
         while (if (here) hear() else talk()) { here = !here; Log.add("dictation: goes on ${if (here) "here" else "by the computer"}") }
     }
     /** What's understood so far. Heard again from the start, it's shorter than what's shown until it has caught up. */
-    private fun shows(part: String) { val text = parts.with(part); answered = true; preparing = false; if (text.length >= heard.length && text != heard) { heard = text; field.typed() } }
+    private fun shows(part: String) { val text = parts.with(part); answered = true; preparing = false; if (heard.isEmpty() && text.isNotEmpty() && "words" !in marks) { mark("words"); Log.add("dictation: after the tap, ms: " + marks.entries.joinToString { "${it.key} ${it.value}" }) }; if (text.length >= heard.length && text != heard) { heard = text; field.typed() } }
     /** The person is asked, and the sound stays. True: all of it once more. */
     private suspend fun asked(why: String?): Boolean {
         waiting = false
@@ -198,12 +201,13 @@ class Dictation(private val world: World, private val store: Store, private val 
         while (true) {
             try {
                 val text = own.using { h ->
-                    val gate = VoiceGate(voice); var at = 0
+                    val gate = VoiceGate(voice); var at = 0; mark("model")
                     while (true) {
                         while (!done && sound.size - at < STEP) delay(TICK)
                         val (all, whole) = reach(at); val to = minOf(all, at + MOUTHFUL); val last = whole && to == all
                         val piece = sound.part(at, to); at = to
-                        val text = own.feed(h, withContext(world.work) { gate.feed(piece, last) }, last)
+                        val voiced = withContext(world.work) { gate.feed(piece, last) }; if (voiced.isNotEmpty()) mark("voice")
+                        val text = own.feed(h, voiced, last)
                         if (last) { Log.add("dictation: ${gate.summary}"); gate.voice?.let { voice = it; world.speech.spoke(it) }; return@using text }
                         shows(text)
                     }
@@ -273,8 +277,8 @@ class Dictation(private val world: World, private val store: Store, private val 
         /** What goes at least, 0.15 s of it, and at most. */
         private const val STEP = 4_800
         private const val BITE = 10 * BYTES
-        /** Here, after the time the model took to load: the words don't come all at once. */
-        private const val MOUTHFUL = 2 * BYTES
+        /** Here, after the time the model took to load: the words don't come all at once: a step of the model. */
+        private const val MOUTHFUL = BYTES * 16 / 25
         /** How long somebody else may have the microphone: nobody expects to be recorded again after a long call. And how long it's tried when nobody has it. */
         private const val PATIENCE = 120_000L
         private const val EFFORT = 10_000L
