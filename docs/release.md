@@ -56,7 +56,7 @@ The app for Android lies beside them, `android-v…`, the window for Linux, `lin
 2. The check on GitHub, by hand, on that same commit: `gh workflow run check.yml --ref main`, 5 to 20 minutes, in the background, longer when GitHub has no free Mac (0.1.1: twice not, then `gh run rerun <id> --failed`) (`docs/testing.md`, GitHub). It costs nothing and publishes nothing, so it needs no yes. If main moves on
    meanwhile, the check has to be run again: nothing is merged between it and the release.
 3. **With the user's yes**: `tools/release.sh 0.1.0 --publish`. It refuses what isn't main, a commit whose latest check hasn't passed (none, still going, failed), a number that isn't higher, or Macs' files not signed and checked by Apple.
-4. What changed, in words for people, nothing of the user's: `gh release edit v0.1.1 --notes-file <file>` right after; the script only writes the install command. English, a short Russian part at the end.
+4. What changed, in words for people, nothing of the user's: `gh release edit v0.1.1 --notes-file <file>` right after; the script only writes the install command. English, a short Russian part at the end. The files: `docs/releases/`.
    README.md too: what it says of the released version (the browser's page isn't in 0.1.1, the start of a new project's first message goes to the relay with it), and how one gets the apps.
    The same in `manual/en/privacy.md` and `what-is-lunokod.md` (the exception for 0.1.1 goes with the next release), then the site: `docs/manual.md`.
 5. Look at what's out: `tools/vm.sh test site` (a clean Mac), and an update of the version before. For that `tools/vm.sh up` and that version installed with a chat *before* publishing, then `hegemon update` there.
