@@ -3,7 +3,7 @@
   tools/android-release.py            builds it, signs it with our key, checks it: dist/android-<version>
   tools/android-release.py --publish  also puts it on GitHub: only with the user's yes, from main, pushed
 The version is versionName in android/app/build.gradle.kts, raised by hand. The key is on this Mac only (docs/mine.md); Gradle never sees it."""
-import datetime, glob, hashlib, os, re, shutil, subprocess, sys, zipfile
+import datetime, glob, hashlib, licences, os, re, shutil, subprocess, sys, zipfile
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.path.expanduser('~')
 key = f'{home}/.config/hegemon/android/release.p12'; password = f'{home}/.config/hegemon/android/release.password'
 sdk = f'{home}/Library/Android/sdk'; tools = sorted(glob.glob(sdk + '/build-tools/*'))[-1]; repo = 'semenov/hegemon'
@@ -45,13 +45,7 @@ open(out + '/android.txt', 'w').write(f'hegemon-android {version} {hashlib.sha25
 # What's inside of others', by the lists they were published with; Apache's own text comes with Gradle
 cache = home + '/Library/Caches/hegemon-gradle'
 tree = sh('tools/android.sh', 'gradle', '-q', ':app:dependencies', '--configuration', 'releaseRuntimeClasspath')
-parts = sorted({(g, a, (to or v)) for g, a, v, to in re.findall(r'--- ([\w.-]+):([\w.-]+)(?::([\w.-]+))?(?: -> ([\w.-]+))?', tree)})
-lines, unknown = [], []
-for g, a, v in parts:
-    pom = glob.glob(f'{cache}/caches/modules-2/files-2.1/{g}/{a}/{v}/*/*.pom')
-    names = re.findall(r'<license>.*?<name>(.*?)</name>', open(pom[0], errors='replace').read(), re.S) if pom else []
-    if not names: unknown.append(f'{g}:{a}:{v}')
-    lines.append(f"{g}:{a}:{v}\t{', '.join(names) or '?'}")
+lines, unknown = licences.table(cache, tree)
 texts = [('Apache License 2.0', sorted(glob.glob(f'{cache}/wrapper/dists/gradle-*/*/gradle-*/LICENSE'))[-1]), ('ONNX Runtime', root + '/android/app/src/main/assets/licenses/onnxruntime.txt'), ('Icons', root + '/android/app/src/main/assets/licenses/icons.txt')]
 with open(out + '/THIRD-PARTY.txt', 'w') as f:
     f.write('\n'.join(lines) + '\n\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n')

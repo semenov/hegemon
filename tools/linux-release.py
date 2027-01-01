@@ -5,7 +5,7 @@
   tools/linux-release.py --trial <folder> [--key <file>] [--version 0.1.1] [x64|arm64]
                                      with the doors for trials (HEGEMON_RELAY, HEGEMON_UPDATES), signed with a throwaway key, made if it isn't there
 The version is in android/desktop/build.gradle.kts, raised by hand. The key is the server's releases' (docs/mine.md)."""
-import argparse, concurrent.futures, datetime, glob, hashlib, io, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request, zipfile
+import argparse, concurrent.futures, datetime, glob, hashlib, io, licences, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request, zipfile
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.path.expanduser('~'); repo = 'semenov/hegemon'
 # Eclipse Temurin, OpenJDK's own code; it runs from glibc 2.17 on. For each release: the latest of 21 (api.adoptium.net/v3/assets/latest/21/hotspot), its sums from there
 JAVA = '21.0.13.1_2'
@@ -62,17 +62,11 @@ def package(arch, version, out, work, notices):
     size = sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(d) for f in fs)
     step(f'{arch}: {os.path.getsize(name) / 1e6:.0f} MB, unpacked {size / 1e6:.0f} MB'); return name
 
-def licences():
+def others():
     """What's inside of others', by the lists they were published with. Java's own texts are in java/legal."""
     store = f'{home}/Library/Caches/hegemon-gradle' if sys.platform == 'darwin' else f'{home}/.gradle'
     tree = gradle('-q', ':desktop:dependencies', '--configuration', 'runtimeClasspath', '-Pfor=linux-x64')
-    parts = sorted({(g, a, (to or v)) for g, a, v, to in re.findall(r'--- ([\w.-]+):([\w.-]+)(?::([\w.-]+))?(?: -> ([\w.-]+))?', tree)}); lines, unknown = [], []
-    for g, a, v in parts:
-        pom = glob.glob(f'{store}/caches/modules-2/files-2.1/{g}/{a}/{v}/*/*.pom')
-        if pom and '<license>' not in open(pom[0], errors='replace').read(): pom = glob.glob(f'{store}/caches/modules-2/files-2.1/{g}/*-parent/{v}/*/*.pom') # it's said once for all of them
-        names = re.findall(r'<license>.*?<name>(.*?)</name>', open(pom[0], errors='replace').read(), re.S) if pom else []
-        if not names: unknown.append(f'{g}:{a}:{v}')
-        lines.append(f"{g}:{a}:{v}\t{', '.join(names) or '?'}")
+    lines, unknown = licences.table(store, tree)
     if unknown: step('no licence found for ' + ', '.join(unknown))
     texts = ''.join(f'\n==== {n}\n\n{open(root + p).read()}\n' for n, p in (('Lunokod', '/NOTICE'), ('Skia', '/android/desktop/licenses/skia.txt'), ('Bouncy Castle', '/android/desktop/licenses/bouncycastle.txt'), ('dbus-java', '/android/desktop/licenses/dbus.txt'), ('ONNX Runtime', '/android/app/src/main/assets/licenses/onnxruntime.txt'), ('Icons', '/android/app/src/main/assets/licenses/icons.txt'), ('Apache License 2.0', '/LICENSE')))
     return '\n'.join(lines) + f'\n\nJava: Eclipse Temurin {JAVA}, GPL 2 with the Classpath Exception, the texts are in java/legal; its sources: https://github.com/adoptium/temurin21-binaries/releases\nThe fonts Exo 2 and JetBrains Mono: SIL Open Font License 1.1, https://openfontlicense.org\n' + texts
@@ -101,7 +95,7 @@ def main():
     public = sh('../go.sh', 'run', '.', 'key', key, cwd=root + '/tools/release').strip().splitlines()[-1]
     if not o.trial and f'releaseKey = "{public}"' not in open(root + '/backend/release.go').read(): stop(f"{key} isn't the key in backend/release.go")
     for a in archs: step(f'building {a}'); gradle(':desktop:window', f'-Pfor=linux-{a}', f'-PappVersion={version}', *([f'-PreleaseKey={public}'] if o.trial else ['-Preleased']), show=True)
-    notices = licences()
+    notices = others()
     with tempfile.TemporaryDirectory(dir=out) as work, concurrent.futures.ThreadPoolExecutor() as pool: files = list(pool.map(lambda a: package(a, version, out, work, notices), archs))
     commit = sh('git', 'rev-parse', '--short=12', 'HEAD').strip()
     with open(out + '/linux.txt', 'w') as f:
