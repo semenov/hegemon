@@ -187,3 +187,24 @@ func TestOursByEitherName(t *testing.T) {
 		}
 	}
 }
+
+// After an uninstall: the links that lead to nothing go, one that still leads somewhere stays, and so does what's no link.
+func TestDropOldLinks(t *testing.T) {
+	emptyState(t)
+	home := homeDir
+	homeDir = realPath(t.TempDir())
+	defer func() { homeDir = home }()
+	bin := filepath.Join(homeDir, "bin")
+	os.MkdirAll(filepath.Join(homeDir, ".config", nowWord), 0o755)
+	os.MkdirAll(bin, 0o755)
+	os.Symlink(filepath.Join(homeDir, ".config", nowWord), filepath.Join(homeDir, ".config", oldWord))
+	os.Symlink(filepath.Join(homeDir, "."+nowWord), filepath.Join(homeDir, "."+oldWord))
+	os.Symlink(nowWord, filepath.Join(bin, oldWord))
+	os.Symlink(oldWord, filepath.Join(bin, "tower"))
+	dropOldLinks(bin)
+	for p, want := range map[string]bool{filepath.Join(homeDir, ".config", oldWord): true, filepath.Join(homeDir, "."+oldWord): false, filepath.Join(bin, oldWord): false, filepath.Join(bin, "tower"): false} {
+		if _, err := os.Lstat(p); (err == nil) != want {
+			t.Errorf("%s: there %v, want %v", p, err == nil, want)
+		}
+	}
+}

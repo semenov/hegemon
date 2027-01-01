@@ -347,6 +347,17 @@ func dropOldService() {
 	}
 }
 
+// dropOldLinks takes away the links at the old paths, after an uninstall, where they lead to nothing any more.
+func dropOldLinks(bin string) {
+	for _, p := range []string{filepath.Join(bin, "tower"), filepath.Join(bin, oldWord), filepath.Join(homeDir, ".config", oldWord), filepath.Join(homeDir, "."+oldWord),
+		filepath.Join(logsDir(), oldWord+".log"), filepath.Join(stateHome(), oldWord)} {
+		fi, err := os.Lstat(p)
+		if _, to := os.Stat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 && errors.Is(to, os.ErrNotExist) {
+			os.Remove(p)
+		}
+	}
+}
+
 // serviceName is what we're known by to whoever starts us: under the old name as long as it's only that one.
 func serviceName() string {
 	if !isFile(serviceFile(serviceLabel)) && isFile(serviceFile(oldService)) {

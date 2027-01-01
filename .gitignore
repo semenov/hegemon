@@ -1,5 +1,6 @@
 /backend/tower
 /backend/lunokod
+/backend/hegemon
 ios/build/
 ios/*.xcodeproj
 ios/Local.xcconfig

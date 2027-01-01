@@ -353,6 +353,7 @@ func uninstall(args []string) error {
 		os.Remove(oldProgram(path))
 		fmt.Println("✓ The program is removed: " + path)
 	}
+	dropOldLinks(filepath.Dir(path))
 	if out, err := removeWindow(*drop); err != nil {
 		fmt.Printf("! The window couldn't be removed: %v %s\n", err, out)
 	} else if out != "" {
