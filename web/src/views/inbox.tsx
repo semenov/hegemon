@@ -15,6 +15,7 @@ import { Composer } from "./composer.tsx"
 import { FromItem, QuestionPictures, Thumbs } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { hideKeyboard } from "./keyboard.ts"
+import { MenuPress } from "./menu.tsx"
 import { AuthorName, Beacon, CopyLine, IconPress, Output, Press } from "./parts.tsx"
 import { Text, Words } from "./prose.tsx"
 import { Comments } from "./task.tsx"
@@ -148,7 +149,7 @@ export function EntryPage({ id, narrow }: { id: string; narrow: boolean }) {
   </div>
   return <section className="pane side main entry-pane">
     <header><IconPress of={three && (!from || from.at === "home") ? "cross" : "left"} label={three && (!from || from.at === "home") ? tr("Close", "Закрыть") : tr("Back", "Назад")} onClick={leave} /><div className="head-name" />
-      {page && !e.closed && e.kind === "question" && <More><button onClick={() => act(() => app.drop(e))}><Icon of="cross" size={15} />{tr("Leave it unanswered", "Оставить без ответа")}</button></More>}</header>
+      {page && !e.closed && e.kind === "question" && <MenuPress acts={() => [{ name: tr("Leave it unanswered", "Оставить без ответа"), of: "cross", go: () => act(() => app.drop(e)) }]} />}</header>
     {page ? <div className="page" onClick={hideKeyboard} onTouchMove={hideKeyboard} data-reply={talks ? keep : undefined}>{e.chat && e.item ? <FromItem chat={e.chat} item={e.item}>{body}</FromItem> : body}</div>
       : <div className="wait">{trouble ? <p className="muted">{trouble}</p> : <span className="spinner big" />}</div>}
     {page && talks && <Composer key={keep} keep={keep} hint={tr("Write a comment", "Написать комментарий")} send={speak} />}
@@ -156,12 +157,6 @@ export function EntryPage({ id, narrow }: { id: string; narrow: boolean }) {
 }
 /** Looks again while it's there. */
 function Again({ look }: { look(): void }) { useEvery(2500, "", look); return null }
-
-/** What can be done with it besides. */
-function More({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  return <><IconPress of="dots" label={tr("More", "Ещё")} onClick={() => ref.current?.togglePopover()} /><div ref={ref} popover="auto" className="entry-menu" onClick={() => ref.current?.hidePopover()}>{children}</div></>
-}
 
 /** What it says, by its parts, and the buttons. */
 function Inside({ e, whole, act }: { e: InboxEntry; whole?: EntryWhole; act(f: () => Promise<unknown>): void }) {
