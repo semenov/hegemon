@@ -30,7 +30,7 @@ class Disk(private val dir: File) {
     @Synchronized fun saveList(id: String, m: JsonObject) {
         try { if (computers().all.any { it.id == id }) listFile(id).writeAside(m.toString().toByteArray()) } catch (e: IOException) { Log.add("couldn't keep the list: ${e.brief}") }
     }
-    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); foldersFile(id).delete(); triedFile(id).delete(); File(dir, "drafts/$id").deleteRecursively() }
+    @Synchronized fun forget(id: String) { listFile(id).delete(); wayFile(id).delete(); foldersFile(id).delete(); triedFile(id).delete(); File(dir, "drafts/$id").deleteRecursively(); File(dir, "pictures/$id").deleteRecursively() }
 
     /** The folders open in each project's files, by its name. */
     private fun foldersFile(id: String) = File(dir, "folders/$id.json")
@@ -85,6 +85,17 @@ class Disk(private val dir: File) {
     @Synchronized fun tried(id: String): Map<String, SameAgain.Tried> = try { triedFile(id).takeIf { it.exists() }?.readBytes()?.json()?.read(triedAnswers) } catch (_: IOException) { null }.orEmpty()
     @Synchronized fun saveTried(id: String, all: Map<String, SameAgain.Tried>) {
         if (all.isEmpty()) triedFile(id).delete() else written("an answer's number") { if (computers().all.any { it.id == id }) triedFile(id).writeAside(wire.encodeToString(triedAnswers, all).toByteArray()) }
+    }
+
+    // Messages' pictures as the chat shows them (OpenChat.sent): over the limit those put there first go, and come from the computer again
+
+    private fun pictureFile(computer: String, key: String) = File(dir, "pictures/$computer/${Crypto.sha(key.toByteArray()).take(16).joinToString("") { "%02x".format(it) }}")
+    fun picture(computer: String, key: String): ByteArray? = try { pictureFile(computer, key).takeIf { it.exists() }?.readBytes() } catch (_: IOException) { null }
+    @Synchronized fun keepPicture(computer: String, key: String, bytes: ByteArray, most: Long = 60L shl 20) {
+        if (computers().all.none { it.id == computer }) return
+        written("a picture") { pictureFile(computer, key).writeAside(bytes) }
+        val all = File(dir, "pictures/$computer").listFiles().orEmpty(); var sum = all.sumOf { it.length() }
+        if (sum > most) for (f in all.sortedBy { it.lastModified() }) { if (sum <= most) break; sum -= f.length(); f.delete() }
     }
 
     // What goes with them: pictures and files, each by its number (Enclosure.kt)

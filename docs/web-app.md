@@ -62,6 +62,8 @@ hgm-m5jpq6, Dec 31. Attached in a chat, a task and a new project; shown in messa
 - **Order**: a message waits for the files of those written before it. A break in the connection: it goes on by itself, as words do.
 - **Showing** (`views/enclosed.tsx`): over the page. What a file is, is read from its bytes, never from its name (`kindOf`). Pictures, text with the line a link points at, Markdown; a PDF opens in a new tab (the CSP lets nothing be put into the page); all else is only downloaded.
 - **Only a PDF gets an address that can be opened** (`blob:`), an SVG a `data:` one inside `<img>`: a page or a drawing out of a project would run as ours. HTML is shown as text. No picture from the net is fetched.
+- **A message's own picture** (`SentPicture`; hgm-w2fdm4, Jan 1): `thumb`, 240 px, was stretched three times over on an iPhone. It still gives the place its size; `image?…&small=1` (800 px) is laid over it, so nothing moves.
+  One sent from here is put there from what was attached (`Pictures.put`) and never asked for. They're kept in memory only: `relay/privacy.*.md` names all that a browser keeps, and pictures aren't in it.
 - A picture is fetched 900 points before it's seen; the observer's `root` has to be what scrolls, or its margin does nothing. One that comes, or doesn't, above what one reads leaves that in its place (`still`).
 - A task's report has its question's shared pictures in it already: the card there shows only those of the answers.
 

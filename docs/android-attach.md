@@ -10,7 +10,7 @@ Android's.
 - **A picture shown small is made for its place** (`Room`, `Unpacked.get`), in the screen's pixels, by halves (`Room.halvings`): in one step, or drawn smaller than it is, pixels are left out and small letters fall apart into dots.
   The same in the Linux window (`Image.shrunk`) and for the small pictures of questions on the server (`halved`). A new place for pictures says its own `Room`, never a side taken at random.
 - **The composer's small picture is made of the picture itself**, not of `thumb`: that one is 240 px on its longer side, as the iPhone's, so a screenshot's is 108 wide. `thumb` goes with the message for the chat's history,
-  where such a picture stays a little soft on both; the whole one isn't fetched for it, for the traffic. The agent gets the picture itself, which this doesn't touch.
+  where it's only what is there at once: the sharp one takes its place (`Pictures.sent`, 800 px by `image?…&small=1`; hgm-w2fdm4, Jan 1), kept on the device (`Disk.keepPicture`, 60 MB for each computer). The agent gets the picture itself, which this doesn't touch.
 - **`Enclosure`** is one such file; the draft and the outbox name it, and it's deleted when the computer has the message. What nobody names is swept at the start, after an hour.
 - **A secret's value is never on the disk**, not in the draft either. A message with one that wasn't sent, after the app was ended, has "Back to the field" in place of "Send again".
 - **Files are sealed piece by piece** (`Crypto.seal` with streams, Bouncy Castle): Android's own ChaCha20 holds the whole file in memory until its end. They go to the address the computer names, by http only to one at home. While a file is on its way

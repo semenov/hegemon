@@ -69,6 +69,16 @@ class AttachTest {
     private lateinit var world: World
     private val post = "/api/chats/a/messages"
 
+    @Test fun aSentPictureComesOnce() = test { s ->
+        takes = { m -> if (m.text("path")!!.contains("/image?")) 200 to """{"data":"${"sharp".toByteArray().base64()}","media_type":"image/jpeg"}""" else null }
+        val c = opened(s); val path = "/api/chats/a/image?item=u-1&n=0&small=1"; val got = ArrayList<String>()
+        repeat(2) { launch { got += String(c.sent("u-1", 0)) }; wait() }
+        assertEquals(listOf("sharp", "sharp"), got); assertEquals(1, far.asked(path).size)
+        disk.keepPicture(far.id, "b", ByteArray(8), most = 10) // the limit: what's been there longest goes
+        assertNull(disk.picture(far.id, "a/u-1/0")); assertEquals(8, disk.picture(far.id, "b")!!.size)
+        disk.forget(far.id); assertNull(disk.picture(far.id, "b"))
+    }
+
     @Test fun sealedPieceByPiece() {
         val key = Crypto.bytes(32)
         for (n in listOf(0, 1, 63, 64, 65_536, 65_537, 300_001)) {

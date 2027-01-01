@@ -353,6 +353,13 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
         val e = m?.enclosed?.filter { it.picture }?.getOrNull(n) ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
         return world.enclosed(e)
     }
+    override val online get() = store.connection == Connection.Online
+    /** Kept on the device: each comes from the computer once. */
+    override suspend fun sent(item: String, n: Int): ByteArray {
+        if (item.startsWith(LOCAL)) return of(item, n)
+        val key = "$id/$item/$n"; val disk = world.disk; val computer = store.computer.id
+        return withContext(world.io) { disk.picture(computer, key) } ?: picture("image?item=${encoded(item)}&n=$n&small=1").also { world.scope.launch(world.writing) { disk.keepPicture(computer, key, it) } }
+    }
     override suspend fun file(item: String, src: String) = picture("picture?item=${encoded(item)}&src=${encoded(src)}")
     private suspend fun picture(what: String): ByteArray = try {
         (store.call("GET", "/api/chats/$id/$what", timeout = 40_000) as? JsonObject)?.bytes("data") ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))

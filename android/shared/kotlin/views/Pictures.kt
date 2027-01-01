@@ -139,12 +139,17 @@ private class Shown(val image: ImageBitmap?, val trouble: String? = null)
     if (viewing >= 0) Viewer(count, viewing, { viewing = -1 }) { n -> Unpacked.get("$item/$n", LARGE) { (pictures ?: throw PictureTrouble("")).of(item, n) } }
 }
 
-/** The person's own pictures: small ones come with the message, the picture itself when it's looked at. */
+/** The person's own pictures: small ones come with the message and are there at once, sharp ones take their place when they're here; the picture itself when it's looked at. */
 @Composable fun Thumbs(item: String, small: List<String>) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
     val pictures = LocalPictures.current; var viewing by rememberSaveable { mutableIntStateOf(-1) }; val room = with(LocalDensity.current) { Room(88.dp.roundToPx(), cover = true) }
     suspend fun thumb(n: Int) = Unpacked.get("$item/$n small", room) { try { Base64.getMimeDecoder().decode(small[n]) } catch (_: IllegalArgumentException) { throw PictureTrouble("") } }
     for (n in small.indices) {
-        val image by produceState<ImageBitmap?>(Unpacked.now("$item/$n small", room), item, n) { if (value == null) value = try { thumb(n) } catch (_: PictureTrouble) { null } }
+        // By the number the computer gives the message, so the same one stays once it has it
+        val key = "${if (item.startsWith(LOCAL)) "u-" + item.removePrefix(LOCAL) else item}/$n sent"
+        val image by produceState(Unpacked.now(key, room) ?: Unpacked.now("$item/$n small", room), key, pictures, pictures?.online) {
+            if (value == null) value = try { thumb(n) } catch (_: PictureTrouble) { null }
+            if (pictures != null) try { value = Unpacked.get(key, room) { pictures.sent(item, n) } } catch (_: PictureTrouble) {}
+        }
         Box(Modifier.size(88.dp).clip(corner).background(Theme.userBubble).clickable { viewing = n }, Alignment.Center) {
             image?.let { Image(it, tr("Picture", "Картинка"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Sign(Glyph.Photo, 17, Theme.muted)
         }

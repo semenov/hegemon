@@ -114,11 +114,9 @@ struct SharePage: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(given.pictures.enumerated()), id: \.offset) { i, p in
-                        if let im = UIImage(data: p.thumb) {
-                            Image(uiImage: im).resizable().scaledToFill().frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 16, style: .continuous))
-                                .overlay(alignment: .topTrailing) { cross { given.drop(picture: i) } }
-                                .accessibilityIdentifier("share.picture")
-                        }
+                        GivenPicture(data: p.data, thumb: p.thumb).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 16, style: .continuous))
+                            .overlay(alignment: .topTrailing) { cross { given.drop(picture: i) } }
+                            .accessibilityIdentifier("share.picture")
                     }
                     ForEach(Array(given.files.enumerated()), id: \.offset) { i, f in
                         VStack(alignment: .leading, spacing: 2) {
@@ -254,5 +252,17 @@ struct SharePage: View {
     private var nowhere: some View {
         end("laptopcomputer.and.iphone", tr("No computer yet", "Компьютера пока нет"),
             tr("Open Lunokod and connect your computer. If it's connected, open Lunokod once, and share again.", "Откройте Lunokod и подключите компьютер. Если он уже подключён, просто откройте Lunokod один раз и поделитесь снова."))
+    }
+}
+
+/// Made for its place out of the picture itself: the small one that goes with a message is soft there.
+private struct GivenPicture: View {
+    let data: Data
+    let thumb: Data
+    @State private var sharp: UIImage?
+
+    var body: some View {
+        Color.clear.overlay { if let im = sharp ?? UIImage(data: thumb) { Image(uiImage: im).resizable().scaledToFill() } }
+            .task(id: data) { sharp = SharePicture.scaled(CGImageSourceCreateWithData(data as CFData, nil), 480) }
     }
 }

@@ -118,6 +118,7 @@ final class Computers {
         ShareInbox.shared.forget(computer: id)
         NoteAnswers.shared.forget(computer: id)
         SiteData.forget(computer: id)
+        KeptPictures.here.forget(id)
         #if !targetEnvironment(macCatalyst)
         LiveWork.shared.forget(id)
         #endif

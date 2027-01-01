@@ -58,11 +58,7 @@ struct Attachment: Identifiable, Equatable {
               let small = image.scaled(maxSide: 240).jpegData(compressionQuality: 0.7) else { return nil }
         data = full
         thumb = small
-        #if targetEnvironment(macCatalyst)
-        preview = image.scaled(maxSide: 480) // shown bigger in the Mac's composer
-        #else
-        preview = image.scaled(maxSide: 240)
-        #endif
+        preview = image.scaled(maxSide: 480) // `thumb` is soft in the composer: a phone's screenshot is 110 px wide in it, its place there 192
     }
 }
 

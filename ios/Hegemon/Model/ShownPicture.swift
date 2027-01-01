@@ -6,17 +6,20 @@ import UIKit
 struct ShownPicture {
     enum Place {
         /// `card`: a question's, as wide as the text, a long sheet at that width too.
-        case answer, strip, card
+        /// `sent`: a message's own, a square filled by it.
+        case answer, strip, card, sent
 
         /// How much of its own size it's shown at, in points.
         func scale(_ s: CGSize, width: CGFloat) -> CGFloat {
             switch self {
             case .answer: min(width / s.width, Self.tall / s.height)
             case .card: min(width / s.width, Self.longest / s.height)
+            case .sent: max(Self.square / s.width, Self.square / s.height)
             case .strip: max(Self.stripWidth(s) / s.width, Self.stripTall / s.height)
             }
         }
 
+        static let square: CGFloat = 88
         static let tall: CGFloat = 360, stripTall: CGFloat = 120, longest: CGFloat = 2000
         /// As wide as the picture's shape at that height, within reason.
         static func stripWidth(_ s: CGSize) -> CGFloat { s.height > 0 ? min(max(stripTall * s.width / s.height, 60), 280) : stripTall }
@@ -106,6 +109,9 @@ struct Latest<Value> {
     }
 
     var bytes: Int { packed.bytes + small.bytes }
+
+    /// Already here: shown at once, with nothing before it.
+    func now(_ key: String) -> UIImage? { small.get(key)?.small }
 
     func data(_ key: String, _ load: () async throws -> Data) async throws -> Data {
         if let d = packed.get(key) { return d }

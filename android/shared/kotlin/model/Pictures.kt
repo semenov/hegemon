@@ -16,6 +16,10 @@ import kotlin.math.roundToInt
 interface Pictures {
     /** The nth picture of an item, as it was sent or as the step gave it. */
     suspend fun of(item: String, n: Int): ByteArray
+    /** One of a message's own as the chat shows it: sharp there, and light. */
+    suspend fun sent(item: String, n: Int): ByteArray = of(item, n)
+    /** Once it is again, what didn't come is asked for anew. */
+    val online: Boolean get() = true
     /** One the item's words show, `src` exactly as they have it. */
     suspend fun file(item: String, src: String): ByteArray
 }

@@ -564,7 +564,7 @@ It's sent only when it changes, so the app goes on by itself: past `resets` the 
 
 # Files, pictures, secrets
 
-- **A picture in a message** goes inside the request: `data` (ours: at most 1568 px, JPEG 0.82), `thumb` a small one of 240 px. Four at most, so that it fits 4 MB. Whole ones come back by `image`.
+- **A picture in a message** goes inside the request: `data` (ours: at most 1568 px, JPEG 0.82), `thumb` a small one of 240 px, which the chat has in it. Four at most, so that it fits 4 MB. Whole ones come back by `image`; by `small=1` the one a chat shows over `thumb`.
 - **A file to the computer**: `POST /api/uploads` `{size}` → `{id, url, token}`. Make a 32-byte key, encrypt: nonce (12 random bytes) ‖ ciphertext ‖ tag, ChaCha20-Poly1305. `PUT` it to `url` with `Authorization: Bearer <token>`, then name it in the message: `{blob: id, key, name, size}`, `key` in base64. Up to 200 MB.
 - **A file from the computer**: `GET /api/chats/:id/file` → `{url, key, token, del_token, name, size}`: `GET` with `token`, decrypt, `DELETE` with `del_token`. Only what the answer itself links to is given.
 - The relay keeps a file an hour and gives it once. 507: no room; 503: the computer isn't connected; 403: the token ran out.

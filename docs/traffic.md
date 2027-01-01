@@ -65,3 +65,8 @@ This holds for all messages, pictures in chats too.
 ## Pictures of questions (hgm-xnf3jq, Dec 31)
 
 The small ones, 20 to 120 KB each, once for a device: the app keeps them by number while it runs. The whole one only when it's opened large, or stands alone. With a notification one goes besides, 600 KB at most, for each iPhone and iPad.
+
+## Pictures of messages (hgm-w2fdm4, Jan 1)
+
+The chat has only `thumb` in it, some 5 KB. The one of 800 px that's shown over it, 40 to 120 KB, is asked for when it comes on the screen: once for an iPhone or an Android phone, which keep it, and once for each opening of the page in a browser.
+The computer makes it at each request and keeps none (`chatImage`): the folder with pictures is large as it is.

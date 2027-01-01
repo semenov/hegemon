@@ -1308,6 +1308,27 @@ final class ChatModel: Identifiable {
         return await Task.detached { UIImage(data: data) }.value
     }
 
+    /// A message's picture as the chat shows it, if it's here already. By the number the computer gives the message, so the same one stays once it has it.
+    func sentNow(_ item: String, _ n: Int) -> UIImage? { pictures.now(Self.sentKey(item, n)) }
+
+    private static func sentKey(_ item: String, _ n: Int) -> String { "sent/\(item.hasPrefix("local-") ? "u-" + item.dropFirst(6) : item)#\(n)" }
+
+    /// The same, sharp: of a message that's still here its own, else kept on the device or from the computer. Nil: the small one that came with it stays.
+    func sentPicture(_ item: String, _ n: Int) async -> UIImage? {
+        try? await pictures.shown(Self.sentKey(item, n), for: .sent) { [weak self] in
+            guard let self, let store, !store.isExample else { throw CancellationError() } // the example has one picture for all
+            if item.hasPrefix("local-") {
+                guard let all = Outbox.shared[String(item.dropFirst(6))]?.with.images, all.indices.contains(n) else { throw CancellationError() }
+                return all[n].data
+            }
+            let key = "\(id)/\(item)#\(n)", computer = store.mac?.id
+            if let computer, let kept = await Task.detached(operation: { KeptPictures.here.get(key, of: computer) }).value { return kept }
+            let data = try await pictureData("/api/chats/\(id)/image?item=\(item)&n=\(n)&small=1")
+            if let computer { Task.detached(priority: .utility) { KeptPictures.here.put(data, key, of: computer) } }
+            return data
+        }.small
+    }
+
     /// One of a tool's result, small in its card.
     func toolPicture(item: String, n: Int) async -> ShownPicture? {
         try? await pictures.shown("\(item)#\(n)", for: .strip) { [weak self] in

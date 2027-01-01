@@ -171,6 +171,24 @@ struct UnknownRow: View {
     }
 }
 
+/// One of a message's pictures in the chat. The small one came with the message (240 px) and is there at once, without a connection too; the sharp one takes
+/// its place, of the same size, once it's here.
+private struct SentPicture: View {
+    let small: UIImage
+    let item: String
+    let n: Int
+    let chat: ChatModel
+    @State private var sharp: UIImage?
+
+    private var online: Bool { chat.store?.connection == .online }
+
+    var body: some View {
+        Image(uiImage: sharp ?? chat.sentNow(item, n) ?? small).resizable().scaledToFill()
+            .frame(width: ShownPicture.Place.square, height: ShownPicture.Place.square)
+            .task(id: online) { if sharp == nil { sharp = await chat.sentPicture(item, n) } }
+    }
+}
+
 struct UserBubble: View {
     let item: Item
     let chat: ChatModel
@@ -213,8 +231,7 @@ struct UserBubble: View {
                                 page = n
                                 viewing = true
                             } label: {
-                                Image(uiImage: thumbs[n]).resizable().scaledToFill()
-                                    .frame(width: 88, height: 88)
+                                SentPicture(small: thumbs[n], item: item.id, n: n, chat: chat)
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
@@ -224,7 +241,7 @@ struct UserBubble: View {
                         }
                     }
                     .fullScreenCover(isPresented: $viewing) {
-                        ImageViewer(thumbs: thumbs, page: $page) { n in await chat.fullImage(item: item.id, n: n) }
+                        ImageViewer(thumbs: thumbs.indices.map { chat.sentNow(item.id, $0) ?? thumbs[$0] }, page: $page) { n in await chat.fullImage(item: item.id, n: n) }
                             .navigationTransition(.zoom(sourceID: page, in: ns))
                     }
                     #if DEBUG

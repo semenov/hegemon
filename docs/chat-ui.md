@@ -231,6 +231,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   when it's opened, and let go of when its page closes. Its bytes (24 MB a chat) and the small ones (32 MB) stay at hand, the latest used. They are unpacked one at a time: all at once took 246 MB for a moment.
   At a memory warning both go, and in the chat what isn't on the screen: its place stays, by the size it had (what's read mustn't move), and it's asked for again when it's scrolled to. So the layout goes by `size`, never by `small`.
   Save takes the whole one or says that it hasn't come. 24 big pictures read through, the simulator: 423 MB before, 69 after, 96 at the most (`tools/pictures-memory.sh`; the number after its warning has lldb's own memory in it, look at what the server is asked for again).
+- **The user's own pictures in the chat are sharp** (`SentPicture`, `ChatModel.sentPicture`; hgm-w2fdm4, Jan 1): `thumb` (240 px, a phone's screenshot 110 wide in it) is there at once, then in its place, 88 pt, the one of 800 px by
+  `image?…&small=1`. Of a message still on its way, the attached one itself. Kept in Caches (`KeptPictures`, 60 MB for each computer), so it comes once; without a connection never seen ones stay soft.
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it

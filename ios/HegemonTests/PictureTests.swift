@@ -56,4 +56,23 @@ import XCTest
         XCTAssertNotNil(again)
         XCTAssertEqual(asked, 2)
     }
+
+    func testSentFillsItsSquare() throws {
+        let (s, _) = try small(369, 800, .sent) // a phone's screenshot as the computer makes it smaller: 88 pt wide, three dots each
+        XCTAssertEqual(s.width, 264, accuracy: 1)
+    }
+
+    func testKeptOnTheDevice() throws {
+        let home = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString), kept = KeptPictures(home: home, limit: 250)
+        defer { try? FileManager.default.removeItem(at: home) }
+        for n in 1...3 {
+            kept.put(Data(repeating: UInt8(n), count: 100), "c/u-\(n)#0", of: "mac")
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        XCTAssertNil(kept.get("c/u-1#0", of: "mac")) // the first one gave way
+        XCTAssertEqual(kept.get("c/u-3#0", of: "mac")?.first, 3)
+        XCTAssertNil(kept.get("c/u-3#0", of: "other"))
+        kept.forget("mac")
+        XCTAssertNil(kept.get("c/u-3#0", of: "mac"))
+    }
 }
