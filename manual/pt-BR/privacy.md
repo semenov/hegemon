@@ -1,6 +1,6 @@
 # Privacidade e segurança
 
-Os seus chats, tarefas e arquivos ficam no seu computador e nos seus dispositivos. O que passa pelo nosso servidor é criptografado, com [uma exceção](#o-que-chega-até-nós) na versão 0.1.1.
+Os seus chats, tarefas e arquivos ficam no seu computador e nos seus dispositivos. O que passa pelo nosso servidor é criptografado.
 
 ## Quem vê o quê
 
@@ -17,7 +17,6 @@ Em casa, na mesma rede, o app pode falar direto com o computador. Nesse caso, os
 
 ## O que chega até nós
 
-- Só na versão 0.1.1: o começo da primeira mensagem de um novo projeto, até 600 caracteres. Um modelo de linguagem tira dali o nome do projeto, e nós não guardamos o texto. A próxima versão não vai enviá-lo.
 - O seu e-mail, se você o informar. Com ele guardamos os nomes e tipos dos seus computadores e dispositivos, e quando cada um foi adicionado e visto pela última vez. Você pode excluir tudo nos ajustes.
 - Um problema que você relata. Antes de enviar, você vê a mensagem inteira, palavra por palavra. Essa nós podemos ler.
 

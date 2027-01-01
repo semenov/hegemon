@@ -1,8 +1,8 @@
 # Lunokod : politique de confidentialité
 
-*Mise à jour le 31 décembre 2026. Pour nous écrire : « Signaler un problème » dans l’app ou, publiquement, [sur GitHub](https://github.com/semenov/hegemon/issues).*
+*Mise à jour le 1er janvier 2027. Pour nous écrire : « Signaler un problème » dans l’app ou, publiquement, [sur GitHub](https://github.com/semenov/hegemon/issues).*
 
-Lunokod est une app pour iPhone, iPad et Mac qui dialogue avec des agents de code, comme Claude Code ou Codex, exécutés **sur votre propre ordinateur**. En bref :
+Lunokod est une app pour iPhone, iPad, Mac et Linux qui dialogue avec des agents de code, comme Claude Code ou Codex, exécutés **sur votre propre ordinateur**. En bref :
 
 - Vos conversations, vos tâches et vos fichiers restent sur votre ordinateur et vos appareils. Nous ne pouvons pas les lire.
 - Entre vos appareils et votre ordinateur, ils circulent chiffrés de bout en bout, directement ou en passant par notre serveur.
@@ -11,7 +11,7 @@ Lunokod est une app pour iPhone, iPad et Mac qui dialogue avec des agents de cod
 
 ## Ce qui se trouve sur vos appareils
 
-- Les clés qui relient cet appareil à votre ordinateur, dans le trousseau du système.
+- Les clés qui relient cet appareil à votre ordinateur, dans le trousseau du système ; sur Mac et Linux, dans des fichiers que seul votre compte utilisateur peut lire.
 - Les messages et les réponses aux notifications qui ne sont pas encore envoyés, y compris ce que vous avez partagé vers Lunokod depuis d’autres apps, ce que vous avez tapé sans l’envoyer, et de petits repères, comme les dossiers ouverts. Pour que le partage fonctionne, aussi les noms de vos ordinateurs, projets et sujets. Les conversations elles-mêmes sont chargées depuis votre ordinateur.
 - Si vous utilisez la dictée, le modèle vocal (environ 480 Mo ou moins, téléchargé une seule fois depuis notre serveur).
 
@@ -63,7 +63,8 @@ Des **sauvegardes** du serveur sont faites chaque nuit, chiffrées et conservée
 - **Apple**, pour distribuer les notifications : l’adresse de l’appareil pour les notifications, et un texte chiffré avec une clé que seuls votre appareil et votre ordinateur possèdent. Apple voit qu’il y a un nouveau message, pas ce qu’il dit. Le travail affiché sur l’écran verrouillé et dans le widget suit le même chemin : Apple et notre serveur voient qu’un travail est en cours, et quand, pas lequel.
 - **Google**, pour distribuer les notifications à un téléphone Android, une fois que vous les y avez autorisées : la même chose, l’adresse de l’app pour les notifications et le texte chiffré. Google voit qu’il y a un nouveau message et quand, pas ce qu’il dit. Nous n’avons pas inclus Google Analytics.
 - **Resend** (resend.com), qui envoie nos e-mails : votre e-mail et le message de connexion, avec le nom de votre ordinateur et un lien valable 15 minutes ; et les problèmes que vous signalez, en route vers nous.
-- **GitHub ou d’autres sites**, seulement si vous ouvrez un lien ou touchez pour afficher une image qui s’y trouve : ce site voit votre adresse, comme dans un navigateur.
+- **GitHub**, où se trouvent nos programmes : le programme sur votre ordinateur y cherche une nouvelle version toutes les quelques heures, et les apps pour Mac et Linux y sont téléchargées. GitHub voit l’adresse réseau, comme pour tout téléchargement.
+- **GitHub ou d’autres sites**, sinon seulement si vous ouvrez un lien ou touchez pour afficher une image qui s’y trouve : ce site voit votre adresse, comme dans un navigateur.
 
 ## Les autorisations que l’app demande
 

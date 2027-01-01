@@ -2,7 +2,7 @@
 "<a href=\"/android?lang=en\">Lunokod for Android</a>: how to install it.": "<a href=\"/android?lang=en\">Android版Lunokod</a>のインストール方法",
 "<a href=\"/privacy?lang=en\">Privacy policy</a>": "<a href=\"/privacy?lang=en\">プライバシーポリシー</a>",
 "A Mac (macOS 13 or later) or Linux with systemd. In a terminal:": "Mac（macOS 13以降）、またはsystemdを使うLinuxが必要です。ターミナルで次を実行してください:",
-"Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your iPhone, iPad or Mac.": "コンピュータ上のコーディングエージェント（Claude Code、Codex、OpenCode、Antigravity）と、iPhone、iPad、Macからチャットできます。",
+"Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your phone, tablet or another computer.": "コンピュータ上のコーディングエージェント（Claude Code、Codex、OpenCode、Antigravity）と、スマートフォン、タブレット、別のコンピュータからチャットできます。",
 "Connect it to the computer": "コンピュータに接続する",
 "Connect to your computer": "コンピュータに接続",
 "Download {version}": "{version}をダウンロード",

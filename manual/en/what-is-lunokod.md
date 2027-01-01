@@ -8,7 +8,7 @@ Lunokod lets you run coding agents, such as Claude Code and Codex, from your pho
 
 - The app, on your iPhone, iPad or Mac. Here you write, dictate, answer questions and look at results.
 - Your computer, a Mac or a machine with Linux. A small program works on it in the background. Your projects, your chats and the agents are all here.
-- The connection. At home the app can talk to the computer directly. Away from home everything goes through our relay, encrypted from end to end: the relay passes it on and can't read it ([one exception](privacy.md#what-reaches-us) in version 0.1.1).
+- The connection. At home the app can talk to the computer directly. Away from home everything goes through our relay, encrypted from end to end: the relay passes it on and can't read it.
 
 ## What you can do with it
 
@@ -22,6 +22,6 @@ Lunokod lets you run coding agents, such as Claude Code and Codex, from your pho
 
 - A Mac with macOS 13 or later, or Linux with systemd (x86_64 or arm64). It has to be on and awake while agents work.
 - A subscription or an account for at least one agent: [Claude Code, Codex, OpenCode or Antigravity](agents.md). Lunokod uses your own account, and that company's limits apply.
-- The app. For now it's a closed beta, by invitation.
+- An app or a browser. The iPhone and iPad app is in a closed beta for now, by invitation. The apps for the Mac (macOS 15 or later) and Linux are open to everyone, and so is [the page in a browser](browser.md).
 
 > **Just curious?** On the first screen of the iPhone and iPad app, tap **Look at an example, without a computer**. It's the whole app with made-up projects, and nothing you do there leaves the phone.

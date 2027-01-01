@@ -16,8 +16,8 @@ Tell it what you want from your phone. Lunokod turns the message into tasks, run
 
 ## Install
 
-> **The iPhone, iPad and Mac apps are in a closed beta, by invitation** (December 31, 2026). They aren't in the App Store or on TestFlight yet.
-> Without an invitation, use Lunokod [in a browser](#without-an-invitation).
+> **The iPhone and iPad apps are in a closed beta, by invitation** (January 1, 2027). They aren't in the App Store or on TestFlight yet.
+> Without an invitation there are the apps for the Mac and Linux, and [the browser](#without-an-invitation).
 
 On the computer where your agents work:
 
@@ -41,18 +41,20 @@ To remove it: `~/.local/bin/hegemon uninstall`. It asks whether to delete the ch
 **In a browser**, on any computer or phone: open [web.lunokod.app](https://web.lunokod.app) and type the nine digits the installation shows (`~/.local/bin/hegemon pair` gives new ones).
 [What is only in the apps](https://lunokod.app/docs/browser/).
 
-The rest takes building, and is less finished than the iPhone app:
+**The apps**, less finished than the iPhone's:
 
-- **The iPhone app**, with Xcode, your own Apple team and app ids: [docs/from-source.md](docs/from-source.md). Such a build gets no notifications.
-- **The Android app** and **a window for Linux**: [docs/android.md](docs/android.md), [docs/linux-app.md](docs/linux-app.md). Neither has been released.
+- **Mac**, macOS 15 or later: [download](https://lunokod.semenov.ai/dl/latest/lunokod-mac.zip), unpack, drag to Applications.
+- **Linux** with a desktop: the command above installs the window along with the server.
+
+**The iPhone app** can be built with Xcode, your own Apple team and app ids: [docs/from-source.md](docs/from-source.md). Such a build gets no notifications.
+The Android app hasn't been released; it can be built too: [docs/android.md](docs/android.md).
 
 ## What our server sees
 
-Your devices reach your computer through our server (from the next release on, directly when they're in the same network). It passes on encrypted messages and has no key to them. It does see:
+Your devices reach your computer through our server (or directly, when they're in the same network). It passes on encrypted messages and has no key to them. It does see:
 
 - the network addresses of your computer and devices, when they connect and how much data passes;
 - your email and the names of your computers and devices, only if you give an email; everything works without one;
-- **with the released version, 0.1.1: the start of a new project's first message**, up to 600 characters, to make up a name for the project. The code here no longer sends it; the next release won't either.
 
 There are no ads, analytics or tracking. The agents work as they always do: what they read goes to Anthropic, OpenAI, Google or whoever runs the model you chose. In full: [the privacy policy](https://lunokod.semenov.ai/privacy).
 

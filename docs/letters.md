@@ -71,11 +71,11 @@ The site, a line of its own at the end of `.apps` (`src/page.html`, `src/lang/*.
 
 In this order, each with the user's yes:
 
-1. **`REPORT_MAIL` on the relay** (`docs/mine.md`). What's deployed takes reports since the evening of Dec 31, but has nowhere to send them: they wait on its disk, a month at most, and the app says "Sent" all the same.
-   Set, those that wait go out at once. Beside it `homebase env unset OPENROUTER_KEY --prod`: nothing reads it any more. And `homebase deploy`, for the commands with their path and the new words of the policy.
-2. **A release of the server, 0.1.2 or higher** (`docs/release.md`). 0.1.1 still sends the start of a new project's first message to the relay, which no longer knows that call: it answers 404, keeps nothing, and the name is made up.
-   The privacy policy says nothing of it (README.md and the manual do). 0.1.1 can't delete a project on macOS 13 and 14 either: it refuses, nothing is lost. Afterwards the exception for 0.1.1 goes from README.md and `manual/en` (`privacy.md`, `what-is-lunokod.md`).
-3. **The app on their iPhone**: TestFlight (`docs/release.md`, For TestFlight), or for now the page at `https://web.lunokod.app`, which needs the server of step 2.
+1. **The releases, 0.1.2 of all** (`docs/release.md`): the server first, then the window for Linux and the Mac app (not Android: its key has no second copy yet), which nobody sees until the relay says so.
+   0.1.1 still sends the start of a new project's first message to the relay, which no longer knows that call (404, nothing kept), and can't delete a project on macOS 13 and 14.
+2. **The relay** (branch `relay-0.1.2` until then: the apps' versions, the new words of the policy): `REPORT_MAIL` set and `OPENROUTER_KEY` unset (`docs/mine.md`), then `homebase deploy`.
+   Without `REPORT_MAIL` reports of problems wait on its disk, a month at most, and the app says "Sent" all the same; once it's set, they go out at once.
+3. **The app on their iPhone**: TestFlight (`docs/release.md`, For TestFlight), or for now the page at `https://web.lunokod.app`, which needs the server of step 1.
 4. The address for invitations, then the README and the site.
 5. Letters from `lunokod.app`: nicer, and nobody needs it to begin, as the email is optional.
 

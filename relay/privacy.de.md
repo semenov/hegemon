@@ -1,8 +1,8 @@
 # Lunokod: Datenschutzerklärung
 
-*Stand: 31. Dezember 2026. So schreibst du uns: „Problem melden“ in der App oder, für alle sichtbar, [auf GitHub](https://github.com/semenov/hegemon/issues).*
+*Stand: 1. Januar 2027. So schreibst du uns: „Problem melden“ in der App oder, für alle sichtbar, [auf GitHub](https://github.com/semenov/hegemon/issues).*
 
-Lunokod ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claude Code oder Codex spricht, die **auf deinem eigenen Computer** laufen. Kurz gesagt:
+Lunokod ist eine App für iPhone, iPad, Mac und Linux, die mit Coding-Agenten wie Claude Code oder Codex spricht, die **auf deinem eigenen Computer** laufen. Kurz gesagt:
 
 - Deine Chats, Aufgaben und Dateien bleiben auf deinem Computer und deinen Geräten. Wir können sie nicht lesen.
 - Zwischen deinen Geräten und deinem Computer werden sie Ende-zu-Ende-verschlüsselt übertragen, direkt oder über unseren Server.
@@ -11,7 +11,7 @@ Lunokod ist eine App für iPhone, iPad und Mac, die mit Coding-Agenten wie Claud
 
 ## Was auf deinen Geräten liegt
 
-- Die Schlüssel, die dieses Gerät mit deinem Computer verbinden, im Schlüsselbund des Systems.
+- Die Schlüssel, die dieses Gerät mit deinem Computer verbinden, im Schlüsselbund des Systems; auf dem Mac und unter Linux in Dateien, die nur dein Benutzer lesen kann.
 - Nachrichten und Antworten aus Mitteilungen, die noch nicht gesendet sind, darunter was du aus anderen Apps mit Lunokod geteilt hast, was du getippt und nicht gesendet hast, und kleine Merkzeichen, etwa welche Ordner aufgeklappt sind. Damit das Teilen funktioniert, auch die Namen deiner Computer, Projekte und Themen. Die Chats selbst werden von deinem Computer geladen.
 - Wenn du das Diktat nutzt, das Sprachmodell (etwa 480 MB oder weniger, einmalig von unserem Server geladen).
 
@@ -63,7 +63,8 @@ Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine e
 - **Apple**, um Mitteilungen zuzustellen: die Adresse des Geräts für Mitteilungen und einen Text, der mit einem Schlüssel verschlüsselt ist, den nur dein Gerät und dein Computer haben. Apple sieht, dass es eine neue Nachricht gibt, nicht, was darin steht. Die laufende Arbeit auf dem Sperrbildschirm und im Widget geht denselben Weg: Apple und unser Server sehen, dass an etwas gearbeitet wird und wann, nicht woran.
 - **Google**, um Mitteilungen an ein Telefon mit Android zuzustellen, sobald du sie dort erlaubt hast: dasselbe, die Adresse der App für Mitteilungen und den verschlüsselten Text. Google sieht, dass es eine neue Nachricht gibt und wann, nicht, was darin steht. Google Analytics haben wir weggelassen.
 - **Resend** (resend.com), das unsere Mails verschickt: deine E-Mail-Adresse und die Anmeldemail mit dem Namen deines Computers und einem Link, der 15 Minuten gilt; und die Probleme, die du meldest, auf dem Weg zu uns.
-- **GitHub oder andere Websites**, nur wenn du einen Link öffnest oder tippst, um ein Bild anzuzeigen, das dort liegt: Diese Website sieht deine Adresse, wie in einem Browser.
+- **GitHub**, wo unsere Programme liegen: Das Programm auf deinem Computer sucht dort alle paar Stunden nach einer neuen Version, und die Apps für Mac und Linux werden von dort geladen. GitHub sieht die Netzwerkadresse, wie bei jedem Download.
+- **GitHub oder andere Websites**, sonst nur wenn du einen Link öffnest oder tippst, um ein Bild anzuzeigen, das dort liegt: Diese Website sieht deine Adresse, wie in einem Browser.
 
 ## Wofür die App um Erlaubnis bittet
 

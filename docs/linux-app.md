@@ -46,7 +46,7 @@ curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --window   # the window
 tools/linux-release.py --trial <folder> [--version 0.1.1] [arm64]   # packages for a trial, with a throwaway key
 ```
 
-**Nothing is out yet**: till `appsOut` has "linux", `/dl/latest/linux.txt` is 404, and the one command installs the server only and says nothing.
+**Out since 0.1.2** (`appsOut` in `relay/about.go`). Without "linux" there, `/dl/latest/linux.txt` is 404, and the one command installs the server only and says nothing.
 
 - **One `tar.gz` for each processor**, 98 MB (149 unpacked), into the home folder without root, as the server. Not a `.deb` or AppImage: a `.deb` wants root for each update and serves one family of systems; an AppImage puts nothing in the menu and wants FUSE.
 - **A Java of its own** (`java/`, `jlink` from Eclipse Temurin's parts for that Linux, on the Mac): a desktop has none. Pinned with its sums in `tools/linux-release.py`; before a release take the latest of 21. A class that isn't there at run time: a module to add to `MODULES`.

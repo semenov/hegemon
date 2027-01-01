@@ -6,7 +6,7 @@ name = "lunokod"
 [deploy]
   server = "root@base.semenov.ai"
   aliases = ["hegemon.semenov.ai"]
-  paths = ["/v1/*", "/pair", "/signin", "/privacy", "/healthz", "/install", "/dl/*"]
+  paths = ["/v1/*", "/pair", "/signin", "/privacy", "/healthz", "/install", "/dl/*", "/android", "/.well-known/assetlinks.json"]
   health = "/healthz"
   volumes = ["/data"]
   backup = ["/data"]

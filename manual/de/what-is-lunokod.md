@@ -8,7 +8,7 @@ Mit Lunokod steuerst du Coding-Agenten wie Claude Code und Codex vom Telefon aus
 
 - Die App auf deinem iPhone, iPad oder Mac. Hier schreibst und diktierst du, beantwortest Fragen und siehst dir Ergebnisse an.
 - Dein Computer, ein Mac oder ein Rechner mit Linux. Dort läuft im Hintergrund ein kleines Programm. Deine Projekte, deine Chats und die Agenten sind alle hier.
-- Die Verbindung. Zu Hause kann die App direkt mit dem Computer sprechen. Unterwegs läuft alles über unser Relay, Ende-zu-Ende-verschlüsselt: Das Relay reicht die Daten nur weiter und kann sie nicht lesen (mit [einer Ausnahme](privacy.md#was-bei-uns-ankommt) in Version 0.1.1).
+- Die Verbindung. Zu Hause kann die App direkt mit dem Computer sprechen. Unterwegs läuft alles über unser Relay, Ende-zu-Ende-verschlüsselt: Das Relay reicht die Daten nur weiter und kann sie nicht lesen.
 
 ## Was du damit machen kannst
 
@@ -22,6 +22,6 @@ Mit Lunokod steuerst du Coding-Agenten wie Claude Code und Codex vom Telefon aus
 
 - Einen Mac mit macOS 13 oder neuer oder Linux mit systemd (x86_64 oder arm64). Der Computer muss eingeschaltet und wach sein, solange Agenten arbeiten.
 - Ein Abo oder einen Account für mindestens einen Agenten: [Claude Code, Codex, OpenCode oder Antigravity](agents.md). Lunokod nutzt deinen eigenen Account, und es gelten die Limits des jeweiligen Anbieters.
-- Die App. Im Moment ist sie eine geschlossene Beta, die Teilnahme geht nur mit Einladung.
+- Eine App oder einen Browser. Die App für iPhone und iPad ist im Moment eine geschlossene Beta, die Teilnahme geht nur mit Einladung. Die Apps für Mac (macOS 15 oder neuer) und Linux stehen allen offen, ebenso [die Seite im Browser](browser.md).
 
 > **Nur neugierig?** Tippe auf dem ersten Bildschirm der App für iPhone und iPad auf **Beispiel ohne Computer ansehen**. Das ist die ganze App mit erfundenen Projekten, und nichts, was du dort tust, verlässt das Telefon.

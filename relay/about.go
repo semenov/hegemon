@@ -12,9 +12,9 @@ import (
 const relayAPI = 1
 
 // The version last released of each app that people can get by themselves (TestFlight, a store, a download), by what the app calls itself:
-// "ios", "mac", "android", "linux". A device with an older one says that a newer one is out. None is released yet. Change it once people can get the version,
+// "ios", "mac", "android", "linux". A device with an older one says that a newer one is out. The iPhone's and Android's aren't out. Change it once people can get the version,
 // not when it's sent in (docs/versions.md).
-var appsOut = map[string]string{}
+var appsOut = map[string]string{"linux": "0.1.2", "mac": "0.1.2"}
 
 func init() {
 	for _, app := range []string{"android", "linux"} { // for a trial, as RELEASES_URL: ANDROID_OUT, LINUX_OUT (tools/android-update.py, docs/linux-app.md)

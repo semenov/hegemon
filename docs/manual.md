@@ -56,7 +56,6 @@ Status bar: `xcrun simctl status_bar <sim> override --time 9:41 …`. Cut the to
 After landing, a task for the site: `hegemon task need hegemon-site --title "Обновить документацию"`, saying that `manual/` in main has changed: `python3 build.py docs` there takes it out of git, then it builds and deploys as its notes say.
 **A page that tells of what isn't released yet isn't put there**, in any language: main is ahead of what people have installed. Then not main is built but a branch
 `docs-site`: main with those pages, all eight languages of each, as they were before (`git checkout <commit> -- manual/*/command.md`), and `build.py docs docs-site` there.
-On Dec 31 it holds back `command` and `troubleshooting`: they wait for 0.1.2.
-So does `mac-and-ipad` (Jan 1; ⌘, and Help in the menu): a new page, so on that branch it's removed, with its line in each `contents.md`.
-When nothing is held any more: build main, delete the branch.
+A new page is removed there, with its line in each `contents.md`. When nothing is held any more: build main, delete the branch.
+Since 0.1.2 nothing is held back (till then it was `command`, `troubleshooting` and `mac-and-ipad`).
 Small corrections can wait for the next one. The user agreed to the section being public (Dec 31).

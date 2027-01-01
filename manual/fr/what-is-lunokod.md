@@ -8,7 +8,7 @@ Lunokod permet de piloter depuis votre téléphone des agents de code comme Clau
 
 - L’app, sur votre iPhone, votre iPad ou votre Mac. C’est là que vous écrivez, dictez, répondez aux questions et regardez les résultats.
 - Votre ordinateur, un Mac ou une machine sous Linux. Un petit programme y travaille en arrière-plan. Vos projets, vos chats et les agents sont tous là.
-- La connexion. Chez vous, l’app peut parler directement à l’ordinateur. Ailleurs, tout passe par notre serveur, le relay, avec un chiffrement de bout en bout : il transmet les données sans pouvoir les lire ([à une exception près](privacy.md#ce-qui-nous-parvient) dans la version 0.1.1).
+- La connexion. Chez vous, l’app peut parler directement à l’ordinateur. Ailleurs, tout passe par notre serveur, le relay, avec un chiffrement de bout en bout : il transmet les données sans pouvoir les lire.
 
 ## Ce que vous pouvez en faire
 
@@ -22,6 +22,6 @@ Lunokod permet de piloter depuis votre téléphone des agents de code comme Clau
 
 - Un Mac sous macOS 13 ou plus récent, ou un ordinateur sous Linux avec systemd (x86_64 ou arm64). Il doit être allumé et ne pas être en veille pendant que les agents travaillent.
 - Un abonnement ou un compte pour au moins un agent : [Claude Code, Codex, OpenCode ou Antigravity](agents.md). Lunokod utilise votre propre compte, avec les limites fixées par l’entreprise concernée.
-- L’app. Pour l’instant, elle est en bêta fermée, sur invitation.
+- Une app ou un navigateur. Pour l’instant, l’app pour iPhone et iPad est en bêta fermée, sur invitation. Les apps pour Mac (macOS 15 ou plus récent) et Linux sont ouvertes à tous, tout comme [la page dans un navigateur](browser.md).
 
 > **Simple curiosité ?** Sur le premier écran de l’app pour iPhone et iPad, touchez **Voir un exemple, sans ordinateur**. C’est l’app complète avec des projets inventés, et rien de ce que vous y faites ne quitte le téléphone.

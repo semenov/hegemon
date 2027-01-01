@@ -35,7 +35,7 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div class="beacon"></div>
 <h1>Lunokod</h1>
 <div class="en">
-<p>Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your iPhone, iPad or Mac.</p>
+<p>Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your phone, tablet or another computer.</p>
 <h2>On the computer</h2>
 <p>A Mac (macOS 13 or later) or Linux with systemd. In a terminal:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
@@ -54,7 +54,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p><a href="/privacy?lang=en">Privacy policy</a></p>
 </div>
 <div class="ru">
-<p>Чат с агентами на вашем компьютере (Claude Code, Codex, OpenCode, Antigravity) с айфона, айпада или Мака.</p>
+<p>Чат с агентами на вашем компьютере (Claude Code, Codex, OpenCode, Antigravity) с телефона, планшета или другого компьютера.</p>
 <h2>На компьютере</h2>
 <p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>

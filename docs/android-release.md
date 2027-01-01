@@ -1,6 +1,7 @@
 # The app for Android as a file: signing, updating itself, the page (hgm-cy4p4n, Dec 31)
 
-Step 9 of `docs/android.md`, all but the release itself: **nothing is published**, the relay with the page isn't deployed. Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, Giving it to friends.
+Step 9 of `docs/android.md`, all but the release itself: **nothing is published** (0.1.2 came out without it: the key has no second copy off this Mac yet, `docs/mine.md`). The relay has the page, silent until `appsOut` has "android".
+Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, Giving it to friends.
 
 ## The signed build
 

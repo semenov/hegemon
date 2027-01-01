@@ -8,7 +8,7 @@ Com o Lunokod, você comanda agentes de programação, como o Claude Code e o Co
 
 - O app, no seu iPhone, iPad ou Mac. É nele que você escreve, dita, responde a perguntas e vê os resultados.
 - O seu computador, um Mac ou uma máquina com Linux. Um pequeno programa roda nele em segundo plano. Os projetos, os chats e os agentes ficam todos ali.
-- A conexão. Em casa, o app pode falar direto com o computador. Fora de casa, tudo passa pelo nosso relay com criptografia de ponta a ponta: ele repassa os dados e não consegue lê-los ([com uma exceção](privacy.md#o-que-chega-até-nós) na versão 0.1.1).
+- A conexão. Em casa, o app pode falar direto com o computador. Fora de casa, tudo passa pelo nosso relay com criptografia de ponta a ponta: ele repassa os dados e não consegue lê-los.
 
 ## O que dá para fazer
 
@@ -22,6 +22,6 @@ Com o Lunokod, você comanda agentes de programação, como o Claude Code e o Co
 
 - Um Mac com macOS 13 ou mais recente, ou um Linux com systemd (x86_64 ou arm64). Ele precisa ficar ligado e ativo enquanto os agentes trabalham.
 - Uma assinatura ou conta de pelo menos um agente: [Claude Code, Codex, OpenCode ou Antigravity](agents.md). O Lunokod usa a sua própria conta, e valem os limites da empresa do agente.
-- O app. Por enquanto ele está em beta fechado, só para convidados.
+- Um app ou um navegador. Por enquanto, o app para iPhone e iPad está em beta fechado, só para convidados. Os apps para Mac (macOS 15 ou mais recente) e Linux estão abertos a todos, assim como [a página no navegador](browser.md).
 
 > **Só quer dar uma olhada?** Na primeira tela do app para iPhone e iPad, toque em **Ver um exemplo, sem computador**. É o app inteiro com projetos fictícios, e nada do que você fizer ali sai do celular.

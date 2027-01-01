@@ -10,7 +10,7 @@ curl -fsSL https://lunokod.semenov.ai/install | sh -s -- --window   # Linux: the
 ~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
 ```
 
-**0.1.1 is out since Dec 25** (0.1.0 the same day, earlier), each with the user's yes for that one. Each next release needs a yes of its own.
+**0.1.2 is out** (0.1.0 and 0.1.1 on Dec 25), each with the user's yes for that one. Each next release needs a yes of its own.
 
 ## How it goes
 
@@ -57,8 +57,7 @@ The app for Android lies beside them, `android-v…`, the window for Linux, `lin
    meanwhile, the check has to be run again: nothing is merged between it and the release.
 3. **With the user's yes**: `tools/release.sh 0.1.0 --publish`. It refuses what isn't main, a commit whose latest check hasn't passed (none, still going, failed), a number that isn't higher, or Macs' files not signed and checked by Apple.
 4. What changed, in words for people, nothing of the user's: `gh release edit v0.1.1 --notes-file <file>` right after; the script only writes the install command. English, a short Russian part at the end. The files: `docs/releases/`.
-   README.md too: what it says of the released version (the browser's page isn't in 0.1.1, the start of a new project's first message goes to the relay with it), and how one gets the apps.
-   The same in `manual/en/privacy.md` and `what-is-lunokod.md` (the exception for 0.1.1 goes with the next release), then the site: `docs/manual.md`.
+   README.md too, if it says something of the version before or of how one gets the apps; the same in `manual/*/privacy.md` and `what-is-lunokod.md`, then the site: `docs/manual.md`.
 5. Look at what's out: `tools/vm.sh test site` (a clean Mac), and an update of the version before. For that `tools/vm.sh up` and that version installed with a chat *before* publishing, then `hegemon update` there.
    The site (`~/Dev/hegemon-site`) says what the command does: if that changed, `hegemon task need hegemon-site`.
 6. The relay, if it changed (`git log <its last deploy>.. -- relay`): deployed before the servers and the apps (`docs/versions.md`). "Report a problem" is there since the evening of Dec 31, but `REPORT_MAIL` isn't set (`docs/mine.md`): the reports only wait on its disk. What else the first friend waits for: `docs/letters.md`.

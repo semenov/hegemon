@@ -1,6 +1,6 @@
 # Confidentialité et sécurité
 
-Vos chats, vos tâches et vos fichiers restent sur votre ordinateur et vos appareils. Ce qui passe par notre serveur est chiffré, à [une exception](#ce-qui-nous-parvient) près dans la version 0.1.1.
+Vos chats, vos tâches et vos fichiers restent sur votre ordinateur et vos appareils. Ce qui passe par notre serveur est chiffré.
 
 ## Qui voit quoi
 
@@ -17,7 +17,6 @@ Chez vous, sur le même réseau, l’app peut parler directement à l’ordinate
 
 ## Ce qui nous parvient
 
-- Dans la version 0.1.1 seulement : le début du premier message d’un nouveau projet, jusqu’à 600 caractères. Un modèle de langage en tire le nom du projet, et nous ne le conservons pas. La prochaine version ne l’enverra plus.
 - Votre e-mail, si vous en donnez un. Avec lui, nous conservons les noms et les types de vos ordinateurs et appareils, la date d’ajout et la dernière connexion de chacun. Vous pouvez tout supprimer dans les réglages.
 - Un problème que vous signalez. Vous voyez le message entier, mot pour mot, avant de l’envoyer. Celui-là, nous pouvons le lire.
 

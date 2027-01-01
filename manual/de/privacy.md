@@ -1,6 +1,6 @@
 # Datenschutz und Sicherheit
 
-Deine Chats, Aufgaben und Dateien bleiben auf deinem Computer und deinen Geräten. Was über unseren Server läuft, ist verschlüsselt, mit [einer Ausnahme](#was-bei-uns-ankommt) in Version 0.1.1.
+Deine Chats, Aufgaben und Dateien bleiben auf deinem Computer und deinen Geräten. Was über unseren Server läuft, ist verschlüsselt.
 
 ## Wer was sieht
 
@@ -17,7 +17,6 @@ Zu Hause, im selben Netzwerk, kann die App direkt mit dem Computer sprechen. Dan
 
 ## Was bei uns ankommt
 
-- Nur in Version 0.1.1: der Anfang der ersten Nachricht eines neuen Projekts, bis zu 600 Zeichen. Ein Sprachmodell macht daraus den Namen des Projekts, und wir speichern den Text nicht. Die nächste Version sendet ihn nicht mehr.
 - Deine E-Mail-Adresse, wenn du eine angibst. Zusammen mit ihr speichern wir Namen und Art deiner Computer und Geräte und wann jedes hinzugefügt und zuletzt gesehen wurde. In den Einstellungen kannst du das alles löschen.
 - Ein Problem, das du meldest. Du siehst den ganzen Bericht Wort für Wort, bevor du ihn sendest. Den können wir lesen.
 

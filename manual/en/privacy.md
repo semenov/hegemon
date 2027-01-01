@@ -1,6 +1,6 @@
 # Privacy and security
 
-Your chats, tasks and files stay on your computer and your devices. What passes our server is encrypted, with [one exception](#what-reaches-us) in version 0.1.1.
+Your chats, tasks and files stay on your computer and your devices. What passes our server is encrypted.
 
 ## Who sees what
 
@@ -17,7 +17,6 @@ At home, in the same network, the app can talk to the computer directly. Then th
 
 ## What reaches us
 
-- Version 0.1.1 only: the start of a new project's first message, up to 600 characters. A language model turns it into the project's name, and we don't keep it. The next version won't send it.
 - Your email, if you give one. With it we keep the names and kinds of your computers and devices, when each was added and last seen. You can delete it all in the settings.
 - A problem you report. You see the whole letter, word for word, before you send it. We can read that one.
 
