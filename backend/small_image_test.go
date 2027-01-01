@@ -11,9 +11,6 @@ import (
 
 // The chat's own small one is 240 px; what the chat shows in its place is sharp and still light, and the whole one stays as it was sent.
 func TestSmallImage(t *testing.T) {
-	was := stateDir
-	stateDir = t.TempDir()
-	t.Cleanup(func() { stateDir = was })
 	img := image.NewRGBA(image.Rect(0, 0, 721, 1568))
 	for i := range img.Pix {
 		img.Pix[i] = byte(i * i >> 7)
@@ -24,9 +21,9 @@ func TestSmallImage(t *testing.T) {
 	one := image.NewRGBA(image.Rect(0, 0, 40, 30))
 	one.Set(3, 3, color.White)
 	jpeg.Encode(&dot, one, nil)
-	saveImages("chat-0001", "u-1", []imageIn{{Data: base64.StdEncoding.EncodeToString(b.Bytes())}, {Data: base64.StdEncoding.EncodeToString(dot.Bytes())}})
+	saveImages("small-image-0001", "u-1", []imageIn{{Data: base64.StdEncoding.EncodeToString(b.Bytes())}, {Data: base64.StdEncoding.EncodeToString(dot.Bytes())}})
 	get := func(n string, small bool) []byte {
-		status, body := chatImage("chat-0001", "u-1", n, small)
+		status, body := chatImage("small-image-0001", "u-1", n, small)
 		if status != 200 {
 			t.Fatal(n, status, body)
 		}
