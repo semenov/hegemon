@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,7 +120,7 @@ class Computers(private val world: World, /** What this phone is called, for the
 
         fun typed(link: PairLink) = run(link.name) { tie(link) }
 
-        /** A `hegemon://` link that the phone opened. Any page or message can hold one, so it's asked about, unless there's nothing to lose. */
+        /** A `lunokod://` link that the phone opened. Any page or message can hold one, so it's asked about, unless there's nothing to lose. */
         fun opened(l: PairLink) {
             val now = current
             val known = all.find { it.id == l.id }

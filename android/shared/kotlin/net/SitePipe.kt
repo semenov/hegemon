@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage

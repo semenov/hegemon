@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString

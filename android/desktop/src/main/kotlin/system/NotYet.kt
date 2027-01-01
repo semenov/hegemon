@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

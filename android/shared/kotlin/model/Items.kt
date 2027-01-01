@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
@@ -91,7 +91,7 @@ fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpoch
 
 /** Who wrote it; the server tells it, never the text itself. */
 @Immutable @Serializable data class Author(val kind: String, val name: String? = null, val engine: String? = null, val key: String? = null) {
-    /** "You", "Claude", "hegemon project chat"; `here`: the project whose page it is, not to be named again. */
+    /** "You", "Claude", "lunokod project chat"; `here`: the project whose page it is, not to be named again. */
     fun words(here: String? = null): String {
         val there = name?.takeIf { it.isNotEmpty() && it != here }
         val agent = (Engine.of(engine) ?: Engine.Claude).title

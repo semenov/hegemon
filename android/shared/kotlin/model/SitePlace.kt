@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -63,7 +63,7 @@ object SiteScript {
         if (!el) return null
         while (el.ownerSVGElement) el = el.ownerSVGElement
         if (el === document.documentElement && document.body) el = document.body
-        globalThis.hegemonPlace = el
+        globalThis.lunokodPlace = el
 
         const one = (root, s) => { try { return root.querySelectorAll(s).length === 1 } catch { return false } }
         const step = e => {
@@ -129,7 +129,7 @@ object SiteScript {
 """
     /** Where the picked element is now; nothing if the page has taken it away. */
     private const val FIND = """
-        const el = globalThis.hegemonPlace
+        const el = globalThis.lunokodPlace
         if (!el || !el.isConnected) return null
         const r = el.getBoundingClientRect()
         return { x: r.x - left, y: r.y - top, w: r.width, h: r.height }

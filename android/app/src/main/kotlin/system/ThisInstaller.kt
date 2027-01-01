@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -35,7 +35,7 @@ class ThisInstaller(private val context: Context) : Installer {
             }
             val id = by.createSession(p); UpdateSaid.failed = failed
             by.openSession(id).use { s ->
-                s.openWrite("hegemon", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
+                s.openWrite("lunokod", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0 // the system writes its answer into it
                 s.commit(PendingIntent.getBroadcast(context, id, Intent(context, UpdateSaid::class.java), flags).intentSender)
             }

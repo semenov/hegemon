@@ -19,7 +19,7 @@ abstract class Config : DefaultTask() {
     @get:Input abstract val key: Property<String>
     @get:OutputDirectory abstract val out: DirectoryProperty
     @TaskAction fun write() = out.get().asFile.resolve("BuildConfig.kt").writeText("""
-        package ai.semenov.hegemon
+        package app.lunokod
 
         object BuildConfig {
             const val VERSION_NAME = "${number.get()}"
@@ -40,7 +40,7 @@ val config = tasks.register<Config>("config") {
 
 /** What the apps share isn't copied into git: the iPhone's fonts and icon, the server's texts and translations (app/build.gradle.kts has the same). */
 val shared = tasks.register<Sync>("shared") {
-    from(rootDir.resolve("../ios/Hegemon/Fonts")) { include("*.ttf"); into("fonts") }
+    from(rootDir.resolve("../ios/Lunokod/Fonts")) { include("*.ttf"); into("fonts") }
     from(rootDir.resolve("../backend/russian.json")) { into("words") }
     from(rootDir.resolve("../backend/words")) { include("*-*.json"); into("words") }
     from("package/icon.png")
@@ -78,7 +78,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-compose.desktop.application { mainClass = "ai.semenov.hegemon.MainKt" }
+compose.desktop.application { mainClass = "app.lunokod.MainKt" }
 
 /** The window as a folder: lib/, a command that starts it with the Java there is, and what the package needs. tools/linux-release.py makes a package of it, with a Java of its own. */
 // Speech comes for five systems in one jar, 75 MB: only its classes go into lib/, and this system's library beside them, ready to be loaded

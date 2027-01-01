@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import java.io.File
 import java.io.IOException

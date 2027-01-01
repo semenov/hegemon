@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap

@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import java.net.URI
 import java.net.URISyntaxException

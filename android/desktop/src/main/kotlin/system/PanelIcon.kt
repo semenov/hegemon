@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.types.UInt32

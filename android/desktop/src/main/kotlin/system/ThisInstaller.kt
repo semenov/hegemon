@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.delay
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters

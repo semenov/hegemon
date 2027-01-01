@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -154,7 +154,7 @@ class SiteWeb(private val app: Context, private val site: Site) : AutoCloseable 
                     else (r.url.host != "localhost").also { if (it) v.loadUrl(own) } // 127.0.0.1 is this device's own; localhost goes to the computer
                 }
                 "mailto", "tel", "sms" -> { if (r.hasGesture()) outside(r.url); true }
-                else -> true // not our own hegemon://, nor other apps
+                else -> true // not our own lunokod://, nor other apps
             }
         }
         /** Before anything of it is asked for, on a thread of its own. */

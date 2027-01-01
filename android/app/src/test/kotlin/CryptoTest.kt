@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertArrayEquals
@@ -68,20 +68,20 @@ class PairLinkTest {
     private fun query(relay: String = "wss%3A%2F%2Flunokod.semenov.ai", mac: String = id, k: String = key, secret: String = "BQUFBQUFBQUFBQUFBQUFBQ") = "relay=$relay&mac=$mac&key=$k&secret=$secret&name=Anna%27s+Mac"
 
     @Test fun links() {
-        val l = PairLink.of("hegemon://pair?" + query())!!
+        val l = PairLink.of("lunokod://pair?" + query())!!
         assertEquals("Anna's Mac", l.name)
         assertEquals(16, l.secretBytes.size)
         assertEquals(false, l.elsewhere)
         assertEquals(l, PairLink.of(" https://lunokod.semenov.ai/pair#${query()}\n"))
         assertEquals(l, PairLink.of("https://hegemon.semenov.ai/pair#${query("wss%3A%2F%2Fhegemon.semenov.ai")}")) // the address before
-        assertEquals("other.example", PairLink.of("hegemon://pair?" + query("wss://other.example"))!!.also { assertEquals(true, it.elsewhere) }.host)
+        assertEquals("other.example", PairLink.of("lunokod://pair?" + query("wss://other.example"))!!.also { assertEquals(true, it.elsewhere) }.host)
         for (bad in listOf(query(mac = "0123"), query(mac = id.uppercase()), query(k = "AAAA"), query(secret = ""), query("ws://other.example"), query("https://lunokod.semenov.ai"),
-            query("wss://a@lunokod.semenov.ai"), query("wss://lunokod.semenov.ai/x"), query("wss://lunokod.semenov.ai?x"), "")) assertNull(bad, PairLink.of("hegemon://pair?$bad"))
-        for (bad in listOf("https://lunokod.semenov.ai/other#" + query(), "hegemon://open?" + query(), "481052937", "what is it", "hegemon://pair?a=%zz&" + query())) assertNull(bad, PairLink.of(bad))
+            query("wss://a@lunokod.semenov.ai"), query("wss://lunokod.semenov.ai/x"), query("wss://lunokod.semenov.ai?x"), "")) assertNull(bad, PairLink.of("lunokod://pair?$bad"))
+        for (bad in listOf("https://lunokod.semenov.ai/other#" + query(), "lunokod://open?" + query(), "481052937", "what is it", "lunokod://pair?a=%zz&" + query())) assertNull(bad, PairLink.of(bad))
     }
 
     @Test fun aKnownComputerWithAnotherKeyOrServer() {
-        val l = PairLink.of("hegemon://pair?" + query())!!
+        val l = PairLink.of("lunokod://pair?" + query())!!
         assertEquals(listOf(false, false, true, true), listOf(null, l.computer.copy(name = "x"), l.computer.copy(key = "x"), l.computer.copy(relay = "wss://x")).map(l::differs))
     }
 }

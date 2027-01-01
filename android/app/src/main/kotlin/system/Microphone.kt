@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.annotation.SuppressLint
 import android.content.Context

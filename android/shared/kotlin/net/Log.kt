@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 /** What the connection did lately: whether the socket dropped, a request was repeated, or the computer was slow. Never what was in a message. */
 object Log {
@@ -7,7 +7,7 @@ object Log {
     private const val limit = 300
     private val kept = ArrayDeque<Line>()
 
-    /** Where it goes besides: `adb logcat -s hegemon`. */
+    /** Where it goes besides: `adb logcat -s lunokod`. */
     @Volatile var also: (String) -> Unit = {}
 
     fun add(text: String) {

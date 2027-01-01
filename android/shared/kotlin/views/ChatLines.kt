@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring

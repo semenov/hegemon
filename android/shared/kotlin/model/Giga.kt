@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment

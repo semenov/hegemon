@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 /** The system's part of an update; the tests give another. */
 interface Installer {
     /** What's released for this device: its name in the list, and the list, beside which its signature lies if there's one to check. */
-    val name: String get() = "hegemon-android"
+    val name: String get() = "lunokod-android"
     val list: String get() = "android.txt"
     val ending: String get() = "apk"
     /** Whether the list is ours. Android looks at whose the app itself is, so there the list has no signature. */

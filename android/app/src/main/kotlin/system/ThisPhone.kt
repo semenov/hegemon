@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.app.ActivityManager
 import android.app.job.JobInfo
@@ -33,11 +33,11 @@ class ThisPhone(private val context: Context) : Phone {
 class SpeechJob : JobService() {
     private var going: Job? = null
     override fun onStartJob(p: JobParameters): Boolean {
-        val own = (application as HegemonApp).world.speech.own
-        going = (application as HegemonApp).world.scope.launch { own.goOn(null); jobFinished(p, own.wait()) }
+        val own = (application as LunokodApp).world.speech.own
+        going = (application as LunokodApp).world.scope.launch { own.goOn(null); jobFinished(p, own.wait()) }
         return true
     }
-    override fun onStopJob(p: JobParameters): Boolean { going?.cancel(); return (application as HegemonApp).world.speech.kept.wanted }
+    override fun onStopJob(p: JobParameters): Boolean { going?.cancel(); return (application as LunokodApp).world.speech.kept.wanted }
 
     companion object {
         fun ask(context: Context) {

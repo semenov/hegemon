@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 /**
  * Where dictated words go in the text that's already there (Splice.swift, with its tests): at the cursor, or in place of what's selected. The model

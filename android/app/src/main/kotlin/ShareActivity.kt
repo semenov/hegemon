@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.app.job.JobInfo
 import android.app.job.JobParameters
@@ -27,7 +27,7 @@ import java.util.UUID
 
 /** Lunokod in another app's "Share" (docs/share.md): one page over that app, in the same process as ours, so with the same connection and the same messages that wait. */
 class ShareActivity : ComponentActivity() {
-    private val app get() = application as HegemonApp
+    private val app get() = application as LunokodApp
     private val sharing: Sharing by viewModels()
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.dress(base))
@@ -63,14 +63,14 @@ class Sharing : ViewModel() {
     var problem by mutableStateOf<String?>(null); private set
     val nothing get() = text.isEmpty() && enclosed.isEmpty()
 
-    private var app: HegemonApp? = null
+    private var app: LunokodApp? = null
     val begun get() = app != null
     private var reading: Job? = null
     private var closed = false
     /** The card about the agent's company is over the page. */
     private var asking = false
 
-    fun begin(app: HegemonApp, intent: Intent) {
+    fun begin(app: LunokodApp, intent: Intent) {
         if (this.app != null) return
         this.app = app
         val streams = if (intent.action == Intent.ACTION_SEND_MULTIPLE) IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterNotNull()
@@ -129,7 +129,7 @@ class Sharing : ViewModel() {
 class ShareJob : JobService() {
     private var going: Job? = null
     override fun onStartJob(p: JobParameters): Boolean {
-        val app = application as HegemonApp
+        val app = application as LunokodApp
         going = app.world.scope.launch { jobFinished(p, !app.computers.sendShared()) }
         return true
     }

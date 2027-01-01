@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.Manifest
 import android.app.Application
@@ -176,7 +176,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
     }
 
     companion object {
-        const val open = "ai.semenov.hegemon.NOTE"
+        const val open = "app.lunokod.NOTE"
         /** Before 13 nobody has to be asked. */
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
 
@@ -233,7 +233,7 @@ data class Late(private val took: List<Long> = emptyList(), private val times: L
 
 /** Firebase calls it, starting the app if it isn't running. */
 class NoteService : FirebaseMessagingService() {
-    private val notes get() = (application as HegemonApp).notes
+    private val notes get() = (application as LunokodApp).notes
 
     override fun onMessageReceived(m: RemoteMessage) =
         notes.came(m.data, m.sentTime, high = m.originalPriority == RemoteMessage.PRIORITY_HIGH, lowered = m.originalPriority == RemoteMessage.PRIORITY_HIGH && m.priority != RemoteMessage.PRIORITY_HIGH)

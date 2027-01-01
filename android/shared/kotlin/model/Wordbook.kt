@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

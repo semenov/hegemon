@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -101,9 +101,9 @@ class SitePointer(private val site: Site) {
     fun ready(v: WebView) {
         own = null
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD)) return
-        val world = WebViewCompat.getExecutionWorld(v, "hegemon")
-        WebViewCompat.addWebMessageListener(v, "hegemonHere", setOf("*"), world) { _, _, _, main, reply -> if (main) own = reply }
-        WebViewCompat.addJavaScriptOnEvent(v, "hegemonHere.postMessage('')", WebViewCompat.INJECTION_EVENT_DOCUMENT_END, setOf("*"), world)
+        val world = WebViewCompat.getExecutionWorld(v, "lunokod")
+        WebViewCompat.addWebMessageListener(v, "lunokodHere", setOf("*"), world) { _, _, _, main, reply -> if (main) own = reply }
+        WebViewCompat.addJavaScriptOnEvent(v, "lunokodHere.postMessage('')", WebViewCompat.INJECTION_EVENT_DOCUMENT_END, setOf("*"), world)
     }
 
     @Suppress("DEPRECATION") // there's no other way to know it before it changes

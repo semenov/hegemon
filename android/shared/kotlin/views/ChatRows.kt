@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.animation.animateContentSize

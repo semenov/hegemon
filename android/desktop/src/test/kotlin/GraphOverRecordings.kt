@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue

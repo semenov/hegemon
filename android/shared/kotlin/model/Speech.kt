@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

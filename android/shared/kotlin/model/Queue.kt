@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.Immutable
 import java.util.Date
@@ -63,7 +63,7 @@ fun Times.moment(at: Long) = (if (isToday(at)) "" else Language.date("dMMM", Dat
     }
 }
 
-/** Something there's only one of (`hegemon use`), or room on the computer, that a task's command holds or waits for, while anybody waits. */
+/** Something there's only one of (`lunokod use`), or room on the computer, that a task's command holds or waits for, while anybody waits. */
 @Immutable @Serializable data class ThingLine(val name: String = "", /** Who has it, then who waits, in their order. */ val rows: List<Row> = emptyList(), val room: Boolean = false, val lacks: Lacks? = null) {
     @Immutable @Serializable data class Lacks(val what: String = "", val need: Double? = null, val free: Double? = null)
     @Immutable @Serializable data class Row(val id: String = "", val me: Boolean = false, val holds: Boolean = false, val since: Double? = null, val project: String? = null, val title: String? = null, val cmd: String? = null, val by: String? = null, val why: String? = null) {

@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +96,7 @@ class Site(private val store: Store, private val at: Route.Site) {
     fun askChat() {
         val chat = at.chat ?: return; val url = at.url ?: return; val was = phase
         store.agreed(store.hears(chat)) { go(Phase.Looking) {
-            val text = tr("$url isn't running, so I can't open it. Make it open from my phone again (hegemon site), and send me the link.", "$url не запущен, и открыть его я не могу. Сделай так, чтобы он снова открывался с телефона (hegemon site), и пришли ссылку.")
+            val text = tr("$url isn't running, so I can't open it. Make it open from my phone again (lunokod site), and send me the link.", "$url не запущен, и открыть его я не могу. Сделай так, чтобы он снова открывался с телефона (lunokod site), и пришли ссылку.")
             val place = "site|$chat"
             try {
                 store.call("POST", "/api/chats/$chat/messages", buildJsonObject { put("client_id", store.sameAgain.id(place, text)); put("text", text) })

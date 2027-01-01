@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.Manifest
 import android.app.Application
@@ -25,7 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
-class HegemonApp : Application() {
+class LunokodApp : Application() {
     /** All that isn't a screen: it outlives them, so a phone that's turned loses nothing. */
     lateinit var computers: Computers; private set
     lateinit var notes: Notes; private set
@@ -42,8 +42,8 @@ class HegemonApp : Application() {
         super.onCreate()
         Language.start(this)
         Times.is24 = { DateFormat.is24HourFormat(this) }
-        // In a release too, once asked for over the cable: adb shell setprop log.tag.hegemon DEBUG; nothing private is in it
-        if (BuildConfig.DEBUG || android.util.Log.isLoggable("hegemon", android.util.Log.DEBUG)) Log.also = { android.util.Log.i("hegemon", it) }
+        // In a release too, once asked for over the cable: adb shell setprop log.tag.lunokod DEBUG; nothing private is in it
+        if (BuildConfig.DEBUG || android.util.Log.isLoggable("lunokod", android.util.Log.DEBUG)) Log.also = { android.util.Log.i("lunokod", it) }
         val network = getSystemService(ConnectivityManager::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val keys = SealedKeys(noBackupFilesDir.resolve("keys"))
@@ -112,8 +112,8 @@ class HegemonApp : Application() {
 }
 
 class MainActivity : ComponentActivity() {
-    private val computers get() = (application as HegemonApp).computers
-    private val notes get() = (application as HegemonApp).notes
+    private val computers get() = (application as LunokodApp).computers
+    private val notes get() = (application as LunokodApp).notes
 
     /** What Android draws itself (Copy, Paste) speaks our language too. */
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.dress(base))
@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
             private val began by lazy { android.os.SystemClock.uptimeMillis() } // when all is laid out and could be drawn
             override fun onPreDraw() = (computers.current?.looked != false || android.os.SystemClock.uptimeMillis() - began > 500).also { if (it) page.viewTreeObserver.removeOnPreDrawListener(this) else page.postInvalidateOnAnimation() }
         })
-        setContent { Look { Root(computers); ConsentCard((application as HegemonApp).consent) } }
+        setContent { Look { Root(computers); ConsentCard((application as LunokodApp).consent) } }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
@@ -140,13 +140,13 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("relay")?.let(Relay::address)?.let { Relay.forCodes = it }
             if (intent.getBooleanExtra("checkList", false)) Store.checks = true
             intent.getStringExtra("pushAddress")?.let(notes::pretend) // tools/android-push.py
-            intent.getStringExtra("dictateFile")?.let((application as HegemonApp)::hears) // tools/android-dictation.py
-            if (intent.hasExtra("speechMemory")) (application as HegemonApp).weak(intent.getIntExtra("speechMemory", 0), intent.getIntExtra("speechStep", 0))
+            intent.getStringExtra("dictateFile")?.let((application as LunokodApp)::hears) // tools/android-dictation.py
+            if (intent.hasExtra("speechMemory")) (application as LunokodApp).weak(intent.getIntExtra("speechMemory", 0), intent.getIntExtra("speechStep", 0))
             if (intent.hasExtra("dictateHeld")) FileMic.heldBy = intent.getBooleanExtra("dictateHeld", false)
             if (intent.getBooleanExtra("byRelay", false)) computers.local.shut = true
-            if (intent.hasExtra("asksConsent")) (application as HegemonApp).asksConsent(intent.getBooleanExtra("asksConsent", true))
-            if (intent.getBooleanExtra("updates", false)) (application as HegemonApp).updates()
-            if (intent.getBooleanExtra("asksNear", false)) (application as HegemonApp).asksNear = true
+            if (intent.hasExtra("asksConsent")) (application as LunokodApp).asksConsent(intent.getBooleanExtra("asksConsent", true))
+            if (intent.getBooleanExtra("updates", false)) (application as LunokodApp).updates()
+            if (intent.getBooleanExtra("asksNear", false)) (application as LunokodApp).asksNear = true
             intent.getStringExtra("page")?.let(Pages::ask) // tools/android-sizes.py
             // A phone with a PIN that nobody is there to unlock: like an alarm clock's, this page is seen over the lock, which stays (docs/android.md, On a real phone)
             if (intent.getBooleanExtra("overLock", false)) { setShowWhenLocked(true); setTurnScreenOn(true); window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
@@ -155,6 +155,6 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(PairLink::of)?.let(computers.tying::opened)
     }
 
-    override fun onStart() { super.onStart(); (application as HegemonApp).front(true) }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as HegemonApp).leaves(); (application as HegemonApp).front(false) }
+    override fun onStart() { super.onStart(); (application as LunokodApp).front(true) }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as LunokodApp).leaves(); (application as LunokodApp).front(false) }
 }

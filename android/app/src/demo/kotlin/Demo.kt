@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.graphics.Bitmap
 import android.graphics.Canvas

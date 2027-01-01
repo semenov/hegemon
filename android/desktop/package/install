@@ -1,17 +1,18 @@
 #!/bin/sh
 # Puts the window that lies beside this file in its place for this user, no root (docs/linux-app.md, The package): relay/install.sh runs it at the first
 # installation, the window itself at an update (ThisInstaller.kt).
-#   install              ~/.local/share/lunokod/<version>, "current" beside it, the command ~/.local/bin/lunokod, the entry in the menu, the icon, hegemon:// links
+#   install              ~/.local/share/lunokod/<version>, "current" beside it, the command ~/.local/bin/lunokod-window (`lunokod` is the server's), the entry in the menu, the icon, lunokod:// links
 #   install --replace    the same version once more, over the one that's there (tools/linux-app.sh put)
 #   install --remove [--delete-chats]   all of that away; what the window keeps stays, or goes too
 # A window that's open goes on with its own folder: nothing in it is touched, the window deletes it once a newer one has worked (Installer.tidy).
 set -u
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 data=${XDG_DATA_HOME:-$HOME/.local/share}
-state=${XDG_STATE_HOME:-$HOME/.local/state}/ai.semenov.hegemon
+state=${XDG_STATE_HOME:-$HOME/.local/state}/app.lunokod
 mimes=${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list
 root=$data/lunokod
-command=$HOME/.local/bin/lunokod
+command=$HOME/.local/bin/lunokod-window
+before=$HOME/.local/bin/lunokod # its command until Jan 1, 2027; a link to the window, or it's the server
 atlogin=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lunokod.desktop # the window writes it (AtLogin.kt), and that it has done so into "login"
 entry=$data/applications/lunokod.desktop
 icon=$data/icons/hicolor/512x512/apps/lunokod.png
@@ -22,10 +23,10 @@ if [ "${1:-}" = --remove ]; then
   # Without its files it would break at the next step: closed, as by the user
   for p in /proc/[0-9]*; do case $(readlink "$p/exe" 2>/dev/null) in "$(readlink -f "$root")"/*) kill "${p#/proc/}" 2>/dev/null; gone=1 ;; esac; done
   [ -n "${gone:-}" ] && sleep 3
-  case $(readlink "$command") in "$root"/*) rm -f "$command" ;; esac
+  for c in "$command" "$before"; do case $(readlink "$c") in "$root"/*) rm -f "$c" ;; esac; done
   rm -f "$entry" "$icon" "$atlogin"; [ -f "$state/window.properties" ] && sed -i /^login=/d "$state/window.properties"
   rm -rf "$root" || exit 1
-  [ -f "$mimes" ] && grep -q '=lunokod\.desktop;*$' "$mimes" && sed -i '/^x-scheme-handler\/hegemon=lunokod\.desktop;*$/d' "$mimes"
+  [ -f "$mimes" ] && grep -q '=lunokod\.desktop;*$' "$mimes" && sed -i '/^x-scheme-handler\/lunokod=lunokod\.desktop;*$/d' "$mimes"
   menu
   if [ "${2:-}" = --delete-chats ]; then rm -rf "$state"; echo "✓ The window is removed, with what it kept"
   else echo "✓ The window is removed"; [ -d "$state" ] && echo "  What it kept stays in $state"; fi
@@ -54,11 +55,12 @@ fi
 ln -sfn "$name" "$root/.current" && mv -T "$root/.current" "$root/current" || stop "can't write to $root"
 
 mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$icon")" || exit 1
+case $(readlink "$before") in "$root"/*) rm -f "$before" ;; esac
 if [ ! -e "$command" ] || [ -L "$command" ]; then ln -sfn "$root/current/lunokod" "$command"; fi
 cp "$here/icon.png" "$icon"
 # In an entry a path stands in quotes, with \ before what a shell would take, and \ itself doubled once more; % doubled
 path=$(printf %s "$root/current/lunokod" | sed 's/[\\"`$]/\\&/g; s/\\/\\\\/g; s/%/%%/g')
 awk -v p="$(printf %s "$path" | sed 's/\\/\\\\/g')" '{ i = index($0, "@LUNOKOD@"); if (i) $0 = substr($0, 1, i - 1) p substr($0, i + 9); print }' "$here/lunokod.desktop" > "$entry.new" && mv "$entry.new" "$entry" || exit 1
-command -v xdg-mime >/dev/null 2>&1 && xdg-mime default lunokod.desktop x-scheme-handler/hegemon >/dev/null 2>&1
+command -v xdg-mime >/dev/null 2>&1 && xdg-mime default lunokod.desktop x-scheme-handler/lunokod >/dev/null 2>&1
 menu
 echo "✓ The window is installed, Lunokod $version: it's in the applications menu"

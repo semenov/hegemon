@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -236,7 +236,7 @@ private fun LazyListScope.entries(all: List<Entry>, list: ListState?, asked: (Ch
 
 @Composable fun Trouble(store: Store, again: () -> Unit) {
     val t = (store.connection as? Connection.Offline)?.trouble ?: return
-    Note(t.title(store.computer.name), t.advice) { if (t == ai.semenov.hegemon.Trouble.Removed) MainButton(tr("Connect again", "Подключить заново"), press = again); if (t == ai.semenov.hegemon.Trouble.OldApp) UpdateHere(store) }
+    Note(t.title(store.computer.name), t.advice) { if (t == app.lunokod.Trouble.Removed) MainButton(tr("Connect again", "Подключить заново"), press = again); if (t == app.lunokod.Trouble.OldApp) UpdateHere(store) }
 }
 
 @Composable fun Note(title: String, text: String, more: @Composable () -> Unit = {}) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.raised).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.spacedBy(6.dp)) {

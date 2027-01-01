@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString

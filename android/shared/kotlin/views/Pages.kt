@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -111,7 +111,7 @@ class Pages private constructor(was: Kept) {
 
     companion object {
         private val home = listOf<Route>(Route.Home)
-        /** A page a debug build was told to open, `{"type":"ai.semenov.hegemon.Route.Settings"}` */
+        /** A page a debug build was told to open, `{"type":"app.lunokod.Route.Settings"}` */
         var asked by mutableStateOf<Route?>(null)
         fun ask(page: String) { asked = try { wire.decodeFromString(Route.serializer(), page) } catch (e: IllegalArgumentException) { Log.add("no such page: $e"); null } }
         private val Route.spot: Any get() = when (this) { is Route.Chat -> "chat $id"; is Route.Task -> "task $id"; is Route.Session -> "session $room"; is Route.Tasks -> "tasks"; else -> this }

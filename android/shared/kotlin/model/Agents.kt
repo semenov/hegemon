@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.SerialName

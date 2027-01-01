@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.content.Intent
 import android.net.Uri
@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.dp
 
 /** Whether something is to be said over the list about notifications, and what: the question before the system's own, or why they don't come (Notes.card). */
 @Composable fun notesCard(store: Store): Notes.Card? =
-    (LocalContext.current.applicationContext as HegemonApp).notes.card(said = store.list?.chats?.rows?.isNotEmpty() == true, can = store.server?.pushes == true)
+    (LocalContext.current.applicationContext as LunokodApp).notes.card(said = store.list?.chats?.rows?.isNotEmpty() == true, can = store.server?.pushes == true)
 
 @Composable fun NotesCard(card: Notes.Card) {
     val context = LocalContext.current
-    val notes = (context.applicationContext as HegemonApp).notes
+    val notes = (context.applicationContext as LunokodApp).notes
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notes.done(Notes.Card.Ask) }
     when (card) {
         Notes.Card.Ask -> Note(tr("Notifications", "Уведомления"), tr("The phone will tell you when an answer is ready or an agent waits for you.", "Телефон скажет, когда ответ готов или агент ждёт вас.")) {

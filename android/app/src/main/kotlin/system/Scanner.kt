@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.Manifest
 import android.content.pm.PackageManager

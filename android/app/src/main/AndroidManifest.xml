@@ -15,7 +15,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
-    <application android:name=".HegemonApp" android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/App"
+    <application android:name=".LunokodApp" android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/App"
         android:networkSecurityConfig="@xml/network"
         android:localeConfig="@xml/languages" android:allowBackup="false" android:dataExtractionRules="@xml/no_backup">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
@@ -28,7 +28,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hegemon" android:host="pair" />
+                <data android:scheme="lunokod" android:host="pair" />
             </intent-filter>
             <!-- The same page's own address, without the page: Android asks that server whose app may (relay/android.go) -->
             <intent-filter android:autoVerify="true">

@@ -8,5 +8,5 @@ command -v "$java" >/dev/null || { echo "Lunokod needs Java 21 or newer (on Ubun
 # The memory: what a chat takes, and no more kept than needed. The name is by which the desktop knows the window.
 [ "$(uname)" = Linux ] && open="--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED" # for the name
 # In the package the library that draws lies ready; else it's unpacked from its jar into ~/.skiko
-[ -d "$here/native" ] && set -- "-Dskiko.library.path=$here/native" -cp "$here/lib/*" ai.semenov.hegemon.MainKt "$@" || set -- -cp "$here/lib/*" ai.semenov.hegemon.MainKt "$@"
+[ -d "$here/native" ] && set -- "-Dskiko.library.path=$here/native" -cp "$here/lib/*" app.lunokod.MainKt "$@" || set -- -cp "$here/lib/*" app.lunokod.MainKt "$@"
 exec "$java" $open -Xmx768m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -Dlunokod.home="$here" -Donnxruntime.native.path="$here/speech" --enable-native-access=ALL-UNNAMED "$@"

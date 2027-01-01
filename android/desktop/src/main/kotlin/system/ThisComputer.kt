@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -12,18 +12,24 @@ internal enum class OS { Linux, Mac, Windows; companion object { val here = Syst
 
 /**
  * What the window keeps, and the server on the very computer it runs on (docs/linux-app.md, The same computer; ThisMac.swift). The window is a device like
- * any other, with a key of its own: the server gives nothing to it but what `hegemon pair` gives to whoever types that in a terminal here.
+ * any other, with a key of its own: the server gives nothing to it but what `lunokod pair` gives to whoever types that in a terminal here.
  */
 internal object ThisComputer {
     private val home = File(System.getProperty("user.home"))
     private fun env(name: String) = System.getenv(name)?.ifEmpty { null }?.let(::File)
     /** Where programs keep such things: as `stateHome` in backend/platform_*.go. */
     private val states = when (OS.here) { OS.Linux -> env("XDG_STATE_HOME") ?: home.resolve(".local/state"); OS.Mac -> home.resolve("Library/Application Support"); OS.Windows -> env("LOCALAPPDATA") ?: home.resolve("AppData/Local") }
-    /** The window's own; `keys` in it is closed to the agents' sandboxes (backend/keys_closed.go). On a Mac "ai.semenov.hegemon" is the Mac app's. HEGEMON_WINDOW: another, for a trial. */
-    val folder: File = env("HEGEMON_WINDOW") ?: states.resolve(if (OS.here == OS.Mac) "ai.semenov.hegemon.window" else "ai.semenov.hegemon")
-    val trial = env("HEGEMON_WINDOW") != null
-    /** The server's; TOWER_STATE is a scratch one's, and `hegemon pair` goes by it too. */
-    private val server: File = env("TOWER_STATE") ?: states.resolve("hegemon")
+    /** What was under the old name, until Jan 1, 2027: the server moves its own by itself, the window's is taken over here (docs/renaming.md). */
+    private fun was(dir: File, now: String, old: String) = dir.resolve(now).takeIf { it.exists() || !dir.resolve(old).exists() } ?: dir.resolve(old)
+    private fun taken(now: String, old: String): File {
+        val new = states.resolve(now); val before = states.resolve(old)
+        return if (!new.exists() && before.isDirectory && !before.renameTo(new)) before else new
+    }
+    /** The window's own; `keys` in it is closed to the agents' sandboxes (backend/keys_closed.go). On a Mac "app.lunokod" is the Mac app's. LUNOKOD_WINDOW: another, for a trial. */
+    val folder: File = env("LUNOKOD_WINDOW") ?: if (OS.here == OS.Mac) taken("app.lunokod.window", "ai.semenov.hegemon.window") else taken("app.lunokod", "ai.semenov.hegemon")
+    val trial = env("LUNOKOD_WINDOW") != null
+    /** The server's; LUNOKOD_STATE is a scratch one's, and `lunokod pair` goes by it too. */
+    private val server: File = env("LUNOKOD_STATE") ?: was(states, "lunokod", "hegemon")
 
     // What's kept: a few words
 
@@ -49,19 +55,19 @@ internal object ThisComputer {
     private var readAt = -1L
     private var read: Int? = null
 
-    private val command get() = (listOf(home.resolve(".local/bin/hegemon")) + System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.startsWith("/") }.map { File(it, "hegemon") }).firstOrNull { it.canExecute() && it.isFile }
+    private val command get() = (listOf(home.resolve(".local/bin/lunokod"), home.resolve(".local/bin/hegemon")) + System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.startsWith("/") }.map { File(it, "lunokod") }).firstOrNull { it.canExecute() && it.isFile && "/share/lunokod/" !in it.canonicalPath /* the window's own, until Jan 1, 2027 */ }
     /** Whether there's a server here to be tied to. */
     val there get() = port != null && command != null
 
     /** A link to the server here, from its own command; it says no in an agent's session. */
     suspend fun link(): PairLink = runInterruptible(Dispatchers.IO) {
-        val bin = command ?: throw IOException("no hegemon")
+        val bin = command ?: throw IOException("no lunokod")
         val p = ProcessBuilder(bin.path, "pair", "--no-wait").redirectErrorStream(true).start()
         try {
             p.outputStream.close()
             val late = Thread { try { if (!p.waitFor(30, TimeUnit.SECONDS)) p.destroyForcibly() } catch (_: InterruptedException) {} }.apply { isDaemon = true; start() }
             val said = p.inputStream.reader().readText(); late.join()
-            val link = Regex("hegemon://pair\\?\\S+").find(said)?.value?.let(PairLink::of) ?: throw IOException(said.trim().lines().lastOrNull().orEmpty().take(300))
+            val link = Regex("(?:lunokod|hegemon)://pair\\?\\S+").find(said)?.value?.let(PairLink::of) ?: throw IOException(said.trim().lines().lastOrNull().orEmpty().take(300))
             id = link.id
             link
         } finally { p.destroyForcibly() }

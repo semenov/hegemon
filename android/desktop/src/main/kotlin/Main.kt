@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,7 +34,7 @@ import java.nio.channels.SocketChannel
 import java.nio.file.StandardOpenOption
 import kotlin.system.exitProcess
 
-// Lunokod's window on a computer (docs/linux-app.md): what HegemonApp.kt is on Android.
+// Lunokod's window on a computer (docs/linux-app.md): what LunokodApp.kt is on Android.
 
 /** The one window: a second start only brings the first to the front, with the link it was started with. Two with one key would take the computer from each other. */
 private object Only {
@@ -95,12 +95,12 @@ private fun check() {
 
 private fun begin(args: Array<String>) {
     val hidden = HIDDEN in args // at login
-    val link = args.firstOrNull { it.startsWith("hegemon://") }.orEmpty()
+    val link = args.firstOrNull { it.startsWith("lunokod://") || it.startsWith("hegemon://") }.orEmpty()
     try { if (!Only.begin(if (hidden) HIDDEN else link)) return } catch (e: IOException) { System.err.println("Lunokod can't write to ${ThisComputer.folder}: ${e.message}"); exitProcess(1) }
-    if (System.getenv("HEGEMON_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
+    if (System.getenv("LUNOKOD_LOG") != null) Log.also = { System.err.println(it) } // nothing private is in it
     Language.start()
-    if (BuildConfig.DEBUG) System.getenv("HEGEMON_RELAY")?.let(Relay::address)?.let { Relay.forCodes = it } // digits typed go to a scratch relay
-    if (BuildConfig.DEBUG && System.getenv("HEGEMON_UPDATES") != null) Update.byItself = true
+    if (BuildConfig.DEBUG) System.getenv("LUNOKOD_RELAY")?.let(Relay::address)?.let { Relay.forCodes = it } // digits typed go to a scratch relay
+    if (BuildConfig.DEBUG && System.getenv("LUNOKOD_UPDATES") != null) Update.byItself = true
     if (OS.here == OS.Linux) nameWindow()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val leave = CompletableDeferred<Unit>(); val installer = ThisInstaller { leave.complete(Unit) }
@@ -164,7 +164,7 @@ private fun begin(args: Array<String>) {
 
 private fun java.awt.Container.typedInto(): java.awt.Component? = (focusCycleRootAncestor ?: this).let { it.focusTraversalPolicy?.getDefaultComponent(it) }
 
-/** By this name the desktop knows whose window it is: Java would say "ai-semenov-hegemon-MainKt". */
+/** By this name the desktop knows whose window it is: Java would say "ai-semenov-lunokod-MainKt". */
 private fun nameWindow() {
     try { val kit = java.awt.Toolkit.getDefaultToolkit(); kit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(kit, "lunokod") } catch (e: ReflectiveOperationException) { Log.add("no name for the window: ${e.brief}") } catch (e: RuntimeException) { Log.add("no name for the window: ${e.brief}") }
 }

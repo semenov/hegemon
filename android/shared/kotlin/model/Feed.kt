@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue

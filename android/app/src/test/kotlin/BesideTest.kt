@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals

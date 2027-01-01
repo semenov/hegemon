@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -72,7 +72,7 @@ internal fun isServerHere(@Suppress("unused") port: Int) = false
 typealias Shell = Context
 val LocalShell get() = LocalContext
 
-val Shell.app get() = applicationContext as? HegemonApp
+val Shell.app get() = applicationContext as? LunokodApp
 val Shell.world: World? get() = app?.world
 
 fun Shell.copy(text: String) {

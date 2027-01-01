@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import okhttp3.Dns
 import okhttp3.OkHttpClient

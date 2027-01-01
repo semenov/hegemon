@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 /** Why there's no connection to the computer, as the list says it. */
 sealed interface Trouble {

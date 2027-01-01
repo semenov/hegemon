@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.app.Activity
 import android.app.KeyguardManager
@@ -103,7 +103,7 @@ class ClearsClipboard : JobService() {
     override fun onStopJob(p: JobParameters) = false
 
     companion object {
-        internal const val MARK = "ai.semenov.hegemon.secret"
+        internal const val MARK = "app.lunokod.secret"
         internal fun later(c: Context, mark: String) { c.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(3, ComponentName(c, ClearsClipboard::class.java)).setMinimumLatency(COPIED).setOverrideDeadline(COPIED + 5_000).setExtras(PersistableBundle().apply { putString(MARK, mark) }).build()) }
         /** Only what's ours. In the background nobody may look what's there: then it's emptied unseen, as password managers do. */
         internal fun clear(c: Context, mark: String) { val board = c.getSystemService(ClipboardManager::class.java); val now = board.primaryClipDescription; if (now == null || now.extras?.getString(MARK) == mark) board.clearPrimaryClip() }

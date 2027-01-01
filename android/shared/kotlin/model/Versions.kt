@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +77,7 @@ object Update {
 
     /** What to do, and the command for the computer's terminal if one is needed. */
     fun computerHow(s: ServerInfo?): Pair<String, String?> {
-        val released = "~/.local/bin/hegemon update"
+        val released = "~/.local/bin/lunokod update"
         return when {
             s == null -> tr("Its Lunokod needs a newer version.", "Там нужна более новая версия Lunokod.") to null
             s.ready -> tr("The new version is there already. The computer goes over to it by itself, in ten minutes at most.",

@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.serialization.Serializable
 import java.net.URI
@@ -9,7 +9,7 @@ import java.net.URLDecoder
 @Serializable data class Paired(val id: String, val name: String, val relay: String, /** Its X25519 public key, base64. */ val key: String)
 
 /**
- * A `hegemon://pair?...` link, as the computer shows it, or the https form of it, which the QR code holds (`https://<relay>/pair#...`).
+ * A `lunokod://pair?...` link, as the computer shows it, or the https form of it, which the QR code holds (`https://<relay>/pair#...`).
  * Anybody can write one, so what's in it is checked (docs/devices.md, Links and errors).
  */
 data class PairLink(val computer: Paired, /** base64url, as it came. */ val secret: String, /** Where it is in its own network. */ val direct: DirectInfo? = null) {
@@ -30,7 +30,7 @@ data class PairLink(val computer: Paired, /** base64url, as it came. */ val secr
             val scheme = uri.scheme?.lowercase()
             val query = when {
                 (scheme == "https" || scheme == "http") && uri.path == "/pair" -> uri.rawFragment // the web page does the same before it opens the app
-                scheme == "hegemon" && uri.host == "pair" -> uri.rawQuery
+                (scheme == "lunokod" || scheme == "hegemon") && uri.host == "pair" -> uri.rawQuery
                 else -> null
             } ?: return null
             val q = HashMap<String, String>()

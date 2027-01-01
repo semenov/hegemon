@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,9 +78,9 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
                 Text(if (again != null) tr("Connect again", "Подключить заново") else if (adding) tr("Add a computer", "Добавить компьютер")
                     else if (!SCANS) tr("Agents do the work, this window directs them", "Работают агенты, а управляют ими из этого окна") else tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет"), style = ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em))
                 if (again != null) {
-                    Text(withCode(if (!SCANS) tr("Run `~/.local/bin/hegemon pair` on ${again.name} and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
-                        "Запустите `~/.local/bin/hegemon pair` на ${again.name} и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».") else tr("Run `~/.local/bin/hegemon pair` on ${again.name}, then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
-                        "Запустите `~/.local/bin/hegemon pair` на ${again.name}, затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")), style = quiet(16))
+                    Text(withCode(if (!SCANS) tr("Run `~/.local/bin/lunokod pair` on ${again.name} and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
+                        "Запустите `~/.local/bin/lunokod pair` на ${again.name} и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».") else tr("Run `~/.local/bin/lunokod pair` on ${again.name}, then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
+                        "Запустите `~/.local/bin/lunokod pair` на ${again.name}, затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")), style = quiet(16))
                 } else {
                     if (first) Text(tr("You say what to do, and agents such as Claude or Codex do it on your Mac or a computer with Linux. Keep it on and awake.",
                         "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на вашем Маке или компьютере с Linux. Он должен быть включён и не спать."), style = quiet(16))
@@ -104,7 +104,7 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
                 else if (going == null) QuietButton(tr("Type the digits", "Ввести цифры")) { scanning = false; byHand = true }
                 tying.error?.let { Text(it, style = ui(14, color = Theme.red)) }
                 // Not in the way of the first time
-                if (again == null) Text(withCode(tr("Lunokod is on the computer already? `~/.local/bin/hegemon pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/hegemon pair`.")), style = quiet(13.5))
+                if (again == null) Text(withCode(tr("Lunokod is on the computer already? `~/.local/bin/lunokod pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/lunokod pair`.")), style = quiet(13.5))
             }
         }
     }

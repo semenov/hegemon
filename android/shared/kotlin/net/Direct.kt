@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel

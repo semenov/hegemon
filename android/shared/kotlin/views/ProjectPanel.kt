@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,13 +58,13 @@ import androidx.compose.ui.unit.dp
             }
             Text(if (f == null) p?.path ?: " " else folderLine(f, context), style = ui(13, color = Theme.faint))
         }
-        // Of one connected with `hegemon add` (FolderTrouble.swift)
+        // Of one connected with `lunokod add` (FolderTrouble.swift)
         p?.folder?.let { state -> Column(Modifier.fillMaxWidth().border(1.dp, Theme.attention.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(16.dp), Arrangement.spacedBy(8.dp)) {
             val gone = state == "gone"
-            Text(if (gone) tr("The folder isn't there", "Папка не найдена") else tr("macOS doesn't let hegemon into the folder", "macOS не пускает hegemon в папку"), style = ui(16, FontWeight.SemiBold))
+            Text(if (gone) tr("The folder isn't there", "Папка не найдена") else tr("macOS doesn't let lunokod into the folder", "macOS не пускает lunokod в папку"), style = ui(16, FontWeight.SemiBold))
             Text(if (gone) tr("It was at ${p.path.orEmpty()}. If it was moved, say where to in a terminal on that computer, and the chat and the tasks go on there:", "Она лежала в ${p.path.orEmpty()}. Если её перенесли, скажите в терминале на том компьютере, куда, и чат с задачами продолжатся там:")
                 else f?.closed?.let(ServerText::show) ?: tr("Allow it on the computer: System Settings, Privacy & Security, Files and Folders.", "Разрешите это на компьютере: Системные настройки, «Конфиденциальность и безопасность», «Файлы и папки»."), style = quiet(14))
-            if (gone) SelectionContainer { Text("hegemon add <${tr("the new place", "новое место")}> --as \"$name\"", style = code(13)) }
+            if (gone) SelectionContainer { Text("lunokod add <${tr("the new place", "новое место")}> --as \"$name\"", style = code(13)) }
         } }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(p?.about?.ifEmpty { null } ?: tr("No description yet", "Описания пока нет"), style = ui(16, color = if (p?.description.isNullOrEmpty()) Theme.muted else Theme.text))

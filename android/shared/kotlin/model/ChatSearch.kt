@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.contextmenu.builder.item

@@ -7,10 +7,10 @@ plugins {
 }
 
 android {
-    namespace = "ai.semenov.hegemon"
+    namespace = "app.lunokod"
     compileSdk { version = release(37) { minorApiLevel = 2 } } // the libraries want it
     defaultConfig {
-        applicationId = "ai.semenov.hegemon" // as on the iPhone; it can never change
+        applicationId = "app.lunokod" // as on the iPhone; it can never change
         // -Ptrial: one that stands beside the real app on somebody's own phone, with nothing of its data (docs/android.md, On a real phone)
         if (providers.gradleProperty("trial").isPresent) applicationIdSuffix = ".trial"
         minSdk = 29 // Android 10
@@ -80,7 +80,7 @@ abstract class Shared : DefaultTask() {
 
 androidComponents.onVariants { variant ->
     val shared = tasks.register<Shared>("shared" + variant.name.replaceFirstChar { it.uppercase() }) {
-        fonts = rootDir.resolve("../ios/Hegemon/Fonts")
+        fonts = rootDir.resolve("../ios/Lunokod/Fonts")
         texts = rootDir.resolve("../backend/russian.json")
         words = rootDir.resolve("../backend/words")
     }

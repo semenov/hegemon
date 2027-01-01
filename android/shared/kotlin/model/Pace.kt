@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 /**
  * How often a growing answer is drawn. A phone that manages it draws at each frame, the newest letters coming in softly; one that's late with its frames

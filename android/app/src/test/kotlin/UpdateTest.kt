@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,7 +33,7 @@ class UpdateTest {
     }
     private fun out(version: String, sum: ByteArray = apk) {
         val sha = MessageDigest.getInstance("SHA-256").digest(sum).joinToString("") { "%02x".format(it) }
-        far.shelf["$dl/latest/android.txt"] = "hegemon-android $version $sha ${apk.size} 2026-12-31 0123456789ab\n".toByteArray(); far.shelf["$dl/$version/hegemon-android.apk"] = apk
+        far.shelf["$dl/latest/android.txt"] = "lunokod-android $version $sha ${apk.size} 2026-12-31 0123456789ab\n".toByteArray(); far.shelf["$dl/$version/lunokod-android.apk"] = apk
     }
     private fun test(system: Installer = this.system, body: suspend TestScope.(AppUpdate) -> Unit) = runTest {
         val d = StandardTestDispatcher(testScheduler); val scope = CoroutineScope(d + SupervisorJob())

@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +68,8 @@ import java.io.IOException
     Section(tr("Another computer", "Другой компьютер")) { Opens(tr("Add a computer", "Добавить компьютер"), "") { go(Route.Pair()) } }
 
     if (forgetting) Ask(trc("Forget this Mac?", "Забыть этот Мак?"),
-        tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/hegemon pair” on the computer.",
-            "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/hegemon pair» на компьютере."),
+        tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from “~/.local/bin/lunokod pair” on the computer.",
+            "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или командой «~/.local/bin/lunokod pair» на компьютере."),
         tr("Forget", "Забыть"), true) { yes -> forgetting = false; if (yes) forget() }
 }
 

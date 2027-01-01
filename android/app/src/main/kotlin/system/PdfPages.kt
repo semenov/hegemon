@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor

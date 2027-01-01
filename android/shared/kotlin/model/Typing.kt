@@ -1,4 +1,4 @@
-package ai.semenov.hegemon
+package app.lunokod
 
 /**
  * Types a text out evenly while newer versions of it keep coming (Typing in DictationPanel.swift): a bunch takes about the time until the next one, so the letters never stop and never burst.
