@@ -142,7 +142,7 @@ export function EntryPage({ id, narrow }: { id: string; narrow: boolean }) {
       {e.by && <div className="entry-by"><AuthorName of={e.by} here={e.project} round />{!!e.at && <span className="time">{dayTime(e.at)}</span>}</div>}</div>
     <Inside e={e} whole={whole} act={act} />
     {e.item && <button className="to-chat" onClick={() => { const at = { at: "chat", chat: e.chat! } as const; go(at); toItem(e.item!, hrefOf(at), () => goInstead({ at: "found", chat: e.chat!, q: "", item: e.item! })) }}><Icon of="bubble" size={15} />{tr("Show it in the chat", "Показать в чате")}<Icon of="right" size={11} color="var(--faint)" /></button>}
-    {(talks || all.length > 0) && <section className="entry-comments"><h2>{tr("Comments", "Комментарии")}{all.length > 0 && <span className="count">{all.filter(c => c.kind !== "event" && c.kind !== "step").length || ""}</span>}</h2>
+    {(talks || all.length > 0) && <section className="entry-comments"><h2>{tr("Comments", "Комментарии")}{all.length > 0 && <span className="said-n">{all.filter(c => c.kind !== "event" && c.kind !== "step").length || ""}</span>}</h2>
       {all.length ? <div ref={feed}><Comments all={all} here={e.project ?? ""} /></div> : !awaits && <p className="muted">{!e.closed && entryWaits(e) ? tr("Ask anything about it here. The question stays open till you decide.", "Здесь можно спросить о чём угодно. Вопрос останется открытым, пока вы не решите.") : tr("No comments", "Комментариев нет")}</p>}
       {awaits && <><Again look={load} />{e.by && <div className="line"><AuthorName of={e.by} here={e.project} round /><span className="muted shimmer">{tr("is writing an answer", "пишет ответ")}</span></div>}</>}</section>}
   </div>
