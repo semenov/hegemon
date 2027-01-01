@@ -200,7 +200,7 @@ export function SpeechModels() {
 function Card({ of: m, load, remove }: { of: SpeechModel; load(): void; remove(): void }) {
   const speech = useSpeech(), on = speech.model === m.id, [full, open] = useState(false), [speaking, speak] = useState(false), some = 6, rest = m.languages.length - some, whole = full || rest <= 1, ready = m.state === "ready", l = speech.languages(m.id), names = (whole ? m.languages : m.languages.slice(0, some)).map((x, i) => languageName(x, !i)).join(", ")
   return <div className={"plate speech-model" + (on ? " on" : "")}>
-    <button className="head" role="radio" aria-checked={on} disabled={m.state === "cannot"} onClick={() => ready || going(m) ? speech.pick(m.id) : load()}><b>{m.name}</b><Icon of={on ? "check" : "circle"} size={18} color={on ? "var(--accent)" : "var(--faint)"} /></button>
+    <button className="head" role="radio" aria-checked={on} disabled={m.state === "cannot"} onClick={() => ready || going(m) ? speech.pick(m.id) : load()}><b>{m.name}</b><Icon of={on ? "checkFull" : "circle"} size={on ? 22 : 24} color={on ? "var(--accent)" : "var(--faint)"} /></button>
     <p>{goodFor(m)}</p>
     <p className="fine">{names.charAt(0).toLocaleUpperCase() + names.slice(1)}{!whole && <button className="accent" onClick={() => open(true)}>{tr(` and\u00A0${rest}\u00A0more`, ` и\u00A0ещё\u00A0${rest}`)}</button>}</p>
     <p className="fine">{ready ? tr(`Downloaded, ${megabytes(m.size)} MB.`, `Скачана, ${megabytes(m.size)} МБ.`) : m.state === "preparing" ? tr("Getting it ready.", "Готовится к работе.") : tr(`${megabytes(m.size)} MB.`, `${megabytes(m.size)} МБ.`)}</p>

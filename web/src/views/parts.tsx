@@ -77,7 +77,7 @@ export function Panel({ close, wide, alert, label, children }: { close(): void; 
     const d = ref.current
     if (!d || alert) return
     let from: number | undefined, by = 0
-    const down = (e: TouchEvent) => { const y = e.touches[0].clientY; from = sheet.matches && e.touches.length === 1 && y - d.getBoundingClientRect().top < 64 ? y : undefined; by = 0 }
+    const down = (e: TouchEvent) => { if ((e.target as Element).closest("dialog") !== d) return; /* one over it has its own edge */ const y = e.touches[0].clientY; from = sheet.matches && e.touches.length === 1 && y - d.getBoundingClientRect().top < 64 ? y : undefined; by = 0 }
     const move = (e: TouchEvent) => { if (from === undefined) return; by = Math.max(0, e.touches[0].clientY - from); e.preventDefault(); d.style.transition = "none"; d.style.translate = `0 ${by}px` }
     const up = () => {
       if (from === undefined) return
@@ -87,7 +87,7 @@ export function Panel({ close, wide, alert, label, children }: { close(): void; 
     d.addEventListener("touchstart", down, { passive: true }); d.addEventListener("touchmove", move, { passive: false }); d.addEventListener("touchend", up); d.addEventListener("touchcancel", up)
     return () => { d.removeEventListener("touchstart", down); d.removeEventListener("touchmove", move); d.removeEventListener("touchend", up); d.removeEventListener("touchcancel", up) }
   }, [alert])
-  return <dialog ref={ref} tabIndex={-1} aria-label={label} className={alert ? "alert" : wide ? "wide" : undefined} onCancel={e => { e.preventDefault(); close() }} onMouseDown={e => { if (e.target === ref.current) close() }}>{children}</dialog>
+  return <dialog ref={ref} tabIndex={-1} aria-label={label} className={alert ? "alert" : wide ? "wide" : undefined} onCancel={e => { if (e.target !== ref.current) return; /* one inside it: React passes it on */ e.preventDefault(); close() }} onMouseDown={e => { if (e.target === ref.current) close() }}>{children}</dialog>
 }
 
 /** Asks once more before what's hard to take back. */

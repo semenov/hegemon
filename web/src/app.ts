@@ -220,6 +220,8 @@ export class App extends Watched {
   keys = false
   /** The search in the list is to have the keyboard as soon as it's there. */
   seeking = false
+  /** The usage was opened there, and its way back leads there. */
+  fromSettings = false
   private old = false
   private noticeOver: ReturnType<typeof setTimeout> | undefined
   /** Those to choose from; undefined until they have come. */
@@ -297,7 +299,7 @@ export class App extends Watched {
     this.link.start()
     this.route = routeOf(location.hash)
     this.notes.start()
-    addEventListener("hashchange", () => { this.route = routeOf(location.hash); this.shown = undefined; this.changed() })
+    addEventListener("hashchange", () => { const from = this.route.at; this.route = routeOf(location.hash); if (from !== "usageOf" && from !== "usage") this.fromSettings = from === "settings"; this.shown = undefined; this.changed() })
     addEventListener("online", () => this.link.hurry())
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })
   }

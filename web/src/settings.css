@@ -1,0 +1,8 @@
+/* The settings (views/settings.tsx), as SettingsSheet.swift: a setting's name and its value in a line, what it means under both */
+.plate-row.setting { display: block; position: relative } .setting > * { display: block } .plate-row.setting .chosen { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
+.chosen > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--accent); font-size: calc(14.5 * var(--f)); font-weight: 500 } .chosen > b { min-width: 0 } .model-name { margin-top: 3px; font-size: calc(14.5 * var(--f)); font-weight: 500 }
+/* The system's own list of languages, opened by a press anywhere on the row */
+.setting > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; font-size: max(16px, 14.5 * var(--f)) } .setting option { background: var(--raised); color: var(--text) } .setting:has(select:focus-visible) { outline: 2px solid var(--violet); outline-offset: -2px; border-radius: 18px } label.setting:hover { background-color: rgb(255 255 255 / .035) }
+/* On a phone: a sheet as high as the app's, its title going up with the rest */
+.full-sheet { height: calc(100dvh - 56px - 14px - env(safe-area-inset-bottom)); padding-top: 12px; overscroll-behavior: contain } .full-sheet .page-in { gap: 16px } .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px } .sheet-head h1 { font-size: calc(22 * var(--f)) } .sheet-head .icon-press { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); color: var(--muted) }
+.plate-row + .plate-row.switch { background: linear-gradient(var(--line), var(--line)) 16px 0 / 100% 1px no-repeat }

@@ -14,7 +14,7 @@ import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
 import { ReplyOver } from "./quotes.tsx"
 import { FoundPane, SearchPane } from "./search.tsx"
-import { DevicesPage, DictationPage, SettingsPage } from "./settings.tsx"
+import { DevicesPage, DictationPage, inSheets, SettingsPage, SettingsSheets } from "./settings.tsx"
 import { TaskPage } from "./task.tsx"
 import { AllTasks, ProjectTasks } from "./tasks.tsx"
 import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
@@ -42,7 +42,7 @@ function Panes({ route, remote }: { route: Route; remote?: Remote }) {
   useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod"; return () => { document.title = "Lunokod" } }, [n])
   // A task's changes are two columns of code: they get the whole window; a project's files, if it isn't wide enough for three
   const two = room && route.at !== "changes" && (wide || route.at !== "files")
-  if (!two && route.at === "home") return <Home route={route} />
+  if (!two && (route.at === "home" || !room && inSheets(route.at))) return <><Home route={route} />{route.at !== "home" && <SettingsSheets at={route.at} />}</>
   return <div className="panes">{two && <Home route={route} />}{route.at === "computer" && remote ? remote.page(two ? undefined : () => go({ at: "home" })) : <Main route={route} back={!two} />}</div>
 }
 
@@ -57,7 +57,7 @@ function Main({ route, back }: { route: Route; back: boolean }) {
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
     case "dictation": return <Alone title={tr("Dictation", "Диктовка")} back={{ at: "settings" }}><DictationPage /></Alone>
-    case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? { at: "home" } : undefined}><UsagePage /></Alone>
+    case "usage": return <Alone title={tr("Agents and usage", "Агенты и расход")} back={back ? { at: app.fromSettings ? "settings" : "home" } : undefined}><UsagePage /></Alone>
     case "usageOf": return <Alone key={hrefOf(route)} title={usageOfTitle(app, route)} back={{ at: "usage" }}><UsageOfPage of={route} /></Alone>
     default: return <ChatPanes route={route} back={back} />
   }

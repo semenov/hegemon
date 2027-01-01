@@ -28,6 +28,7 @@ const paths = {
   down: "M5 9l7 7 7-7",
   up: "M5 15l7-7 7 7",
   left: "M15 5l-7 7 7 7",
+  upDown: "M6.5 9L12 3.5 17.5 9M6.5 15l5.5 5.5 5.5-5.5",
   into: "M5 4v6a4 4 0 0 0 4 4h10M15 10l4 4-4 4",
   out: "M5 20v-6a4 4 0 0 1 4-4h10M15 6l4 4-4 4",
   spark: "M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z",
@@ -97,7 +98,7 @@ const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "al
 /** Of one that is lines and a full shape, the shape: a list's first line is done. */
 const shape: Partial<Record<string, string>> = { list: "M5.5 2.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 1 0 0-8.4M4.9 8.6L2.9 6.6l1-1 1 1L7.1 4.2l1 1z" }
 /** Drawn bolder, as the app has them: semibold among words of a medium weight. */
-const bold = new Set<string>(["right", "down", "up", "left", "cross", "plus", "check", "arrowUp", "arrowDown"])
+const bold = new Set<string>(["right", "down", "up", "upDown", "left", "cross", "plus", "check", "arrowUp", "arrowDown"])
 export type Sign = keyof typeof paths
 
 /** `label`: for who listens; without one it's only beside words that say it. */
