@@ -105,7 +105,7 @@ function ChangePane({ c, say, part, file, back, phone, place, before, next }: { 
       default: return notText
     }
   }
-  const step = (of: "up" | "down", label: string, to?: () => void) => <button className="icon-press" aria-label={label} title={label} disabled={!to} onClick={to}><Icon of={of} size={phone ? 19 : 18} color={to ? undefined : "var(--faint)"} /></button>
+  const step = (of: "up" | "down", label: string, to?: () => void) => <button className="icon-press" aria-label={label} title={label} disabled={!to} onClick={to}><Icon of={of} size={phone ? 23 : 18} color={to ? undefined : "var(--faint)"} /></button>
   const where = [part.repo, folder].filter(Boolean).join("/"), steps = <>{step("up", tr("The file before", "Предыдущий файл"), before)}{step("down", tr("The next file", "Следующий файл"), next)}</>
   return <main className={"pane file-pane" + (phone ? " leaf-page" : "")}>
     {phone ? <><header>{back}<h1 className="cut">{name}</h1>{(before || next) && <div className="head-acts glass">{steps}</div>}</header>

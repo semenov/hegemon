@@ -6,7 +6,7 @@ import { Icon, type Sign } from "./icons.tsx"
 
 export type Act = { name: string; of: Sign; go(): void }
 
-/** Glass beside what it's of: under it, or over it where there's no room. `held`: what was pressed long, it stays bright while the page behind goes dark. */
+/** Glass: over the button that opened it, under a row, or over that where there's no room. `held`: what was pressed long, it stays bright while the page behind goes dark. */
 function Menu({ acts, by, held, close }: { acts: Act[]; by: HTMLElement; held?: boolean; close(): void }) {
   const ref = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -14,8 +14,8 @@ function Menu({ acts, by, held, close }: { acts: Act[]; by: HTMLElement; held?: 
     if (matchMedia("(pointer: coarse)").matches) ref.current!.focus()
     const r = by.getBoundingClientRect(), b = box.current!, w = b.offsetWidth, h = b.offsetHeight, under = r.bottom + 8 + h < innerHeight - 8
     b.style.left = `${Math.max(12, Math.min(held ? r.left + 16 : r.right - w, innerWidth - w - 12))}px`
-    b.style.top = `${under ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`
-    b.style.transformOrigin = `${held ? "left" : "right"} ${under ? "top" : "bottom"}`
+    b.style.top = `${!held ? r.top : under ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`
+    b.style.transformOrigin = `${held ? "left" : "right"} ${under || !held ? "top" : "bottom"}`
     if (!held) return
     // The row itself is under the window: a likeness of it lies over the dark
     const copy = by.cloneNode(true) as HTMLElement

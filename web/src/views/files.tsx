@@ -190,7 +190,7 @@ function FilePane({ files, path, was, back }: { files: ProjectFiles; path: strin
       default: { const end = endingOf(path), kind = end ? end.toUpperCase() : tr("a program or data", "программа или данные"), size = sizeWords(part?.size ?? 0); return <NotText name={name}>{tr(`It isn't text: ${kind}, ${size}`, `Это не текст: ${kind}, ${size}`)}</NotText> }
     }
   }
-  const size = part && [lines && !f.next && linesWords(lines.length), sizeWords(part.size)].filter(Boolean).join(" · "), turn = isDocument(path) && part?.kind === "text" && <IconPress of={source ? "doc" : "code"} size={back ? 22 : 18} label={source ? tr("As a document", "Как документ") : tr("Source text", "Исходный текст")} onClick={() => see(!source)} />
+  const size = part && [lines && !f.next && linesWords(lines.length), sizeWords(part.size)].filter(Boolean).join(" · "), turn = isDocument(path) && part?.kind === "text" && <IconPress of={source ? "doc" : "code"} size={back ? 25 : 18} label={source ? tr("As a document", "Как документ") : tr("Source text", "Исходный текст")} onClick={() => see(!source)} />
   const say = (done: Promise<unknown>) => { done.then(() => app.tell(tr("Copied", "Скопировано")), () => app.tell(tr("Couldn't do that", "Не получилось"))) }
   const acts = (): Act[] => {
     const all: Act[] = [], own = fileOf(f)
