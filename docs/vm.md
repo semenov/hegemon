@@ -42,6 +42,10 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 ## What can't be checked there
 
 - The microphone and voice input (it wants 8 GB of memory, and there's no sound), the camera on a QR code (the code is read off the screen, and its link opened in the simulator), notifications by Apple, an Apple ID and iCloud, an Intel Mac, an older macOS (images for 13 to 26 are there: `HEGEMON_VM_IMAGE`).
-- How the app downloaded by others will start: it's a development build signed for our devices, copied in without the quarantine mark. Gatekeeper refuses such a one (`spctl -a`: rejected), so the app for others needs Developer ID and notarization, as the server has.
+- How the app downloaded by others starts: `app` and `other` use a development build, without the quarantine mark. The file of the release is tried by hand (`up`), as for 0.1.2 on Jan 1 (hgm-du97rn):
+  - A relay of this folder with `RELEASES_URL` at a folder laid out as GitHub's (`download/mac-v0.1.2/…`, `latest/download`), its two ports in the machine by `ssh -R`; Safari opens `/dl/latest/lunokod-mac.zip`, allows it and unpacks it by itself.
+  - `spctl --global-enable` leaves "App Store" only, not a new Mac's "App Store & Known Developers", and refuses it. No command changes that any more: System Settings, Privacy & Security, Allow applications from.
+  - Then macOS asks once: "downloaded from the Internet… Apple checked it for malicious software and none was detected", Open.
+  - The released app takes only `wss://`: with a server on the trial relay it says "no answer on the local socket". So take `~/.config/hegemon/config.json` away and start the server anew before "Install on this Mac".
 - Real agents and their logins.
 - Speed and animations: see the user's word in `docs/mac-ipad.md`.
