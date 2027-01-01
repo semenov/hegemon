@@ -17,9 +17,12 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   useLayoutEffect(() => {
     const e = ref.current
     if (!e) return
-    e.style.height = "0"; e.style.height = e.scrollHeight + "px"
+    // Measured with its row held open: a field that is low for a moment lets the feed above grow, and that one loses its end
+    const row = e.parentElement!
+    row.style.minHeight = "50vh"; e.style.height = "0"; const high = e.scrollHeight
+    e.style.height = high + "px"; row.style.minHeight = ""
     // Back from a dictation, after its words
-    if (cursor.current !== undefined) { if (!coarse) e.focus({ preventScroll: true }); e.setSelectionRange(cursor.current, cursor.current); touched.current = true; cursor.current = undefined }
+    if (cursor.current !== undefined) { if (!coarse) e.focus({ preventScroll: true }); e.setSelectionRange(cursor.current, cursor.current); if (cursor.current === e.value.length) e.scrollTop = e.scrollHeight; touched.current = true; cursor.current = undefined }
   }, [text, talk])
   useEffect(() => voice.field(keep, at => { cursor.current = at }), [voice, keep])
   const [speak, asks] = useMic(keep, () => { const e = ref.current; voice.begin(keep, text, touched.current ? e?.selectionStart : undefined, touched.current ? e?.selectionEnd : undefined) })

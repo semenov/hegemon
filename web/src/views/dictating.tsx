@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { Dictation } from "../model/dictation.ts"
 import { fullStop, said, tr } from "../model/language.ts"
 import { goodFor, going, languageName, megabytes, progress, type SpeechAsk, type SpeechModel } from "../model/speech.ts"
+import { Typing } from "../model/typing.ts"
 import { Icon } from "./icons.tsx"
 import { Panel, Press, Sure } from "./parts.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
@@ -103,35 +104,68 @@ function Bars({ of: d }: { of: Dictation }) {
   return <span className="bars" ref={ref} aria-hidden>{heights.map((_, i) => <i key={i} />)}</span>
 }
 
-/** The newest letters come up softly, over this many. */
-const EDGE = 4
+/** Letters that aren't all there yet are painted paler by the browser's highlights (dictation.css), from unseen up: the text itself is laid out once, whole, so no letter of it ever moves. A browser without them shows the words at once. */
+const SHADES = 12
+const shades = typeof Highlight === "undefined" || !CSS.highlights ? [] : Array.from({ length: SHADES }, (_, i) => { const h = new Highlight(); CSS.highlights.set("coming-" + i, h); return h })
 /** The words, typed out letter by letter: they come in bunches, and one takes about the time until the next. Around them, dimmer, what the field had. */
 function Words({ of: d, hint, dim }: { of: Dictation; hint: string; dim: boolean }) {
-  const words = d.splice.fit(d.heard), end = words.length + EDGE, box = useRef<HTMLDivElement>(null), [typed, type] = useState(end), follows = useRef(true), hand = useRef({ typed: end, length: words.length, rate: 24 })
-  useEffect(() => {
-    const h = hand.current
-    if (words.length !== h.length) { h.typed = Math.min(h.typed, h.length, words.length); h.length = words.length; h.rate = Math.max(24, (end - h.typed) / .35) }
-    if (still()) { h.typed = end; return type(end) }
-    let id = 0, before = performance.now()
-    const step = (t: number) => {
-      h.typed = Math.min(end, h.typed + h.rate * Math.min(.1, Math.max(0, t - before) / 1000)); before = t
-      type(h.typed)
-      if (h.typed < end) id = requestAnimationFrame(step)
+  const words = d.splice.fit(d.heard), box = useRef<HTMLDivElement>(null), inside = useRef<HTMLDivElement>(null), said = useRef<HTMLSpanElement>(null)
+  const [typing] = useState(() => new Typing(words)) // begun in the middle, all of it is there
+  // `high`: the text's height as it's shown, one number for the box and for the text in it. `top`: where we have scrolled to; elsewhere it was the person, who reads above
+  const s = useRef({ high: 0, speed: 0, top: 0, follows: true, frame: 0, last: 0, painted: [] as [Highlight, Range][] }).current
+
+  const paint = (now: number) => {
+    for (const [h, r] of s.painted) h.delete(r)
+    s.painted = []
+    const text = said.current?.firstChild
+    if (!(text instanceof Text) || !typing.runs(now)) return
+    const add = (shade: number, from: number, to: number) => { if (!shades[shade]) return; const r = new Range(); r.setStart(text, from); r.setEnd(text, to); shades[shade].add(r); s.painted.push([shades[shade], r]) }
+    for (let i = typing.solid(now); i < text.length; i++) {
+      const shade = Math.floor(typing.seen(i, now) * SHADES)
+      if (!shade) return add(0, i, text.length)
+      if (shade < SHADES) add(shade, i, i + 1)
     }
-    if (h.typed < end) id = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(id)
-  }, [words, end])
-  // The newest line is seen, unless one reads above
-  useLayoutEffect(() => { const e = box.current!; if (follows.current) e.scrollTop = e.scrollHeight })
-  const { before, gapBefore, after, gapAfter } = d.splice, lead = (before + gapBefore).trim() && before + gapBefore, tail = (gapAfter + after).trim() && gapAfter + after, solid = Math.max(0, Math.min(words.length, Math.floor(typed - EDGE)))
-  // To the end of the word being typed, its letters still unseen: so a word begins on the line where it will end up
-  let to = solid
-  while (to < words.length && (to < typed || /\S/.test(words[to]))) to++
-  return <div className={"heard" + (dim ? " dim" : "")} ref={box} aria-live="polite" onScroll={e => { const b = e.currentTarget; follows.current = b.scrollHeight - b.scrollTop - b.clientHeight < 6 }}>
+  }
+  /** Whether it's still on its way. */
+  const place = (dt: number) => {
+    const e = box.current!, whole = inside.current!.offsetHeight, most = parseFloat(getComputedStyle(e).maxHeight), exact = (x: number) => Math.round(x * devicePixelRatio) / devicePixelRatio
+    if (!s.high || !s.follows || still()) { s.high = whole; s.speed = 0 } else {
+      // A spring that doesn't swing, as on the phones
+      const w = 19.5, x = s.high - whole, by = (s.speed + w * x) * dt, fade = Math.exp(-w * dt)
+      s.high = whole + (x + by) * fade; s.speed = (s.speed - w * by) * fade
+      if (Math.abs(s.high - whole) < 0.3 && Math.abs(s.speed) < 10) { s.high = whole; s.speed = 0 }
+    }
+    e.style.height = exact(Math.min(s.high, most)) + "px"
+    e.style.overflowY = whole > most ? "auto" : "hidden" // no bar while the box grows
+    if (s.follows) { e.scrollTop = exact(Math.max(0, s.high - most)); s.top = e.scrollTop }
+    return s.high !== whole
+  }
+  const step = (ms: number) => {
+    const dt = s.last ? Math.min(0.05, Math.max(0, ms - s.last) / 1000) : 0.016
+    s.frame = 0; s.last = ms
+    paint(ms / 1000)
+    if (place(dt) || typing.runs(ms / 1000)) s.frame = requestAnimationFrame(step); else s.last = 0
+  }
+  const kick = () => { if (!s.frame) s.frame = requestAnimationFrame(step) }
+  // Before the new words are on the screen: they'd be seen whole for a frame
+  useLayoutEffect(() => { const now = performance.now() / 1000; typing.take(words, now, still()); paint(now); kick() }, [words])
+  useLayoutEffect(() => {
+    place(0)
+    const size = new ResizeObserver(kick)
+    size.observe(inside.current!); addEventListener("resize", kick)
+    return () => { size.disconnect(); removeEventListener("resize", kick); cancelAnimationFrame(s.frame); s.frame = 0; for (const [h, r] of s.painted) h.delete(r); s.painted = [] }
+  }, [])
+  const onScroll = () => {
+    const e = box.current!
+    if (Math.abs(e.scrollTop - s.top) < 1.5) return
+    s.top = e.scrollTop; s.follows = e.scrollHeight - e.clientHeight - e.scrollTop < 6
+  }
+  const { before, gapBefore, after, gapAfter } = d.splice, lead = (before + gapBefore).trim() && before + gapBefore, tail = (gapAfter + after).trim() && gapAfter + after
+  return <div className={"heard" + (dim ? " dim" : "")} ref={box} aria-live="polite" onScroll={onScroll}><div ref={inside}>
     <span className="muted">{lead.length > 300 ? "…" + lead.slice(-300) : lead}</span>
-    {words ? <>{words.slice(0, solid)}{[...words.slice(solid, to)].map((c, i) => <span key={solid + i} style={{ opacity: Math.max(0, Math.min(1, (typed - solid - i) / EDGE)) }}>{c}</span>)}</> : <span className="faint">{hint}</span>}
+    {words ? <span ref={said} key="said">{words}</span> : <span className="faint" key="hint">{hint}</span>}
     <span className="muted">{tail.length > 90 ? tail.slice(0, 90) + "…" : tail}</span>
-  </div>
+  </div></div>
 }
 
 /** The model on its way to the computer. It can be left: the loading goes on there, and the microphone brings it back. */

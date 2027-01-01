@@ -19,6 +19,18 @@ hgm-n97uqj, Dec 31; `docs/web-dictation.png`. The rules are `docs/dictation.md`'
 - The screen stays on while the microphone does (`navigator.wakeLock`): a phone gone dark takes the microphone from the page.
 - **What stays**: the browser remembers its leave for the microphone by the address, `http://127.0.0.1:47434`. A program that has taken the port while the server is off could then listen without a question. Who minds gives the leave for one time.
 
+## How it moves
+
+Since Jan 1 (hgm-mnhygz; the user: "the same jerking of the text as on Android"). Not the recognition: the text that comes only grows. Both pages drew it so, whatever the network; worse than Android (`docs/android-dictation.md`, How it moves). Counted on `say`'s voice, 33 s, before and after:
+
+- **The box jumped a line up, down and up again** (28, -28, 28 px in three frames) with every second line: new words were laid out a frame before the typing heard of them, then taken out again. Now a line comes in some 14 frames, 4 px at most in each; at 800 ms there and back whole lines come at once, still gliding.
+- **The last four letters went dim** with each bunch of words. Now none: `model/typing.ts`, after `Typing.kt`. A word heard otherwise is changed in its place, and those after it stay (`kept`); the phones don't have that, their text only grows.
+- **All of the text is laid out at once**, and letters on their way are only painted paler by the [CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), `::highlight(coming-0…11)` in `dictation.css`. Never a `<span>` for a letter: the browser then lays the line out otherwise and letters shift. A browser without highlights shows the words at once.
+- **One number, `high`, for the box and for the text in it** once it's full; a spring as on Android. What we scrolled to is remembered: anything else is the person reading above.
+- **After Stop the feed lost its end**: the field was measured at height 0, so the feed grew for a moment and was cut short. Its row is held open meanwhile (`composer.tsx`). The field shows its last words, not its first.
+
+To see it: `tools/web-typing.mjs`, either page, any width, with a delay of the network; its frames and its numbers. Three stands at once with `STAND=`, some 50 s. Seen in Chromium at 390 and 1440, in Playwright's WebKit at 390; not in Safari on a real iPhone.
+
 ## Trying it
 
 - Dictation, Dec 31, on a scratch server with the real model (`TOWER_HEARING`, a local relay with the models for the download, as `tools/speech-there.sh` has it): Chromium at 1440, 1000 and 390, WebKit (not Safari itself) once. Stop, into the middle, Esc, the cross,
