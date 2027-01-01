@@ -24,6 +24,7 @@ São poucos, de propósito: quase tudo funciona de um jeito só, que atende bem 
 - **Não dormir quando na tomada**: mantém um Mac acessível a qualquer hora.
 - **Dispositivos**: o que está conectado, um código para um novo, a remoção de um antigo.
 - **E-mail**: opcional. Diz de quem é este computador, e tudo funciona sem ele.
+- **Segredos**: os tokens e senhas que você deu aos agentes: [ver, copiar, mover](attachments-and-secrets.md#veja-copie-e-mova-segredos).
 - **Chats excluídos**: traga um de volta.
 - **Esquecer**: desconecta este dispositivo. Os chats ficam no computador.
 

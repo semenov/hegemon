@@ -146,6 +146,16 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return pinChat(id, req.Body)
 	case "POST chats :id read":
 		return markRead(id)
+	case "GET secrets":
+		return listSecrets()
+	case "POST secrets":
+		return addSecret(req.Body)
+	case "GET secrets :id":
+		return showSecret(id)
+	case "PATCH secrets :id":
+		return changeSecret(id, req.Body)
+	case "DELETE secrets :id":
+		return deleteSecret(id)
 	case "GET deleted":
 		return listDeleted()
 	case "POST deleted :id restore":
@@ -417,6 +427,8 @@ type messageIn struct {
 	Files    []fileIn  `json:"files"`
 	ClientID string    `json:"client_id"`
 	Secrets  []string  `json:"secrets,omitempty"` // values, kept by secrets.go and nowhere else
+	// Which of them, by their places from 0, are for all projects
+	SharedSecrets []int `json:"shared_secrets,omitempty"`
 
 	// The question it answers, by its button; the one that was before the user as they wrote (open_question.go).
 	Answers string `json:"answers,omitempty"`
@@ -730,7 +742,7 @@ func (c *Chat) say(in messageIn) (status int, resp any) {
 	}
 	if len(in.Secrets) > 0 {
 		var err error
-		if in.secretIDs, err = addSecrets(c.mainDir(), in.Secrets); err != nil {
+		if in.secretIDs, err = addSecrets(c.mainDir(), in.Secrets, in.SharedSecrets...); err != nil {
 			return 400, errBody("Couldn't keep the secret: " + err.Error())
 		}
 		in.Secrets = nil

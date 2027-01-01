@@ -24,6 +24,7 @@ Son pocos, a propósito: casi todo funciona de una sola manera, la que le va bie
 - **No entrar en reposo al estar enchufado**: mantiene un Mac accesible en todo momento.
 - **Dispositivos**: lo que está conectado, un código para uno nuevo, quitar uno viejo.
 - **Correo**: opcional. Indica de quién es este ordenador, y todo funciona sin él.
+- **Secretos**: los tokens y contraseñas que diste a los agentes: [ver, copiar, mover](attachments-and-secrets.md#ver-copiar-y-mover-secretos).
 - **Chats eliminados**: para recuperar uno.
 - **Olvidar**: desvincula este dispositivo. Los chats se quedan en el ordenador.
 

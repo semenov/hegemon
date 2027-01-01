@@ -39,6 +39,9 @@ struct Enclosed {
     var files: [FileAttachment] = []
     var secrets: [SecretAttachment] = []
 
+    /// Which of the secrets are for all projects, by their places, as a message says it.
+    var sharedSecrets: [Int] { secrets.indices.filter { secrets[$0].shared } }
+
     var isEmpty: Bool { images.isEmpty && files.isEmpty && secrets.isEmpty }
     static func + (a: Enclosed, b: Enclosed) -> Enclosed {
         Enclosed(images: a.images + b.images, files: a.files + b.files, secrets: a.secrets + b.secrets)

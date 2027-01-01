@@ -263,7 +263,8 @@ extension AppStore {
         var refs: [[String: Any]] = []
         for f in m.with.files { refs.append(try await upload(f)) }
         // With files the Mac fetches them before it answers.
-        var body: [String: Any] = ["text": m.text, "client_id": m.id, "images": m.with.images.map(\.json), "files": refs, "secrets": m.with.secrets.map(\.value)]
+        var body: [String: Any] = ["text": m.text, "client_id": m.id, "images": m.with.images.map(\.json), "files": refs, "secrets": m.with.secrets.map(\.value),
+                                   "shared_secrets": m.with.sharedSecrets]
         if let q = m.question { body[m.tapped ? "answers" : "shown"] = q }
         _ = try await call("POST", "/api/chats/\(m.chat)/messages", body: body, timeout: refs.isEmpty ? 40 : 300)
     }

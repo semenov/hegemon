@@ -27,6 +27,8 @@ struct FileAttachment: Identifiable, Equatable {
 struct SecretAttachment: Identifiable, Equatable {
     let id = UUID()
     let value: String
+    /// For all projects, not only the one it's sent to.
+    var shared = false
 }
 
 struct UploadError: LocalizedError {

@@ -24,6 +24,7 @@ Es sind mit Absicht wenige: Das meiste funktioniert auf eine Art, die für fast 
 - **Am Netzteil wach bleiben**: hält einen Mac jederzeit erreichbar.
 - **Geräte**: was verbunden ist, ein Code für ein neues Gerät, ein altes entfernen.
 - **E-Mail**: freiwillig. Sie sagt, wem dieser Computer gehört, und ohne sie funktioniert alles genauso.
+- **Secrets**: die Tokens und Passwörter, die du Agenten gegeben hast: [ansehen, kopieren, verschieben](attachments-and-secrets.md#secrets-ansehen-kopieren-und-verschieben).
 - **Gelöschte Chats**: einen zurückholen.
 - **Entfernen**: trennt dieses Gerät. Die Chats bleiben auf dem Computer.
 

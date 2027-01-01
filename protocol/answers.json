@@ -31,7 +31,8 @@
           "glance",
           "chat_search",
           "question_pictures",
-          "notes"
+          "notes",
+          "secrets"
         ],
         "name": "Workbench",
         "system": "mac",

@@ -5,3 +5,4 @@
 "NSPhotoLibraryAddUsageDescription" = "チャットの画像を写真ライブラリに保存するために使います。";
 "NSMicrophoneUsageDescription" = "メッセージを音声入力するために使います。声がテキストになります。";
 "NSLocalNetworkUsageDescription" = "同じネットワークにあるコンピュータと直接やり取りするために使います。インターネットがなくても動作します。";
+"NSFaceIDUsageDescription" = "コンピュータに保存されたシークレットを本人だけに表示するために使います。";

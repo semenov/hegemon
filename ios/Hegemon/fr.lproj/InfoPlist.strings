@@ -5,3 +5,4 @@
 "NSPhotoLibraryAddUsageDescription" = "Pour enregistrer des images du chat dans votre photothèque.";
 "NSMicrophoneUsageDescription" = "Pour dicter des messages : votre voix devient du texte.";
 "NSLocalNetworkUsageDescription" = "Pour que l’app communique directement avec votre ordinateur quand ils sont sur le même réseau, même sans Internet.";
+"NSFaceIDUsageDescription" = "Pour ne montrer qu’à vous un secret gardé sur votre ordinateur.";

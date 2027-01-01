@@ -5,7 +5,7 @@
 - Settings (`backend/settings.go`, `Views/SettingsSheet.swift`; made few by hgm-vjbxzc, Dec 25): the gear over the list. **Only what differs between people and can't be found out**; the rest has one way of working, in the code, changed for
   everybody at once (the user's words: CLAUDE.md, "One way of working"). One set for all devices, `settings.json` in the state folder, sent with the list, changed one at a time by `PATCH /api/settings`.
   - **What's there**: the app's language and version; dictation's model, a choice for taste that the user asked for (Dec 31, `docs/dictation.md`, Models to choose from); the agent and model of new chats; one switch for notifications;
-    the computer (its state, its sleep, agents, devices, email, Forget); another computer; on a Mac "This Mac" (`docs/control.md`).
+    the computer (its state, its sleep, agents, devices, email, secrets, Forget); another computer; on a Mac "This Mac" (`docs/control.md`).
   - **What's fixed**, each with the value the user had: a project's chat compacts from 200 thousand tokens (`compactAt`; "yes, compact from 200 thousand"); work asked for in it becomes tasks; work for another project is offered to that one's chat;
     quick replies are there; the agents answer in the language one writes in (`answersIn`); notifications show their text (a locked iPhone hides it by its own setting, Show Previews); that an agent waits, a task needs one or the work stopped is always told.
     To try another size for compacting on a scratch server: `TOWER_COMPACT_AT`.

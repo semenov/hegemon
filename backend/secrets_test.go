@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,5 +103,104 @@ func TestSecrets(t *testing.T) {
 	}
 	if n := secretsNote(ids); strings.Contains(n, "tok-one") || !strings.Contains(n, ids[1]) {
 		t.Fatal(n)
+	}
+}
+
+// For all projects: seen from everywhere, a project's own wins, an agent doesn't take it from the others by the way.
+func TestSharedSecrets(t *testing.T) {
+	emptyState(t)
+	root := t.TempDir()
+	old := cfg
+	cfg.ProjectsDir = root
+	t.Cleanup(func() { cfg = old })
+	shop, blog, outside := filepath.Join(root, "shop"), filepath.Join(root, "blog"), t.TempDir()
+	os.Mkdir(shop, 0o755)
+	os.Mkdir(blog, 0o755)
+	call := func(method, path string, body any) (int, map[string]any) {
+		t.Helper()
+		status, resp := callAPI(rpcRequest{Method: method, Path: path, Body: mustJSON(body)})
+		var m map[string]any
+		json.Unmarshal(mustJSON(resp), &m)
+		return status, m
+	}
+	status, m := call("POST", "/api/secrets", map[string]any{"value": " all-1234 \n", "name": "TOKEN"})
+	if status != 200 || m["shared"] != true {
+		t.Fatal(status, m)
+	}
+	all := m["id"].(string)
+	for _, dir := range []string{shop, blog, outside} {
+		if s, err := findSecret(dir, "TOKEN"); err != nil || s.Value != "all-1234" {
+			t.Fatal(dir, s, err)
+		}
+	}
+	if status, _ := call("POST", "/api/secrets", map[string]any{"value": "x", "name": "TOKEN"}); status != 409 {
+		t.Fatal("the name is taken", status)
+	}
+	for _, bad := range []map[string]any{{"value": " "}, {"value": "x", "name": "a b"}, {"value": "x", "project": "none"}} {
+		if status, _ := call("POST", "/api/secrets", bad); status < 400 {
+			t.Fatal(bad, status)
+		}
+	}
+	status, m = call("POST", "/api/secrets", map[string]any{"value": "shop-1234", "name": "TOKEN", "project": "shop"})
+	if status != 200 || m["project"] != "shop" || m["shared"] != nil {
+		t.Fatal(status, m)
+	}
+	own := m["id"].(string)
+	if s, _ := findSecret(shop, "TOKEN"); s.Value != "shop-1234" {
+		t.Fatal("the project's own wins", s)
+	}
+	if s, _ := findSecret(blog, "TOKEN"); s.Value != "all-1234" {
+		t.Fatal("another project's", s)
+	}
+	// Moved and renamed.
+	if status, _ := call("PATCH", "/api/secrets/"+own, map[string]any{"project": ""}); status != 409 {
+		t.Fatal("moved over one with the name", status)
+	}
+	if status, m := call("PATCH", "/api/secrets/"+own, map[string]any{"project": "", "name": "SHOP"}); status != 200 || m["shared"] != true {
+		t.Fatal(status, m)
+	}
+	if status, m := call("PATCH", "/api/secrets/"+own, map[string]any{"project": "blog"}); status != 200 || m["project"] != "blog" || m["name"] != "SHOP" {
+		t.Fatal(status, m)
+	}
+	if _, err := findSecret(shop, "SHOP"); err == nil {
+		t.Fatal("it's blog's now")
+	}
+	// The list has no values, one at a time has.
+	_, list := callAPI(rpcRequest{Method: "GET", Path: "/api/secrets"})
+	if s := string(mustJSON(list)); strings.Contains(s, "1234") || !strings.Contains(s, `"title":"blog"`) {
+		t.Fatal(s)
+	}
+	if status, m := call("GET", "/api/secrets/"+all, nil); status != 200 || m["value"] != "all-1234" {
+		t.Fatal(status, m)
+	}
+	for _, r := range []string{"GET /api/secrets", "POST /api/secrets", "GET /api/secrets/" + all, "PATCH /api/secrets/" + all, "DELETE /api/secrets/" + all} {
+		if method, path, _ := strings.Cut(r, " "); webMay(method, path) {
+			t.Fatal("a browser gets none of it:", r)
+		}
+	}
+	// With a message: the second of two, and those of the chat over all projects.
+	ids, err := addSecrets(shop, []string{"first", "second"}, 1)
+	if err != nil || secretByID(ids[0]).shared() || !secretByID(ids[1]).shared() {
+		t.Fatal(ids, err)
+	}
+	if ids, _ := addSecrets(root, []string{"third"}); !secretByID(ids[0]).shared() {
+		t.Fatal("the general chat's are for all")
+	}
+	if n := secretsNote(ids[1:]); !strings.Contains(n, "for all my projects") {
+		t.Fatal(n)
+	}
+	// By an agent, in a project's folder.
+	t.Chdir(shop)
+	if cmdSecret([]string{"rm", "TOKEN"}) == nil || cmdSecret([]string{"name", "TOKEN", "MINE"}) == nil || secretByID(all).Name != "TOKEN" {
+		t.Fatal("an agent took it from all projects")
+	}
+	if err := cmdSecret([]string{"rm", "--shared", "TOKEN"}); err != nil || secretByID(all) != nil {
+		t.Fatal(err)
+	}
+	if status, _ := call("DELETE", "/api/secrets/"+own, nil); status != 200 || secretByID(own) != nil {
+		t.Fatal(status)
+	}
+	if status, _ := call("GET", "/api/secrets/"+own, nil); status != 404 {
+		t.Fatal(status)
 	}
 }

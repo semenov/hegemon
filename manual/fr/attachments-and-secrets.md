@@ -18,6 +18,17 @@ Un jeton, une clé, un mot de passe :
 2. Collez-le et touchez **Ajouter**.
 3. Dites dans le message de quoi il s’agit : « le jeton du service de newsletter ».
 
-L’agent apprend le nom du secret, pas sa valeur. Quand une commande en a besoin, Lunokod l’y insère, et le masque dans ce que la commande affiche. Le secret est conservé sur votre ordinateur et appartient à ce projet.
+L’agent apprend le nom du secret, pas sa valeur. Quand une commande en a besoin, Lunokod l’y insère, et le masque dans ce que la commande affiche. Le secret est conservé sur votre ordinateur et appartient à ce projet. Activez **Pour tous les projets**, et les agents de chaque projet pourront l’utiliser.
 
 > **Vous avez déjà collé une clé dans un chat ?** Créez-en une nouvelle là où vous l’aviez obtenue, et transmettez celle-ci comme secret.
+
+## Voir, copier et déplacer un secret
+
+Ils sont tous dans **Réglages**, **Secrets**, et aussi dans le panneau de chaque chat. Dans l’app sur iPhone, iPad ou Mac, vous pouvez :
+
+- en voir un : touchez-le. Face ID ou le code est demandé d’abord ;
+- en copier un : la copie disparaît du presse-papiers au bout d’une minute, et ne passe pas sur vos autres appareils ;
+- en ajouter un sans écrire à un agent : **Ajouter un secret** ;
+- en renommer, déplacer ou supprimer un : les trois points à côté. **Pour tous les projets** le partage, **Seulement pour ce projet** le reprend.
+
+Si un projet a son propre secret du même nom qu’un secret partagé, ses agents reçoivent le sien.

@@ -5,3 +5,4 @@
 "NSPhotoLibraryAddUsageDescription" = "Save pictures from the chat to your library.";
 "NSMicrophoneUsageDescription" = "Dictate messages. Your voice turns into text.";
 "NSLocalNetworkUsageDescription" = "So that the app works with your computer directly when both are in the same network, without the internet too.";
+"NSFaceIDUsageDescription" = "Show a secret kept on your computer, to you alone.";

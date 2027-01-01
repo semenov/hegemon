@@ -34,6 +34,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A message during the answer | yes | yes | yes | yes |
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
 | Secrets: used, not in the chat | yes | yes | yes | yes |
+| A secret for all projects (`docs/secrets-push.md`): the same command, the same for all | stand-in | stand-in | stand-in | stand-in |
 | Context: size and window | yes | yes | yes (window: new) | yes |
 | Token usage by model and purpose (docs/token-usage.md, Token usage) | yes | stand-in and real counters | yes on Go | yes |
 | What an answer cost | yes | no (5) | no on Go (5) | no (5) |

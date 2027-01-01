@@ -370,10 +370,11 @@ struct Composer: View {
             }
         }
         .panel(isPresented: $addingSecret, width: 580) {
-            SecretSheet { v in
+            SecretSheet(everywhere: project.isEmpty) { v, shared in
                 addingSecret = false
-                withAnimation(.snappy) { secrets.append(SecretAttachment(value: v)) }
+                withAnimation(.snappy) { secrets.append(SecretAttachment(value: v, shared: shared)) }
             }
+            .environment(store)
         }
         .fullScreenCover(isPresented: $shooting) {
             CameraPicker { img in

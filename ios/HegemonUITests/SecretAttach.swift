@@ -20,7 +20,7 @@ final class SecretAttach: XCTestCase {
         let plus = app.buttons["composer.plus"]
         XCTAssertTrue(plus.waitForExistence(timeout: 15))
         plus.tap()
-        let photos = springboard.buttons["Allow Full Access"]
+        let photos = springboard.buttons["Allow Full Access"].firstMatch
         if photos.waitForExistence(timeout: 2) { photos.tap() }
         XCTAssertTrue(app.buttons["attach.secret"].waitForExistence(timeout: 5))
         sleep(1)

@@ -1878,6 +1878,7 @@ final class ChatModel: Identifiable {
             var refs: [[String: Any]] = []
             for f in with.files { refs.append(try await store.upload(f)) }
             (body["images"], body["files"], body["secrets"]) = (with.images.map(\.json), refs, with.secrets.map(\.value))
+            body["shared_secrets"] = with.sharedSecrets
             // Under a name of its own: a server from before Dec 25 would take the text and drop the rest.
             try await store.call("POST", "/api/chats/\(id)/" + (talk ? "saytodo" : "answerwith"), body: body, timeout: with.files.isEmpty ? 40 : 300)
             SameAgain.arrived(place)

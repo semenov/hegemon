@@ -21,6 +21,7 @@ struct SessionSheet: View {
     @State private var renaming = false
     /// The panel of models, from the Model row.
     @State private var choosing = false
+    @State private var secrets = false
     @State private var projectName = ""
 
     var body: some View {
@@ -91,6 +92,12 @@ struct SessionSheet: View {
                     if store.server?.can("chat_search") == true {
                         row(tr("Search", "Поиск"), icon: "magnifyingglass", color: Theme.text, note: tr("In this whole chat, old messages too", "По всему чату, и по старым сообщениям")) { act(.search) }
                             .accessibilityIdentifier("session.search")
+                        divider
+                    }
+                    if store.keepsSecrets {
+                        row(SecretsSheet.title, icon: "key", color: Theme.text, note: tr("Tokens and passwords for the agents", "Токены и пароли для агентов")) { secrets = true }
+                            .accessibilityIdentifier("session.secrets")
+                            .panel(isPresented: $secrets) { SecretsSheet(project: chat.meta.project.isEmpty ? nil : chat.meta.project, topic: chat.meta.isTopic).environment(store) }
                         divider
                     }
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,

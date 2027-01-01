@@ -84,7 +84,7 @@ In the state folder, `~/Library/Application Support/hegemon` on a Mac, `~/.local
 - `chats/`; deleted ones move to `chats/deleted/`, nothing is removed. A daily copy is in `backups/`: `hegemon backup` lists them and restores (`docs/storage.md`).
 - `images/`, pictures as sent; `files/<chat>/<message>/`, files from the phone: the agent gets their paths and may read that folder.
 - `limits.json`, the last known usage limits.
-- `secrets/`, one file each, readable only by you: secrets sent from the app (the plus, Secret). The agent gets a name, not the value. `hegemon secret` lists them and runs commands with them.
+- `secrets/`, one file each, readable only by you: secrets sent from the app (the plus, Secret). Each is a project's or for all projects. The agent gets a name, not the value. `hegemon secret` lists them and runs commands with them.
 
 The log: `~/Library/Logs/hegemon.log`, on Linux `~/.local/state/hegemon.log`. Claude's own transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 

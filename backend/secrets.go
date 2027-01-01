@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -28,12 +29,12 @@ import (
 // hides it in the output. This stops leaks by accident; Claude runs as the user, so it could read
 // the files if it set out to.
 //
-// Each secret is a file of its own, secrets/<id>.json (0600), and belongs to the chat's folder.
+// Each secret is a file of its own, secrets/<id>.json (0600), and belongs to the chat's folder, or to all projects (sharedFolder).
 
 const maxSecret = 64 << 10
 
 // secretsPrompt is appended to Claude's system prompt.
-const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project are kept by Lunokod, not in the chat: ` + "`hegemon secret list`" + ` shows their names, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need a new one, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
+const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project or for all of their projects are kept by Lunokod, not in the chat: ` + "`hegemon secret list`" + ` shows the names of both, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need one that isn't in the list, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
 
 type secret struct {
 	ID      string    `json:"id"`
@@ -41,6 +42,20 @@ type secret struct {
 	Value   string    `json:"value"`
 	Folder  string    `json:"folder"`
 	Created time.Time `json:"created"`
+}
+
+// sharedFolder is the folder of a secret for all projects: every folder is in it, so servers from before Jan 1 find it too. With the same
+// name a project's own wins, its folder is the inner one (findSecret).
+const sharedFolder = "/"
+
+func (s *secret) shared() bool { return s.Folder == sharedFolder }
+
+// secretHome is the folder a secret given in that one belongs to: in the chat over all projects it's for all of them.
+func secretHome(folder string) string {
+	if folder = realPath(folder); inFolder(realPath(conf().ProjectsDir), folder) {
+		return sharedFolder
+	}
+	return folder
 }
 
 func (s *secret) label() string {
@@ -71,18 +86,29 @@ func (s *secret) save() error {
 	return writeAside(secretPath(s.ID), mustJSON(s))
 }
 
-// addSecrets keeps a message's secrets for a folder and returns their IDs.
-func addSecrets(folder string, values []string) ([]string, error) {
+func newSecretID() string {
+	b := make([]byte, 4)
+	rand.Read(b)
+	return fmt.Sprintf("secret-%x", b)
+}
+
+func secretValue(v string) (string, error) {
+	if v = strings.TrimSpace(v); v == "" || len(v) > maxSecret || strings.ContainsRune(v, 0) {
+		return "", errors.New("a secret is some text, up to 64 KB")
+	}
+	return v, nil
+}
+
+// addSecrets keeps a message's secrets for a folder, those at the places in shared for all projects, and returns their IDs.
+func addSecrets(folder string, values []string, shared ...int) ([]string, error) {
 	var ids []string
-	for _, v := range values {
-		v = strings.TrimSpace(v)
-		var err error
-		if v == "" || len(v) > maxSecret || strings.ContainsRune(v, 0) {
-			err = errors.New("a secret is some text, up to 64 KB")
-		} else {
-			b := make([]byte, 4)
-			rand.Read(b)
-			s := &secret{ID: fmt.Sprintf("secret-%x", b), Value: v, Folder: realPath(folder), Created: time.Now()}
+	for i, v := range values {
+		v, err := secretValue(v)
+		if err == nil {
+			s := &secret{ID: newSecretID(), Value: v, Folder: secretHome(folder), Created: time.Now()}
+			if slices.Contains(shared, i) {
+				s.Folder = sharedFolder
+			}
 			if err = s.save(); err == nil {
 				ids = append(ids, s.ID)
 			}
@@ -104,6 +130,7 @@ func dropSecrets(ids []string) {
 func allSecrets() []*secret {
 	entries, _ := os.ReadDir(secretsDir())
 	var out []*secret
+	root := realPath(conf().ProjectsDir)
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".json") {
 			continue
@@ -111,6 +138,9 @@ func allSecrets() []*secret {
 		b, err := os.ReadFile(filepath.Join(secretsDir(), e.Name()))
 		s := &secret{}
 		if err == nil && json.Unmarshal(b, s) == nil && s.ID != "" {
+			if inFolder(root, s.Folder) {
+				s.Folder = sharedFolder // given in the chat over all projects before Jan 1
+			}
 			out = append(out, s)
 		}
 	}
@@ -180,6 +210,18 @@ func secretsNote(ids []string) string {
 			bin = "'" + self + "'" // a test server's own
 		}
 	}
+	shared := 0
+	for _, id := range ids {
+		if s := secretByID(id); s != nil && s.shared() {
+			shared++
+		}
+	}
+	stays := "It stays for this project"
+	if shared == len(ids) {
+		stays = "I gave it for all my projects, not just this one"
+	} else if shared > 0 {
+		stays = "Some of them are for all my projects, as the list says, the others stay for this one"
+	}
 	what := "a secret (a token, a key or a password), saved on this " + computer + " as " + ids[0]
 	if len(ids) > 1 {
 		what = fmt.Sprintf("%d secrets (tokens, keys or passwords), saved on this "+computer+", in the order I added them, as %s", len(ids), strings.Join(ids, ", "))
@@ -188,18 +230,18 @@ func secretsNote(ids []string) string {
 - First name it after what I say it is: HEGEMON secret name `+ids[0]+` TELEGRAM_BOT_TOKEN (if I don't say, ask me what it's for).
 - Use it: HEGEMON secret run TELEGRAM_BOT_TOKEN -- sh -c 'curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getMe"' (single quotes: only the inner shell has the variable). The value is hidden in the output.
 - For a program that reads .env: HEGEMON secret write TELEGRAM_BOT_TOKEN .env (git must ignore the file).
-- It stays for this project: HEGEMON secret list, HEGEMON secret rm NAME.
+- `+stays+`: HEGEMON secret list, HEGEMON secret rm NAME.
 Never print the value, read it back from a file, or put it in code or a commit.`, "HEGEMON", bin)
 }
 
 const secretHelp = `usage, in the project's folder:
-  hegemon secret list                       the project's secrets, names only
+  hegemon secret list                       the project's secrets and those for all projects, names only
   hegemon secret name <id> <NAME>           name one (--replace: in place of the one with that name)
   hegemon secret run <NAME>... -- <command> run a command with them in its environment, hidden in its
                                             output; VAR=NAME gives it as VAR
   hegemon secret write <NAME> <file>        put NAME=value in an env file that git ignores
                                             (--raw: the value is the whole file)
-  hegemon secret rm <NAME>`
+  hegemon secret rm <NAME>                  (one for all projects: --shared, here and to rename it)`
 
 func cmdSecret(args []string) error {
 	dir, err := os.Getwd()
@@ -234,7 +276,11 @@ func cmdSecret(args []string) error {
 			if name == "" {
 				name = "(no name yet)"
 			}
-			fmt.Printf("%-28s %s  added %s\n", name, s.ID, s.Created.Format("2006-01-02"))
+			whose := ""
+			if s.shared() {
+				whose = "  for all projects"
+			}
+			fmt.Printf("%-28s %s  added %s%s\n", name, s.ID, s.Created.Format("2006-01-02"), whose)
 		}
 		return nil
 	case cmd == "name" && len(plain) == 2:
@@ -242,11 +288,17 @@ func cmdSecret(args []string) error {
 		if err != nil {
 			return err
 		}
+		if s.shared() && s.Name != "" && s.Name != plain[1] && !flags["--shared"] {
+			return fmt.Errorf("%s is for all projects, and others may use it by this name: add --shared if the user asked to rename it", s.label())
+		}
 		return nameSecret(s, plain[1], flags["--replace"])
 	case cmd == "rm" && len(plain) == 1:
 		s, err := findSecret(dir, plain[0])
 		if err != nil {
 			return err
+		}
+		if s.shared() && !flags["--shared"] {
+			return fmt.Errorf("%s is for all projects, and others may use it: add --shared if the user asked to remove it from all of them", s.label())
 		}
 		if err := os.Remove(secretPath(s.ID)); err != nil {
 			return err
@@ -267,16 +319,27 @@ func cmdSecret(args []string) error {
 	return errors.New(secretHelp)
 }
 
+// namesake is another secret of that folder with this name.
+func namesake(id, name, folder string) *secret {
+	for _, o := range allSecrets() {
+		if o.ID != id && o.Name == name && o.Folder == folder {
+			return o
+		}
+	}
+	return nil
+}
+
 func nameSecret(s *secret, name string, replace bool) error {
 	if !secretNameRe.MatchString(name) {
 		return errors.New("a secret's name is like an environment variable's: TELEGRAM_BOT_TOKEN")
 	}
-	for _, o := range allSecrets() {
-		if o.Name != name || o.Folder != s.Folder || o.ID == s.ID {
-			continue
-		}
+	if o := namesake(s.ID, name, s.Folder); o != nil {
 		if !replace {
-			return fmt.Errorf("this project has a %s already, added %s: pick another name, or add --replace if the new one takes its place", name, o.Created.Format("2006-01-02"))
+			whose := "this project has"
+			if s.shared() {
+				whose = "for all projects there's"
+			}
+			return fmt.Errorf("%s a %s already, added %s: pick another name, or add --replace if the new one takes its place", whose, name, o.Created.Format("2006-01-02"))
 		}
 		defer os.Remove(secretPath(o.ID)) // once the new one has the name
 	}

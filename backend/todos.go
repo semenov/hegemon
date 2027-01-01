@@ -329,7 +329,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	}
 	if len(in.Secrets) > 0 {
 		var err error
-		if x.Secrets, err = addSecrets(dir, in.Secrets); err != nil {
+		if x.Secrets, err = addSecrets(dir, in.Secrets, in.SharedSecrets...); err != nil {
 			return 400, errBody("Couldn't keep the secret: " + err.Error())
 		}
 	}

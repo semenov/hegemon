@@ -46,7 +46,7 @@ extension AppStore {
         let after = AskedTask.latest(in: chats.first { $0.project == project }?.id, allTasks)
         var refs: [[String: Any]] = []
         for f in with.files { refs.append(try await upload(f)) }
-        let body: [String: Any] = ["project": project, "text": text, "client_id": clientID, "task": true, "images": with.images.map(\.json), "files": refs, "secrets": with.secrets.map(\.value)]
+        let body: [String: Any] = ["project": project, "text": text, "client_id": clientID, "task": true, "images": with.images.map(\.json), "files": refs, "secrets": with.secrets.map(\.value), "shared_secrets": with.sharedSecrets]
         let row = try Coding.decoder.decode(ChatSummary.self, from: try await call("POST", "/api/chats", body: body, timeout: refs.isEmpty ? 40 : 300))
         let asked = AskedTask(id: clientID, project: project, chat: row.id, text: text, after: after)
         // The list may have been faster than the answer.

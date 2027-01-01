@@ -11,9 +11,22 @@
   the file; `list`, `rm`, `name --replace`. A secret belongs to the chat's folder and moves with a
   rename (`moveFolder`); deleting a project leaves its secrets. `secretsPrompt` (new chats, old ones after a
   compact) tells Claude of them. It stops leaks by accident, not a Claude set on reading the file.
-  Talked over and not built: a card when Claude needs one, a list in the project's panel, asking before each use, a
+  Talked over and not built: asking before each use, a
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
   With an answer to a task too (`docs/task-screens.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
+
+- **For all projects, and the screen "Secrets"** (hgm-cbcez4, Jan 1; `backend/secrets_api.go`, `Model/Secrets.swift`, `Views/SecretsSheet.swift`). The user: some secrets are "global, for all chats", and sometimes one has to be fetched from the Mac
+  to the iPhone. Of the ways talked over they chose "the screen and cards"; cards in the chat are the next task's (hgm-ewnfey).
+  - **One for all projects lies in the folder `/`** (`sharedFolder`): `secretsFor` already saw the folders above, so nothing else is new, projects outside `~/Dev` have it, and an older server finds it too. With the same name the project's own wins.
+    What's given in the chat over all projects is for all of them; those kept there before, in `~/Dev`, are taken for such when read.
+  - **The screen**: a project's or a topic's panel (its own, then those for all), and the settings (for all, then by project, also of folders that are no project any more). Add, show, copy, rename, move, delete. iPhone, iPad and Mac; Android not yet.
+  - **A value goes to a device** only by `GET /api/secrets/:id`, one at a time, in the encrypted connection, never in the list. The log has the ID alone. Not in `webCalls`, so no browser gets any of it, nor the names (`TestSharedSecrets`).
+  - **On the device**: Face ID or the code (`SecretLock`), once for an open screen, anew after the app was away; a device kept without a code isn't asked. The value is only in the view, and gone from it once the app isn't in front, so it isn't in iOS's picture of it either.
+  - **Copied for a minute**, and not to the user's other devices (`localOnly`). The Mac's clipboard has no such date: emptied by us, if nothing else was copied meanwhile and the app still runs.
+  - Both sheets empty their secure field before they close: closed with something typed in it, iOS lays "Save Password?" over the app (seen in the simulator; `.oneTimeCode` didn't help).
+  - A name is typed in any words and language, `SecretName` makes `TELEGRAM_BOT_TOKEN` of it. One attached to a message is still named by the agent; the switch "For all projects" there goes as `shared_secrets`.
+  - **The agents**: names only, as before; `secret list` marks those for all. `rm` and a new name for one that has it want `--shared`, so that no agent takes it from the other projects by the way. Chats already going aren't told (`promptRev` not raised): `list` says it.
+  - UI test `SecretsScreen` (`TOWER_CHAT`, a scratch server).
 
 - Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.
 - Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple

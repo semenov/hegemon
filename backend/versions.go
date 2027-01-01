@@ -48,6 +48,7 @@ var serverCan = []string{
 	"chat_search",       // the same day, search in a chat (chat_search.go)
 	"question_pictures", // Dec 31 (question_pictures.go)
 	"notes",             // the same day, notifications over the connection (notes_open.go)
+	"secrets",           // Jan 1, the list of secrets, their values, and those for all projects (secrets_api.go)
 }
 
 // appRule is what this server wants of an app, by the number it says in its hello (0: from before Dec 25). Each app has a ladder of its own:

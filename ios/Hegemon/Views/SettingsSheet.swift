@@ -19,6 +19,7 @@ struct SettingsSheet: View {
     @State private var report = false
     @State private var deleted = false
     @State private var gone = 0
+    @State private var secrets = false
     @State private var consent = false
 
     var body: some View {
@@ -241,6 +242,11 @@ struct SettingsSheet: View {
             divider
             opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not given", "Не указана") } ?? "", id: "account") { account = true }
                 .panel(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
+            if store.keepsSecrets {
+                divider
+                opens(SecretsSheet.title, "", id: "secrets") { secrets = true }
+                    .panel(isPresented: $secrets) { SecretsSheet().environment(store) }
+            }
             if gone > 0 {
                 divider
                 opens(tr("Deleted chats", "Удалённые чаты"), "\(gone)", id: "deleted") { deleted = true }
@@ -254,6 +260,7 @@ struct SettingsSheet: View {
             switch UserDefaults.standard.string(forKey: "demoPanel") { // with -demoSettings YES
             case "devices": devices = true
             case "account": account = true
+            case "secrets": secrets = true
             case "report": report = true
             default: break
             }

@@ -80,7 +80,7 @@
     looks up when asked. It comes the way of a project's news (`TaskNews`, What `given`): several at once, a silent answer leaves no trace, a restart loses nothing, 5 tasks at most with no word of the user's.
     A finished task the user has go on from here is followed again (`follow`).
   - The user's words passed on from here count as theirs, and the project's chat hears that they came through HQ; in a turn with no word of theirs, as an agent's.
-  - Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in a CLAUDE.md there: every project under it would read it. A secret given here can be used from every project (`secretsFor`).
+  - Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in a CLAUDE.md there: every project under it would read it. A secret given here is for all projects (`docs/secrets-push.md`).
   - Chats going already hear of the new role once, by `promptRev` 25 (`tellPlanning`).
   - Tests: `TestPlanning…`; live `TestParity` with `TOWER_PARITY_ONLY=hq,planning`; the look: `tools/person.sh` with the case `hq` or `many`, then `Planning/testLook` (`TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`).
 

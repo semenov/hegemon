@@ -24,6 +24,7 @@ Il y en a peu, et c’est voulu : presque tout fonctionne d’une seule façon,
 - **Rester actif sur secteur** : le Mac reste joignable à tout moment.
 - **Appareils** : ceux qui sont associés, un code pour un nouveau, le retrait d’un ancien.
 - **E-mail** : facultatif. Il dit à qui est cet ordinateur, et tout fonctionne sans lui.
+- **Secrets** : les jetons et mots de passe que vous avez confiés aux agents : [voir, copier, déplacer](attachments-and-secrets.md#voir-copier-et-déplacer-un-secret).
 - **Chats supprimés** : pour en récupérer un.
 - **Oublier** : dissocie cet appareil. Les chats restent sur l’ordinateur.
 

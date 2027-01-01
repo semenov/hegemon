@@ -62,7 +62,8 @@ extension Composer {
             Spacer(minLength: 0)
             Text(tr("Secret", "Секрет")).font(.ui(12.5, .medium)).foregroundStyle(Theme.text)
             // Enough to notice that the wrong thing was pasted.
-            Text(tr(s.value.count == 1 ? "1 character" : "\(s.value.count) characters", many(s.value.count, "символ", "символа", "символов"))).font(.ui(11)).foregroundStyle(Theme.muted)
+            Text(s.shared ? tr("For all projects", "Для всех проектов") : tr(s.value.count == 1 ? "1 character" : "\(s.value.count) characters", many(s.value.count, "символ", "символа", "символов")))
+                .font(.ui(11)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(8)
         .frame(width: 120, height: 64, alignment: .topLeading)

@@ -24,6 +24,7 @@ There are few, on purpose: most things work one way that suits most people. Tap 
 - **Don't sleep while plugged in**: keeps a Mac reachable at any time.
 - **Devices**: what's connected, a code for a new one, removing an old one.
 - **Email**: optional. It says whose computer this is, and everything works without it.
+- **Secrets**: the tokens and passwords you gave to agents: [see, copy, move](attachments-and-secrets.md#see-copy-and-move-secrets).
 - **Deleted chats**: bring one back.
 - **Forget**: disconnects this device. The chats stay on the computer.
 

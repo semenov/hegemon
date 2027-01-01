@@ -18,6 +18,17 @@ Um token, uma chave, uma senha:
 2. Cole o segredo e toque em **Adicionar**.
 3. Diga na mensagem o que é: “o token do serviço de newsletter”.
 
-O agente fica sabendo o nome do segredo, não o valor. Quando um comando precisa dele, o Lunokod o insere e o esconde no que o comando imprime. Ele fica guardado no seu computador e pertence àquele projeto.
+O agente fica sabendo o nome do segredo, não o valor. Quando um comando precisa dele, o Lunokod o insere e o esconde no que o comando imprime. Ele fica guardado no seu computador e pertence àquele projeto. Ative **Para todos os projetos**, e os agentes de qualquer projeto poderão usá-lo.
 
 > **Já colou uma chave em um chat?** Gere outra no serviço de onde ela veio e passe a nova como segredo.
+
+## Veja, copie e mova segredos
+
+Todos ficam em **Ajustes**, **Segredos**, e também no painel de cada chat. No app do iPhone, do iPad ou do Mac, você pode:
+
+- ver um: toque nele. Antes vem o Face ID ou o código;
+- copiar um: a cópia some da área de transferência depois de um minuto e não vai para os seus outros dispositivos;
+- adicionar um sem escrever a um agente: **Adicionar um segredo**;
+- renomear, mover ou apagar um: os três pontos ao lado. **Para todos os projetos** o compartilha, **Só para este projeto** o traz de volta.
+
+Se um projeto tem um segredo próprio com o mesmo nome de um compartilhado, os agentes dele recebem o próprio.

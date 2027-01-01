@@ -57,5 +57,5 @@ After landing, a task for the site: `hegemon task need hegemon-site --title "–û–
 **A page that tells of what isn't released yet isn't put there**, in any language: main is ahead of what people have installed. Then not main is built but a branch
 `docs-site`: main with those pages, all eight languages of each, as they were before (`git checkout <commit> -- manual/*/command.md`), and `build.py docs docs-site` there.
 A new page is removed there, with its line in each `contents.md`. When nothing is held any more: build main, delete the branch.
-Since 0.1.2 nothing is held back (till then it was `command`, `troubleshooting` and `mac-and-ipad`).
+Held back for the release after 0.1.2: `attachments-and-secrets` and `settings`, the screen "Secrets" and those for all projects (hgm-cbcez4).
 Small corrections can wait for the next one. The user agreed to the section being public (Dec 31).

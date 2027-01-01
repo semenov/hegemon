@@ -18,6 +18,17 @@ Un token, una clave, una contraseña:
 2. Pégalo y toca **Añadir**.
 3. Di en el mensaje qué es: «el token del servicio de boletines».
 
-El agente conoce el nombre del secreto, no su valor. Cuando un comando lo necesita, Lunokod lo introduce y lo oculta en lo que el comando muestra. Se guarda en tu ordenador y pertenece a ese proyecto.
+El agente conoce el nombre del secreto, no su valor. Cuando un comando lo necesita, Lunokod lo introduce y lo oculta en lo que el comando muestra. Se guarda en tu ordenador y pertenece a ese proyecto. Activa **Para todos los proyectos** y podrán usarlo los agentes de cualquier proyecto.
 
 > **¿Ya has pegado una clave en un chat?** Crea una nueva en el servicio de donde salió y dásela como secreto.
+
+## Ver, copiar y mover secretos
+
+Están todos en **Ajustes**, **Secretos**, y también en el panel de cada chat. En la app del iPhone, el iPad o el Mac puedes:
+
+- ver uno: tócalo. Antes se pide Face ID o el código;
+- copiar uno: la copia desaparece del portapapeles al cabo de un minuto y no pasa a tus otros dispositivos;
+- añadir uno sin escribir a un agente: **Añadir un secreto**;
+- cambiarle el nombre, moverlo o eliminarlo: los tres puntos de al lado. **Para todos los proyectos** lo comparte, **Solo para este proyecto** lo devuelve.
+
+Si un proyecto tiene un secreto propio con el mismo nombre que uno compartido, sus agentes reciben el propio.

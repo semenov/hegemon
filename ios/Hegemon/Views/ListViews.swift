@@ -1735,7 +1735,7 @@ struct DraftChatView: View {
 
     private func make(_ text: String, _ with: Enclosed, _ repos: [String], _ clientID: String) async throws -> ChatSummary {
         var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isFresh /* its name in the API since it was a sketch */, "text": text, "client_id": clientID,
-                                   "images": with.images.map(\.json), "secrets": with.secrets.map(\.value)]
+                                   "images": with.images.map(\.json), "secrets": with.secrets.map(\.value), "shared_secrets": with.sharedSecrets]
         var refs: [[String: Any]] = []
         for f in with.files { refs.append(try await store.upload(f)) }
         body["files"] = refs

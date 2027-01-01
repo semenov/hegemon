@@ -552,5 +552,10 @@
  "days of the week or of the month, not both": "либо дни недели, либо числа месяца",
  "no such day": "такого дня нет",
  "it takes from one to * times of the day": "можно от одного до * раз в день",
- "This question is over already": "Этот вопрос уже закрыт"
+ "This question is over already": "Этот вопрос уже закрыт",
+ "No such secret": "Такого секрета нет",
+ "No such project": "Такого проекта нет",
+ "A secret's name is Latin letters, digits and _, like TELEGRAM_BOT_TOKEN": "Название секрета пишется латинскими буквами, цифрами и знаком _, например TELEGRAM_BOT_TOKEN",
+ "There's already a secret * for all projects": "Секрет * для всех проектов уже есть",
+ "There's already a secret * in this project": "Секрет * в этом проекте уже есть"
 }

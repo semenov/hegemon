@@ -193,7 +193,7 @@ extension AppStore {
         var refs: [[String: Any]] = []
         for f in with.files { refs.append(try await upload(f)) }
         try await call("POST", "/api/chats/\(chat)/comment", body: ["question": item, "text": text, "client_id": clientID, "images": with.images.map(\.json),
-                                                                   "files": refs, "secrets": with.secrets.map(\.value)], timeout: with.files.isEmpty ? 40 : 300)
+                                                                   "files": refs, "secrets": with.secrets.map(\.value), "shared_secrets": with.sharedSecrets], timeout: with.files.isEmpty ? 40 : 300)
     }
 
     /// Your answer, by a button; what the inbox then says, the computer tells.
