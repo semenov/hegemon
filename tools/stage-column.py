@@ -1,9 +1,9 @@
-# The tasks as a third column, for HegemonUITests/WideChat testColumn and testColumnWindow (docs/mac-ipad.md).
-# python3 tools/stage-column.py <empty dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# The tasks as a third column, for LunokodUITests/WideChat testColumn and testColumnWindow (docs/mac-ipad.md).
+# python3 tools/stage-column.py <empty dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and lunokod.
 # booster: a long chat with tasks in every state. empty: no tasks. The chat over all the projects. The rest is stage-tasks.py's and stage-questions.py's.
 import json,sys,time,os,subprocess
 R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000; here=os.path.dirname(os.path.abspath(__file__))
-for d in ('state/chats','state/tasks','projects/hegemon','projects/meds','projects/empty'): os.makedirs(R+'/'+d,exist_ok=True)
+for d in ('state/chats','state/tasks','projects/lunokod','projects/meds','projects/empty'): os.makedirs(R+'/'+d,exist_ok=True)
 for s in ('stage-tasks.py','stage-questions.py'): subprocess.run([sys.executable,here+'/'+s,R],check=True)
 os.remove(S+'chats/ffffffff-2222-4222-8333-444444444444.json') # meds a second time
 iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))

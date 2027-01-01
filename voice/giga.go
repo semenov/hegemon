@@ -13,7 +13,7 @@ import (
 )
 
 // GigaAM's two models (Sber, MIT) in ONNX, INT8, 640 ms ahead: v4 (`v4_rnnt`), as github.com/ai-babai/gigaam-onnx made it, and Multilingual v2, as
-// tools/speech/gigaam_multi.py makes it. The same steps as the app's own engine (ios/Hegemon/Voice/GigaEngine.swift): the sound's spectrum is
+// tools/speech/gigaam_multi.py makes it. The same steps as the app's own engine (ios/Lunokod/Voice/GigaEngine.swift): the sound's spectrum is
 // ours, then 64 frames of it at once go through the encoder, and a greedy decoder writes the words. What's written is never taken back.
 const (
 	rate   = 16000

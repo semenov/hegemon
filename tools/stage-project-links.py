@@ -1,4 +1,4 @@
-# Stages a scratch server for HegemonUITests/ProjectLinks:
+# Stages a scratch server for LunokodUITests/ProjectLinks:
 # General chat, three project chats (voice-app, text-app, shop-api),
 # one project without a chat (draft-project), and a task mentioning #shop-api.
 # Usage: python3 tools/stage-project-links.py <scratch-dir>
@@ -40,7 +40,7 @@ write_chat(general_id, '', 'General chat', [
     item('g3', 'user', 'В каком проекте я делал голосовую диктовку? Посмотри и #shop-api.', state='sent'),
     item('g4', 'text',
          'В проекте `voice-app`. Это приложение для диктовки, речь распознаёт прямо на телефоне.\n\n'
-         'Есть ещё #text-app и #draft-project, а команда `hegemon projects`, путь `text-app/src` и #not-a-project не должны быть ссылками.\n\n'
+         'Есть ещё #text-app и #draft-project, а команда `lunokod projects`, путь `text-app/src` и #not-a-project не должны быть ссылками.\n\n'
          '| Проект | Статус |\n|---|---|\n| #voice-app | готов |\n| `shop-api` | в работе |'),
     dict(id='g5', kind='turn', ts=ts, duration_ms=5100),
 ])

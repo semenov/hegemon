@@ -10,7 +10,7 @@ BULB = svg('<path d="M9 18h6M10 21h4M8.5 15a6 6 0 117 0"/>', 15, "#9D8CFF", 2)
 AUR = "background:linear-gradient(100deg,#5CF2CF,#9D8CFF)"
 SHOP = "Added both as tasks. The first one is under way: the basket will be kept in the browser."
 
-def head(title="Hegemon"): return f'<div class="row" style="padding:14px 16px 0"><span class="sp"></span><span class="ball">{svg(GEAR, 21, "#8B8B93", 1.8)}</span></div><div style="font-size:32px;font-weight:700;padding:2px 20px 8px">{title}</div>'
+def head(title="Lunokod"): return f'<div class="row" style="padding:14px 16px 0"><span class="sp"></span><span class="ball">{svg(GEAR, 21, "#8B8B93", 1.8)}</span></div><div style="font-size:32px;font-weight:700;padding:2px 20px 8px">{title}</div>'
 def mac(right="Session limits"): return f'<div class="row mut" style="padding:0 16px 8px 20px;font-size:15px"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE9A;margin-right:7px"></span>MacBook Air<span class="sp"></span>{right}</div>'
 def wide(*agents):
     r = "".join(f'<div class="row" style="flex:1;gap:11px"><span style="width:42px">{re.search("<svg.*?</svg>", ring(p, n))[0]}</span><div><div style="font-size:16.5px;font-weight:500">{n}</div><div class="mut" style="font-size:14px">resets at {t}</div></div></div>' for p, n, t in agents)

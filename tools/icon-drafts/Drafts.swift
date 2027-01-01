@@ -1,4 +1,4 @@
-// Five icon directions for Hegemon, each to 1024 px, and a sheet comparing them.
+// Five icon directions for Lunokod, each to 1024 px, and a sheet comparing them.
 import AppKit
 import SwiftUI
 
@@ -58,7 +58,7 @@ extension V2 {
     // trim on the rotated ellipse needs the shape itself
 }
 
-// 3. Eye: the all-seeing eye of the hegemon, an aurora iris in a white almond, on graphite.
+// 3. Eye: the all-seeing eye of the lunokod, an aurora iris in a white almond, on graphite.
 struct Almond: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()

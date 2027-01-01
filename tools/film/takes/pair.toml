@@ -10,7 +10,7 @@ step = [
   { click = "Добавить", sleep = 1 },
   { digits = true, mark = "code", sleep = 3 },
   { phone = [
-    { launch = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-relay", "ws://127.0.0.1:${port}", "-directAsked", "YES", "-phoneName", "iPhone", "-installShown", "curl -fsSL https://hegemon.example/install | sh"] },
+    { launch = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-relay", "ws://127.0.0.1:${port}", "-directAsked", "YES", "-phoneName", "iPhone", "-installShown", "curl -fsSL https://lunokod.example/install | sh"] },
     { wait = "pair.byHand", for = 40, sleep = 2 },
     { tap = "pair.byHand", sleep = 1.5 },
     { tap = "pair.digits", mark = "digits", sleep = 0.5 },

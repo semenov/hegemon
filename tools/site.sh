@@ -1,13 +1,13 @@
 #!/bin/bash
 # A project with sites, a server and a relay for the UI test SiteLook (docs/site.md, Trying it). tools/site.sh <scratch dir> <port> <simulator> [app id]
 # <port>+1 is a wire between the app and the relay: KBPS=<n> makes it as slow as a bad network, 150 ms away. Ends when <dir>/stop appears.
-S=$1 PORT=$2 SIM=$3 APP=${4:-ai.semenov.hegemon}; HERE=$(cd "$(dirname "$0")/.." && pwd)
-export TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json
-unset HEGEMON_CHAT HEGEMON_TASK # what runs from here isn't a chat's
+S=$1 PORT=$2 SIM=$3 APP=${4:-app.lunokod}; HERE=$(cd "$(dirname "$0")/.." && pwd)
+export LUNOKOD_STATE=$S/state LUNOKOD_CONFIG=$S/config.json
+unset LUNOKOD_CHAT LUNOKOD_TASK # what runs from here isn't a chat's
 mkdir -p "$S/state/chats" "$S/state/tasks" "$S/data" "$S/projects" "$S/shots"; rm -f "$S/stop"
-echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\", \"mac_name\": \"base\"}" > "$TOWER_CONFIG"
+echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\", \"mac_name\": \"base\"}" > "$LUNOKOD_CONFIG"
 python3 "$HERE/tools/stage-site.py" "$S" || exit 1
-(cd "$HERE/relay" && ../tools/go.sh build -o "$S/relayd" .) && (cd "$HERE/backend" && ../tools/go.sh build -o "$S/hegemon" .) || exit 1
+(cd "$HERE/relay" && ../tools/go.sh build -o "$S/relayd" .) && (cd "$HERE/backend" && ../tools/go.sh build -o "$S/lunokod" .) || exit 1
 off() { kill "$1" 2>/dev/null; wait "$1" 2>/dev/null; }
 sites() { python3 -c 'import json,sys; [print(s["pid"]) for s in json.load(open(sys.argv[1])) if s.get("pid")]' "$S/state/sites.json" | while read -r p; do kill -TERM "-$p"; done; } # they outlive a server on purpose
 trap 'off $server; sites; off $wire; off $relay; off $far' EXIT
@@ -32,9 +32,9 @@ async def main():
 asyncio.run(main())
 PY
 mkdir -p "$S/bin"; cp "$HERE/tools/claude-mock.py" "$S/bin/claude"; chmod +x "$S/bin/claude" # what's written from the page is answered by nobody
-sleep 1; PATH=$S/bin:$PATH "$S/hegemon" serve >> "$S/serve.log" 2>&1 & server=$!
+sleep 1; PATH=$S/bin:$PATH "$S/lunokod" serve >> "$S/serve.log" 2>&1 & server=$!
 sleep 4
-link=$("$S/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*' | head -1)
+link=$("$S/lunokod" pair --no-wait | grep -o 'lunokod://[^ ]*' | head -1)
 xcrun simctl launch --terminate-running-process "$SIM" "$APP" -pairLink "${link/$PORT/$((PORT + 1))}"
 echo ready
 while [ ! -e "$S/stop" ]; do sleep 0.3; done

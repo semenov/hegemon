@@ -3,7 +3,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 d, out = sys.argv[1:]
 import glob
-font = [f for f in glob.glob(__file__.rsplit('/', 3)[0] + '/ios/Hegemon/Fonts/*') if 'Exo2-SemiBold' in f][0]
+font = [f for f in glob.glob(__file__.rsplit('/', 3)[0] + '/ios/Lunokod/Fonts/*') if 'Exo2-SemiBold' in f][0]
 big, small = ImageFont.truetype(font, 52), ImageFont.truetype(font, 34)
 H, G = 900, 44
 names = ["Две карточки, потом шаги", "Всё в одном окне: выбор слева, действия справа", "Разговор, как в чатах"]

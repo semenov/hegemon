@@ -1,6 +1,6 @@
-"""Projects to look at the files of (docs/files.md, Trying it): python3 tools/stage-files.py <dir> [ru]. <dir>/projects gets "hegemon", a clone of this one with
+"""Projects to look at the files of (docs/files.md, Trying it): python3 tools/stage-files.py <dir> [ru]. <dir>/projects gets "lunokod", a clone of this one with
 changes, a deleted file, things left out of git, keys, a picture and a file of 6000 lines; "around", which lies around a repository; "plain", without git. <dir>/state gets their chats.
-The server: TOWER_STATE=<dir>/state TOWER_CONFIG=<dir>/config.json hegemon serve."""
+The server: LUNOKOD_STATE=<dir>/state LUNOKOD_CONFIG=<dir>/config.json lunokod serve."""
 import json, os, shutil, subprocess, sys, time
 S, here = os.path.abspath(sys.argv[1]), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = S + '/projects'
@@ -36,7 +36,7 @@ KINDS = """> Цитата в один абзац, которая не помещ
 | App | каждый раз |
 | Чайник | каждые 6 часов, `boil_s` |
 
-![Значок](../ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png)
+![Значок](../ios/Lunokod/Assets.xcassets/AppIcon.appiconset/icon.png)
 
 1. Первый
 2. Второй
@@ -53,7 +53,7 @@ def put(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w').write(text)
 json.dump({'projects_dir': P, 'sketches_dir': S + '/sketches', 'mac_name': 'Scratch'}, open(S + '/config.json', 'w'))
-h = P + '/hegemon'
+h = P + '/lunokod'
 if not os.path.exists(h):
     subprocess.run(['git', 'clone', '-q', '--depth', '1', 'file://' + here, h], check=True)
     git(h, 'checkout', '-q', '-b', 'files-look')
@@ -81,14 +81,14 @@ if not os.path.exists(h):
     open(h + '/samples/data.bin', 'wb').write(bytes(range(256)) * 40)
 a = P + '/around'
 if not os.path.exists(a):
-    put(a + '/hegemon.json', '{"repos": {"site": {}}}\n'); put(a + '/.gitignore', 'repos/\n'); put(a + '/notes.md', '# Notes\n\nOf the site.\n')
+    put(a + '/lunokod.json', '{"repos": {"site": {}}}\n'); put(a + '/.gitignore', 'repos/\n'); put(a + '/notes.md', '# Notes\n\nOf the site.\n')
     git(P, 'init', '-q', '-b', 'main', a); git(a, 'add', '-A'); git(a, 'commit', '-qm', 'begin')
     r = a + '/repos/site'
     put(r + '/index.html', '<p>hi</p>\n'); git(P, 'init', '-q', '-b', 'develop', r); git(r, 'add', '-A'); git(r, 'commit', '-qm', 'begin')
     put(r + '/index.html', '<p>hello</p>\n'); put(r + '/new.css', 'p { color: red }\n')
 put(P + '/plain/readme.txt', 'No git here\n'); put(P + '/plain/src/main.c', '#include <stdio.h>\nint main(void) { return 0; }\n')
 now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-for i, n in enumerate(['hegemon', 'around', 'plain']):
+for i, n in enumerate(['lunokod', 'around', 'plain']):
     cid = f'aaaaaaa{i}-1111-4222-8333-444444444444'
     json.dump(dict(meta=dict(id=cid, project=n, title=n, created=now, updated=now, started=True, prompt_rev=99, auto=dict(paused=True)), items=[
         dict(id='u1', kind='user', text='Покажи файлы проекта', ts=now, state='sent'), dict(id='x1', kind='text', text='Они под кнопкой «Файлы».', ts=now, state='done'), dict(id='n1', kind='turn', ts=now, duration_ms=9000)]),

@@ -1,10 +1,10 @@
-# A chat's question that stays over the field whatever comes after it, for HegemonUITests/QuestionStays (hgm-cdvnxa).
-# python3 tools/stage-questions.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# A chat's question that stays over the field whatever comes after it, for LunokodUITests/QuestionStays (hgm-cdvnxa).
+# python3 tools/stage-questions.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and lunokod.
 # mimic: a question from before the server kept them, then news and the chat's words about them. meds: two questions, long ones.
-# steno: a question that is the last word; live: "hegemon send steno --from X words" while it's open brings news, which the chat speaks of.
+# steno: a question that is the last word; live: "lunokod send steno --from X words" while it's open brings news, which the chat speaks of.
 # booster: the last word, a long answer with three buttons, a task by the field (hgm-zcywqf); two old, answered questions above. clock: the same with one long sentence asked.
 # atlas: four replies, a question a screen can hold, a finished task's card after it (hgm-vx2fx7). files: the same, but so many cards after it that the question is out of sight at the chat's end.
-# From an agent's session that goes to the REAL server, whatever TOWER_STATE says: HEGEMON_SOCKET=<dir>/state/local.sock, and HEGEMON_CHAT unset.
+# From an agent's session that goes to the REAL server, whatever LUNOKOD_STATE says: LUNOKOD_SOCKET=<dir>/state/local.sock, and LUNOKOD_CHAT unset.
 import json,time,sys,os
 R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000
 iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))

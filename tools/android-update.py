@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The app for Android updates itself (docs/android.md, Updating itself), on this copy's emulator with a relay, a server and a place for releases of its own.
-  <dir> has relayd, hegemon, client.test (as for android-connection.py) and two debug builds, old.apk and new.apk:
+  <dir> has relayd, lunokod, client.test (as for android-connection.py) and two debug builds, old.apk and new.apk:
   tools/android.sh gradle :app:assembleDebug -PappVersion=0.1.1    -> new.apk;  tools/android.sh build -> old.apk
   Better all signed with a key of their own (apksigner, a throwaway one), as a release is; foreign.apk, the new one with another key, is refused then if it's there.
   tools/android.sh emulator [29] && tools/android-update.py <dir> [port]
@@ -13,8 +13,8 @@ FILES = PORT + 100
 os.environ.update(RELEASES_URL=f'http://127.0.0.1:{FILES}', ANDROID_OUT='0.1.1')
 def version(): return re.search(r'versionName=(\S+)', shell(f'dumpsys package {APP}'))[1]
 def give(apk):
-    to = f'{S}/files/download/android-v0.1.1'; os.makedirs(to, exist_ok=True); shutil.copy(f'{S}/{apk}', to + '/hegemon-android.apk'); data = open(f'{S}/{apk}', 'rb').read()
-    open(to + '/android.txt', 'w').write(f'hegemon-android 0.1.1 {hashlib.sha256(data).hexdigest()} {len(data)} 2026-12-31 trial\n')
+    to = f'{S}/files/download/android-v0.1.1'; os.makedirs(to, exist_ok=True); shutil.copy(f'{S}/{apk}', to + '/lunokod-android.apk'); data = open(f'{S}/{apk}', 'rb').read()
+    open(to + '/android.txt', 'w').write(f'lunokod-android 0.1.1 {hashlib.sha256(data).hexdigest()} {len(data)} 2026-12-31 trial\n')
 class Files(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 

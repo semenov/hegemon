@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tasks and the inbox on Android, tried on this copy's emulator against a relay and a server of its own with the chats and tasks of stage-inbox.py
 (docs/android.md, Tasks and the inbox): what waits, answered from there; a task's page with its comments, started, cancelled, returned; search and history.
-  tools/android.sh run && tools/android-tasks.py <dir with relayd, hegemon and client.test> [port]      (hegemon also as backend/hegemon)
+  tools/android.sh run && tools/android-tasks.py <dir with relayd, lunokod and client.test> [port]      (lunokod also as backend/lunokod)
 Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half; with `pictures` those of questions, a minute. Its screenshots are in <dir>/shots."""
 import json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True

@@ -2,11 +2,11 @@
 """What the chat and the tasks have of the iPhone's since hgm-4uzh44: search, a limit that ends by itself, taking a message back, quotes, a place of a site, deleted chats, another
 agent, signing one in (docs/android-chat.md): on this copy's emulator, against a relay and servers of its own. "a" has a chat of each kind, with Claude's limit used up; "b" has agents
 that aren't signed in (agent-mock.py), a home of its own and nothing of the real ones in its PATH.
-  tools/android.sh run && tools/android-chat.py <dir with relayd, hegemon and client.test> [port] [parts] [hold]
+  tools/android.sh run && tools/android-chat.py <dir with relayd, lunokod and client.test> [port] [parts] [hold]
 Three minutes; screenshots in <dir>/shots. `hold` only stages, prints the links' file and stays until <dir>/stop appears."""
 import glob, json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True
-for k in ('HEGEMON_CHAT', 'HEGEMON_TASK'): os.environ.pop(k, None)
+for k in ('LUNOKOD_CHAT', 'LUNOKOD_TASK'): os.environ.pop(k, None)
 import android_check
 from android_check import *
 
@@ -44,7 +44,7 @@ def fill():
         dict(id='n2', kind='turn', ts=iso(4), error='Codex is signed out: run `codex login` in a terminal on the Mac, then send the message again', signin='codex')], engine='codex', model='cx:gpt-6-luna')
     task(B, 'fence1', 'garden', 'Mend the fence', 'needs_you', failed=True, model='sonnet', signin='claude', skipped='Claude is signed out: run `claude auth login` in a terminal on the Mac, and the task goes on by itself')
 plain = android_check.env
-def env(b): return plain(b) if b != 'b' else dict(TOWER_STATE=B + '/state', TOWER_CONFIG=B + '/config.json', HOME=B + '/home', PATH=B + '/bin:/usr/bin:/bin:/usr/sbin:/sbin', AGENTS_MOCK=B + '/in', BROWSER='/usr/bin/true')
+def env(b): return plain(b) if b != 'b' else dict(LUNOKOD_STATE=B + '/state', LUNOKOD_CONFIG=B + '/config.json', HOME=B + '/home', PATH=B + '/bin:/usr/bin:/bin:/usr/sbin:/sbin', AGENTS_MOCK=B + '/in', BROWSER='/usr/bin/true')
 android_check.env = env
 
 def back(): shell('input keyevent BACK'); time.sleep(0.8)
@@ -84,8 +84,8 @@ def lines():
     fits('its lines in the field', lambda: seen('Trees.swift:3', 'Remove the quote')); time.sleep(0.8); shot('lines'); types('Why three'); tap('Send'); fits('it went to the chat', lambda: any('`Trees.swift:3`' in (i.get('text') or '') and 'Why three' in i['text'] for i in items(A, ORCHARD)))
     shot('lines-sent'); home(); to('orchard'); fits('there with its quote', lambda: seen('Trees.swift:3', 'Why three')); time.sleep(0.6); shot('quoted'); home()
 def queue():
-    to('queue'); fits('the chat', lambda: seen('Hello!')); CHAT['a'] = QUEUE; call('a', dict(TOWER_SEND_TEXT='<<<[{"sleep": 40}, {"say": "Slept."}]>>>')); time.sleep(3)
-    CHAT['a'] = QUEUE; call('a', dict(TOWER_SEND_TEXT='Paint it blue')); fits('it waits', lambda: seen('Take back')); shot('queued'); tap('Take back')
+    to('queue'); fits('the chat', lambda: seen('Hello!')); CHAT['a'] = QUEUE; call('a', dict(LUNOKOD_SEND_TEXT='<<<[{"sleep": 40}, {"say": "Slept."}]>>>')); time.sleep(3)
+    CHAT['a'] = QUEUE; call('a', dict(LUNOKOD_SEND_TEXT='Paint it blue')); fits('it waits', lambda: seen('Take back')); shot('queued'); tap('Take back')
     fits('back in the field', lambda: not seen('Queued,') and [t for t, _ in screen()].count('Paint it blue') == 1); time.sleep(0.6); shot('taken'); home()
 def search():
     to('harbor'); tap('Search'); fits('the page', lambda: seen('Words from any message')); time.sleep(0.8); shot('search-empty'); types('yaml'); fits('nothing by it, or its message', lambda: seen('yaml')); time.sleep(1)

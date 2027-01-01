@@ -1,5 +1,5 @@
 // The other drafts of the agents' panel over the list (drafts.png: columns, which is in the app, rings, lines,
-// strip), as functions of AgentsPanel (ios/Hegemon/Views/Agents.swift). To bring one back, put it there in
+// strip), as functions of AgentsPanel (ios/Lunokod/Views/Agents.swift). To bring one back, put it there in
 // place of `columns`.
 
     private func rings(_ gs: [AgentGauge]) -> some View {

@@ -1,10 +1,10 @@
 """How much of the stack each function of the built app takes, the largest first: read from the machine code, so nothing has to run.
 A phone's main thread has 1 MB for everything, SwiftUI's own nesting included (docs/testing.md, The stack).
-Usage: stack-frames.py <Hegemon.app or a binary in it> [how many] [words in the name]. What a function takes while it runs, for views whose size is only known then, isn't in it."""
+Usage: stack-frames.py <Lunokod.app or a binary in it> [how many] [words in the name]. What a function takes while it runs, for views whose size is only known then, isn't in it."""
 import os, re, subprocess, sys
 at = sys.argv[1]; many = int(sys.argv[2]) if len(sys.argv) > 2 else 40; words = sys.argv[3] if len(sys.argv) > 3 else ''
 if os.path.isdir(at):
-    at = next(p for p in (f'{at}/Hegemon.debug.dylib', f'{at}/Contents/MacOS/Hegemon.debug.dylib', f'{at}/Hegemon', f'{at}/Contents/MacOS/Hegemon') if os.path.exists(p))
+    at = next(p for p in (f'{at}/Lunokod.debug.dylib', f'{at}/Contents/MacOS/Lunokod.debug.dylib', f'{at}/Lunokod', f'{at}/Contents/MacOS/Lunokod') if os.path.exists(p))
 out = subprocess.Popen(['xcrun', 'llvm-objdump', '-d', '--no-show-raw-insn', '--no-leading-addr', '--macho', '--arch=arm64', at], stdout=subprocess.PIPE, text=True, errors='replace').stdout
 num = lambda s: int(s, 0)
 sizes, name, size, regs, lines = {}, None, 0, {}, 0

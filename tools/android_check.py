@@ -1,7 +1,7 @@
 """What the checks of the Android app on the emulator share: a relay and servers of their own in <dir>, the screen read and tapped (android-connection.py, android-writing.py, android-tasks.py)."""
 import base64, html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
-S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('HEGEMON_COPY', 0))
-here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'ai.semenov.hegemon'
+S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18480 + int(os.environ.get('LUNOKOD_COPY', 0))
+here = os.path.dirname(os.path.realpath(__file__)); NAMES = 'app.lunokod'
 # On a real phone (docs/android-cases.md, On a real phone) only the trial build is touched, never the app its owner uses, and nothing of the system's settings
 PHONE = os.environ.get('ANDROID_PHONE'); APP = NAMES + ('.trial' if PHONE else '')
 FOOT = 2050 if PHONE else 2290 # above the buttons at the bottom: that phone has larger letters
@@ -34,28 +34,28 @@ def fits(what, check, within=20):
     shot('failed'); print(log()[-3000:]); sys.exit(f'NOT SO: {what}')
 
 # The relay and the servers
-def env(b): return dict(TOWER_STATE=f'{S}/{b}/state', TOWER_CONFIG=f'{S}/{b}/config.json', TOWER_AGENTS='staged', PATH=f"{S}/bin:{os.environ['PATH']}")
+def env(b): return dict(LUNOKOD_STATE=f'{S}/{b}/state', LUNOKOD_CONFIG=f'{S}/{b}/config.json', LUNOKOD_AGENTS='staged', PATH=f"{S}/bin:{os.environ['PATH']}")
 def on(b):
     out = open(f'{S}/{b}.log', 'a')
     if b == 'relay': p = subprocess.Popen([S + '/relayd'], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': S + '/data', 'MAIL_FILE': S + '/letter', 'PUBLIC_URL': f'http://127.0.0.1:{PORT}'}, stdout=out, stderr=out)
-    else: p = subprocess.Popen([S + '/hegemon', 'serve'], env={**os.environ, **env(b)}, stdout=out, stderr=out)
+    else: p = subprocess.Popen([S + '/lunokod', 'serve'], env={**os.environ, **env(b)}, stdout=out, stderr=out)
     running[b] = p
 def off(b):
     p = running.pop(b); p.terminate(); p.wait()
-def cli(b, *a): return sh(S + '/hegemon', *a, env=env(b))
+def cli(b, *a): return sh(S + '/lunokod', *a, env=env(b))
 def link(b):
     for _ in range(40):
-        m = re.search(r'hegemon://\S+', cli(b, 'pair', '--no-wait'))
+        m = re.search(r'lunokod://\S+', cli(b, 'pair', '--no-wait'))
         if m: return m[0]
         time.sleep(0.5)
     sys.exit('no link')
 def call(b, what):
-    sh(S + '/client.test', '-test.run', '^TestSend$', '-test.count=1', env=dict(TOWER_E2E_LINK=link(b), TOWER_SEND_CHAT=CHAT[b], **what))
+    sh(S + '/client.test', '-test.run', '^TestSend$', '-test.count=1', env=dict(LUNOKOD_E2E_LINK=link(b), LUNOKOD_SEND_CHAT=CHAT[b], **what))
 CHAT = dict(a='a2000000-1111-4222-8333-444444444444', b='b2000000-1111-4222-8333-444444444445')
 
 # The app
 DEBUG = ('--ez checkList true', '--ez byRelay true', f'--es relay ws://127.0.0.1:{PORT}') # with every new start: the last is where digits are looked up
-def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
+def log(): return adb('logcat', '-d', '-s', 'lunokod', '-v', 'raw')
 # On a phone over its lock, as an alarm clock is: nobody is there to unlock it, and the lock stays. No card about consent either, as on the emulator
 def start(*extra): shell('input keyevent WAKEUP; ' * bool(PHONE) + f'am start -W -n {APP}/{NAMES}.MainActivity ' + ' '.join(extra) + ' --ez overLock true --ez asksConsent false' * bool(PHONE))
 def speaks(language):

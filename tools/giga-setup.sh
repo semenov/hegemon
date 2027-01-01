@@ -2,7 +2,7 @@
 # Installs GigaAM v4 for dictation (backend/dictation_giga.go): Python with PyTorch and the model,
 # ~1.3 GB, into gigaam/ in the server's state folder. Needs uv and ffmpeg. Again: a fresh install.
 set -e
-D="${TOWER_STATE:-$HOME/Library/Application Support/hegemon}/gigaam"
+D="${LUNOKOD_STATE:-$HOME/Library/Application Support/lunokod}/gigaam"
 REV=323ca6982c2238f9a7dd728e769dce09e1bcb908
 mkdir -p "$D/models"
 uv venv --clear -p 3.12 "$D/venv"

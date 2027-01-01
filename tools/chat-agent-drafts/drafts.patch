@@ -1,7 +1,7 @@
-diff --git a/ios/Hegemon/Model/Models.swift b/ios/Hegemon/Model/Models.swift
+diff --git a/ios/Lunokod/Model/Models.swift b/ios/Lunokod/Model/Models.swift
 index 9e428c6..613b7d9 100644
---- a/ios/Hegemon/Model/Models.swift
-+++ b/ios/Hegemon/Model/Models.swift
+--- a/ios/Lunokod/Model/Models.swift
++++ b/ios/Lunokod/Model/Models.swift
 @@ -845,6 +845,12 @@ enum Models {
          return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
      }
@@ -15,10 +15,10 @@ index 9e428c6..613b7d9 100644
      /// claude-opus-5-5 → Opus 5.5
      static func parse(_ id: String) -> String {
          let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
-diff --git a/ios/Hegemon/Views/ChatBar.swift b/ios/Hegemon/Views/ChatBar.swift
+diff --git a/ios/Lunokod/Views/ChatBar.swift b/ios/Lunokod/Views/ChatBar.swift
 index e8e4f0c..a76a061 100644
---- a/ios/Hegemon/Views/ChatBar.swift
-+++ b/ios/Hegemon/Views/ChatBar.swift
+--- a/ios/Lunokod/Views/ChatBar.swift
++++ b/ios/Lunokod/Views/ChatBar.swift
 @@ -18,30 +18,7 @@ extension ChatView {
                  Text(chat.meta.name)
                      .font(.ui(15, .semibold))
@@ -156,10 +156,10 @@ index e8e4f0c..a76a061 100644
 +        }
 +    }
 +}
-diff --git a/ios/Hegemon/Views/ChatView.swift b/ios/Hegemon/Views/ChatView.swift
+diff --git a/ios/Lunokod/Views/ChatView.swift b/ios/Lunokod/Views/ChatView.swift
 index 4609271..7da2763 100644
---- a/ios/Hegemon/Views/ChatView.swift
-+++ b/ios/Hegemon/Views/ChatView.swift
+--- a/ios/Lunokod/Views/ChatView.swift
++++ b/ios/Lunokod/Views/ChatView.swift
 @@ -233,6 +233,18 @@ struct ChatView: View {
              .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
              #endif
@@ -179,10 +179,10 @@ index 4609271..7da2763 100644
          // The composer follows the keyboard itself (see Composer.keyboard), not the system.
          .ignoresSafeArea(.keyboard, edges: .bottom)
          .background(Theme.ground)
-diff --git a/ios/Hegemon/Views/Composer.swift b/ios/Hegemon/Views/Composer.swift
+diff --git a/ios/Lunokod/Views/Composer.swift b/ios/Lunokod/Views/Composer.swift
 index daae061..1b7a928 100644
---- a/ios/Hegemon/Views/Composer.swift
-+++ b/ios/Hegemon/Views/Composer.swift
+--- a/ios/Lunokod/Views/Composer.swift
++++ b/ios/Lunokod/Views/Composer.swift
 @@ -77,6 +77,14 @@ struct Composer: View {
  
      var body: some View {
@@ -198,10 +198,10 @@ index daae061..1b7a928 100644
              if !suggestions.isEmpty {
                  ScrollView {
                      VStack(alignment: .leading, spacing: 0) {
-diff --git a/ios/Hegemon/Views/ListViews.swift b/ios/Hegemon/Views/ListViews.swift
+diff --git a/ios/Lunokod/Views/ListViews.swift b/ios/Lunokod/Views/ListViews.swift
 index 13acf4a..53bf7cc 100644
---- a/ios/Hegemon/Views/ListViews.swift
-+++ b/ios/Hegemon/Views/ListViews.swift
+--- a/ios/Lunokod/Views/ListViews.swift
++++ b/ios/Lunokod/Views/ListViews.swift
 @@ -795,6 +795,7 @@ private struct RunningLineStyle: ButtonStyle {
  }
  

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Every page of the Android app at the sizes and letters a phone may have, on this copy's emulator (docs/android-cases.md): pictures on one sheet for each,
 and what a script can see by itself: a text or a button that's outside the screen, a button smaller than a finger.
-  tools/android.sh run [29] && tools/android-sizes.py <dir with relayd, hegemon and client.test> <port> [narrow large wide fold tablet ...]
+  tools/android.sh run [29] && tools/android-sizes.py <dir with relayd, lunokod and client.test> <port> [narrow large wide fold tablet ...]
 A minute for each size; without names all of them. The sheets are <dir>/sheets/<size>-<n>.png."""
 import importlib.util, json, os, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
-for k in ('HEGEMON_CHAT', 'HEGEMON_TASK'): os.environ.pop(k, None)
+for k in ('LUNOKOD_CHAT', 'LUNOKOD_TASK'): os.environ.pop(k, None)
 from android_check import *
 import android_check
 def of(file): m = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location(file.replace('-', '_'), f'{here}/{file}.py')); spec.loader.exec_module(m); return m
@@ -19,7 +19,7 @@ def fill():
     for d in ('state', 'projects'): shutil.move(f'{D}/{d}', f'{S}/b/{d}')
     shutil.copy(D + '/bin/claude', S + '/bin/claude'); shutil.rmtree(D)
 def chats(b): return {m['project']: m['id'] for f in os.listdir(f'{S}/{b}/state/chats') if f.endswith('.json') for m in [json.load(open(f'{S}/{b}/state/chats/{f}')).get('meta', {})] if m.get('project')}
-def r(kind, **k): return dict(type='ai.semenov.hegemon.Route.' + kind, **k)
+def r(kind, **k): return dict(type='app.lunokod.Route.' + kind, **k)
 def pages(b):
     c = chats(b); everywhere = [('home', r('Home')), ('settings', r('Settings')), ('devices', r('Devices')), ('new', r('Draft', project='')), ('inbox', r('Inbox')), ('tasks', r('Tasks'))]
     tasks = {p: next(json.load(open(f'{S}/{b}/state/tasks/{f}')) for f in sorted(os.listdir(f'{S}/{b}/state/tasks')) if f'"{p}"' in open(f'{S}/{b}/state/tasks/{f}').read()) for p in (('garden', 'beds') if b == 'a' else ('garden',))}

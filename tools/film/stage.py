@@ -10,7 +10,7 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.pat
 cmd, S = sys.argv[1], os.path.abspath(sys.argv[2])
 world = sys.argv[3] if cmd == 'make' and len(sys.argv) > 3 else 'new'
 P = S + '/Dev'
-GAME = os.path.expanduser('~/.hegemon/film/app') # tools/film/city/build.sh
+GAME = os.path.expanduser('~/.lunokod/film/app') # tools/film/city/build.sh
 film = tomllib.load(open(here + '/film.toml', 'rb'))
 now = int(time.time() * 1000); m = 60000
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
@@ -176,12 +176,12 @@ def usage():
 
 def serve(port):
     go = root + '/tools/go.sh'
-    subprocess.run([go, 'build', '-o', S + '/bin/hegemon', '.'], cwd=root + '/backend', check=True)
+    subprocess.run([go, 'build', '-o', S + '/bin/lunokod', '.'], cwd=root + '/backend', check=True)
     subprocess.run([go, 'build', '-o', S + '/relayd', '.'], cwd=root + '/relay', check=True)
     c = json.load(open(S + '/config.json')); c['relay'] = f'ws://127.0.0.1:{port}'; put(S + '/config.json', c)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('HEGEMON_', 'TOWER_', 'CLAUDE'))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('LUNOKOD_', 'HEGEMON_', 'TOWER_', 'CLAUDE'))}
     relay = subprocess.Popen([S + '/relayd'], env={**env, 'PORT': port, 'DATA_DIR': S + '/data', 'MAIL_FILE': S + '/letter.txt', 'PUBLIC_URL': f'http://127.0.0.1:{port}'}, stdout=open(S + '/relay.log', 'w'), stderr=subprocess.STDOUT)
-    server = subprocess.Popen([S + '/bin/hegemon', 'serve'], cwd=S, env={**env, 'PATH': S + '/bin:' + env['PATH'], 'TOWER_STATE': S + '/state', 'TOWER_CONFIG': S + '/config.json', 'TOWER_AGENTS': 'staged', 'TOWER_MODELS': 'app',
+    server = subprocess.Popen([S + '/bin/lunokod', 'serve'], cwd=S, env={**env, 'PATH': S + '/bin:' + env['PATH'], 'LUNOKOD_STATE': S + '/state', 'LUNOKOD_CONFIG': S + '/config.json', 'LUNOKOD_AGENTS': 'staged', 'LUNOKOD_MODELS': 'app',
                                'GIT_AUTHOR_NAME': 'Film', 'GIT_AUTHOR_EMAIL': 'film@localhost', 'GIT_COMMITTER_NAME': 'Film', 'GIT_COMMITTER_EMAIL': 'film@localhost'}, stdout=open(S + '/serve.log', 'w'), stderr=subprocess.STDOUT)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     try:
@@ -192,9 +192,9 @@ def serve(port):
 
 
 def link():
-    # HEGEMON_SOCKET is the real server's in an agent's session: only the scratch one is asked here.
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('HEGEMON_', 'TOWER_'))} | {'TOWER_STATE': S + '/state', 'TOWER_CONFIG': S + '/config.json'}
-    print(subprocess.run([S + '/bin/hegemon', 'pair', '--no-wait'], env=env, check=True, capture_output=True, text=True).stdout)
+    # LUNOKOD_SOCKET is the real server's in an agent's session: only the scratch one is asked here.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('LUNOKOD_', 'HEGEMON_', 'TOWER_'))} | {'LUNOKOD_STATE': S + '/state', 'LUNOKOD_CONFIG': S + '/config.json'}
+    print(subprocess.run([S + '/bin/lunokod', 'pair', '--no-wait'], env=env, check=True, capture_output=True, text=True).stdout)
 
 
 dict(make=make, serve=lambda: serve(sys.argv[3]), link=link)[cmd]()

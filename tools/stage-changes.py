@@ -1,7 +1,7 @@
 """A project with finished tasks, to look at what each changed (docs/files.md, What a task changed): python3 tools/stage-changes.py <dir>. <dir>/projects/garden has
 a task with every kind of file in it and another's work between its commits (hgm-chng22), one with 6000 lines and minified code (hgm-chng33), one whose work stayed on a branch of
 the repository in repos/ (hgm-chng44), one without commits (hgm-chng55), one whose commit git has lost (hgm-chng66).
-The server: TOWER_STATE=<dir>/state TOWER_CONFIG=<dir>/config.json hegemon serve."""
+The server: LUNOKOD_STATE=<dir>/state LUNOKOD_CONFIG=<dir>/config.json lunokod serve."""
 import json, os, shutil, subprocess, sys, time
 S, here = os.path.abspath(sys.argv[1]), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = S + '/projects'; g = P + '/garden'; now = int(time.time() * 1000); m = 60000
@@ -21,10 +21,10 @@ def swap(path, *pairs):
     put(path, s)
 json.dump({'projects_dir': P, 'sketches_dir': S + '/sketches', 'mac_name': 'Scratch'}, open(S + '/config.json', 'w'))
 shutil.rmtree(g, ignore_errors=True); os.makedirs(g); git(g, 'init', '-q', '-b', 'main')
-icon = open(here + '/ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png', 'rb').read()
+icon = open(here + '/ios/Lunokod/Assets.xcassets/AppIcon.appiconset/icon.png', 'rb').read()
 other = next(open(os.path.join(d, f), 'rb').read() for d, _, fs in os.walk(here + '/tools') for f in sorted(fs) if f.endswith('.png') and os.path.getsize(os.path.join(d, f)) < 900000)
 swift = 'import Foundation\n\n/// The garden, by its beds.\nstruct Garden {\n    var beds: [Bed]\n    let name: String\n\n' + '\n'.join(f'    func step{i}(_ a: Int) -> String {{\n        // step {i}\n        return "step {i}: \\(a)"\n    }}\n' for i in range(40)) + '}\n'
-put('hegemon.json', '{"repos": {"site": {}}}\n'); put('.gitignore', 'repos/\n')
+put('lunokod.json', '{"repos": {"site": {}}}\n'); put('.gitignore', 'repos/\n')
 put('Sources/Garden/Garden.swift', swift); put('Sources/Garden/Old.swift', 'func old() {\n    print("nobody calls it")\n}\n')
 put('art/icon.png', icon); put('tools/run.sh', '#!/bin/sh\necho watering\n'); put('README.md', '# Garden\n\nWaters the beds.\n'); put('.env', 'TOKEN=old-made-up\n')
 commit('Begin')

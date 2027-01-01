@@ -21,7 +21,7 @@ def screens():
     def cut(s):
         return [p for p in (p.strip(" :：…\u00a0") for p in re.split(r"\{\d+[^}]*\}|\*", words.apart.sub("", s))) if p]
     out = defaultdict(lambda: defaultdict(set))
-    apps = [words.app("ios/Hegemon", ".swift", True), words.app("web/src", (".ts", ".tsx"), None)]
+    apps = [words.app("ios/Lunokod", ".swift", True), words.app("web/src", (".ts", ".tsx"), None)]
     for en, russian in words.wanted(*apps)["app"].items():
         for k in cut(en)[:1]:
             out[k]["en"].add(k)

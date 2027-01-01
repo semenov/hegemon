@@ -5,8 +5,8 @@
 The version is versionName in android/app/build.gradle.kts, raised by hand. The key is on this Mac only (docs/mine.md); Gradle never sees it."""
 import datetime, glob, hashlib, licences, os, re, shutil, subprocess, sys, zipfile
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.path.expanduser('~')
-key = f'{home}/.config/hegemon/android/release.p12'; password = f'{home}/.config/hegemon/android/release.password'
-sdk = f'{home}/Library/Android/sdk'; tools = sorted(glob.glob(sdk + '/build-tools/*'))[-1]; repo = 'semenov/hegemon'
+key = f'{home}/.config/lunokod/android/release.p12'; password = f'{home}/.config/lunokod/android/release.password'
+sdk = f'{home}/Library/Android/sdk'; tools = sorted(glob.glob(sdk + '/build-tools/*'))[-1]; repo = 'semenov/lunokod'
 java = {**os.environ, 'JAVA_HOME': '/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home'}
 
 def stop(why): sys.exit('android-release: ' + why)
@@ -20,7 +20,7 @@ if sys.argv[1:] not in ([], ['--publish']): sys.exit(__doc__)
 publish = '--publish' in sys.argv
 if not (os.path.exists(key) and os.path.exists(password)): stop(f'no key {key}. Not to be made anew: Android puts nothing signed with another key over an installed app')
 if publish:
-    if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Hegemon/Fonts', 'backend/russian.json', 'backend/words', 'tools', 'relay/android.go'): stop("something isn't committed")
+    if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Lunokod/Fonts', 'backend/russian.json', 'backend/words', 'tools', 'relay/android.go'): stop("something isn't committed")
     sh('git', 'fetch', '-q', 'origin', 'main')
     if sh('git', 'rev-parse', 'HEAD') != sh('git', 'rev-parse', 'origin/main'): stop("HEAD isn't origin/main: publish what's in main and pushed")
     sh('tools/android.sh', 'test', show=True)
@@ -30,8 +30,8 @@ sh('tools/android.sh', 'gradle', ':app:assembleRelease', '-Preleased=true', show
 built = f'{root}/android/app/build/outputs/apk/release/app-release.apk'
 said = sh(tools + '/aapt2', 'dump', 'badging', built)
 version, code = re.search(r"versionName='([^']+)'", said)[1], int(re.search(r"versionCode='(\d+)'", said)[1])
-if "name='ai.semenov.hegemon'" not in said or 'application-debuggable' in said: stop("that isn't the app people get")
-out = f'{root}/dist/android-{version}'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out); apk = out + '/hegemon-android.apk'
+if "name='app.lunokod'" not in said or 'application-debuggable' in said: stop("that isn't the app people get")
+out = f'{root}/dist/android-{version}'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out); apk = out + '/lunokod-android.apk'
 sh(tools + '/apksigner', 'sign', '--ks', key, '--ks-pass', 'file:' + password, '--v3-signing-enabled', 'true', '--v4-signing-enabled', 'false', '--out', apk, built)
 sh(tools + '/zipalign', '-c', '-P', '16', '4', apk)
 signed = sh(tools + '/apksigner', 'verify', '--print-certs', '--verbose', apk)
@@ -40,10 +40,10 @@ prints = re.findall(r'certificate SHA-256 digest: (\w+)', signed)
 if set(prints) != {ours}: stop(f'signed with {prints}, and relay/android.go has {ours}')
 
 data = open(apk, 'rb').read(); commit = sh('git', 'rev-parse', '--short=12', 'HEAD').strip()
-open(out + '/android.txt', 'w').write(f'hegemon-android {version} {hashlib.sha256(data).hexdigest()} {len(data)} {datetime.date.today()} {commit}\n')
+open(out + '/android.txt', 'w').write(f'lunokod-android {version} {hashlib.sha256(data).hexdigest()} {len(data)} {datetime.date.today()} {commit}\n')
 
 # What's inside of others', by the lists they were published with; Apache's own text comes with Gradle
-cache = home + '/Library/Caches/hegemon-gradle'
+cache = home + '/Library/Caches/lunokod-gradle'
 tree = sh('tools/android.sh', 'gradle', '-q', ':app:dependencies', '--configuration', 'releaseRuntimeClasspath')
 lines, unknown = licences.table(cache, tree)
 texts = [('Apache License 2.0', sorted(glob.glob(f'{cache}/wrapper/dists/gradle-*/*/gradle-*/LICENSE'))[-1]), ('ONNX Runtime', root + '/android/app/src/main/assets/licenses/onnxruntime.txt'), ('Icons', root + '/android/app/src/main/assets/licenses/icons.txt')]

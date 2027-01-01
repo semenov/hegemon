@@ -71,6 +71,7 @@ func run(a []string) error {
 			return err
 		}
 		dir := a[5]
+		// The old name, for versions up to 0.1.2: they take no other (parseRelease in backend/release.go, docs/renaming.md)
 		text := fmt.Sprintf("hegemon %s %s %s\n", a[2], a[3], a[4])
 		files, _ := filepath.Glob(filepath.Join(dir, "*.gz"))
 		for _, f := range files {

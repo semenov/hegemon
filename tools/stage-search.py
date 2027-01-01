@@ -1,4 +1,4 @@
-# A long chat to look for words in, for HegemonUITests/ChatSearching (hgm-kbkvgr): python3 tools/stage-search.py <empty dir>, the scratch
+# A long chat to look for words in, for LunokodUITests/ChatSearching (hgm-kbkvgr): python3 tools/stage-search.py <empty dir>, the scratch
 # server stopped; `projects_dir` in its config.json is <dir>/projects, and <dir>/bin, first in PATH, has tools/claude-mock.py as claude.
 import json,os,sys,time
 S=sys.argv[1]; now=time.time(); ID="cccccccc-5555-4222-8333-444444444444"

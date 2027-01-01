@@ -1,10 +1,10 @@
-# After stage-tasks.py, the scratch server stopped: task keys in every kind of text of hegemon's chat,
+# After stage-tasks.py, the scratch server stopped: task keys in every kind of text of lunokod's chat,
 # leading to an open task here, another project's, one finished long ago (past the 30 the app has) and
-# none. python3 tools/stage-task-links.py $S; then HegemonUITests/TaskLinks.
+# none. python3 tools/stage-task-links.py $S; then LunokodUITests/TaskLinks.
 import json,time,sys
 S=sys.argv[1]+'/state/'; now=int(time.time()*1000); day=86400000
 def done(key,title,at,result,**k):
-    json.dump(dict(id='T-'+key,key='hgm-'+key,title=title,text=k.get('text','Text of '+title),created=at-day,project='hegemon',status='done',order=0,updated=now,done=at,result=result,
+    json.dump(dict(id='T-'+key,key='hgm-'+key,title=title,text=k.get('text','Text of '+title),created=at-day,project='lunokod',status='done',order=0,updated=now,done=at,result=result,
         events=[dict(at=at-day,kind='added'),dict(at=at-1000,kind='step',text='Same cause as hgm-r4wq8n'),dict(at=at,kind='done',text=result)]),open(S+'tasks/hgm-'+key+'.json','w'))
 for i in range(32): done('fff%s%s%s'%('abcdefgh'[i//8],'abcdefgh'[i%8],'z'),'Filler %d'%i,now-2*day-i*1000,'Done.')
 done('oldabc','The oldest task',now-60*day,'It went on in `hgm-m2xf7c`, see also hgm-uuzmj6.',text='Go on from hgm-r4wq8n')

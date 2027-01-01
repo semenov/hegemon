@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Notifications on the Android emulator, without Google (docs/android.md, Notifications): a relay and two servers of its own, and tools/fake-google.py,
 which hands the relay's messages to the app as Google's services do. Real answers come, to the app on the screen, off it, ended, on a locked phone.
-  tools/android.sh run && tools/android-push.py <dir with relayd, hegemon and client.test, as for android-connection.py> [port]
-With FIREBASE_KEY in the environment (hegemon secret run FIREBASE_KEY -- tools/android-push.py ...) the messages go through the real Google, to the
+  tools/android.sh run && tools/android-push.py <dir with relayd, lunokod and client.test, as for android-connection.py> [port]
+With FIREBASE_KEY in the environment (lunokod secret run FIREBASE_KEY -- tools/android-push.py ...) the messages go through the real Google, to the
 address it gave the app: fewer checks, nothing pretended.
 Pictures go to <dir>/shots. Prints a line for each check, some two minutes; fails at the first that isn't so."""
 import base64, importlib.util, json, os, re, shutil, subprocess, sys, time, urllib.parse
@@ -12,7 +12,7 @@ from_c = 'S PORT APP CHAT DEBUG sh adb shell fits on off cli link call log start
 globals().update({n: getattr(c, n) for n in from_c})
 GOOGLE = PORT + 100; ADDRESS = 'pretend:' + 'A' * 40
 REAL = os.environ.pop('FIREBASE_KEY', None)
-serial = f"emulator-{5600 + 2 * int(os.environ.get('HEGEMON_COPY', 0))}"
+serial = f"emulator-{5600 + 2 * int(os.environ.get('LUNOKOD_COPY', 0))}"
 
 def shade():
     """What stands there: tag -> (channel, title, text)."""
@@ -25,7 +25,7 @@ def shade():
         if tag != 'null' and tag not in out and 'ranker_group' not in tag: out[tag] = (re.search(r'channel=(\w+)', r)[1], get('title'), get('text'))
     return out
 def has(title, words, channel): return [t for t, n in shade().items() if n[0] == channel and title in n[1] and words in n[2]]
-def answer(text, b='a', **more): call(b, dict(TOWER_SEND_TEXT='<<<[{"say":%s}]>>>' % json.dumps(text, ensure_ascii=False), **more))
+def answer(text, b='a', **more): call(b, dict(LUNOKOD_SEND_TEXT='<<<[{"say":%s}]>>>' % json.dumps(text, ensure_ascii=False), **more))
 def state(b, change=None):
     p = f'{S}/{b}/state/devices.json'; d = json.load(open(p))
     if change: change([x for x in d if x.get('kind') == 'android'][-1]); json.dump(d, open(p, 'w')) # TestSend's phones come after it
@@ -106,7 +106,7 @@ def strange(run):
     run(); fits('the second late one within a week: how to mend it', lambda: seen('Notifications come late')); shot('late'); tap('OK'); fits('read, it goes', lambda: not seen('Notifications come late'))
     # The address is dead
     shell('input keyevent HOME'); time.sleep(1); state('a', lambda d: d.update(push_token='dead' + 'A' * 40)) # on the screen it would tell the living one again
-    assert 'UNREGISTERED' in sh(S + '/hegemon', 'push-test', 'x', env=c.env('a'), quiet=True)
+    assert 'UNREGISTERED' in sh(S + '/lunokod', 'push-test', 'x', env=c.env('a'), quiet=True)
 
 if __name__ == '__main__':
     try: main()

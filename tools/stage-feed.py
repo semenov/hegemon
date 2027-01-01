@@ -19,5 +19,5 @@ for i in range(n):
     report = 'Готово и стоит на телефоне: **поиск** находит и старые чаты, самые новые сверху.\n\nПодробности.'
     ev += [dict(at=at - 1000, kind='merged', text='Merged'), dict(at=at, kind='done', text=report)]
     json.dump(dict(id='F-' + key, key='hgm-' + key, title=random.choice(titles), text='Сделать.', auto=False, created=ev[0]['at'], done=at, result=report,
-                   project=random.choice(['hegemon', 'hegemon', 'meds', 'old-site']), status='done', order=0, updated=at, events=ev), open(S + 'hgm-' + key + '.json', 'w'), ensure_ascii=False)
+                   project=random.choice(['lunokod', 'lunokod', 'meds', 'old-site']), status='done', order=0, updated=at, events=ev), open(S + 'hgm-' + key + '.json', 'w'), ensure_ascii=False)
 print(n, 'tasks')

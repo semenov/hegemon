@@ -2,7 +2,7 @@
 <dir>/projects/garden is a real repository, <dir>/remote.git what it was pushed to. hgm-undo22 comes apart cleanly (another's later work in one of its files, something
 not committed, hgm-undo33 goes on from it), hgm-undo44 doesn't, hgm-undo55 left its work on a branch in repos/, hgm-undo66 changed nothing, hgm-undo77 waited for its turn and
 then didn't go. With busy hgm-undo88 is merging, so an undo waits.
-The server: PATH=<dir>/bin:$PATH TOWER_AGENTS=staged TOWER_STATE=<dir>/state TOWER_CONFIG=<dir>/config.json hegemon serve. HegemonUITests/UndoTask, testUndo once a staging."""
+The server: PATH=<dir>/bin:$PATH LUNOKOD_AGENTS=staged LUNOKOD_STATE=<dir>/state LUNOKOD_CONFIG=<dir>/config.json lunokod serve. LunokodUITests/UndoTask, testUndo once a staging."""
 import json, os, shutil, subprocess, sys, time
 S = os.path.abspath(sys.argv[1]); en = 'en' in sys.argv[2:]; busy = 'busy' in sys.argv[2:]
 P = S + '/projects'; g = P + '/garden'; now = int(time.time() * 1000); m = 60000

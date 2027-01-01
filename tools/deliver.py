@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts what's in main where the user has it: GitHub, the iPhone, the Mac app, the real server. For a task after `hegemon task land`
+"""Puts what's in main where the user has it: GitHub, the iPhone, the Mac app, the real server. For a task after `lunokod task land`
 (CLAUDE.md, In a copy of the project), and for the chat in the project's folder:
 
     tools/deliver.py              all of it, as far as it has changed since the last time
@@ -10,7 +10,7 @@ new one cuts off all that work (docs/restart.md). What lands sooner goes there w
 (a process of its own waits for that; if it fails, the project's chat is told). A fix that can't wait, for lost messages or a crash:
 `tools/deliver.py server`, then the whole.
 
-Three lanes, each one at a time, with a folder and a lock of its own (hegemon use): GitHub and the server, the iPhone and the iPad, the Mac app.
+Three lanes, each one at a time, with a folder and a lock of its own (lunokod use): GitHub and the server, the iPhone and the iPad, the Mac app.
 So nobody waits for the server behind a build that waits for memory. Each takes main as it is when its turn comes, so what else has landed
 meanwhile goes along, and those who waited see that theirs is in place and build nothing. Nobody waits for tasks that aren't finished.
 The server goes first: it's in place in seconds, and it restarts minutes later. What's under way here then goes on, as it's nobody's child
@@ -22,23 +22,26 @@ import contextlib, fcntl, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-HOME = Path(os.environ.get("HEGEMON_DELIVER", Path.home() / ".hegemon/deliver"))
-STATE = HOME / "hegemon.json"
-APPS = Path(os.environ.get("HEGEMON_APPS", "/Applications"))
+OURS, WAS = Path.home() / ".lunokod", Path.home() / ".hegemon"
+if WAS.is_dir() and not WAS.is_symlink():
+    OURS = WAS  # until the server has moved it (docs/renaming.md)
+HOME = Path(os.environ.get("LUNOKOD_DELIVER", OURS / "deliver"))
+STATE = HOME / "lunokod.json"
+APPS = Path(os.environ.get("LUNOKOD_APPS", "/Applications"))
 SERVER = ["backend", "Makefile", "tools/sign.sh", "tools/go.sh"]
 # What the app is made of: not its tests, but the server's texts, which it has too (project.yml).
-APP = ["ios", "backend/russian.json", "backend/words", ":!ios/HegemonTests", ":!ios/HegemonUITests"]
+APP = ["ios", "backend/russian.json", "backend/words", ":!ios/LunokodTests", ":!ios/LunokodUITests"]
 PATHS = {"push": None, "phone": APP, "ipad": APP, "mac": APP, "server": SERVER}
 NAMES = {"push": "GitHub", "phone": "iPhone", "ipad": "iPad", "mac": "Mac app", "server": "server"}
 USUAL = ["push", "phone", "mac", "server"]
-# The lock, the folder, what goes there. The server gives room to a build under hegemon-deliver first (goesFirst, backend/line_move.go).
-LANES = {"server": ("hegemon-deliver-server", HOME / "hegemon-server", ["push", "server"]),
-         "app": ("hegemon-deliver", HOME / "hegemon", ["phone", "ipad"]),
-         "mac": ("hegemon-deliver-mac", HOME / "hegemon-mac", ["mac"])}
+# The lock, the folder, what goes there. The server gives room to a build under lunokod-deliver first (goesFirst, backend/line_move.go).
+LANES = {"server": ("lunokod-deliver-server", HOME / "lunokod-server", ["push", "server"]),
+         "app": ("lunokod-deliver", HOME / "lunokod", ["phone", "ipad"]),
+         "mac": ("lunokod-deliver-mac", HOME / "lunokod-mac", ["mac"])}
 TREE = None  # this lane's
 
 # Seconds from one to the next. With many tasks at once each landing built the Mac app, minutes of all the cores, and restarted the server.
-EVERY = {"mac": float(os.environ.get("HEGEMON_MAC_EVERY", 3600)), "server": float(os.environ.get("HEGEMON_SERVER_EVERY", 1800))}
+EVERY = {"mac": float(os.environ.get("LUNOKOD_MAC_EVERY", 3600)), "server": float(os.environ.get("LUNOKOD_SERVER_EVERY", 1800))}
 OFTEN = {"mac": "it's built once an hour at most", "server": "it's installed once in half an hour at most"}
 
 
@@ -76,9 +79,9 @@ def run(what, *cmd, at=None, limit=1800):
 
 def heavy(*cmd):
     if os.environ.get("DELIVER_LATER"):  # no session's, but it waits for room like one
-        return ["env", "HEGEMON_CHAT=deliver", "hegemon", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
-    if os.environ.get("HEGEMON_CHAT") and not os.environ.get("HEGEMON_HEAVY"):
-        return ["hegemon", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
+        return ["env", "LUNOKOD_CHAT=deliver", "lunokod", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
+    if os.environ.get("LUNOKOD_CHAT") and not os.environ.get("LUNOKOD_HEAVY"):
+        return ["lunokod", "heavy", "--memory", "3G", "--disk", "5G", "--", *cmd]
     return list(cmd)
 
 
@@ -92,7 +95,7 @@ def app(kind, destination):
             if config.exists():
                 shutil.copy(config, TREE / "ios/Local.xcconfig")
             run(f"xcodegen for {kind}", "xcodegen", "generate", at=TREE / "ios")
-            run(f"build for {kind}", *heavy("xcodebuild", "-jobs", "6", "-scheme", "Hegemon", "-configuration", "Debug", "-destination", destination,
+            run(f"build for {kind}", *heavy("xcodebuild", "-jobs", "6", "-scheme", "Lunokod", "-configuration", "Debug", "-destination", destination,
                 "-derivedDataPath", f"build/{kind}", "-allowProvisioningUpdates", "build"), at=TREE / "ios", limit=5400)
             built[kind] = None
         except Failed as e:
@@ -100,7 +103,7 @@ def app(kind, destination):
     if built[kind]:
         raise built[kind]
     folder = {"device": "Debug-iphoneos", "mac": "Debug-maccatalyst"}[kind]
-    return TREE / "ios/build" / kind / "Build/Products" / folder / "Hegemon.app"
+    return TREE / "ios/build" / kind / "Build/Products" / folder / "Lunokod.app"
 
 
 def on_device(name):
@@ -111,17 +114,18 @@ def on_device(name):
     bundle = app("device", "generic/platform=iOS")
     run(f"install on the {name}", "xcrun", "devicectl", "device", "install", "app", "--device", found[1], bundle, limit=300)
     try:
-        run(f"launch on the {name}", "xcrun", "devicectl", "device", "process", "launch", "--device", found[1], "--terminate-existing", "ai.semenov.hegemon", limit=60)
+        run(f"launch on the {name}", "xcrun", "devicectl", "device", "process", "launch", "--device", found[1], "--terminate-existing", "app.lunokod", limit=60)
     except Failed:
         return "installed, not launched (it's locked, perhaps)"
     return "installed and launched"
 
 
 def on_mac():
-    bundle, new, now = app("mac", "platform=macOS,variant=Mac Catalyst"), APPS / ".Hegemon.new.app", APPS / "Hegemon.app"
+    bundle, new, now = app("mac", "platform=macOS,variant=Mac Catalyst"), APPS / ".Lunokod.new.app", APPS / "Lunokod.app"
     shutil.rmtree(new, ignore_errors=True)
     run("copy the Mac app", "ditto", bundle, new)  # beside the old one: cut off here, that one is whole
-    subprocess.run(["pkill", "-f", f"^{now}/"])
+    for one in (now, APPS / "Hegemon.app"):  # the second: the same app until Jan 1, 2027. Both at once would be one device twice
+        subprocess.run(["pkill", "-f", f"^{one}/"])
     shutil.rmtree(now, ignore_errors=True)
     new.rename(now)
     now.touch()  # the Dock keeps the icon by the date
@@ -190,7 +194,7 @@ def changed(x, old, new):
 def leave(x):
     """Leaves a process that puts x in place when its time comes, unless one waits already. It outlives the session and its folder."""
     subprocess.Popen([sys.executable, "-u", str(MAIN / "tools/deliver.py"), "--later", x], cwd="/", start_new_session=True,
-                     env={k: v for k, v in os.environ.items() if not k.startswith("HEGEMON_") or k in ("HEGEMON_DELIVER", "HEGEMON_APPS", "HEGEMON_LOCKS", "HEGEMON_MAC_EVERY", "HEGEMON_SERVER_EVERY")},
+                     env={k: v for k, v in os.environ.items() if not k.startswith("LUNOKOD_") or k in ("LUNOKOD_DELIVER", "LUNOKOD_APPS", "LUNOKOD_LOCKS", "LUNOKOD_MAC_EVERY", "LUNOKOD_SERVER_EVERY")},
                      stdin=subprocess.DEVNULL, stdout=open(HOME / "later.log", "a"), stderr=subprocess.STDOUT)
 
 
@@ -206,7 +210,7 @@ def later(x):
     code = deliver(mine, [x], named=True)
     if code:
         error = load().get(x, {}).get("error") or "see " + str(HOME / "later.log")
-        subprocess.run(["hegemon", "send", MAIN.name, "--from", "deliver.py", "--key", f"{x}-app" if x == "mac" else x], text=True,
+        subprocess.run(["lunokod", "send", MAIN.name, "--from", "deliver.py", "--key", f"{x}-app" if x == "mac" else x], text=True,
                        input=f"The {NAMES[x]} of main {mine[:7]} isn't in place, the one before it is. It needs a task:\n{error}")
     return code
 
@@ -246,6 +250,8 @@ def tree(head):
     if not (TREE / ".git").exists():
         git("worktree", "prune")
         git("worktree", "add", "-q", "--detach", str(TREE), head)
+    elif subprocess.run(["git", "-C", str(TREE), "rev-parse"], capture_output=True).returncode:
+        git("worktree", "repair", str(TREE))  # the project's folder has another name since
     git("checkout", "-q", "-f", "--detach", head, at=TREE)
     git("clean", "-fdq", at=TREE)  # what git ignores stays: the builds
 
@@ -316,7 +322,7 @@ def deliver(mine, want, named):
             continue
         log = HOME / f"run-{name}-{os.getpid()}.log"
         result = log.with_suffix(".json")
-        pid = detached(["hegemon", "use", lock, "--", sys.executable, "-u", str(Path(__file__).resolve()), "--lane", name, str(asked), mine, "named" if named else "usual", str(result), *todo], log)
+        pid = detached(["lunokod", "use", lock, "--", sys.executable, "-u", str(Path(__file__).resolve()), "--lane", name, str(asked), mine, "named" if named else "usual", str(result), *todo], log)
         with open(log, errors="replace") as f:
             going = True
             while going:
@@ -349,7 +355,7 @@ def main():
         return 2
     mine = git("rev-parse", "HEAD")
     if not within(mine, "refs/heads/main"):
-        print("What's here isn't in main yet: hegemon task merge, hegemon task land, then this. Nothing is installed from a branch.", file=sys.stderr)
+        print("What's here isn't in main yet: lunokod task merge, lunokod task land, then this. Nothing is installed from a branch.", file=sys.stderr)
         return 2
     if git("status", "--porcelain"):
         print("What isn't committed here stays out of it.", flush=True)

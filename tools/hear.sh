@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lays out what a computer downloads to recognize speech (backend/hearing_files.go, docs/dictation.md, On the computer): our program `hear`
 # (voice/) for each system beside ONNX Runtime's library, and the models. As it lies on the relay, <data>/models/<folder>/:
-#   tools/hear.sh ~/.hegemon/speech-model [<folder with onnxruntime-*-1.23.2.tgz>]
+#   tools/hear.sh ~/.lunokod/speech-model [<folder with onnxruntime-*-1.23.2.tgz>]
 # prints the Go lines with sizes and sums. What isn't there is downloaded; GigaAM Multilingual is made beforehand, tools/speech/gigaam_multi.py
 # with <to>/gigaam-multilingual-v2-640-int8 as its <out>. What's under a name on the relay never changes: a folder that's there is left alone,
 # a changed `hear` gets a new number here and in hearing_files.go. The builds are the same byte for byte with the same Go.

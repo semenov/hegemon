@@ -3,17 +3,17 @@
   tools/linux-release.py             builds, signs with the release key and checks: dist/linux-<version>
   tools/linux-release.py --publish   also puts it on GitHub: only with the user's yes, from main, pushed
   tools/linux-release.py --trial <folder> [--key <file>] [--version 0.1.1] [x64|arm64]
-                                     with the doors for trials (HEGEMON_RELAY, HEGEMON_UPDATES), signed with a throwaway key, made if it isn't there
+                                     with the doors for trials (LUNOKOD_RELAY, LUNOKOD_UPDATES), signed with a throwaway key, made if it isn't there
 The version is in android/desktop/build.gradle.kts, raised by hand. The key is the server's releases' (docs/mine.md)."""
 import argparse, concurrent.futures, datetime, glob, hashlib, io, licences, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request, zipfile
-root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.path.expanduser('~'); repo = 'semenov/hegemon'
+root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); home = os.path.expanduser('~'); repo = 'semenov/lunokod'
 # Eclipse Temurin, OpenJDK's own code; it runs from glibc 2.17 on. For each release: the latest of 21 (api.adoptium.net/v3/assets/latest/21/hotspot), its sums from there
 JAVA = '21.0.13.1_2'
 SUMS = {'x64': 'bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e', 'arm64': '8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1'}
 # What the window and its libraries call (jdeps), then what no program names: TLS's curves, dates in our languages
 MODULES = 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.localedata,jdk.security.auth' # the last for the session bus: whose it is
 LOCALES = 'en,ru,de,fr,es,pt,ja,ko'
-cache = f'{home}/Library/Caches/hegemon-jdk' if sys.platform == 'darwin' else f'{home}/.cache/hegemon-jdk'
+cache = f'{home}/Library/Caches/lunokod-jdk' if sys.platform == 'darwin' else f'{home}/.cache/lunokod-jdk'
 
 def stop(why): sys.exit('linux-release: ' + why)
 def sh(*a, cwd=root, show=False):
@@ -64,7 +64,7 @@ def package(arch, version, out, work, notices):
 
 def others():
     """What's inside of others', by the lists they were published with. Java's own texts are in java/legal."""
-    store = f'{home}/Library/Caches/hegemon-gradle' if sys.platform == 'darwin' else f'{home}/.gradle'
+    store = f'{home}/Library/Caches/lunokod-gradle' if sys.platform == 'darwin' else f'{home}/.gradle'
     tree = gradle('-q', ':desktop:dependencies', '--configuration', 'runtimeClasspath', '-Pfor=linux-x64')
     lines, unknown = licences.table(store, tree)
     if unknown: step('no licence found for ' + ', '.join(unknown))
@@ -81,10 +81,10 @@ def main():
     if o.trial and o.publish: p.error("a trial isn't published")
     archs = o.arch or ['x64', 'arm64']; version = o.version or re.search(r'getOrElse\("(\d+\.\d+\.\d+)"\) // here', open(root + '/android/desktop/build.gradle.kts').read())[1]
     out = os.path.abspath(o.trial) if o.trial else f'{root}/dist/linux-{version}'
-    key = os.path.abspath(o.key) if o.key else f'{out}/../trial.key' if o.trial else f'{home}/.config/hegemon/release.key'; key = os.path.normpath(key)
+    key = os.path.abspath(o.key) if o.key else f'{out}/../trial.key' if o.trial else f'{home}/.config/lunokod/release.key'; key = os.path.normpath(key)
     if not o.trial and not os.path.exists(key): stop(f"no key {key}. Not to be made anew: installed windows take nothing signed with another one")
     if o.publish:
-        if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Hegemon/Fonts', 'backend', 'tools', 'relay'): stop("something isn't committed")
+        if sh('git', 'status', '--porcelain', '--', 'android', 'ios/Lunokod/Fonts', 'backend', 'tools', 'relay'): stop("something isn't committed")
         sh('git', 'fetch', '-q', 'origin', 'main')
         if sh('git', 'rev-parse', 'HEAD') != sh('git', 'rev-parse', 'origin/main'): stop("HEAD isn't origin/main: publish what's in main and pushed")
         last = [t[len('linux-v'):] for t in sh('gh', 'release', 'list', '-R', repo, '--limit', '200', '--json', 'tagName', '-q', '.[].tagName').split() if t.startswith('linux-v')]

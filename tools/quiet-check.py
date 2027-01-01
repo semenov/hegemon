@@ -28,11 +28,11 @@ names = only or list(CASES)
 shots = R + "/quiet"; os.makedirs(shots, exist_ok=True)
 for f in glob.glob(shots + "/*"): os.remove(f)
 def edit(title):
-    env = {**os.environ, "HEGEMON_SOCKET": R + "/state/local.sock", "HEGEMON_CHAT": "dddddddd-4444-4222-8333-666666666666"} # never the real server's
-    r = subprocess.run([R + "/bin/hegemon", "task", "edit", "hgm-cccccc", "--title", title], input="Проверить.", env=env, capture_output=True, text=True)
+    env = {**os.environ, "LUNOKOD_SOCKET": R + "/state/local.sock", "LUNOKOD_CHAT": "dddddddd-4444-4222-8333-666666666666"} # never the real server's
+    r = subprocess.run([R + "/bin/lunokod", "task", "edit", "hgm-cccccc", "--title", title], input="Проверить.", env=env, capture_output=True, text=True)
     if r.returncode: print("edit:", r.stdout, r.stderr)
 if any("card" in n for n in names): # its card comes, then the long answer under it
-    subprocess.run([R + "/bin/hegemon", "send", "lab", "--from", "Check", "Начали в " + time.strftime("%T")], env={k: v for k, v in {**os.environ, "HEGEMON_SOCKET": R + "/state/local.sock"}.items() if k != "HEGEMON_CHAT"}, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([R + "/bin/lunokod", "send", "lab", "--from", "Check", "Начали в " + time.strftime("%T")], env={k: v for k, v in {**os.environ, "LUNOKOD_SOCKET": R + "/state/local.sock"}.items() if k != "LUNOKOD_CHAT"}, check=True, stdout=subprocess.DEVNULL)
     time.sleep(4.5); edit(LONG); time.sleep(9) # the message is taken up in some 3 s, and the answer begins 5 s later
 tests = glob.glob(root + "/ios/build/sim/Build/Products/*.xctestrun")[0]
 # A film for each case, from one change of the clock on the screen to the next: a long film loses seconds while the screen is still
@@ -44,9 +44,9 @@ def film(n):
     for line in f.stderr:
         if "started" in line: return f
 run = open(shots + "/test.log", "w")
-env = {**os.environ, "TEST_RUNNER_TOWER_SHOTS": shots, "TEST_RUNNER_TOWER_CASES": ",".join(":".join(map(str, [n, CASES[n][0], CASES[n][1], 20, *CASES[n][3:]])) for n in names)}
+env = {**os.environ, "TEST_RUNNER_LUNOKOD_SHOTS": shots, "TEST_RUNNER_LUNOKOD_CASES": ",".join(":".join(map(str, [n, CASES[n][0], CASES[n][1], 20, *CASES[n][3:]])) for n in names)}
 test = subprocess.Popen(["xcodebuild", "test-without-building", "-xctestrun", tests, "-destination", "platform=iOS Simulator,id=" + sim,
-    "-derivedDataPath", root + "/ios/build/sim", "-only-testing:HegemonUITests/QuietTurns"], env=env, stdout=run, stderr=run)
+    "-derivedDataPath", root + "/ios/build/sim", "-only-testing:LunokodUITests/QuietTurns"], env=env, stdout=run, stderr=run)
 for i, n in enumerate(names):
     while not os.path.exists(f"{shots}/{n}.ready"):
         if test.poll() is not None: sys.exit("the test ended: " + shots + "/test.log")

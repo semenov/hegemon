@@ -4,8 +4,8 @@
   tools/mac-release.py --publish  also puts it on GitHub: only with the user's yes, from main, pushed
 The version is MARKETING_VERSION in ios/project.yml, raised by hand. The certificate and the login for Apple's check are in the keychain (docs/mine.md)."""
 import datetime, hashlib, json, os, plistlib, re, shutil, subprocess, sys
-root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); repo = 'semenov/hegemon'
-ios = root + '/ios'; entitlements = ios + '/Hegemon/HegemonMac.entitlements'
+root = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); repo = 'semenov/lunokod'
+ios = root + '/ios'; entitlements = ios + '/Lunokod/LunokodMac.entitlements'
 
 def stop(why): sys.exit('mac-release: ' + why)
 def sh(*a, cwd=root, may_fail=False):
@@ -31,13 +31,13 @@ out = f'{root}/dist/mac-{version}'; shutil.rmtree(out, ignore_errors=True); os.m
 log = out + '/build.log'; step(f'building {version}, some minutes; what it says: {log}')
 sh('xcodegen', 'generate', '--quiet', cwd=ios)
 now = datetime.datetime.now(datetime.timezone.utc) # the build's number as in tools/archive.py: of the time, so it grows
-cmd = ['xcodebuild', '-jobs', '6', '-scheme', 'Hegemon', '-configuration', 'Release', '-destination', 'generic/platform=macOS,variant=Mac Catalyst',
+cmd = ['xcodebuild', '-jobs', '6', '-scheme', 'Lunokod', '-configuration', 'Release', '-destination', 'generic/platform=macOS,variant=Mac Catalyst',
        '-derivedDataPath', 'build/mac-release', f'CURRENT_PROJECT_VERSION={now:%Y%m%d}.{now.hour * 100 + now.minute}', 'CODE_SIGNING_ALLOWED=NO', 'build']
-if os.environ.get('HEGEMON_CHAT') and not os.environ.get('HEGEMON_HEAVY'): cmd = ['hegemon', 'heavy', '--memory', '3G', '--disk', '5G', '--'] + cmd
+if os.environ.get('LUNOKOD_CHAT') and not os.environ.get('LUNOKOD_HEAVY'): cmd = ['lunokod', 'heavy', '--memory', '3G', '--disk', '5G', '--'] + cmd
 with open(log, 'w') as f: failed = subprocess.run(cmd, cwd=ios, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
 if failed: lines = open(log, errors='replace').read().splitlines(); stop("it doesn't build:\n" + '\n'.join(([l for l in lines if 'error:' in l] or lines)[-10:]))
 
-app = out + '/Hegemon.app'; sh('ditto', ios + '/build/mac-release/Build/Products/Release-maccatalyst/Hegemon.app', app)
+app = out + '/Lunokod.app'; sh('ditto', ios + '/build/mac-release/Build/Products/Release-maccatalyst/Lunokod.app', app)
 info = plistlib.load(open(app + '/Contents/Info.plist', 'rb')); program = f"{app}/Contents/MacOS/{info['CFBundleExecutable']}"
 if info['CFBundleShortVersionString'] != version: stop(f"built with another version, {info['CFBundleShortVersionString']}")
 # Each part with code would have to be signed by itself, from the inside out: today there's the app's own program alone

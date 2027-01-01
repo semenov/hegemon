@@ -12,7 +12,7 @@ REAL = 'lunokod.semenov.ai'
 def headers():
     return dict(re.findall(r'^    add_header (\S+) "(.*)" always;$', open(os.path.join(root, 'web/host/nginx.conf'), encoding='utf-8').read(), re.M))
 def build(relay=None):
-    out = tempfile.mkdtemp(prefix='lunokod-web.', dir=os.environ.get('HEGEMON_TMP'))
+    out = tempfile.mkdtemp(prefix='lunokod-web.', dir=os.environ.get('LUNOKOD_TMP'))
     subprocess.run([os.path.join(root, 'tools/web-host.sh'), out], check=True, stdout=sys.stderr, env={**os.environ, **({'VITE_RELAY': relay} if relay else {})})
     return os.path.join(out, 'site')
 

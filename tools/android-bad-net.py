@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Android app on a bad network, tried on this copy's emulator (docs/bad-network.md): what's sent gets there once and in order, by itself, whatever the network does.
-  tools/android.sh run && tools/android-bad-net.py <empty dir with relayd and hegemon> [port] [case ...]
+  tools/android.sh run && tools/android-bad-net.py <empty dir with relayd and lunokod> [port] [case ...]
 Its stand is tools/bad-net.py, a pretend Claude behind it. The cases, all of them in some four minutes, most of it waiting: refused hole asleep home ended picture.
 A line for each check, and the seconds from when the network could again; pictures go to <dir>/shots."""
 import json, os, struct, subprocess, sys, time, urllib.parse, urllib.request, zlib

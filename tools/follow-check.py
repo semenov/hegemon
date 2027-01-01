@@ -41,7 +41,7 @@ def opt(name, other):
 one = opt('--file', None)
 if one:
     say(one, read(one)); sys.exit()
-before, length, bundle, keep = opt('--before', '3'), opt('--length', '6000'), opt('--bundle', 'ai.semenov.hegemon'), opt('--keep', None)
+before, length, bundle, keep = opt('--before', '3'), opt('--length', '6000'), opt('--bundle', 'app.lunokod'), opt('--keep', None)
 after = opt('--after', '2000')
 pauses = '--pauses' in a
 if pauses: a.remove('--pauses')

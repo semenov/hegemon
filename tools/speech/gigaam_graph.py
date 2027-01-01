@@ -5,7 +5,7 @@ A step always has 16 frames. With that said, the library works out beforehand th
 written into the graph, so another file of the model (OwnSpeech.VERSION) needs it made anew. Written to android/shared/resources/speech/."""
 import os, sys, tempfile
 import onnx, onnxruntime as ort
-folder = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/.hegemon/speech-model/gigaam-v4-rnnt-640-int8')
+folder = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/.lunokod/speech-model/gigaam-v4-rnnt-640-int8')
 name = 'v4_rnnt_640ms_stream_step.int8.onnx'; source = f'{folder}/{name}'
 to = os.path.dirname(os.path.realpath(__file__)) + '/../../android/shared/resources/speech/gigaam-v4-rnnt-640-int8.step.onnx'
 with tempfile.TemporaryDirectory() as t:

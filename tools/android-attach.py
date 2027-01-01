@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What goes with a message on Android, the model and "Share", tried on this copy's emulator against a relay and a server of its own
 (docs/android-attach.md): the system's pickers, a pasted picture, a secret, the model with the keyboard closed, sharing with and without a connection.
-  tools/android.sh run && tools/android-attach.py <dir with relayd, hegemon and client.test> [port]
+  tools/android.sh run && tools/android-attach.py <dir with relayd, lunokod and client.test> [port]
 As android-writing.py; with `writing`, `sharing` or `again` (Android closes us with the page open) after the port only that, about a minute each."""
 import json, os, re, subprocess, sys, time
 sys.dont_write_bytecode = True
@@ -32,7 +32,7 @@ def main():
         dict(value='claude-opus-5-6', displayName='Opus 5.6', resolvedModel='claude-opus-5-6', levels=levels, level='high'),
         dict(value='claude-sonnet-5-6', displayName='Sonnet 5.6', resolvedModel='claude-sonnet-5-6', levels=levels, level='high'),
         dict(value='claude-haiku-5-5', displayName='Haiku 5.5', resolvedModel='claude-haiku-5-5')], open(f'{S}/a/state/models.json', 'w'))
-    from_here = os.path.join(here, '../ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png')
+    from_here = os.path.join(here, '../ios/Lunokod/Assets.xcassets/AppIcon.appiconset/icon.png')
     links = stage('a')
     shell('mkdir -p /sdcard/Pictures /sdcard/Download'); adb('push', from_here, '/sdcard/Pictures/icon.png'); open(S + '/Plan.txt', 'w').write('the plan\n' * 2000); adb('push', S + '/Plan.txt', '/sdcard/Download/Plan.txt')
     shell('content call --uri content://media --method scan_volume --arg external_primary', quiet=True)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The browser's page (docs/web-app.md) with made-up chats and no server behind it: tools/web-demo.py [port], 47435 by default. It gives the built page
 of backend/web as it is, with web/demo/demo.js before it, which stands in for the connection. For looking at it, on a phone too:
-hegemon site --port 47435 -- python3 tools/web-demo.py"""
+lunokod site --port 47435 -- python3 tools/web-demo.py"""
 import http.server, json, os, sys
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 KINDS = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json'}

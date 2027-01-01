@@ -5,12 +5,12 @@ fails if one took over 250 ms. About 35 s. First a stand (docs/testing.md, How f
 tools/scroll-check.py <sim> <dir> <chat id> [arguments for the app, -relay ws://...]"""
 import os, pathlib, re, subprocess, sys, time
 sim, S, chat, *more = sys.argv[1:]
-app, tools = "ai.semenov.hegemon", pathlib.Path(__file__).resolve().parent
-env = dict(os.environ, TOWER_STATE=S + "/state", TOWER_CONFIG=S + "/config.json")
+app, tools = "app.lunokod", pathlib.Path(__file__).resolve().parent
+env = dict(os.environ, LUNOKOD_STATE=S + "/state", LUNOKOD_CONFIG=S + "/config.json")
 run = lambda *a, **k: subprocess.run(a, capture_output=True, text=True, **k)
-link = re.search(r"hegemon://\S+", run(S + "/hegemon", "pair", "--no-wait", env=env).stdout)[0]
-sent = run(str(tools / "go.sh"), "test", "-run", "TestSend$", "-count=1", cwd=tools.parent / "backend", env=dict(os.environ, TOWER_E2E_LINK=link, TOWER_SEND_CHAT=chat,
-           TOWER_SEND_TEXT='<<<[{"bg": "A build"}, {"say": "It goes on in the background."}]>>>'))
+link = re.search(r"lunokod://\S+", run(S + "/lunokod", "pair", "--no-wait", env=env).stdout)[0]
+sent = run(str(tools / "go.sh"), "test", "-run", "TestSend$", "-count=1", cwd=tools.parent / "backend", env=dict(os.environ, LUNOKOD_E2E_LINK=link, LUNOKOD_SEND_CHAT=chat,
+           LUNOKOD_SEND_TEXT='<<<[{"bg": "A build"}, {"say": "It goes on in the background."}]>>>'))
 if sent.returncode: sys.exit("the counter can't be started:\n" + sent.stdout[-800:])
 time.sleep(2)
 run("xcrun", "simctl", "terminate", sim, app)

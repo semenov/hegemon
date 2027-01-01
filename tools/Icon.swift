@@ -1,6 +1,6 @@
 // The app's icon, "Track" (7a of tools/icon-drafts/lunokod): a pale moon and the two mint tracks behind it, on black. The user picked it (docs/look.md).
 // Every form of it comes from the numbers here: the iPhone's, iPad's and Mac's pictures (usual, dark, tinted), Android's layers, the SVGs for pages.
-// By hand after them only: `Monogram` in ios/HegemonWidget/Look.swift, the logo in docs/architecture.html, `Sign` in tools/film/remotion/src/Look.tsx.
+// By hand after them only: `Monogram` in ios/LunokodWidget/Look.swift, the logo in docs/architecture.html, `Sign` in tools/film/remotion/src/Look.tsx.
 // Run in the project's folder: swift tools/Icon.swift
 import AppKit
 
@@ -61,7 +61,7 @@ func picture(_ path: String, ground: (String, String), rails: (String, String), 
     c.setFillColor(color(m)); c.fillEllipse(in: CGRect(x: cx - moon, y: cy - moon, width: 2 * moon, height: 2 * moon))
     try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path)); print("wrote", path)
 }
-let set = "ios/Hegemon/Assets.xcassets/AppIcon.appiconset/"
+let set = "ios/Lunokod/Assets.xcassets/AppIcon.appiconset/"
 picture(set + "icon.png", ground: (top, bottom), rails: (mint, deep), moon: cream)
 // Dark is the same: without a picture of its own iOS makes one up. Tinted is by brightness alone: the moon the brightest, on black.
 picture(set + "icon-dark.png", ground: (top, bottom), rails: (mint, deep), moon: cream)

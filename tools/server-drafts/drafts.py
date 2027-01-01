@@ -1,5 +1,5 @@
 """Drafts of the server's part of "This Mac" in the Mac app's settings (hgm-8z6cxg): draft.sh turns them into pictures."""
-F = "../../ios/Hegemon/Fonts/"
+F = "../../ios/Lunokod/Fonts/"
 CSS = "".join(f"@font-face{{font-family:E;src:url({F}Exo2-{n}.ttf);font-weight:{w}}}" for n, w in (("Regular", 400), ("Medium", 500), ("SemiBold", 600), ("Bold", 700)))
 CSS += """
 *{box-sizing:border-box;margin:0}

@@ -4,7 +4,7 @@ change in the chat, each second of a counter too, goes through the layout of all
 hgm-cwsswm, hgm-gc4zcs (ViewThatFits), hgm-sewyq8 (anchors and a GeometryReader). docs/chat-ui.md, "The box under the chat".
 tools/test-app.sh runs it. How it is on the screen: tools/scroll-check.py."""
 import pathlib, re, sys
-views = pathlib.Path(__file__).resolve().parent.parent / "ios/Hegemon/Views"
+views = pathlib.Path(__file__).resolve().parent.parent / "ios/Lunokod/Views"
 bad = re.compile(r"\b(ViewThatFits|GeometryReader|anchorPreference|transformAnchorPreference|(?:overlay|background)PreferenceValue)\b")
 files = {f: None for f in sorted(views.glob("Composer*.swift"))}
 files |= {views / "QuestionCard.swift": None, views / "AgentSetup.swift": None, views / "TaskList.swift": "struct TasksLine"}

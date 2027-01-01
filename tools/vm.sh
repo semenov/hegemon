@@ -1,6 +1,6 @@
 #!/bin/bash
 # A clean Mac in a window that isn't there, to try installing and connecting for real (docs/vm.md).
-#   tools/vm.sh setup             once: Tart and the image, ~36 GB in ~/.hegemon/vm
+#   tools/vm.sh setup             once: Tart and the image, ~36 GB in ~/.lunokod/vm
 #   tools/vm.sh test [part ...]   a new Mac, the checks (tools/vm/checks.sh), and it's thrown away; --keep leaves it on
 #   tools/vm.sh up                a new Mac to try things by hand; on until `down`, run it in the background
 #   tools/vm.sh ssh [command]     in it, as its user (admin, password admin)
@@ -8,22 +8,22 @@
 #   tools/vm.sh screen shot|texts|qr|wait|click|double|right|type|key|drag ...   its screen (tools/vm/screen.swift)
 #   tools/vm.sh reboot | down
 #   tools/vm.sh remove            all of it, the image too
-# There's one for everybody: test and up hold it by `hegemon use mac-vm` themselves.
+# There's one for everybody: test and up hold it by `lunokod use mac-vm` themselves.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
-V=${HEGEMON_VM_DIR:-$HOME/.hegemon/vm}
+V=${LUNOKOD_VM_DIR:-$HOME/.lunokod/vm}
 export TART_HOME=$V/home
 TART=$V/tart.app/Contents/MacOS/tart
 TART_VERSION=2.43.0 TART_SUM=5816bc7d7c292bea1255a0f6a394d3765b07fe776ed899cf8e8de4459a2c1411
-IMAGE=${HEGEMON_VM_IMAGE:-ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest}
-NAME=hegemon-clean
+IMAGE=${LUNOKOD_VM_IMAGE:-ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest}
+NAME=lunokod-clean
 RUN=$V/run # what the running one has: its screen's address, its IP, its key
 
 die() { echo "vm: $*" >&2; exit 1; }
 hold() { # runs this script again, once nobody else uses the virtual Mac
-  [ -n "${HEGEMON_VM_HELD:-}" ] && return
-  HEGEMON_VM_HELD=1 exec hegemon use mac-vm -- "$here/vm.sh" "$@"
+  [ -n "${LUNOKOD_VM_HELD:-}" ] && return
+  LUNOKOD_VM_HELD=1 exec lunokod use mac-vm -- "$here/vm.sh" "$@"
 }
 opts=(-i "$RUN/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o ServerAliveInterval=15)
 ip() { "$TART" ip "$NAME" 2>/dev/null; }
@@ -85,7 +85,7 @@ new() { # the machine; what it installs from stays from the one before
   off
   mkdir -p -m 700 "$RUN"; rm -f "$RUN/key" "$RUN/key.pub" "$RUN/key.in"
   ssh-keygen -q -t ed25519 -N '' -f "$RUN/key"
-  "$TART" clone "$IMAGE" "$NAME" && "$TART" set "$NAME" --cpu 4 --memory "${HEGEMON_VM_MEMORY:-6144}" --display 1440x900 || die "the image can't be copied"
+  "$TART" clone "$IMAGE" "$NAME" && "$TART" set "$NAME" --cpu 4 --memory "${LUNOKOD_VM_MEMORY:-6144}" --display 1440x900 || die "the image can't be copied"
   boot
   # The image has Gatekeeper off; on a Mac of somebody's it's on.
   into 'sudo spctl --global-enable; sudo mdutil -a -i off >/dev/null 2>&1; true'

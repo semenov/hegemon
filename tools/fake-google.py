@@ -8,7 +8,7 @@ In the folder: account.json, for the relay's GOOGLE_PUSH_KEY; google.log, a line
 import base64, http.server, json, os, shlex, subprocess, sys, time, urllib.parse
 
 folder, port, serial, adb = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-app = "ai.semenov.hegemon"
+app = "app.lunokod"
 key = subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"], capture_output=True, text=True, check=True).stdout
 with open(os.path.join(folder, "account.json"), "w") as f:
     json.dump({"type": "service_account", "project_id": "pretend", "private_key_id": "1", "private_key": key,

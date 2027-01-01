@@ -2,8 +2,8 @@
 computer and projects. The words are taken from this computer as it runs, so that they aren't in git either."""
 import glob, os, re, shutil, subprocess, tempfile
 
-here = os.path.dirname(os.path.abspath(__file__)); F = os.path.expanduser('~/.hegemon/film')
-OURS = {'city-rush', 'knockout', 'drone-show', 'ticket-hunter', 'hegemon', 'tower'} # the stage's own, and the app's
+here = os.path.dirname(os.path.abspath(__file__)); F = os.path.expanduser('~/.lunokod/film')
+OURS = {'city-rush', 'knockout', 'drone-show', 'ticket-hunter', 'lunokod', 'tower'} # the stage's own, and the app's
 
 
 def out(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
@@ -30,7 +30,7 @@ def check(film, russian=True):
     look = F + '/bin/look'; src = here + '/look.swift'
     if not os.path.exists(look) or os.path.getmtime(look) < os.path.getmtime(src):
         os.makedirs(F + '/bin', exist_ok=True); subprocess.run(['swiftc', '-O', src, '-o', look], check=True)
-    d = tempfile.mkdtemp(prefix='hegemon-film-look.')
+    d = tempfile.mkdtemp(prefix='lunokod-film-look.')
     try:
         subprocess.run(['ffmpeg', '-v', 'error', '-i', film, '-vf', 'fps=1', '-q:v', '3', d + '/%04d.jpg'], check=True)
         open(d + '/words', 'w').write('\n'.join(words() + ([] if russian else ['<cyrillic>'])))

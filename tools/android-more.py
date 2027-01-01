@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """A project's files, what a task changed and undoing it, sites, usage with the tasks' pace, the history's charts: on this copy's emulator, against a relay and servers of its
 own (docs/android-files.md, docs/android-usage.md). "a" has the projects of stage-undo, stage-changes, stage-site, stage-usage and stage-stats, "b" is stage-pace.
-  tools/android.sh run && tools/android-more.py <dir with relayd, hegemon and client.test> [port]
+  tools/android.sh run && tools/android-more.py <dir with relayd, lunokod and client.test> [port]
 Five minutes; its screenshots are in <dir>/shots. Names of its parts after the port (usage, undo ...) run only those. With `hold` after the port it only stages, prints the links and stays until <dir>/stop appears: for looking around by hand."""
 import json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True
-for k in ('HEGEMON_CHAT', 'HEGEMON_TASK'): os.environ.pop(k, None) # what runs from here isn't a chat's
+for k in ('LUNOKOD_CHAT', 'LUNOKOD_TASK'): os.environ.pop(k, None) # what runs from here isn't a chat's
 from android_check import *
 
 def fill():
@@ -74,7 +74,7 @@ def history():
     tap('Weeks'); fits('by weeks', lambda: seen('This week, ')); tap([t for t, _ in screen() if re.search(r'\w \d+ – .*: \d+$', t)][2]); fits('the list goes on from the week that was picked', lambda: seen('To today') and not seen('Today · ')); shot('week')
     tap('Statistics'); fits('how the tasks go', lambda: seen('How long a task takes', 'request to done', 'Where the time goes')); shot('statistics'); home()
 def files():
-    to('beds'); tap('Files'); fits("the project's files", lambda: seen('Changed', 'fresh.txt', 'README.md')); shot('files'); tap('Changed'); fits('what has changed', lambda: seen('Water.swift', 'deleted') and not seen('hegemon.json')); back()
+    to('beds'); tap('Files'); fits("the project's files", lambda: seen('Changed', 'fresh.txt', 'README.md')); shot('files'); tap('Changed'); fits('what has changed', lambda: seen('Water.swift', 'deleted') and not seen('lunokod.json')); back()
     tap('.env'); fits('keys are covered', lambda: seen('There may be keys') and not seen('made-up')); back(); tap('Find a file by name'); time.sleep(0.5); shell('input text gar'); fits('found', lambda: seen('Garden.swift')); tap('Garden.swift'); fits('as code', lambda: seen('211 lines')); shot('code'); home()
     to('beds'); tap('Tasks'); to('У каждой грядки'); tap('What changed'); fits('what the task changed', lambda: seen('8 files', 'Old.swift')); tap('Garden.swift'); fits('its lines', lambda: seen('5 of 8', 'Later, after other work on this file')); shot('diff'); home()
 def undo():

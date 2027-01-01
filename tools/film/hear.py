@@ -32,9 +32,9 @@ def hear(pieces, quiet=False, language='ru'):
     if language == 'en':
         all = [differ(x['id'], x['spoken'], t, quiet) for x, t in zip(pieces, english(pieces).values())]
         print(f'{sum(b for _, b in all)} words of {sum(a for a, _ in all)} heard otherwise'); return
-    python = next(iter(glob.glob(os.path.expanduser('~/Library/Application Support/hegemon/gigaam/venv/bin/python'))), None)
+    python = next(iter(glob.glob(os.path.expanduser('~/Library/Application Support/lunokod/gigaam/venv/bin/python'))), None)
     if not python: raise SystemExit('no recognizer here: docs/film.md, The voice')
-    p = subprocess.Popen([python, root + '/backend/dictation_giga.py', os.path.expanduser('~/Library/Application Support/hegemon/gigaam/models')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    p = subprocess.Popen([python, root + '/backend/dictation_giga.py', os.path.expanduser('~/Library/Application Support/lunokod/gigaam/models')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     json.loads(p.stdout.readline()); wrong = total = 0
     for x in pieces:
         pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', x['wav'], '-af', 'apad=pad_dur=1', '-ar', '16000', '-ac', '1', '-f', 's16le', '-'], capture_output=True, check=True).stdout

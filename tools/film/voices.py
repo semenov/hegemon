@@ -1,8 +1,8 @@
 """The voices of the film (docs/film.md): each is a function that speaks a list of (text to say, wav file) with the [voice] of film.toml.
-Another voice, ElevenLabs say, is one more function here and its name in film.toml. The models lie in ~/.hegemon/film/voices, not in git."""
+Another voice, ElevenLabs say, is one more function here and its name in film.toml. The models lie in ~/.lunokod/film/voices, not in git."""
 import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
 
-V = os.path.expanduser('~/.hegemon/film/voices')
+V = os.path.expanduser('~/.lunokod/film/voices')
 
 
 def giga(lines, v):

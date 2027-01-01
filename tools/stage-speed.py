@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A stand as large as the user's real state, all of it made up, to measure the app and the server on (docs/speed.md):
-stage-speed.py <scratch dir with hegemon>, then stage-speed.py <dir> work <tasks at work>, its server stopped. One long chat (11,000 items: code, tables, pictures, steps,
+stage-speed.py <scratch dir with lunokod>, then stage-speed.py <dir> work <tasks at work>, its server stopped. One long chat (11,000 items: code, tables, pictures, steps,
 task cards), 70 others, 600 tasks' conversations, 760 tasks, 500 links; the tasks at work write, run commands and note steps for some 20 minutes
 (STAGE_QUIET=1: only sleep)."""
 import json, os, random, shutil, struct, subprocess, sys, time, zlib
@@ -11,7 +11,7 @@ if not work:
     for d in "state", "projects", "bin": shutil.rmtree(f"{S}/{d}", ignore_errors=True)
 for d in "state/chats", "state/tasks", "state/rooms", "state/links", "projects/speed", "bin": os.makedirs(f"{S}/{d}", exist_ok=True)
 here = os.path.dirname(os.path.abspath(__file__))
-shutil.copy(here + "/claude-mock.py", S + "/bin/claude"); os.chmod(S + "/bin/claude", 0o755); shutil.copy(S + "/hegemon", S + "/bin/hegemon")
+shutil.copy(here + "/claude-mock.py", S + "/bin/claude"); os.chmod(S + "/bin/claude", 0o755); shutil.copy(S + "/lunokod", S + "/bin/lunokod")
 iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t / 1000))
 save = lambda p, d: json.dump(d, open(f"{S}/state/{p}", "w"), ensure_ascii=False)
 W = "сервер приложение чат задача список картинка строка таблица скорость память замер ответ проверка сборка связь экран работа новый быстро открыть прокрутка the of and build cache frame".split()
@@ -41,7 +41,7 @@ for t in tasks: save(f"tasks/{t['key']}.json", t)
 git = lambda *a: subprocess.run(["git", "-C", P, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, stdout=subprocess.DEVNULL)
 if work:
     steps = [{"sleep": 1200}] if os.environ.get("STAGE_QUIET") else []  # at work, and nothing to see of it but the light
-    for i in range(0 if steps else 120): steps += [{"think": words(12)}, {"cmd": "head -12 text.md; ls"}, {"say": words(40)}, {"cmd": f'hegemon task step "Шаг {i + 1}/120: замер"'}, {"sleep": 2}]
+    for i in range(0 if steps else 120): steps += [{"think": words(12)}, {"cmd": "head -12 text.md; ls"}, {"say": words(40)}, {"cmd": f'lunokod task step "Шаг {i + 1}/120: замер"'}, {"sleep": 2}]
     mock = lambda l: json.dump(l, open(P + "/claude-mock.json", "w"), ensure_ascii=False)
     mock(steps); git("add", "-A"); git("commit", "-q", "-m", "steps"); mock([])  # the chat itself is free; a task's copy has the steps
     print(CHAT); sys.exit()

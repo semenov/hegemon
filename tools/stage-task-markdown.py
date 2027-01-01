@@ -1,12 +1,12 @@
-"""After stage-tasks.py, the scratch server stopped: hegemon's chat gets tasks whose texts are Markdown, one open, one
+"""After stage-tasks.py, the scratch server stopped: lunokod's chat gets tasks whose texts are Markdown, one open, one
 to be started (a sleeping `claude`), one done, and one typed by the user. python3 tools/stage-task-markdown.py $S; then
-HegemonUITests/TaskMarkdown."""
+LunokodUITests/TaskMarkdown."""
 import json,sys,time
 S=sys.argv[1]+'/state/tasks/'; now=int(time.time()*1000); m=60000
 text='''## Что нужно
 На странице задачи текст показывается **без разметки**: видны `**` и дефисы, см. hgm-m2xf7c и `hgm-r4wq8n`.
 
-- Текст: `ios/Hegemon/Views/TaskList.swift:517`, обычный `LinkedText`
+- Текст: `ios/Lunokod/Views/TaskList.swift:517`, обычный `LinkedText`
 - Отчёт и вопрос *показываются* правильно
   - и вложенный пункт
 * [сайт](https://example.com) и [план](plan.md)
@@ -28,7 +28,7 @@ let a = MD.plain(text) // **не жирный**
 вторая строка с новой строки'''
 def task(key,order,title,text,ev=[],**k):
     k={'status':'new',**k}
-    json.dump(dict(id='T-'+key,key='hgm-'+key,title=title,text=text,auto=False,created=now-9*m,project='hegemon',order=order,updated=now,
+    json.dump(dict(id='T-'+key,key='hgm-'+key,title=title,text=text,auto=False,created=now-9*m,project='lunokod',order=order,updated=now,
         events=[dict(at=now-9*m,kind='added')]+ev,**k),open(S+'hgm-'+key+'.json','w'),ensure_ascii=False)
 e=lambda age,kind,text='': dict(at=now-age*m,kind=kind,text=text)
 task('mdaaaa',-4,'Markdown open',text,by='chat')

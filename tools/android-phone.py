@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The app tried on a real phone (docs/android-cases.md, On a real phone): a chat, and speech recognized on the phone, whose model is loaded with the app away and ended.
   tools/android.sh gradle :app:assembleDebug -Ptrial
-  ANDROID_PHONE=<serial> ANDROID_ADB_SERVER_PORT=5039 tools/android-phone.py <dir with relayd, hegemon and one.wav, as for android-speech.py> [port]
-Only the trial build is touched, ai.semenov.hegemon.trial, never the app its owner uses; it's removed at the end (KEEP=1: it stays). With `long` after the port: one.wav to its end, however long, instead of the short one."""
+  ANDROID_PHONE=<serial> ANDROID_ADB_SERVER_PORT=5039 tools/android-phone.py <dir with relayd, lunokod and one.wav, as for android-speech.py> [port]
+Only the trial build is touched, app.lunokod.trial, never the app its owner uses; it's removed at the end (KEEP=1: it stays). With `long` after the port: one.wav to its end, however long, instead of the short one."""
 import os, sys, time
 sys.dont_write_bytecode = True
-os.environ['TOWER_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
+os.environ['LUNOKOD_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
 from android_check import *
 if not PHONE: sys.exit(__doc__)
 MODEL = 'gigaam-v4-rnnt-640-int8'
@@ -17,7 +17,7 @@ def memory(): return ' '.join(shell(f'dumpsys meminfo {APP} | grep -E "TOTAL PSS
 
 def main():
     os.makedirs(S + '/data/models', exist_ok=True)
-    if not os.path.exists(f'{S}/data/models/{MODEL}'): os.symlink(os.path.expanduser('~/.hegemon/speech-model/') + MODEL, f'{S}/data/models/{MODEL}')
+    if not os.path.exists(f'{S}/data/models/{MODEL}'): os.symlink(os.path.expanduser('~/.lunokod/speech-model/') + MODEL, f'{S}/data/models/{MODEL}')
     shell('input keyevent WAKEUP'); time.sleep(3) # asleep, it lets the Wi-Fi go for seconds, and an install breaks off
     if os.environ.get('APK') != 'there': adb('install', '-r', os.environ.get('APK') or here + '/../android/app/build/outputs/apk/debug/app-debug.apk') # APK: one put aside, when a build may replace that; there: it's on the phone already
     links = stage('a')

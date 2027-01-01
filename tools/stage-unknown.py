@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Items of kinds there aren't, and a server that sends broken rows (UnknownItems, docs/testing.md): what an app meets that is older than its server.
 stage-unknown.py <scratch dir>, its server stopped: adds the chat e0e0e0e0-1111-4222-8333-444444444444 of the project "maps", the projects "whole" and
-"broken", three tasks, and writes <dir>/overlay.json, with which `../tools/go.sh build -overlay <dir>/overlay.json -o <dir>/hegemon .` (from backend/)
+"broken", three tasks, and writes <dir>/overlay.json, with which `../tools/go.sh build -overlay <dir>/overlay.json -o <dir>/lunokod .` (from backend/)
 makes a server whose list has the row of "broken" without a title, the task "Broken" without a text and Codex without a state."""
 import json, os, sys, time
 S = os.path.abspath(sys.argv[1]); now = int(time.time() * 1000); m = 60000

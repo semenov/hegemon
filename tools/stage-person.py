@@ -5,7 +5,7 @@ Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
   two    Claude and Codex, two projects  many   all four, eleven projects
   begun  Claude, one project whose first two tasks have just come from the chat
   hq     many, with the chat over all projects begun      topics  many, with topics: one asks, one is unread, one from a message, two are old
-Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with TOWER_AGENTS=staged, <dir>/bin first in PATH."""
+Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with LUNOKOD_AGENTS=staged, <dir>/bin first in PATH."""
 import json, os, shutil, subprocess, sys, time
 S, case = os.path.abspath(sys.argv[1]), sys.argv[2]
 hq, topics = case == 'hq', case == 'topics'
@@ -19,7 +19,7 @@ for f in ('limits', 'codex-limits', 'go-plan', 'antigravity-limits', 'folders'):
     if os.path.exists(f'{S}/state/{f}.json'): os.remove(f'{S}/state/{f}.json')
 write = lambda name, v: json.dump(v, open(f'{S}/state/{name}.json', 'w'), ensure_ascii=False)
 # The lists of models as the real server has them: nothing private is in these files.
-real = os.path.expanduser('~/Library/Application Support/hegemon/')
+real = os.path.expanduser('~/Library/Application Support/lunokod/')
 for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
     if os.path.exists(real + f + '.json'): shutil.copy(real + f + '.json', S + '/state/')
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Dictation on Android, tried on this copy's emulator against a relay and a server of its own (docs/android-dictation.md): the questions before the
 first one, the model loaded onto the computer, the words as they come, sent, turned, a call, no connection, the app left, no leave for the microphone.
-  tools/android.sh run && tools/android-dictation.py <dir with relayd, hegemon, client.test and one.wav> [port]
+  tools/android.sh run && tools/android-dictation.py <dir with relayd, lunokod, client.test and one.wav> [port]
 As android-connection.py; some three minutes, or half of that with `end` after the port: only the questions, the settings and large letters. one.wav: 16 kHz, mono, 16 bits, played in place of the microphone (nothing is played aloud):
   say -v Milena -o <dir>/one.wav --data-format=LEI16@16000 "Купить новые шины для городского велосипеда. Проверить тормоза и смазать цепь. ..."
-What the phone recognizes itself: tools/android-speech.py. The models come from ~/.hegemon/speech-model through the scratch relay."""
+What the phone recognizes itself: tools/android-speech.py. The models come from ~/.lunokod/speech-model through the scratch relay."""
 import os, re, sys, time
 sys.dont_write_bytecode = True
-os.environ['TOWER_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
+os.environ['LUNOKOD_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
 from android_check import *
 
 PLAYS = f'--es dictateFile /data/data/{APP}/no_backup/one.wav'
@@ -23,7 +23,7 @@ def chat():
 
 def main():
     os.makedirs(S + '/data/models', exist_ok=True)
-    kept = os.path.expanduser('~/.hegemon/speech-model')
+    kept = os.path.expanduser('~/.lunokod/speech-model')
     for v in os.listdir(kept):
         if not os.path.exists(f'{S}/data/models/{v}'): os.symlink(f'{kept}/{v}', f'{S}/data/models/{v}')
     links = stage('a')

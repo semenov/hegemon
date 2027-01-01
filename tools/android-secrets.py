@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Secrets on Android, tried on this copy's emulator against a relay and a server of its own, with a stand-in for Claude (docs/android-secrets.md): the cards, the phone's code
 before a value, the screen closed to pictures, the clipboard emptied in a minute, a key given in the chat and on its page, the screen "Secrets".
-  tools/android.sh run && tools/android-secrets.py <dir with relayd, hegemon and client.test> [port] [cards|screen]
+  tools/android.sh run && tools/android-secrets.py <dir with relayd, lunokod and client.test> [port] [cards|screen]
 The emulator gets the code 1234 for it and loses it at the end. Some two minutes, a minute of them the clipboard's; one part alone is shorter."""
 import re, shutil, sys, time
 sys.dont_write_bytecode = True
@@ -24,10 +24,10 @@ def clip():
     time.sleep(0.5); return got
 
 def cards():
-    h = S + '/hegemon'
+    h = S + '/lunokod'
     open(S + '/cards.sh', 'w').write(f"""cat {S}/value | {h} secret put DEMO_TOKEN; {h} secret give DEMO_TOKEN; printf file > key.pem; {h} secret give --file key.pem
 echo 'The **maps** on the site want it.' | {h} secret ask MAPS_KEY; echo 'The shop sends letters with it.' | {h} secret ask MAIL_KEY""")
-    call('a', dict(TOWER_SEND_TEXT='<<<' + json.dumps([dict(cmd=f'sh {S}/cards.sh'), dict(say='The cards are here.')]) + '>>>')); time.sleep(2)
+    call('a', dict(LUNOKOD_SEND_TEXT='<<<' + json.dumps([dict(cmd=f'sh {S}/cards.sh'), dict(say='The cards are here.')]) + '>>>')); time.sleep(2)
     if seen('To the end of the chat'): tap('To the end of the chat')
     fits('the cards are there', lambda: seen('A key is needed', 'MAIL_KEY'), 40); time.sleep(1); shot('cards')
 
@@ -53,14 +53,14 @@ echo 'The **maps** on the site want it.' | {h} secret ask MAPS_KEY; echo 'The sh
 def main():
     part = sys.argv[3] if len(sys.argv) > 3 else ''
     shutil.rmtree(S + '/a', ignore_errors=True) # last time's secrets
-    links = stage('a'); h = S + '/hegemon'
+    links = stage('a'); h = S + '/lunokod'
     start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike')); tap('city-bike'); fits('the chat is open', lambda: seen('лёгкий гибрид'))
     shell('locksettings set-pin 1234')
     open(S + '/value', 'w').write(VALUE) # not in the message: what's looked for on the phone's disk would be there
     if part != 'screen': cards()
     else: sh('sh', '-c', f'cd {S}/a/projects/city-bike && cat {S}/value | {h} secret put DEMO_TOKEN', env=env('a'))
     if part == 'cards': return
-    shell('am force-stop ' + APP); start(*DEBUG, "--es page '{\"type\":\"ai.semenov.hegemon.Route.Secrets\",\"project\":\"city-bike\"}'")
+    shell('am force-stop ' + APP); start(*DEBUG, "--es page '{\"type\":\"app.lunokod.Route.Secrets\",\"project\":\"city-bike\"}'")
     fits('the screen', lambda: seen('This project', 'DEMO_TOKEN', 'For all projects')); shot('secrets')
     tap('More for DEMO_TOKEN'); fits('the menu', lambda: seen('Rename', 'Delete')); time.sleep(0.6); shot('menu'); tap('For all projects'); time.sleep(1.5); shot('moved')
     tap('Add a secret'); fits('the new one', lambda: seen('New secret')); typed('made-up-two'); shell('input keyevent ENTER'); typed('Bot%stoken'); fits('its name', lambda: seen('BOT_TOKEN')); shot('new'); tap('Add')

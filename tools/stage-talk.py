@@ -1,6 +1,6 @@
 """A task's page in every state, and a talk on it with a stand-in for Claude, for free (UI test TaskTalk):
   python3 tools/stage-talk.py $S [ru]      ($S an empty folder; the server built in backend/ is copied to $S/bin)
-  PATH=$S/bin:$PATH TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json $S/bin/hegemon serve
+  PATH=$S/bin:$PATH LUNOKOD_STATE=$S/state LUNOKOD_CONFIG=$S/config.json $S/bin/lunokod serve
 With `card` in place of `ru`: for UI test ChatTaskLive. Any message in the chat files a task, and that takes a step every 3 s.
 The stand-in answers what's asked on the page; words with "yes" or "да" it takes for the decision, and does the task in half a minute."""
 import json,os,shutil,subprocess,sys,time
@@ -8,22 +8,22 @@ S=os.path.abspath(sys.argv[1]); ru=sys.argv[2:]==['ru']; card=sys.argv[2:]==['ca
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ('state/chats','state/tasks','bin','projects/garden'): os.makedirs(f'{S}/{d}',exist_ok=True)
 json.dump(dict(projects_dir=S+'/projects'),open(S+'/config.json','w'))
-shutil.copy(root+'/backend/hegemon',S+'/bin/hegemon')
+shutil.copy(root+'/backend/lunokod',S+'/bin/lunokod')
 mock=open(root+'/tools/claude-mock.py').read()
 a='def steps(text):\n'; assert mock.count(a)==1
-mock=mock.replace(a,a+'''    words = text.split("</hegemon-note>")[-1].lower()
+mock=mock.replace(a,a+'''    words = text.split("</lunokod-note>")[-1].lower()
     open(%r, "a").write(text + "\\n=====\\n")
-    if "hegemon task go" in text:
+    if "lunokod task go" in text:
         if "yes" in words or "да" in words:
-            return [{"cmd": "hegemon task go"}, {"say": %r}]
+            return [{"cmd": "lunokod task go"}, {"say": %r}]
         return [{"sleep": 3}, {"say": %r}]
-    if "hegemon task done" in text:
-        return [{"cmd": "hegemon task step %s"}, {"sleep": 25}, {"cmd": "echo '%s' | hegemon task done"}, {"say": "Done."}]
+    if "lunokod task done" in text:
+        return [{"cmd": "lunokod task step %s"}, {"sleep": 25}, {"cmd": "echo '%s' | lunokod task done"}, {"say": "Done."}]
 ''' % (S+'/heard.txt',tr('Good, I go on with the drip hose.','Хорошо, делаю с капельным шлангом.'),
  tr('The hose costs about **30 euros** more, and it saves some 40 minutes of watering a week. If you are away in July, only the hose keeps the tomatoes alive.\n\nI would still take the hose.','Шланг дороже примерно на **30 евро**, зато экономит минут 40 полива в неделю. Если в июле вас не будет, помидоры выживут только со шлангом.\n\nЯ бы всё-таки взял шланг.'),
  tr('Laid out where the hose goes','Разметил, где пройдёт шланг'),tr('The hose is laid; the timer waters at 6 in the morning.','Шланг проложен, таймер поливает в 6 утра.')))
 if card:
-    mock=mock.replace('{"sleep": 25}',', '.join('{"sleep": 3}, {"cmd": "hegemon task step \'Read page %d\'"}'%n for n in range(1,31)))
+    mock=mock.replace('{"sleep": 25}',', '.join('{"sleep": 3}, {"cmd": "lunokod task step \'Read page %d\'"}'%n for n in range(1,31)))
 open(S+'/bin/claude','w').write(mock); os.chmod(S+'/bin/claude',0o755)
 p=S+'/projects/garden'
 if not os.path.exists(p+'/.git'):
@@ -85,7 +85,7 @@ task('f7goes','new',tr('Tie up the roses','Подвязать розы'),long,20
 json.dump(dict(meta=dict(id='eeeeeeee-1111-4222-8333-444444444444',project='garden',title='garden',created=iso(now-9e6),updated=iso(now),model='haiku',auto=dict(on=True)),items=[]),open(S+'/state/chats/eeeeeeee-1111-4222-8333-444444444444.json','w'))
 if card:
     os.remove(f) # it would go first
-    json.dump([dict(say='I put it in the list.'),dict(cmd="printf 'Look at the forum.%s' | hegemon task add --read-only --title 'Hosters by the forum'"%('\\nmore'*18)),
+    json.dump([dict(say='I put it in the list.'),dict(cmd="printf 'Look at the forum.%s' | lunokod task add --read-only --title 'Hosters by the forum'"%('\\nmore'*18)),
                dict(say='Added the task. It looks at the forum and at the hosters with servers there.')],open(p+'/claude-mock.json','w'))
     # Finished long ago: past the 30 the app gets, its card is still in the chat.
     for n in range(32): task('h%05d'%n,'done','Weeding, week %d'%(n+1),'Weed the beds.',9000-n*100,done=now-(8000-n*100)*m,result='Weeded.',ev=[e(8900-n*100,'started'),e(8000-n*100,'done','Weeded.')])

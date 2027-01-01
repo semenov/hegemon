@@ -1,5 +1,5 @@
-# News of the tasks in the projects' chats, for HegemonUITests/NewsLook (hgm-evqfh3).
-# python3 tools/stage-news.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# News of the tasks in the projects' chats, for LunokodUITests/NewsLook (hgm-evqfh3).
+# python3 tools/stage-news.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and lunokod.
 # mimic: as in the user's picture (old, no word of what happened), then a card with news of it right above, news with words, several at once.
 # HQ: news of what it gave out. steno: a restart, a program's message, moved work. relay: a failed turn, and the user's message in the middle.
 import json,time,sys,os
@@ -27,15 +27,15 @@ two='**%s** (%s)\n\n**%s** (%s)'%(A[1],A[0],B[1],B[0])
 chat('eeeeeeee-1111-4222-8333-555555555555','mimic',[
  t('a1','user','Поставь ускорение и проверь звонок.',50),t('a2','text','Пока мерили, нашлась одна проблема: рядом с быстрым скачиванием через QUIC звонок стал запаздывать сильнее. Повторная проверка уже в очереди (hgm-ssnqj6).',49),turn('a3',49),
  card('task-1',c,43),
- news('1','Tasks',two,40),t('a4','thinking','Обе задачи правят соседние места.',39.9),tool('a5','Предупредить задачу о соседних работах',"hegemon task answer hgm-ssnqj6 <<'EOF'",'Passed on.',39.8),turn('a6',39.7,state='quiet'),
+ news('1','Tasks',two,40),t('a4','thinking','Обе задачи правят соседние места.',39.9),tool('a5','Предупредить задачу о соседних работах',"lunokod task answer hgm-ssnqj6 <<'EOF'",'Passed on.',39.8),turn('a6',39.7,state='quiet'),
  t('a7','user','Хорошо.',30),t('a8','text','Продолжаю следить.',29.9),turn('a9',29.9),
  card('task-2',d,20),
- news('2','A task is done','**%s** (%s)'%(D[1],D[0]),19,L('done',*D)),tool('b1','Прочитать отчёт','hegemon task show hgm-dz8dp8','…',18.9),tool('b2','Поставить следующую задачу','hegemon task add','Added.',18.8),turn('b3',18.7,state='quiet'),
+ news('2','A task is done','**%s** (%s)'%(D[1],D[0]),19,L('done',*D)),tool('b1','Прочитать отчёт','lunokod task show hgm-dz8dp8','…',18.9),tool('b2','Поставить следующую задачу','lunokod task add','Added.',18.8),turn('b3',18.7,state='quiet'),
  news('3','Tasks','…',10,L('started',*B),L('asks','hgm-aaaaaa','Имя для выпуска'),L('failed','hgm-bbbbbb','Сборка для iPad'),L('waits','hgm-cccccc','Документация'),L('held')),
- tool('b4','Посмотреть, почему сорвалась сборка','hegemon task show hgm-bbbbbb','…',9.9),t('b5','text','Сборка для iPad не вышла: кончилось место на диске. Освободил его и запустил её снова.',9.7),turn('b6',9.6)])
+ tool('b4','Посмотреть, почему сорвалась сборка','lunokod task show hgm-bbbbbb','…',9.9),t('b5','text','Сборка для iPad не вышла: кончилось место на диске. Освободил его и запустил её снова.',9.7),turn('b6',9.6)])
 chat('eeeeeeee-2222-4222-8333-555555555555','',[
  t('c1','user','Пусть сайт и приложение выйдут вместе.',58),t('c2','text','Поставил обе задачи.',57),turn('c3',57),
- news('4','Done in mimic-site','**mimic-site**: Сделать и выложить сайт (hgm-fsfmeu)',30),tool('c4','Запустить выпуск приложения','hegemon task start hgm-a2b3c4','Started.',29.8),turn('c5',29.7,state='quiet')])
+ news('4','Done in mimic-site','**mimic-site**: Сделать и выложить сайт (hgm-fsfmeu)',30),tool('c4','Запустить выпуск приложения','lunokod task start hgm-a2b3c4','Started.',29.8),turn('c5',29.7,state='quiet')])
 chat('eeeeeeee-3333-4222-8333-555555555555','steno',[
  t('d1','user','Перенеси словарь.',58),t('d2','text','Переношу.',57),turn('d3',57),
  t('d4','user','Go on.',50,**{'from':'After a restart'}),t('d5','text','Перенёс.',49),turn('d6',49),
@@ -44,4 +44,4 @@ chat('eeeeeeee-3333-4222-8333-555555555555','steno',[
 chat('eeeeeeee-4444-4222-8333-555555555555','relay',[
  t('e1','user','Привет',46),t('e2','text','Привет!',45),turn('e3',45),
  news('6','A task has failed','**Нагрузка** (hgm-dddddd)',30,L('failed','hgm-dddddd','Нагрузка')),tool('e4','Посмотреть журнал','tail log','…',29.9),turn('e5',29.8,error='API Error: 529 Overloaded'),
- news('7','A task has started','**Нагрузка** (hgm-dddddd)',20,L('started','hgm-dddddd','Нагрузка')),tool('e6','Проверить очередь','hegemon task list','…',19.9),t('e7','user','А что с диском?',19.8),tool('e8','Посмотреть место на диске','df -h','…',19.7),t('e9','text','Места хватает.',19.6),turn('e10',19.5)])
+ news('7','A task has started','**Нагрузка** (hgm-dddddd)',20,L('started','hgm-dddddd','Нагрузка')),tool('e6','Проверить очередь','lunokod task list','…',19.9),t('e7','user','А что с диском?',19.8),tool('e8','Посмотреть место на диске','df -h','…',19.7),t('e9','text','Места хватает.',19.6),turn('e10',19.5)])

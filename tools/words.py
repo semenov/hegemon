@@ -159,10 +159,10 @@ def wrong(kind, en, said, known):
             if (f(base) != base) != (f(said) != said) and not said.endswith(('\u3000', '：', '、', '。')) and not (side == 'begins' and said[0] in '、。（') : return f'it {side} with a space in one language only'
 
 def main():
-    iphone, android = app('ios/Hegemon', '.swift', True), app('android/shared android/app/src/main android/desktop/src/main', '.kt', False)
+    iphone, android = app('ios/Lunokod', '.swift', True), app('android/shared android/app/src/main android/desktop/src/main', '.kt', False)
     web = app('web/src', ('.ts', '.tsx'), None)
     if len(iphone) < 1000 or not android or not web: sys.exit(f'only {len(iphone)}, {len(android)} and {len(web)} texts found: the search is broken')
-    want = wanted(iphone, android, web, *(app('ios/' + f, '.swift', True) for f in ('Shared', 'HegemonWidget', 'HegemonShare', 'HegemonNotify')))
+    want = wanted(iphone, android, web, *(app('ios/' + f, '.swift', True) for f in ('Shared', 'LunokodWidget', 'LunokodShare', 'LunokodNotify')))
     if '--put' in sys.argv:
         new = json.load(sys.stdin); bad = 0
         for lang in LANGUAGES:

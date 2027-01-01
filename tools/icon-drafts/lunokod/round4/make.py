@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fourth round for the Lunokod icon: signs of two to four plain shapes. python3 make.py [small] -> NN-name.svg (1024, full square) and sheet.png;
-"small" gives only the small sizes, small.png in $HEGEMON_TMP. In the sheet 60 points are as large as on an iPhone when the sheet fills its width."""
+"small" gives only the small sizes, small.png in $LUNOKOD_TMP. In the sheet 60 points are as large as on an iPhone when the sheet fills its width."""
 import math, os, subprocess, glob, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 n = [0]
@@ -56,7 +56,7 @@ def squircle():
 def app(d, size): return f'<span class="app" style="width:{size}px;height:{size}px">{svg(*d[2](), size)}</span>'
 CSS = f'*{{box-sizing:border-box;margin:0}}body{{background:#161618;color:#fff;font:26px "Exo 2",-apple-system,sans-serif}}.app{{display:inline-block;clip-path:{squircle()}}}svg{{display:block}}'
 def shoot(html, out, w, h, k=1):
-    f = tempfile.mkdtemp(dir=os.environ.get("HEGEMON_TMP")) + "/s.html"; open(f, "w").write(f'<meta charset="utf-8"><style>{CSS}</style>{html}')
+    f = tempfile.mkdtemp(dir=os.environ.get("LUNOKOD_TMP")) + "/s.html"; open(f, "w").write(f'<meta charset="utf-8"><style>{CSS}</style>{html}')
     shell = sorted(glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium_headless_shell-*/*/*headless*shell")))[-1]
     subprocess.run([shell, "--no-sandbox", "--hide-scrollbars", f"--force-device-scale-factor={k}", f"--screenshot={out}", f"--window-size={w},{h}", "file://" + f], check=True, stderr=subprocess.DEVNULL)
 
@@ -84,7 +84,7 @@ h2{{font-size:32px;font-weight:600;height:68px;white-space:nowrap}}h2 b{{color:#
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["small"]:
-        shoot("".join(f'<div style="padding:7px 8px;display:flex;gap:10px;background:{b}">{"".join(app(d, s) for d in D)}</div>' for b in ("#161618", "#e8e8ee") for s in (60, 40, 29)), os.environ["HEGEMON_TMP"] + "/small.png", 790, 350, 2)
+        shoot("".join(f'<div style="padding:7px 8px;display:flex;gap:10px;background:{b}">{"".join(app(d, s) for d in D)}</div>' for b in ("#161618", "#e8e8ee") for s in (60, 40, 29)), os.environ["LUNOKOD_TMP"] + "/small.png", 790, 350, 2)
     else:
         for f in glob.glob(glob.escape(HERE) + "/*.svg"): os.remove(f)
         for i, d in enumerate(D): open(f"{HERE}/{i+1:02}-{d[0]}.svg", "w").write(svg(*d[2]()))

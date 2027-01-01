@@ -13,7 +13,7 @@ done
 # The state of all that the tests may read, committed or not: everything in the project but the apps' own files, the relay's tests among it.
 # Of the apps only what the server's tests read (`grep '"../ios' *_test.go`), and TestPassedKey fails when one is missing here.
 state() {
-  local index=$(mktemp "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/index.XXXXXX") tree
+  local index=$(mktemp "${LUNOKOD_TMP:-${TMPDIR:-/tmp}}/index.XXXXXX") tree
   cp "$(git rev-parse --absolute-git-dir)/index" $index 2>/dev/null
   tree=$(cd .. && export GIT_INDEX_FILE=$index && git add -A . 2>/dev/null && git write-tree 2>/dev/null)
   rm -f $index $index.lock
@@ -21,12 +21,12 @@ state() {
   # The apps' words in the other languages (backend/words/app-*.json) are looked at by tools/words.py, not by these.
   { git ls-tree $tree | grep -vE $'\t(ios|android|web|docs|backend|\\.github)$'
     git ls-tree -r $tree -- backend | grep -v $'\tbackend/words/app-'
-    git ls-tree -r $tree -- docs/protocol.md ios/Hegemon/Model/Versions.swift ios/Hegemon/Model/RowByRow.swift
+    git ls-tree -r $tree -- docs/protocol.md ios/Lunokod/Model/Versions.swift ios/Lunokod/Model/RowByRow.swift
     cat ../docs/mine.md 2>/dev/null; go version; sw_vers 2>/dev/null; } | git hash-object --stdin
 }
-passed=$HOME/Library/Caches/hegemon-tests-passed
-[[ $(uname) = Darwin ]] || passed=${XDG_CACHE_HOME:-$HOME/.cache}/hegemon-tests-passed
-if [[ -z $HEGEMON_HEAVY || -z $HEGEMON_WORDS ]]; then
+passed=$HOME/Library/Caches/lunokod-tests-passed
+[[ $(uname) = Darwin ]] || passed=${XDG_CACHE_HOME:-$HOME/.cache}/lunokod-tests-passed
+if [[ -z $LUNOKOD_HEAVY || -z $LUNOKOD_WORDS ]]; then
   ../tools/words.py || exit 1 # the words of the iPhone's app, of Android's and of the browser's page, a second
   ../tools/web.sh --check || exit 1 # the browser's page in the server is the one in web/, an instant
   ../tools/manual.py || exit 1 # the docs for people: links, pictures, the words of the screens, a second
@@ -37,11 +37,11 @@ if [[ -z $HEGEMON_HEAVY || -z $HEGEMON_WORDS ]]; then
     exit 0
   fi
 fi
-if [[ -n $HEGEMON_CHAT && -z $HEGEMON_HEAVY ]] && hegemon load >/dev/null 2>&1; then
-  HEGEMON_WORDS=1 exec hegemon heavy --memory ${${race:+3G}:-1.5G} --disk 2G -- "$me" "$@"
+if [[ -n $LUNOKOD_CHAT && -z $LUNOKOD_HEAVY ]] && lunokod load >/dev/null 2>&1; then
+  LUNOKOD_WORDS=1 exec lunokod heavy --memory ${${race:+3G}:-1.5G} --disk 2G -- "$me" "$@"
 fi
 key=$(state) # what's tried is what's here now
-out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-parts.XXXXXX") || exit 1
+out=$(mktemp -d "${LUNOKOD_TMP:-${TMPDIR:-/tmp}}/lunokod-parts.XXXXXX") || exit 1
 bad=1
 pids=()
 # The tests' program is 40 MB: 142 of them lay in the temporary folder by Dec 28.

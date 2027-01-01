@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The Android app's direct way, on this copy's emulator against a server and a relay of its own (docs/android.md, Directly): tied and working without the
 relay, out of the house and home again, and the system's question about the local network, which Android 16 already can ask (not 10: it's left out there).
-  tools/android.sh run && tools/android-direct.py <dir with relayd and hegemon> [port]
+  tools/android.sh run && tools/android-direct.py <dir with relayd and lunokod> [port]
 The emulator reaches this Mac's own address in its network as a phone at home does. Pictures go to <dir>/shots. A line for each check, a minute or two."""
 import html, json, os, re, shutil, subprocess, sys, time
-S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18580 + int(os.environ.get('HEGEMON_COPY', 0))
-here = os.path.dirname(os.path.realpath(__file__)); APP = 'ai.semenov.hegemon'; began = time.time(); running = {}
+S = os.path.realpath(sys.argv[1]); PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18580 + int(os.environ.get('LUNOKOD_COPY', 0))
+here = os.path.dirname(os.path.realpath(__file__)); APP = 'app.lunokod'; began = time.time(); running = {}
 
 def sh(*a, env=None, quiet=False):
     r = subprocess.run(a, capture_output=True, text=True, env={**os.environ, **(env or {})})
@@ -13,7 +13,7 @@ def sh(*a, env=None, quiet=False):
     return r.stdout
 def adb(*a, **k): return sh(here + '/android.sh', 'adb', *a, **k)
 def shell(cmd, **k): return adb('shell', cmd, **k)
-def log(): return adb('logcat', '-d', '-s', 'hegemon', '-v', 'raw')
+def log(): return adb('logcat', '-d', '-s', 'lunokod', '-v', 'raw')
 def shot(name): os.makedirs(S + '/shots', exist_ok=True); sh(here + '/android.sh', 'shot', f'{S}/shots/{name}.png')
 def fits(what, check, within=20):
     end = time.time() + within
@@ -30,10 +30,10 @@ def tap(text):
     x0, y0, x1, y1 = fits(f'«{text}» is there', lambda: next((b for t, b in reversed(screen()) if t == text), None)); shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
 def start(extra=''): shell(f'am start -W -n {APP}/.MainActivity {extra}')
 
-ENV = dict(TOWER_STATE=S + '/state', TOWER_CONFIG=S + '/config.json', TOWER_AGENTS='staged', PATH=f"{S}/bin:{os.environ['PATH']}")
+ENV = dict(LUNOKOD_STATE=S + '/state', LUNOKOD_CONFIG=S + '/config.json', LUNOKOD_AGENTS='staged', PATH=f"{S}/bin:{os.environ['PATH']}")
 def on(b):
     out = open(f'{S}/{b}.log', 'a')
-    running[b] = subprocess.Popen([S + '/relayd'] if b == 'relay' else [S + '/hegemon', 'serve'], stdout=out, stderr=out,
+    running[b] = subprocess.Popen([S + '/relayd'] if b == 'relay' else [S + '/lunokod', 'serve'], stdout=out, stderr=out,
         env={**os.environ, **(dict(PORT=str(PORT), DATA_DIR=S + '/data', MAIL_FILE=S + '/letter', PUBLIC_URL=f'http://127.0.0.1:{PORT}') if b == 'relay' else ENV)})
 def off(b): p = running.pop(b); p.terminate(); p.wait()
 def relayed():
@@ -41,7 +41,7 @@ def relayed():
     if 'server' not in running: on('server') # sooner than it would try again by itself
     fits('the server is on the relay', lambda: joined() > n, 40)
 def joined(): return open(S + '/server.log').read().count('relay: connected to')
-def link(): return re.search(r'hegemon://\S+', sh(S + '/hegemon', 'pair', '--no-wait', env=ENV))[0]
+def link(): return re.search(r'lunokod://\S+', sh(S + '/lunokod', 'pair', '--no-wait', env=ENV))[0]
 def ways(): return re.findall(r'connected in \d+ ms(, directly)?|(going over to the direct way)', log())
 def direct(): return any(ways()[-1:] and ways()[-1])
 def says(way): return lambda: seen(way)
@@ -50,7 +50,7 @@ def fresh(extra=''):
     shell(f"am start -W -a android.intent.action.VIEW -d '{link()}'"); tap('Connect')
 
 def main():
-    for f in ('relayd', 'hegemon'):
+    for f in ('relayd', 'lunokod'):
         if not os.path.exists(f'{S}/{f}'): sys.exit(f'no {f} in {S}: nothing is touched there')
     shutil.rmtree(S + '/state', ignore_errors=True)
     for d in ('state', 'data', 'bin', 'projects/shop'): os.makedirs(f'{S}/{d}', exist_ok=True)

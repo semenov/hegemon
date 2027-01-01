@@ -1,25 +1,25 @@
 """Questions of every kind from several projects, with a stand-in for Claude that answers under them, for free (UI test Inbox; docs/inbox.md):
   python3 tools/stage-inbox.py $S [ru] [pictures]      ($S an empty folder; the server built in backend/ is copied to $S/bin)
-  env -u HEGEMON_CHAT -u HEGEMON_SOCKET PATH=$S/bin:$PATH TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json $S/bin/hegemon serve
+  env -u LUNOKOD_CHAT -u LUNOKOD_SOCKET PATH=$S/bin:$PATH LUNOKOD_STATE=$S/state LUNOKOD_CONFIG=$S/config.json $S/bin/lunokod serve
 atlas: a chat's question with its parts, asked a while ago, with much said since. garden: a task's, handed on to by the chat and edited; a plain question of
 the chat's as its last word. steno: a request to run a command that holds. mimic: an important notice. Closed ones are in the history.
-Under a question the stand-in answers in three seconds; words with "yes, buy" or "да, купи" it takes for the decision (hegemon task go).
+Under a question the stand-in answers in three seconds; words with "yes, buy" or "да, купи" it takes for the decision (lunokod task go).
 `pictures`: three questions more, with pictures (needs Pillow): compass: four icons, each at its answer; ferry: one long sheet; loom: three screens with long names."""
 import json,os,shutil,subprocess,sys,time
 S=os.path.abspath(sys.argv[1]); ru='ru' in sys.argv[2:]; tr=lambda en,r: r if ru else en
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ('state/chats','state/tasks','bin'): os.makedirs(f'{S}/{d}',exist_ok=True)
 json.dump(dict(projects_dir=S+'/projects'),open(S+'/config.json','w'))
-if not os.path.exists(S+'/bin/hegemon'): shutil.copy(root+'/backend/hegemon',S+'/bin/hegemon')
+if not os.path.exists(S+'/bin/lunokod'): shutil.copy(root+'/backend/lunokod',S+'/bin/lunokod')
 mock=open(root+'/tools/claude-mock.py').read()
 a='def steps(text):\n'; assert mock.count(a)==1
-mock=mock.replace(a,a+'''    words = text.split("</hegemon-note>")[-1].lower()
+mock=mock.replace(a,a+'''    words = text.split("</lunokod-note>")[-1].lower()
     open(%r, "a").write(text + "\\n=====\\n")
-    if "hegemon task go" in text:
+    if "lunokod task go" in text:
         import re as r
-        key = (r.findall(r"hegemon task go ?(q\\d+)?", text) or [""])[0]
+        key = (r.findall(r"lunokod task go ?(q\\d+)?", text) or [""])[0]
         if "yes, buy" in words or "да, купи" in words:
-            return [{"cmd": ("hegemon task go " + key).strip()}, {"say": %r}]
+            return [{"cmd": ("lunokod task go " + key).strip()}, {"say": %r}]
         return [{"sleep": 3}, {"say": %r}]
 ''' % (S+'/heard.txt',tr('Agreed: I buy atlas-maps.com for a year and tell you once the site is on it.','Хорошо, покупаю atlas-maps.com на год и скажу, когда сайт на него переедет.'),
  tr('After the first year it costs **14 dollars** a year, the same as now: the price of this registrar does not grow. You can stop the renewal any day.','После первого года продление стоит **14 долларов**, столько же, сколько сейчас: у этого регистратора цена не растёт. Отключить продление можно в любой день.')))

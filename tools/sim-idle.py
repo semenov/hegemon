@@ -1,18 +1,19 @@
 """The simulators and Android emulators of Lunokod's copies: shuts down those nobody uses, and says when one more may start. Only those named
-"Hegemon copy <n>", or hegemon-<n>-<Android> on our ports: any others are other projects', or the user's, and are never touched.
+"Lunokod copy <n>", or lunokod-<n>-<Android> on our ports: any others are other projects', or the user's, and are never touched.
   watch                      started by tools/sim.sh and tools/android.sh; one is enough, it ends when none is on and none is to start
   slot <pid> <device> <copy> waits until fewer than MOST are on or about to start, ten minutes at most; <pid>: the script that starts it
 How long an unused one lives (hgm-y4f7xx): five minutes. If something waits for memory, or for a slot, a minute, and 20 s if its own task's
 command is among those that wait: that one can't use it meanwhile. One goes at a time, then it looks whether that was enough.
 In use: a program that names it is running (simctl, xcodebuild, adb, a script given its id), or its script was asked for it lately.
-What only waits for its turn (hegemon heavy) isn't use, nor the shell around it: xcodebuild starts a simulator again by itself.
-SIM_IDLE=<seconds> (no wait is longer then), SIM_ONLY=<id or serial>, HEGEMON_LOCKS, SIM_TOP=<folder>, for trying it."""
+What only waits for its turn (lunokod heavy) isn't use, nor the shell around it: xcodebuild starts a simulator again by itself.
+SIM_IDLE=<seconds> (no wait is longer then), SIM_ONLY=<id or serial>, LUNOKOD_LOCKS, SIM_TOP=<folder>, for trying it."""
 import collections, fcntl, glob, json, os, re, subprocess, sys, time
 MOST = 3  # together: a simulator takes 9 GB, packed memory too, an emulator 4 to 5, a build beside them 3, of the Mac's 36
-VERSION = 3  # raise it when this file changes: a newer one takes over from an older that still runs, from another copy
+VERSION = 4  # raise it when this file changes: a newer one takes over from an older that still runs, from another copy
 IDLE = float(os.environ.get('SIM_IDLE', 300)); SOON, OWN = min(60, IDLE), min(20, IDLE); ONLY = os.environ.get('SIM_ONLY')
-home = os.path.expanduser('~/.hegemon')
-top = os.environ.get('SIM_TOP', f'{home}/sims'); locks = os.environ.get('HEGEMON_LOCKS', f'{home}/locks')
+home = os.path.expanduser('~/.lunokod'); was = os.path.expanduser('~/.hegemon')
+if os.path.isdir(was) and not os.path.islink(was): home = was  # until the server has moved it (docs/renaming.md)
+top = os.environ.get('SIM_TOP', f'{home}/sims'); locks = os.environ.get('LUNOKOD_LOCKS', f'{home}/locks')
 adb = os.path.expanduser('~/Library/Android/sdk/platform-tools/adb')
 Device = collections.namedtuple('Device', 'id name copy file')  # file: touched when its script is asked for it
 
@@ -33,10 +34,10 @@ def simulators():  # None: it can't be told now
     try: all = json.loads(run('xcrun', 'simctl', 'list', 'devices', '-j'))['devices']
     except (ValueError, KeyError): return None
     return [Device(d['udid'], d['name'], int(m[1]), f"{top}/{d['udid']}") for l in all.values() for d in l
-            if d['state'] != 'Shutdown' and (m := re.fullmatch(r'Hegemon copy (\d+)( iPad| Duo)?', d['name']))]
+            if d['state'] != 'Shutdown' and (m := re.fullmatch(r'(?:Lunokod|Hegemon) copy (\d+)( iPad| Duo)?', d['name']))]
 def emulators(ps):
-    return [Device(f'emulator-{m[3]}', f'hegemon-{m[1]}-{m[2]}', int(m[1]), f'{home}/android/emulator-{m[3]}') for _, c in ps.values()
-            if (m := re.match(r'\S*/qemu-system\S* .*-avd hegemon-(\d+)-(\d+) .*-port (\d+)', c))]
+    return [Device(f'emulator-{m[3]}', f'{m[1]}-{m[2]}-{m[3]}', int(m[2]), f'{home}/android/emulator-{m[4]}') for _, c in ps.values()
+            if (m := re.match(r'\S*/qemu-system\S* .*-avd (lunokod|hegemon)-(\d+)-(\d+) .*-port (\d+)', c))]
 def waiting():  # (what it lacks, its copy) of each heavy command that waits for room (backend/load.go), and their processes
     out, pids = [], set()
     for path in glob.glob(f'{locks}/.line/w-*'):
@@ -45,7 +46,7 @@ def waiting():  # (what it lacks, its copy) of each heavy command that waits for
             with open(path) as f: t = json.load(f)
         except (OSError, ValueError): continue
         if t.get('held') or not t.get('need'): continue
-        m = re.search(r'/copies/hegemon-(\d+)(/|$)', t.get('dir', ''))
+        m = re.search(r'/copies/(?:lunokod|hegemon)-(\d+)(/|$)', t.get('dir', ''))
         out.append(((t.get('lacks') or {}).get('what'), int(m[1]) if m else None)); pids.add(t['pid'])
     return out, pids
 def starters():  # (pid, device, copy) of the scripts that are to start one, who came first first
@@ -63,7 +64,7 @@ def named(on, ps, idle):  # those that a running program names; idle: the proces
         while pid in ps and pid > 1: idle.add(pid); pid = ps[pid][0]
     out = set()
     for pid, (_, c) in ps.items():
-        if pid in idle or '/CoreSimulator/Devices/' in c or re.match(r'\S*(qemu-system|launchd_sim|pgrep|crashpad)', c) or '/emulator/emulator -avd ' in c or 'hegemon-android-idle' in c: continue
+        if pid in idle or '/CoreSimulator/Devices/' in c or re.match(r'\S*(qemu-system|launchd_sim|pgrep|crashpad)', c) or '/emulator/emulator -avd ' in c or 'lunokod-android-idle' in c: continue
         out |= {d.id for d in on if re.search(re.escape(d.id) + r'(?!\d)|' + re.escape(d.name) + r'(?!\d| iPad| Duo)', c)}
     return out
 def unused(on, used, now, lines, starts):

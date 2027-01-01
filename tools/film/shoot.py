@@ -1,11 +1,11 @@
 """The shots of the film (docs/film.md): each take is a recording of the real app, on a stage made anew for it (tools/film/stage.py), and the
-moments of its steps. takes/<name>.toml says what is pressed; ~/.hegemon/film/takes/<name>/ gets screen.mp4 (and phone.mp4), marks.json.
+moments of its steps. takes/<name>.toml says what is pressed; ~/.lunokod/film/takes/<name>/ gets screen.mp4 (and phone.mp4), marks.json.
 Marks are seconds from the beginning of the recording. A touch is kept with its place in shares of the screen: the picture draws it."""
 import json, os, plistlib, re, shutil, signal, subprocess, sys, time, tomllib
 from concurrent.futures import ThreadPoolExecutor, wait
 
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
-APP = 'ai.semenov.hegemon'; RUNNER = APP + '.uitests.xctrunner'
+APP = 'app.lunokod'; RUNNER = APP + '.uitests.xctrunner'
 say = lambda *x: print(*x, flush=True)
 film = tomllib.load(open(here + '/film.toml', 'rb')); LANG, LOCALE = film.get('language', 'ru'), film.get('locale', 'ru_RU')
 
@@ -27,7 +27,7 @@ def until(what, seconds, why):
 class Stage:
     """The made-up computer, made anew."""
     def __init__(self, port, world='new'):
-        self.dir = f'/tmp/hegemon-film-{port}'; self.port = port
+        self.dir = f'/tmp/lunokod-film-{port}'; self.port = port
         run('python3', here + '/stage.py', 'make', self.dir, world)
         self.p = subprocess.Popen(['python3', '-u', here + '/stage.py', 'serve', self.dir, str(port)], stdout=open(self.dir + '/stage.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
         log = self.dir + '/serve.log'
@@ -35,7 +35,7 @@ class Stage:
 
     def link(self):
         out = run('python3', here + '/stage.py', 'link', self.dir)
-        return re.search(r'hegemon://\S+', out)[0], re.search(r'\d{3} \d{3} \d{3}', out)[0].replace(' ', '')
+        return re.search(r'lunokod://\S+', out)[0], re.search(r'\d{3} \d{3} \d{3}', out)[0].replace(' ', '')
 
     def end(self, keep=False):
         self.p.terminate(); self.p.wait(40)
@@ -43,11 +43,11 @@ class Stage:
 
 
 class Phone:
-    """The simulator of this copy (tools/sim.sh) and the hand on it, ios/HegemonUITests/FilmHand.swift."""
+    """The simulator of this copy (tools/sim.sh) and the hand on it, ios/LunokodUITests/FilmHand.swift."""
     used = None
 
     def __init__(self):
-        self.app = root + '/ios/build/sim/Build/Products/Debug-iphonesimulator/Hegemon.app'
+        self.app = root + '/ios/build/sim/Build/Products/Debug-iphonesimulator/Lunokod.app'
         if not os.path.exists(self.app): raise SystemExit('build the app first: docs/film.md, Before the first time')
         self.id = run(root + '/tools/sim.sh').split()[-1]; self.home(LOCALE.replace('_', '-'), LOCALE); Phone.used = self
         run('xcrun', 'simctl', 'status_bar', self.id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4', '--operatorName', '')
@@ -87,7 +87,7 @@ class Phone:
         json.dump(steps, open(d + '/steps.json', 'w'), ensure_ascii=False)
         tests = next(root + '/ios/build/sim/Build/Products/' + f for f in os.listdir(root + '/ios/build/sim/Build/Products') if f.endswith('.xctestrun'))
         env = {**os.environ, 'TEST_RUNNER_FILM_STEPS': d + '/steps.json', 'TEST_RUNNER_FILM_LOG': d + '/log.jsonl'}
-        return subprocess.Popen(['xcodebuild', 'test-without-building', '-xctestrun', tests, '-destination', 'id=' + self.id, '-only-testing:HegemonUITests/FilmHand', '-resultBundlePath', d + '/run.xcresult'],
+        return subprocess.Popen(['xcodebuild', 'test-without-building', '-xctestrun', tests, '-destination', 'id=' + self.id, '-only-testing:LunokodUITests/FilmHand', '-resultBundlePath', d + '/run.xcresult'],
                                 env=env, stdout=open(d + '/test.log', 'w'), stderr=subprocess.STDOUT)
 
 
@@ -194,9 +194,9 @@ def page_take(name, t, F, key):
 def watch_take(name, t, F, key):
     """The game on a watch: a simulator made for it and deleted after."""
     tmp = f'{F}/takes/{name}.new'; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
-    id = run('xcrun', 'simctl', 'create', 'Hegemon film watch', 'com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm', re.findall(r'com.apple.CoreSimulator.SimRuntime.watchOS\S+', run('xcrun', 'simctl', 'list', 'runtimes', 'available'))[-1]).strip()
+    id = run('xcrun', 'simctl', 'create', 'Lunokod film watch', 'com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-10-46mm', re.findall(r'com.apple.CoreSimulator.SimRuntime.watchOS\S+', run('xcrun', 'simctl', 'list', 'runtimes', 'available'))[-1]).strip()
     try:
-        run(*(['hegemon', 'heavy', '--memory', '3G', '--'] if os.environ.get('HEGEMON_CHAT') else []), 'xcrun', 'simctl', 'bootstatus', id, '-b')
+        run(*(['lunokod', 'heavy', '--memory', '3G', '--'] if os.environ.get('LUNOKOD_CHAT') else []), 'xcrun', 'simctl', 'bootstatus', id, '-b')
         run('xcrun', 'simctl', 'install', id, F + '/app/CityWatch.app')
         run('xcrun', 'simctl', 'launch', id, 'film.city.watch'); time.sleep(8); run('xcrun', 'simctl', 'terminate', id, 'film.city.watch') # the first launch is slow
         rec = subprocess.Popen(['xcrun', 'simctl', 'io', id, 'recordVideo', '--codec', 'h264', '--force', tmp + '/raw.mp4'], stderr=subprocess.PIPE, text=True)

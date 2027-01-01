@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """The film about Lunokod, made and made again by one command (docs/film.md):
-  tools/film.py                      whatever is out of date: voice, shots, picture; the film is ~/.hegemon/film/film.mp4
-  tools/film.py --scene result       that scene alone, as ~/.hegemon/film/scene-result.mp4
+  tools/film.py                      whatever is out of date: voice, shots, picture; the film is ~/.lunokod/film/film.mp4
+  tools/film.py --scene result       that scene alone, as ~/.lunokod/film/scene-result.mp4
   tools/film.py voice [piece ...]    the voice alone; read: how each piece was read, with the stresses; hear: what a listener makes of it
   tools/film.py shoot [take ...]     these takes anew (all without a name), as after a change of the app; new: those never shot
-  tools/film.py --in en ...          the same in English, all of it apart: ~/.hegemon/film/en/film.mp4; its words: tools/film/en
+  tools/film.py --in en ...          the same in English, all of it apart: ~/.lunokod/film/en/film.mp4; its words: tools/film/en
   tools/film.py list                 pieces with their lengths, and what's out of date
-  tools/film.py web                  the finished film made light for the site: ~/.hegemon/film/film-web.mp4 and film-web.jpg
+  tools/film.py web                  the finished film made light for the site: ~/.lunokod/film/film-web.mp4 and film-web.jpg
 What's said and shown: tools/film/scenes/*.toml. What's pressed: tools/film/takes/*.toml. The app's name, the voice: tools/film/film.toml;
 FILM_VOICE=silero/eugene before the command tries another voice."""
 import base64, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time, tomllib
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); here = root + '/tools/film'
-F = os.path.expanduser('~/.hegemon/film')
+F = os.path.expanduser('~/.lunokod/film')
 load = lambda f: tomllib.load(open(f, 'rb'))
 
 
 def translated(lang):
-    """tools/film in another language, a copy in ~/.hegemon/film/<lang>/src that all the rest then works from: whatever Russian stands in its files is put in the
+    """tools/film in another language, a copy in ~/.lunokod/film/<lang>/src that all the rest then works from: whatever Russian stands in its files is put in the
     words of <lang>/screens.toml, film.toml and words.toml are that language's own, and what's made goes to its own folder. Russian without a word there: stop."""
     own = f'{here}/{lang}'; to = f'{F}/{lang}/src'; table = load(own + '/screens.toml'); left = {}
     if bad := [v for v in table.values() if re.search('[\'"\u0400-\u04ff]', v.strip("'") if v[0] == "'" else v) and v != 'lang="en"']: raise SystemExit(f'{lang}/screens.toml: a quote or Russian in {bad}')
@@ -29,7 +29,7 @@ def translated(lang):
         if rel not in ('check.py', 'hear.py', 'voices.py') and not rel.startswith('scenes/'): # those have Russian of their own; the scenes' words are in <lang>/scenes.toml
             text = every.sub(lambda m: table[m[0]], text)
             if x := re.findall('[^\n]*[\u0400-\u04ff][^\n]*', text): left[rel] = x
-        text = text.replace('os.path.dirname(os.path.dirname(here))', repr(root)).replace("'~/.hegemon/film/app'", f"'~/.hegemon/film/{lang}/app'")
+        text = text.replace('os.path.dirname(os.path.dirname(here))', repr(root)).replace("'~/.lunokod/film/app'", f"'~/.lunokod/film/{lang}/app'")
         os.makedirs(os.path.dirname(f'{to}/{rel}'), exist_ok=True)
         if not os.path.exists(f'{to}/{rel}') or open(f'{to}/{rel}').read() != text: open(f'{to}/{rel}', 'w').write(text); shutil.copymode(f, f'{to}/{rel}')
     if left: raise SystemExit(f'no words for this in tools/film/{lang}/screens.toml:\n' + '\n'.join(f'  {k}: {l.strip()}' for k, v in left.items() for l in v))
@@ -45,8 +45,8 @@ film = load(here + '/film.toml')
 if v := os.environ.get('FILM_VOICE'): film['voice'] |= dict(zip(('engine', 'speaker'), v.split('/'))) # silero/eugene: to try one
 sha = lambda *x: hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 say = lambda *x: print(*x, flush=True)
-APP = 'ai.semenov.hegemon'
-PORT = 18471 + 100 * int(os.environ.get('HEGEMON_COPY') or 0)
+APP = 'app.lunokod'
+PORT = 18471 + 100 * int(os.environ.get('LUNOKOD_COPY') or 0)
 
 
 def run(*a, **k):
@@ -205,14 +205,14 @@ def node():
     d = F + '/node'; os.makedirs(d, exist_ok=True)
     want = open(here + '/remotion/package.json').read()
     if not os.path.exists(d + '/node_modules') or not os.path.exists(d + '/package.json') or open(d + '/package.json').read() != want:
-        say('Remotion: installing into ~/.hegemon/film/node')
-        open(d + '/package.json', 'w').write(want); first = os.path.expanduser('~/.hegemon/film/node')
+        say('Remotion: installing into ~/.lunokod/film/node')
+        open(d + '/package.json', 'w').write(want); first = os.path.expanduser('~/.lunokod/film/node')
         if d != first and os.path.exists(first + '/node_modules') and not os.path.exists(d + '/node_modules'): run('cp', '-Rc', first + '/node_modules', d) # takes no room
         run('npm', 'install', '--no-audit', '--no-fund', cwd=d)
     if os.path.exists(d + '/src'): shutil.rmtree(d + '/src')
     shutil.copytree(here + '/remotion/src', d + '/src')
     # Inside the text itself: a font that's loaded holds the render up, or isn't there in its first frames.
-    face = lambda n, w: "@font-face{font-family:'Exo 2';font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(f'{root}/ios/Hegemon/Fonts/{n}.ttf', 'rb').read()).decode())
+    face = lambda n, w: "@font-face{font-family:'Exo 2';font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(f'{root}/ios/Lunokod/Fonts/{n}.ttf', 'rb').read()).decode())
     open(d + '/src/fonts.ts', 'w').write('export const fonts = ' + json.dumps(face('Exo2-Regular', 400) + face('Exo2-SemiBold', 600) + face('Exo2-Bold', 700) + face('JetBrainsMono-Regular', 400).replace('Exo 2', 'JetBrains Mono')) + ';\n')
     return d
 

@@ -7,7 +7,7 @@ n=4
 [[ $# -gt 0 && $n = <1-8> ]] || { echo "tools/test-slow.sh [-n <1 to 8>] <test>..." >&2; exit 2; }
 cd "${0:A:h}/../backend" || exit 1
 pids=()
-out=$(mktemp -d "${HEGEMON_TMP:-${TMPDIR:-/tmp}}/hegemon-slow.XXXXXX") || exit 1
+out=$(mktemp -d "${LUNOKOD_TMP:-${TMPDIR:-/tmp}}/lunokod-slow.XXXXXX") || exit 1
 trap 'kill $pids 2>/dev/null; rm -f $out/heg.test' EXIT
 trap 'exit 130' INT TERM HUP
 ../tools/go.sh test -c -o $out/heg.test . || exit 1

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The hard cases of docs/android.md that no other script has (docs/android-cases.md), on this copy's emulator: a photo from the camera, the largest file and one above it, a file
 chosen and windows inside a site, the screen thrown away in the background, stopped by force, a wrong clock, a link that opens the app, TalkBack.
-  tools/android.sh run [29] && tools/android-hard.py <dir with relayd, hegemon and client.test> [port] [parts]
+  tools/android.sh run [29] && tools/android-hard.py <dir with relayd, lunokod and client.test> [port] [parts]
 About three minutes; its screenshots are in <dir>/shots. The clock needs an image with root (all but Play's)."""
 import json, os, shutil, sys, time
 sys.dont_write_bytecode = True
-for k in ('HEGEMON_CHAT', 'HEGEMON_TASK'): os.environ.pop(k, None)
+for k in ('LUNOKOD_CHAT', 'LUNOKOD_TASK'): os.environ.pop(k, None)
 from android_check import *
 SITE = 'aaaaaaa9-1111-4222-8333-444444444444'
 PAGE = '''<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Built page</title><style>button,input{display:block;font-size:20px;margin:14px;height:44px}</style>
@@ -47,7 +47,7 @@ def big():
     if seen('Remove'): tap('Remove')
     shell('rm -f /sdcard/Download/film*.bin'); home()
 def site():
-    shell('mkdir -p /sdcard/Download; echo 12345 > /sdcard/Download/Note.txt'); scanned(); start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Chat', id=SITE))}'")
+    shell('mkdir -p /sdcard/Download; echo 12345 > /sdcard/Download/Note.txt'); scanned(); start(f"--es page '{json.dumps(dict(type='app.lunokod.Route.Chat', id=SITE))}'")
     b = fits('the chat with the links', lambda: next((b for t, b in screen() if 'Сайт готов' in t), None)); time.sleep(1); shell(f'input tap {b[0] + 110} {b[1] + 107}'); fits('the page', lambda: seen('Alert')); time.sleep(1)
     tap('Alert'); fits('its alert', lambda: seen('An alert')); shot('site-alert'); tap('OK'); tap('Confirm'); fits('its question', lambda: seen('Sure?')); tap('Cancel'); fits('no is no', lambda: seen('said false'))
     tap('Prompt'); fits('what it asks for', lambda: seen('A name?', 'Ada')); shot('site-prompt'); tap('OK'); fits('it has it', lambda: seen('named Ada'))
@@ -62,7 +62,7 @@ def thrown():
     shell('input keyevent HOME'); time.sleep(1); gone(); start(); fits('ended too: the same', lambda: seen('A draft to keep', 'city-bike'))
     shell('cmd uimode night no'); shell('settings put system font_scale 1.3'); fits('the letters changed under it', lambda: seen('A draft to keep')); shell('settings put system font_scale 1.0; cmd uimode night yes'); home()
 def forced():
-    shell(f'am force-stop {APP}'); os.makedirs(S + '/a/projects/while-stopped', exist_ok=True); call('a', dict(TOWER_SEND_TEXT='While it was stopped')); start(*DEBUG)
+    shell(f'am force-stop {APP}'); os.makedirs(S + '/a/projects/while-stopped', exist_ok=True); call('a', dict(LUNOKOD_SEND_TEXT='While it was stopped')); start(*DEBUG)
     fits('opened after a stop by force: what was missed is there', lambda: folder('while-stopped') and 'While it was stopped' in json.dumps(kept()) or seen('While it was stopped'), 30); home()
 def clock():
     adb('root', quiet=True); time.sleep(3); adb('wait-for-device'); adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}'); shell('settings put global auto_time 0'); real = int(time.time())

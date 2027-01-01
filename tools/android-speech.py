@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Speech recognized on the phone itself, tried on this copy's emulator with the real model (docs/android-dictation.md, On the phone itself): loaded from
 a scratch relay with a break in the middle, dictated with no relay at all, a slow phone that's offered the computer, one of little memory, the settings.
-  tools/android.sh run && tools/android-speech.py <dir with relayd, hegemon and one.wav> [port]
+  tools/android.sh run && tools/android-speech.py <dir with relayd, lunokod and one.wav> [port]
 As android-dictation.py, a minute and a half; nothing is played aloud, nothing leaves this Mac. <dir>/one.txt, if it's there: what the computer's
 `hear` made of one.wav, to be the same here."""
 import os, sys, time
 sys.dont_write_bytecode = True
-os.environ['TOWER_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
+os.environ['LUNOKOD_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing' # else a scratch server takes the real one's models
 from android_check import *
 
 PLAYS = f'--es dictateFile /data/data/{APP}/no_backup/one.wav'
@@ -17,7 +17,7 @@ def has(what): return what in shell(f'run-as {APP} ls no_backup/speech', quiet=T
 def main():
     os.makedirs(S + '/data/models', exist_ok=True)
     v = 'gigaam-v4-rnnt-640-int8'
-    if not os.path.exists(f'{S}/data/models/{v}'): os.symlink(os.path.expanduser('~/.hegemon/speech-model/') + v, f'{S}/data/models/{v}')
+    if not os.path.exists(f'{S}/data/models/{v}'): os.symlink(os.path.expanduser('~/.lunokod/speech-model/') + v, f'{S}/data/models/{v}')
     links = stage('a')
     adb('push', S + '/one.wav', '/data/local/tmp/one.wav'); shell(f'chmod 644 /data/local/tmp/one.wav; run-as {APP} mkdir -p no_backup; run-as {APP} cp /data/local/tmp/one.wav no_backup/one.wav; rm /data/local/tmp/one.wav; pm grant {APP} android.permission.RECORD_AUDIO')
     start(*DEBUG, STRONG, PLAYS); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike')); tap('city-bike')

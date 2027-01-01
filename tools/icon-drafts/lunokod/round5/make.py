@@ -88,6 +88,6 @@ if __name__ == "__main__":
         out = ""
         for part in (L, R_):
             for s in (60, 40, 29): out += f'<div style="padding:6px;display:flex;gap:10px">{"".join(app(d, s) for d in part)}{"".join(mono(d, s) for d in part) if s != 60 else ""}</div>'
-        r4.shoot(out, os.environ["HEGEMON_TMP"] + "/small5.png", 720, 350, 2)
+        r4.shoot(out, os.environ["LUNOKOD_TMP"] + "/small5.png", 720, 350, 2)
     else:
         sheet()

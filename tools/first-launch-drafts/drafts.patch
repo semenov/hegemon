@@ -1,8 +1,8 @@
-diff --git a/ios/Hegemon/HegemonApp.swift b/ios/Hegemon/HegemonApp.swift
+diff --git a/ios/Lunokod/LunokodApp.swift b/ios/Lunokod/LunokodApp.swift
 index d466da7..a0cafdc 100644
---- a/ios/Hegemon/HegemonApp.swift
-+++ b/ios/Hegemon/HegemonApp.swift
-@@ -43,6 +43,7 @@ struct HegemonApp: App {
+--- a/ios/Lunokod/LunokodApp.swift
++++ b/ios/Lunokod/LunokodApp.swift
+@@ -43,6 +43,7 @@ struct LunokodApp: App {
                      Group { if p == "devices" { DevicesSheet() } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
                          .background(Theme.surface).preferredColorScheme(.dark).onAppear { store.start() }
                  }
@@ -10,11 +10,11 @@ index d466da7..a0cafdc 100644
                  else { RootView() }
                  #else
                  RootView()
-diff --git a/ios/Hegemon/Views/FirstLaunchDraft.swift b/ios/Hegemon/Views/FirstLaunchDraft.swift
+diff --git a/ios/Lunokod/Views/FirstLaunchDraft.swift b/ios/Lunokod/Views/FirstLaunchDraft.swift
 new file mode 100644
 index 0000000..51a5e2a
 --- /dev/null
-+++ b/ios/Hegemon/Views/FirstLaunchDraft.swift
++++ b/ios/Lunokod/Views/FirstLaunchDraft.swift
 @@ -0,0 +1,324 @@
 +import SwiftUI
 +
@@ -169,7 +169,7 @@ index 0000000..51a5e2a
 +        VStack(alignment: .leading, spacing: 26) {
 +            Back(s: "Назад")
 +            T("Подключите другой компьютер", 32, .bold)
-+            Num(n: 1, title: "Выполните команду на том компьютере", text: "В терминале, на Маке или Linux. Она поставит Hegemon и спросит вашу почту.")
++            Num(n: 1, title: "Выполните команду на том компьютере", text: "В терминале, на Маке или Linux. Она поставит Lunokod и спросит вашу почту.")
 +            Command()
 +            Num(n: 2, title: "Введите цифры, которые она покажет", text: "").padding(.top, 10)
 +            Digits(filled: 4)
@@ -186,8 +186,8 @@ index 0000000..51a5e2a
 +            VStack(alignment: .leading, spacing: 18) {
 +                Beacon(mode: .unread, size: 14)
 +                T("Агенты работают на вашем компьютере", 28, .bold)
-+                T("Поставьте на него Hegemon: на свой Мак или на сервер с Linux.", 16, .regular, Theme.muted)
-+                Num(n: 1, title: "Выполните команду в терминале", text: "Она поставит Hegemon и спросит вашу почту.").padding(.top, 6)
++                T("Поставьте на него Lunokod: на свой Мак или на сервер с Linux.", 16, .regular, Theme.muted)
++                Num(n: 1, title: "Выполните команду в терминале", text: "Она поставит Lunokod и спросит вашу почту.").padding(.top, 6)
 +                Command(wrap: true)
 +                HStack(spacing: 10) { Quiet(s: "Скопировать", icon: "doc.on.doc"); Quiet(s: "Отправить", icon: "square.and.arrow.up") }
 +                Num(n: 2, title: "Подключите айфон", text: "Команда покажет код и цифры.").padding(.top, 10)
@@ -218,7 +218,7 @@ index 0000000..51a5e2a
 +                if other {
 +                    T("Здесь ничего не запустится", 25, .semibold)
 +                    T("Приложение будет только экраном: агенты и проекты останутся на том компьютере.", 16, .regular, Theme.muted)
-+                    Num(n: 1, title: "Выполните там команду", text: "Она поставит Hegemon и спросит вашу почту.").padding(.top, 8)
++                    Num(n: 1, title: "Выполните там команду", text: "Она поставит Lunokod и спросит вашу почту.").padding(.top, 8)
 +                    Command()
 +                    Num(n: 2, title: "Введите цифры, которые она покажет", text: "").padding(.top, 8)
 +                    Digits(filled: 4)
@@ -254,7 +254,7 @@ index 0000000..51a5e2a
 +                    seg("Мой Мак", true); seg("Сервер", false)
 +                }
 +                .padding(4).background(Theme.surface, in: .rect(cornerRadius: 14, style: .continuous))
-+                T("Откройте на Маке Терминал и выполните команду. Она поставит Hegemon и спросит вашу почту.", 16, .regular, Theme.muted)
++                T("Откройте на Маке Терминал и выполните команду. Она поставит Lunokod и спросит вашу почту.", 16, .regular, Theme.muted)
 +                Command(wrap: true)
 +                Quiet(s: "Отправить себе", icon: "square.and.arrow.up")
 +            }.padding(.horizontal, 24)
@@ -292,13 +292,13 @@ index 0000000..51a5e2a
 +    let other: Bool
 +    var body: some View {
 +        VStack(spacing: 0) {
-+            HStack(spacing: 10) { Beacon(mode: .unread, size: 10); T("Hegemon", 17, .semibold) }.padding(.top, 26)
++            HStack(spacing: 10) { Beacon(mode: .unread, size: 10); T("Lunokod", 17, .semibold) }.padding(.top, 26)
 +            Spacer(minLength: 0)
 +            VStack(alignment: .leading, spacing: 20) {
 +                T("Здравствуйте! Где будут работать агенты: на этом Маке или на другом компьютере? Поменять можно потом.", 17)
 +                if other {
 +                    Me(s: "На другом компьютере")
-+                    T("Хорошо, здесь ничего не запустится: приложение будет только экраном. Выполните эту команду на том компьютере, на Маке или Linux. Она поставит Hegemon и спросит вашу почту.", 17)
++                    T("Хорошо, здесь ничего не запустится: приложение будет только экраном. Выполните эту команду на том компьютере, на Маке или Linux. Она поставит Lunokod и спросит вашу почту.", 17)
 +                    Command()
 +                    T("В конце она покажет девять цифр. Введите их сюда:", 17)
 +                    Digits(filled: 4)
@@ -326,12 +326,12 @@ index 0000000..51a5e2a
 +    var body: some View {
 +        VStack(alignment: .leading, spacing: 0) {
 +            StatusBar()
-+            HStack(spacing: 8) { Spacer(); Beacon(mode: .unread, size: 9); T("Hegemon", 17, .semibold); Spacer() }.padding(.top, 14)
++            HStack(spacing: 8) { Spacer(); Beacon(mode: .unread, size: 9); T("Lunokod", 17, .semibold); Spacer() }.padding(.top, 14)
 +            Spacer(minLength: 0)
 +            VStack(alignment: .leading, spacing: 16) {
 +                T("Здравствуйте! Агенты работают на вашем компьютере. На каком?", 16.5)
 +                Me(s: "На моём Маке")
-+                T("Откройте на нём Терминал и выполните команду. Она поставит Hegemon и спросит вашу почту.", 16.5)
++                T("Откройте на нём Терминал и выполните команду. Она поставит Lunokod и спросит вашу почту.", 16.5)
 +                Command(wrap: true)
 +                HStack(spacing: 10) { Quiet(s: "Скопировать", icon: "doc.on.doc"); Quiet(s: "Отправить", icon: "square.and.arrow.up") }
 +                T("В конце она покажет код. Наведите на него камеру или введите цифры.", 16.5)
@@ -340,10 +340,10 @@ index 0000000..51a5e2a
 +        }
 +    }
 +}
-diff --git a/ios/Hegemon/Views/Theme.swift b/ios/Hegemon/Views/Theme.swift
+diff --git a/ios/Lunokod/Views/Theme.swift b/ios/Lunokod/Views/Theme.swift
 index d9b04f4..f3b0e1a 100644
---- a/ios/Hegemon/Views/Theme.swift
-+++ b/ios/Hegemon/Views/Theme.swift
+--- a/ios/Lunokod/Views/Theme.swift
++++ b/ios/Lunokod/Views/Theme.swift
 @@ -33,9 +33,9 @@ enum Theme {
  enum Fonts {
      /// One knob for all text sizes. The Mac draws the app at 77%, so its text is set a bit larger.

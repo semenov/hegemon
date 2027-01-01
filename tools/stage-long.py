@@ -1,6 +1,6 @@
 """Tasks that wait for a long command of theirs (LongRuns, docs/testing.md): one with a copy of its own, the next at work meanwhile, and one in a
 project without git, where the others wait too. The commands really run.
-Usage: stage-long.py <scratch dir with bin/hegemon> [room], its server stopped; room: for stage-line.py's, where the next task isn't begun."""
+Usage: stage-long.py <scratch dir with bin/lunokod> [room], its server stopped; room: for stage-line.py's, where the next task isn't begun."""
 import json, os, subprocess, sys, time
 S = os.path.abspath(sys.argv[1]); now = int(time.time() * 1000); m = 60000
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
@@ -24,7 +24,7 @@ def project(id, name, auto, repo=True):
 def run(link, chat, proj, key, title, then, what, steps, copy, minutes):
     folder = f'{S}/state/runs/{link}'; os.makedirs(folder, mode=0o700, exist_ok=True)
     script = f'i={steps}; while [ $i -lt 200 ]; do i=$((i+1)); echo "$i/200 {what}"; sleep 20; done'
-    p = subprocess.Popen([f'{S}/bin/hegemon', 'runner', folder], stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+    p = subprocess.Popen([f'{S}/bin/lunokod', 'runner', folder], stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
     p.stdin.write(json.dumps(['/bin/sh', '-c', script]).encode()); p.stdin.close()
     print(link, p.stdout.readline().decode().strip())
     json.dump(dict(id=link, kind='run', created=now - minutes * m, **{'from': dict(chat=chat, project=proj, name=proj, task='T-' + key, key='hgm-' + key, title=title)}, to={}, text=title,

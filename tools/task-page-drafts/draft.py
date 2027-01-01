@@ -1,7 +1,7 @@
 """Mockups of a task's page with its commits and its session (Dec 23). python3 draft.py <out dir>: PNGs by headless Chrome."""
 import os, subprocess, sys
 from PIL import Image
-here = os.path.dirname(os.path.abspath(__file__)); fonts = os.path.realpath(os.path.join(here, "../../ios/Hegemon/Fonts"))
+here = os.path.dirname(os.path.abspath(__file__)); fonts = os.path.realpath(os.path.join(here, "../../ios/Lunokod/Fonts"))
 out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
 CSS = """
 @font-face{font-family:E;src:url(F/Exo2-Regular.ttf)}@font-face{font-family:E;font-weight:500;src:url(F/Exo2-Medium.ttf)}

@@ -1,5 +1,5 @@
-# A chat that's being read while its agent works by itself, for HegemonUITests/QuietTurns (hgm-wchedc).
-# python3 tools/stage-quiet.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# A chat that's being read while its agent works by itself, for LunokodUITests/QuietTurns (hgm-wchedc).
+# python3 tools/stage-quiet.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and lunokod.
 # mimic: a long chat. meds: it ends with a question, which stands over the field. steno: a short one, that fits the screen.
 # lab: a task's card comes and then a long answer, so the card is above the screen (hgm-s4m3n2).
 # tools/quiet-check.py runs it all and compares the frames.

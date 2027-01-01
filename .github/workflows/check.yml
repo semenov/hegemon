@@ -44,6 +44,6 @@ jobs:
       - run: cp Local.xcconfig.example Local.xcconfig && xcodegen generate
         working-directory: ios
       - run: >
-          xcodebuild -scheme Hegemon -configuration Release -destination 'generic/platform=iOS Simulator'
+          xcodebuild -scheme Lunokod -configuration Release -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/check CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
         working-directory: ios

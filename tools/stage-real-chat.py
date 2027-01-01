@@ -2,19 +2,19 @@
 """A copy of a real chat with its project's tasks in a scratch state, to measure the app on what the user has (docs/testing.md, "How fast
 the chat scrolls"). Nothing of it goes on by itself: its tasks are done or held, no agent's session is behind it, and the only `claude`
 in the scratch PATH is the stand-in. Reads the real state folder, changes nothing there.
-stage-real-chat.py <scratch dir with hegemon> <chat id> [--no-cards] [--to <RFC 3339 time>]"""
+stage-real-chat.py <scratch dir with lunokod> <chat id> [--no-cards] [--to <RFC 3339 time>]"""
 import glob, gzip, json, os, shutil, subprocess, sys
 S, chat = sys.argv[1:3]
 cards = "--no-cards" not in sys.argv
 to = sys.argv[sys.argv.index("--to") + 1] if "--to" in sys.argv else None
-real = os.path.expanduser("~/Library/Application Support/hegemon")
+real = os.path.expanduser("~/Library/Application Support/lunokod")
 for d in "state", "projects", "bin", "shots":
     shutil.rmtree(f"{S}/{d}", ignore_errors=True)
 for d in "state/chats", "state/tasks", "projects", "bin", "shots":
     os.makedirs(f"{S}/{d}")
 here = os.path.dirname(os.path.abspath(__file__))
 shutil.copy(here + "/claude-mock.py", S + "/bin/claude"); os.chmod(S + "/bin/claude", 0o755)
-shutil.copy(S + "/hegemon", S + "/bin/hegemon")
+shutil.copy(S + "/lunokod", S + "/bin/lunokod")
 
 d = json.load(open(f"{real}/chats/{chat}.json"))
 old = []  # its old part is in pages (docs/storage.md)
@@ -50,7 +50,7 @@ for f in os.listdir(real + "/tasks"):
 # Three that are being done, in copies of the project: each session writes a step now and then, as a real one does. The chat itself is free:
 # while it answers, the box under it is another one, and the lag of Dec 31 didn't show.
 p = f"{S}/projects/{project}"
-json.dump([{"cmd": "sleep 5; for i in $(seq 1 4000); do hegemon task step \"Step $i of the load\"; sleep 3; done"}], open(p + "/claude-mock.json", "w"))
+json.dump([{"cmd": "sleep 5; for i in $(seq 1 4000); do lunokod task step \"Step $i of the load\"; sleep 3; done"}], open(p + "/claude-mock.json", "w"))
 git = ["git", "-C", p, "-c", "user.name=t", "-c", "user.email=t@t"]
 subprocess.run(git + ["add", "-A"], check=True)
 subprocess.run(git + ["commit", "-q", "-m", "steps"], check=True)

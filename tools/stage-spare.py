@@ -1,5 +1,5 @@
 """Tasks paused with little left of Claude's limit (TaskSpare, docs/testing.md).
-Usage: stage-spare.py <scratch dir> [--used-up: nothing at all is left], in an empty folder, no server on it. The server goes with $S/bin first in PATH and TOWER_AGENTS=staged."""
+Usage: stage-spare.py <scratch dir> [--used-up: nothing at all is left], in an empty folder, no server on it. The server goes with $S/bin first in PATH and LUNOKOD_AGENTS=staged."""
 import json, os, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__)); S = os.path.abspath(sys.argv[1])
 subprocess.run([sys.executable, here + '/stage-doer.py', S], check=True)

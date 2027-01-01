@@ -1,6 +1,6 @@
 """A project around a repository with a finished task whose branch can be sent for review (docs/workshop.md, A request for the branch): python3 tools/stage-review.py <dir> [en].
 Nothing leaves the computer: the repository's address says github.com, and git goes to <dir>/far.git; gh is <dir>/bin/gh, which opens request 12 and gives what's in <dir>/said.json.
-The server: PATH=<dir>/bin:$PATH TOWER_AGENTS=staged TOWER_STATE=<dir>/state TOWER_CONFIG=<dir>/config.json hegemon serve. HegemonUITests/ReviewTask, once a staging."""
+The server: PATH=<dir>/bin:$PATH LUNOKOD_AGENTS=staged LUNOKOD_STATE=<dir>/state LUNOKOD_CONFIG=<dir>/config.json lunokod serve. LunokodUITests/ReviewTask, once a staging."""
 import json, os, shutil, subprocess, sys, time
 S = os.path.abspath(sys.argv[1]); en = 'en' in sys.argv[2:]
 P = S + '/projects'; g = P + '/shop'; far = S + '/far.git'; now = int(time.time() * 1000); m = 60000
@@ -38,7 +38,7 @@ git(r, 'switch', '-qc', 'hgm-send22')
 c1 = commit(r, 'basket.py', 'def total(items):\n    return round(sum(items), 2)\n', 'Round the total to cents')
 c2 = commit(r, 'test_basket.py', 'from basket import total\n\n\ndef test_total():\n    assert total([0.1, 0.2]) == 0.3\n', 'Test the total')
 git(r, 'switch', '-q', 'main')
-json.dump({'repos': {'backend': {'url': address}}}, open(g + '/hegemon.json', 'w')); open(g + '/.gitignore', 'w').write('/repos/\n'); git(g, 'add', '-A'); git(g, 'commit', '-qm', 'Begin')
+json.dump({'repos': {'backend': {'url': address}}}, open(g + '/lunokod.json', 'w')); open(g + '/.gitignore', 'w').write('/repos/\n'); git(g, 'add', '-A'); git(g, 'commit', '-qm', 'Begin')
 chat = 'aaaaaaa9-1111-4222-8333-444444444444'
 report = tr('Сумма корзины округляется до копеек. Лежит в backend, на ветке hgm-send22.', 'The basket\'s total is rounded to cents. In backend, on the branch hgm-send22.')
 json.dump(dict(id='T-hgm-send22', key='hgm-send22', title=tr('Округлить сумму корзины', 'Round the basket\'s total'), text=tr('Сумма бывает 0.30000000000000004.', 'The total is 0.30000000000000004 at times.'),

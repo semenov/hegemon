@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How smooth the app is on a real phone (docs/android-cases.md, On a real phone): the frames of a growing answer, of scrolling under it and in a long chat, the start, the phone's own
 keyboard with a short draft and a long one, the scanner. Only the trial build, with ANDROID_PHONE set, as android-phone.py; a debug build, so a release is smoother than this.
-  tools/android-smooth.py <dir with relayd, hegemon and client.test> [port]
+  tools/android-smooth.py <dir with relayd, lunokod and client.test> [port]
 A minute and a half."""
 import json, os, re, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
@@ -32,12 +32,12 @@ def main():
         print('   from nothing to the first picture:', re.search(r'TotalTime: (\d+)', shell(f'am start -W -n {APP}/{NAMES}.MainActivity --ez overLock true'))[1], 'ms', flush=True)
         shot(f'start{i}')
     start(*DEBUG); fits('the list', lambda: seen('city-bike')); frames('scrolling the main screen', lambda: fling(8)); shell('input swipe 500 700 500 1900 150'); time.sleep(1); tap('city-bike'); time.sleep(2)
-    frames('a long chat', lambda: fling(12)); start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Home'))}'"); time.sleep(1); tap('city-bike'); time.sleep(1.5); end()
-    ask = lambda: subprocess.Popen([S + '/client.test', '-test.run', '^TestSend$', '-test.count=1'], env={**os.environ, 'TOWER_E2E_LINK': link('a'), 'TOWER_SEND_CHAT': CHAT['a'], 'TOWER_SEND_TEXT': '<<<' + json.dumps([dict(say=LONG)]) + '>>>'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    frames('a long chat', lambda: fling(12)); start(f"--es page '{json.dumps(dict(type='app.lunokod.Route.Home'))}'"); time.sleep(1); tap('city-bike'); time.sleep(1.5); end()
+    ask = lambda: subprocess.Popen([S + '/client.test', '-test.run', '^TestSend$', '-test.count=1'], env={**os.environ, 'LUNOKOD_E2E_LINK': link('a'), 'LUNOKOD_SEND_CHAT': CHAT['a'], 'LUNOKOD_SEND_TEXT': '<<<' + json.dumps([dict(say=LONG)]) + '>>>'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     p = ask(); time.sleep(3); end(); frames('an answer that grows', lambda: time.sleep(9)); shot('grows'); p.wait(); time.sleep(3)
     end(); p = ask(); time.sleep(3); frames('scrolling while it grows', lambda: fling(10)); p.wait(); time.sleep(3)
-    start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Home'))}'"); time.sleep(1); tap('city-bike'); time.sleep(1.5)
+    start(f"--es page '{json.dumps(dict(type='app.lunokod.Route.Home'))}'"); time.sleep(1); tap('city-bike'); time.sleep(1.5)
     x0, y0, x1, y1 = field(); shell(f'input tap {x0 + 60} {(y0 + y1) // 2}'); fits("the phone's own keyboard", keyboard); time.sleep(0.8); shot('keyboard'); shell('input text Short'); time.sleep(0.5); shell('input keyevent BACK'); fits('it went', lambda: not keyboard()); time.sleep(0.7); shot('short')
     b = field(); print('   a short draft at rest, its row:', b, flush=True); shell(f'input tap {b[0] + 60} {(b[1] + b[3]) // 2}'); fits('the keyboard again', keyboard); shell("input text '%sdraft%sthat%sgoes%son%sand%son%sover%smore%sthan%sone%srow%sof%sthe%sfield'"); shell('input keyevent BACK'); time.sleep(1); shot('long')
-    start(f"--es page '{json.dumps(dict(type='ai.semenov.hegemon.Route.Pair'))}'"); time.sleep(1); tap('Scan the code'); time.sleep(3); shot('scanner'); print('   camera:', shell('dumpsys media.camera | grep -m2 -E "Client Package Name|Device [0-9] is open"').strip() or 'not open', flush=True); shell('input keyevent BACK')
+    start(f"--es page '{json.dumps(dict(type='app.lunokod.Route.Pair'))}'"); time.sleep(1); tap('Scan the code'); time.sleep(3); shot('scanner'); print('   camera:', shell('dumpsys media.camera | grep -m2 -E "Client Package Name|Device [0-9] is open"').strip() or 'not open', flush=True); shell('input keyevent BACK')
 if __name__ == '__main__': run(main)

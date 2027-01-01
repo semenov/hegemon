@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A bad network between the app, a relay and a server of its own, for BadNetTests and the UI test BadNet (docs/testing.md, A bad network).
-tools/bad-net.py <empty dir with relayd and hegemon> <port>; ends on Ctrl-C, SIGTERM or GET /stop.
+tools/bad-net.py <empty dir with relayd and lunokod> <port>; ends on Ctrl-C, SIGTERM or GET /stop.
 
 Three ways go through it, each spoiled by itself: `phone` (the app to the relay) and `mac` (the server to the relay), both on <port> and told apart by what they
 ask for, `direct` (<port>+3, the app straight to the server). The relay itself is on <port>+1. Orders are GET requests to <port>+9:
@@ -152,8 +152,8 @@ class Pair:
 
 def setting(rel): return os.path.join(S, rel)
 
-env = {**os.environ, "TOWER_STATE": setting("state"), "TOWER_CONFIG": setting("config.json"), "PATH": setting("bin") + ":" + os.environ["PATH"],
-       "TOWER_AGENTS": "staged", "CLAUDE_MOCK_HEARD": setting("heard")}
+env = {**os.environ, "LUNOKOD_STATE": setting("state"), "LUNOKOD_CONFIG": setting("config.json"), "PATH": setting("bin") + ":" + os.environ["PATH"],
+       "LUNOKOD_AGENTS": "staged", "CLAUDE_MOCK_HEARD": setting("heard")}
 for d in ("state", "data", "bin", "shots", "projects/shop"): os.makedirs(setting(d), exist_ok=True)
 with open(os.path.join(HERE, "claude-mock.py")) as f, open(setting("bin/claude"), "w") as g: g.write(f.read())
 os.chmod(setting("bin/claude"), 0o755)
@@ -168,7 +168,7 @@ def start(what):
         e = {**os.environ, "PORT": str(PORT + 1), "DATA_DIR": setting("data"), "MAIL_FILE": setting("letter.txt"), "PUBLIC_URL": f"http://127.0.0.1:{PORT}"}
         procs[what] = subprocess.Popen([setting("relayd")], env=e, stdout=log, stderr=log)
     else:
-        procs[what] = subprocess.Popen([setting("hegemon"), "serve"], env=env, stdout=log, stderr=log)
+        procs[what] = subprocess.Popen([setting("lunokod"), "serve"], env=env, stdout=log, stderr=log)
 
 def end(what):
     p = procs.pop(what, None)
@@ -205,8 +205,8 @@ def order(path, q):
         try: return str(sum(q["text"] in line for line in open(setting("heard"))))
         except OSError: return "0"
     elif path == "/link":
-        out = subprocess.run([setting("hegemon"), "pair", "--no-wait"], env=env, capture_output=True, text=True).stdout
-        return next(w for w in out.split() if w.startswith("hegemon://"))
+        out = subprocess.run([setting("lunokod"), "pair", "--no-wait"], env=env, capture_output=True, text=True).stdout
+        return next(w for w in out.split() if w.startswith("lunokod://"))
     elif path == "/port": return str(ways["direct"].to)
     elif path == "/log": return "\n".join(ordered)
     elif path == "/stop": threading.Timer(0.2, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()

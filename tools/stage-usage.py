@@ -1,5 +1,5 @@
 """Sample counters for DoneStats/testUsage, and a chat with each agent for DoneStats/testLimits. Run against a new scratch state
-before serve (TOWER_AGENTS=staged).
+before serve (LUNOKOD_AGENTS=staged).
 
 Claude's week ends too early, but not at the last day's pace; Codex's 5 hours end too early, its week has just begun; OpenCode Go's month
 ends about when it resets; Antigravity lasts. With `fine` as the second argument all of them last; with `plain` there's no forecast,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // How the words of a dictation come on the browser's page (docs/web-dictation.md, How it moves): the real model of this computer, a recording in place of the microphone, the screen taken frame by frame.
-//   [STAND=<0 to 9, for several at once>] [BROWSER=<its program>] PLAYWRIGHT=<.../node_modules/playwright-core> tools/web-typing.mjs <dir with relayd, hegemon and one.wav (16 kHz, mono)> <remote | local> [width 390] [delay of the network, ms] [name] [chromium | webkit]
+//   [STAND=<0 to 9, for several at once>] [BROWSER=<its program>] PLAYWRIGHT=<.../node_modules/playwright-core> tools/web-typing.mjs <dir with relayd, lunokod and one.wav (16 kHz, mono)> <remote | local> [width 390] [delay of the network, ms] [name] [chromium | webkit]
 // remote: the page of web.lunokod.app through a relay of its own; local: the computer's own page (no delay there). The frames are <dir>/<name>/*.png (chromium only), what moved is printed.
 import { execFile, execFileSync, spawn } from "node:child_process"
 import { promisify } from "node:util"
@@ -10,7 +10,7 @@ import { createRequire } from "node:module"
 // The stand is in /tmp: a socket's path has to be short
 const root = new URL("..", import.meta.url).pathname, [dir, which = "remote", width = "390", delay = "0", name = "typing", kind = "chromium"] = process.argv.slice(2)
 const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT), S = mkdtempSync("/tmp/wt."), shots = `${dir}/${name}`
-const P = 19600 + 100 * +(process.env.HEGEMON_COPY || 0) + 4 * +(process.env.STAND || 0), RELAY = P, SLOW = P + 1, PAGE = P + 2, sleep = ms => new Promise(r => setTimeout(r, ms))
+const P = 19600 + 100 * +(process.env.LUNOKOD_COPY || 0) + 4 * +(process.env.STAND || 0), RELAY = P, SLOW = P + 1, PAGE = P + 2, sleep = ms => new Promise(r => setTimeout(r, ms))
 rmSync(shots, { recursive: true, force: true })
 for (const d of ["state/chats", "data", "projects/shop"]) mkdirSync(`${S}/${d}`, { recursive: true })
 mkdirSync(shots, { recursive: true })
@@ -27,19 +27,19 @@ const slow = createServer(a => {
   }
   pass(a, b); pass(b, a)
 }).listen(SLOW, "127.0.0.1")
-const all = [], env = { ...process.env, TOWER_STATE: `${S}/state`, TOWER_CONFIG: `${S}/config.json`, HEGEMON_SOCKET: `${S}/state/local.sock` }
+const all = [], env = { ...process.env, LUNOKOD_STATE: `${S}/state`, LUNOKOD_CONFIG: `${S}/config.json`, LUNOKOD_SOCKET: `${S}/state/local.sock` }
 const run = (cmd, args, more, out) => { const o = openSync(`${S}/${out}.log`, "a"), p = spawn(cmd, args, { env: { ...env, ...more }, stdio: ["ignore", o, o] }); all.push(p); return p }
-const hegemon = async (...a) => (await promisify(execFile)(`${dir}/hegemon`, a, { env })).stdout // not in step: the delay is counted in this process
+const lunokod = async (...a) => (await promisify(execFile)(`${dir}/lunokod`, a, { env })).stdout // not in step: the delay is counted in this process
 let browser, page
 try {
   run(`${dir}/relayd`, [], { PORT: RELAY, DATA_DIR: `${S}/data`, MAIL_FILE: `${S}/letter.txt`, PUBLIC_URL: `http://127.0.0.1:${RELAY}`, WEB_ORIGIN: `http://127.0.0.1:${PAGE}` }, "relay")
-  await sleep(700); run(`${dir}/hegemon`, ["serve"], {}, "serve"); await sleep(3000)
+  await sleep(700); run(`${dir}/lunokod`, ["serve"], {}, "serve"); await sleep(3000)
   let at
   if (which === "remote") {
-    run("python3", ["-u", `${root}tools/web-remote.py`, "serve", PAGE, `ws://127.0.0.1:${SLOW}`], { HEGEMON_TMP: S }, "page")
+    run("python3", ["-u", `${root}tools/web-remote.py`, "serve", PAGE, `ws://127.0.0.1:${SLOW}`], { LUNOKOD_TMP: S }, "page")
     for (let i = 0; i < 300 && !readFileSync(`${S}/page.log`, "utf8").includes(`http://127.0.0.1:${PAGE}/`); i++) await sleep(200)
-    at = `http://127.0.0.1:${PAGE}/#` + (await hegemon("pair", "--no-wait")).match(/hegemon:\/\/[^ \n]*/)[0].split(/[?#]/).slice(1).join("&")
-  } else at = (await hegemon("web", "--link")).match(/http:\/\/\S+/)[0]
+    at = `http://127.0.0.1:${PAGE}/#` + (await lunokod("pair", "--no-wait")).match(/lunokod:\/\/[^ \n]*/)[0].split(/[?#]/).slice(1).join("&")
+  } else at = (await lunokod("web", "--link")).match(/http:\/\/\S+/)[0]
   browser = await playwright[kind].launch({ executablePath: process.env.BROWSER || undefined, args: kind === "chromium" ? ["--autoplay-policy=no-user-gesture-required"] : [] })
   const context = await browser.newContext({ viewport: { width: +width, height: 844 }, deviceScaleFactor: 2, locale: "ru-RU", hasTouch: +width < 500, isMobile: kind === "chromium" && +width < 500 }); page = await context.newPage()
   page.on("pageerror", e => console.log("page:", e.message))

@@ -19,12 +19,17 @@ open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/
     to=$W/files/download/v$v
     mkdir -p "$to"
     (cd "$root/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 "$root/tools/go.sh" build -trimpath $([ $v = 9.0.3 ] && echo "-overlay=$W/dies.json") \
-      -ldflags="-s -w -X main.version=$v -X main.releaseKey=$public" -o "$to/hegemon-darwin-arm64" .) || die "the server doesn't build"
+      -ldflags="-s -w -X main.version=$v -X main.releaseKey=$public" -o "$to/lunokod-darwin-arm64" .) || die "the server doesn't build"
     # For the film (docs/film.md) unsigned: macOS's notice about a program in the background says the name in the certificate.
-    [ -n "${HEGEMON_VM_UNSIGNED:-}" ] || "$root/tools/sign.sh" "$to/hegemon-darwin-arm64" || die "the server isn't signed"
-    gzip -9n "$to/hegemon-darwin-arm64"
+    [ -n "${LUNOKOD_VM_UNSIGNED:-}" ] || "$root/tools/sign.sh" "$to/lunokod-darwin-arm64" || die "the server isn't signed"
+    gzip -9n "$to/lunokod-darwin-arm64"
+    cp "$to/lunokod-darwin-arm64.gz" "$to/hegemon-darwin-arm64.gz" # as tools/release.sh has it, for 9.0.0
     (cd "$root/tools/release" && "$root/tools/go.sh" run . list "$W/key" $v "$(date +%F)" trial "$to") || die "no list for $v"
   done
+  # 9.0.0 is the last one that was Hegemon inside (docs/renaming.md), for the parts that go over from it.
+  mkdir -p "$W/old" && git -C "$root" archive 4acfa8ce backend tools/sign.sh | tar -x -C "$W/old" &&
+    (cd "$W/old/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 "$root/tools/go.sh" build -trimpath -ldflags="-s -w -X main.version=9.0.0 -X main.releaseKey=$public" -o "$W/old/hegemon" .) &&
+    sh "$W/old/tools/sign.sh" "$W/old/hegemon" || die "the version from before the new name doesn't build"
   latest 9.0.1
   python3 -I -m http.server $FILES --bind 127.0.0.1 --directory "$W/files" > "$W/files.log" 2>&1 &
   helpers=$!

@@ -11,27 +11,27 @@ answer = "city-rush"
 [[play]]
 when = 'This task is hgm-\w+ ."Карта и захват.*Без спешки'
 steps = [
-  { cmd = "hegemon task step 'Улицы и бегун на месте'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Улицы и бегун на месте'", what = "Записать шаг" },
   { sleep = 9 },
-  { cmd = "hegemon task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
   { sleep = 100000 },
 ]
 
 [[play]]
 when = 'This task is hgm-\w+ ."Значок.*Без спешки'
 steps = [
-  { cmd = "hegemon task step 'Первые наброски: башни, комета, квартал'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Первые наброски: башни, комета, квартал'", what = "Записать шаг" },
   { sleep = 12 },
-  { cmd = "hegemon task step 'Проверяю, как значок виден на домашнем экране'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Проверяю, как значок виден на домашнем экране'", what = "Записать шаг" },
   { sleep = 100000 },
 ]
 
 [[play]]
 when = 'This task is hgm-\w+ ."Неоновые высотки.*Без спешки'
 steps = [
-  { cmd = "hegemon task step 'Первые башни стоят'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Первые башни стоят'", what = "Записать шаг" },
   { sleep = 15 },
-  { cmd = "hegemon task step 'В окнах загорается свет'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'В окнах загорается свет'", what = "Записать шаг" },
   { sleep = 100000 },
 ]
 
@@ -40,17 +40,17 @@ steps = [
 [[play]]
 when = 'Хочу приложение для айфона'
 steps = [
-  { cmd = "hegemon parallel 3", what = "Делать три задачи сразу" },
-  { cmd = """hegemon task add --title "Карта и захват кварталов" <<'END'
+  { cmd = "lunokod parallel 3", what = "Делать три задачи сразу" },
+  { cmd = """lunokod task add --title "Карта и захват кварталов" <<'END'
 Ночной город, вид сверху. Коснулся улицы, и бегун бежит туда. Замкнул круг, и всё внутри твоё.
 END""", what = "Завести задачу" },
-  { cmd = """hegemon task add --title "Неоновые высотки и соперники" <<'END'
+  { cmd = """lunokod task add --title "Неоновые высотки и соперники" <<'END'
 Город объёмный: башни, окна, луна. Что взято, светится цветом хозяина. Двое соперников отбирают чужое.
 END""", what = "Завести задачу" },
-  { cmd = """hegemon task add --title "Значок приложения" <<'END'
+  { cmd = """lunokod task add --title "Значок приложения" <<'END'
 Три варианта, заметных на домашнем экране. Показать картинками и спросить, какой берём.
 END""", what = "Завести задачу" },
-  { cmd = """hegemon task add --title "Поставить на iPhone и часы" <<'END'
+  { cmd = """lunokod task add --title "Поставить на iPhone и часы" <<'END'
 Когда готовы город и значок: собрать приложение и поставить на мой iPhone и Apple Watch.
 END""", what = "Завести задачу" },
   { say = "Мощно! Завёл четыре задачи. Три идут сразу, каждая у своего агента, последняя поставит игру на телефон." },
@@ -63,9 +63,9 @@ when = 'answer to what you asked here.*Квартал\s*$'
 steps = [
   { say = "Берём захваченный квартал. Он и в игре такой: загорается и вырастает." },
   { cmd = "cp design/block.png icon.png && git add -A && git commit -qm 'The icon: a captured block' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
-  { cmd = "git rebase -q main; hegemon task merge", what = "Влить в main" },
-  { cmd = "hegemon task land", what = "Влить в main" },
-  { cmd = """hegemon task done <<'END'
+  { cmd = "git rebase -q main; lunokod task merge", what = "Влить в main" },
+  { cmd = "lunokod task land", what = "Влить в main" },
+  { cmd = """lunokod task done <<'END'
 **Значок выбран: захваченный квартал.** Встанет на домашний экран вместе с приложением.
 END""", what = "Сдать работу" },
   { say = "Готово." },
@@ -77,14 +77,14 @@ steps = [
   { say = "Начну с улиц и бегуна, потом научу его захватывать кварталы." },
   { write = "index.html", from = "${city}/index.html" },
   { sleep = 3 },
-  { cmd = "hegemon task step 'Улицы и бегун на месте'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Улицы и бегун на месте'", what = "Записать шаг" },
   { sleep = 5 },
-  { cmd = "hegemon task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Круг замыкается, квартал меняет цвет'", what = "Записать шаг" },
   { sleep = 4 },
   { cmd = "git add -A && git commit -qm 'A city to run in and to capture' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
-  { cmd = "hegemon task merge", what = "Влить в main" },
-  { cmd = "hegemon task land", what = "Влить в main" },
-  { cmd = """hegemon task done <<'END'
+  { cmd = "lunokod task merge", what = "Влить в main" },
+  { cmd = "lunokod task land", what = "Влить в main" },
+  { cmd = """lunokod task done <<'END'
 **По городу уже можно бежать.** Замкнутый круг захватывает всё, что внутри.
 
 [Открыть первую версию](index.html)
@@ -100,15 +100,15 @@ steps = [
   { say = "Ставлю башни на каждый квартал. В центре выше, к окраинам ниже." },
   { write = "skyline.js", from = "${city}/skyline.js" },
   { sleep = 6 },
-  { cmd = "hegemon task step 'Башни стоят, в окнах горит свет'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Башни стоят, в окнах горит свет'", what = "Записать шаг" },
   { write = "rivals.js", from = "${city}/rivals.js" },
   { sleep = 45 },
-  { cmd = "hegemon task step 'Кира и Макс вышли на старт'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Кира и Макс вышли на старт'", what = "Записать шаг" },
   { sleep = 55 },
   { cmd = "git add -A && git commit -qm 'The city stands up in neon, Kira and Max run for it too' -m \"Task: $(git branch --show-current)\" && git log --oneline -1", what = "Закоммитить" },
-  { cmd = "git rebase -q main; hegemon task merge", what = "Влить в main" },
-  { cmd = "hegemon task land", what = "Влить в main" },
-  { cmd = """hegemon task done <<'END'
+  { cmd = "git rebase -q main; lunokod task merge", what = "Влить в main" },
+  { cmd = "lunokod task land", what = "Влить в main" },
+  { cmd = """lunokod task done <<'END'
 **Город встал в полный рост, а в нём бегут Кира и Макс.** Что взято, вырастает и загорается цветом хозяина.
 END""", what = "Сдать работу" },
   { say = "Готово." },
@@ -120,9 +120,9 @@ steps = [
   { say = "Набросаю несколько и оставлю три лучших." },
   { cmd = "mkdir -p design && cp ${icons}/*.png design/", what = "Нарисовать варианты" },
   { cmd = "git add -A && git commit -qm 'Three icons to choose from' && git log --oneline -1", what = "Закоммитить наброски" },
-  { cmd = "hegemon task step 'Три варианта нарисованы, сравниваю на домашнем экране'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Три варианта нарисованы, сравниваю на домашнем экране'", what = "Записать шаг" },
   { sleep = 40 },
-  { cmd = """hegemon task blocked <<'END'
+  { cmd = """lunokod task blocked <<'END'
 happened: Нарисовал три значка для «Захвати город». Все три хорошо видны на домашнем экране.
 need: decide Выбрать один.
 then: Поставлю его на приложение.
@@ -141,9 +141,9 @@ when = 'This task is hgm-\w+ ."Поставить на iPhone'
 steps = [
   { say = "Соберу приложение, как только в проекте будут и город, и значок." },
   { cmd = "until git cat-file -e main:skyline.js && git cat-file -e main:icon.png; do sleep 1; done 2>/dev/null; git rebase -q main; ls", what = "Дождаться города и значка" },
-  { cmd = "hegemon task step 'Приложение собрано'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Приложение собрано'", what = "Записать шаг" },
   { cmd = "xcrun simctl install ${phone} ${game}", what = "Поставить на iPhone" },
-  { cmd = """hegemon task done <<'END'
+  { cmd = """lunokod task done <<'END'
 **«Захвати город» стоит на вашем iPhone и на часах.** Значок на домашнем экране.
 END""", what = "Сдать работу" },
   { say = "Готово." },
@@ -155,7 +155,7 @@ END""", what = "Сдать работу" },
 when = 'This task is hgm-\w+ ."Голос тренера'
 steps = [
   { say = "Подсказки беру из ошибок, которые уже видит камера." },
-  { cmd = "hegemon task step 'Тренер замечает опущенные руки'", what = "Записать шаг" },
+  { cmd = "lunokod task step 'Тренер замечает опущенные руки'", what = "Записать шаг" },
   { cmd = "cat src/punch.js", what = "Посмотреть, как считаются удары" },
   { sleep = 100000 },
 ]
@@ -163,7 +163,7 @@ steps = [
 [[play]]
 when = 'Добавь спарринг'
 steps = [
-  { cmd = """hegemon task add --title "Спарринг с тенью" <<'END'
+  { cmd = """lunokod task add --title "Спарринг с тенью" <<'END'
 Телефон называет удар, боец бьёт, камера проверяет. С каждым раундом быстрее.
 END""", what = "Завести задачу" },
   { say = "Телефон будет называть удар, а камера проверять. Поставил следующей задачей." },
@@ -171,5 +171,5 @@ END""", what = "Завести задачу" },
 
 [[play]]
 when = '.'
-steps = [{ say = "<hegemon-silent/>" }]
+steps = [{ say = "<lunokod-silent/>" }]
 # (the last one is for the news of the tasks, which the chat has nothing to say to)

@@ -15,6 +15,6 @@ for d in range(days):
         if total % 500 == 7:
             report += 'Редкое слово: осьминог. ' + 'И ещё подробности. ' * 5
         json.dump(dict(id='D-' + key, key='hgm-' + key, title='%s, %d' % (what, total), text='Сделать: %s. Часть %d.' % (what, total), auto=False, created=at - 3600000, done=at,
-                       result=report, project=random.choice(['hegemon'] * 3 + ['meds']), status='done', order=0, updated=at, events=[]),
+                       result=report, project=random.choice(['lunokod'] * 3 + ['meds']), status='done', order=0, updated=at, events=[]),
                   open(S + 'hgm-' + key + '.json', 'w'))
 print(total, 'tasks')

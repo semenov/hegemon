@@ -5,7 +5,7 @@
   tools/pairs.py <dir> up more                     the same with other data: what few tasks have on their page (a limit, a review, things made, how it's done)
   tools/pairs.py <dir> shoot [<words>...]          the pairs whose names have one of the words, or all: <dir>/pairs/<name>.png, the app on the left
   tools/pairs.py <dir> again [<words>...]          the same, but the page alone is shot, beside the app's pictures from before: twice as fast after a change of web/
-  tools/pairs.py <dir> do app|web "<line>" ...     by hand, in the words of ios/HegemonUITests/Drive.swift; ends with a shot: <dir>/shots/hand.png
+  tools/pairs.py <dir> do app|web "<line>" ...     by hand, in the words of ios/LunokodUITests/Drive.swift; ends with a shot: <dir>/shots/hand.png
   tools/pairs.py <dir> page                        after a change of web/: builds it, puts it into the server and starts that anew
   tools/pairs.py <dir> tie                         ties the app and lets Safari in once more
   tools/pairs.py <dir> link                        a one-time link to the page, for another browser
@@ -13,8 +13,8 @@
 import json, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S, what, rest = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3:]
-PORT = 18571 + 100 * int(os.environ.get('HEGEMON_COPY') or 0)
-ENV = {k: v for k, v in os.environ.items() if k != 'HEGEMON_CHAT'} | dict(TOWER_STATE=S + '/state', TOWER_CONFIG=S + '/config.json', HEGEMON_SOCKET=S + '/state/local.sock', TOWER_AGENTS='staged', PATH=S + '/bin:' + os.environ['PATH'])
+PORT = 18571 + 100 * int(os.environ.get('LUNOKOD_COPY') or 0)
+ENV = {k: v for k, v in os.environ.items() if k != 'LUNOKOD_CHAT'} | dict(LUNOKOD_STATE=S + '/state', LUNOKOD_CONFIG=S + '/config.json', LUNOKOD_SOCKET=S + '/state/local.sock', LUNOKOD_AGENTS='staged', PATH=S + '/bin:' + os.environ['PATH'])
 run = lambda *a, **k: subprocess.run(a, check=True, **k)
 read = lambda f: open(f'{S}/{f}').read().strip()
 GARDEN, STENO, ATLAS = 'aaaaaaa7-1111-4222-8333-444444444444', 'dddddddd-3333-4222-8333-444444444444', 'dddddddd-1111-4222-8333-444444444444'
@@ -105,15 +105,15 @@ def stage():
     shutil.copy(HERE + '/tools/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
 
 def serve():
-    log = open(S + '/serve.log', 'a'); p = subprocess.Popen([S + '/bin/hegemon', 'serve'], env=ENV, stdout=log, stderr=log, start_new_session=True); open(S + '/server.pid', 'w').write(str(p.pid)); time.sleep(3)
+    log = open(S + '/serve.log', 'a'); p = subprocess.Popen([S + '/bin/lunokod', 'serve'], env=ENV, stdout=log, stderr=log, start_new_session=True); open(S + '/server.pid', 'w').write(str(p.pid)); time.sleep(3)
 def stop(name):
     try: os.kill(int(read(name + '.pid')), signal.SIGTERM); os.remove(f'{S}/{name}.pid'); time.sleep(1)
     except (OSError, ValueError): pass
 def build():
-    run(HERE + '/tools/go.sh', 'build', '-o', S + '/hegemon.new', '.', cwd=HERE + '/backend'); os.makedirs(S + '/bin', exist_ok=True); os.replace(S + '/hegemon.new', S + '/bin/hegemon')
+    run(HERE + '/tools/go.sh', 'build', '-o', S + '/lunokod.new', '.', cwd=HERE + '/backend'); os.makedirs(S + '/bin', exist_ok=True); os.replace(S + '/lunokod.new', S + '/bin/lunokod')
 def link():
     for _ in range(30): # on a busy computer the door opens some seconds after the server has begun
-        r = subprocess.run([S + '/bin/hegemon', 'web', '--link'], env=ENV, capture_output=True, text=True); m = re.search(r'http://\S+', r.stdout)
+        r = subprocess.run([S + '/bin/lunokod', 'web', '--link'], env=ENV, capture_output=True, text=True); m = re.search(r'http://\S+', r.stdout)
         if m: return m[0]
         time.sleep(1)
     sys.exit(r.stderr)
@@ -152,7 +152,7 @@ def pairs():
         'task-change': (app('sleep 4', at=f'-demoTask|{GARDEN}/T-hgm-chng22|-demoChanges|Sources/Garden/Garden.swift'), web(f'#/chat/{GARDEN}/task/T-hgm-chng22/changes/4')),
         'file': (app('sleep 4', at='-demoFiles|garden|-demoOpenFile|README.md'), web('#/files/garden/at/README.md')),
         'file-menu': (app('sleep 4', 'tap file.menu', 'sleep 1', at='-demoFiles|garden|-demoOpenFile|README.md'), web('#/files/garden/at/README.md', 'tap Ещё', 'sleep 1')),
-        'file-code': (app('sleep 4', at='-demoFiles|garden|-demoOpenFile|hegemon.json'), web('#/files/garden/at/hegemon.json')),
+        'file-code': (app('sleep 4', at='-demoFiles|garden|-demoOpenFile|lunokod.json'), web('#/files/garden/at/lunokod.json')),
         'topics': (app('tap Темы'), web('#/', 'tap Темы')),
         'search': (app('tap Поиск', 'sleep 1', 'type ga'), web('#/', 'tap Поиск', 'sleep 1', 'type ga')),
         'inbox': (app('tap list.inbox'), web('#/inbox')), 'inbox-2': (app('tap list.inbox', 'up'), web('#/inbox', 'up')),
@@ -192,7 +192,7 @@ def sheet(name, sides):
     o = Image.new('RGB', (1130, max(i.height for i in ims)), 'white'); [o.paste(i, (k * 570, 0)) for k, i in enumerate(ims)]; o.save(f'{S}/pairs/{name}.png')
 
 def tie():
-    page = link(); open(S + '/page', 'w').write(page.split('#')[0]); pair = re.search(r'hegemon://\S+', run(S + '/bin/hegemon', 'pair', '--no-wait', env=ENV, capture_output=True, text=True).stdout)[0]
+    page = link(); open(S + '/page', 'w').write(page.split('#')[0]); pair = re.search(r'lunokod://\S+', run(S + '/bin/lunokod', 'pair', '--no-wait', env=ENV, capture_output=True, text=True).stdout)[0]
     for k, v in (('AppleLanguages', ['-array', 'ru-RU']), ('AppleLocale', ['ru_RU'])): subprocess.run(['xcrun', 'simctl', 'spawn', read('sim'), 'defaults', 'write', '-g', k, *v]) # the page goes by Safari's
     drive([f'launch {RU}|-pairLink|{pair}', 'sleep 12', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
 
@@ -201,7 +201,7 @@ if what == 'up':
     os.makedirs(S + '/bin', exist_ok=True); build(); run(HERE + '/tools/go.sh', 'build', '-o', S + '/relayd', '.', cwd=HERE + '/relay'); stage()
     log = open(S + '/relay.log', 'w'); p = subprocess.Popen([S + '/relayd'], env=os.environ | dict(PORT=str(PORT), DATA_DIR=S + '/data', MAIL_FILE=S + '/letter.txt', PUBLIC_URL=f'http://127.0.0.1:{PORT}'), stdout=log, stderr=log, start_new_session=True); open(S + '/relay.pid', 'w').write(str(p.pid)); time.sleep(1); serve()
     sim = run(HERE + '/tools/sim.sh', capture_output=True, text=True).stdout.strip(); open(S + '/sim', 'w').write(sim)
-    subprocess.run(['xcrun', 'simctl', 'uninstall', sim, 'ai.semenov.hegemon'])
+    subprocess.run(['xcrun', 'simctl', 'uninstall', sim, 'app.lunokod'])
     runs = rest[0] if rest else HERE + '/ios/build/sim/Build/Products'
     d = subprocess.Popen([HERE + '/tools/drive.sh', 'start', S + '/drive', runs, sim], start_new_session=True); open(S + '/drive.pid', 'w').write(str(d.pid))
     tie()

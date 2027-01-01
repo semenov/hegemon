@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writing in a chat on Android, tried on this copy's emulator against a relay and a server of its own, with a stand-in for Claude (docs/android.md,
 Writing in a chat): send, the queue, Stop, ready answers, the agent's questions and permissions, the draft and what isn't sent through the app's end, a project's first message.
-  tools/android.sh run && tools/android-writing.py <dir with relayd, hegemon and client.test> [port]
+  tools/android.sh run && tools/android-writing.py <dir with relayd, lunokod and client.test> [port]
 As android-connection.py; some three minutes, or one with `short` after the port: only a project's first message, with the keyboard."""
 import json, os, re, sys, time
 sys.dont_write_bytecode = True
@@ -25,7 +25,7 @@ def field():
 def send(text): write(text); tap('Send')
 def does(*steps):
     """Said from another device, `input` can't type this. The chat isn't pulled to what nobody here waited for: the button leads there."""
-    call('a', dict(TOWER_SEND_TEXT='<<<' + json.dumps(steps) + '>>>')); time.sleep(0.7)
+    call('a', dict(LUNOKOD_SEND_TEXT='<<<' + json.dumps(steps) + '>>>')); time.sleep(0.7)
     if seen('To the end of the chat'): tap('To the end of the chat')
 def away():
     shell('input keyevent HOME'); time.sleep(1.5); shell(f'am kill {APP}')

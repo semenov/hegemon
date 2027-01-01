@@ -1,5 +1,5 @@
 """Drafts of installing an agent and signing in from the app (hgm-65uzfd): draft.sh turns them into pictures."""
-F = "../../ios/Hegemon/Fonts/"
+F = "../../ios/Lunokod/Fonts/"
 CSS = "".join(f"@font-face{{font-family:E;src:url({F}Exo2-{n}.ttf);font-weight:{w}}}" for n, w in (("Regular", 400), ("Medium", 500), ("SemiBold", 600), ("Bold", 700)))
 CSS += f"@font-face{{font-family:M;src:url({F}JetBrainsMono-Regular.ttf)}}" + """
 *{box-sizing:border-box;margin:0}
@@ -56,13 +56,13 @@ def st(ic, t, c="#ECECEE"): return f'<div class="row" style="gap:12px;font-size:
 s2 = nav + '<div class="h1">Вход в Claude</div><div class="lead">Вы за этим Маком, поэтому код не нужен: войдите на странице, которая открылась в браузере.</div>'
 s2 += st(ok, "Claude Code установлен", "#8B8B93") + st('<span class="spin"></span>', "Жду вход в браузере") + '<div class="bot"><div class="dull">Открыть страницу ещё раз</div><div class="later">Отмена</div></div>'
 s3 = nav + '<div class="h1">Вход в Claude</div><div class="lead">Claude Code установлен. Войти в Claude с телефона нельзя: Anthropic не разрешает другим приложениям передавать код входа.</div>'
-s3 += '<div class="card"><div class="nm" style="font-size:16.5px">На MacBook Air</div><div class="p">Откройте там Hegemon и нажмите «Войти». Откроется браузер.</div></div>'
+s3 += '<div class="card"><div class="nm" style="font-size:16.5px">На MacBook Air</div><div class="p">Откройте там Lunokod и нажмите «Войти». Откроется браузер.</div></div>'
 s3 += '<div class="card"><div class="nm" style="font-size:16.5px">Или в терминале, хоть по ssh</div><div class="code">claude auth login</div></div>'
 s3 += '<div class="bot"><div class="row mut" style="justify-content:center;gap:10px;font-size:15px;padding-bottom:16px"><span class="spin"></span>Замечу сам, когда вы войдёте</div><div class="dull">Выбрать другую подписку</div></div>'
 s4 = nav + '<div class="h1">Не получилось</div><div class="lead">Не удалось связаться с сайтом, откуда идёт загрузка. Проверьте интернет на MacBook Air.</div>'
 s4 += '<div class="card"><div class="p" style="margin:0">Что сказал установщик</div><div class="code" style="font-size:12.5px;line-height:18px;color:#8B8B93">curl: (6) Could not resolve host: claude.ai</div></div><div class="card"><div class="nm" style="font-size:16px">Поставить самому</div><div class="code" style="font-size:12.5px">curl -fsSL https://claude.ai/install.sh | bash</div></div>'
 s4 += '<div class="bot"><div class="go">Попробовать снова</div><div class="later">Позже</div></div>'
-page("signin", cell("ChatGPT и OpenCode", "С любого устройства: код вводится на их странице", s1), cell("Claude и Google за этим Маком", "Агент сам открывает браузер и сам узнаёт, что вы вошли", s2), cell("Claude и Google с телефона", "Код пришлось бы проводить через Hegemon, поэтому так", s3), cell("Установка сорвалась", "Что случилось, повтор и запасной путь", s4))
+page("signin", cell("ChatGPT и OpenCode", "С любого устройства: код вводится на их странице", s1), cell("Claude и Google за этим Маком", "Агент сам открывает браузер и сам узнаёт, что вы вошли", s2), cell("Claude и Google с телефона", "Код пришлось бы проводить через Lunokod, поэтому так", s3), cell("Установка сорвалась", "Что случилось, повтор и запасной путь", s4))
 
 # --- the chat
 bub = lambda t: f'<div style="display:flex;justify-content:flex-end;padding:0 16px 18px"><div style="background:#2E2E34;border-radius:20px;padding:12px 16px;font-size:17px;line-height:22px;max-width:300px">{t}</div></div>'

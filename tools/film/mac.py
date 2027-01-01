@@ -5,9 +5,9 @@ import json, os, re, shutil, signal, subprocess, time
 
 from shoot import LANG, LOCALE, SPEAKS, Phone, Stage, filled, finish, notes, root, run, say, until
 
-VM = root + '/tools/vm.sh'; RUN = os.path.expanduser('~/.hegemon/vm/run')
+VM = root + '/tools/vm.sh'; RUN = os.path.expanduser('~/.lunokod/vm/run')
 RELAY, FILES = 18480, 18481 # tools/vm/world.sh
-APP = '/Applications/Hegemon.app'
+APP = '/Applications/Lunokod.app'
 
 
 def ssh(cmd, check=True): return run(VM, 'ssh', cmd, check=check)
@@ -22,9 +22,9 @@ class Mac:
         there = lambda: run(VM, 'ssh', 'echo in', check=False).strip() == 'in'
         if not there() and not (os.path.exists(RUN + '/screen') and any(time.sleep(3) or there() for _ in range(5))):
             say('the virtual Mac is starting')
-            self.log = open('/tmp/hegemon-film-vm.log', 'w')
-            self.p = subprocess.Popen(['hegemon', 'make', '--memory', '6G', '--', VM, 'up'] if os.environ.get('HEGEMON_CHAT') else [VM, 'up'], env={**os.environ, 'HEGEMON_VM_UNSIGNED': '1'}, stdout=self.log, stderr=subprocess.STDOUT)
-            until(lambda: 'on: tools/vm.sh' in open('/tmp/hegemon-film-vm.log').read() or self.p.poll() is not None, 1800, 'the virtual Mac does not start')
+            self.log = open('/tmp/lunokod-film-vm.log', 'w')
+            self.p = subprocess.Popen(['lunokod', 'make', '--memory', '6G', '--', VM, 'up'] if os.environ.get('LUNOKOD_CHAT') else [VM, 'up'], env={**os.environ, 'LUNOKOD_VM_UNSIGNED': '1'}, stdout=self.log, stderr=subprocess.STDOUT)
+            until(lambda: 'on: tools/vm.sh' in open('/tmp/lunokod-film-vm.log').read() or self.p.poll() is not None, 1800, 'the virtual Mac does not start')
         if ssh('cat ~/.film 2>/dev/null', check=False).strip() != 'ready ' + LANG: self.dress()
 
     def dress(self):
@@ -34,8 +34,8 @@ sudo scutil --set ComputerName MacBook; sudo scutil --set LocalHostName MacBook
 defaults write com.apple.WindowManager StandardHideWidgets -bool true; defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
 defaults write com.apple.finder ShowHardDrivesOnDesktop -bool false; defaults write com.apple.finder CreateDesktop -bool false
 defaults write com.apple.dock persistent-apps -array; defaults write com.apple.dock show-recents -bool false; defaults write com.apple.dock tilesize -int 56
-mkdir -p ~/.local/bin ~/.config/hegemon; echo ready {LANG} > ~/.film""")
-        with_app = root + '/ios/build/mac/Build/Products/Debug-maccatalyst/Hegemon.app'
+mkdir -p ~/.local/bin ~/.config/lunokod; echo ready {LANG} > ~/.film""")
+        with_app = root + '/ios/build/mac/Build/Products/Debug-maccatalyst/Lunokod.app'
         if not os.path.exists(with_app): raise SystemExit('build the app for the Mac first: docs/film.md, Before the first time')
         run(VM, 'put', with_app, '/Applications')
         ssh(f'''defaults write com.apple.dock persistent-apps -array-add '<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>{APP}</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>' ''')
@@ -44,9 +44,9 @@ mkdir -p ~/.local/bin ~/.config/hegemon; echo ready {LANG} > ~/.film""")
 
     def anew(self):
         """As if the app had never been there."""
-        ssh('''setopt nonomatch; osascript -e 'quit app id "ai.semenov.hegemon"' 2>/dev/null; pkill -x Hegemon; launchctl bootout gui/$(id -u)/ai.semenov.hegemon 2>/dev/null; pkill -x hegemon; killall usernoted NotificationCenter
-rm -rf ~/.local/bin ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Application\\ Support/*egemon* ~/Library/Logs/hegemon* ~/.config/hegemon ~/Dev ~/Library/Saved\\ Application\\ State/{ai.semenov.hegemon,com.apple.finder}*; defaults write com.apple.finder NSQuitAlwaysKeepsWindows -bool false; killall -9 Finder
-defaults delete ai.semenov.hegemon 2>/dev/null; mkdir -p ~/.local/bin ~/.config/hegemon; true''', check=False)
+        ssh('''setopt nonomatch; osascript -e 'quit app id "app.lunokod"' 2>/dev/null; pkill -x Lunokod; launchctl bootout gui/$(id -u)/app.lunokod.server 2>/dev/null; pkill -x lunokod; killall usernoted NotificationCenter
+rm -rf ~/.local/bin ~/Library/LaunchAgents/app.lunokod.server.plist ~/Library/Application\\ Support/*unokod* ~/Library/Logs/lunokod* ~/.config/lunokod ~/Dev ~/Library/Saved\\ Application\\ State/{app.lunokod,com.apple.finder}*; defaults write com.apple.finder NSQuitAlwaysKeepsWindows -bool false; killall -9 Finder
+defaults delete app.lunokod 2>/dev/null; mkdir -p ~/.local/bin ~/.config/lunokod; true''', check=False)
         time.sleep(3)
         for _ in range(2): screen('key', 'cmd+w'); time.sleep(.5) # Finder comes back with a window
 
@@ -66,7 +66,7 @@ defaults delete ai.semenov.hegemon 2>/dev/null; mkdir -p ~/.local/bin ~/.config/
         self.ways.append(p); time.sleep(2)
 
     def record(self, to):
-        p = subprocess.Popen([os.path.expanduser('~/.hegemon/vm/bin/screen'), open(RUN + '/screen').read().strip(), 'record', to], stdout=subprocess.PIPE, text=True)
+        p = subprocess.Popen([os.path.expanduser('~/.lunokod/vm/bin/screen'), open(RUN + '/screen').read().strip(), 'record', to], stdout=subprocess.PIPE, text=True)
         return p, float(p.stdout.readline())
 
     def end(self):
@@ -119,7 +119,7 @@ def shoot(takes, F, port, key, phones):
                 if t['begins'] == 'install': # the app alone; what it installs is from the virtual Mac's own relay
                     # The stand-in agent waits in ~ until a step puts it in place. A git, by name only: without one the app offers to install it.
                     run(VM, 'put', root + '/tools/vm/claude.pl', '.')
-                    ssh(f"""D=/Library/Developer/CommandLineTools; sudo mkdir -p $D/usr/bin $D/usr/lib; sudo touch $D/usr/lib/libxcrun.dylib $D/usr/bin/xcrun; printf '#!/bin/sh\\necho git version 2.50.1\\n' | sudo tee $D/usr/bin/git >/dev/null; sudo chmod +x $D/usr/bin/*; sudo xcode-select -s $D; echo '{{"relay": "ws://127.0.0.1:{RELAY}"}}' > ~/.config/hegemon/config.json""")
+                    ssh(f"""D=/Library/Developer/CommandLineTools; sudo mkdir -p $D/usr/bin $D/usr/lib; sudo touch $D/usr/lib/libxcrun.dylib $D/usr/bin/xcrun; printf '#!/bin/sh\\necho git version 2.50.1\\n' | sudo tee $D/usr/bin/git >/dev/null; sudo chmod +x $D/usr/bin/*; sudo xcode-select -s $D; echo '{{"relay": "ws://127.0.0.1:{RELAY}"}}' > ~/.config/lunokod/config.json""")
                     app += f" -relay ws://127.0.0.1:{RELAY} -installFrom http://127.0.0.1:{RELAY}"
                 else:
                     stage = Stage(port, t.get('world', 'new')); mac.way(port); app += f" -relay ws://127.0.0.1:{port}"

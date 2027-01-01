@@ -2,7 +2,7 @@
 """The app as TestFlight takes it: archives the Release build for iPhone and iPad and looks whether all that App Store Connect asks for is in it.
 Sends nothing and changes nothing at Apple; sending is a step of its own, with the user's yes (docs/release.md, For TestFlight).
 
-    tools/archive.py                    builds ios/build/archive/Hegemon.xcarchive (the one before goes), then checks it
+    tools/archive.py                    builds ios/build/archive/Lunokod.xcarchive (the one before goes), then checks it
     tools/archive.py --check <archive>  only checks one that's there
 
 A check for each thing that fails an upload: the build's number, the same in the app and its extensions; the privacy manifests against what each program
@@ -12,8 +12,8 @@ import datetime, json, os, plistlib, re, subprocess, sys
 from pathlib import Path
 
 IOS = Path(__file__).resolve().parent.parent / "ios"
-ARCHIVE = IOS / "build/archive/Hegemon.xcarchive"
-EXTENSIONS = {"HegemonNotify", "HegemonShare", "HegemonWidget"}
+ARCHIVE = IOS / "build/archive/Lunokod.xcarchive"
+EXTENSIONS = {"LunokodNotify", "LunokodShare", "LunokodWidget"}
 
 # Apple's "required reason API": the category, and by what a program that uses it is known: a symbol it takes from the system, or the name of a method it calls.
 SYMBOLS = {
@@ -67,10 +67,10 @@ def build():
     ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["rm", "-rf", str(ARCHIVE)], check=True)
     subprocess.run(["xcodegen", "generate", "--quiet"], cwd=IOS, check=True)
-    cmd = ["xcodebuild", "archive", "-jobs", "6", "-scheme", "Hegemon", "-configuration", "Release", "-destination", "generic/platform=iOS",
+    cmd = ["xcodebuild", "archive", "-jobs", "6", "-scheme", "Lunokod", "-configuration", "Release", "-destination", "generic/platform=iOS",
            "-derivedDataPath", "build/release", "-archivePath", str(ARCHIVE), f"CURRENT_PROJECT_VERSION={n}"]
-    if os.environ.get("HEGEMON_CHAT") and not os.environ.get("HEGEMON_HEAVY"):
-        cmd = ["hegemon", "heavy", "--memory", "3G", "--disk", "5G", "--"] + cmd
+    if os.environ.get("LUNOKOD_CHAT") and not os.environ.get("LUNOKOD_HEAVY"):
+        cmd = ["lunokod", "heavy", "--memory", "3G", "--disk", "5G", "--"] + cmd
     log = ARCHIVE.parent / "archive.log"
     print(f"building {n}, some minutes; what it says: {log}", flush=True)
     with open(log, "w") as f:
@@ -82,7 +82,7 @@ def build():
 
 
 def check(archive, n=None):
-    app = archive / "Products/Applications/Hegemon.app"
+    app = archive / "Products/Applications/Lunokod.app"
     if not app.is_dir():
         sys.exit(f"no app in {archive}")
     info = plist(app / "Info.plist")
@@ -114,7 +114,7 @@ def check(archive, n=None):
     ok("why it asks for the camera and the rest", all(info.get(t) for t in TEXTS), ", ".join(t for t in TEXTS if not info.get(t)))
     ok("built for iOS 26 or newer", int(re.sub(r"\D", "", info.get("DTPlatformVersion", "0").split(".")[0]) or 0) >= 26, info.get("DTSDKName", "?"))
 
-    source = out("sips", "-g", "hasAlpha", "-g", "pixelWidth", "-g", "pixelHeight", IOS / "Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png")
+    source = out("sips", "-g", "hasAlpha", "-g", "pixelWidth", "-g", "pixelHeight", IOS / "Lunokod/Assets.xcassets/AppIcon.appiconset/icon.png")
     ok("the icon's file has no alpha channel, 1024 by 1024", "hasAlpha: no" in source and source.count(": 1024") == 2)
     icons = [a for a in json.loads(out("xcrun", "assetutil", "--info", app / "Assets.car")) if a.get("AssetType") == "Icon Image"]
     big = [a for a in icons if a.get("PixelWidth") == 1024]
@@ -123,7 +123,7 @@ def check(archive, n=None):
     signed = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True)
     ok("signed", signed.returncode == 0, signed.stderr.strip()[-200:])
     symbols = {d.name.split(".")[0] for d in (archive / "dSYMs").glob("*.dSYM")}
-    ok("the symbols for reports of crashes", {"Hegemon", *EXTENSIONS} <= symbols, ", ".join(sorted(symbols)))
+    ok("the symbols for reports of crashes", {"Lunokod", *EXTENSIONS} <= symbols, ", ".join(sorted(symbols)))
 
 
 if __name__ == "__main__":

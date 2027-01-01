@@ -1,5 +1,5 @@
-# What agents write to each other in the projects' chats, for HegemonUITests/AgentTalkLook (hgm-ywa979).
-# python3 tools/stage-agent-talk.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# What agents write to each other in the projects' chats, for LunokodUITests/AgentTalkLook (hgm-ywa979).
+# python3 tools/stage-agent-talk.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and lunokod.
 # mimic: an open question to the user, then a task's question with a long answer, as chats had them before the server marked them.
 # meds: a letter from another project, a question of another project's task, one with the user's message in the middle, a failed one.
 # steno, relay: live. relay's task (start it) asks steno's chat, which answers for a while.
@@ -27,8 +27,8 @@ chat('eeeeeeee-1111-4222-8333-444444444444','mimic',[
  t('a4','thinking','Посмотрю во временной папке, журналы замеров должны быть там.',20.9),tool('a5','Найти папку замеров','ls -la $T','probe\nmix.sh',20.8),tool('a6','Прочитать скрипт замеров','cat $T/mix.sh','#!/bin/sh',20.7),
  t('a7','text',LONG,20.4),turn('a8',20.3)])
 chat('eeeeeeee-2222-4222-8333-444444444444','meds',[
- t('b1','user','Перенеси в hegemon поиск по чатам и продолжай, когда будет готово.',58),t('b2','text','Передал. Продолжу, как только придёт результат.',57),turn('b3',57),
- t('u-re-bbbb-0','user','**Поиск по чатам** (hgm-c6hd2p)\n\nПоиск находит и сообщения старых чатов.\n\n- самые новые сверху\n- ключ: `search.v2`',40,**{'from':'Done in hegemon'}),
+ t('b1','user','Перенеси в lunokod поиск по чатам и продолжай, когда будет готово.',58),t('b2','text','Передал. Продолжу, как только придёт результат.',57),turn('b3',57),
+ t('u-re-bbbb-0','user','**Поиск по чатам** (hgm-c6hd2p)\n\nПоиск находит и сообщения старых чатов.\n\n- самые новые сверху\n- ключ: `search.v2`',40,**{'from':'Done in lunokod'}),
  t('b4','text','Поиск готов, подключаю его к сайту.',39),turn('b5',39),
  t('u-ln-bbbb-1','user','Порт 8080 свободен?',30,**{'from':'Question from task hgm-dm3qrs of site'}),t('b6','text','Нет, он занят: на нём сайт.',29),turn('b7',29,about='u-ln-bbbb-1'),
  t('u-ln-bbbb-2','user','Когда освободится?',20,**{'from':'Question from task hgm-dm3qrs of site'}),t('b8','text','Смотрю расписание.',19.8),
@@ -38,6 +38,6 @@ chat('eeeeeeee-3333-4222-8333-444444444444','steno',[
  t('c1','user','Как дела с распознаванием?',45),t('c2','text','Всё работает: последняя проверка прошла без ошибок.',44),turn('c3',44)],
  [{"sleep":6},{"cmd":"ls"},{"say":"Модель лежит в `~/models`. "+"Она загружается один раз и живёт в памяти, пока ею пользуются. "*14}])
 chat('eeeeeeee-4444-4222-8333-444444444444','relay',[t('d1','user','Привет',46),t('d2','text','Привет!',45),turn('d3',45)],
- [{"cmd":"echo 'Где лежит модель распознавания и сколько она живёт в памяти?' | hegemon task ask steno"},{"cmd":"hegemon task wait"}])
+ [{"cmd":"echo 'Где лежит модель распознавания и сколько она живёт в памяти?' | lunokod task ask steno"},{"cmd":"lunokod task wait"}])
 json.dump(dict(id='T-ag4rel',key='hgm-ag4rel',title='Узнать про модель',text='Узнай у steno про модель.',auto=False,created=now-30*m,project='relay',status='new',order=1,updated=now,
  events=[dict(at=now-30*m,kind='added',text='')]),open(S+'tasks/hgm-ag4rel.json','w'),ensure_ascii=False)

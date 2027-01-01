@@ -1,7 +1,7 @@
 """A task on the stand-in for Antigravity (tools/agy-mock.py, first in PATH as `agy`) that needs a step only the user can allow
 (backend/permits.go). For a scratch server that's stopped: stage-permit.py <S> <projects dir>; it needs S/state/{chats,tasks}.
 In the task's own time: the step is left to the user, the task reports, waits; after Allow it runs the step (built.txt in the
-project) and is done. TaskScreen/testQuestion with TOWER_CHAT=eeeeeeee-1111-4222-8333-444444444444, TOWER_TAP=Разрешить."""
+project) and is done. TaskScreen/testQuestion with LUNOKOD_CHAT=eeeeeeee-1111-4222-8333-444444444444, LUNOKOD_TAP=Разрешить."""
 import json, os, subprocess, sys, time
 S, P = sys.argv[1], os.path.join(sys.argv[2], "steno")
 now = int(time.time() * 1000)
@@ -12,7 +12,7 @@ for c in (["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.name=t", "-c"
     subprocess.run(["git", "-C", P, *c], check=True)
 n = S + "/turns"
 words = "Задача: поставить пробное приложение Steno Lab на ваш iPhone и замерить на нём скорость распознавания. Для этого его надо собрать и подписать под ваш телефон. Без этого шага замеры останутся только с Мака."
-steps = [{"cmd": f"echo x >> {n}; case $(wc -l < {n} | tr -d ' ') in 2) echo '{words}' | hegemon task blocked;; 4) echo 'Приложение собрано и стоит на телефоне.' | hegemon task done;; esac"},
+steps = [{"cmd": f"echo x >> {n}; case $(wc -l < {n} | tr -d ' ') in 2) echo '{words}' | lunokod task blocked;; 4) echo 'Приложение собрано и стоит на телефоне.' | lunokod task done;; esac"},
          {"cmd": "cd . && sh build.sh -destination 'id=00000000-TEST' -derivedDataPath build -allowProvisioningUpdates build", "ask": 1}]
 json.dump(dict(id="T-permit", key="hgm-pnnr6y", title="Пробное распознавание на iPhone", text="Попробовать распознавание прямо на iPhone. <<<" + json.dumps(steps, ensure_ascii=False) + ">>>",
                agreed="Да, поставить Steno Lab на iPhone и замерить", auto=True, created=now, project="steno", status="new", order=0, updated=now, model="ag:gemini-helium-medium"),

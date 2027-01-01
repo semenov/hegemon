@@ -37,7 +37,7 @@ class H(BaseHTTPRequestHandler):
                 t="".join(c.get("text","") for c in x["content"])
                 m=re.search(r".*<<<(.*?)>>>",t,re.S)  # the last: a handed-over conversation may have its own
                 if m: steps=[expand(x) for x in json.loads(m[1])]; done=0
-                elif t.startswith("<hegemon-note>") and done<sum("call" in x or "custom" in x for x in steps): pass  # the app's word in the middle of the work (a step left to the user): it goes on
+                elif t.startswith("<lunokod-note>") and done<sum("call" in x or "custom" in x for x in steps): pass  # the app's word in the middle of the work (a step left to the user): it goes on
                 elif "<environment_context>" not in t and "instructions" not in t[:60].lower(): steps=[{"say":"Heard: "+t[-300:]}]; done=0
             elif x.get("type") in("function_call_output","custom_tool_call_output"): done+=1
         s.send_response(200); s.send_header("Content-Type","text/event-stream"); s.send_header("Connection","close"); s.end_headers()

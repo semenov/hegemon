@@ -7,7 +7,7 @@ iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
 for d in ('state/chats', 'state/tasks', 'projects/doer', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
 open(f'{S}/bin/claude', 'w').write('#!/bin/sh\nexec sleep 100000\n'); os.chmod(f'{S}/bin/claude', 0o755)
 # The lists of models as the real server has them: nothing private is in these files.
-real = os.path.expanduser('~/Library/Application Support/hegemon/')
+real = os.path.expanduser('~/Library/Application Support/lunokod/')
 for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
     if os.path.exists(real + f + '.json'): shutil.copy(real + f + '.json', S + '/state/')
 json.dump({a: dict(id=a, state='ready') for a in ('claude', 'codex', 'opencode', 'antigravity')}, open(S + '/state/agents.json', 'w'))

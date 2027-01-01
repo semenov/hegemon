@@ -4,7 +4,7 @@ import json, random, sys, time
 S, days, most = sys.argv[1] + '/state/tasks/', int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 14
 random.seed(5)
 now, total, m = int(time.time() * 1000), 0, 60000
-names = ['hegemon'] * 6 + ['weather'] * 3 + ['photo-book', 'meds', 'bakery'] + ['recipes', 'garden', 'travel', 'a-very-long-project-name'] * (days > 3)
+names = ['lunokod'] * 6 + ['weather'] * 3 + ['photo-book', 'meds', 'bakery'] + ['recipes', 'garden', 'travel', 'a-very-long-project-name'] * (days > 3)
 who = [('', 'claude-opus-5-6')] * 9 + [('', 'claude-sonnet-5-6')] * 3 + [('cx:gpt-6-luna', ''), ('go:deepseek-v4.1-flash', '')]
 for d in range(days):
     for i in range(random.randint(1, most)):

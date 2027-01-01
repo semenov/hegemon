@@ -5,7 +5,7 @@ First tools/speed-server.py <dir> <port> <server> <tasks> hold, in the backgroun
 tools/speed-app.py <sim> <dir> [start] [chat] [scroll] [idle] [memory]"""
 import importlib.util, os, pathlib, re, subprocess, sys, time
 sim, S, *parts = sys.argv[1:]; parts = parts or ["start", "chat", "scroll", "idle", "memory"]
-app, tools = "ai.semenov.hegemon", pathlib.Path(__file__).resolve().parent
+app, tools = "app.lunokod", pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("cost", tools / "process-cost.py"); cost = importlib.util.module_from_spec(spec); spec.loader.exec_module(cost)
 CHAT = "aaaaaaaa-1111-4222-8333-444444444444"; OTHERS = [f"bbbbbbbb-1111-4222-8333-{i:012}" for i in range(12)]
 run = lambda *a: subprocess.run(a, capture_output=True, text=True)

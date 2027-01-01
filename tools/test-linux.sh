@@ -1,14 +1,14 @@
 #!/bin/zsh
 # The backend's tests on Linux, in a container (Docker has to be running): tools/test-linux.sh [<test's regexp>]
-# The code goes in read-only and is copied there; Go's build cache stays in the volume hegemon-linux-go.
+# The code goes in read-only and is copied there; Go's build cache stays in the volume lunokod-linux-go.
 # What needs macOS is skipped there. See docs/testing.md, Linux.
 root=${0:A:h:h}
-docker run --rm -v $root:/src:ro -v $(go env GOMODCACHE):/mod:ro -v hegemon-linux-go:/cache \
+docker run --rm -v $root:/src:ro -v $(go env GOMODCACHE):/mod:ro -v lunokod-linux-go:/cache \
   -e GOMODCACHE=/mod -e GOCACHE=/cache -e GOFLAGS=-buildvcs=false -e ONLY="${1:-.}" golang:1.27 bash -c '
 command -v python3 >/dev/null || { apt-get update -qq && apt-get install -y -qq python3 >/dev/null; } || exit 1
 useradd -m me; mkdir /w; cp -R /src/backend /src/tools /w; chown -R me /w /cache
 cat > /run.sh <<"S"
-cd /w/backend && go build -o /tmp/hegemon . && go test -c -o /tmp/heg.test . || exit 1
+cd /w/backend && go build -o /tmp/lunokod . && go test -c -o /tmp/heg.test . || exit 1
 /tmp/heg.test -test.list "$ONLY" | grep ^Test | awk "{print > (\"/tmp/part.\" (NR%4))}"
 pids=; bad=0
 for p in /tmp/part.?; do

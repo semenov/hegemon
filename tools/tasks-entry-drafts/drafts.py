@@ -1,6 +1,6 @@
 """Drafts of the Tasks block and the screen behind it (hgm-enuvun), on made-up tasks.
 python3 drafts.py writes home.html and screens.html; draft.sh turns them into pictures."""
-F = "../../ios/Hegemon/Fonts/"
+F = "../../ios/Lunokod/Fonts/"
 CSS = """
 @font-face{font-family:E;src:url(%sExo2-Regular.ttf);font-weight:400}
 @font-face{font-family:E;src:url(%sExo2-Medium.ttf);font-weight:500}
@@ -72,7 +72,7 @@ def chat(name, text, when, line=None, on=False):
     run = f'<div class="row" style="height:42px;background:#212125;border-radius:13px;border-left:4px solid #5CF2CF;margin-top:10px;padding:0 12px;font-size:16.5px">{line}<span class="sp"></span>{chev()}</div>' if line else ""
     return f'<div style="display:flex;padding:14px 16px 0 0">{dot}<div style="flex:1"><div class="row"><b style="font-size:18.5px;font-weight:600">{name}</b><span class="sp"></span><span class="fnt" style="font-size:15px">{when}</span></div><div class="mut" style="font-size:16px;line-height:20px;margin-top:4px">{text}</div>{run}</div></div>'
 def home(block):
-    return f'''<div class="ph" style="height:560px"><div style="font-size:32px;font-weight:700;padding:22px 20px 10px">Hegemon</div>
+    return f'''<div class="ph" style="height:560px"><div style="font-size:32px;font-weight:700;padding:22px 20px 10px">Lunokod</div>
 <div class="row mut" style="padding:0 16px 8px 20px;font-size:15px"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE9A;margin-right:7px"></span>MacBook Pro<span class="sp"></span>Session limits</div>
 <div class="counts" style="margin:0 16px 10px">{ring(26, "Claude")}{ring(12, "Codex")}{ring(4, "OpenCode")}{ring(28, "Antigravity")}</div>
 {block}<div style="height:4px"></div>{chat("bakery", "The menu page is ready, prices are taken from the spreadsheet.", "2m", "Photos for the menu page", True)}{chat("weather", "Added the wind and the rain for three days ahead.", "1h")}<div class="fade"></div></div>'''

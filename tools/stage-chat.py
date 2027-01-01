@@ -6,7 +6,7 @@ iso=lambda ago: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now-ago*60))
 items=[]
 def add(ago,kind,**k): items.append(dict(id=f"i{len(items)}",kind=kind,ts=iso(ago),**k))
 def tool(ago,name,inp,**k): add(ago,"tool",tool=name,input=inp,state="done",tool_id=f"t{len(items)}",result="готово",**k)
-P="/Users/x/Dev/hegemon/"
+P="/Users/x/Dev/lunokod/"
 add(4400,"user",text="Старое сообщение",state="sent"); add(4399,"text",text="Старый ответ",state="done"); add(4399,"turn",duration_ms=65000,cost_usd=0.4)
 add(4300,"fresh",text="New session: Claude starts fresh")
 add(1500,"user",text="Вчерашнее",state="sent",**{"from":"Moved from Planning"}); add(1499,"text",text="Ответ",state="done"); add(1499,"turn",duration_ms=4200,cost_usd=0.02,error="Reached the turn limit")

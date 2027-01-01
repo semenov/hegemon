@@ -1,6 +1,6 @@
 #!/bin/bash
 # A server and a relay for the UI test PushTap/testOver (docs/testing.md): notifications tapped with all kinds of things open.
-# tools/push-tap.sh <empty dir with relayd and hegemon> <port> <simulator>; ends when <dir>/stop appears.
+# tools/push-tap.sh <empty dir with relayd and lunokod> <port> <simulator>; ends when <dir>/stop appears.
 # The test writes what to send into <dir>/shots/push-<n>.json; here it's sent.
 S=$1 PORT=$2 SIM=$3 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$S/data" "$S/shots"; rm -f "$S/stop" "$S"/shots/push-*.json
@@ -23,18 +23,18 @@ json.dump(dict(meta=dict(id=t, project='topic/01bbbbbb', title='A router for the
                items=[dict(id='p1', kind='user', ts=now, text='Which router?', state='sent'), dict(id='p2', kind='text', ts=now, text='One with an LTE modem.', state='done')]), open(f'{S}/state/topics/{t}.json', 'w'))
 PY
 echo "{\"relay\": \"ws://127.0.0.1:$PORT\", \"projects_dir\": \"$S/projects\", \"mac_name\": \"Scratch\"}" > "$S/config.json"
-export TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json PATH=$S/bin:$PATH
-unset HEGEMON_CHAT HEGEMON_SOCKET
+export LUNOKOD_STATE=$S/state LUNOKOD_CONFIG=$S/config.json PATH=$S/bin:$PATH
+unset LUNOKOD_CHAT LUNOKOD_SOCKET
 PORT=$PORT DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:$PORT "$S/relayd" > "$S/relay.log" 2>&1 & relay=$!
-sleep 1; "$S/hegemon" serve > "$S/serve.log" 2>&1 & serve=$!
+sleep 1; "$S/lunokod" serve > "$S/serve.log" 2>&1 & serve=$!
 trap 'kill $serve $relay; wait' EXIT
 sleep 3
-xcrun simctl launch --terminate-running-process "$SIM" ai.semenov.hegemon -pairLink "$("$S/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*' | head -1)"
+xcrun simctl launch --terminate-running-process "$SIM" app.lunokod -pairLink "$("$S/lunokod" pair --no-wait | grep -o 'lunokod://[^ ]*' | head -1)"
 sleep 10; echo ready
 while [ ! -e "$S/stop" ]; do
   for f in "$S"/shots/push-*.json; do
     [ -e "$f" ] || continue
-    for i in 1 2 3; do xcrun simctl push "$SIM" ai.semenov.hegemon "$f" && break; sleep 1; done; rm -f "$f" # its first call after a while may fail
+    for i in 1 2 3; do xcrun simctl push "$SIM" app.lunokod "$f" && break; sleep 1; done; rm -f "$f" # its first call after a while may fail
   done
   sleep 0.2
 done

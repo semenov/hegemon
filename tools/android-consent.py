@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The card before the first words to an agent on Android, tried on this copy's emulator against a relay and a server of its own (docs/first-launch.md,
 Consent): a no keeps the text in the field, a yes sends it, once; the settings' page takes it back.
-  tools/android.sh run && tools/android-consent.py <dir with relayd, hegemon and client.test> [port]
+  tools/android.sh run && tools/android-consent.py <dir with relayd, lunokod and client.test> [port]
 As android-writing.py, about a minute."""
 import re, sys, time
 sys.dont_write_bytecode = True

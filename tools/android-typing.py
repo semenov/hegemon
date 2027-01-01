@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """How the words of a dictation come on Android's screen (docs/android-dictation.md, How it moves): the model on the device itself, one.wav in place of the microphone, the screen recorded.
-  tools/android.sh run && tools/android-typing.py <dir with relayd, hegemon, client.test and one.wav, as for android-speech.py> [port] [name of the video]
+  tools/android.sh run && tools/android-typing.py <dir with relayd, lunokod, client.test and one.wav, as for android-speech.py> [port] [name of the video]
 On a real phone ANDROID_PHONE and ANDROID_ADB_SERVER_PORT, and the trial build put there before, as android-phone.py. The video is <dir>/<name>.mp4; what it shows, frame by frame: tools/typing-frames.py."""
 import os, re, sys, time
 sys.dont_write_bytecode = True
-os.environ['TOWER_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing'
+os.environ['LUNOKOD_HEARING'] = os.path.realpath(sys.argv[1]) + '/hearing'
 from android_check import *
 V = 'gigaam-v4-rnnt-640-int8'; NAME = sys.argv[3] if len(sys.argv) > 3 else 'typing'
 STRONG = '' if PHONE else '--ei speechMemory 7500'; LENGTH = int(os.path.getsize(S + '/one.wav') / 32000) + 3
 def has(): return V in shell(f'run-as {APP} ls no_backup/speech', quiet=True).split()
 def main():
     os.makedirs(S + '/data/models', exist_ok=True)
-    if not os.path.exists(f'{S}/data/models/{V}'): os.symlink(os.path.expanduser('~/.hegemon/speech-model/') + V, f'{S}/data/models/{V}')
+    if not os.path.exists(f'{S}/data/models/{V}'): os.symlink(os.path.expanduser('~/.lunokod/speech-model/') + V, f'{S}/data/models/{V}')
     links = stage('a')
     adb('push', S + '/one.wav', '/data/local/tmp/one.wav')
     shell(f'chmod 644 /data/local/tmp/one.wav; run-as {APP} mkdir -p no_backup; run-as {APP} cp /data/local/tmp/one.wav no_backup/one.wav; rm /data/local/tmp/one.wav; pm grant {APP} android.permission.RECORD_AUDIO')

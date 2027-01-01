@@ -1,5 +1,5 @@
-# What programs sent (hegemon send), for a look at it: a chat with a message and a task from a program.
-# python3 tools/stage-send.py <dir>, the scratch server stopped; then HegemonUITests/SendLook (docs/other-projects.md, hegemon send).
+# What programs sent (lunokod send), for a look at it: a chat with a message and a task from a program.
+# python3 tools/stage-send.py <dir>, the scratch server stopped; then LunokodUITests/SendLook (docs/other-projects.md, lunokod send).
 import json,time,sys,os
 S=sys.argv[1]+'/state/'; now=int(time.time()*1000); m=60000
 iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))

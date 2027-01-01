@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Android app's connection, tried on this copy's emulator against a relay and two servers of its own (docs/android.md, The connection):
 tied by a link and by the digits, the list through breaks of every kind, another computer, the app ended by Android, taken off, forgotten.
-  tools/android.sh run && tools/android-connection.py <dir with relayd, hegemon and client.test> [port]
+  tools/android.sh run && tools/android-connection.py <dir with relayd, lunokod and client.test> [port]
 client.test: `../tools/go.sh test -c -o <dir>/client.test .` in backend/; it changes the chats, by TestSend with a stand-in for Claude.
 Pictures go to <dir>/shots. Prints a line for each check, some two minutes; fails at the first that isn't so."""
 import json, os, re, shutil, sys, threading, time
@@ -27,7 +27,7 @@ def main():
     fits('tied by the link, the projects are there', lambda: seen('MacBook Pro', 'city-bike', 'notes')); shot('list')
     key = shell(f'run-as {APP} ls -l no_backup/keys', quiet=True); assert ID['a'] in key, key
 
-    call('a', dict(TOWER_SEND_TEXT='<<<[{"cmd":"sleep 1"},{"say":"The first change."}]>>>'))
+    call('a', dict(LUNOKOD_SEND_TEXT='<<<[{"cmd":"sleep 1"},{"say":"The first change."}]>>>'))
     fits('an answer changes the list', lambda: rows()[CHAT['a']].get('preview', '').startswith('The first change') and seen('The first change'))
     fits('what came as changes is what the whole has', same)
     os.makedirs(S + '/a/projects/newcomer'); fits('a new folder on the computer', lambda: folder('newcomer') and seen('Other projects · '))
@@ -43,7 +43,7 @@ def main():
     n = connected(); shell('cmd connectivity airplane-mode enable'); time.sleep(3); shell('cmd connectivity airplane-mode disable'); shell('svc wifi enable'); fits('after the airplane mode', lambda: connected() > n, 40)
     time.sleep(4); n = same()
     for i, how in enumerate(('svc wifi disable', 'user_rotation 1', 'svc wifi enable', 'user_rotation 0')): # in the middle of an answer
-        t = threading.Thread(target=call, args=('a', dict(TOWER_SEND_TEXT='<<<[{"say":"%s"},{"cmd":"sleep 1"},{"say":"Change %d of four."}]>>>' % ('word ' * 60, i))))
+        t = threading.Thread(target=call, args=('a', dict(LUNOKOD_SEND_TEXT='<<<[{"say":"%s"},{"cmd":"sleep 1"},{"say":"Change %d of four."}]>>>' % ('word ' * 60, i))))
         t.start(); time.sleep(1.5); shell(how if 'svc' in how else 'settings put system ' + how); t.join()
         fits(f'an answer, and {how} in its middle', lambda: rows()[CHAT['a']].get('preview', '').startswith(f'Change {i} '))
     fits('still what the whole has', lambda: same() > n)

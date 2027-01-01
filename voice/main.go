@@ -1,4 +1,4 @@
-// hear turns speech into text for Hegemon's server (backend/hearing.go), which starts it when somebody dictates on a device that leaves the
+// hear turns speech into text for Lunokod's server (backend/hearing.go), which starts it when somebody dictates on a device that leaves the
 // recognition to the computer: a program of its own, so that the server stays one file with nothing beside it, and a fault in here can't end it.
 // It opens no file but the model's and no connection, and keeps nothing: the sound comes by its input and is gone.
 //

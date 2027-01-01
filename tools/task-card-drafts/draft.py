@@ -1,6 +1,6 @@
 """Mockups of the task card and the places it's in (Dec 23). python3 draft.py <out dir>: PNGs by headless Chrome."""
 import os, subprocess, sys
-here = os.path.dirname(os.path.abspath(__file__)); fonts = os.path.join(here, "../../ios/Hegemon/Fonts")
+here = os.path.dirname(os.path.abspath(__file__)); fonts = os.path.join(here, "../../ios/Lunokod/Fonts")
 out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
 CSS = """
 @font-face{font-family:E;src:url(FONTS/Exo2-Regular.ttf)}@font-face{font-family:E;font-weight:500;src:url(FONTS/Exo2-Medium.ttf)}
@@ -30,10 +30,10 @@ PLAY = '<div class=play><svg width=14 height=14><path d="M3 1.5L12.5 7L3 12.5z" 
 GRIP = '<div class=grip><i></i><i></i><i></i></div>'
 # state, key, project, title, description, time
 A = ("need", "hgm-r4wq8n", "meds", "Reminders on the watch", "Should a missed dose repeat after 10 minutes?", "14m")
-B = ("run", "hgm-t9kd3v", "hegemon", "Search across all chats", "Building the index, 37 of 55 chats", "6m")
-C = ("new", "hgm-j8h825", "hegemon", "Tell Claude the folder has changed", "When a sketch becomes a project, Claude should hear about the new path", "2h")
-C2 = ("new", "hgm-8ydv8y", "hegemon", "Show Claude's background tasks", "They need a clearer place, and auto mode has to wait for them", "1h")
-D = ("done", "hgm-m2xf7c", "hegemon", "Tasks have a store of their own", "Every task is kept, with an ID and its history", "20:14")
+B = ("run", "hgm-t9kd3v", "lunokod", "Search across all chats", "Building the index, 37 of 55 chats", "6m")
+C = ("new", "hgm-j8h825", "lunokod", "Tell Claude the folder has changed", "When a sketch becomes a project, Claude should hear about the new path", "2h")
+C2 = ("new", "hgm-8ydv8y", "lunokod", "Show Claude's background tasks", "They need a clearer place, and auto mode has to wait for them", "1h")
+D = ("done", "hgm-m2xf7c", "lunokod", "Tasks have a store of their own", "Every task is kept, with an ID and its history", "20:14")
 def card(x, project=False, grip=False, play=True):
     s, k, p, t, d, w = x; col = {"need": "pink"}.get(s, "")
     pr = f'<span class=pr>{p}</span>' if project else ""
@@ -49,7 +49,7 @@ four = (A, B, C, D)
 def page(edit):
     text = "When a sketch becomes a project, its folder moves. Claude should get a message with the new path, since the work may depend on it."
     top = f'<div class=bar><span>‹ Tasks</span><span class=sp></span><span>{"<b class=mint>Save</b>" if edit else "•••"}</span></div>'
-    head = f'<div class=head>{g("new")}<span class=id>{C[1]}</span><span class=pr>hegemon</span><span class=sp></span>Next · 2h</div><div class=big>{C[3]}</div>'
+    head = f'<div class=head>{g("new")}<span class=id>{C[1]}</span><span class=pr>lunokod</span><span class=sp></span>Next · 2h</div><div class=big>{C[3]}</div>'
     if edit: return top + head + f'<div class=edit>{text}<span class=mint>|</span></div>'
     return top + head + f'<div class=txt>{text}</div><div class=btn>▶&nbsp; Start</div><h2>History</h2><div class=row><time>18:21</time><span>You added it</span></div><div class=row><time>18:40</time><span>You changed the text</span></div>'
 P = {

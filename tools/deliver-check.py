@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Checks tools/deliver.py on a made-up project, with stand-ins for Xcode, the phone, make and /Applications: seconds, nothing real is
-touched. Needs the `hegemon` command, for the line. Run it after changing deliver.py."""
+touched. Needs the `lunokod` command, for the line. Run it after changing deliver.py."""
 import os, shutil, signal, subprocess, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-top = Path(tempfile.mkdtemp(prefix="deliver-", dir=os.environ.get("HEGEMON_TMP")))
+top = Path(tempfile.mkdtemp(prefix="deliver-", dir=os.environ.get("LUNOKOD_TMP")))
 project, copy, bins, log, apps = top / "p", top / "copy", top / "bin", top / "log", top / "apps"
 for d in (project / "ios", project / "backend", project / "docs", bins, apps):
     d.mkdir(parents=True)
-env = {k: v for k, v in os.environ.items() if not k.startswith("HEGEMON")} | {
-    "PATH": f"{bins}:{os.environ['PATH']}", "HEGEMON_LOCKS": str(top / "locks"), "HEGEMON_DELIVER": str(top / "deliver"), "HEGEMON_APPS": str(apps), "HEGEMON_MAC_EVERY": "0", "HEGEMON_SERVER_EVERY": "0",
-    "TOWER_MACHINE": str(top / "machine.json")}  # an idle computer, whatever this one is doing
+env = {k: v for k, v in os.environ.items() if not k.startswith("LUNOKOD")} | {
+    "PATH": f"{bins}:{os.environ['PATH']}", "LUNOKOD_LOCKS": str(top / "locks"), "LUNOKOD_DELIVER": str(top / "deliver"), "LUNOKOD_APPS": str(apps), "LUNOKOD_MAC_EVERY": "0", "LUNOKOD_SERVER_EVERY": "0",
+    "LUNOKOD_MACHINE": str(top / "machine.json")}  # an idle computer, whatever this one is doing
 (top / "machine.json").write_text('{"Memory": 34359738368, "Free": 30000000000, "Disk": 900000000000, "DiskFree": 800000000000, "Cores": 10}')
 
 
@@ -22,7 +22,7 @@ def stub(name, body):
 
 BUILD = """[ -f %s/slow ] && sleep 3
 [ -f %s/broken ] && { echo "x.swift:1: error: broken"; exit 65; }
-for k in device/Build/Products/Debug-iphoneos mac/Build/Products/Debug-maccatalyst; do mkdir -p build/$k/Hegemon.app; cp app.txt build/$k/Hegemon.app/; done""" % (top, top)
+for k in device/Build/Products/Debug-iphoneos mac/Build/Products/Debug-maccatalyst; do mkdir -p build/$k/Lunokod.app; cp app.txt build/$k/Lunokod.app/; done""" % (top, top)
 stub("xcodebuild", BUILD)
 stub("xcodegen", "")
 stub("make", "cat backend/s.txt >> " + str(log))
@@ -76,7 +76,7 @@ try:
 
     out = go()
     ok("all is put in place the first time", count("xcodebuild") == 2 and count("make install") == 1 and "installed and launched" in out, out)
-    ok("nothing uncommitted gets in", (apps / "Hegemon.app/app.txt").read_text() == "one")
+    ok("nothing uncommitted gets in", (apps / "Lunokod.app/app.txt").read_text() == "one")
     ok("main is pushed", git("rev-parse", "origin/main") == git("rev-parse", "main"))
     ok("the same again does nothing", "nothing of it has changed" in go() and count("xcodebuild") == 2)
 
@@ -85,8 +85,8 @@ try:
     go()
     ok("a change of the server builds no app", count("xcodebuild") == 2 and count("make install") == 2)
 
-    (project / "ios/HegemonUITests").mkdir()
-    commit("ios/HegemonUITests/x.swift", "a test")
+    (project / "ios/LunokodUITests").mkdir()
+    commit("ios/LunokodUITests/x.swift", "a test")
     go()
     ok("a change of the app's tests builds no app", count("xcodebuild") == 2)
 
@@ -106,7 +106,7 @@ try:
     # Two for the iPhone, and one for the Mac: its turn comes after that, when all have landed.
     ok("two runs for five", all(p.returncode == 0 for p in runs) and count("xcodebuild") == 5, f"{count('xcodebuild')}\n" + "\n".join(outs))
     ok("those who waited are told so", sum("together with others' work" in o for o in outs) >= 3, "\n".join(outs))
-    ok("the last is in place", (apps / "Hegemon.app/app.txt").read_text() == "later")
+    ok("the last is in place", (apps / "Lunokod.app/app.txt").read_text() == "later")
 
     (top / "off").touch()
     commit("ios/app.txt", "phone off")
@@ -120,11 +120,11 @@ try:
     commit("ios/app.txt", "broken")
     commit("backend/s.txt", "three\n")
     out = go(code=1)
-    ok("a broken build puts nothing in place, the server goes", "error: broken" in out and "server: in place" in out and (apps / "Hegemon.app/app.txt").read_text() == "phone off", out)
+    ok("a broken build puts nothing in place, the server goes", "error: broken" in out and "server: in place" in out and (apps / "Lunokod.app/app.txt").read_text() == "phone off", out)
     (top / "broken").unlink()
 
     go()  # the Mac app has its hour from here
-    env["HEGEMON_MAC_EVERY"] = "12"
+    env["LUNOKOD_MAC_EVERY"] = "12"
     n = count("variant=Mac Catalyst")
     commit("ios/app.txt", "soon")
     out = go()
@@ -132,17 +132,17 @@ try:
     out += go()
     ok("the Mac app isn't built with each landing, the iPhone's is", count("variant=Mac Catalyst") == n and out.count("Mac app: not yet") == 2 and out.count("iPhone: installed") == 2, out)
     for _ in range(60):
-        if (apps / "Hegemon.app/app.txt").exists() and (apps / "Hegemon.app/app.txt").read_text() == "sooner":
+        if (apps / "Lunokod.app/app.txt").exists() and (apps / "Lunokod.app/app.txt").read_text() == "sooner":
             break
         time.sleep(0.5)
-    ok("the last one goes there by itself, once", (apps / "Hegemon.app/app.txt").read_text() == "sooner" and count("variant=Mac Catalyst") == n + 1, (top / "deliver/later.log").read_text())
+    ok("the last one goes there by itself, once", (apps / "Lunokod.app/app.txt").read_text() == "sooner" and count("variant=Mac Catalyst") == n + 1, (top / "deliver/later.log").read_text())
     commit("ios/app.txt", "by name")
-    ok("asked for by name it goes at once", "Mac app: installed" in go(project, "mac") and (apps / "Hegemon.app/app.txt").read_text() == "by name")
+    ok("asked for by name it goes at once", "Mac app: installed" in go(project, "mac") and (apps / "Lunokod.app/app.txt").read_text() == "by name")
 
     # The server: once in a while, the last one by itself, by name at once.
     commit("backend/s.txt", "now\n")
     go()  # its time counts from here
-    env["HEGEMON_SERVER_EVERY"] = "6"
+    env["LUNOKOD_SERVER_EVERY"] = "6"
     n = count("make install")
     for text in ("soon\n", "sooner\n"):
         commit("backend/s.txt", text)
@@ -156,7 +156,7 @@ try:
     ok("the last one goes there by itself, once", count("make install") == n + 1 and log.read_text().rstrip().endswith("sooner"), (top / "deliver/later.log").read_text())
     commit("backend/s.txt", "urgent\n")
     ok("asked for by name it goes at once", "server: in place" in go(project, "server") and log.read_text().rstrip().endswith("urgent"))
-    env["HEGEMON_SERVER_EVERY"] = env["HEGEMON_MAC_EVERY"] = "0"
+    env["LUNOKOD_SERVER_EVERY"] = env["LUNOKOD_MAC_EVERY"] = "0"
 
     # A build for the iPhone goes on for long: the server doesn't stand behind it, nor does one with nothing of its own for the iPhone.
     go()
@@ -168,10 +168,10 @@ try:
     commit("backend/s.txt", "beside\n\nTask: hgm-b")
     out = go(project, "server")
     ok("the server doesn't wait for a build", count("make install") == n + 1 and first.poll() is None, out)
-    env["HEGEMON_MAC_EVERY"] = "3600"
+    env["LUNOKOD_MAC_EVERY"] = "3600"
     out = go()
     ok("nor does who has nothing for the iPhone", "iPhone: not waited for: what's new for it is of hgm-a" in out and first.poll() is None, out)
-    env["HEGEMON_MAC_EVERY"] = "0"
+    env["LUNOKOD_MAC_EVERY"] = "0"
 
     # The session is cut off, by a restart of the server say: the build goes on, and who asks again hears of it.
     n = count("xcodebuild")

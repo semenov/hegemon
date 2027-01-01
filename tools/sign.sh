@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs the hegemon command with the Mac's own certificate ("Apple Development", the one Xcode made),
+# Signs the lunokod command with the Mac's own certificate ("Apple Development", the one Xcode made),
 # so that macOS knows every build for the same program. Go signs ad hoc: there the program is
 # its hash, so after each build macOS forgot what the user had allowed (Documents, Photos, the
 # microphone) and asked again (docs/credentials.md). The requirement names the team, not the
@@ -7,7 +7,7 @@
 #   tools/sign.sh <file>
 [ "$(uname)" = Darwin ] || exit 0 # nothing to sign elsewhere
 file=$1
-id=ai.semenov.hegemon.server # not the app's, ai.semenov.hegemon
+id=app.lunokod.server # not the app's, app.lunokod
 
 warn() {
   echo "warning: $1. $file keeps its ad hoc signature, so macOS will ask again for access to Documents, Photos and so on." >&2
