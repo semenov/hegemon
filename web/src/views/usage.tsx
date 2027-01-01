@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 import { type App, goInstead, hrefOf, type UsageOf } from "../app.ts"
 import { type Agent, agentsOf, endsSoon, type Engine, engineName, engines, type Gauge, gaugeColor, gaugeInside, gaugeTag, googleKeeps, isReady, known, type LimitWindow, mainWindow, paying, percent, poolsOf, programName, usageCard, windowColor, windowName, windowTint } from "../model/agents.ts"
 import { isLinux, tr, trc } from "../model/language.ts"
@@ -21,7 +21,7 @@ const Meter = ({ value, color, thin, mark }: { value: number; color: string; thi
 function Ring({ of: g, size }: { of: Gauge; size: number }) {
   const inside = gaugeInside(g), line = size * 0.085, two = g.parts.length > 1
   const label = `${engineName[g.engine]}: ` + (g.metered ? tr("paid by use", "оплата по расходу") : inside === "—" ? tr("limits not known yet", "лимиты пока неизвестны") : tr(`${inside.slice(0, -1)}% used`, `потрачено ${inside.slice(0, -1)}%`))
-  return <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+  return <svg className="ring" width={size} height={size} style={{ "--s": size } as CSSProperties} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
     {g.parts.map((p, i) => {
       const r = size / 2 - line / 2 - i * (line + 1.5), n = p.of && known(p.of), c = { cx: size / 2, cy: size / 2, r, fill: "none", strokeWidth: line }
       return <g key={i} transform={`rotate(-90 ${size / 2} ${size / 2})`}><circle {...c} stroke="var(--line)" />{!!n && n > 0 && <circle {...c} stroke={p.color} strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.min(100, Math.max(2, n * 100))} 200`} />}</g>
@@ -35,9 +35,9 @@ export function AgentsCard({ on, now }: { on: boolean; now: Ms }) {
   const app = useApp(), all = agentsOf(app.list?.rest ?? {}, now), c = usageCard(all, now), to = hrefOf({ at: "usage" }), kind = "counts" + (on ? " on" : "")
   if (!c.gauges.length) return all.every(a => a.state === "unknown") ? null : <a className={kind} href={to}><div className="line"><b>{tr("Connect an agent", "Подключите агента")}</b><Icon of="right" size={12} color="var(--faint)" className="at-end" /></div>
     <Fine>{c.out.length ? trc("On your Mac, but can't work yet: ", "Есть на Маке, но пока не работает: ") + c.out.join(", ") : trc("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")}</Fine></a>
-  return <a className={kind} href={to}><div className="line"><Icon of="bars" size={15} color="var(--accent)" /><b>{tr("Usage", "Расход")}</b><span className="verdict at-end cut" style={{ color: c.verdict.color }}>{c.verdict.text}</span><Icon of="right" size={12} color="var(--faint)" /></div>
-    {c.cells.length === 0 ? <div className="rings">{c.gauges.map(g => <span key={g.engine}><Ring of={g} size={46} /><small className="cut">{engineName[g.engine]} {gaugeTag(g)}</small></span>)}</div>
-      : <div className={"rings" + (c.cells.length > 2 ? "" : " beside")}>{c.cells.map((x, i) => <span key={i}><Ring of={x.gauge} size={c.cells.length > 2 ? 46 : 52} /><span><b className="cut">{x.title}</b>{x.lines.slice(0, c.cells.length > 2 ? 1 : 2).map((l, i) => <small key={i} className="cut" title={l.text} style={{ color: l.color }}>{l.text}</small>)}</span></span>)}</div>}
+  return <a className={kind} href={to}><div className="card-head"><Icon of="bars" color="var(--accent)" /><b>{tr("Usage", "Расход")}</b><span className="verdict at-end cut" style={{ color: c.verdict.color }}>{c.verdict.text}</span><Icon of="right" size={12} color="var(--faint)" /></div>
+    {c.cells.length === 0 ? <div className="rings">{c.gauges.map(g => <span key={g.engine}><Ring of={g} size={42} /><small className="cut">{engineName[g.engine]} {gaugeTag(g)}</small></span>)}</div>
+      : <div className={"rings" + (c.cells.length > 2 ? "" : " beside")}>{c.cells.map((x, i) => <span key={i}><Ring of={x.gauge} size={c.cells.length > 2 ? 42 : 48} /><span><b className="cut">{x.title}</b>{x.lines.slice(0, c.cells.length > 2 ? 1 : 2).map((l, i) => <small key={i} className="cut" title={l.text} style={{ color: l.color }}>{l.text}</small>)}</span></span>)}</div>}
   </a>
 }
 

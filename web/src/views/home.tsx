@@ -36,7 +36,7 @@ export function Home({ route }: { route: Route }) {
     {q ? <div className="home-in">{hits.map((h, i) => <div key={h.id} className={i === pick ? "picked" : ""} ref={i === pick ? e => { e?.scrollIntoView({ block: "nearest" }) } : undefined}>{"e" in h ? line(h.e) : <ChatLine c={h.c} name={h.name} on={at === h.id} tasks={list.tasks.rows} asked={asks(waiting, h.id)} now={now} sign={h.c === general ? "hall" : undefined} />}</div>)}
       {!hits.length && topicsFound && <p className="muted pad">{tr("Nothing found", "Ничего не нашлось")}</p>}</div> : <div className="home-in">
       {state !== "online" && <div className="off">{connectionWords(state)}</div>}
-      {waiting.length > 0 && <section className="waits"><h2 className="attention"><Icon of="tray" size={15} />{tr("Waiting for you", "Ждут вас")} <span>{waiting.length}</span></h2>
+      {waiting.length > 0 && <section className="waits"><h2 className="attention card-head"><Icon of="tray" /><b>{tr("Waiting for you", "Ждут вас")}</b><span>{waiting.length}</span></h2>
         {(all || waiting.length < 5 ? waiting : waiting.slice(0, 3)).map(e => <WaitRow key={e.id} e={e} now={now} />)}
         {waiting.length > 4 && <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? tr("Show less", "Свернуть") : tr(`${waiting.length - 3} more`, `и ещё ${waiting.length - 3}`)}</button>}</section>}
       <AgentsCard on={route.at === "usage" || route.at === "usageOf"} now={now} />
@@ -81,7 +81,7 @@ function WaitRow({ e, now }: { e: InboxEntry; now: Ms }) {
 
 function TaskCounts({ all, on }: { all: Todo[]; on: boolean }) {
   const of = (s: string) => all.filter(t => standing(t) === s), counts = [["needs_you", of("needs_you").length], ["running", worksOf(of("running")).length], ["waiting", of("waiting").length], ["new", of("new").length]] as const
-  return <a className={"counts" + (on ? " on" : "")} href={hrefOf({ at: "tasks" })}><div className="line"><Icon of="list" size={15} color="var(--violet)" /><b>{tr("Tasks", "Задачи")}</b><Icon of="right" size={12} color="var(--faint)" className="at-end" /></div>
+  return <a className={"counts" + (on ? " on" : "")} href={hrefOf({ at: "tasks" })}><div className="card-head"><Icon of="list" color="var(--violet)" /><b>{tr("Tasks", "Задачи")}</b><Icon of="right" size={12} color="var(--faint)" className="at-end" /></div>
     <div className="count-row">{counts.filter(([s, n]) => n > 0 || s !== "waiting").map(([s, n]) => <span key={s}><b style={{ color: n ? stageColor[s] : "var(--faint)" }}>{n}</b><span>{section(s)}</span></span>)}</div></a>
 }
 const Fold = ({ sign, name, n, open, turn }: { sign: Sign; name: string; n: number; open: boolean; turn(): void }) =>

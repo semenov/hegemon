@@ -1,5 +1,7 @@
 // The signs, the same as on Android (Icons.kt): lines in a field of 24.
 
+import type { CSSProperties } from "react"
+
 const paths = {
   terminal: "M4 6l6 6-6 6M12 18h8",
   doc: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",
@@ -87,7 +89,7 @@ export type Sign = keyof typeof paths
 export function Icon({ of, size = 16, color, label, className }: { of: Sign; size?: number; color?: string; label?: string; className?: string }) {
   const solid = filled.has(of)
   return <svg className={"icon " + (className ?? "")} width={size} height={size} viewBox="0 0 24 24" fill={solid ? "currentColor" : "none"} stroke={solid ? "none" : "currentColor"}
-    strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={color ? { color } : undefined} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ "--s": size, color } as CSSProperties} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     {label && <title>{label}</title>}<path d={paths[of]} />
   </svg>
 }

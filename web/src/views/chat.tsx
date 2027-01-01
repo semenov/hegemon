@@ -38,7 +38,7 @@ export function ChatPane({ open, back, tasks, over }: { open: OpenChat; back: bo
       <div className="head-name"><h1 className="cut">{name}</h1>{app.link.state !== "online" ? <span className="small muted">{connectionWords(app.link.state)}</span> : <span className="line small muted">{title && title !== name && <span className="cut">{title}</span>}{chat.loaded && <ChatModel open={open} />}</span>}</div>
       <IconPress of="search" label={`${tr("Search in the chat", "Поиск по чату")} (${mod("F")})`} onClick={() => go({ at: "search", chat: chat.id, q: "" })} />
       {!topic && chat.meta.project && <FilesPill project={chat.meta.project} />}
-      {tasks && !topic && <a className="pill" href={hrefOf({ at: "todos", chat: chat.id })}><Icon of="list" size={15} color={row?.need_you ? "var(--attention)" : "var(--violet)"} />{tr("Tasks", "Задачи")}{n > 0 && <b>{n}</b>}</a>}
+      {tasks && !topic && <a className="pill" aria-label={tr("Tasks", "Задачи")} href={hrefOf({ at: "todos", chat: chat.id })}><Icon of="list" size={15} color={row?.need_you ? "var(--attention)" : "var(--violet)"} /><span className="pill-most">{tr("Tasks", "Задачи")}</span>{n > 0 && <b>{n}</b>}</a>}
     </header>
     <Feed open={open} key={chat.id} />
     <Composer key={"c " + chat.id} keep={chat.id} up={() => changeQueued(app)} focus hint={busy ? tr("Queue a message", "Сообщение в очередь") : tr("Message", "Сообщение")} busy={busy} stop={() => open.act("interrupt")} send={(t, enclosed) => open.send(t, enclosed, { shown: shown() })} />

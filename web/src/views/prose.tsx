@@ -54,7 +54,7 @@ const One = memo(function One({ b }: { b: Block }) {
   switch (b.is) {
     case "p": return <p><Words of={b.words} /></p>
     case "h": return <div className={"h h" + Math.min(b.level, 4)} role="heading" aria-level={Math.min(b.level + 1, 6)}><Words of={b.words} /></div>
-    case "li": return <div className="li" style={{ marginInlineStart: b.indent * 20 }}><span className="marker">{b.marker}</span><div><Words of={b.words} /></div></div>
+    case "li": return <div className="li" style={{ marginInlineStart: `calc(${b.indent * 21} * var(--i))` }}><span className={"marker" + (b.marker === "•" ? " bullet" : "")}>{b.marker}</span><div><Words of={b.words} /></div></div>
     case "quote": return <blockquote><Prose blocks={b.inner} /></blockquote>
     case "code": return <Code of={b} />
     case "rule": return <hr />

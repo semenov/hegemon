@@ -12,7 +12,7 @@ import { mod } from "./keys.tsx"
 import { connectionWords, Pick, Press, Sure } from "./parts.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="group"><h2>{title}</h2><div className="plate">{children}</div></section>
+const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="group named"><h2>{title}</h2><div className="plate">{children}</div></section>
 const Says = ({ name, children }: { name: string; children: ReactNode }) => <div className="plate-row"><b className="grow">{name}</b><span className="muted">{children}</span></div>
 const Opens = ({ name, value, to }: { name: string; value: string; to: string }) => <a className="plate-row" href={to}><b className="grow">{name}</b><span className="muted cut">{value}</span><Icon of="right" size={12} color="var(--faint)" /></a>
 function Switch({ name, words, note, on, set }: { name: string; words: string; note?: string; on: boolean; set(on: boolean): void }) {

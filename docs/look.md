@@ -43,3 +43,14 @@
 - The main screen's cards (inbox, usage, tasks) share one head, `HomeHead`: a tile with an icon, the title, a count, a note, an arrow in a circle. A ring says "41%", with the sign.
 - A main button that can't be pressed yet is gray with muted words (`AmberButton`): dark words on a dimmed gradient couldn't be read. Android has both (`Head`, `MainButton`); its inbox leaves out the tile and the note at the largest letters.
 - A project that waits says in its row what it asks (`ChatRow.asked`), pink, not "Waiting for your answer" over an empty line.
+
+## The page in a browser: the app's sizes (hgm-3y5837, Jan 1)
+
+App and page side by side: `docs/web-sizes.png` (app, page, app, page).
+
+- In `web/src/*.css` a size is the app's own number times a unit: `calc(14.5 * var(--f))`, never px. `--f` is `Fonts.scale`: 1.12 px with a finger, 1.06 px with a mouse, where the eye is nearer to a large screen's rows and more should fit.
+- In Safari on an iPhone it follows the text size chosen in the system: `html { font: -apple-system-body }` makes `1rem` that size (17 px at "Large"), up to the app's limit (AX3, 40/17). Other browsers don't know that font and stay at 1.12.
+- `--c` is the same with the limit of the app's rows of controls (23/17): headers, the composer, search fields. `--i` is how much an icon grows; `Icon` and `Ring` give their size as `--s`.
+- Line heights are SwiftUI's: 1.2 of the size for a label, 1.4626 for an answer, 1.362 for a folded task.
+- A field one types in has `max(var(--least), ...)`: Safari zooms into a field with letters under 16 px, and doesn't zoom back. `text-size-adjust: 100%` keeps it from enlarging texts by itself.
+- With large text the rows of settings wrap (`flex-basis` in `--f`). Measured at 320, 390, 440, 820 and 1440 px and with AX3: nothing wider than the window.

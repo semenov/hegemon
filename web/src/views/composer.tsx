@@ -22,7 +22,8 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
     const row = e.parentElement!
     row.style.minHeight = "50vh"; e.style.overflow = "hidden"; e.style.height = "0"
     row.classList.remove("tall")
-    if (e.value && e.scrollHeight > 3 * parseFloat(getComputedStyle(e).fontSize)) row.classList.add("tall") // one line is 1.4 of it and the padding, two are 2.8
+    const its = getComputedStyle(e), px = parseFloat
+    if (e.value && e.scrollHeight - px(its.paddingTop) - px(its.paddingBottom) > 1.9 * px(its.fontSize)) row.classList.add("tall") // one line is 1.25 of it, two are 2.5
     const high = e.scrollHeight
     e.style.height = high + "px"; e.style.overflow = row.style.minHeight = ""
   }
