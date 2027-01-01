@@ -8,7 +8,8 @@ import { speak, tr } from "../src/model/language.ts"
 import { homeOf, List } from "../src/model/lists.ts"
 import { partOf } from "../src/model/quote.ts"
 import { linkAt, linkOf, parse, plain, safeHref } from "../src/model/markdown.ts"
-import { statusOf, standing } from "../src/model/tasks.ts"
+import { wasNow } from "../src/model/comments.ts"
+import { canChange, choosesAuto, statusOf, standing } from "../src/model/tasks.ts"
 
 const example = (name: string) => JSON.parse(readFileSync(new URL(`../../protocol/${name}.json`, import.meta.url), "utf8"))
 const open = () => { const c = new Chat("c"), m = example("chat"); assert.ok(c.apply(m.message)); return { c, shows: m.shows } }
@@ -128,4 +129,13 @@ test("what a topic is begun from, and ready answers without a question kept", ()
   assert.ok(c.repliesLive(at("t-1")))
   put([{ id: "t-1", kind: "text", text: "Done.\n\n- → Yes\n- → No" }, { id: "e-1", kind: "turn" }, { id: "u-2", kind: "user", text: "Yes" }])
   assert.ok(!c.repliesLive(at("t-1")))
+})
+test("of a task's changed text only the lines that changed", () => {
+  assert.deepEqual(wasNow("One\n\n  two \nthree", "One\ntwo and a half\nthree\nfour"), [[-1, "two"], [1, "two and a half"], [1, "four"]])
+  assert.deepEqual(wasNow("", "One"), [[1, "One"]])
+})
+test("a task not begun can be changed and started by itself; one that goes on can't", () => {
+  const t = { id: "t", key: "hgm-aaaaaa", stage: "new", auto: false }
+  assert.ok(canChange(t) && choosesAuto(t))
+  assert.ok(!canChange({ ...t, stage: "running", running: true }) && !choosesAuto({ ...t, go: true }) && !choosesAuto({ ...t, finished: 1 }))
 })

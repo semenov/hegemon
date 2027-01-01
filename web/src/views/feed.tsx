@@ -15,7 +15,7 @@ const FIRST = 120
  * The conversation. It follows its end while the person is there, softly as the words come; once they scroll up, or something comes that they don't
  * wait for, nothing moves.
  */
-export function Feed({ open }: { open: OpenChat }) {
+export function Feed({ open, reply = open.model.id, none }: { open: OpenChat; /** The box that what's selected goes to. */ reply?: string; /** Said where there's nothing. */ none?: string }) {
   const chat = useWatched(open.model), box = useRef<HTMLDivElement>(null), inside = useRef<HTMLDivElement>(null)
   const [shown, show] = useState(FIRST), [away, setAway] = useState(false)
   const s = useRef({ follow: true, top: 0, asked: chat.unasked, high: 0, frame: 0, last: 0, from: undefined as { id: string; y: number } | undefined, mine: "" }).current
@@ -97,9 +97,10 @@ export function Feed({ open }: { open: OpenChat }) {
   }
 
   return <div className="feed-room">
-    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} onClick={hideKeyboard} tabIndex={-1} data-reply={chat.id}>
+    <div className="feed" ref={box} onScroll={onScroll} onWheel={e => { if (e.deltaY < 0) s.follow = false }} onClick={hideKeyboard} tabIndex={-1} data-reply={reply || undefined}>
       <div className="feed-in" ref={inside}>
         {!loaded ? <div className="wait">{open.refused ? <p className="muted">{open.refused}</p> : <span className="spinner big" />}</div> : some.map(l => <LineView key={l.key} l={l} busy={chat.fetching} earlier={earlier} />)}
+        {loaded && none && !lines.length && !works(chat.state) && <div className="wait"><p className="muted">{none}</p></div>}
         {loaded && works(chat.state) && <div style={{ marginTop: 18 }}><Working state={chat.state} /></div>}
         {loaded && !!chat.state.background?.length && <div style={{ marginTop: 18 }}><BackgroundLines all={chat.state.background} /></div>}
       </div>

@@ -4,7 +4,7 @@ import { Icon, type Sign } from "./icons.tsx"
 
 // The app's menus (docs/web-parity.md): one that a button opens, and one that a long press on a row does.
 
-export type Act = { name: string; of: Sign; go(): void }
+export type Act = { name: string; of: Sign; go(): void; /** What's hard to take back. */ danger?: boolean; /** Another kind of things begins with it. */ apart?: boolean }
 
 /** Glass: over the button that opened it, under a row, or over that where there's no room. `held`: what was pressed long, it stays bright while the page behind goes dark. */
 function Menu({ acts, by, held, close }: { acts: Act[]; by: HTMLElement; held?: boolean; close(): void }) {
@@ -26,7 +26,7 @@ function Menu({ acts, by, held, close }: { acts: Act[]; by: HTMLElement; held?: 
     return () => copy.remove()
   }, [by, held])
   return <dialog ref={ref} tabIndex={-1} className={"alert menu-over" + (held ? " held" : "")} aria-label={tr("More", "Ещё")} onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>
-    <div ref={box} className="menu" role="menu">{acts.map(a => <button key={a.name} role="menuitem" onClick={() => { close(); a.go() }}><Icon of={a.of} size={19} />{a.name}</button>)}</div>
+    <div ref={box} className="menu" role="menu">{acts.map(a => <button key={a.name} role="menuitem" className={[a.danger && "danger", a.apart && "apart"].filter(Boolean).join(" ") || undefined} onClick={() => { close(); a.go() }}><Icon of={a.of} size={19} />{a.name}</button>)}</div>
   </dialog>
 }
 

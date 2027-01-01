@@ -25,19 +25,20 @@ export const connectionWords = (s: State) => s === "online" ? tr("Connected", "Ð
 const authorSign = (a: Author): [Sign, string] => {
   switch (a.kind) {
     case "user": return ["person", "var(--link)"]
-    case "agent": case "topic": return ["spark", "var(--accent)"]
-    case "chat": return ["bubble", "var(--violet)"]
+    case "agent": return ["hammer", "var(--accent)"]
+    case "topic": return ["spark", "var(--accent)"]
+    case "chat": return ["speaks", "var(--violet)"]
     case "hq": return ["hall", "var(--violet)"]
-    case "task": return ["hammer", "var(--violet)"]
+    case "task": return ["list", "var(--violet)"]
     case "project": return ["folder", "var(--violet)"]
     case "program": return ["terminal", "var(--muted)"]
     case "app": return ["gear", "var(--muted)"]
     default: return ["unknown", "var(--muted)"]
   }
 }
-export function AuthorName({ of, here, name = true, round }: { of: Author; here?: string; name?: boolean; /** Its sign on a circle, as on the cards. */ round?: boolean }) {
+export function AuthorName({ of, here, name = true, round, bare }: { of: Author; here?: string; name?: boolean; /** Its sign on a circle, as on the cards. */ round?: boolean; /** Without its sign, which stands elsewhere. */ bare?: boolean }) {
   const [sign, color] = authorSign(of)
-  return <span className={"author" + (round ? " round" : "")} style={{ color }}><Icon of={sign} size={13} label={name ? undefined : authorWords(of, here)} />{name && authorWords(of, here)}</span>
+  return <span className={"author" + (round ? " round" : "")} style={{ color }}>{!bare && <Icon of={sign} size={13} label={name ? undefined : authorWords(of, here)} />}{name && authorWords(of, here)}</span>
 }
 
 /** A task's number; a click opens the task, unless it stands on what opens it anyway. */

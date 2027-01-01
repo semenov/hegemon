@@ -1,6 +1,7 @@
 import "../style.css" // here, not in main.tsx: remote.tsx is to have the same
 import "../files.css"
 import "../tasks.css"
+import "../task.css"
 import { type ReactNode, useEffect } from "react"
 import { type App, cameFrom, goBack, hrefOf, leave, type Route, routeOf } from "../app.ts"
 import { tr } from "../model/language.ts"
@@ -18,7 +19,8 @@ import { ReplyOver } from "./quotes.tsx"
 import { FoundPane, SearchPane } from "./search.tsx"
 import { DevicesPage, DictationPage, inSheets, SettingsPage, SettingsSheets } from "./settings.tsx"
 import { Stack } from "./stack.tsx"
-import { TaskPage } from "./task.tsx"
+import { TalkPane } from "./talk.tsx"
+import { TaskPane } from "./task.tsx"
 import { HistoryPage } from "./done.tsx"
 import { Activity } from "./happened.tsx"
 import { NewTask } from "./newtask.tsx"
@@ -81,11 +83,12 @@ function Main({ route, back }: { route: Route; back: boolean }) {
 }
 
 /** A chat, and beside it, where it's wide, the project's tasks or one of them. */
-function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "task" | "search" | "found" }; back: boolean }) {
+function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "task" | "talk" | "search" | "found" }; back: boolean }) {
   const app = useApp(), three = useWide(1240), open = useOpenChat(app, route.chat), topic = open.model.meta.project.startsWith("topic/")
   const here: Route = { at: "chat", chat: route.chat }, todos: Route = { at: "todos", chat: route.chat }
   const found = route.at === "found" && <FoundPane key={route.item} open={open} route={route} back={!three} />
-  const side = route.at === "search" || found && three ? <SearchPane key={"s " + route.chat} open={open} route={route as Route & { at: "search" | "found" }} narrow={!three} /> : found ? null : route.at === "task" ? <Side title={tr("Task", "Задача")} back={cameFrom()?.at === "inbox" ? () => leave({ at: "inbox" }) : app.over ?? (three ? todos : back || open.model.loaded ? todos : here)}><TaskPage key={route.task} id={route.task} /></Side>
+  const side = route.at === "search" || found && three ? <SearchPane key={"s " + route.chat} open={open} route={route as Route & { at: "search" | "found" }} narrow={!three} /> : found ? null : route.at === "task" ? <TaskPane key={route.task} id={route.task} back={cameFrom()?.at === "inbox" ? () => leave({ at: "inbox" }) : app.over ?? todos} />
+    : route.at === "talk" ? <TalkPane key={"t " + route.task} id={route.task} />
     : route.at === "todos" && !three ? <section className="pane side over-chat"><CrossHead title={tr("Tasks", "Задачи")} to={here} /><div className="page"><div className="page-in"><ProjectTasks /></div></div></section>
     : three && !topic ? <Side title={tr("Tasks", "Задачи")}><div className="page"><div className="page-in"><ProjectTasks /></div></div></Side> : null
   return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} over={three && found || undefined} />}{!three && found}{side}</ChatContext>

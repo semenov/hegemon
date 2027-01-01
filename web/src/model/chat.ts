@@ -139,6 +139,8 @@ export class Chat extends Watched {
   unfolded = false
   /** A part of the conversation around a found message (views/search.tsx): to be read. Nothing comes to it, and nothing in it is answered or taken back. */
   piece = false
+  /** A task's own conversation (views/talk.tsx), not the project's. */
+  talk = false
   /** Of a piece: messages after the last one here. */
   later = 0
   seq = 0

@@ -6,7 +6,7 @@ import { dated } from "../model/times.ts"
 import { agentAsked, agentOffer, undoFollow, undoName, undoNeedsAgent, undoOf, undoReason, undoWaits, type UndoView } from "../model/undo.ts"
 import { Counts, filesWords } from "./changes.tsx"
 import { Icon, type Sign } from "./icons.tsx"
-import { Panel, Press, TaskNumber } from "./parts.tsx"
+import { IconPress, Panel, Press, TaskNumber } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { useApp, useChat } from "./use.ts"
 
@@ -39,10 +39,10 @@ export function UndoPanel({ t, close, done }: { t: Todo; close(): void; done(): 
   }
   const row = (sign: Sign, color: string, text: string) => <div className="undo-row" style={color === "var(--attention)" ? { color: "var(--text)" } : undefined}><Icon of={sign} size={15} color={color} /><span><Words of={text} /></span></div>
   const next = v && v.next.length > 0 && row("warning", "var(--attention)", undoFollow(v)), muted = "var(--muted)"
-  const presses = (yes: string, agent: boolean): ReactNode => <div className="presses"><Press onClick={close}>{tr("Cancel", "Отмена")}</Press><Press main off={busy} onClick={() => act(agent)}>{yes}</Press></div>
+  const presses = (yes: string, agent: boolean): ReactNode => <div className="presses"><Press main off={busy} onClick={() => act(agent)}>{yes}</Press></div>
   const closes = <div className="presses"><Press onClick={close}>{tr("Close", "Закрыть")}</Press></div>
   return <Panel close={close} label={undoName(back)}><div className="sure undo">
-    <h2>{undoName(back)}</h2>
+    <div className="sheet-head"><h2>{undoName(back)}</h2><IconPress of="cross" size={14} label={tr("Close", "Закрыть")} onClick={close} /></div>
     {error && <p className="bad" role="alert">{tr("Couldn't do that", "Не получилось")}: {error}</p>}
     {!v ? problem ? <><p className="muted">{problem}</p>{closes}</> : <div className="wait"><span className="spinner big" /></div>
       : v.why ? <>
@@ -56,7 +56,7 @@ export function UndoPanel({ t, close, done }: { t: Todo; close(): void; done(): 
         <div className="undo-rows">
           {v.after && row("hourglass", "var(--violet)", tr(`Not at once: ${v.after.key}, “${v.after.name}”, is being merged. It happens by itself right after.`, `Не сразу: сейчас вливается ${v.after.key} «${v.after.name}». Это произойдёт само сразу после неё.`))}
           {next}
-          {row("archive", muted, back ? tr("Nothing is installed or deployed by this.", "Ничего при этом не устанавливается и не выкладывается.")
+          {row("parcel", muted, back ? tr("Nothing is installed or deployed by this.", "Ничего при этом не устанавливается и не выкладывается.")
             : tr("What it did outside the project stays: installed apps, what was deployed to a server, published or sent, and created things.", "Что она сделала вне проекта, останется: установленное, выложенное на сервер, опубликованное, отправленное и созданное."))}
           {v.pushed && row("arrowUp", muted, tr("It was pushed to a remote repository. Nothing changes there until the project is pushed again.", "Это уже отправлено в удалённый репозиторий. Там всё останется как есть, пока проект не отправят снова."))}
           {v.left.length > 0 && row("branch", muted, tr(`Its work in ${v.left.join(", ")} stays there, on a branch.`, `Её работа в ${v.left.join(", ")} останется там, на своей ветке.`))}

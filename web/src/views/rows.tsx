@@ -144,7 +144,9 @@ function GoOn({ it, off, onClick }: { it: Item; off: boolean; onClick(): void })
 
 const Ruled = ({ sign, words, bright }: { sign: Sign; words: string; bright?: boolean }) => <div className={"ruled" + (bright ? " bright" : "")}><i /><Icon of={sign} size={13} color="var(--violet)" /><span>{words}</span><i /></div>
 function Fresh({ it }: { it: Item }) {
-  const n = it.turns ?? 0
+  const n = it.turns ?? 0, at = timeOf(it)
+  // In a task's own chat it's the same work, gone on with
+  if (useChat()!.model.talk) return <div className="anew"><Ruled sign="back" words={[tr("Taken up again", "Снова в работе"), at !== undefined && clock(at)].filter(Boolean).join(", ")} /></div>
   return <div className="anew"><Ruled sign={it.text ? "back" : "spark"} bright words={it.text ? tr("Back to a task", "Назад к задаче") : tr("New conversation", "Новый разговор")} />
     <div className="muted small">{it.text || tr("It starts fresh, it remembers nothing above", "Начинает заново и не помнит того, что выше")}</div>
     {n > 0 && <div className="faint small">{tr("The conversation above: ", "Разговор выше: ") + (it.cost_usd ? dollars(it.cost_usd) + " · " : "") + tr(n === 1 ? "1 answer" : `${n} answers`, many(n, "ответ", "ответа", "ответов"))}</div>}</div>

@@ -3,6 +3,7 @@ import { own, said, tr } from "./language.ts"
 import { plain } from "./markdown.ts"
 import { type Attached, doer, type TaskEvent, type Todo } from "./tasks.ts"
 import { type Ms, sameDay } from "./times.ts"
+import { diff } from "./tools.ts"
 
 // What was said and what happened under a task (docs/protocol.md, Comment). As Comments.kt.
 
@@ -14,6 +15,14 @@ export type Comment = {
 export const commentWords = (c: Comment) => own(c.text ?? "", c.text_ru)
 /** The agent's report, question or trouble, one of which stands whole on top of a task's page. */
 export const reports = (c: Comment) => c.kind === "ask" || c.kind === "report" || c.kind === "failed"
+
+/** Words, not what happened. */
+export const isTalk = (c: Comment) => c.kind !== "event" && c.kind !== "step"
+/** Of a changed text only the lines that went (-1) and came (1), where they stood. */
+export function wasNow(was: string, now: string): [number, string][] {
+  const lines = (s: string) => s.split("\n").map(l => l.trim()).filter(Boolean).join("\n")
+  return diff(lines(was), lines(now)).filter(([k, l]) => k !== 0 && l)
+}
 
 /** A row of the comments. What the agent logged on the way is one row till it's asked for. */
 export type Remark = { is: "one"; key: string; at: Ms; c: Comment } | { is: "steps"; key: string; at: Ms; all: Comment[] } | { is: "day"; key: string; at: Ms }

@@ -36,8 +36,7 @@ export function WithMenu({ t, children }: { t: Todo; children: ReactNode }) {
   return <><Held open={open}>{children}</Held>
     {at && <Menu at={at} all={all} close={() => open(undefined)} />}
     {asks === "cancel" && <CancelTask t={t} close={() => ask(undefined)} />}
-    {asks === "delete" && <Sure title={tr("Delete the task?", "Удалить задачу?")} words={tr("It can't be brought back.", "Вернуть её будет нельзя.")} yes={tr("Delete", "Удалить")} no={tr("Cancel", "Отмена")} onNo={() => ask(undefined)}
-      onYes={() => { ask(undefined); app.link.call("DELETE", `/api/chats/${t.chat}/todos?todo=${encodeURIComponent(t.id)}`).catch(e => app.tell(why(e))) }} />}</>
+    {asks === "delete" && <DeleteTask t={t} close={() => ask(undefined)} />}</>
 }
 
 function Menu({ at, all, close }: { at: Spot; all: [string, Sign, () => void, boolean?][]; close(): void }) {
@@ -55,14 +54,22 @@ function Menu({ at, all, close }: { at: Spot; all: [string, Sign, () => void, bo
   </dialog>
 }
 
+/** Asked before a task is deleted. */
+export function DeleteTask({ t, close, done }: { t: Todo; close(): void; done?(): void }) {
+  const app = useApp()
+  return <Sure title={tr("Delete the task?", "Удалить задачу?")} words={tr("It can't be brought back.", "Вернуть её будет нельзя.")} yes={tr("Delete", "Удалить")} no={tr("Cancel", "Отмена")} onNo={close}
+    onYes={() => { close(); app.link.call("DELETE", `/api/chats/${t.chat}/todos?todo=${encodeURIComponent(t.id)}`).then(done, e => app.tell(why(e))) }} />
+}
+
 /** Asked before a task is cancelled: why, if one wants to say, and what becomes of it. */
 export function CancelTask({ t, close }: { t: Todo; close(): void }) {
   const app = useApp(), [reason, set] = useState(""), agent = doer(t), name = tr("Cancel the task?", "Отменить задачу?")
   const yes = () => { close(); post(app, t, "canceltodo", { reason: reason.trim() }) }
-  return <Panel close={close} alert label={name}><form className="sure" onSubmit={e => { e.preventDefault(); yes() }}>
+  return <Panel close={close} alert label={name}><form className="sure why" onSubmit={e => { e.preventDefault(); yes() }}>
     <h2>{name}</h2>
-    <p>{statusOf(t) === "running" ? tr(`${agent} stops, with all it's running. `, `${agent} остановится вместе со всем, что запустил. `) : tr("It won't be done. ", "Она не будет выполняться. ")}{tr("It stays in the list, and you can return it to work.", "Она останется в списке, и её можно будет вернуть в работу.")}</p>
-    <input className="why-field" value={reason} onChange={e => set(e.target.value)} placeholder={tr("Why (optional)", "Почему (необязательно)")} aria-label={tr("Why (optional)", "Почему (необязательно)")} enterKeyHint="done" />
+    <p>{t.running ? tr(`${agent} stops, with all it's running. The task stays in the list, and you can return it to work.`, `${agent} остановится вместе со всем, что запустил. Задача останется в списке, и её можно будет вернуть в работу.`)
+      : tr("It won't be done. It stays in the list, and you can return it to work.", "Она не будет выполняться, но останется в списке, и её можно будет вернуть в работу.")}</p>
+    <input className="reason" value={reason} onChange={e => set(e.target.value)} placeholder={tr("Why (optional)", "Почему (необязательно)")} aria-label={tr("Why (optional)", "Почему (необязательно)")} enterKeyHint="done" />
     <div className="presses"><Press onClick={close}>{tr("Keep it", "Не отменять")}</Press><Press danger onClick={yes}>{tr("Cancel the task", "Отменить задачу")}</Press></div>
   </form></Panel>
 }

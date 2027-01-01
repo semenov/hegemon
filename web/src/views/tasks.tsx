@@ -22,7 +22,7 @@ import { useApp, useChat, useNow, useWatched } from "./use.ts"
 
 /** One color and sign for a state everywhere. */
 export const stageColor: Record<Stage, string> = { needs_you: "var(--attention)", running: "var(--accent)", done: "var(--accent)", review: "var(--violet)", waiting: "var(--violet)", new: "var(--link)", cancelled: "var(--muted)" }
-const stageSign: Record<Stage, Sign> = { needs_you: "alertFull", running: "dotted", done: "check", review: "branch", waiting: "hourglass", new: "circle", cancelled: "cross" }
+export const stageSign: Record<Stage, Sign> = { needs_you: "alertFull", running: "dotted", done: "check", review: "branch", waiting: "hourglass", new: "circle", cancelled: "cross" }
 /** The card's edge: quieter once it's over. */
 const edge = (t: Todo) => { const s = statusOf(t), c = tint(t); return s === "done" || s === "cancelled" ? `color-mix(in srgb, ${c} 40%, transparent)` : c }
 export const tint = (t: Todo) => isUndone(t) ? "var(--muted)" : stageColor[standing(t)]

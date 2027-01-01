@@ -38,6 +38,9 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu.
 - **The inbox, the page of a question, its cards in a chat** (hgm-t8k6mb; `web-parity/inbox.jpg`; `views/inbox.tsx`, `inbox.css`): `docs/web-inbox.md`. Otherwise than in the app: a key isn't given or shown there, signing in leads to "Agents and usage" with the command to copy.
 - **A chat's head, its panel, the field** (hgm-28b9dx, `chat-done.jpg`; `docs/web-app.md`, On a phone): the size beside the model, the ring of the limit, the feed under a blurred head, the chat's panel, the questions' button, the buttons over the feed, the model in the field, "/".
+- **A task's page** (hgm-fzest2; `views/task.tsx`, `views/talk.tsx`, `task.css`; the picture `task.jpg`): the lighter background, the menu "⋯" of the head, who asked, "· Claude" beside titles,
+  the task's own chat (`#/chat/<id>/task/<id>/talk`), "Continue", "Who does it", auto-start, the floating "To the question" and "Change", comments with their signs, a changed text by words.
+  Not there: the card of review, things made by a task and left running, the card of a limit, "How to do it" (its call is closed), why fewer tasks go at once.
 
 ## Lists of tasks (hgm-mgwsmw, Jan 1)
 
@@ -54,7 +57,6 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 
 - The main screen on a phone: home, home-lists.
-- A task's page: task.
 - Looking at pictures: pinch, pull, turning: picture.
 
 The numbers: `hegemon task list`, they begin with "Веб:".

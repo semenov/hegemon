@@ -5,7 +5,6 @@
 .holds { -webkit-touch-callout: none; display: contents } @media (pointer: coarse) { .holds { user-select: none; -webkit-user-select: none } } .bare { display: block; width: 100% }
 dialog.card-menu { margin: 0; position: fixed; min-width: 220px; border-radius: 20px; padding: 7px; background: rgb(44 44 49 / .94); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 10px 40px rgb(0 0 0 / .5); animation: card-menu .16s ease-out } dialog.card-menu::backdrop { background: rgb(0 0 0 / .35) } .card-menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 13px; font-size: calc(16 * var(--f)) } .card-menu button:hover { background: rgb(255 255 255 / .07) }
 @keyframes card-menu { from { opacity: 0; scale: .94 } }
-.why-field { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: inherit; font: inherit; font-size: max(var(--least), 16 * var(--f)); padding: 10px 14px }
 .task.shared { gap: 6px } .shared-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--text); border-bottom: 1px solid var(--line) }
 /* No room for both what it waits for and the time: the time goes, to a line that isn't seen */
 .meta .rest { flex: 1 1 0; min-width: min-content; max-width: max-content; display: flex; flex-wrap: wrap; height: 1.2em; overflow: hidden; white-space: nowrap }

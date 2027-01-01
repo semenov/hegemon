@@ -27,6 +27,8 @@ import { Notes } from "./notify.ts"
 export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } /** A topic to begin from a message of a chat. */ | { at: "aside"; chat: string; item: string } | { at: "task"; chat: string; task: string }
   /** The search in a chat, and the conversation around one of those found. */
   | { at: "search"; chat: string; q: string } | { at: "found"; chat: string; q: string; item: string }
+  /** All that the agent wrote and did for a task. */
+  | { at: "talk"; chat: string; task: string }
   /** `n`: which of the files the task changed. */
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
@@ -53,6 +55,7 @@ export function routeOf(hash: string): Route {
   if (p[0] === "aside" && p[1] && p[2]) return { at: "aside", chat: p[1], item: p[2] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
+  if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "talk") return { at: "talk", chat: p[1], task: p[3] }
   if (p[0] === "chat" && p[1] && p[2] === "search") return p[4] ? { at: "found", chat: p[1], q: p[3], item: p[4] } : { at: "search", chat: p[1], q: p[3] ?? "" }
   if (p[0] === "chat" && p[1]) return p[2] === "tasks" ? { at: "todos", chat: p[1] } : p[2] === "task" && p[3] ? { at: "task", chat: p[1], task: p[3] } : { at: "chat", chat: p[1] }
   if (p[0] === "settings") return { at: p[1] === "devices" || p[1] === "dictation" ? p[1] : "settings" }
@@ -80,6 +83,7 @@ export function hrefOf(r: Route): string {
     case "aside": return `#/aside/${e(r.chat)}/${e(r.item)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
     case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
+    case "talk": return `#/chat/${e(r.chat)}/task/${e(r.task)}/talk`
     case "search": return `#/chat/${e(r.chat)}/search/${e(r.q)}`
     case "found": return `#/chat/${e(r.chat)}/search/${e(r.q)}/${e(r.item)}`
     case "changes": return `#/chat/${e(r.chat)}/task/${e(r.task)}/changes${r.n === undefined ? "" : "/" + r.n}`
@@ -119,9 +123,9 @@ export const leave = (otherwise: Route) => { if (narrow()) goBack(otherwise); el
 /** The page of a line of the inbox: a task's is the task's own. */
 export const entryRoute = (e: InboxEntry): Route => e.task && e.chat ? { at: "task", chat: e.chat, task: e.task } : { at: "entry", entry: e.id }
 
-const lists = ["tasks", "history", "feed"]
-/** Stays while one is at the task and what it changed. */
-export const overOf = (was: Route, now: Route, over: Route | undefined) => now.at !== "task" && now.at !== "changes" ? undefined : lists.includes(was.at) ? was : was.at === "task" || was.at === "changes" ? over : undefined
+const lists = ["tasks", "history", "feed"], atTask = ["task", "talk", "changes"]
+/** Stays while one is at the task, its chat and what it changed. */
+export const overOf = (was: Route, now: Route, over: Route | undefined) => !atTask.includes(now.at) ? undefined : lists.includes(was.at) ? was : atTask.includes(was.at) ? over : undefined
 
 const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
 /** The computer's Lunokod is from before this call. Those up to 0.1.1 have only the words for it. */
@@ -148,10 +152,12 @@ export class OpenChat {
   readonly searching: Searching
   refused = ""
   private app: App
+  private part: string
   private users = 0
   private sub: { anew(): void; stop(): void } | undefined
-  constructor(app: App, id: string) {
-    this.app = app; this.model = new Chat(id)
+  /** `part`: only what was said for that task, one from before tasks had chats of their own. It's read once, nothing of it comes by itself. */
+  constructor(app: App, id: string, part = "") {
+    this.app = app; this.part = part; this.model = new Chat(id)
     this.searching = new Searching(async (q, before) => {
       const b = await app.link.call("GET", `/api/chats/${id}/search?q=${encodeURIComponent(q)}&before=${encodeURIComponent(before)}`, undefined, { timeout: 40_000 })
       return { found: (b?.found ?? []).filter((f: any) => typeof f?.id === "string"), next: b?.next ?? "" }
@@ -162,6 +168,7 @@ export class OpenChat {
   open(): () => void {
     if (this.users++ === 0) {
       const m = this.model
+      if (this.part) { this.read(); return () => { this.users-- } }
       let whole = false
       this.sub = this.app.link.sub(`/chats/${m.id}`, () => whole || !m.loaded ? { changes: true } : { after: m.seq, changes: true }, msg => {
         whole = false; this.refused = ""
@@ -171,6 +178,14 @@ export class OpenChat {
     let mine = true
     return () => { if (mine) { mine = false; if (--this.users === 0) { this.sub?.stop(); this.sub = undefined } } }
   }
+  private async read() {
+    const m = this.model
+    if (m.fetching || m.loaded) return
+    m.piece = m.fetching = true
+    try { const b = await this.app.link.call("GET", this.session); m.fetching = false; this.refused = ""; m.apply({ t: "snap", ...b, meta: this.app.chat(m.id).model.meta }) }
+    catch (e) { m.fetching = false; this.refused = why(e); m.changed() }
+  }
+  private get session() { return `/api/chats/${this.model.id}/session?todo=${encodeURIComponent(this.part)}` }
   get used() { return this.users > 0 }
 
   post(what: string, body: object = {}, o?: { timeout?: number }) { return this.app.link.call("POST", `/api/chats/${this.model.id}/${what}`, body, o) }
@@ -246,7 +261,7 @@ export class OpenChat {
     if (m.fetching || !m.earlier || !first) return
     m.fetching = true; m.changed()
     try {
-      const b = await this.app.link.call("GET", `/api/chats/${m.id}/earlier?before=${encodeURIComponent(first)}`)
+      const b = await this.app.link.call("GET", this.part ? `${this.session}&before=${encodeURIComponent(first)}` : `/api/chats/${m.id}/earlier?before=${encodeURIComponent(first)}`)
       hold(); m.fetching = false
       m.before(b.items ?? [], b.earlier ?? 0)
     } catch (e) { m.fetching = false; m.changed(); this.app.tell(why(e)) }
@@ -255,6 +270,10 @@ export class OpenChat {
   /** Something simple done to it or its tasks. True: the computer has done it. */
   async act(what: string, body: object = {}): Promise<boolean> {
     try { await this.post(what, body); return true } catch (e) { this.app.tell(why(e)); return false }
+  }
+  /** Who does a task, or whether it starts by itself. `model`: "default", or "chat" for the chat's own. */
+  async change(task: string, patch: { auto: boolean } | { model: string; effort: string }) {
+    try { await this.app.link.call("PATCH", `/api/chats/${this.model.id}/todos`, { id: task, ...patch }) } catch (e) { this.app.tell(why(e)) }
   }
   comments(task: string): Promise<Comment[]> {
     return this.app.link.call("GET", `/api/chats/${this.model.id}/comments?todo=${encodeURIComponent(task)}`).then(b => (b.comments ?? []).filter((c: any) => typeof c?.id === "string"))
@@ -465,11 +484,18 @@ export class App extends Watched {
   /** Not this browser's any more: the door is shut then, as before its first link. */
   async leave() { try { await this.link.call("POST", "/api/unpair", {}, { repeat: false }) } catch (e) { return this.tell(why(e)) } this.link.retry() }
 
-  chat(id: string): OpenChat {
-    let c = this.chats.get(id)
-    if (c) this.chats.delete(id)
+  /** A task's conversation: its room, or its part of the project's chat. */
+  talkOf(chat: string, task: string, room?: string): OpenChat {
+    const c = room ? this.chat(room) : this.chat(chat, task)
+    c.model.talk = c.model.unfolded = true
+    return c
+  }
+  chat(id: string, part = ""): OpenChat {
+    const key = part ? `${id} ${part}` : id
+    let c = this.chats.get(key)
+    if (c) this.chats.delete(key)
     else for (const [k, old] of this.chats) { if (this.chats.size < 8) break; if (!old.used) this.chats.delete(k) }
-    this.chats.set(id, c ??= new OpenChat(this, id))
+    this.chats.set(key, c ??= new OpenChat(this, id, part))
     return c
   }
 

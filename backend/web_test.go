@@ -490,3 +490,24 @@ func TestWebTasks(t *testing.T) {
 		}
 	}
 }
+
+// Of a task the page changes who does it and whether it starts by itself, nothing else.
+func TestWebTodoFields(t *testing.T) {
+	for body, want := range map[string]bool{
+		`{"id":"t","auto":true}`: true, `{"id":"t","model":"haiku","effort":"low"}`: true,
+		`{"id":"t","text":"x"}`: false, `{"id":"t","Text":"x"}`: false, `{"id":"t","follows":true}`: false, `{"id":"t","readonly":false}`: false,
+		`{"id":"t","alone":true}`: false, `{"id":"t","auto":true,"text":"x"}`: false, `{"id":"t","go_on":true}`: false, `[]`: false,
+	} {
+		if got := webMay("PATCH", "/api/chats/c/todos") && webBodyFits(rpcRequest{Method: "PATCH", Path: "/api/chats/c/todos", Body: json.RawMessage(body)}); got != want {
+			t.Errorf("%s: %v", body, got)
+		}
+	}
+	for path, body := range map[string]string{"/api/chats/c/todos?x=1": `{"id":"t","text":"x"}`, "/api/chats/c": `{"id":"t","auto":true}`, "/api/chats/c/other": `{"id":"t"}`} {
+		if webMay("PATCH", path) && webBodyFits(rpcRequest{Method: "PATCH", Path: path, Body: json.RawMessage(body)}) {
+			t.Error(path)
+		}
+	}
+	if webMay("POST", "/api/chats/c/todos") {
+		t.Error("a task is added so")
+	}
+}

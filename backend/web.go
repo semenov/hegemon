@@ -550,7 +550,7 @@ var webCalls = map[string]bool{
 	"POST chats": true, "POST topics": true, "POST chats :id messages": true, "POST chats :id question": true, "POST chats :id answer": true, "POST chats :id interrupt": true, "POST chats :id takeback": true,
 	"POST chats :id read": true, "POST chats :id goon": true, "POST chats :id dontgoon": true, "POST inbox read": true,
 	"POST chats :id answertodo": true, "POST chats :id saytodo": true, "POST chats :id starttodo": true, "POST chats :id canceltodo": true,
-	"POST chats :id restoretodo": true, "POST chats :id auto": true, "GET chats :id undo": true, "POST chats :id undotodo": true,
+	"POST chats :id restoretodo": true, "POST chats :id auto": true, "GET chats :id undo": true, "POST chats :id undotodo": true, "PATCH chats :id todos": true,
 	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
 	"GET tasks history": true, "GET tasks days": true, "GET tasks stats": true, "GET tasks feed": true, // what's finished, and what happened
@@ -572,7 +572,12 @@ var webHere = map[string]bool{
 var webFields = map[string][]string{
 	"/api/settings": {"model", "effort", "push_done", "stay_awake", "pace"},
 	"/api/chats/":   {"model", "effort", "go_on"},
+	// Of a task only who does it and whether it starts by itself: not its text, nor how it's done (docs/web-app.md)
+	webTodos: {"id", "auto", "model", "effort"},
 }
+
+// webTodos stands for /api/chats/<id>/todos, which would else be taken for a chat itself.
+const webTodos = "/api/chats/:id/todos"
 
 func webBodyFits(req rpcRequest) bool {
 	if req.Method != "PATCH" {
@@ -581,6 +586,14 @@ func webBodyFits(req rpcRequest) bool {
 	var body map[string]json.RawMessage
 	if json.Unmarshal(req.Body, &body) != nil {
 		return false
+	}
+	if at, ok := strings.CutPrefix(req.Path, "/api/chats/"); ok && strings.Contains(at, "/") {
+		for k := range body {
+			if !slices.Contains(webFields[webTodos], k) {
+				return false
+			}
+		}
+		return strings.HasSuffix(at, "/todos")
 	}
 	for path, may := range webFields {
 		if req.Path == path || strings.HasSuffix(path, "/") && strings.HasPrefix(req.Path, path) {

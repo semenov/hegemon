@@ -17,7 +17,7 @@ ENV = {k: v for k, v in os.environ.items() if k != 'HEGEMON_CHAT'} | dict(TOWER_
 run = lambda *a, **k: subprocess.run(a, check=True, **k)
 read = lambda f: open(f'{S}/{f}').read().strip()
 GARDEN, STENO, ATLAS = 'aaaaaaa7-1111-4222-8333-444444444444', 'dddddddd-3333-4222-8333-444444444444', 'dddddddd-1111-4222-8333-444444444444'
-SHOW, FULL, CARDS = 'eeeeeeee-7777-4222-8333-555555555555', 'cccccccc-1111-4222-8333-444444444444', 'dddddddd-1111-4222-8333-444444444444'
+SHOP, SHOW, FULL, CARDS = '01aaaaaa-1111-4222-8333-444444444444', 'eeeeeeee-7777-4222-8333-555555555555', 'cccccccc-1111-4222-8333-444444444444', 'dddddddd-1111-4222-8333-444444444444'
 
 def show():
     """A chat with an answer of every kind of text, things attached, ready answers."""
@@ -149,7 +149,10 @@ def pairs():
         'feed': (app('to today.feed', 'tap today.feed', 'sleep 1'), web('#/feed')),
         'at-once': (app('tap Задачи', 'tap Сколько сразу', 'sleep 1', at='-openChat|' + CARDS), web(f'#/chat/{CARDS}/tasks', 'tap At once', 'sleep 1')),
         'task-asks': task(GARDEN, 'T-b3wait'), 'task-asks-2': task(GARDEN, 'T-b3wait', 'up', 'up'), 'task-new': task('aaaaaaaa-1111-4222-8333-444444444444', 'T-uuzmj6'),
-        'task-done': task(GARDEN, 'hgm-chng22'), 'task-done-2': task(GARDEN, 'hgm-chng22', 'up', 'up'), 'task-runs': task('01aaaaaa-1111-4222-8333-444444444444', 'T-t1axyz'),
+        'task-talk': (app('sleep 1', 'tap Чат задачи', 'sleep 2', at=f'-demoTask|{SHOP}/T-t1axyz'), web(f'#/chat/{SHOP}/task/T-t1axyz/talk')),
+        'task-menu': task(GARDEN, 'T-b3wait', 'tap Ещё', 'sleep 1'), 'task-cancel': task(GARDEN, 'T-b3wait', 'tap Ещё', 'sleep 1', 'tap Отменить задачу', 'sleep 1'), 'task-who': task(SHOP, 'T-t1axyz', 'tap Кто делает', 'sleep 1'),
+        'task-undo': task(GARDEN, 'T-hgm-chng22', 'tap Ещё', 'sleep 1', 'tap Убрать изменения', 'sleep 2'),
+        'task-done': task(GARDEN, 'T-hgm-chng22'), 'task-done-2': task(GARDEN, 'T-hgm-chng22', 'up', 'up'), 'task-runs': task(SHOP, 'T-t1axyz'),
         'usage-of': (app('sleep 1', 'up', 'tap garden', at='-demoUsage|YES'), web('#/usage', 'up', 'tap garden')),
         'picture': chat(SHOW, 'down', 'down', 'down', 'at 300 250', w=['down', 'down', 'down', 'at 300 250']),
         'dictation': (app('sleep 2', 'tap Диктовка', at='-demoSettings|YES'), web('#/settings/dictation')), 'devices': (app('sleep 1', at='-demoScreen|devices'), web('#/settings/devices')),

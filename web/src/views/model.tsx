@@ -29,17 +29,17 @@ export const ChatModel = ({ pick, choose }: { pick: ChatPick; choose(): void }) 
  * takes effect once, when the panel closes: each change leaves a line in the chat and goes to its tasks. But over to another agent only by the button (`begun`: it's
  * a chat that has one), and so whatever has a question to be answered first (`ask`), which comes in this same panel.
  */
-export function ModelPanel({ now, begun, ask, close, set }: { now: ModelPick; begun?: boolean; ask?(p: ModelPick): string[]; close(): void; set(p: ModelPick): void }) {
+export function ModelPanel({ now, begun, asChat, ask, close, set }: { now: ModelPick; begun?: boolean; /** Of a task: the chat's own, whatever that is; `on`: it's so now. */ asChat?: { pick: ModelPick; on: boolean; take(): void }; ask?(p: ModelPick): string[]; close(): void; set(p: ModelPick): void }) {
   const app = useApp(), all = app.models ?? [], agents = agentsOf(app.list?.rest ?? {}, Date.now()), own = running(now.model)
   const tabs = engines.filter(e => offered(all, agents, e).length > 0)
-  const [tab, turn] = useState<Engine>(tabs.includes(own) ? own : tabs[0] ?? own), [picked, pick] = useState(now), [other, pickOther] = useState<ModelPick>(), [asking, setAsking] = useState(false)
+  const [tab, turn] = useState<Engine>(tabs.includes(own) ? own : tabs[0] ?? own), [picked, pick] = useState(now), [other, pickOther] = useState<ModelPick>(), [asking, setAsking] = useState(false), [like, asIt] = useState(!!asChat?.on)
   const elsewhere = !!begun && tab !== own, at = elsewhere ? other : picked, here = at && running(at.model) === tab ? at : undefined
-  const parts = offered(all, agents, tab), chosen = here && parts.flatMap(p => p.models).find(m => m === modelOf(all, here.model))
-  const take = (p: ModelPick) => elsewhere ? pickOther(p) : pick(p)
-  const over = elsewhere && !!here, goes = over ? here! : picked, change = over || !elsewhere && !samePick(picked, now), lines = change ? ask?.(goes) ?? [] : []
-  const done = (p: ModelPick) => { close(); if (!samePick(p, now)) set(p) }
+  const parts = offered(all, agents, tab), chosen = !like && here && parts.flatMap(p => p.models).find(m => m === modelOf(all, here.model))
+  const take = (p: ModelPick) => { asIt(false); if (elsewhere) pickOther(p); else pick(p) }
+  const over = elsewhere && !!here, mine = like ? asChat!.pick : picked, moved = like !== !!asChat?.on || !like && !samePick(picked, now), goes = over ? here! : mine, change = over || !elsewhere && moved, lines = change ? ask?.(goes) ?? [] : []
+  const done = (p: ModelPick) => { close(); if (like) { if (moved) asChat!.take() } else if (moved || !samePick(p, now)) set(p) }
   // Closed with a question not answered, it's as it was
-  const left = () => { close(); if (!samePick(picked, now) && !ask?.(picked).length) set(picked) }
+  const left = () => { if (moved && !ask?.(mine).length) done(mine); else close() }
   if (asking) return <Panel close={() => setAsking(false)} label={tr("Switch to another agent?", "Сменить агента?")}><div className="sure"><h2>{tr("Switch to another agent?", "Сменить агента?")}</h2>
     <div className="from-to">{[now, goes].map((p, i) => <div key={i}>{i > 0 && <Icon of="right" size={15} color="var(--accent)" />}<span><small>{engineName[running(p.model)]}</small><b className={i ? "" : "muted"}>{modelLabel(all, p.model)}</b><small>{levelOf(all, p) && effortName(levelOf(all, p))}</small></span></div>)}</div>
     {lines.map(l => <p key={l}>{l}</p>)}
@@ -47,6 +47,7 @@ export function ModelPanel({ now, begun, ask, close, set }: { now: ModelPick; be
   // Another model of the same agent keeps the level, if it has it
   const level = here && chosen ? here.effort || (chosen.levels?.find(l => l.model && l.model === here.model)?.id ?? "") : ""
   return <Panel close={left} wide label={tr("Agent and model", "Агент и модель")}><div className="model-panel">
+    {asChat && <div className="plate raised"><button className="plate-row" aria-pressed={like} onClick={() => asIt(true)}><span className="grow"><b>{tr("As the chat", "Как в чате")}</b><small>{[engineName[running(asChat.pick.model)], modelLabel(all, asChat.pick.model), levelOf(all, asChat.pick) && effortName(levelOf(all, asChat.pick)!)].filter(Boolean).join(" · ")}</small></span>{like && <Icon of="check" size={15} color="var(--accent)" />}</button></div>}
     {tabs.length > 1 && <Choices<Engine> all={tabs} picked={tab} name={e => engineName[e]} pick={turn} label={tr("Agent and model", "Агент и модель")} />}
     <div className="models" key={tab}>{parts.map(p => <section key={p.title}>{p.title && <h3>{p.title}</h3>}<div className="plate raised">{p.models.map(m => <ModelRow key={m.value} of={m} on={m === chosen} pick={() => take(pickOf(m, level))} />)}</div></section>)}</div>
     {chosen && here && !!chosen.levels?.length && <Levels of={chosen} now={here} take={e => take(pickOf(chosen, e))} />}

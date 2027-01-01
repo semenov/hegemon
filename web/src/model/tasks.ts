@@ -21,13 +21,14 @@ export type PaceWait = { until?: Ms; used?: number; due?: number; days?: number;
 
 export type Todo = {
   id: string; key?: string; title?: string; text?: string; created?: Ms; stage?: string; auto?: boolean; go?: boolean; running?: boolean; sent?: boolean; readonly?: boolean
-  model?: string; /** The model was named for it. */ chosen?: boolean; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
+  model?: string; effort?: string; /** The model was named for it. */ chosen?: boolean; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
   until?: Ms; spare?: number; cap?: number; pace?: PaceWait; merge?: string; long?: BgTask[]; background?: BgTask[]; keeps?: string
   skipped?: string; failed?: boolean; signin?: string; question?: string; answer?: string; enclosed?: Attached
   steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; undoing?: { at?: Ms; back?: boolean; agent?: boolean; why?: string }; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }
-  parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; lost?: Named; finished?: Ms; stands?: string
+  parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; /** What it was to continue, which was cancelled. */ lost?: Named; finished?: Ms; stands?: string
   chat?: string; project?: string; room?: string; replies?: string[]; alone?: boolean; left?: string; things?: Thing[]; thread?: TaskEvent[]
-  work?: { parts?: { repo?: string; branch?: string; commits?: { hash?: string; subject?: string }[]; more?: number }[] }
+  /** The keys of those done in one session with it. */ with?: string[]; ready?: boolean
+  work?: { /** Its conversation can be read. */ session?: boolean; parts?: { repo?: string; branch?: string; commits?: { hash?: string; subject?: string }[]; more?: number }[] }
 }
 
 /** One from after this page: as done if it has ended, else as being done. */
@@ -51,7 +52,7 @@ export function attachedWords(a: Attached): string {
 }
 export const taskAttached = (t: Todo): Attached => ({ pictures: t.pictures, files: t.files, secrets: t.secrets })
 
-const isAnswered = (t: Todo) => t.answer !== undefined || t.enclosed !== undefined
+export const isAnswered = (t: Todo) => t.answer !== undefined || t.enclosed !== undefined
 export const isUndone = (t: Todo) => statusOf(t) === "done" && !!t.undone
 export const isParked = (t: Todo) => !!t.parked && statusOf(t) === "new" && !t.go && !isAnswered(t)
 /** Only the merge is left of it. */
@@ -93,7 +94,7 @@ export function stateName(t: Todo): string {
 }
 
 /** When the other one answers this one's question. */
-function answersWhen(l: Linked): string | undefined {
+export function answersWhen(l: Linked): string | undefined {
   switch (l.now) {
     case "answering": case "waits": return tr("answers now", "отвечает сейчас")
     case "running": return tr("it's being done and answers as it goes", "она в работе, ответит по ходу дела")
@@ -169,6 +170,45 @@ export const canCancel = (t: Todo) => !t.done && !!t.key
 export function lastStep(t: Todo) {
   const s = t.steps?.at(-1), started = t.events?.findLast(e => e.kind === "started")?.at ?? 0
   return s && statusOf(t) === "running" && (s.at ?? 0) >= started ? s : undefined
+}
+
+/** The agent has written something: then what was asked for steps back to a few lines. */
+export const hasWords = (t: Todo) => ["needs_you", "done", "cancelled"].includes(statusOf(t)) || !!t.thread || !!lastStep(t)
+/** Its text can still be changed, by the project's chat. */
+export const canChange = (t: Todo) => statusOf(t) === "new" && !t.long?.length && !t.running && !!t.key
+/** Whether it starts by itself is to choose. */
+export const choosesAuto = (t: Todo) => statusOf(t) === "new" && !isParked(t) && !toMerge(t) && !isAnswered(t) && !t.go && !goesOnLater(t) && !asker(t) && t.stands !== "busy" && t.auto !== undefined
+/** Another agent or model can still take it, one being done from where it is. */
+export const choosesDoer = (t: Todo) => t.model !== undefined && (statusOf(t) === "new" || !!t.failed || !!t.running)
+
+/** How one in another project stands, for the one that waits for it. */
+export function linkedStands(l: Linked): string | undefined {
+  switch (l.now) {
+    case "running": case "answering": return tr("Being done now", "Сейчас в работе")
+    case "waits": return tr("Waits for others itself", "Сама ждёт других")
+    case "you": return tr("Waits for your answer", "Ждёт вашего ответа")
+    case "failed": return tr("Didn't go through", "Не получилось")
+    case "place": return tr("Goes on as soon as a place is free there", "Продолжится, как только там освободится место")
+    case "alone": return tr("Goes on as soon as the other tasks there end", "Продолжится, как только там закончатся другие задачи")
+    case "one": return tr("Goes on after the task that goes alone there", "Продолжится после задачи, которая идёт там одна")
+    case "hold": case "held": return tr("On hold there, until you let it go", "Стоит там, пока вы её не отпустите")
+    case "folder": case "merging": return tr("Finished, waits to be merged", "Готова, ждёт слияния")
+    case "queued": return tr("In line there", "Там в очереди")
+  }
+}
+export const linkedNeedsYou = (l: Linked) => ["you", "failed", "hold", "held"].includes(l.now ?? "")
+/** When this one answers the question it's asked. */
+export function answersSoon(t: Todo): string {
+  if (t.answering) return tr(`${doer(t)} is answering it now`, `${doer(t)} отвечает сейчас`)
+  const s = statusOf(t)
+  if (s === "running") return tr("Being done now, and answers as it goes", "Сейчас в работе, ответит по ходу дела")
+  if (s === "needs_you") return tr("Answers once you've answered above", "Ответит, как только вы ответите выше")
+  switch (t.stands) {
+    case "place": return tr("Answers as soon as a place is free", "Ответит, как только освободится место")
+    case "alone": return tr("Answers as soon as the other tasks end", "Ответит, как только закончатся другие задачи")
+    case "one": return tr("Answers after the task that goes alone", "Ответит после задачи, которая идёт одна")
+    default: return tr("Answers in a moment", "Сейчас ответит")
+  }
 }
 
 /** What the agent's place holds. */
