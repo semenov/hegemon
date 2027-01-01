@@ -625,7 +625,7 @@ private struct TaskDetails: View {
         .environment(\.replyBox, writes ? boxKey : nil)
         .task(id: chat.loaded) { await find() }
         // Outside the fields and buttons (theirs come first), a tap puts the keyboard away.
-        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() }) // not .onTapGesture: the system's Paste on a card gets no touch under it
+        .onTapGesture { hideKeyboard() }
         .scrollDismissesKeyboard(.immediately)
         // What was just said comes to the top, with the answer under it.
         .onChange(of: todo.flatMap { t in comments(t).last { $0.isTalk }?.id }) { _, id in

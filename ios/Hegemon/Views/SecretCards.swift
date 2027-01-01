@@ -137,7 +137,7 @@ struct GivenSecret: View {
             HStack(spacing: 10) {
                 if !file {
                     Button { open(copy) } label: {
-                        Label(copied ? tr("Copied for a minute", "Скопирован на минуту") : tr("Copy", "Копировать"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                        Label(copied ? tr("For a minute", "На минуту") : tr("Copy", "Копировать"), systemImage: copied ? "checkmark" : "doc.on.doc")
                             .lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
                     }
                     .accessibilityIdentifier("given.copy")
@@ -293,23 +293,21 @@ struct KeyForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 10) {
-                Button { Haptics.tap(); hideKeyboard(); typing = true } label: {
+            // Opens the sheet, where the system's Paste is: inside a scrolled page, as the feed is, that button gets no touches.
+            Button { Haptics.tap(); hideKeyboard(); typing = true } label: {
+                HStack(spacing: 10) {
                     Text(verbatim: trimmed.isEmpty ? tr("Token, key or password", "Токен, ключ или пароль") : String(repeating: "•", count: min(trimmed.count, 16)))
                         .font(.ui(15.5)).foregroundStyle(trimmed.isEmpty ? Theme.faint : Theme.text).lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Label(tr("Paste", "Вставить"), systemImage: "doc.on.clipboard").font(.ui(15, .medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(height: 36).background(Theme.violet, in: .capsule)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(trimmed.isEmpty ? tr("Type the key", "Ввести ключ") : tr("The key, \(trimmed.count) characters", "Ключ, знаков: \(trimmed.count)"))
-                .accessibilityIdentifier("key.type")
-                PasteButton(payloadType: String.self) { s in
-                    Task { @MainActor in withAnimation(.snappy) { value = s.first ?? "" } }
-                }
-                .labelStyle(.titleAndIcon).buttonBorderShape(.capsule).tint(Theme.violet)
-                .accessibilityIdentifier("key.paste")
+                .padding(.leading, 16).padding(.trailing, 9).frame(height: 54)
+                .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
             }
-            .padding(.leading, 16).padding(.trailing, 8).frame(height: 54)
-            .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityLabel(trimmed.isEmpty ? tr("Paste the key", "Вставить ключ") : tr("The key, \(trimmed.count) characters", "Ключ, знаков: \(trimmed.count)"))
+            .accessibilityIdentifier("key.type")
             if !everywhere { SharedSwitch(on: $shared) }
             Button(action: done) { Text(tr("Give it to the agent", "Передать агенту")).frame(maxWidth: .infinity) }
                 .buttonStyle(AmberButton()).disabled(trimmed.isEmpty || giving)

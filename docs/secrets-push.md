@@ -36,8 +36,8 @@
   - Attached by the plus, or added on the screen "Secrets" under that name: that closes the card too (`keysCame`, `secretArrived`).
   - **Made up** (`hegemon secret new NAME [--length=n]`), or taken from a command's output (`… | hegemon secret put NAME`): kept, only the name is printed.
   - The value is in no item, log, push or inbox entry (`TestSecretAskedInChat`, `TestSecretGiven`). An app without cards (Android, the browser, an old one) shows the item's text: what's needed, and the plus.
-  - Chats already going are told by `promptRev`. In the feed no field opens the keyboard: a tap on it opens the sheet, "Paste" takes the clipboard at once.
-  - The system's `PasteButton` gets no touch under a parent's `.onTapGesture`: the pages with the form hide the keyboard by `.simultaneousGesture`, as the feed does.
+  - Chats already going are told by `promptRev`. In the feed no field opens the keyboard: a tap on it opens the sheet.
+  - The system's `PasteButton` works in the sheet and gets no touches inside the feed or a scrolled page (seen in the simulator, XCUITest), so the card's field only opens the sheet.
   - UI test `SecretCards` (`TOWER_CHAT`), on a scratch server with `tools/claude-mock.py`, `CLAUDE_MOCK_RULES`: at "cards please" it runs `secret new`, `give`, `give --file`, two `ask`; at the keys' names it says "goes on".
 
 - Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.

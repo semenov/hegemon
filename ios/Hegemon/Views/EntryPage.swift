@@ -61,7 +61,7 @@ struct EntryPage: View {
                 .readable()
             }
             .environment(\.replyBox, entry.map(talks) == true ? Composer.draftKey(store.mac?.id, "entry:" + id) : nil)
-            .simultaneousGesture(TapGesture().onEnded { hideKeyboard() }) // not .onTapGesture: the system's Paste on a card gets no touch under it
+            .onTapGesture { hideKeyboard() }
             .scrollDismissesKeyboard(.immediately)
             .onChange(of: comments.last?.id) { _, last in
                 guard said, let last else { return }

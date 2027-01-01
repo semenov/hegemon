@@ -27,14 +27,8 @@ final class SecretCards: XCTestCase {
         sleep(3)
         shot("cards")
 
-        // Given in the feed: pasted; then typed over it in the sheet.
+        // Given in the feed: typed in the sheet.
         XCTAssertFalse(app.buttons["key.give"].firstMatch.isEnabled)
-        UIPasteboard.general.string = "something-else-123"
-        sleep(1)
-        let paste = app.buttons.matching(identifier: "key.paste"), gives = app.buttons.matching(identifier: "key.give")
-        paste.element(boundBy: paste.count - 1).tap()
-        sleep(2)
-        XCTAssertTrue(gives.element(boundBy: gives.count - 1).isEnabled, "not pasted in the feed")
         let before = all("key.type").count
         all("key.type").element(boundBy: before - 1).tap()
         let secure = app.secureTextFields["secret.field"]
@@ -67,7 +61,10 @@ final class SecretCards: XCTestCase {
             UIPasteboard.general.string = key
             let page = any("entry.page")
             sleep(1)
-            page.buttons["key.paste"].firstMatch.tap()
+            page.buttons["key.type"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["secret.paste"].firstMatch.waitForExistence(timeout: 5))
+            sleep(1)
+            app.buttons["secret.paste"].firstMatch.tap()
             let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: page.buttons["key.give"].firstMatch)
             let pasted = XCTWaiter.wait(for: [ready], timeout: 8) == .completed
             shot("pasted")
@@ -89,7 +86,10 @@ final class SecretCards: XCTestCase {
         shot("copied")
         let share = all("given.share")
         share.element(boundBy: share.count - 1).tap()
-        sleep(3)
+        if code.waitForExistence(timeout: 3) { code.typeText("1234\n") }
+        let panel = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'upload-key'"))
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 10) || panel.count > 1, "no share panel")
+        sleep(2)
         shot("share")
     }
 }
