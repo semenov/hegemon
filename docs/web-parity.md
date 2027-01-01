@@ -31,6 +31,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
   the quote over one's own message with its code; "Take back"; "Send again" also for one the agent didn't get; an unknown row reloads the page; ready answers without a kept question filled, at the right (`.quick`).
 - **Discuss separately** (`views/aside.tsx`, `#/aside/<chat>/<item>`): under an answer, and beside "Reply" for what's selected, which is the app's long press: in its feed there's no other menu on messages, pictures or files.
   Looked at in Playwright's Chromium and WebKit at 402 wide (the app's halves of `feed.jpg` are the review's), with `claude-mock.py`: a topic begun, a message taken back, one sent again.
+- **From screen to screen** on a phone (hgm-f7v74q): the next from the right, the last aside and darker, back the same way; the last one stays as it was, its scroll too; the arrow leads to where one came from. `docs/web-app.md`, On a phone.
 
 ## Tasks filed
 
@@ -43,6 +44,7 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 - A task's page: task.
 - Files and changes: files.
 - Going from screen to screen with a motion: no pictures.
+- Looking at pictures: pinch, pull, turning: picture.
 
 The numbers: `hegemon task list`, they begin with "Веб:".
 

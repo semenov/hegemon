@@ -51,6 +51,9 @@ final class Drive: XCTestCase {
         case "down": app.swipeDown(velocity: rest == "slow" ? .slow : .default)
         case "left": (find(rest) ?? app).swipeLeft()
         case "right": (find(rest) ?? app).swipeRight()
+        case "drag": // drag <x> <y> <x> <y>, points; from x 1 it's the gesture back
+            let p = rest.split(separator: " ").compactMap { Double($0) }, zero = app.coordinate(withNormalizedOffset: .zero)
+            zero.withOffset(CGVector(dx: p[0], dy: p[1])).press(forDuration: 0.02, thenDragTo: zero.withOffset(CGVector(dx: p[2], dy: p[3])))
         case "close": // a sheet, pulled down by its top
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         case "back": app.navigationBars.buttons.firstMatch.tap()

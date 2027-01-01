@@ -94,6 +94,12 @@ hgm-mc7qqe, Jan 1. The look: `docs/look.md`. The microphone and Send go by the a
   Nothing is drawn while the keyboard gets ready, so a motion begun with the tap is over unseen: the page gives way at the first `resize` of `visualViewport`, and goes up with the keys.
 - As in the app: a tap on the feed puts the keyboard away, scrolling doesn't; sending does. Return is a new line. In use the field takes two rows, the buttons below.
 - Safari's own bar over the keyboard (arrows, the tick) can't be taken away by a page.
+- **From screen to screen** (hgm-f7v74q, Jan 1; `views/stack.tsx`, `model/way.ts`, `web/test/way.test.ts`), below 800 points only. Every entry of the browser's history has its number in `history.state.at`; `Way` has the screens of those it has seen.
+  The earlier ones stay on the page in React's `Activity` (`display: none`, effects undone, `inert`): nothing of theirs runs, and the browsers keep their scroll. The first and the last four; further back a screen is made anew. So an effect runs again when one comes back: it may not
+  reset what's there.
+  What looks for an element on the whole page finds the hidden screens too: `:not([inert] *)`.
+- **Ours only for presses.** Safari shows its own motion for the swipe from the edge, so a move by the browser itself (swipe, its buttons) changes the screen at once. "Reduce motion": at once too.
+- **Back is back**, as in the app: the arrow (`goBack`) goes to where one came from, and only with nothing there to the place above; a link to a screen one came through goes back to it (`go`, and a click on any `a[href^="#/"]`). On a wide screen all as before.
 
 ## Notifications
 

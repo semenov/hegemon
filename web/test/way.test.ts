@@ -41,7 +41,7 @@ test("a window over a screen is that screen, with another address", () => {
   assert.equal(w.motion, undefined)
   assert.equal(w.all[0].key, w.all[1].key)
   w.come(2, "#/usage", true); w.come(1, "#/settings", true)
-  assert.equal(w.motion?.back, true)
+  assert.equal((w.motion as Way["motion"])?.back, true)
   w.come(0, "#/", true)
   assert.equal(w.motion, undefined)
 })
