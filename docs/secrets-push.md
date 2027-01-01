@@ -16,7 +16,7 @@
   With an answer to a task too (`docs/task-screens.md`, answer.go). `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
 
 - **For all projects, and the screen "Secrets"** (hgm-cbcez4, Jan 1; `backend/secrets_api.go`, `Model/Secrets.swift`, `Views/SecretsSheet.swift`). The user: some secrets are "global, for all chats", and sometimes one has to be fetched from the Mac
-  to the iPhone. Of the ways talked over they chose "the screen and cards"; cards in the chat are the next task's (hgm-ewnfey).
+  to the iPhone. Of the ways talked over they chose "the screen and cards" (the cards: below).
   - **One for all projects lies in the folder `/`** (`sharedFolder`): `secretsFor` already saw the folders above, so nothing else is new, projects outside `~/Dev` have it, and an older server finds it too. With the same name the project's own wins.
     What's given in the chat over all projects is for all of them; those kept there before, in `~/Dev`, are taken for such when read.
   - **The screen**: a project's or a topic's panel (its own, then those for all), and the settings (for all, then by project, also of folders that are no project any more). Add, show, copy, rename, move, delete. iPhone, iPad and Mac; Android not yet.
@@ -27,6 +27,17 @@
   - A name is typed in any words and language, `SecretName` makes `TELEGRAM_BOT_TOKEN` of it. One attached to a message is still named by the agent; the switch "For all projects" there goes as `shared_secrets`.
   - **The agents**: names only, as before; `secret list` marks those for all. `rm` and a new name for one that has it want `--shared`, so that no agent takes it from the other projects by the way. Chats already going aren't told (`promptRev` not raised): `list` says it.
   - UI test `SecretsScreen` (`TOWER_CHAT`, a scratch server).
+
+- **Cards in the chat** (hgm-ewnfey, Jan 1; `backend/secret_cards.go`, `Views/SecretCards.swift`; the protocol: Cards with a secret). The user agreed to both ways:
+  - **Given** (`hegemon secret give NAME`, or `--file path`, up to 1 MB: a signing key, a .p8): a `notice` with `input.secret`, dots, then Face ID, show, copy for a minute, share. From a task it stands in the project's chat and is a notice in the inbox.
+    The card holds the ID or the path; the value is read when the device asks (`GET /api/chats/:id/secret`), not for a browser. A shared file lies on the phone in `tmp/given`, guarded, till the share panel closes; leftovers go at the next start.
+  - **Asked for** (`hegemon secret ask NAME`, why on standard input, 30 characters at least; `--shared` proposes all projects): in a chat an open question without ready answers, in a task `blocked`, so the inbox and the push are as for others.
+    The key goes by `POST /api/secrets/given`, is kept under the asked name, and the agent gets the same note as with an attached one and goes on. One that exists is refused without `--replace`.
+  - Attached by the plus, or added on the screen "Secrets" under that name: that closes the card too (`keysCame`, `secretArrived`).
+  - **Made up** (`hegemon secret new NAME [--length=n]`), or taken from a command's output (`… | hegemon secret put NAME`): kept, only the name is printed.
+  - The value is in no item, log, push or inbox entry (`TestSecretAskedInChat`, `TestSecretGiven`). An app without cards (Android, the browser, an old one) shows the item's text: what's needed, and the plus.
+  - Chats already going are told by `promptRev`. In the feed no field opens the keyboard: a tap on it opens the sheet, "Paste" takes the clipboard at once.
+  - UI test `SecretCards` (`TOWER_CHAT`), on a scratch server with `tools/claude-mock.py`, `CLAUDE_MOCK_RULES`: at "cards please" it runs `secret new`, `give`, `give --file`, two `ask`; at the keys' names it says "goes on".
 
 - Android's go the same way, through Google: `docs/android.md`, Notifications. What follows is the iPhone's, and the relay's for both.
 - Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple

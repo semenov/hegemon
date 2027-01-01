@@ -20,7 +20,18 @@ Un jeton, une clé, un mot de passe :
 
 L’agent apprend le nom du secret, pas sa valeur. Quand une commande en a besoin, Lunokod l’y insère, et le masque dans ce que la commande affiche. Le secret est conservé sur votre ordinateur et appartient à ce projet. Activez **Pour tous les projets**, et les agents de chaque projet pourront l’utiliser.
 
+Quand l’agent a lui-même besoin d’une clé, il envoie une carte : collez-y la clé et touchez **Donner à l’agent**. Le travail reprend tout seul.
+
 > **Vous avez déjà collé une clé dans un chat ?** Créez-en une nouvelle là où vous l’aviez obtenue, et transmettez celle-ci comme secret.
+
+## Récupérer un secret de l’ordinateur
+
+Demandez à l’agent : « donne-moi le mot de passe de l’admin » ou « envoie-moi la clé de signature Android ». Une carte arrive, avec des points à la place de la valeur. Après Face ID ou le code, vous pouvez :
+
+- voir le secret ou le copier, pour une minute ;
+- toucher **Partager** et l’envoyer à une autre app, un gestionnaire de mots de passe par exemple. Les fichiers de clés passent de la même façon.
+
+L’agent peut aussi inventer un nouveau mot de passe et le ranger aussitôt parmi les secrets. Dans les deux cas, la valeur n’est pas écrite dans le chat. Les cartes sont dans l’app sur iPhone, iPad et Mac.
 
 ## Voir, copier et déplacer un secret
 

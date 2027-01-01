@@ -151,7 +151,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return listSecrets()
 	case "POST secrets":
 		return addSecret(req.Body)
-	case "POST secrets given":
+	case "POST secrets :id": // only "given"
+		if id != "given" {
+			return 404, errBody("no such call: " + req.Method + " " + req.Path)
+		}
 		return takeSecret(req.Body)
 	case "GET secrets :id":
 		return showSecret(id)

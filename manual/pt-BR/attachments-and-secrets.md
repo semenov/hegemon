@@ -20,7 +20,18 @@ Um token, uma chave, uma senha:
 
 O agente fica sabendo o nome do segredo, não o valor. Quando um comando precisa dele, o Lunokod o insere e o esconde no que o comando imprime. Ele fica guardado no seu computador e pertence àquele projeto. Ative **Para todos os projetos**, e os agentes de qualquer projeto poderão usá-lo.
 
+Quando é o agente que precisa de uma chave, ele envia um cartão: cole a chave ali e toque em **Entregar ao agente**. O trabalho continua sozinho.
+
 > **Já colou uma chave em um chat?** Gere outra no serviço de onde ela veio e passe a nova como segredo.
+
+## Pegue um segredo do computador
+
+Peça ao agente: “me dê a senha do painel” ou “me mande a chave de assinatura do Android”. Chega um cartão com pontos no lugar do valor. Depois do Face ID ou do código, você pode:
+
+- ver o segredo ou copiá-lo, por um minuto;
+- tocar em **Compartilhar** e enviá-lo a outro app, um gerenciador de senhas, por exemplo. Arquivos com chaves vão do mesmo jeito.
+
+O agente também pode inventar uma senha nova e guardá-la direto nos segredos. Em nenhum dos casos o valor é escrito no chat. Os cartões estão no app do iPhone, do iPad e do Mac.
 
 ## Veja, copie e mova segredos
 

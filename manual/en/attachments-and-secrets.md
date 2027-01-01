@@ -20,7 +20,18 @@ A token, a key, a password:
 
 The agent learns the secret's name, not its value. When a command needs it, Lunokod puts it in, and hides it in what the command prints. It's kept on your computer and belongs to that project. Turn on **For all projects**, and agents in every project can use it.
 
+When an agent needs a key itself, it sends a card: paste the key there and tap **Give it to the agent**. The work goes on by itself.
+
 > **Already pasted a key into a chat?** Make a new one where it came from, and give that as a secret.
+
+## Get a secret from the computer
+
+Ask the agent: "give me the admin password" or "send me the signing key for Android". A card comes, with dots in place of the value. After Face ID or the passcode you can:
+
+- see the secret or copy it, for a minute;
+- tap **Share** and send it to another app, a password manager for example. Files with keys go the same way.
+
+The agent can also make up a new password and keep it among the secrets. The value isn't written in the chat in either case. The cards are in the app on an iPhone, an iPad or a Mac.
 
 ## See, copy and move secrets
 

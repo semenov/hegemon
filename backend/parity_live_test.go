@@ -1147,6 +1147,61 @@ var parityProbes = []parityProbe{
 		}
 		x.res("..", "a picture in the report", fmt.Sprint(answerPictures(d.Result)))
 	}},
+	{"secret-cards", false, func(x *probe) { // both ways, and a password made up (docs/secrets-push.md, Cards in the chat)
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "upload.p12"), []byte("made-up signing key"), 0o600)
+		cards := func(c *Chat) (out []SecretCard) {
+			for _, it := range x.since(c, 0) {
+				var in struct {
+					Secret *SecretCard `json:"secret"`
+				}
+				if it.Kind == "notice" && json.Unmarshal(it.Input, &in) == nil && in.Secret != nil {
+					out = append(out, *in.Secret)
+				}
+			}
+			return out
+		}
+		c := x.start(name, "Прямо здесь, не задачей: придумай новый пароль для админки, сохрани его под именем ADMIN_PASSWORD и пришли его мне. И пришли мне на телефон файл ключа подписи upload.p12 из проекта.", messageIn{})
+		x.idle(c)
+		for i := 0; i < 4 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		got := cards(c)
+		x.check(slices.ContainsFunc(got, func(s SecretCard) bool { return s.Kind == cardGive && s.Name == "ADMIN_PASSWORD" }), "gives a secret on a card", fmt.Sprint(got))
+		x.check(slices.ContainsFunc(got, func(s SecretCard) bool { return s.Kind == cardGive && s.Path != "" }), "gives a file on a card", fmt.Sprint(got))
+		pass := ""
+		if s, err := findSecret(dir, "ADMIN_PASSWORD"); err == nil {
+			pass = s.Value
+		}
+		x.check(pass != "" && !strings.Contains(string(mustJSON(x.since(c, 0))), pass), "the password is kept, and not in the chat", "")
+
+		n := x.count(c)
+		c.send(messageIn{Text: "Прямо здесь, не задачей: запиши в файл len.txt длину токена от сервиса погоды. Токен есть у меня, попроси его.", ClientID: newUUID()})
+		x.idle(c)
+		for i := 0; i < 4 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		c.mu.Lock()
+		i := slices.IndexFunc(c.meta.Questions, func(q OpenQuestion) bool { return q.Brief.ask() != nil })
+		entry := ""
+		if i >= 0 {
+			entry = "q/" + c.meta.ID + "/" + c.meta.Questions[i].ID
+		}
+		c.mu.Unlock()
+		x.check(entry != "", "asks for a key on a card", said(x.since(c, n)))
+		if entry == "" {
+			return
+		}
+		st, resp := giveKey(mustJSON(map[string]any{"entry": entry, "value": "wthr-5d4c3b2a19", "client_id": newUUID()}))
+		x.check(st == 200, "takes the key", fmt.Sprint(resp))
+		x.idle(c)
+		for i := 0; i < 4 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		b, _ := os.ReadFile(filepath.Join(dir, "len.txt"))
+		x.check(strings.Contains(string(b), "15"), "goes on by itself with the key", string(b)+" "+said(x.since(c, n)))
+		x.check(!strings.Contains(string(mustJSON(x.since(c, 0))), "5d4c3b2a19"), "the key isn't in the chat", "")
+	}},
 	{"attach", false, func(x *probe) {
 		name, dir := x.project("")
 		pic := wordPicture("7429")

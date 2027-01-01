@@ -67,7 +67,7 @@ func TestSecretAskedInChat(t *testing.T) {
 	const value = "maps-value-12345"
 	body := mustJSON(map[string]any{"entry": e.ID, "value": " " + value + "\n", "shared": true, "client_id": "g1"})
 	for range 2 { // the second time the answer was lost
-		if st, resp := takeSecret(body); st != 200 {
+		if st, resp := giveKey(body); st != 200 {
 			t.Fatal(st, resp)
 		}
 	}
@@ -86,7 +86,7 @@ func TestSecretAskedInChat(t *testing.T) {
 	if l := r.inbox(); len(l) != 0 {
 		t.Fatalf("%+v", l)
 	}
-	if st, _ := takeSecret(mustJSON(map[string]any{"entry": e.ID, "value": "other-value", "client_id": "g2"})); st != 409 || secretByID(all[0].ID).Value != value {
+	if st, _ := giveKey(mustJSON(map[string]any{"entry": e.ID, "value": "other-value", "client_id": "g2"})); st != 409 || secretByID(all[0].ID).Value != value {
 		t.Fatal("a card that's over took another", st)
 	}
 	r.nowhere(value)
@@ -136,7 +136,7 @@ func TestSecretAskedInTask(t *testing.T) {
 	if e.Kind != "task" || e.Brief.ask() == nil || e.Question != "A key is needed: MAPS_KEY" || e.Need != needDo {
 		t.Fatalf("%+v", e)
 	}
-	if st, resp := takeSecret(mustJSON(map[string]any{"entry": e.ID, "value": "maps-value-12345", "client_id": "g1"})); st != 200 {
+	if st, resp := giveKey(mustJSON(map[string]any{"entry": e.ID, "value": "maps-value-12345", "client_id": "g1"})); st != 200 {
 		t.Fatal(st, resp)
 	}
 	if s, err := findSecret(r.c.mainDir(), "MAPS_KEY"); err != nil || s.shared() {
@@ -164,7 +164,7 @@ func TestSecretGiven(t *testing.T) {
 	}
 	it := give(&SecretCard{Kind: cardGive, Name: s.Name, ID: s.ID})
 	get := func(item string) (int, map[string]any) {
-		st, resp := givenSecret(r.c.meta.ID, item)
+		st, resp := callAPI(rpcRequest{Method: "GET", Path: "/api/chats/" + r.c.meta.ID + "/secret?item=" + item})
 		m, _ := resp.(map[string]any)
 		return st, m
 	}
@@ -201,4 +201,9 @@ func TestNewPassword(t *testing.T) {
 	if len(a) != 24 || a == b || !plainEnvRe.MatchString(a) {
 		t.Fatal("not a password")
 	}
+}
+
+// giveKey goes as the app's request does.
+func giveKey(body json.RawMessage) (int, any) {
+	return callAPI(rpcRequest{Method: "POST", Path: "/api/secrets/given", Body: body})
 }

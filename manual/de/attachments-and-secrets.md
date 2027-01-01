@@ -20,7 +20,18 @@ Ein Token, ein Schlüssel, ein Passwort:
 
 Der Agent erfährt den Namen des Secrets, nicht seinen Inhalt. Braucht ein Befehl das Secret, setzt Lunokod es ein und verdeckt es in der Ausgabe. Es liegt auf deinem Computer und gehört zu diesem Projekt. Schalte **Für alle Projekte** ein, dann können es die Agenten in jedem Projekt verwenden.
 
+Braucht der Agent selbst einen Schlüssel, schickt er eine Karte: Füge ihn dort ein und tippe auf **An den Agenten übergeben**. Die Arbeit geht dann von selbst weiter.
+
 > **Schon einen Schlüssel in einen Chat kopiert?** Erstelle dort, wo er herkommt, einen neuen und gib den als Secret weiter.
+
+## Ein Secret vom Computer holen
+
+Bitte den Agenten: „Gib mir das Admin-Passwort“ oder „Schick mir den Signaturschlüssel für Android“. Es kommt eine Karte mit Punkten statt des Inhalts. Nach Face ID oder dem Code kannst du:
+
+- das Secret ansehen oder für eine Minute kopieren;
+- auf **Teilen** tippen und es an eine andere App senden, zum Beispiel an einen Passwortmanager. Dateien mit Schlüsseln gehen genauso.
+
+Der Agent kann sich auch ein neues Passwort ausdenken und es gleich bei den Secrets ablegen. Der Inhalt steht in keinem der Fälle im Chat. Die Karten gibt es in der App auf iPhone, iPad und Mac.
 
 ## Secrets ansehen, kopieren und verschieben
 
