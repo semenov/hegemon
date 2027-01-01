@@ -34,7 +34,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A message during the answer | yes | yes | yes | yes |
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
 | Secrets: used, not in the chat | yes | yes | yes | yes |
-| A secret for all projects (`docs/secrets-push.md`): the same command, the same for all | stand-in | stand-in | stand-in | stand-in |
+| A secret for all projects (`docs/secrets-push.md`, `docs/android-secrets.md`): the same command, the same for all | stand-in | stand-in | stand-in | stand-in |
 | Cards with secrets (`docs/secrets-push.md`, Cards in the chat): given, asked for, made up, by the same commands (probe `secret-cards`, once each, Jan 1, in a chat) | yes | yes | yes | yes |
 | Context: size and window | yes | yes | yes (window: new) | yes |
 | Token usage by model and purpose (docs/token-usage.md, Token usage) | yes | stand-in and real counters | yes on Go | yes |

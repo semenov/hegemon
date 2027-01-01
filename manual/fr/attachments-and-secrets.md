@@ -26,18 +26,18 @@ Quand l’agent a lui-même besoin d’une clé, il envoie une carte : collez-y 
 
 ## Récupérer un secret de l’ordinateur
 
-Demandez à l’agent : « donne-moi le mot de passe de l’admin » ou « envoie-moi la clé de signature Android ». Une carte arrive, avec des points à la place de la valeur. Après Face ID ou le code, vous pouvez :
+Demandez à l’agent : « donne-moi le mot de passe de l’admin » ou « envoie-moi la clé de signature Android ». Une carte arrive, avec des points à la place de la valeur. Après Face ID, l’empreinte ou le code de l’appareil, vous pouvez :
 
 - voir le secret ou le copier, pour une minute ;
-- toucher **Partager** et l’envoyer à une autre app, un gestionnaire de mots de passe par exemple. Les fichiers de clés passent de la même façon.
+- toucher **Partager** et l’envoyer à une autre app, un gestionnaire de mots de passe par exemple. Les fichiers de clés passent de la même façon. Sur un ordinateur sous Linux, touchez **Enregistrer** pour garder un tel fichier.
 
-L’agent peut aussi inventer un nouveau mot de passe et le ranger aussitôt parmi les secrets. Dans les deux cas, la valeur n’est pas écrite dans le chat. Les cartes sont dans l’app sur iPhone, iPad et Mac.
+L’agent peut aussi inventer un nouveau mot de passe et le ranger aussitôt parmi les secrets. Dans les deux cas, la valeur n’est pas écrite dans le chat. Les cartes sont dans l’app, pas sur la page dans le navigateur.
 
 ## Voir, copier et déplacer un secret
 
-Ils sont tous dans **Réglages**, **Secrets**, et aussi dans le panneau de chaque chat. Dans l’app sur iPhone, iPad ou Mac, vous pouvez :
+Ils sont tous dans **Réglages**, **Secrets**, et aussi dans le panneau de chaque chat. Dans l’app (pas sur la page dans le navigateur), vous pouvez :
 
-- en voir un : touchez-le. Face ID ou le code est demandé d’abord ;
+- en voir un : touchez-le. Face ID, l’empreinte ou le code est demandé d’abord. Sous Linux, rien n’est demandé : verrouillez l’écran en partant ;
 - en copier un : la copie disparaît du presse-papiers au bout d’une minute, et ne passe pas sur vos autres appareils ;
 - en ajouter un sans écrire à un agent : **Ajouter un secret** ;
 - en renommer, déplacer ou supprimer un : les trois points à côté. **Pour tous les projets** le partage, **Seulement pour ce projet** le reprend.

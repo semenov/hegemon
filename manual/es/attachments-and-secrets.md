@@ -26,18 +26,18 @@ Cuando es el agente quien necesita una clave, envía una tarjeta: pega ahí la c
 
 ## Recoger un secreto del ordenador
 
-Pídeselo al agente: «dame la contraseña del panel» o «mándame la clave de firma de Android». Llega una tarjeta con puntos en lugar del valor. Después de Face ID o el código puedes:
+Pídeselo al agente: «dame la contraseña del panel» o «mándame la clave de firma de Android». Llega una tarjeta con puntos en lugar del valor. Después de Face ID, la huella o el código del dispositivo puedes:
 
 - ver el secreto o copiarlo, durante un minuto;
-- tocar **Compartir** y enviarlo a otra app, por ejemplo a un gestor de contraseñas. Los archivos con claves se pasan igual.
+- tocar **Compartir** y enviarlo a otra app, por ejemplo a un gestor de contraseñas. Los archivos con claves se pasan igual. En un ordenador con Linux, ese archivo se guarda con **Guardar**.
 
-El agente también puede inventar una contraseña nueva y guardarla directamente entre los secretos. En ningún caso se escribe el valor en el chat. Las tarjetas están en la app del iPhone, el iPad y el Mac.
+El agente también puede inventar una contraseña nueva y guardarla directamente entre los secretos. En ningún caso se escribe el valor en el chat. Las tarjetas están en la app, no en la página del navegador.
 
 ## Ver, copiar y mover secretos
 
-Están todos en **Ajustes**, **Secretos**, y también en el panel de cada chat. En la app del iPhone, el iPad o el Mac puedes:
+Están todos en **Ajustes**, **Secretos**, y también en el panel de cada chat. En la app (no en la página del navegador) puedes:
 
-- ver uno: tócalo. Antes se pide Face ID o el código;
+- ver uno: tócalo. Antes se pide Face ID, la huella o el código. En Linux no se pide nada: bloquea la pantalla al irte;
 - copiar uno: la copia desaparece del portapapeles al cabo de un minuto y no pasa a tus otros dispositivos;
 - añadir uno sin escribir a un agente: **Añadir un secreto**;
 - cambiarle el nombre, moverlo o eliminarlo: los tres puntos de al lado. **Para todos los proyectos** lo comparte, **Solo para este proyecto** lo devuelve.

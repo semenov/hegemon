@@ -12,7 +12,7 @@ Android's.
 - **The composer's small picture is made of the picture itself**, not of `thumb`: that one is 240 px on its longer side, as the iPhone's, so a screenshot's is 108 wide. `thumb` goes with the message for the chat's history,
   where it's only what is there at once: the sharp one takes its place (`Pictures.sent`, 800 px by `image?…&small=1`; hgm-w2fdm4, Jan 1), kept on the device (`Disk.keepPicture`, 60 MB for each computer). The agent gets the picture itself, which this doesn't touch.
 - **`Enclosure`** is one such file; the draft and the outbox name it, and it's deleted when the computer has the message. What nobody names is swept at the start, after an hour.
-- **A secret's value is never on the disk**, not in the draft either. A message with one that wasn't sent, after the app was ended, has "Back to the field" in place of "Send again".
+- **A secret's value is never on the disk**, not in the draft either. A message with one that wasn't sent, after the app was ended, has "Back to the field" in place of "Send again". The switch "For all projects", the screen and the cards: `docs/android-secrets.md`.
 - **Files are sealed piece by piece** (`Crypto.seal` with streams, Bouncy Castle): Android's own ChaCha20 holds the whole file in memory until its end. They go to the address the computer names, by http only to one at home. While a file is on its way
   the connection isn't taken for dead for being quiet.
 - **In a comment**, under a task or a question, the same goes the same way (`Saying`, as `Beginning`): it stays in the field until the computer has it, then `Field.done` clears it with its files. Under the comment is a line of what came with it, as on the iPhone (`Attached.words`).

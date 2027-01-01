@@ -26,18 +26,18 @@ Braucht der Agent selbst einen Schlüssel, schickt er eine Karte: Füge ihn dort
 
 ## Ein Secret vom Computer holen
 
-Bitte den Agenten: „Gib mir das Admin-Passwort“ oder „Schick mir den Signaturschlüssel für Android“. Es kommt eine Karte mit Punkten statt des Inhalts. Nach Face ID oder dem Code kannst du:
+Bitte den Agenten: „Gib mir das Admin-Passwort“ oder „Schick mir den Signaturschlüssel für Android“. Es kommt eine Karte mit Punkten statt des Inhalts. Nach Face ID, Fingerabdruck oder dem Code des Geräts kannst du:
 
 - das Secret ansehen oder für eine Minute kopieren;
-- auf **Teilen** tippen und es an eine andere App senden, zum Beispiel an einen Passwortmanager. Dateien mit Schlüsseln gehen genauso.
+- auf **Teilen** tippen und es an eine andere App senden, zum Beispiel an einen Passwortmanager. Dateien mit Schlüsseln gehen genauso. Auf einem Computer mit Linux legst du so eine Datei mit **Sichern** ab.
 
-Der Agent kann sich auch ein neues Passwort ausdenken und es gleich bei den Secrets ablegen. Der Inhalt steht in keinem der Fälle im Chat. Die Karten gibt es in der App auf iPhone, iPad und Mac.
+Der Agent kann sich auch ein neues Passwort ausdenken und es gleich bei den Secrets ablegen. Der Inhalt steht in keinem der Fälle im Chat. Die Karten gibt es in der App, nicht auf der Seite im Browser.
 
 ## Secrets ansehen, kopieren und verschieben
 
-Du findest sie alle unter **Einstellungen**, **Secrets**, und auch im Menü des jeweiligen Chats. In der App auf iPhone, iPad und Mac kannst du:
+Du findest sie alle unter **Einstellungen**, **Secrets**, und auch im Menü des jeweiligen Chats. In der App (nicht auf der Seite im Browser) kannst du:
 
-- eins ansehen: Tippe darauf. Vorher kommt Face ID oder der Code;
+- eins ansehen: Tippe darauf. Vorher kommt Face ID, der Fingerabdruck oder der Code. Unter Linux wird nichts abgefragt: Sperre den Bildschirm, wenn du gehst;
 - eins kopieren: Nach einer Minute ist die Kopie aus der Zwischenablage verschwunden, und auf deine anderen Geräte gelangt sie nicht;
 - eins hinzufügen, ohne einem Agenten zu schreiben: **Secret hinzufügen**;
 - eins umbenennen, verschieben oder löschen: über die drei Punkte daneben. **Für alle Projekte** teilt es, **Nur für dieses Projekt** nimmt es zurück.

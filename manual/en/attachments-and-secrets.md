@@ -26,18 +26,18 @@ When an agent needs a key itself, it sends a card: paste the key there and tap *
 
 ## Get a secret from the computer
 
-Ask the agent: "give me the admin password" or "send me the signing key for Android". A card comes, with dots in place of the value. After Face ID or the passcode you can:
+Ask the agent: "give me the admin password" or "send me the signing key for Android". A card comes, with dots in place of the value. After Face ID, a fingerprint or the device's passcode you can:
 
 - see the secret or copy it, for a minute;
-- tap **Share** and send it to another app, a password manager for example. Files with keys go the same way.
+- tap **Share** and send it to another app, a password manager for example. Files with keys go the same way. On a computer with Linux, tap **Save** to keep such a file.
 
-The agent can also make up a new password and keep it among the secrets. The value isn't written in the chat in either case. The cards are in the app on an iPhone, an iPad or a Mac.
+The agent can also make up a new password and keep it among the secrets. The value isn't written in the chat in either case. The cards are in the app, not on the page in a browser.
 
 ## See, copy and move secrets
 
-They're all in **Settings**, **Secrets**; a chat's own panel has them too. In the app on an iPhone, an iPad or a Mac you can:
+They're all in **Settings**, **Secrets**; a chat's own panel has them too. In the app (not on the page in a browser) you can:
 
-- see one: tap it. Face ID or the passcode comes first;
+- see one: tap it. Face ID, a fingerprint or the passcode comes first. On Linux nothing is asked: lock the screen when you leave;
 - copy one: the copy is gone from the clipboard after a minute, and doesn't go to your other devices;
 - add one without writing to an agent: **Add a secret**;
 - rename, move or delete one: the three dots beside it. **For all projects** shares it, **Only for this project** takes it back.

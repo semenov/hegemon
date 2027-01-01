@@ -19,7 +19,7 @@
   to the iPhone. Of the ways talked over they chose "the screen and cards" (the cards: below).
   - **One for all projects lies in the folder `/`** (`sharedFolder`): `secretsFor` already saw the folders above, so nothing else is new, projects outside `~/Dev` have it, and an older server finds it too. With the same name the project's own wins.
     What's given in the chat over all projects is for all of them; those kept there before, in `~/Dev`, are taken for such when read.
-  - **The screen**: a project's or a topic's panel (its own, then those for all), and the settings (for all, then by project, also of folders that are no project any more). Add, show, copy, rename, move, delete. iPhone, iPad and Mac; Android not yet.
+  - **The screen**: a project's or a topic's panel (its own, then those for all), and the settings (for all, then by project, also of folders that are no project any more). Add, show, copy, rename, move, delete. iPhone, iPad and Mac; Android and the window for Linux: `docs/android-secrets.md`.
   - **A value goes to a device** only by `GET /api/secrets/:id`, one at a time, in the encrypted connection, never in the list. The log has the ID alone. Not in `webCalls`, so no browser gets any of it, nor the names (`TestSharedSecrets`).
   - **On the device**: Face ID or the code (`SecretLock`), once for an open screen, anew after the app was away; a device kept without a code isn't asked. The value is only in the view, and gone from it once the app isn't in front, so it isn't in iOS's picture of it either.
   - **Copied for a minute**, and not to the user's other devices (`localOnly`). The Mac's clipboard has no such date: emptied by us, if nothing else was copied meanwhile and the app still runs.
@@ -35,7 +35,7 @@
     The key goes by `POST /api/secrets/given`, is kept under the asked name, and the agent gets the same note as with an attached one and goes on. One that exists is refused without `--replace`.
   - Attached by the plus, or added on the screen "Secrets" under that name: that closes the card too (`keysCame`, `secretArrived`).
   - **Made up** (`hegemon secret new NAME [--length=n]`), or taken from a command's output (`… | hegemon secret put NAME`): kept, only the name is printed.
-  - The value is in no item, log, push or inbox entry (`TestSecretAskedInChat`, `TestSecretGiven`). An app without cards (Android, the browser, an old one) shows the item's text: what's needed, and the plus.
+  - The value is in no item, log, push or inbox entry (`TestSecretAskedInChat`, `TestSecretGiven`). An app without cards (the browser, an old one) shows the item's text: what's needed, and the plus.
   - Chats already going are told by `promptRev`. In the feed no field opens the keyboard: a tap on it opens the sheet.
   - The system's `PasteButton` works in the sheet and gets no touches inside the feed or a scrolled page (seen in the simulator, XCUITest), so the card's field only opens the sheet.
   - UI test `SecretCards` (`TOWER_CHAT`), on a scratch server with `tools/claude-mock.py`, `CLAUDE_MOCK_RULES`: at "cards please" it runs `secret new`, `give`, `give --file`, two `ask`; at the keys' names it says "goes on".

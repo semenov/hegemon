@@ -148,6 +148,10 @@ Into a chat's message, a task's comment, a new task: wherever Android has the "p
 - A folder can't be attached, and that's said. A picture is made small as on Android (1568 points, JPEG), turned as its EXIF says; a transparent one gets a white ground.
 - With Ctrl held a Russian layout "types" its letter all the same: `Hears.first` drops what's typed with Ctrl, or a paste leaves an "м".
 
+## Secrets (hgm-7dmx6e, Jan 1)
+
+The screen "Secrets" and the cards are Android's; no password is asked for, a file is saved instead of shared: `docs/android-secrets.md`, In the window for Linux.
+
 ## PDF
 
 The pages are shown by the shared `views/PdfPages.kt`; `PdfDoc` in each `system/` draws one: Android's own renderer there, PDFBox here (all in Java; with it jbig2-imageio, for scans). 7 MB more in the package.

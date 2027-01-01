@@ -26,18 +26,18 @@ Quando é o agente que precisa de uma chave, ele envia um cartão: cole a chave 
 
 ## Pegue um segredo do computador
 
-Peça ao agente: “me dê a senha do painel” ou “me mande a chave de assinatura do Android”. Chega um cartão com pontos no lugar do valor. Depois do Face ID ou do código, você pode:
+Peça ao agente: “me dê a senha do painel” ou “me mande a chave de assinatura do Android”. Chega um cartão com pontos no lugar do valor. Depois do Face ID, da digital ou do código do aparelho, você pode:
 
 - ver o segredo ou copiá-lo, por um minuto;
-- tocar em **Compartilhar** e enviá-lo a outro app, um gerenciador de senhas, por exemplo. Arquivos com chaves vão do mesmo jeito.
+- tocar em **Compartilhar** e enviá-lo a outro app, um gerenciador de senhas, por exemplo. Arquivos com chaves vão do mesmo jeito. Em um computador com Linux, toque em **Salvar** para guardar o arquivo.
 
-O agente também pode inventar uma senha nova e guardá-la direto nos segredos. Em nenhum dos casos o valor é escrito no chat. Os cartões estão no app do iPhone, do iPad e do Mac.
+O agente também pode inventar uma senha nova e guardá-la direto nos segredos. Em nenhum dos casos o valor é escrito no chat. Os cartões estão no app, não na página do navegador.
 
 ## Veja, copie e mova segredos
 
-Todos ficam em **Ajustes**, **Segredos**, e também no painel de cada chat. No app do iPhone, do iPad ou do Mac, você pode:
+Todos ficam em **Ajustes**, **Segredos**, e também no painel de cada chat. No app (não na página do navegador), você pode:
 
-- ver um: toque nele. Antes vem o Face ID ou o código;
+- ver um: toque nele. Antes vem o Face ID, a digital ou o código. No Linux nada é pedido: bloqueie a tela ao sair;
 - copiar um: a cópia some da área de transferência depois de um minuto e não vai para os seus outros dispositivos;
 - adicionar um sem escrever a um agente: **Adicionar um segredo**;
 - renomear, mover ou apagar um: os três pontos ao lado. **Para todos os projetos** o compartilha, **Só para este projeto** o traz de volta.
