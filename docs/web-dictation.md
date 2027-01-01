@@ -28,6 +28,8 @@ Since Jan 1 (hgm-mnhygz; the user: "the same jerking of the text as on Android")
 - **All of the text is laid out at once**, and letters on their way are only painted paler by the [CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API), `::highlight(coming-0…11)` in `dictation.css`. Never a `<span>` for a letter: the browser then lays the line out otherwise and letters shift. A browser without highlights shows the words at once.
 - **One number, `high`, for the box and for the text in it** once it's full; a spring as on Android. What we scrolled to is remembered: anything else is the person reading above.
 - **After Stop the feed lost its end**: the field was measured at height 0, so the feed grew for a moment and was cut short. Its row is held open meanwhile (`composer.tsx`). The field shows its last words, not its first.
+- **After Stop the text stands across the field too** (hgm-wu2zej), as any draft that doesn't fit into the one row beside the buttons: `fit` in `composer.tsx` gives the row the class `tall`, and the buttons go below, where the panel had them. Before, at 390 px it became a column of two or three words.
+  Whether it fits is always asked of the narrow row, also when it's wide now: else it would go there and back at the edge. The same elements, moved by the style only, so the cursor and the focus stay.
 
 To see it: `tools/web-typing.mjs`, either page, any width, with a delay of the network; its frames and its numbers. Three stands at once with `STAND=`, some 50 s. Seen in Chromium at 390 and 1440, in Playwright's WebKit at 390; not in Safari on a real iPhone.
 

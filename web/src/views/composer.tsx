@@ -14,16 +14,34 @@ export function Composer({ keep, hint, busy, stop, send, focus, note, up }: { ke
   const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches), [goes, going] = useState(false), [over, hold] = useState(false)
   const all = useWatched(app.enclosed), enclosed = all.of(keep), reading = all.busy(keep)
   const voice = useWatched(app.voice), talk = voice.of(keep), cursor = useRef<number>(undefined), touched = useRef(false)
+  /** As high as its words; what doesn't fit into the one row beside the buttons stands across the whole field, with them below. Asked always of the row beside them, whatever it is now: so it never goes there and back. */
+  const fit = () => {
+    const e = ref.current
+    if (!e) return
+    // Measured with its row held open: a field that is low for a moment lets the feed above grow, and that one loses its end. Without a scroll bar: it would take of the width
+    const row = e.parentElement!
+    row.style.minHeight = "50vh"; e.style.overflow = "hidden"; e.style.height = "0"
+    row.classList.remove("tall")
+    if (e.value && e.scrollHeight > 3 * parseFloat(getComputedStyle(e).fontSize)) row.classList.add("tall") // one line is 1.4 of it and the padding, two are 2.8
+    const high = e.scrollHeight
+    e.style.height = high + "px"; e.style.overflow = row.style.minHeight = ""
+  }
   useLayoutEffect(() => {
     const e = ref.current
     if (!e) return
-    // Measured with its row held open: a field that is low for a moment lets the feed above grow, and that one loses its end
-    const row = e.parentElement!
-    row.style.minHeight = "50vh"; e.style.height = "0"; const high = e.scrollHeight
-    e.style.height = high + "px"; row.style.minHeight = ""
+    fit()
     // Back from a dictation, after its words
     if (cursor.current !== undefined) { if (!coarse) e.focus({ preventScroll: true }); e.setSelectionRange(cursor.current, cursor.current); if (cursor.current === e.value.length) e.scrollTop = e.scrollHeight; touched.current = true; cursor.current = undefined }
   }, [text, talk])
+  // The window made narrower, a phone turned
+  useEffect(() => {
+    const row = ref.current?.parentElement
+    if (!row) return
+    let wide = row.clientWidth
+    const size = new ResizeObserver(() => { if (row.clientWidth !== wide) { wide = row.clientWidth; fit() } })
+    size.observe(row)
+    return () => size.disconnect()
+  }, [talk])
   useEffect(() => voice.field(keep, at => { cursor.current = at }), [voice, keep])
   const [speak, asks] = useMic(keep, () => { const e = ref.current; voice.begin(keep, text, touched.current ? e?.selectionStart : undefined, touched.current ? e?.selectionEnd : undefined) })
   useEffect(() => { if (focus && !coarse) ref.current?.focus({ preventScroll: true }) }, [focus, keep])
