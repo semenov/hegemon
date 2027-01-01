@@ -39,7 +39,7 @@ export function useKeys(app: App) {
         case "KeyK": return take(() => app.seek())
         case "KeyF": {
           if (!chat || r.at === "task" || r.at === "changes") return
-          const find = document.getElementById("find-here") as HTMLInputElement | null
+          const find = document.querySelector<HTMLInputElement>("#find-here:not([inert] *)")
           // Once more: the browser's own
           if (find && find === document.activeElement) return
           return take(() => { if (find) { find.focus(); find.select() } else go({ at: "search", chat, q: "" }) })

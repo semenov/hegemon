@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react"
-import { go, hrefOf, type Route } from "../app.ts"
+import { go, goBack, goInstead, hrefOf, type Route } from "../app.ts"
 import { changesOf, OpenedChange, type TaskChanges, type TouchedPart } from "../files.ts"
 import type { Enclosed } from "../model/enclosed.ts"
 import { splitPath } from "../model/files.ts"
@@ -48,7 +48,8 @@ export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
   const app = useWatched(useApp()), open = useOpenChat(app, route.chat), t = open.model.task(route.task) ?? app.bygone.get(route.task) ?? app.list?.tasks.rows.find(t => t.id === route.task && t.chat === route.chat)
   const c = useChanges(route.chat, route.task, commitsOf(t)), two = useWide(900), all = c.all, { n } = route, at = n === undefined ? undefined : all[n]
   const to = (n: number): Route => ({ at: "changes", chat: route.chat, task: route.task, n })
-  const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(!two && n !== undefined ? { ...route, n: undefined } : { at: "task", chat: route.chat, task: route.task })} />
+  const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack(!two && n !== undefined ? { ...route, n: undefined } : { at: "task", chat: route.chat, task: route.task })} />
+  const turn = two ? go : goInstead // on a phone the arrow leads to the list, whatever file one has come to
   let from = 0
   return <div className="panes">
     {(two || n === undefined) && <section className={"pane" + (two ? " files-list" : "")}>
@@ -61,7 +62,7 @@ export function ChangesPage({ route }: { route: Route & { at: "changes" } }) {
       </div>
     </section>}
     {at ? <ChangePane key={[at.part.repo, at.part.branch, at.file.path].join("\n")} c={c} say={t && statusOf(t) !== "cancelled" ? (text, enclosed, id) => open.say(route.task, text, false, enclosed, id) : undefined} part={at.part} file={at.file} back={two ? null : back} place={tr(`${n! + 1} of ${all.length}`, `${n! + 1} из ${all.length}`)}
-      before={n! > 0 ? () => go(to(n! - 1)) : undefined} next={n! + 1 < all.length ? () => go(to(n! + 1)) : undefined} />
+      before={n! > 0 ? () => turn(to(n! - 1)) : undefined} next={n! + 1 < all.length ? () => turn(to(n! + 1)) : undefined} />
       : n !== undefined && !two ? <main className="pane"><header>{back}</header>{c.parts ? <Note>{tr("No such file", "Такого файла нет")}</Note> : <div className="wait"><span className="spinner big" /></div>}</main>
         : two && <main className="pane empty-pane"><Empty title={tr("Choose a file", "Выберите файл")} words={tr("It opens here.", "Он откроется здесь.")} /></main>}
   </div>

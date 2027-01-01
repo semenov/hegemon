@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
-import { go, hrefOf, PATIENCE, type Route, why } from "../app.ts"
+import { goBack, hrefOf, PATIENCE, type Route, why } from "../app.ts"
 import { filesOf, OpenedFile, type ProjectFiles } from "../files.ts"
 import { countOf, type FileRow, type FileState, isDocument, type RepoState, splitPath, stateLetter, stateWords } from "../model/files.ts"
 import { sizeWords } from "../model/kinds.ts"
@@ -28,7 +28,7 @@ export function FilesPage({ route }: { route: At }) {
   const list = files.only === "changed" && (path || route.only) || route.only ? "changed" : "all"
   return <>
     {(two || !path) && <section className={"pane" + (two ? " files-list" : "")}>
-      <header><IconPress of="left" label={tr("Back", "Назад")} onClick={() => app.openProject(project)} /><div className="head-name"><h1 className="cut">{project}</h1></div></header>
+      <header><IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack(app.placeOf(project))} /><div className="head-name"><h1 className="cut">{project}</h1></div></header>
       <GitHead files={files} list={list} />
       {list === "changed" ? <Changed files={files} on={path} /> : <Tree files={files} on={path} />}
     </section>}
@@ -159,7 +159,7 @@ function FilePane({ files, path, was, back }: { files: ProjectFiles; path: strin
     }
   }
   return <main className="pane file-pane">
-    <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "files", project, only: files.only === "changed" })} />}
+    <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "files", project, only: files.only === "changed" })} />}
       <div className="head-name"><h1 className="cut">{name}</h1><span className="path-line"><span className="folder"><bdi>{folder || project}</bdi></span>
         {part && <span className="faint">{[lines && !f.next && linesWords(lines.length), sizeWords(part.size)].filter(Boolean).join(" · ")}</span>}</span></div>
       {state && <StateWord of={state} />}

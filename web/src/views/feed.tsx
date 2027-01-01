@@ -46,7 +46,9 @@ export function Feed({ open }: { open: OpenChat }) {
     document.addEventListener("visibilitychange", seen)
     // Lower, when the box below grows or the keyboard comes: what's above them goes up with them, in the same frame. Who reads above with a mouse sees nothing move
     const size = new ResizeObserver(() => {
-      const e = box.current!, by = s.high - e.clientHeight
+      const e = box.current
+      if (!e?.clientHeight) return // under another screen (stack.tsx)
+      const by = s.high - e.clientHeight
       if (s.high && by && (s.follow || byTouch())) { e.scrollTop = Math.max(0, s.top + by); s.top = e.scrollTop }
       s.high = e.clientHeight
       kick()

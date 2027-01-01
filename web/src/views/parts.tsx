@@ -71,6 +71,8 @@ export function Panel({ close, wide, alert, label, children }: { close(): void; 
     ref.current?.showModal()
     // By touch no button in it is to look picked
     if (matchMedia("(pointer: coarse)").matches && !document.activeElement?.matches("input, textarea")) ref.current?.focus()
+    const d = ref.current
+    return () => d?.close() // its screen went under another (stack.tsx)
   }, [])
   // On a phone it's a sheet from below, as the app's: pulled down by its upper edge it goes away
   useEffect(() => {

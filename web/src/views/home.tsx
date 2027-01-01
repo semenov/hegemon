@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useEffect, useState } from "react"
-import { go, hrefOf, newId, type Route, why } from "../app.ts"
+import { go, goBack, hrefOf, newId, type Route, why } from "../app.ts"
 import { entryAsks, entryNeeds, entryPlace, type InboxEntry } from "../model/inbox.ts"
 import { chatName, isBusy } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
@@ -116,7 +116,7 @@ const aboutFresh = () => tr("Write what you want to build, research or try. The 
 export function NewChat({ project, back }: { project: string; back: boolean }) {
   const app = useWatched(useApp()), p = app.projects?.find(p => p.name === project), noAgent = useNoAgent(), name = project || tr("New project", "Новый проект"), room = useWide(800)
   const files = project && <FilesPill project={project} />
-  return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}{room ? <><div className="head-name"><h1 className="cut">{name}</h1></div>{files}</> : <><div className="head-room"><div className="capsule"><h1 className="cut">{name}</h1></div></div>{back && <span className="icon-press" />}</>}</header>
+  return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}{room ? <><div className="head-name"><h1 className="cut">{name}</h1></div>{files}</> : <><div className="head-room"><div className="capsule"><h1 className="cut">{name}</h1></div></div>{back && <span className="icon-press" />}</>}</header>
     <div className="wait"><Empty title={name} words={project ? projectAbout(p) || tr("Say what to do here.", "Напишите, что здесь сделать.") : aboutFresh()} /></div>
     {noAgent ?? <Composer key={project} keep={"new " + project} note={!room && files ? <div className="over-field">{files}</div> : undefined} focus hint={tr("Message", "Сообщение")} send={async (text, enclosed) => {
       const said = project + "\n" + [text, ...enclosed.map(e => e.id)].join("\n")

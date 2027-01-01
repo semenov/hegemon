@@ -13,6 +13,7 @@ import type { Comment } from "./model/comments.ts"
 import type { ModelInfo } from "./model/models.ts"
 import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
 import { Watched } from "./model/watched.ts"
+import { Way } from "./model/way.ts"
 import { bytesOf, upload, type Uploaded } from "./net/files.ts"
 import { smallImagePath } from "./model/paths.ts"
 import { CallError, Link } from "./net/link.ts"
@@ -69,9 +70,34 @@ export function hrefOf(r: Route): string {
     case "files": return `#/files/${e(r.project)}${r.path ? (r.was ? "/was/" : "/at/") + e(r.path) : r.only ? "/changed" : ""}`
   }
 }
-export const go = (r: Route) => { location.hash = hrefOf(r) }
+/** The screens one came through; the history's entries have their numbers in it as their state. */
+export const way = new Way((a, b) => overHome(a) && overHome(b))
+/** The settings are windows over the list (SettingsSheets), which is one screen with them. */
+const overHome = (href: string) => { const r = routeOf(href); return r.at === "home" || r.at === "settings" || r.at === "devices" || r.at === "dictation" }
+/** A phone's layout, one screen at a time (views/stack.tsx). */
+const narrow = () => !matchMedia("(min-width: 800px)").matches
+/** Going back by a press, which the page shows; a swipe or the browser's own button it doesn't: Safari has shown it by then. */
+let pressed: ReturnType<typeof setTimeout> | undefined
+const back = (steps: number) => { if (pressed) return; pressed = setTimeout(() => { pressed = undefined }, 1000); history.go(-steps) }
+/** True: it isn't a place to come to by a step on, and that's seen to here. */
+function otherwise(r: Route): boolean {
+  if (!narrow()) return false
+  const href = hrefOf(r), here = routeOf(location.hash), steps = way.under(href)
+  if (steps) back(steps)
+  else if (r.at === "files" && here.at === "files" && r.project === here.project && !r.path && !here.path) goInstead(r) // the same list, all of it or what has changed
+  else return false
+  return true
+}
+export const go = (r: Route) => { if (!otherwise(r)) location.hash = hrefOf(r) }
 /** In place of the page one is on: Back doesn't come here again. */
-export const goInstead = (r: Route) => { history.replaceState(null, "", hrefOf(r)); dispatchEvent(new HashChangeEvent("hashchange")) }
+export const goInstead = (r: Route) => { const href = hrefOf(r); history.replaceState({ at: way.at }, "", href); way.instead(href); dispatchEvent(new HashChangeEvent("hashchange")) }
+/** The arrow in a head. On a phone to where one came from, as in the app; `r` where there's no such place, and on a wide screen. */
+export function goBack(r: Route) {
+  if (!narrow()) return go(r)
+  if (way.at > 0) return back(1)
+  const href = hrefOf(r)
+  history.replaceState({ at: way.at }, "", href); way.come(way.at, href, true); dispatchEvent(new HashChangeEvent("hashchange"))
+}
 
 const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
 /** The computer's Lunokod is from before this call. Those up to 0.1.1 have only the words for it. */
@@ -271,7 +297,7 @@ export class App extends Watched {
 
   showKeys(on: boolean) { this.keys = on; this.changed() }
   /** To the search over the chats, wherever one is. */
-  seek() { this.seeking = true; if (!document.querySelector(".pane.home")) go({ at: "home" }); this.changed() }
+  seek() { this.seeking = true; if (!document.querySelector(".pane.home:not([inert] *)")) go({ at: "home" }); this.changed() }
   show(what: Shown | undefined) { this.shown = what; this.changed() }
   /** The file itself, out of what has come. */
   save(of: Shot | Blob, name: string) {
@@ -311,8 +337,30 @@ export class App extends Watched {
     })
     this.link.start()
     this.route = routeOf(location.hash)
+    const href = () => hrefOf(routeOf(location.hash)), number = () => typeof history.state?.at === "number" ? history.state.at as number : undefined
+    way.begin(number() ?? 0, href())
+    history.replaceState({ at: way.at }, "")
     this.notes.start()
-    addEventListener("hashchange", () => { const from = this.route.at; this.route = routeOf(location.hash); if (from !== "usageOf" && from !== "usage") this.fromSettings = from === "settings"; this.shown = undefined; this.changed() })
+    const moved = () => {
+      // Without a number it's new: a link was pressed. But one to where one is has only lost it
+      const at = number() ?? (href() === way.top?.href ? way.at : way.at + 1), fresh = number() === undefined
+      if (fresh) history.replaceState({ at }, "")
+      if (at !== way.at || href() !== way.top?.href) {
+        const e = document.activeElement
+        if (narrow() && e instanceof HTMLElement) e.blur() // the keyboard goes with its screen
+        way.come(at, href(), narrow() && (fresh || !!pressed) && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      }
+      clearTimeout(pressed); pressed = undefined
+      const from = this.route.at
+      this.route = routeOf(location.hash)
+      if (from !== "usageOf" && from !== "usage") this.fromSettings = from === "settings"
+      this.shown = undefined; this.changed()
+    }
+    addEventListener("popstate", moved); addEventListener("hashchange", moved)
+    document.addEventListener("click", e => {
+      const a = e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey ? null : (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#/"]')
+      if (a && otherwise(routeOf(a.hash))) e.preventDefault()
+    })
     addEventListener("online", () => this.link.hurry())
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.link.hurry() })
   }
@@ -438,9 +486,10 @@ export class App extends Watched {
     const t = key ? await this.task(key).catch(() => undefined) : undefined
     if (t?.id === id) { this.keep(t); this.changed() }
   }
-  openProject(name: string) {
-    const c = this.list?.of(name)
-    go(c ? { at: "chat", chat: c.id } : { at: "new", project: name })
+  openProject(name: string) { go(this.placeOf(name)) }
+  placeOf(project: string): Route {
+    const c = this.list?.of(project)
+    return c ? { at: "chat", chat: c.id } : { at: "new", project }
   }
 }
 export { hasId, newId }

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react"
-import { go, hrefOf } from "../app.ts"
+import { go, goBack, hrefOf } from "../app.ts"
 import type { OpenChat } from "../app.ts"
 import { chatName, works } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
@@ -41,10 +41,10 @@ export function ChatPane({ open, back, tasks, over }: { open: OpenChat; back: bo
     <Icon of="list" size={15} color={row?.need_you ? "var(--attention)" : mine.some(t => standing(t) === "running") ? "var(--accent)" : "var(--violet)"} />{room ? <><span>{tr("Tasks", "Задачи")}</span>{n > 0 && <b>{n}</b>}</> : <span>{n ? tasksWords(n) : tr("Tasks", "Задачи")}</span>}</a>
   const look = <IconPress of="search" label={`${tr("Search in the chat", "Поиск по чату")} (${mod("F")})`} onClick={() => go({ at: "search", chat: chat.id, q: "" })} />
   return <main className="pane chat"><div className="chat-in" inert={!!over}>
-    {room ? <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}
+    {room ? <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}
       <div className="head-name"><h1 className="cut">{name}</h1>{!online ? <span className="small muted">{connectionWords(app.link.state)}</span> : <span className="line small muted">{title && title !== name && <span className="cut">{title}</span>}{chat.loaded && <ChatModel open={open} />}</span>}</div>
       {look}{files}{list}
-    </header> : <header className="middle-head">{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "home" })} />}
+    </header> : <header className="middle-head">{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}
       <div className="head-room">{online && chat.loaded && app.models ? <ChatModel open={open} name={name} /> : <div className="capsule"><h1 className="cut">{name}</h1>{!online && <span className="attention">{connectionWords(app.link.state)}</span>}</div>}</div>{look}
     </header>}
     <Feed open={open} key={chat.id} />

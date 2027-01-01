@@ -1,7 +1,7 @@
 import "../search.css"
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { type App, go, goInstead, hrefOf, OpenChat, type Route, why } from "../app.ts"
+import { type App, go, goBack, goInstead, hrefOf, OpenChat, type Route, why } from "../app.ts"
 import { timeOf } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
@@ -39,10 +39,11 @@ export function Marked({ text, words }: { text: string; words: string[] }) {
 export function SearchPane({ open, route, narrow }: { open: OpenChat; route: Route & { at: "search" | "found" }; narrow: boolean }) {
   const s = useWatched(open.searching), chat = open.model, [q, type] = useState(route.q), here = route.at === "found" ? route.item : "", [at, move] = useState(0), list = useRef<HTMLDivElement>(null), found = s.found ?? []
   useEffect(() => { s.find(q) }, [q, s])
-  useEffect(() => { move(0) }, [s.words])
+  const sought = useRef(s.words)
+  useEffect(() => { if (sought.current !== s.words) { sought.current = s.words; move(0) } }, [s.words]) // not as one comes back to it
   useEffect(() => { const i = found.findIndex(f => f.id === here); if (i >= 0) move(i) }, [here, s.found])
   useEffect(() => { list.current?.querySelector(".found.at")?.scrollIntoView({ block: "nearest" }) }, [at])
-  const back = () => go({ at: "chat", chat: chat.id })
+  const back = () => goBack({ at: "chat", chat: chat.id })
   const to = (f: Found): Route => ({ at: "found", chat: chat.id, q: q.trim(), item: f.id })
   const see = (i: number) => { const f = found[i]; if (f) { move(i); (here ? goInstead : go)(to(f)) } }
   const more = () => { const e = list.current; if (e && !s.problem && e.scrollHeight - e.clientHeight - e.scrollTop < 500) s.more() }
@@ -50,7 +51,7 @@ export function SearchPane({ open, route, narrow }: { open: OpenChat; route: Rou
     <header>{narrow && <IconPress of="left" label={tr("Back", "Назад")} onClick={back} />}
       <SearchField id="find-here" value={q} set={v => { type(v); goInstead({ at: "search", chat: chat.id, q: v.trim() }) }} hint={tr("Words from any message", "Слова из любого сообщения")} away={back}
         step={by => { const n = Math.max(0, Math.min(found.length - 1, at + by)); move(n); if (here && !narrow) see(n) }} enter={() => see(at)}
-        taken={e => { if (!e.dataset.met) { e.dataset.met = "1"; if (route.at === "search") e.focus() } }} />
+        taken={e => { if (!e.dataset.met) { e.dataset.met = "1"; if (route.at === "search") e.focus({ preventScroll: true }) } }} />
       {!narrow && <IconPress of="cross" label={tr("Close search", "Закрыть поиск")} onClick={back} />}</header>
     <div className="results" ref={list} onScroll={more}>
       {found.map((f, i) => { const m = moment(f.ts); return <a key={f.id} className={"found" + (i === at ? " at" : "") + (f.id === here ? " on" : "")} aria-current={f.id === here || undefined} href={hrefOf(to(f))} onClick={e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); see(i) } }}>
@@ -122,7 +123,7 @@ export function FoundPane({ open, route, back }: { open: OpenChat; route: Route 
   }
   const More = ({ side, words }: { side: "before" | "after"; words: string }) => <div className="middle more-room"><button className="earlier" disabled={!!p.fetching} onClick={() => p.more(side, placing)}>{p.fetching === side && <span className="spinner" />}{words}</button></div>
   return <ChatContext value={p.open}><div className="pane found-pane">
-    <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "search", chat: chat.id, q: route.q })} />}
+    <header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "search", chat: chat.id, q: route.q })} />}
       <div className="head-name"><h1 className="cut">{at === undefined ? tr("Search in the chat", "Поиск по чату") : dated(at)}</h1></div>
       <a className="pill" aria-label={tr("To the end of the chat", "В конец чата")} href={hrefOf({ at: "chat", chat: chat.id })}><Icon of="arrowDown" size={15} color="var(--violet)" /><span className="wide-only">{tr("To the end of the chat", "В конец чата")}</span></a></header>
     <div className="feed-room"><div className="feed" ref={box} tabIndex={-1} onScroll={onScroll} data-reply={chat.id}><div className="feed-in">

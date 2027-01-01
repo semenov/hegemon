@@ -1,7 +1,7 @@
 import "../style.css" // here, not in main.tsx: remote.tsx is to have the same
 import "../files.css"
 import { type ReactNode, useEffect } from "react"
-import { type App, go, hrefOf, type Route } from "../app.ts"
+import { type App, goBack, hrefOf, type Route, routeOf } from "../app.ts"
 import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { AsideChat } from "./aside.tsx"
@@ -16,6 +16,7 @@ import { Empty, IconPress, Press } from "./parts.tsx"
 import { ReplyOver } from "./quotes.tsx"
 import { FoundPane, SearchPane } from "./search.tsx"
 import { DevicesPage, DictationPage, inSheets, SettingsPage, SettingsSheets } from "./settings.tsx"
+import { Stack } from "./stack.tsx"
 import { TaskPage } from "./task.tsx"
 import { AllTasks, ProjectTasks } from "./tasks.tsx"
 import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
@@ -41,10 +42,15 @@ export function Root({ app, remote }: { app: App; remote?: Remote }) {
 function Panes({ route, remote }: { route: Route; remote?: Remote }) {
   const wide = useWide(1240), room = useWide(800), app = useApp(), n = app.waiting.length
   useEffect(() => { document.title = (n ? `(${n}) ` : "") + "Lunokod"; return () => { document.title = "Lunokod" } }, [n])
+  if (!room) return <Stack draw={href => <One route={routeOf(href)} remote={remote} />} />
   // A task's changes are two columns of code: they get the whole window; a project's files, if it isn't wide enough for three
   const two = room && route.at !== "changes" && (wide || route.at !== "files")
-  if (!two && (route.at === "home" || !room && inSheets(route.at))) return <><Home route={route} />{route.at !== "home" && <SettingsSheets at={route.at} />}</>
-  return <div className="panes">{two && <Home route={route} />}{route.at === "computer" && remote ? remote.page(two ? undefined : () => go({ at: "home" })) : <Main route={route} back={!two} />}</div>
+  return <One route={route} remote={remote} two={two} />
+}
+/** The screen of one place, with the list beside it where there's room. */
+function One({ route, remote, two = false }: { route: Route; remote?: Remote; two?: boolean }) {
+  if (!two && (route.at === "home" || inSheets(route.at))) return <><Home route={route} />{route.at !== "home" && <SettingsSheets at={route.at} />}</>
+  return <div className="panes">{two && <Home route={route} />}{route.at === "computer" && remote ? remote.page(two ? undefined : () => goBack({ at: "home" })) : <Main route={route} back={!two} />}</div>
 }
 
 function Main({ route, back }: { route: Route; back: boolean }) {
@@ -77,7 +83,7 @@ function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "t
 /** A page that has no chat beside it. */
 const Alone = ({ title, back, children }: { title: string; back?: Route; children: ReactNode }) => <Side title={title} back={back} main><div className="page"><div className="page-in">{children}</div></div></Side>
 function Side({ title, back, main, children }: { title: string; back?: Route; main?: boolean; children: ReactNode }) {
-  return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
+  return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
 }
 
 /** This browser isn't let in yet. */

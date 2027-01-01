@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { go, newId, type Route, why } from "../app.ts"
+import { goBack, newId, type Route, why } from "../app.ts"
 import { engineTitle } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { preview } from "../model/markdown.ts"
@@ -19,7 +19,7 @@ export function AsideCard({ title, text, open }: { title: string; text: string; 
 export function AsideChat({ route }: { route: Route & { at: "aside" } }) {
   const app = useWatched(useApp()), room = useWide(800), noAgent = useNoAgent(), a = app.asideOf(route.chat, route.item), name = tr("Discuss separately", "Обсудить отдельно")
   const from = a?.from ?? app.list?.row(route.chat)?.project ?? "", agent = engineTitle(app.list?.row(route.chat)?.engine), number = useRef({ of: "", id: "" })
-  const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => go({ at: "chat", chat: route.chat })} />
+  const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "chat", chat: route.chat })} />
   return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back}{room ? <div className="head-name"><h1 className="cut">{name}</h1></div> : <><div className="head-room"><div className="capsule"><h1 className="cut">{name}</h1></div></div><span className="icon-press" /></>}</header>
     <div className="feed aside-room"><div className="aside-in"><h2>{name}</h2>
       <p className="muted">{tr(`${agent} gets this message and what was said around it. The chat of ${from} goes on and hears nothing of this.`, `${agent} получит это сообщение и то, что было вокруг. Чат «${from}» продолжит своё и ничего об этом не узнает.`)}</p>
