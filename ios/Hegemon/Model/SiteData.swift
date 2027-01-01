@@ -16,8 +16,12 @@ import WebKit
 
     private static var noted: [String: [String]] { defaults.dictionary(forKey: ofKey) as? [String: [String]] ?? [:] }
 
+    /// Before a site was ever opened WebKit isn't running, and asked about its stores it takes the app down (macOS and iOS 27).
+    private static func wake() { _ = WKWebsiteDataStore.default() }
+
     static func forget(computer: String) {
         Task {
+            wake()
             var all = noted
             all[computer] = nil
             // Those from before they were noted may be its too: only what's known to be another's stays.
@@ -36,6 +40,7 @@ import WebKit
     /// Also as the app starts.
     static func clean() async {
         guard let gone = defaults.stringArray(forKey: goneKey), !gone.isEmpty else { return }
+        wake()
         let kept = Set(noted.values.joined()) // tied again meanwhile
         var left: [String] = []
         for s in gone where !kept.contains(s) {

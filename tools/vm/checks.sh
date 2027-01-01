@@ -225,7 +225,7 @@ part_server() {
   into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
   stand_in
   put_app
-  is "the app connects by itself" screen wait "Runs all projects" 60 # nobody has talked yet: the projects are there, not folded
+  is "the app connects by itself" screen wait "About all projects" 60 # nobody has talked yet: the projects are there, not folded
   need "the settings say the server works" settings_end || return
   shot works
   p=$(server_pid); screen click "Restart" 5
@@ -264,7 +264,7 @@ part_server() {
 
   latest 9.0.2; screen key cmd+q
   is "Cmd-Q quits with the settings open" soon 10 into '! pgrep -qx Hegemon'
-  app_quits; app_opens; screen wait "Runs all projects" 30 >/dev/null; settings_end
+  app_quits; app_opens; screen wait "About all projects" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
@@ -281,7 +281,7 @@ part_server() {
   is "mended, it starts" screen wait "The server works" 60
 
   relay_on; app_quits; into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -AppleLanguages '(ru)'" # to look at
-  screen wait "Лимиты сессии" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1999,560 1999,1500
+  screen wait "Расход" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1999,560 1999,1500
   is "in Russian too" screen wait "Сервер работает" 15
   shot russian
   tell '<<<[{"cmd":"sleep 100"},{"say":"woke up"}]>>>' >/dev/null
@@ -308,7 +308,7 @@ part_other() {
   d=$(there pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ')
   screen click 1513,1101; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
-  is "the digits connect it to the other computer, whose agent is ready: it begins at once" screen wait "Session limits" 40
+  is "the digits connect it to the other computer, whose agent is ready: it begins at once" screen wait "Usage" 40
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
