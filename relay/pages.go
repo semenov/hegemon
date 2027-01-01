@@ -39,8 +39,8 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>On the computer</h2>
 <p>A Mac (macOS 13 or later) or Linux with systemd. In a terminal:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
-<p>It installs Lunokod without root and shows a code for the phone. <code>~/.local/bin/hegemon pair</code> shows a new one at any
-time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
+<p>It installs Lunokod without root and shows a code for the phone. <code>~/.local/bin/lunokod pair</code> shows a new one at any
+time, <code>~/.local/bin/lunokod uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/lunokod">on GitHub</a>.</p>
 <h2>On the phone</h2>
 <p>Open the app and point it at the code, or type its digits.</p>
 <!--android<p><a href="/android?lang=en">Lunokod for Android</a>: how to install it.</p>android-->
@@ -48,7 +48,7 @@ time, <code>~/.local/bin/hegemon uninstall</code> removes it. Updates come by th
 <p>Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk
 about: that's encrypted between the phone and the computer.
 Files are encrypted too, and deleted once the computer has them, or after an hour.
-<code>~/.local/bin/hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
+<code>~/.local/bin/lunokod logout</code> on the computer removes it from here, and your email with the last one.</p>
 <p>If you report a problem from the app, what you wrote and the versions and logs it showed you come here readable, go on to us as a letter
 and are deleted here once it's out, after a month at the latest. Names, paths and messages are left out of those logs.</p>
 <p><a href="/privacy?lang=en">Privacy policy</a></p>
@@ -59,7 +59,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
 <p>Команда поставит Lunokod без прав администратора и покажет код для телефона. Новый код в любой момент даёт
-<code>~/.local/bin/hegemon pair</code>, удаляет Lunokod <code>~/.local/bin/hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
+<code>~/.local/bin/lunokod pair</code>, удаляет Lunokod <code>~/.local/bin/lunokod uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/lunokod">на GitHub</a>.</p>
 <h2>На телефоне</h2>
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
 <!--android<p><a href="/android?lang=ru">Lunokod для Android</a>: как установить.</p>android-->
@@ -67,15 +67,15 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <p>Вашу почту, имена компьютеров и привязанных к ним устройств и когда они были на связи. О чём вы говорите, он не знает:
 это зашифровано между телефоном и компьютером.
 Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
-<code>~/.local/bin/hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
+<code>~/.local/bin/lunokod logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
 <p>Если вы сообщите из приложения о проблеме, ваши слова, версии и журнал, которые оно вам показало, придут сюда в открытом виде и уйдут нам письмом.
 Здесь они удаляются, как только письмо ушло, самое позднее через месяц. Имён, путей и сообщений в этом журнале нет.</p>
 <p><a href="/privacy?lang=ru">Политика конфиденциальности</a></p>
 </div>
 </main></body></html>`
 
-// `hegemon pair` prints https://<relay>/pair#<the pairing link's query>: the fragment never reaches
-// the server, and the page turns it into a hegemon:// link.
+// `lunokod pair` prints https://<relay>/pair#<the pairing link's query>: the fragment never reaches
+// the server, and the page turns it into a lunokod:// link.
 const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lunokod</title>` + pageStyle + `</head>
 <body><main>
 <div class="beacon"></div>
@@ -88,12 +88,12 @@ const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
 <span class="ru">На этом телефоне ещё нет Lunokod? <a href="/android">Установите</a> и вернитесь на эту страницу.</span></p>
 <script>document.getElementById("get").hidden = !/Android/.test(navigator.userAgent);</script>android-->
 </div>
-<p id="none"><span class="en">There's no code in this link. Run <code>~/.local/bin/hegemon pair</code> on the computer for a new one.</span>
-<span class="ru">В этой ссылке нет кода. Запустите на компьютере <code>~/.local/bin/hegemon pair</code>, он даст новую.</span></p>
+<p id="none"><span class="en">There's no code in this link. Run <code>~/.local/bin/lunokod pair</code> on the computer for a new one.</span>
+<span class="ru">В этой ссылке нет кода. Запустите на компьютере <code>~/.local/bin/lunokod pair</code>, он даст новую.</span></p>
 <script>
   const q = location.hash.slice(1);
   if (q) {
-    document.getElementById("open").href = "hegemon://pair?" + q;
+    document.getElementById("open").href = "lunokod://pair?" + q;
     document.getElementById("code").hidden = false;
     document.getElementById("none").hidden = true;
   }
@@ -119,8 +119,8 @@ const signInHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 </div>
 <div id="old" hidden>
 <h1><span class="en">This link no longer works</span><span class="ru">Ссылка больше не работает</span></h1>
-<p><span class="en">It's good for 15 minutes, once. Ask for a new letter on the computer: <code>~/.local/bin/hegemon login</code>.</span>
-<span class="ru">Она действует 15 минут, один раз. Запросите новое письмо на компьютере: <code>~/.local/bin/hegemon login</code>.</span></p>
+<p><span class="en">It's good for 15 minutes, once. Ask for a new letter on the computer: <code>~/.local/bin/lunokod login</code>.</span>
+<span class="ru">Она действует 15 минут, один раз. Запросите новое письмо на компьютере: <code>~/.local/bin/lunokod login</code>.</span></p>
 </div>
 <p id="failed" hidden><span class="en">Something went wrong. Try again in a minute.</span><span class="ru">Что-то пошло не так. Попробуйте через минуту.</span></p>
 <script>

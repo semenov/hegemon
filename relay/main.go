@@ -1,4 +1,4 @@
-// tower-relay connects the Tower iPhone app to Macs running `tower serve`, so neither side needs
+// lunokod-relay connects the Lunokod apps to computers running `lunokod serve`, so neither side needs
 // an open port. Everything after the handshake's public keys is end-to-end encrypted between the
 // phone and the Mac; the relay moves frames and holds encrypted files it can't read.
 //
@@ -17,7 +17,7 @@
 //	GET  /v1/about              what this relay can (about.go)
 //	GET  /healthz, /, /pair, /signin
 //
-// One goroutine per connection: Tower has a Mac and a phone or two per person, and plain
+// One goroutine per connection: Lunokod has a Mac and a phone or two per person, and plain
 // net/http lets uploads stream to disk.
 package main
 
@@ -404,7 +404,7 @@ func main() {
 	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout: 5 * time.Minute, ConnContext: smallBuffers}
 	go func() {
-		log.Printf("tower-relay on :%s, files in %s", port, rl.blobs.dir)
+		log.Printf("lunokod-relay on :%s, files in %s", port, rl.blobs.dir)
 		l, err := listen(srv.Addr)
 		if err != nil {
 			log.Fatal(err)

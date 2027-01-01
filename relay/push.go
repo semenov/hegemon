@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 )
@@ -35,7 +36,8 @@ import (
 
 const (
 	pushCtx   = "hegemon-push-v1"
-	pushTopic = "ai.semenov.hegemon"
+	pushTopic = "app.lunokod"
+	oldTopic  = "ai.semenov.hegemon" // the app's id until Jan 1, 2027: whoever has that one still gets its notifications
 	// Apple takes 4 KB in all.
 	maxPushBox  = 3500
 	maxPushBody = 8 << 10
@@ -301,6 +303,29 @@ type apple struct {
 	mu     sync.Mutex
 	jwt    string
 	jwtAge time.Time
+	old    map[string]bool // the addresses that turned out to be the old app's
+}
+
+// maxOld: an address is some 100 bytes; over it they're found out anew.
+const maxOld = 10000
+
+func (s *apple) isOld(to string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.old[to]
+}
+
+func (s *apple) setOld(to string, old bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !old {
+		delete(s.old, to)
+		return
+	}
+	if s.old == nil || len(s.old) >= maxOld {
+		s.old = map[string]bool{}
+	}
+	s.old[to] = true
 }
 
 // loadApple takes the key from the environment, where `homebase env set --prod` puts it: APNS_KEY (the .p8 file in
@@ -361,8 +386,23 @@ func (s *apple) token() (string, error) {
 	return s.jwt, nil
 }
 
-// send delivers to one device; gone is true when Apple says the token is no longer valid.
+// send delivers to one device; gone is true when Apple says the token is no longer valid. Whose app the address is, the new or the old one's,
+// nobody tells us: Apple refuses the wrong one without showing anything, and then it's the other.
 func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
+	old := s.isOld(m.To)
+	gone, reason, err := s.sendAs(mac, m, old)
+	if reason == wrongTopic {
+		old = !old
+		if gone, reason, err = s.sendAs(mac, m, old); reason != wrongTopic {
+			s.setOld(m.To, old)
+		}
+	}
+	return gone, err
+}
+
+const wrongTopic = "DeviceTokenNotForTopic"
+
+func (s *apple) sendAs(mac string, m pushRequest, old bool) (gone bool, reason string, err error) {
 	aps := map[string]any{"alert": map[string]string{"title": "Lunokod", "body": pushText(m.Lang)}, "mutable-content": 1}
 	if !m.Quiet {
 		aps["sound"] = "default"
@@ -374,10 +414,13 @@ func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
 	if m.live() {
 		content, head = livePayload(mac, m, time.Now())
 	}
+	if old {
+		head.Set("apns-topic", strings.Replace(head.Get("apns-topic"), pushTopic, oldTopic, 1))
+	}
 	payload, _ := json.Marshal(content)
 	jwt, err := s.token()
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	req, _ := http.NewRequest("POST", s.hosts[m.Env]+"/3/device/"+m.To, bytes.NewReader(payload))
 	req.Header = head
@@ -387,11 +430,11 @@ func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return false, errors.New("Apple can't be reached") // the error itself has the address in it
+		return false, "", errors.New("Apple can't be reached") // the error itself has the address in it
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 200 {
-		return false, nil
+		return false, "", nil
 	}
 	var e struct {
 		Reason string `json:"reason"`
@@ -402,6 +445,6 @@ func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
 		s.jwt = ""
 		s.mu.Unlock()
 	}
-	gone = resp.StatusCode == 410 || e.Reason == "BadDeviceToken" || e.Reason == "Unregistered" || e.Reason == "DeviceTokenNotForTopic"
-	return gone, fmt.Errorf("apns %d %s", resp.StatusCode, e.Reason)
+	gone = resp.StatusCode == 410 || e.Reason == "BadDeviceToken" || e.Reason == "Unregistered" || e.Reason == wrongTopic
+	return gone, e.Reason, fmt.Errorf("apns %d %s", resp.StatusCode, e.Reason)
 }

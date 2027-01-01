@@ -2,13 +2,13 @@
 # Installs Lunokod on this computer, a Mac or Linux, or updates it:
 #   curl -fsSL https://lunokod.semenov.ai/install | sh
 # Without questions, a line of JSON for each step (what the app runs): ... | sh -s -- --json
-# No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: ~/.local/bin/hegemon uninstall
+# No root needed: the program goes to ~/.local/bin, the service is the user's own. To remove: ~/.local/bin/lunokod uninstall
 # On Linux with a desktop the window comes along; the window alone, without the server: ... | sh -s -- --window
-# It only downloads and checks; the rest is in the program itself, `hegemon setup`. docs/release.md in github.com/semenov/hegemon
+# It only downloads and checks; the rest is in the program itself, `lunokod setup`. docs/release.md in github.com/semenov/lunokod
 
 main() {
   set -u
-  from=${HEGEMON_FROM:-https://lunokod.semenov.ai}
+  from=${LUNOKOD_FROM:-${HEGEMON_FROM:-https://lunokod.semenov.ai}}
   json= replace= window=
   for a in "$@"; do
     case $a in
@@ -42,7 +42,7 @@ main() {
 
   [ -z "$window" ] || [ $os = linux ] || fail system "the window alone is for Linux; for a Mac there's an app"
   bin=$HOME/.local/bin
-  mkdir -p "$bin" && tmp=$(mktemp -d "$bin/.hegemon.XXXXXX") || fail write "can't write to $bin"
+  mkdir -p "$bin" && tmp=$(mktemp -d "$bin/.lunokod.XXXXXX") || fail write "can't write to $bin"
   trap 'rm -rf "$tmp"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
@@ -53,28 +53,31 @@ main() {
   fi
   step download "Downloading Lunokod..."
   get latest/release.txt "$tmp/release.txt" || fail network "can't download from $from: $(cat "$tmp/why")"
-  version=$(sed -n '1s/^hegemon \([0-9][0-9.]*\) .*/\1/p' "$tmp/release.txt")
-  file=hegemon-$os-$arch.gz
+  version=$(sed -n '1s/^[a-z]* \([0-9][0-9.]*\) .*/\1/p' "$tmp/release.txt")
+  file=lunokod-$os-$arch.gz
+  grep -q " $file\$" "$tmp/release.txt" || file=hegemon-$os-$arch.gz # its name until version 0.1.2
   want=$(awk -v f="$file" '$2 == f {print $1}' "$tmp/release.txt")
   [ -n "$version" ] && [ -n "$want" ] || fail damaged "$from gave something else than the list of files"
   get "$version/$file" "$tmp/$file" || fail network "can't download from $from: $(cat "$tmp/why")"
   step check ""
   if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum < "$tmp/$file"); else sum=$(shasum -a 256 < "$tmp/$file"); fi
   [ "${sum%% *}" = "$want" ] || fail damaged "the downloaded file is damaged, try again"
-  gzip -dc "$tmp/$file" > "$tmp/hegemon" 2>"$tmp/why" && chmod 755 "$tmp/hegemon" || fail write "$(cat "$tmp/why")"
-  "$tmp/hegemon" version >/dev/null 2>"$tmp/why" || fail system "the program doesn't run here: $(cat "$tmp/why")"
+  gzip -dc "$tmp/$file" > "$tmp/lunokod" 2>"$tmp/why" && chmod 755 "$tmp/lunokod" || fail write "$(cat "$tmp/why")"
+  "$tmp/lunokod" version >/dev/null 2>"$tmp/why" || fail system "the program doesn't run here: $(cat "$tmp/why")"
 
   # Before the server, as that ends with the code for a phone. Without the window the server is still a whole Lunokod
   if [ $os = linux ] && [ -z "$json" ] && [ "$(id -u)" != 0 ] && desktop; then
     window || [ "$code" = none ] || echo "! The window isn't installed: $why" >&2
   fi
 
+  # Version 0.1.2 and older call themselves hegemon: the name that's told everywhere leads to it, until it updates itself
+  case $file in hegemon-*) [ -e "$bin/lunokod" ] || [ -L "$bin/lunokod" ] || ln -s hegemon "$bin/lunokod" ;; esac
   if [ -n "$json" ]; then
-    "$tmp/hegemon" setup --json $replace </dev/null
+    "$tmp/lunokod" setup --json $replace </dev/null
   elif (: </dev/tty) 2>/dev/null; then # its own input is this script
-    "$tmp/hegemon" setup $replace </dev/tty
+    "$tmp/lunokod" setup $replace </dev/tty
   else
-    "$tmp/hegemon" setup $replace </dev/null
+    "$tmp/lunokod" setup $replace </dev/null
   fi
 }
 

@@ -1,6 +1,6 @@
 # Lunokod : politique de confidentialité
 
-*Mise à jour le 1er janvier 2027. Pour nous écrire : « Signaler un problème » dans l’app ou, publiquement, [sur GitHub](https://github.com/semenov/hegemon/issues).*
+*Mise à jour le 1er janvier 2027. Pour nous écrire : « Signaler un problème » dans l’app ou, publiquement, [sur GitHub](https://github.com/semenov/lunokod/issues).*
 
 Lunokod est une app pour iPhone, iPad, Mac et Linux qui dialogue avec des agents de code, comme Claude Code ou Codex, exécutés **sur votre propre ordinateur**. En bref :
 
@@ -19,7 +19,7 @@ Supprimer l’app efface tout cela, sauf les clés, qu’iOS peut conserver dans
 
 ## Ce qui se trouve sur votre ordinateur
 
-Le programme Lunokod y conserve les conversations, les tâches, les fichiers que vous avez joints, les secrets que vous lui avez confiés et la liste des appareils connectés. Tout cela se trouve dans les dossiers de votre utilisateur. On le désinstalle avec `~/.local/bin/hegemon uninstall`, qui vous demande quoi faire des conversations.
+Le programme Lunokod y conserve les conversations, les tâches, les fichiers que vous avez joints, les secrets que vous lui avez confiés et la liste des appareils connectés. Tout cela se trouve dans les dossiers de votre utilisateur. On le désinstalle avec `~/.local/bin/lunokod uninstall`, qui vous demande quoi faire des conversations.
 
 ## Ce que voit notre serveur
 
@@ -45,7 +45,7 @@ Lunokod s’ouvre aussi dans un navigateur, sur n’importe quel appareil, à l�
 
 ## Votre e-mail, si vous le donnez
 
-L’e-mail est facultatif, tout fonctionne sans lui. Si vous en indiquez un (Réglages, E-mail, ou `~/.local/bin/hegemon login`), notre serveur conserve : l’e-mail, les noms et les types de vos ordinateurs et de leurs appareils (« iPhone d’Anna », iPhone), la date d’ajout et de dernière connexion de chacun. Il sert à connecter vos ordinateurs, et à rien d’autre : pas de newsletter.
+L’e-mail est facultatif, tout fonctionne sans lui. Si vous en indiquez un (Réglages, E-mail, ou `~/.local/bin/lunokod login`), notre serveur conserve : l’e-mail, les noms et les types de vos ordinateurs et de leurs appareils (« iPhone d’Anna », iPhone), la date d’ajout et de dernière connexion de chacun. Il sert à connecter vos ordinateurs, et à rien d’autre : pas de newsletter.
 
 « Se déconnecter » retire cet ordinateur et ses appareils de cet enregistrement ; l’e-mail est supprimé avec son dernier ordinateur. « Supprimer l’e-mail du serveur », au même endroit, supprime tout l’enregistrement d’un coup : l’e-mail, tous ses ordinateurs et leurs appareils. Vous pouvez aussi nous écrire, et nous le supprimerons.
 

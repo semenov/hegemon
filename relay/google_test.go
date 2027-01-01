@@ -130,7 +130,7 @@ func TestGooglePush(t *testing.T) {
 		{403, `{"error":{"status":"PERMISSION_DENIED","details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}`, 410},
 		{400, `{"error":{"status":"INVALID_ARGUMENT","details":[{"errorCode":"INVALID_ARGUMENT"},{"fieldViolations":[{"field":"message.token"}]}]}}`, 410},
 		{400, `{"error":{"status":"INVALID_ARGUMENT","details":[{"errorCode":"INVALID_ARGUMENT"}]}}`, 502}, // too big, say: the address is good
-		{403, `{"error":{"status":"PERMISSION_DENIED"}}`, 502},                                              // our key may not
+		{403, `{"error":{"status":"PERMISSION_DENIED"}}`, 502},                                             // our key may not
 		{404, `<html>`, 502},
 		{503, ``, 502},
 		{401, `{"error":{"status":"UNAUTHENTICATED"}}`, 502},

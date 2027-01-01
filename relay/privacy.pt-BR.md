@@ -1,6 +1,6 @@
 # Lunokod: Política de Privacidade
 
-*Atualizada em 1º de janeiro de 2027. Para falar conosco: “Relatar um problema” no app ou, em público, [no GitHub](https://github.com/semenov/hegemon/issues).*
+*Atualizada em 1º de janeiro de 2027. Para falar conosco: “Relatar um problema” no app ou, em público, [no GitHub](https://github.com/semenov/lunokod/issues).*
 
 Lunokod é um app para iPhone, iPad, Mac e Linux que conversa com agentes de programação, como o Claude Code ou o Codex, que rodam **no seu próprio computador**. Em resumo:
 
@@ -19,7 +19,7 @@ Excluir o app apaga tudo isso, exceto as chaves, que o iOS pode manter nas Chave
 
 ## O que fica no seu computador
 
-O programa Lunokod guarda ali os chats, as tarefas, os arquivos que você anexou, os segredos que você confiou a ele e a lista de dispositivos conectados. Tudo fica nas pastas do seu próprio usuário. Para removê-lo, use `~/.local/bin/hegemon uninstall`, que pergunta o que fazer com os chats.
+O programa Lunokod guarda ali os chats, as tarefas, os arquivos que você anexou, os segredos que você confiou a ele e a lista de dispositivos conectados. Tudo fica nas pastas do seu próprio usuário. Para removê-lo, use `~/.local/bin/lunokod uninstall`, que pergunta o que fazer com os chats.
 
 ## O que o nosso servidor vê
 
@@ -45,7 +45,7 @@ O Lunokod também abre em um navegador, em qualquer dispositivo, em [web.lunokod
 
 ## Seu e-mail, se você o informar
 
-O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-mail, ou `~/.local/bin/hegemon login`), nosso servidor guarda: o e-mail, os nomes e tipos dos seus computadores e dos dispositivos deles (“iPhone da Ana”, iPhone), quando cada um foi adicionado e visto pela última vez. Ele serve para fazer o login dos seus computadores, e para mais nada: não enviamos newsletters.
+O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-mail, ou `~/.local/bin/lunokod login`), nosso servidor guarda: o e-mail, os nomes e tipos dos seus computadores e dos dispositivos deles (“iPhone da Ana”, iPhone), quando cada um foi adicionado e visto pela última vez. Ele serve para fazer o login dos seus computadores, e para mais nada: não enviamos newsletters.
 
 “Sair” tira esse computador e os dispositivos dele desse registro; o e-mail é excluído junto com o último computador. “Excluir o e-mail do servidor”, no mesmo lugar, exclui o registro inteiro de uma vez: o e-mail, todos os computadores e os dispositivos deles. Você também pode nos escrever, e nós o excluímos.
 

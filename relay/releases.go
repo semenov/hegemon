@@ -14,7 +14,7 @@ import (
 //go:embed install.sh
 var installScript []byte
 
-const releasesAt = "https://github.com/semenov/hegemon/releases"
+const releasesAt = "https://github.com/semenov/lunokod/releases"
 
 // The window for Linux (docs/linux-app.md, The package): lunokod-linux-x64.tar.gz, -arm64, and their signed list.
 const (
@@ -48,7 +48,7 @@ func serveRelease(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case file == androidApp || file == androidSum:
 		app = "android"
-	case file == linuxList || file == linuxList+".sig" || strings.HasPrefix(file, linuxPackage):
+	case file == linuxList || file == linuxList+".sig" || strings.HasPrefix(file, linuxPackage) && strings.HasSuffix(file, ".tar.gz"): // the server's is lunokod-linux-amd64.gz
 		app = "linux"
 	case file == macApp || file == macSum:
 		app = "mac"

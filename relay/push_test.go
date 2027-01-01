@@ -31,11 +31,16 @@ func TestPush(t *testing.T) {
 		path, topic, collapse string
 		body                  []byte
 	}
-	calls, status, reason := 0, 200, ""
+	calls, status, reason, oldOnes := 0, 200, "", false
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		got.path, got.topic, got.collapse = r.URL.Path, r.Header.Get("apns-topic"), r.Header.Get("apns-collapse-id")
 		got.body, _ = io.ReadAll(r.Body)
+		if status == 200 && oldOnes != (got.topic == oldTopic) {
+			w.WriteHeader(400)
+			io.WriteString(w, `{"reason":"DeviceTokenNotForTopic"}`)
+			return
+		}
 		w.WriteHeader(status)
 		io.WriteString(w, `{"reason":"`+reason+`"}`)
 	}))
@@ -127,6 +132,19 @@ func TestPush(t *testing.T) {
 	}
 	if !strings.HasPrefix(got.path, "/prod/") || strings.Contains(string(got.body), "sound") || !strings.Contains(string(got.body), "Новое") || len(got.body) > 4096 {
 		t.Fatalf("%s, %d bytes", got.path, len(got.body))
+	}
+
+	// The app under its id from before: found out by Apple's answer, once.
+	oldOnes = true
+	for _, want := range []int{2, 1} {
+		calls = 0
+		if s, b := send(good); s != 200 || calls != want || got.topic != oldTopic {
+			t.Fatalf("the old app: %d %s, %d calls, the last for %s", s, b, calls, got.topic)
+		}
+	}
+	oldOnes = false // the same address as the new app's
+	if s, b := send(good); s != 200 || got.topic != pushTopic {
+		t.Fatalf("the new app again: %d %s, for %s", s, b, got.topic)
 	}
 
 	status, reason = 400, "BadDeviceToken"

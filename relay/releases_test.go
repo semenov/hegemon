@@ -20,7 +20,7 @@ func TestReleases(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"/dl/latest/release.txt":              releasesAt + "/latest/download/release.txt",
-		"/dl/0.1.0/hegemon-linux-amd64.gz":    releasesAt + "/download/v0.1.0/hegemon-linux-amd64.gz",
+		"/dl/0.1.0/lunokod-linux-amd64.gz":    releasesAt + "/download/v0.1.0/lunokod-linux-amd64.gz",
 		"/dl/v0.1.0/release.txt":              "",
 		"/dl/0.1.0/..%2f..%2f..%2fevil":       "",
 		"/dl/0.1.0%2f..%2f..%2fx/release.txt": "",
@@ -56,7 +56,7 @@ func TestLinuxWindow(t *testing.T) {
 			"latest/linux.txt":                  "/download/linux-v0.2.0/linux.txt",
 			"latest/linux.txt.sig":              "/download/linux-v0.2.0/linux.txt.sig",
 			"0.1.0/lunokod-linux-x64.tar.gz":    "/download/linux-v0.1.0/lunokod-linux-x64.tar.gz",
-			"latest/hegemon-linux-amd64.gz":     "/latest/download/hegemon-linux-amd64.gz",
+			"latest/lunokod-linux-amd64.gz":     "/latest/download/lunokod-linux-amd64.gz",
 			"latest/lunokod-linux-arm64.tar.gz": "/download/linux-v0.2.0/lunokod-linux-arm64.tar.gz",
 		},
 	} {

@@ -1,6 +1,6 @@
 # Lunokod: Política de privacidad
 
-*Actualizada el 1 de enero de 2027. Para escribirnos: «Informar de un problema» en la app o, a la vista de todos, [en GitHub](https://github.com/semenov/hegemon/issues).*
+*Actualizada el 1 de enero de 2027. Para escribirnos: «Informar de un problema» en la app o, a la vista de todos, [en GitHub](https://github.com/semenov/lunokod/issues).*
 
 Lunokod es una app para iPhone, iPad, Mac y Linux que habla con agentes de programación, como Claude Code o Codex, que funcionan **en tu propio ordenador**. En resumen:
 
@@ -19,7 +19,7 @@ Al eliminar la app se elimina todo esto excepto las claves, que iOS puede conser
 
 ## Qué hay en tu ordenador
 
-El programa Lunokod guarda allí los chats, las tareas, los archivos que has adjuntado, los secretos que le has dado y la lista de dispositivos conectados. Todo está en las carpetas de tu propio usuario. Se quita con `~/.local/bin/hegemon uninstall`, que pregunta qué hacer con los chats.
+El programa Lunokod guarda allí los chats, las tareas, los archivos que has adjuntado, los secretos que le has dado y la lista de dispositivos conectados. Todo está en las carpetas de tu propio usuario. Se quita con `~/.local/bin/lunokod uninstall`, que pregunta qué hacer con los chats.
 
 ## Qué ve nuestro servidor
 
@@ -45,7 +45,7 @@ Lunokod también se abre en un navegador, en cualquier dispositivo, en [web.luno
 
 ## Tu correo, si lo das
 
-El correo es opcional, todo funciona sin él. Si lo escribes (Ajustes, Correo, o `~/.local/bin/hegemon login`), nuestro servidor guarda: el correo, los nombres y los tipos de tus ordenadores y de sus dispositivos («iPhone de Ana», iPhone), y cuándo se añadió y se vio por última vez cada uno. Sirve para iniciar sesión en tus ordenadores y para nada más: no enviamos boletines.
+El correo es opcional, todo funciona sin él. Si lo escribes (Ajustes, Correo, o `~/.local/bin/lunokod login`), nuestro servidor guarda: el correo, los nombres y los tipos de tus ordenadores y de sus dispositivos («iPhone de Ana», iPhone), y cuándo se añadió y se vio por última vez cada uno. Sirve para iniciar sesión en tus ordenadores y para nada más: no enviamos boletines.
 
 «Cerrar sesión» quita de estos datos ese ordenador y sus dispositivos; el correo se elimina junto con su último ordenador. «Eliminar el correo del servidor», en el mismo lugar, elimina de una vez todos los datos: el correo, todos sus ordenadores y sus dispositivos. También puedes escribirnos y lo eliminaremos.
 

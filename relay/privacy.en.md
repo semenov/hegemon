@@ -1,6 +1,6 @@
 # Lunokod: Privacy Policy
 
-*Updated on January 1, 2027. To write to us: "Report a problem" in the app, or, openly to all, [on GitHub](https://github.com/semenov/hegemon/issues).*
+*Updated on January 1, 2027. To write to us: "Report a problem" in the app, or, openly to all, [on GitHub](https://github.com/semenov/lunokod/issues).*
 
 Lunokod is an app for iPhone, iPad, Mac and Linux that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
 
@@ -19,7 +19,7 @@ Deleting the app deletes all of it except the keys, which iOS may keep in the ke
 
 ## What is on your computer
 
-The Lunokod program there keeps the chats, the tasks, the files you've attached, the secrets you've given it and the list of connected devices. All of it is in your user's own folders. It's removed with `~/.local/bin/hegemon uninstall`, which asks about the chats.
+The Lunokod program there keeps the chats, the tasks, the files you've attached, the secrets you've given it and the list of connected devices. All of it is in your user's own folders. It's removed with `~/.local/bin/lunokod uninstall`, which asks about the chats.
 
 ## What our server sees
 
@@ -45,7 +45,7 @@ Lunokod also opens in a browser on any device, at [web.lunokod.app](https://web.
 
 ## Your email, if you give it
 
-An email is optional, everything works without it. If you enter one (Settings, Email, or `~/.local/bin/hegemon login`), our server keeps: the email, the names and kinds of your computers and their devices ("Anna's iPhone", iPhone), when each was added and last seen. It serves to sign your computers in, and for nothing else: no newsletters.
+An email is optional, everything works without it. If you enter one (Settings, Email, or `~/.local/bin/lunokod login`), our server keeps: the email, the names and kinds of your computers and their devices ("Anna's iPhone", iPhone), when each was added and last seen. It serves to sign your computers in, and for nothing else: no newsletters.
 
 "Sign out" takes that computer and its devices off this record; the email is deleted together with its last computer. "Delete the email from the server", in the same place, deletes the whole record at once: the email, all its computers and their devices. You can also write to us, and we'll delete it.
 

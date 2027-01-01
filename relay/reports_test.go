@@ -28,7 +28,7 @@ func TestReport(t *testing.T) {
 	defer func() { reportNet = ours }()
 
 	words := "It <b>stops</b>\r\nwhen I open a chat"
-	if s := send(map[string]string{"id": id("a"), "words": words, "mail": "Ann@Example.com", "attached": "Hegemon 0.1.0\n12:00 connected"}); s != 200 {
+	if s := send(map[string]string{"id": id("a"), "words": words, "mail": "Ann@Example.com", "attached": "Lunokod 0.1.0\n12:00 connected"}); s != 200 {
 		t.Fatal(s)
 	}
 	for _, bad := range []map[string]string{

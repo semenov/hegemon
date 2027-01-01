@@ -9,7 +9,7 @@ import (
 // in appsOut (about.go): till then there's no page, no file and no word of it on the other pages.
 
 const (
-	androidApp = "hegemon-android.apk"
+	androidApp = "lunokod-android.apk"
 	androidSum = "android.txt" // its version, SHA-256 and size, for the app that updates itself (android/, model/AppUpdate.kt)
 	// Whose the app is: the print of the key it's signed with (docs/mine.md), which never changes. tools/android-release.py compares.
 	androidPrint = "F0:0C:41:74:09:31:B9:31:80:7F:C8:53:81:B9:78:5D:24:95:82:20:45:E5:4C:AF:63:21:26:84:17:96:D0:B3"
@@ -49,7 +49,8 @@ func withAndroid(html string) http.HandlerFunc {
 func serveAssetLinks(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "max-age=300")
-	w.Write([]byte(`[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"ai.semenov.hegemon","sha256_cert_fingerprints":["` + androidPrint + `"]}}]`))
+	w.Write([]byte(`[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.lunokod","sha256_cert_fingerprints":["` + androidPrint + `"]}},` +
+		`{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"ai.semenov.hegemon","sha256_cert_fingerprints":["` + androidPrint + `"]}}]`))
 }
 
 const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lunokod</title>` + pageStyle + `</head>
@@ -68,7 +69,7 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>Connect it to the computer</h2>
 <p>Lunokod has to run there too. On a Mac or Linux, in a terminal:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
-<p>It shows a code: point the app at it, or type its digits. If Lunokod is there already, <code>~/.local/bin/hegemon pair</code> shows a code.</p>
+<p>It shows a code: point the app at it, or type its digits. If Lunokod is there already, <code>~/.local/bin/lunokod pair</code> shows a code.</p>
 <h2>Updates</h2>
 <p>When a new version is out, the app says so in its settings and installs it by a tap. Your chats stay where they are, on the computer.</p>
 <p><a href="/privacy?lang=en">Privacy policy</a></p>
@@ -85,7 +86,7 @@ const androidHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>Как подключить к компьютеру</h2>
 <p>На нём тоже должен работать Lunokod. На Маке или Linux, в терминале:</p>
 <pre>curl -fsSL https://lunokod.semenov.ai/install | sh</pre>
-<p>Команда покажет код: наведите на него приложение или введите цифры. Если Lunokod там уже есть, код покажет <code>~/.local/bin/hegemon pair</code>.</p>
+<p>Команда покажет код: наведите на него приложение или введите цифры. Если Lunokod там уже есть, код покажет <code>~/.local/bin/lunokod pair</code>.</p>
 <h2>Обновления</h2>
 <p>Когда выйдет новая версия, приложение скажет об этом в настройках и установит её по нажатию. Чаты останутся на месте, на компьютере.</p>
 <p><a href="/privacy?lang=ru">Политика конфиденциальности</a></p>

@@ -1,6 +1,6 @@
 # Lunokod: Datenschutzerklärung
 
-*Stand: 1. Januar 2027. So schreibst du uns: „Problem melden“ in der App oder, für alle sichtbar, [auf GitHub](https://github.com/semenov/hegemon/issues).*
+*Stand: 1. Januar 2027. So schreibst du uns: „Problem melden“ in der App oder, für alle sichtbar, [auf GitHub](https://github.com/semenov/lunokod/issues).*
 
 Lunokod ist eine App für iPhone, iPad, Mac und Linux, die mit Coding-Agenten wie Claude Code oder Codex spricht, die **auf deinem eigenen Computer** laufen. Kurz gesagt:
 
@@ -19,7 +19,7 @@ Wenn du die App löschst, wird all das gelöscht, außer den Schlüsseln, die iO
 
 ## Was auf deinem Computer liegt
 
-Das Programm von Lunokod dort bewahrt die Chats, die Aufgaben, die von dir angehängten Dateien, die Secrets, die du ihm gegeben hast, und die Liste der verbundenen Geräte auf. All das liegt in den eigenen Ordnern deines Benutzers. Entfernt wird es mit `~/.local/bin/hegemon uninstall`; dabei wirst du gefragt, was mit den Chats geschehen soll.
+Das Programm von Lunokod dort bewahrt die Chats, die Aufgaben, die von dir angehängten Dateien, die Secrets, die du ihm gegeben hast, und die Liste der verbundenen Geräte auf. All das liegt in den eigenen Ordnern deines Benutzers. Entfernt wird es mit `~/.local/bin/lunokod uninstall`; dabei wirst du gefragt, was mit den Chats geschehen soll.
 
 ## Was unser Server sieht
 
@@ -45,7 +45,7 @@ Lunokod läuft auch im Browser auf jedem Gerät, unter [web.lunokod.app](https:/
 
 ## Deine E-Mail-Adresse, wenn du sie angibst
 
-Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine eingibst (Einstellungen, „E-Mail“, oder `~/.local/bin/hegemon login`), speichert unser Server: die E-Mail-Adresse, die Namen und Arten deiner Computer und ihrer Geräte („Annas iPhone“, iPhone) und wann jedes hinzugefügt und zuletzt gesehen wurde. Sie dient dazu, deine Computer anzumelden, und zu nichts anderem: keine Newsletter.
+Eine E-Mail-Adresse ist freiwillig, alles funktioniert auch ohne. Wenn du eine eingibst (Einstellungen, „E-Mail“, oder `~/.local/bin/lunokod login`), speichert unser Server: die E-Mail-Adresse, die Namen und Arten deiner Computer und ihrer Geräte („Annas iPhone“, iPhone) und wann jedes hinzugefügt und zuletzt gesehen wurde. Sie dient dazu, deine Computer anzumelden, und zu nichts anderem: keine Newsletter.
 
 „Abmelden“ nimmt diesen Computer und seine Geräte aus diesem Eintrag; die E-Mail-Adresse wird zusammen mit ihrem letzten Computer gelöscht. „E-Mail vom Server löschen“, an derselben Stelle, löscht den ganzen Eintrag auf einmal: die E-Mail-Adresse, alle ihre Computer und deren Geräte. Du kannst uns auch schreiben, dann löschen wir ihn.
 

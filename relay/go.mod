@@ -1,4 +1,4 @@
-module tower-relay
+module lunokod-relay
 
 go 1.25
 
