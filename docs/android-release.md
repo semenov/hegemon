@@ -1,6 +1,6 @@
 # The app for Android as a file: signing, updating itself, the page (hgm-cy4p4n, Dec 31)
 
-Step 9 of `docs/android.md`, all but the release itself: **nothing is published** (0.1.2 came out without it: the key has no second copy off this Mac yet, `docs/mine.md`). The relay has the page, silent until `appsOut` has "android".
+Step 9 of `docs/android.md`, all but the release itself: **nothing is published** (0.1.2 came out without it). The relay has the page, silent until `appsOut` has "android".
 Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, Giving it to friends.
 
 ## The signed build
@@ -19,7 +19,7 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 Only with the user's yes, each time. In this order:
 
 1. The privacy policy (`relay/privacy.*.md`) speaks of iPhone, iPad and Mac only: add Android, notifications through Google, and that the file and updates come from GitHub, which sees the phone's address. The start page's first line too (`landingHTML`).
-2. The second copy of the key has to be off this Mac (`docs/mine.md`).
+2. The second copy of the key has to be off this Mac: done Jan 1, 2027, the user has it in a password manager.
 3. `tools/android-release.py --publish`, from main, pushed: a release `android-v0.1.0` at GitHub, beside the server's.
 4. `"android": "0.1.0"` into `appsOut` (`relay/about.go`), commit, deploy the relay. **That makes it public**: the page, the file under `/dl`, the word on the start page and on the code's page, and "0.1.0 is out" in the apps. Before it all of them are 404 or silent, so the relay can be deployed for other reasons.
    In the same commit `"/android"` and `"/.well-known/assetlinks.json"` go into `paths` of `relay/homebase.toml`: what isn't listed there never reaches the relay (404, seen Dec 31).
