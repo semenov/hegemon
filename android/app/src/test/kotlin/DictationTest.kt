@@ -190,6 +190,24 @@ class DictationTest {
         val two = through(tone(200_000, 10) + said, 4_800); assertEquals("after a long silence too", (300 + 1_000) * 32, two.size); assertArrayEquals(said, two.copyOfRange(9_600, two.size))
         assertArrayEquals("the click isn't a voice", tone(150, 9_000), through(tone(150, 9_000), 4_800))
     }
+    /** The film in the room is 30 dB below the speaker, whatever the phone makes of both. */
+    @Test fun theGateGoesByTheVoice() {
+        fun tone(ms: Int, db: Int) = (32768 * Math.pow(10.0, db / 20.0)).toInt().let { loud -> ByteArray(ms * 32) { i -> val v = if (i / 2 % 32 < 16) loud else -loud; (v shr (8 * (i % 2))).toByte() } }
+        fun through(g: VoiceGate, b: ByteArray): ByteArray { val o = ByteArrayOutputStream(); for (at in b.indices step 4_800) { val to = minOf(at + 4_800, b.size); o.write(g.feed(b.copyOfRange(at, to), to == b.size)) }; return o.toByteArray() }
+        fun ms(b: ByteArray) = b.size / 32
+        val hush = tone(300, -80)
+        for (more in listOf(-12, 0, 12, 20)) {
+            val g = VoiceGate(); val film = tone(5_000, -65 + more); val said = tone(3_000, -35 + more)
+            assertEquals("the film after the voice, $more", 3_300 + 800 + 1_000 + 300 + 3_000, ms(through(g, hush + said + film + said))); assertEquals(-35.0 + more, g.voice!!, 0.5)
+            assertEquals("quieter words of the same voice, $more", 300 + 3_000 + 2_000 + 3_000, ms(through(VoiceGate(), hush + said + tone(2_000, -51 + more) + said)))
+        }
+        val film = tone(2_000, -45); val said = tone(1_000, -15)
+        assertEquals("not known yet: it stays", 3_300, ms(through(VoiceGate(), hush + film + said)))
+        assertEquals("known from before: only the lead of it", 1_300, ms(through(VoiceGate(-15.0), hush + film + said)))
+        assertEquals("quieter than ever, for long: all of it", 5_300, ms(through(VoiceGate(-15.0), hush + tone(5_000, -45))))
+        assertEquals("quieter than ever, and short: all of it at the end", 2_300, ms(through(VoiceGate(-15.0), hush + film)))
+    }
+    @Test fun theVoiceIsRemembered() { put(); val disk = Disk(folder.root); disk.saveSpeech(Speech.Kept(voice = -20.0)); test(phone = Able()) { s, _ -> s.speech.spoke(-30.0); wait(200); assertEquals(-23.0, disk.speech()!!.voice!!, 0.01) } }
     @Test fun bytesInTheWords() { assertEquals("Да, €5 x", Giga.written(listOf("▁Да", ",", "▁", "<0xE2>", "<0x82>", "<0xAC>", "5", "<unk>", "▁x"), (0..8).toList())) }
 
     @After fun back() { Language.spoken = emptyList() }

@@ -81,9 +81,13 @@ class Speech(private val world: World) {
         val wanted: Boolean = false, val url: String? = null, val token: String? = null,
         /** Milliseconds a step took here last. */ val pace: Int? = null,
         /** The model is at work here: found at a start, it means that the app was ended in the middle. */ val trying: Boolean = false, /** So many times in a row. */ val strained: Int = 0,
+        /** How loud the speaker is at this microphone, in dB (VoiceGate). */ val voice: Double? = null,
     )
     internal var kept by mutableStateOf(world.disk.speech() ?: Kept()); private set
     internal fun keep(k: Kept) { if (k == kept) return; kept = k; world.scope.launch(world.writing) { world.disk.saveSpeech(k) } }
+
+    /** A dictation is over: one unlike the others doesn't change much. */
+    internal fun spoke(db: Double) = keep(kept.copy(voice = kept.voice?.let { it + (db - it) * 0.3 } ?: db))
 
     val model get() = kept.model ?: OWN
     val agreed get() = kept.agreed

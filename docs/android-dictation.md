@@ -38,7 +38,7 @@ Since Jan 1 (hgm-48b98c; the user, on the Tecno: "it jerks back and forth, as if
 
 Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` and the relay's folder `gigaam-v4-rnnt-640-int8`, 252 MB. No cloud, nothing paid; the sound doesn't leave the phone.
 
-- **`model/Giga.kt`** (in `android/shared`, for Linux too): `voice/giga.go` step for step in Kotlin (spectrum, encoder, greedy decoder), and `VoiceGate` after `VoiceGate.swift`. A change to the search or the gate is made in all three places. What goes from a step into the next stays in the library's memory, not copied.
+- **`model/Giga.kt`** (in `android/shared`, for Linux too): `voice/giga.go` step for step in Kotlin (spectrum, encoder, greedy decoder), and `VoiceGate` after `VoiceGate.swift`, with a line of its own (below). A change to the search is made in all three places. What goes from a step into the next stays in the library's memory, not copied.
 - **`model/OwnSpeech.kt`**: the loading, the model in memory, whether the phone manages. `Speech.kt`: who does it now (`here`, `ownPlace`, `before`). `Dictation.hear()` is the phone's half, `talk()` the computer's.
 - **The library is ONNX Runtime 1.23.2, on purpose not newer**: from 1.29 on its AAR has Microsoft's telemetry (a content provider that starts with the app, and an HTTP client). Checked in the archives of 1.23.2 to 1.32.0. A newer one: look for `Telemetry` in its manifest first.
 - It comes in the APK, for arm64 only, compressed: some 7 MB. Not loaded later: Play forbids an app to download programs. `keep.txt` keeps its Java names, or a release build crashes at the first dictation. Its licence: `assets/licenses/onnxruntime.txt`.
@@ -56,6 +56,21 @@ Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` an
 
 - It goes on by itself: after a break, with a connection to the computer, and by `SpeechJob` when the app is out of sight or was ended. Stop deletes what has come.
 - The model stays in memory ten minutes after a dictation, and goes as soon as the app is out of sight.
+
+## What isn't the speaker's voice
+
+Since Jan 1 (hgm-z27ja4): on the user's Tecno a film playing quietly got into the text, on the iPhone it never did. The model is the same; the line was the same too, -50 dB, and that was the mistake.
+
+- **Android's microphones are as loud as their maker likes.** The Tecno's own settings (`/vendor/etc/audio_param/RecordVol_AudioParam.xml`): 20 dB of gain for `VOICE_RECOGNITION`, 6 for `UNPROCESSED`. The iPhone listens in `measurement`, with none.
+  How loud the user's voice comes out there wasn't measured: that would have recorded the room.
+- **The line goes by the voice** (`VoiceGate`, for Linux too): 22 dB below the speaker's loudness, which is the 90th percentile of the last 30 s of their frames. For a quiet microphone it goes under -50, to 18 dB below the voice. On the iPhone's recordings the voice is at -32 by that measure, the TV at -57...-68.
+- Until 2 s of voice were heard the line goes by the voice of earlier dictations (`voice` in `speech.json`, each new one moves it by a third), 3 dB lower. Nothing known: -50.
+- **Nothing said is lost for being quiet**: 3 s of sound that the remembered voice calls too quiet, and it isn't believed any more, all of it goes to the model. Stop before that: all of it goes too. So a film that talks for 3 s before the person begins does get in.
+- What is lost: somebody who goes 22 dB down in the middle of a dictation (ten times further from the phone). By loudness that's no different from the film. A film as loud as the speaker gets in.
+- **Counted** on 664 of the iPhone's recordings (levels only), made louder or quieter, against what the iPhone's gate lets through as they are: one line loses 7% at -10 dB and 24% at -15, and lets 6% too much in at +10 and 11% at +20; ours loses 0.4% at most and lets in 2.4% at most.
+- **The computer's own gate** still has one line, so a dictation from Android that the computer recognizes lets a film in as before.
+- In the log, after each part: `dictation: -21 dB, line -43, voice 80 of 210, left out 35 up to -46`. Numbers only, no words.
+- **To count words**: `GateOverRecordings` in `android/desktop/src/test`, skipped without `GATE_WAVS`; its comment names the rest. The film is made by `say -o`, never recorded in the room.
 
 **To try it**: `DictationTest` (a pretend model and relay), and on the emulator with the real one `tools/android-speech.py <dir>`. A debug build takes `--ei speechMemory <MB>` and `--ei speechStep <ms>`: the emulator has 2 GB, so without the first it's a weak phone. `tools/android-dictation.py`
 counts on that.

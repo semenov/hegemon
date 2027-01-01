@@ -194,17 +194,17 @@ class Dictation(private val world: World, private val store: Store, private val 
 
     /** On this phone, nothing leaves it. A failure begins from the start with the model loaded anew, the second one is said. */
     private suspend fun hear(): Boolean {
-        val own = world.speech.own; var failures = 0
+        val own = world.speech.own; var failures = 0; var voice = world.speech.kept.voice
         while (true) {
             try {
                 val text = own.using { h ->
-                    val gate = VoiceGate(); var at = 0
+                    val gate = VoiceGate(voice); var at = 0
                     while (true) {
                         while (!done && sound.size - at < STEP) delay(TICK)
                         val (all, whole) = reach(at); val to = minOf(all, at + MOUTHFUL); val last = whole && to == all
                         val piece = sound.part(at, to); at = to
                         val text = own.feed(h, withContext(world.work) { gate.feed(piece, last) }, last)
-                        if (last) return@using text
+                        if (last) { Log.add("dictation: ${gate.summary}"); gate.voice?.let { voice = it; world.speech.spoke(it) }; return@using text }
                         shows(text)
                     }
                     @Suppress("UNREACHABLE_CODE") ""
