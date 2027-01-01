@@ -50,7 +50,8 @@ Le nombre dans le titre de l’onglet indique combien de choses vous attendent.
 - ajouter, renommer et retirer d’autres appareils ;
 - supprimer des modèles vocaux de l’ordinateur ;
 - les secrets, et les fichiers qui peuvent contenir des clés ou des mots de passe ;
-- l’e-mail et l’installation des agents.
+- l’e-mail et l’installation des agents ;
+- signaler un problème à nous seuls : dans le navigateur, cela ouvre GitHub, où tout le monde le voit.
 
 ## Dissocier le navigateur
 

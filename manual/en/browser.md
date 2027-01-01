@@ -50,7 +50,8 @@ The number in the tab's title is how many things wait for you.
 - adding, renaming and removing other devices;
 - removing speech models from the computer;
 - secrets, and files that may hold keys or passwords;
-- the email, and installing agents.
+- the email, and installing agents;
+- reporting a problem to us alone: in the browser it opens GitHub, where everybody sees it.
 
 ## Disconnect it
 

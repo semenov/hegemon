@@ -50,7 +50,8 @@ Die Zahl im Titel des Tabs sagt, wie vieles auf dich wartet.
 - weitere Geräte hinzufügen, umbenennen und entfernen;
 - Sprachmodelle vom Computer entfernen;
 - Secrets und Dateien, in denen Schlüssel oder Passwörter stehen könnten;
-- die E-Mail-Adresse und das Installieren von Agenten.
+- die E-Mail-Adresse und das Installieren von Agenten;
+- ein Problem nur uns melden: Im Browser öffnet sich GitHub, wo es alle sehen.
 
 ## Den Browser trennen
 

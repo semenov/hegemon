@@ -50,7 +50,8 @@ O número no título da aba é a quantidade de coisas que esperam por você.
 - adicionar, renomear e remover outros dispositivos;
 - remover modelos de fala do computador;
 - os segredos e os arquivos que podem conter chaves ou senhas;
-- o e-mail e a instalação de agentes.
+- o e-mail e a instalação de agentes;
+- relatar um problema só para nós: no navegador, isso abre o GitHub, onde todos veem.
 
 ## Desconecte
 

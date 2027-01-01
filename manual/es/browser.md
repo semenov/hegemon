@@ -50,7 +50,8 @@ El número en el título de la pestaña es cuántas cosas te esperan.
 - añadir otros dispositivos, cambiarles el nombre y quitarlos;
 - quitar modelos de voz del ordenador;
 - los secretos y los archivos que pueden contener claves o contraseñas;
-- el correo y la instalación de agentes.
+- el correo y la instalación de agentes;
+- informar de un problema solo a nosotros: en el navegador se abre GitHub, donde lo ve todo el mundo.
 
 ## Desvincularlo
 
