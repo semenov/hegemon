@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { go, hrefOf, type OpenChat } from "../app.ts"
-import { agentsOf, chatPart, known, running } from "../model/agents.ts"
+import { agentsOf, chatPart, known, partTag, running, windowName } from "../model/agents.ts"
 import { entryAsks, type InboxEntry } from "../model/inbox.ts"
 import { engineTitle, isBusy, works } from "../model/items.ts"
 import { saidMessage, tr, trc } from "../model/language.ts"
@@ -50,10 +50,10 @@ export function SessionPanel({ open, name, pick, model, close }: { open: OpenCha
 /** How much of the limit is used that the chat's model goes by, along the button's edge; to all the limits. */
 export function LimitRing({ open }: { open: OpenChat }) {
   const app = useWatched(useApp()), m = useWatched(open.model).meta, model = m.model ?? "", engine = running(model), now = useNow(30_000)
-  const p = chatPart(agentsOf(app.list?.rest ?? {}, now), engine, model), n = p.of && known(p.of), c = { cx: 22, cy: 22, r: 20.5, fill: "none", strokeWidth: 2.5 }, of = n === undefined ? undefined : Math.round(n * 100)
-  return <a className="limit-ring glass" href={hrefOf({ at: "usage" })} aria-label={tr("Agents and usage", "Агенты и расход") + (of === undefined ? "" : `: ${of}%`)}>
+  const p = chatPart(agentsOf(app.list?.rest ?? {}, now), engine, model), n = p.of && known(p.of), c = { cx: 22, cy: 22, r: 20.5, fill: "none", strokeWidth: 2.5 }, of = n === undefined ? undefined : Math.round(n * 100), tag = of === undefined ? "" : partTag(p)
+  return <a className="limit-ring glass" href={hrefOf({ at: "usage" })} aria-label={tr("Agents and usage", "Агенты и расход") + (of === undefined ? "" : `: ${of}%`) + (tag ? ", " + windowName(p.of!) : "")}>
     <svg viewBox="0 0 44 44" aria-hidden><circle {...c} stroke="rgb(236 236 238 / .14)" />{n !== undefined && <circle {...c} stroke={p.color} strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.min(100, Math.max(3, n * 100))} 200`} transform="rotate(-90 22 22)" style={{ filter: `drop-shadow(0 0 2px ${p.color})` }} />}</svg>
-    <span className={of === undefined ? "muted" : undefined}>{of === undefined ? "—" : <>{of}<small>%</small></>}</span></a>
+    <span className={of === undefined ? "muted" : undefined}>{of === undefined ? "—" : <>{of}<small>%</small></>}{tag && <em>{tag}</em>}</span></a>
 }
 
 /** Where a question is: its task's page, or its place in the chat one is in. */

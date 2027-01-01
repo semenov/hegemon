@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,38 @@ func TestForecastWindows(t *testing.T) {
 	if got := j.limits(now); len(got) != 3 {
 		t.Fatalf("%+v", got)
 	}
+}
+
+// Jan 1: Claude told the 5 hours till 06:07, they ended at 10:50, and from then on it told only the week: the plan had become Ultra, which has no 5 hours.
+func TestForecastLeftOut(t *testing.T) {
+	const ended, week = int64(1798797000), int64(1798902000)
+	five := func(at, resets int64, used float64) quota {
+		return quota{Pool: "Claude", At: at, codexWindow: codexWindow{Used: used, Minutes: 300, Resets: resets}}
+	}
+	long := func(at int64) quota {
+		return quota{Pool: "Claude", At: at, codexWindow: codexWindow{Used: .3, Minutes: 10080, Resets: week}}
+	}
+	var j journal
+	check := func(name string, now int64, want ...string) {
+		t.Helper()
+		got := []string{}
+		for _, v := range j.limits(now) {
+			got = append(got, v.Pool+" "+v.State)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+	j.sawQuota(five(ended-17000, ended, .06))
+	j.sawQuota(long(ended - 17000))
+	j.sawQuota(quota{Pool: "Codex", At: ended + 60, codexWindow: codexWindow{Minutes: 300}})
+	j.sawQuota(long(ended - 60))
+	check("still on", ended-50, "Claude stale", "Claude lasts", "Codex unused")
+	check("nothing heard of this subscription since", ended+70, "Claude over", "Claude lasts", "Codex unused")
+	j.sawQuota(long(ended + 80))
+	check("measured without it", ended+90, "Claude lasts", "Codex unused")
+	j.sawQuota(five(ended+4000, ended+18000, .1))
+	check("told again", ended+4000, "Claude lasts", "Claude lasts", "Codex stale")
 }
 
 // What the list has: rounded, so that a reading alone is no news, and told by a used-up Go as well.

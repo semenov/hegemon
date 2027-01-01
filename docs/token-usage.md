@@ -36,6 +36,10 @@ The user: say when a limit runs out at this pace, if that's before it resets; by
 - No forecast: under a tenth of the window passed (half an hour of the 5 hours, 17 hours of the week), or measured over an hour ago for the 5 hours, 12 for the week, a day for the month.
 - One window is known by its reset, give or take two minutes (Codex's wavers by 1 to 3 s). `sawQuota` drops the readings of the window before; a fall of ten points with the same reset is the provider giving some back, and the pace is counted from there.
   Codex's and Antigravity's 5 hours slide while nothing is spent.
+- **Claude's Ultra has no 5 hours** (hgm-gx3krt, Jan 1; Max 20x till then, support.claude.com/en/articles/17728952): `get_usage` says `"five_hour": null`, the events have only the week. An account not verified yet has them for a while, so they may come and go.
+  The ended window stayed as `over`, and the chat's ring was empty beside a known week. Now `limits` drops a window that has reset once its subscription was measured since without it, for all apps; told again, it's back by itself.
+  The ring in a chat's head has the week then, with "wk" under the percent, as over the list. Tasks go by the latest answer alone (`claudeWindows`): the week's 98%, the pace and the ceiling hold without the 5 hours.
+  The plan's name: only Claude Code's `initialize` says "Claude Ultra", `auth status` and `get_usage` still "max" (`askClaudePlan`). Fable's own week is only in the list `limits` (`weekly_scoped`, `scope_key`); read as `seven_day_fable`, it holds only tasks on Fable.
 - With a pace or a ceiling set for tasks the words are others: `docs/pace.md`.
 - In memory only the readings of the windows that are on, equal ones folded; the journal keeps all.
 

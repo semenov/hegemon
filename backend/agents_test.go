@@ -65,6 +65,19 @@ sleep 5`)
 			t.Errorf("no %s in %s", want, now)
 		}
 	}
+	// Ultra: the greeting alone has its name, and there are no 5 hours.
+	standIn(t, "claude", `if [ "$1" = auth ]; then echo '{"loggedIn": true, "subscriptionType": "max"}'; exit; fi
+read a; echo '{"type":"control_response","response":{"request_id":"asked-1","response":{"account":{"subscriptionType":"Claude Ultra"}}}}'
+read b; echo '{"type":"control_response","response":{"request_id":"asked-2","response":{"subscription_type":"max","rate_limits":{"five_hour":null,"seven_day":{"utilization":31,"resets_at":"2036-12-26T15:00:00+00:00"},"limits":[{"kind":"weekly_all","percent":31,"scope":null},{"kind":"weekly_scoped","percent":4,"percent_precise":4.5,"resets_at":"2036-12-26T15:00:00+00:00","scope":{"model":{"display_name":"Fable","id":null},"surface":null},"scope_key":"fable"},{"kind":"weekly_scoped","percent":9,"scope":{"model":null,"surface":"x"},"scope_key":"other"}]}}}}'
+sleep 5`)
+	was := currentLimits()
+	if a, err := checkClaude(); err != nil || a.Plan != "ultra" || strings.Contains(string(currentLimits()), "five_hour") || !strings.Contains(string(currentLimits()), `"utilization":0.31`) ||
+		!strings.Contains(string(currentLimits()), `"seven_day_fable":{"resetsAt":2113916400,"utilization":0.045}`) || strings.Contains(string(currentLimits()), "other") {
+		t.Errorf("on Ultra: %+v %v %s", a, err, currentLimits())
+	}
+	limitsMu.Lock()
+	limits = was
+	limitsMu.Unlock()
 	// An answer's own event has two windows; Opus's week stays, the rest is the event's.
 	setLimits(json.RawMessage(`{"status":"rejected","unifiedWindows":{"five_hour":{"utilization":1}}}`))
 	now = string(currentLimits())

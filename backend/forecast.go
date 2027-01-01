@@ -218,6 +218,10 @@ func (j *journal) limits(now int64) []quotaView {
 		if now-at > 7*daySeconds || newest[k.pool]-at > daySeconds { // the subscription, or this limit of it, is gone
 			continue
 		}
+		// It has reset, and the subscription was measured since without it: not in force now (Claude's Ultra has no 5 hours).
+		if ends := rows[len(rows)-1].Resets; ends > 0 && ends <= now && newest[k.pool] >= ends {
+			continue
+		}
 		v := paced(rows, now)
 		v.At -= v.At % viewStep
 		v.Old += viewStep - v.Old%viewStep

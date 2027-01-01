@@ -61,8 +61,11 @@ func TestLowLimit(t *testing.T) {
 		{"5 hours", "opus", map[string][2]any{"five_hour": {0.95, soon}}, 5},
 		{"a week has more in it", "opus", map[string][2]any{"seven_day": {0.97, later}}, 0},
 		{"the week", "opus", map[string][2]any{"five_hour": {0.96, soon}, "seven_day": {0.98, later}}, 2},
+		{"the week alone is told", "opus", map[string][2]any{"seven_day": {0.98, later}}, 2},
 		{"another model's week", "opus", map[string][2]any{"seven_day_sonnet": {0.99, later}}, 0},
 		{"its own week", "claude-sonnet-5-6", map[string][2]any{"seven_day_sonnet": {0.99, later}}, 1},
+		{"Fable's own week", "claude-fable-5-2", map[string][2]any{"seven_day": {0.3, later}, "seven_day_fable": {0.99, later}}, 1},
+		{"Fable's week for another", "opus", map[string][2]any{"seven_day": {0.3, later}, "seven_day_fable": {0.99, later}}, 0},
 		{"reset, by the clock only", "opus", map[string][2]any{"five_hour": {0.96, time.Now().Add(-time.Minute)}}, 4},
 		{"reset long ago", "opus", map[string][2]any{"five_hour": {0.96, time.Now().Add(-time.Hour)}}, 0},
 	} {

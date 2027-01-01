@@ -560,6 +560,7 @@ Three shapes, by where they come from. `limits` is Claude's own: `{unifiedWindow
 A window whose reset has passed is out of date: don't show its number.
 `forecast` is `[{pool, plan?, group?, minutes?, used, resets?, at, state, ends?, lately?, slower?, old?, cap?}]`, exactly the `limits` of `/api/tasks/usage` (told there), and what an app should show where it's there. `pool` is `Claude`, `Codex`, `OpenCode Go`, `Antigravity · gemini` or `Antigravity · others`. `at`, `ends`, `lately` and `old` are rounded to ten minutes.
 `cap` is the person's ceiling for tasks in this window, in percent: a mark on its bar. With that or an even pace set, `state` may also be `held` (new tasks wait, till about `ends`), `paced` (it would end too early, but tasks are held back in time), `stops` (tasks reach the ceiling at `ends`) or `capped` (they have). One the app doesn't know: only when it resets.
+A window that has reset is left out once its subscription was measured without it (since Jan 1): a plan may have no 5 hours, as Claude's Ultra.
 It's sent only when it changes, so the app goes on by itself: past `resets` the state is `over`, past `old` it's `stale`.
 
 # Files, pictures, secrets

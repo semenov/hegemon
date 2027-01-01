@@ -109,7 +109,8 @@ const worst = (g: Gauge) => most(g.parts, p => [used(p) ?? -1])
 export const gaugeColor = (g: Gauge) => { const p = worst(g); return used(p) === undefined ? MUTED : p!.color === MINT ? "var(--text)" : p!.color }
 export const gaugeInside = (g: Gauge) => { const n = used(worst(g)); return g.metered ? "API" : n === undefined ? "—" : `${Math.round(n * 100)}%` }
 /** Which window it is, when it isn't the session. */
-export const gaugeTag = (g: Gauge) => { const w = worst(g)?.of; return w && !isShort(w) ? windowTag(w) : "" }
+export const partTag = (p?: Part) => p?.of && !isShort(p.of) ? windowTag(p.of) : ""
+export const gaugeTag = (g: Gauge) => partTag(worst(g))
 
 export type Line = { text: string; color: string }
 export type Cell = { gauge: Gauge; title: string; lines: Line[] }

@@ -40,7 +40,7 @@ struct Meter: View {
     }
 }
 
-/// The 5-hour limit as a ring with its percent inside: the session panel's round button.
+/// The 5-hour limit as a ring with its percent inside: the session panel's round button. A longer one is named under the percent.
 struct LimitRing: View {
     let windows: [UsageReport.Window]
     /// Whose it is, for VoiceOver.
@@ -55,6 +55,7 @@ struct LimitRing: View {
     var body: some View {
         let fiveHour = window?.known
         let color = window.map(UsageForecast.ring) ?? Theme.accent
+        let long = window.flatMap { $0.isShort || $0.known == nil ? nil : $0 }
         ZStack {
             Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
             Circle().inset(by: 1.5)
@@ -64,12 +65,13 @@ struct LimitRing: View {
                 .opacity(fiveHour == nil ? 0 : 1)
                 .shadow(color: color.opacity(0.6), radius: 3)
             // JetBrains Mono, the percent sign smaller (in Exo 2 it looked crooked, the user said).
-            Group {
+            VStack(spacing: -1) {
                 if let f = fiveHour {
                     Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(8, .semibold))
                 } else {
                     Text("—")
                 }
+                if let long { Text(UsageForecast.tag(long)).font(.ui(8.5, .medium)).foregroundStyle(Theme.muted) }
             }
                 .font(.code(11, .semibold))
                 .foregroundStyle(fiveHour == nil ? Theme.muted : Theme.text)
@@ -81,6 +83,6 @@ struct LimitRing: View {
         .frame(width: 44, height: 44) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(whose + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
+        .accessibilityLabel(whose + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")) + (long.map { ", " + UsageForecast.title($0) } ?? ""))
     }
 }

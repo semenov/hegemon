@@ -88,17 +88,18 @@ func claudeWindows(model string) (ws []codexWindow) {
 			name += " " + strings.ToLower(m.Resolved)
 		}
 	}
-	for _, w := range []struct {
-		name    string
-		minutes int
-	}{{"five_hour", 5 * 60}, {"seven_day", 7 * 24 * 60}, {"seven_day_opus", 7 * 24 * 60}, {"seven_day_sonnet", 7 * 24 * 60}} {
-		x, ok := l.Windows[w.name]
-		if own, is := strings.CutPrefix(w.name, "seven_day_"); ok && (!is || strings.Contains(name, own)) {
-			if !is {
-				own = ""
-			}
-			ws = append(ws, codexWindow{Used: x.Used, Minutes: w.minutes, Resets: x.Resets, Group: own})
+	for _, key := range slices.Sorted(maps.Keys(l.Windows)) { // five_hour, seven_day, seven_day_<model>
+		x, minutes := l.Windows[key], 7*24*60
+		own, is := strings.CutPrefix(key, "seven_day_")
+		switch {
+		case key == "five_hour":
+			minutes, own = 5*60, ""
+		case key == "seven_day":
+			own = ""
+		case !is || !strings.Contains(name, own):
+			continue
 		}
+		ws = append(ws, codexWindow{Used: x.Used, Minutes: minutes, Resets: x.Resets, Group: own})
 	}
 	return ws
 }

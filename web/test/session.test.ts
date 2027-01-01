@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { agentsOf, chatPart } from "../src/model/agents.ts"
+import { agentsOf, chatPart, partTag } from "../src/model/agents.ts"
 import { commandsFor, litOf, moved } from "../src/model/commands.ts"
 import { speak } from "../src/model/language.ts"
 import { shortModel } from "../src/model/models.ts"
@@ -45,4 +45,7 @@ test("the ring in a chat's head goes by its model's limit", () => {
   // A longer one that's used up stops the agent as well
   const full = agentsOf({ forecast: [w("Claude", 0.12), w("Claude", 1, { minutes: 10080 })] }, Date.now())
   assert.equal(chatPart(full, "claude", "").of?.minutes, 10080)
+  // Claude's Ultra has no 5 hours: the week alone, and the ring names it
+  const week = chatPart(agentsOf({ forecast: [w("Claude", 0.305, { minutes: 10080 })] }, Date.now()), "claude", "")
+  assert.equal(week.of?.used, 0.305); assert.equal(partTag(week), "wk"); assert.equal(partTag(chatPart(agents, "claude", "")), "")
 })

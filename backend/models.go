@@ -117,20 +117,6 @@ func fetchModels() ([]modelInfo, error) {
 	return ms, err
 }
 
-// askClaude asks Claude Code something about itself.
-func askClaude(what string) (raw json.RawMessage, err error) {
-	err = withClaude(func(ask func(request any) (json.RawMessage, error)) error {
-		if what != "initialize" {
-			if _, err := ask(map[string]any{"subtype": "initialize"}); err != nil {
-				return err
-			}
-		}
-		raw, err = ask(map[string]any{"subtype": what})
-		return err
-	})
-	return raw, err
-}
-
 // withClaude starts Claude Code just for control requests, which call no model, and stops it.
 func withClaude(talk func(ask func(request any) (json.RawMessage, error)) error) error {
 	cmd := exec.Command(claudeBin(), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
