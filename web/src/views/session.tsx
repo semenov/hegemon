@@ -1,26 +1,29 @@
+import { useState } from "react"
 import { go, hrefOf, type OpenChat } from "../app.ts"
 import { agentsOf, chatPart, known, running } from "../model/agents.ts"
 import { entryAsks, type InboxEntry } from "../model/inbox.ts"
 import { engineTitle, isBusy, works } from "../model/items.ts"
-import { saidMessage, tr } from "../model/language.ts"
+import { saidMessage, tr, trc } from "../model/language.ts"
 import { projectAbout } from "../model/lists.ts"
 import { plain } from "../model/markdown.ts"
 import { contextWords, costNote, costOf } from "../model/session.ts"
-import { Icon, type Sign } from "./icons.tsx"
+import { Icon } from "./icons.tsx"
 import { type ChatPick } from "./model.tsx"
-import { Panel, Press } from "./parts.tsx"
+import { Panel, Press, Sure } from "./parts.tsx"
+import { Doing, Quiet, renameNote } from "./project.tsx"
 import { Working } from "./rows.tsx"
 import { useApp, useNow, useWatched } from "./use.ts"
 
 // What stands around a chat on a phone (ChatBar.swift, SessionSheet.swift, TaskList.swift): its panel, the ring of the limit, the questions over the field.
 
 /**
- * The chat's own panel: how big the conversation is, what it has cost, and what can be done with it. Starting fresh, another name, the archive and deleting aren't
- * for the page (backend/web.go, webCalls), so they aren't here.
+ * The chat's own panel: how big the conversation is, what it has cost, and what can be done with it. Deleting it isn't for the page
+ * (docs/web-app.md), so it isn't here.
  */
 export function SessionPanel({ open, name, pick, model, close }: { open: OpenChat; name: string; pick?: ChatPick; /** To the choice of the model, in place of this. */ model(): void; close(): void }) {
   const app = useWatched(useApp()), chat = useWatched(open.model), m = chat.meta, now = useNow(60_000), c = contextWords(m), cost = costOf(m), agent = engineTitle(m.engine)
-  const topic = m.project.startsWith("topic/"), about = topic ? "" : projectAbout(app.projects?.find(p => p.name === m.project)) ?? "", busy = isBusy(chat.state)
+  const topic = m.project.startsWith("topic/"), about = topic ? "" : projectAbout(app.projects?.find(p => p.name === m.project)) ?? "", busy = isBusy(chat.state), [fresh, askFresh] = useState(false)
+  const later = tr(`Once ${agent} stops`, `Когда ${agent} остановится`), place = { chat: { id: chat.id }, folder: m.project }
   return <Panel close={close} label={name}><div className="session">
     <div><h2>{name}</h2>{about && <p className="what-it-is">{saidMessage(about)}</p>}</div>
     {busy && !works(chat.state) && <div className="plate own-turn"><p>{tr("Busy by itself: news of the tasks, a command that has ended", "Занят сам: новости задач, закончилась команда")}</p><div className="line"><span className="grow"><Working state={chat.state} /></span><Press small onClick={() => open.act("interrupt")}>{tr("Stop", "Остановить")}</Press></div></div>}
@@ -33,10 +36,16 @@ export function SessionPanel({ open, name, pick, model, close }: { open: OpenCha
       {pick && <Doing of="chip" name={tr("Model", "Модель")} note={pick.agent + " · " + pick.words} opens press={model} />}
       <Doing of="search" name={tr("Search", "Поиск")} note={tr("In this whole chat, old messages too", "По всему чату, и по старым сообщениям")} press={() => { close(); go({ at: "search", chat: chat.id, q: "" }) }} />
       <Doing of="inward" name={tr("Compact", "Сжать")} note={busy ? tr(`Sums up the conversation once ${agent} is done`, `Перескажет разговор, когда ${agent} закончит`) : tr("Sums up the conversation so far", "Перескажет разговор до этого места")} press={() => { close(); open.send("/compact") }} />
+      <Doing of="again" danger off={busy} name={tr("Start fresh", "Начать заново")} note={busy ? later : tr("A new conversation, the history stays", "Новый разговор, история останется")} press={() => askFresh(true)} />
+      {m.project && <Doing of="pencil" off={busy && !topic} name={tr("Rename", "Переименовать")} note={topic ? tr("Its title in the list", "Название в списке") : busy ? later : renameNote(app, m.project, true)} press={() => { close(); app.ask({ rename: topic ? { name, chat: chat.id } : { name: m.project, project: m.project, chat: chat.id } }) }} />}
     </div>
+    {m.project && !topic && <Quiet all={[
+      { of: "pin", name: m.pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), press: () => { close(); app.place(place, { pinned: !m.pinned }) } },
+      { of: "archive", name: m.archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), press: () => { close(); app.place(place, { archived: !m.archived }) } },
+      { of: "info", name: tr("About the project", "О проекте"), press: () => { close(); app.ask({ about: m.project }) } }]} />}
+    {fresh && <Sure title={tr("Start a new conversation?", "Начать новый разговор?")} words={trc(`${agent} forgets what was said here. The history stays, and the old conversation is kept on the Mac.`, `${agent} забудет всё, что здесь было сказано. История останется, прежний разговор сохранится на Маке.`)} yes={tr("Start fresh", "Начать заново")} no={tr("Cancel", "Отмена")} onNo={() => askFresh(false)} onYes={() => { close(); open.act("reset") }} />}
   </div></Panel>
 }
-const Doing = ({ of, name, note, opens, press }: { of: Sign; name: string; note: string; opens?: boolean; press(): void }) => <button className="plate-row" onClick={press}><Icon of={of} size={20} /><span className="grow"><b>{name}</b><small>{note}</small></span>{opens && <Icon of="upDown" size={15} color="var(--muted)" />}</button>
 
 /** How much of the limit is used that the chat's model goes by, along the button's edge; to all the limits. */
 export function LimitRing({ open }: { open: OpenChat }) {

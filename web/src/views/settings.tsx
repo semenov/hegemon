@@ -46,7 +46,7 @@ function LanguageRow() {
     <small>{now ? tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.") : tr(`As in this browser, now ${browsers()}.`, `Как в этом браузере, сейчас ${browsers()}.`)}</small>
     <select aria-label={title} value={now} onChange={e => chooseTongue(tongues.find(x => x === e.target.value))}>{["", ...tongues].map(t => <option key={t} value={t}>{name(t)}</option>)}</select></label>
 }
-/** How the page reaches the computer: the one given by the computer itself is open only on it (docs/web-app.md, Who may come in). */
+/** How the page reaches the computer: the one given by the computer itself is open only on it (docs/web-calls.md). */
 const way = (app: App) => app.link.state !== "online" ? tr("None now", "Сейчас нет") : app.remote ? tr("Through Lunokod's server", "Через сервер Lunokod") : trc("On this Mac", "На этом Маке")
 const agentsWord = (ready: string[]) => !ready.length ? tr("None connected", "Не подключены") : ready.length < 3 ? ready.join(", ") : tr(`${ready.length} connected`, `Подключено: ${ready.length}`)
 

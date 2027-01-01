@@ -64,6 +64,7 @@ const paths = {
   arrowDown: "M12 4v16M5.5 13.5L12 20l6.5-6.5",
   minus: "M5 12h14",
   plus: "M12 5v14M5 12h14",
+  grip: "M4 7h16M4 12h16M4 17h16",
   saveIn: "M12 2.5v12M8 10.8l4 4 4-4M8.5 7.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-1.5",
   save: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
   picture: "M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 8.5v.1",

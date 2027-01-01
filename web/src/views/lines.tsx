@@ -70,7 +70,7 @@ export function ProjectLine({ e, on, tasks, waiting, now }: { e: Entry; on: bool
         words={e.project?.folder === "gone" ? tr("The folder isn't there", "Папка не найдена") : projectAbout(e.project) ?? ""} loud={e.project?.folder === "gone" ? "attention" : ""} />}</Slide>
 }
 export const TopicLine = ({ c, on, tasks, waiting, now }: { c: ChatRow; on: boolean; tasks: Todo[]; waiting: InboxEntry[]; now: Ms }) =>
-  <div className="slide"><ChatLine c={c} name={chatName(c)} on={on} tasks={tasks} asked={asks(waiting, c.id)} now={now} hold={c.unread ? c.id : undefined} /></div>
+  <div className="slide"><ChatLine c={c} name={chatName(c)} on={on} tasks={tasks} asked={asks(waiting, c.id)} now={now} hold={c.id} /></div>
 
 /** What a long press on a row offers: the swipes, and the project's other places. */
 export function actsOf(app: App, e: Entry): Act[] {
@@ -81,8 +81,11 @@ export function actsOf(app: App, e: Entry): Act[] {
     ...c?.unread ? [readAct(app, c)] : [],
     ...c ? [{ name: tr("Tasks", "Задачи"), of: "list" as Sign, go: () => { location.hash = hrefOf({ at: "todos", chat: c.id }) } }] : [],
     { name: tr("Files", "Файлы"), of: "folder", go: () => { location.hash = hrefOf({ at: "files", project: e.folder }) } },
+    { name: tr("Rename", "Переименовать"), of: "pencil", apart: true, go: () => app.ask({ rename: { name: e.folder, project: e.folder, chat: c?.id } }) },
+    { name: tr("About the project", "О проекте"), of: "info", go: () => app.ask({ about: e.folder }) },
   ]
 }
+export const topicActs = (app: App, c: ChatRow): Act[] => [...c.unread ? [readAct(app, c)] : [], { name: tr("Rename", "Переименовать"), of: "pencil", go: () => app.ask({ rename: { name: chatName(c), chat: c.id } }) }]
 export const readAct = (app: App, c: ChatRow): Act => ({ name: tr("Mark as read", "Отметить прочитанным"), of: "check", go: () => app.read(c.id) })
 
 const OPEN = 88

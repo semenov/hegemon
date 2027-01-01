@@ -29,6 +29,8 @@ Chats, questions, tasks, files and what a task changed in them, attachments, usa
 
 The list of all tasks has a search, a button for a new task and, at the end, the history of what's done, with statistics. Hold a task, or right-click it, to start, cancel or delete it.
 
+Hold a project, or right-click it, to rename it, start its conversation fresh or see where its folder is. A chat's panel, which opens by its name, has the same. In a project's tasks, drag one that hasn't started by the grip at its right to change the order. Schedules can be paused, changed, started at once and deleted there too.
+
 ## Dictate in the browser
 
 Press the microphone at the message box. Your computer turns the speech into text: the sound goes there encrypted and isn't kept. The first time, the page asks whether that's all right, and the browser asks for the microphone.
@@ -49,7 +51,7 @@ The number in the tab's title is how many things wait for you.
 
 ## What stays in the app
 
-- starting a conversation fresh, and renaming, pinning, archiving and deleting chats;
+- deleting chats and projects, and bringing them back;
 - adding, renaming and removing other devices;
 - removing speech models from the computer;
 - secrets, and files that may hold keys or passwords;

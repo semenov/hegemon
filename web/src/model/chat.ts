@@ -194,6 +194,16 @@ export class Chat extends Watched {
     return fits
   }
 
+  /** The queue as it was put here: shown so until the computer has it so. */
+  private put: string[] | undefined
+  line(ids?: string[]) { this.put = ids; this.changed() }
+  get lining() { return this.put }
+  get queue(): Todo[] {
+    const at = this.put && new Map(this.put.map((id, i) => [id, i]))
+    return at ? [...this.todos.rows].sort((a, b) => (at.get(a.id) ?? at.size) - (at.get(b.id) ?? at.size)) : this.todos.rows
+  }
+  private lined() { const all = this.todos.rows.map(t => t.id); if (this.put && this.put.filter(id => all.includes(id)).join() === all.filter(id => this.put!.includes(id)).join()) this.put = undefined }
+
   private whole(m: any) {
     const old = new Map(this.boxes.map(b => [b.id, b])), there = new Set<string>(), now: Box[] = []
     for (const e of m.items ?? []) {
@@ -205,7 +215,7 @@ export class Chat extends Watched {
     }
     this.boxes = [...now, ...this.boxes.filter(b => this.unsent.has(b.id) && !there.has("u-" + b.id.slice(LOCAL.length)))]
     this.meta = m.meta ?? this.meta; this.state = m.state ?? emptyState
-    this.todos = Rows.of(m.todos); this.done = Rows.of(m.done_todos)
+    this.todos = Rows.of(m.todos); this.done = Rows.of(m.done_todos); this.lined()
     this.earlier = m.earlier ?? 0; this.seq = m.seq ?? 0; this.loaded = true
     // What it says of a request it has answered counts; an answer on its way or not sent stays
     for (const [k, v] of this.answering) { const it = this.item(k); if (v === "taken" || it && !asksNow(it)) this.answering.delete(k) }
@@ -241,11 +251,11 @@ export class Chat extends Watched {
       case "del": { const i = this.at(e.id); if (i >= 0) this.boxes.splice(i, 1); break }
       case "meta": if (e.meta) this.meta = e.meta; break
       case "state": if (e.state) this.state = e.state; break
-      case "todos": this.todos = Rows.of(e.todos); this.done = Rows.of(e.done_todos); break
+      case "todos": this.todos = Rows.of(e.todos); this.done = Rows.of(e.done_todos); this.lined(); break
       case "todos+": {
         const t = this.todos.changed(e.todos_new), d = this.done.changed(e.done_new)
         if (!t || !d) return false
-        this.todos = t; this.done = d
+        this.todos = t; this.done = d; this.lined()
       }
       // One from after this page: only its number counts
     }

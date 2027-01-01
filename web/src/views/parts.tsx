@@ -58,7 +58,7 @@ export function Output({ of, max, last, className }: { of: string; max: number; 
 }
 
 export function Press({ children, main, onClick, off, small, danger }: { children: ReactNode; main?: boolean; onClick(): void; off?: boolean; small?: boolean; danger?: boolean }) {
-  return <button className={"press" + (main ? " main" : "") + (small ? " small" : "") + (danger ? " danger" : "")} disabled={off} onClick={onClick}>{children}</button>
+  return <button type="button" className={"press" + (main ? " main" : "") + (small ? " small" : "") + (danger ? " danger" : "")} disabled={off} onClick={onClick}>{children}</button>
 }
 export const IconPress = ({ of, label, onClick, size = 18 }: { of: Sign; label: string; onClick(): void; size?: number }) =>
   <button className="icon-press" aria-label={label} title={label} onClick={onClick}><Icon of={of} size={size} /></button>
@@ -109,3 +109,4 @@ export function Pick<T extends string | number>({ all, picked, name, pick, label
   return <span className="pick"><select aria-label={label} value={picked} onChange={e => pick(all.find(x => `${x}` === e.target.value)!)}>{all.map(x => <option key={x} value={x}>{name(x)}</option>)}</select><Icon of="down" size={11} /></span>
 }
 export const Empty = ({ title, words }: { title: string; words?: string }) => <div className="empty"><h2>{title}</h2>{words && <p>{words}</p>}</div>
+export const PanelHead = ({ title, close }: { title: string; close(): void }) => <div className="panel-head"><h2>{title}</h2><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={close} /></div>

@@ -150,7 +150,7 @@ function Changed({ files, on }: { files: ProjectFiles; on?: string }) {
 
 const linesWords = (n: number) => tr(n === 1 ? "1 line" : `${n} lines`, many(n, "строка", "строки", "строк"))
 export const Note = ({ children }: { children: ReactNode }) => <div className="wait"><p className="about muted">{children}</p></div>
-/** What the browser doesn't get at all (docs/web-app.md, Who may come in). */
+/** What the browser doesn't get at all (docs/web-calls.md). */
 export const Keys = () => <div className="wait"><div className="empty"><Icon of="key" size={28} color="var(--muted)" /><p>{tr("There may be keys or passwords in this file", "В этом файле могут быть ключи или пароли")}</p><p>{tr("It isn't shown in a browser, only in the app.", "В браузере он не показывается, только в приложении.")}</p></div></div>
 /** What can't be shown as text: its sign, and what it is. */
 export const NotText = ({ name, children }: { name: string; children: ReactNode }) => <div className="wait"><div className="empty"><Icon of={signOf(name)} size={30} color="var(--muted)" /><p>{children}</p></div></div>

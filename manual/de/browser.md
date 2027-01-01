@@ -29,6 +29,8 @@ Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhä
 
 Die Liste aller Aufgaben hat eine Suche, eine Taste für eine neue Aufgabe und am Ende den Verlauf des Erledigten mit Statistik. Halte eine Aufgabe gedrückt oder klicke mit der rechten Maustaste darauf, um sie zu starten, abzubrechen oder zu löschen.
 
+Halte ein Projekt gedrückt oder klicke mit der rechten Maustaste darauf, um es umzubenennen, sein Gespräch neu anzufangen oder zu sehen, wo sein Ordner liegt. Dasselbe findest du im Bereich eines Chats, der sich über seinen Namen öffnet. In den Aufgaben eines Projekts änderst du die Reihenfolge, indem du eine noch nicht begonnene am Griff rechts ziehst. Auch Zeitpläne kannst du dort pausieren, ändern, sofort starten und löschen.
+
 ## Im Browser diktieren
 
 Klicke auf das Mikrofon am Textfeld. Dein Computer macht aus der Sprache Text: Der Ton geht verschlüsselt dorthin und wird nicht aufbewahrt. Beim ersten Mal fragt die Seite, ob das in Ordnung ist, und der Browser bittet um das Mikrofon.
@@ -49,7 +51,7 @@ Die Zahl im Titel des Tabs sagt, wie vieles auf dich wartet.
 
 ## Was nur die App kann
 
-- ein Gespräch neu anfangen sowie Chats umbenennen, anheften, archivieren und löschen;
+- Chats und Projekte löschen und wieder zurückholen;
 - weitere Geräte hinzufügen, umbenennen und entfernen;
 - Sprachmodelle vom Computer entfernen;
 - Secrets und Dateien, in denen Schlüssel oder Passwörter stehen könnten;

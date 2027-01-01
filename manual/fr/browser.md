@@ -29,6 +29,8 @@ Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’un
 
 La liste de toutes les tâches a une recherche, un bouton pour une nouvelle tâche et, à la fin, l’historique de ce qui est fait, avec des statistiques. Maintenez le doigt sur une tâche, ou faites un clic droit, pour la lancer, l’annuler ou la supprimer.
 
+Maintenez le doigt sur un projet, ou faites un clic droit, pour le renommer, repartir de zéro dans sa conversation ou voir où se trouve son dossier. Le panneau d’un chat, qui s’ouvre par son nom, propose la même chose. Dans les tâches d’un projet, faites glisser une tâche pas encore commencée par la poignée à droite pour changer l’ordre. Les programmations peuvent aussi y être mises en pause, modifiées, lancées tout de suite et supprimées.
+
 ## Dicter dans le navigateur
 
 Cliquez sur le micro près du champ de message. C’est votre ordinateur qui transforme la parole en texte : le son y arrive chiffré et n’est pas conservé. La première fois, la page vous demande si cela vous convient, et le navigateur demande l’accès au micro.
@@ -49,7 +51,7 @@ Le nombre dans le titre de l’onglet indique combien de choses vous attendent.
 
 ## Ce qui reste réservé à l’app
 
-- repartir de zéro dans une conversation, et renommer, épingler, archiver ou supprimer des chats ;
+- supprimer des chats et des projets, et les récupérer ;
 - ajouter, renommer et retirer d’autres appareils ;
 - supprimer des modèles vocaux de l’ordinateur ;
 - les secrets, et les fichiers qui peuvent contenir des clés ou des mots de passe ;

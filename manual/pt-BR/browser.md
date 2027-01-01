@@ -29,6 +29,8 @@ Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, us
 
 A lista de todas as tarefas tem uma busca, um botão para uma nova tarefa e, no fim, o histórico do que foi feito, com estatísticas. Toque e segure uma tarefa, ou clique nela com o botão direito, para iniciar, cancelar ou excluir.
 
+Toque e segure um projeto, ou clique nele com o botão direito, para renomeá-lo, começar a conversa do zero ou ver onde fica a pasta. O painel de um chat, que abre pelo nome dele, tem as mesmas opções. Nas tarefas de um projeto, arraste uma que ainda não começou pela alça à direita para mudar a ordem. Os agendamentos também podem ser pausados, alterados, iniciados na hora e excluídos ali.
+
 ## Dite no navegador
 
 Clique no microfone ao lado do campo de mensagem. O seu computador transforma a fala em texto: o som chega lá criptografado e não fica guardado. Na primeira vez, a página pergunta se está tudo bem, e o navegador pede acesso ao microfone.
@@ -49,7 +51,7 @@ O número no título da aba é a quantidade de coisas que esperam por você.
 
 ## O que fica só no app
 
-- começar uma conversa do zero e renomear, fixar, arquivar e excluir chats;
+- excluir chats e projetos, e trazê-los de volta;
 - adicionar, renomear e remover outros dispositivos;
 - remover modelos de fala do computador;
 - os segredos e os arquivos que podem conter chaves ou senhas;

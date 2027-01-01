@@ -12,7 +12,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - `web/test/look.test.ts` runs with `tools/web.sh`: the colors of `style.css` are those of `Theme.swift`; an English text that the app has too has the app's Russian; times and sizes are written as the app writes them.
 - Common parts, for a new screen: `Panel` (on a phone a sheet from below, pulled down by its edge; `alert` stays in the middle), `Choices` (`quiet`: gray, for what one looks at; accent for a setting),
   `.plate` with its rows, `Switch`, `.glass` (round buttons and capsules of heads, pills over the field), icons of `icons.tsx` (own drawings: Apple's may not be copied; `bold` is the app's weight of small arrows).
-- A call the page isn't allowed yet (`webCalls`, `docs/web-app.md`) is open to a browser anywhere once added: think of both pages.
+- A call the page isn't allowed yet (`webCalls`, `docs/web-calls.md`) is open to a browser anywhere once added: think of both pages.
 
 ## Put right at once
 
@@ -35,7 +35,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **Files and changes** (hgm-6nf53n; `web-parity/files.jpg`), on a phone: `.leaf-page`, a page on the ground of the app's sheets (`--surface`): the search a capsule, under it the branch and "No changes" or a capsule with how many, which opens a page of its own, "Changed";
   rows, signs and sizes of `FilesPage.swift`; a file's head with the name in the middle and one capsule of glass (`.head-acts`), under it the folder and the size (`About`); a task's changes the same way, with up and down in the capsule.
   On a wide window the list keeps its two tabs and the file its buttons in the head.
-- **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu.
+- **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu, but on the rows of the main screen.
 - **The inbox, the page of a question, its cards in a chat** (hgm-t8k6mb; `web-parity/inbox.jpg`; `views/inbox.tsx`, `inbox.css`): `docs/web-inbox.md`. Otherwise than in the app: a key isn't given or shown there, signing in leads to "Agents and usage" with the command to copy.
 - **A chat's head, its panel, the field** (hgm-28b9dx, `chat-done.jpg`; `docs/web-app.md`, On a phone): the size beside the model, the ring of the limit, the feed under a blurred head, the chat's panel, the questions' button, the buttons over the feed, the model in the field, "/".
 - **A task's page** (hgm-fzest2; `views/task.tsx`, `views/talk.tsx`, `task.css`; the picture `task.jpg`): the lighter background, the menu "⋯" of the head, who asked, "· Claude" beside titles,
@@ -51,7 +51,10 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - Addresses: `#/tasks`, `#/tasks/new`, `#/history`, `/stats`, `/usage`, `#/feed`. A task opened from one of them goes back to it (`App.over`).
 - Calls added: `GET tasks/history`, `days`, `stats`, `feed`, a chat's `parallel`, `DELETE` of a task. `open` (marks as seen) is let through only for the history.
 - Names of classes are common to all the styles: `.bars` and `.note` were dictation's and the files', and the chart was 27 points wide in Safari. Look for a name before taking it.
-- Otherwise than in the app: no dragging to another place in the queue; what's by the clock is only shown; the feed opens by a row at the end of all tasks.
+- Otherwise than in the app: the feed opens by a row at the end of all tasks.
+- **Another order** (hgm-wm43d5; `order.tsx`, `web/test/order.test.ts`): a grip at the right of a task not begun, if its part has two or more; by a mouse, a finger, or ↑ ↓ on the grip. The pulled one stays within its part; at the edge the page scrolls, till the part's end.
+  The app has a long press and a pull; here the long press is the menu's.
+- **By the clock** (`schedules.tsx`; `schedule.jpg`): the sheet of one with its switch, "Change" (title, text, days, times), "Start now", its runs, "Delete schedule" with a question.
 
 ## The main screen on a phone
 
@@ -60,9 +63,11 @@ hgm-ga2awp, Jan 1, `docs/web-parity/home.jpg`. `home.tsx` has two: `Phone` and, 
 - **Head**: the inbox with its number, "Projects | Topics" with dots, the settings; the computer under it.
 - **Below**: the round search, which is the field itself (`#find.low`: the page goes over the keyboard for it, as for a message), and "New project" or "New topic". The last line of a search is a new project of that name.
 - **Rows**: dividers, two lines of text, a model that isn't the usual one, numbers of tasks with the diamond, the task that goes, the pulse, "↪ project" at a topic.
-- **Swipe** (`Slide`): right pins, left puts away, a long one does it at once; not from the very left edge, that's Safari's "back". **A long press** (`Held`; a mouse has the browser's own menu): pin, put away, read, tasks, files.
+- **Swipe** (`Slide`): right pins, left puts away, a long one does it at once; not from the very left edge, that's Safari's "back". **A long press** or the right button (`Held`): pin, put away, read, tasks, files.
 - **Cards**: the picture of a question, 14 days of done tasks, the last thing that happened. **No connection**: in words, with "Try again". The first project, and none at all.
-- **Calls opened for it**: a new topic, pin and archive of a chat and a project. Renaming and deleting stay closed (`TestWebMainScreen`), so the row's menu hasn't them, nor "About the project".
+- **Calls opened for it**: a new topic, pin and archive of a chat and a project.
+  Since hgm-wm43d5 also renaming, "Start fresh" and "About the project" (`project.tsx`), in the row's menu and in the chat's panel, which has "Pin" and "Archive" too; the right button of a mouse opens the row's menu. "About" there only shows, it deletes nothing.
+  Deleting stays closed (`docs/web-calls.md`). "Describe again" isn't there: it spends tokens.
 
 ## Tasks filed
 
@@ -100,8 +105,8 @@ hgm-gqaddd, Jan 1. `views/looking.tsx`, `looking.css`, the reckoning in `model/z
 
 ## Closed in a browser for safety
 
-Not to be opened without the user: secrets, tying and removing devices, the account's email, signing agents in and installing them, data for agents, a file as it is (`raw`); starting a conversation fresh, renaming, pinning, archiving, deleting a chat: so the chat's panel hasn't them. Why: `docs/web-app.md`.
+Not to be opened without the user: secrets, tying and removing devices, the account's email, signing agents in and installing them, data for agents, a file as it is (`raw`), deleting a chat. Why: `docs/web-calls.md`.
 
 ## Not looked at
 
-Waiting in the queue behind a limit, an update being put on, real dictation by voice: read in the code only. Safari on a real iPad; a real iPhone.
+An update being put on, real dictation by voice: read in the code only. Safari on a real iPad; a real iPhone.

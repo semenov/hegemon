@@ -7,8 +7,7 @@ import type { ModelPick } from "../model/models.ts"
 import { limitTitle, limitWords, type Move, movesFor, waysOf } from "../model/queue.ts"
 import { doer, type Todo } from "../model/tasks.ts"
 import { Icon, type Sign } from "./icons.tsx"
-import { PanelHead } from "./tasks.tsx"
-import { Panel, Sure } from "./parts.tsx"
+import { Panel, Sure, PanelHead } from "./parts.tsx"
 import { useApp, useWatched } from "./use.ts"
 
 // Parts of a task's page that few tasks have: what it made, the limit it waits for, how it's to be done.

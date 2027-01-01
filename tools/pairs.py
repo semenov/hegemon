@@ -97,7 +97,7 @@ def stage():
     if os.path.exists(S + '/more'): return stage_more()
     for d in ('state/chats', 'state/tasks', 'projects', 'bin', 'data', 'shots', 'pairs', 'drive'): os.makedirs(f'{S}/{d}', exist_ok=True)
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
-    for a in (('person', 'topics'), ('usage',), ('tasks',), ('task-page',), ('inbox', 'ru', 'pictures'), ('chat',), ('news',), ('stats', '20'), ('changes',)):
+    for a in (('schedules',), ('person', 'topics'), ('usage',), ('tasks',), ('task-page',), ('inbox', 'ru', 'pictures'), ('chat',), ('news',), ('stats', '20'), ('changes',)):
         r = subprocess.run(['python3', f'{HERE}/tools/stage-{a[0]}.py', S, *a[1:]], capture_output=True, text=True, env=ENV)
         if r.returncode: print(a, r.stderr[-400:])
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
@@ -177,6 +177,12 @@ def pairs():
         'task-undo': task(GARDEN, 'T-hgm-chng22', 'tap Ещё', 'sleep 1', 'tap Убрать изменения', 'sleep 2'),
         'task-done': task(GARDEN, 'T-hgm-chng22'), 'task-done-2': task(GARDEN, 'T-hgm-chng22', 'up', 'up'), 'task-runs': task(SHOP, 'T-t1axyz'),
         'usage-of': (app('sleep 1', 'up', 'tap garden', at='-demoUsage|YES'), web('#/usage', 'up', 'tap garden')),
+        'schedules': (app('tap 1 задача', 'sleep 1', 'tap schedules.open', 'sleep 1', at='-openChat|' + GARDEN), web(f'#/chat/{GARDEN}/tasks', 'tap По расписанию', 'sleep 1')),
+        'schedule': (app('tap 1 задача', 'sleep 2', at=f'-openChat|{GARDEN}|-demoSchedule|sch-aaaaa'), web(f'#/chat/{GARDEN}/tasks', 'tap По расписанию', 'sleep 1', 'tap Проверить резервную копию', 'sleep 1')),
+        'schedule-edit': (app('tap 1 задача', 'sleep 2', at=f'-openChat|{GARDEN}|-demoSchedule|edit:sch-aaaaa'), web(f'#/chat/{GARDEN}/tasks', 'tap По расписанию', 'sleep 1', 'tap Проверить резервную копию', 'sleep 1', 'tap Изменить', 'sleep 1')),
+        'session-rename': chat(SHOW, 'tap chat.title', 'sleep 1', 'tap session.rename', 'sleep 1', w=['tap atelier. Claude', 'sleep 1', 'tap Переименовать', 'sleep 1']),
+        'session-fresh': chat(SHOW, 'tap chat.title', 'sleep 1', 'tap session.reset', 'sleep 1', w=['tap atelier. Claude', 'sleep 1', 'tap Начать заново', 'sleep 1']),
+        'row-menu': (app('to garden', 'hold garden', 'sleep 1'), web('#/', 'to garden', 'hold garden', 'sleep 1')), 'about': (app('to garden', 'hold garden', 'sleep 1', 'tap О проекте', 'sleep 2'), web('#/', 'to garden', 'hold garden', 'sleep 1', 'tap О проекте', 'sleep 2')),
         'picture': chat(SHOW, 'down', 'down', 'down', 'at 300 250', w=['down', 'down', 'down', 'at 300 250']),
         'dictation': (app('sleep 2', 'tap Диктовка', at='-demoSettings|YES'), web('#/settings/dictation')), 'devices': (app('sleep 1', at='-demoScreen|devices'), web('#/settings/devices')),
     }

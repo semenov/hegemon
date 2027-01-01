@@ -147,6 +147,8 @@ export type Aside = { chat: string; item: string; from: string; text: string; pa
 export type Look = { pictures: { path: string; name: string; reply?: string; /** It's here already, under no request. */ shot?: Shot }[]; at: number; from?: HTMLElement; send?: (reply: string) => void }
 export type Shown = Look | { file: string; name: string; line?: number }
 
+/** What can have another name: a project (`project`, `chat` if it has one), or a topic, which has only its chat. */
+export type Named = { name: string; chat?: string; project?: string }
 /** What has been closed, as far as it was scrolled to. `last`: what to ask for earlier ones by. */
 export type Past = { rows: InboxEntry[]; more: boolean; last: string; top: number }
 
@@ -276,6 +278,13 @@ export class OpenChat {
   async act(what: string, body: object = {}): Promise<boolean> {
     try { await this.post(what, body); return true } catch (e) { this.app.tell(why(e)); return false }
   }
+  /** The queue in another order: shown at once, and back if the computer didn't take it. */
+  async arrange(ids: string[]) {
+    const m = this.model, mine = () => m.lining === ids
+    m.line(ids)
+    const did = await this.act("ordertodos", { ids })
+    if (!did) { if (mine()) m.line() } else setTimeout(() => { if (mine()) m.line() }, 3000) // it has come by then, or it's otherwise there
+  }
   /** Who does a task, whether it starts by itself, or how it's done. `model`: "default", or "chat" for the chat's own. */
   async change(task: string, patch: { auto: boolean } | { follows: boolean } | { readonly: boolean } | { alone: boolean } | { model: string; effort: string }) {
     try { await this.app.link.call("PATCH", `/api/chats/${this.model.id}/todos`, { id: task, ...patch }) } catch (e) { this.app.tell(why(e)) }
@@ -310,6 +319,9 @@ export class App extends Watched {
   readonly voice: Voice
   readonly notes = new Notes(this)
   shown: Shown | undefined
+  /** A window about a project or a topic, over whatever is open (views/project.tsx). */
+  asks: { rename: Named } | { about: string } | undefined
+  ask(what: App["asks"]) { this.asks = what; this.changed() }
   /** The list of the keys is open. */
   keys = false
   /** The search in the list is to have the keyboard as soon as it's there. */
@@ -410,7 +422,7 @@ export class App extends Watched {
       this.route = routeOf(location.hash)
       this.over = overOf(was, this.route, this.over)
       if (from !== "usageOf" && from !== "usage") this.before = from === "chat" || from === "settings" ? was : undefined
-      this.shown = undefined; this.turn(); this.changed()
+      this.shown = this.asks = undefined; this.turn(); this.changed()
     }
     addEventListener("popstate", moved); addEventListener("hashchange", moved)
     document.addEventListener("click", e => {
@@ -565,6 +577,20 @@ export class App extends Watched {
   /** A project is pinned or put into the archive, or back; `chat`: of one that has one. What came of it comes with the list. */
   async place(e: { chat?: { id: string }; folder: string }, to: { pinned: boolean } | { archived: boolean }) {
     try { await this.link.call("POST", `/api/${e.chat ? "chats/" + encodeURIComponent(e.chat.id) : "projects/" + encodeURIComponent(e.folder)}/${"pinned" in to ? "pin" : "archive"}`, to) } catch (x) { this.tell(why(x)) }
+  }
+  /** What went wrong, or nothing. Of a project its folder goes along, unless that's a connected one. */
+  async rename(of: Named, name: string): Promise<string | undefined> {
+    const chat = of.chat && encodeURIComponent(of.chat)
+    try {
+      if (!of.project) await this.link.call("PATCH", `/api/chats/${chat}`, { title: name })
+      else await this.link.call("POST", chat ? `/api/chats/${chat}/rename` : `/api/projects/${encodeURIComponent(of.project)}/rename`, { name }, { timeout: 60_000 })
+      const r = this.route
+      if (of.project && "project" in r && r.project === of.project) goInstead({ ...r, project: name })
+    } catch (e) { return why(e) }
+  }
+  /** The same of a schedule. */
+  async schedule(method: "PATCH" | "DELETE" | "POST", id: string, body: object = {}): Promise<string | undefined> {
+    try { await this.link.call(method, `/api/schedules/${encodeURIComponent(id)}${method === "POST" ? "/run" : ""}`, body) } catch (e) { return why(e) }
   }
   async read(chat: string) { try { await this.link.call("POST", `/api/chats/${encodeURIComponent(chat)}/read`, {}) } catch (x) { this.tell(why(x)) } }
 

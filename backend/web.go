@@ -562,6 +562,8 @@ var webCalls = map[string]bool{
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
 	"GET inbox picture": true, "GET inbox entry": true, "POST chats :id comment": true, // the page of a question
 	"POST chats :id pin": true, "POST chats :id archive": true, "POST projects :id pin": true, "POST projects :id archive": true, // the main screen: nothing is deleted or renamed by them
+	"POST chats :id ordertodos": true, "PATCH schedules :id": true, "DELETE schedules :id": true, "POST schedules :id run": true, // the queue's order, what goes by the clock
+	"POST chats :id rename": true, "POST chats :id reset": true, "POST projects :id rename": true, "GET projects :id folder": true, // a chat's panel, "About the project". Deleting one stays with the apps
 	"GET hearing": true, "POST hearing": true, "POST hearing :id": true, "DELETE hearing :id": true, // dictation; :id is the dictation, its own device's
 }
 
@@ -570,94 +572,77 @@ var webHere = map[string]bool{
 	"DELETE hearing": true,
 }
 
-// webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself.
+// webFields: a call that takes many things takes only these from the page, so that a new one there isn't the page's by itself. Every PATCH is here.
 var webFields = map[string][]string{
-	"/api/settings": {"model", "effort", "push_done", "stay_awake", "pace"},
-	"/api/chats/":   {"model", "effort", "go_on"},
+	"PATCH settings":  {"model", "effort", "push_done", "stay_awake", "pace"},
+	"PATCH chats :id": {"model", "effort", "go_on", "title"}, // the title is a topic's name; a project's is its folder's (rename)
 	// Of a task who does it, whether it starts by itself and how it's to be done: not its text (docs/web-app.md)
-	webTodos: {"id", "auto", "model", "effort", "follows", "readonly", "alone"},
+	"PATCH chats :id todos": {"id", "auto", "model", "effort", "follows", "readonly", "alone"},
+	"PATCH schedules :id":   {"title", "text", "paused", "at", "days", "dates", "once"},
 	// A branch sent for review is the very one that was shown ("heads"); "text" is what's said to the task's agent
-	webRequest: {"id", "heads", "over", "pass", "fix", "text", "client_id"},
+	"POST chats :id requesttodo": {"id", "heads", "over", "pass", "fix", "text", "client_id"},
+	"POST chats :id ordertodos":  {"ids"},
+	"POST chats :id rename":      {"name"},
+	"POST projects :id rename":   {"name"},
 }
 
-// webTodos stands for /api/chats/<id>/todos, which would else be taken for a chat itself.
-const (
-	webTodos   = "/api/chats/:id/todos"
-	webRequest = "/api/chats/:id/requesttodo"
-)
-
 func webBodyFits(req rpcRequest) bool {
-	u, err := url.Parse(req.Path) // as it is understood when it's answered, not as it's written
-	if err != nil {
+	call, ok := webCall(req.Method, req.Path)
+	if !ok {
 		return false
 	}
-	asks := req.Method == "POST" && strings.HasPrefix(u.Path, "/api/chats/") && strings.HasSuffix(u.Path, "/requesttodo")
-	if req.Method != "PATCH" && !asks {
-		return true
+	may, listed := webFields[call]
+	if !listed {
+		return req.Method != "PATCH"
 	}
 	var body map[string]json.RawMessage
 	if json.Unmarshal(req.Body, &body) != nil {
 		return false
 	}
-	if asks {
-		for k := range body {
-			if !slices.Contains(webFields[webRequest], k) {
-				return false
-			}
-		}
-		return true
-	}
-	if at, ok := strings.CutPrefix(req.Path, "/api/chats/"); ok && strings.Contains(at, "/") {
-		for k := range body {
-			if !slices.Contains(webFields[webTodos], k) {
-				return false
-			}
-		}
-		return strings.HasSuffix(at, "/todos")
-	}
-	for path, may := range webFields {
-		if req.Path == path || strings.HasSuffix(path, "/") && strings.HasPrefix(req.Path, path) {
-			for k := range body {
-				if !slices.Contains(may, k) {
-					return false
-				}
-			}
-			return true
+	for k := range body {
+		if !slices.Contains(may, k) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 func webMay(method, path string) bool { return webMayOf(method, path, webCalls) }
 
 func webMayOf(method, path string, calls map[string]bool) bool {
+	call, ok := webCall(method, path)
+	if !ok || !calls[call] {
+		return false
+	}
+	// A file with keys is shown when it's asked for apart, with "open": not in a browser. In the history it's "those not finished too".
+	u, _ := url.Parse(path)
+	return !u.Query().Has("open") || call == "GET tasks history"
+}
+
+// webCall is a request as webCalls and webFields name it: as it is understood when it's answered (callAPI), not as it's written.
+func webCall(method, path string) (string, bool) {
 	u, err := url.Parse(path)
 	if err != nil || u.Host != "" || u.Scheme != "" {
-		return false
+		return "", false
 	}
 	at := u.Path
 	if method != "SUB" && method != "UNSUB" {
 		var ok bool
 		if at, ok = strings.CutPrefix(at, "/api"); !ok {
-			return false
+			return "", false
 		}
 	}
 	if !strings.HasPrefix(at, "/") || strings.HasSuffix(at, "/") {
-		return false
+		return "", false
 	}
 	parts := strings.Split(at[1:], "/") // as callAPI cuts it
-	if len(parts) > 1 && (parts[0] == "chats" || parts[0] == "projects" || parts[0] == "hearing") || len(parts) == 3 && parts[0] == "tasks" {
+	if len(parts) > 1 && slices.Contains([]string{"chats", "projects", "hearing", "schedules"}, parts[0]) || len(parts) == 3 && parts[0] == "tasks" {
 		if parts[1] == "" {
-			return false
+			return "", false
 		}
 		parts[1] = ":id"
 	}
-	call := method + " " + strings.Join(parts, " ")
-	// A file with keys is shown when it's asked for apart, with "open": not in a browser. In the history it's "those not finished too".
-	if u.Query().Has("open") && call != "GET tasks history" {
-		return false
-	}
-	return calls[call]
+	return method + " " + strings.Join(parts, " "), true
 }
 
 // browserName: "Safari", "Chrome"… for the list, where the user tells them apart.

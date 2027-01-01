@@ -36,7 +36,7 @@ export function MenuPress({ acts }: { /** Asked as it opens. */ acts(): Act[] })
   return <><button className="icon-press" aria-haspopup="menu" aria-expanded={!!by} aria-label={tr("More", "Ещё")} title={tr("More", "Ещё")} onClick={e => open(e.currentTarget)}><Icon of="dots" size={22} /></button>{by && <Menu acts={acts()} by={by} close={() => open(undefined)} />}</>
 }
 
-/** A long press by a finger on one of the rows inside (`data-hold`: what it's of) opens its menu, in place of Safari's own for a link. A mouse has the browser's. */
+/** A long press by a finger on one of the rows inside (`data-hold`: what it's of) opens its menu, in place of Safari's own for a link; so does the other button of a mouse. */
 export function Held({ acts, className, children, ...rest }: { acts(of: string): Act[]; className?: string; children: ReactNode; onKeyDown?: React.KeyboardEventHandler<HTMLElement> }) {
   const ref = useRef<HTMLDivElement>(null), [on, set] = useState<HTMLElement>(), wait = useRef(0), from = useRef({ x: 0, y: 0 }), opened = useRef(false)
   const stop = () => clearTimeout(wait.current)
@@ -53,7 +53,12 @@ export function Held({ acts, className, children, ...rest }: { acts(of: string):
     from.current = { x: e.clientX, y: e.clientY }
     wait.current = window.setTimeout(() => { opened.current = true; set(row) }, 450)
   }
-  const own = (e: SyntheticEvent) => { if (matchMedia("(pointer: coarse)").matches) e.preventDefault() }
+  // The mouse's other button opens it as well; over a row without one the browser has its own
+  const own = (e: SyntheticEvent) => {
+    if (matchMedia("(pointer: coarse)").matches) return e.preventDefault()
+    const row = (e.target as Element).closest<HTMLElement>("[data-hold]")
+    if (row) { e.preventDefault(); set(row) }
+  }
   return <><div ref={ref} className={className} {...rest} onPointerDown={down} onPointerCancel={stop} onContextMenu={own} onScroll={stop}
     onPointerMove={e => { if (Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > 10) stop() }}>{children}</div>
     {on && <Menu acts={acts(on.dataset.hold!)} by={on} held close={() => set(undefined)} />}</>

@@ -3,7 +3,7 @@ import { running as runs } from "./agents.ts"
 import { isBusy } from "./items.ts"
 import { said, tr } from "./language.ts"
 import type { ChatRow } from "./lists.ts"
-import { doer, pausedTill, type PaceWait, statusOf, type Todo, toMerge } from "./tasks.ts"
+import { doer, pausedTill, type PaceWait, type Stage, standing, statusOf, type Todo, toMerge } from "./tasks.ts"
 import { clock, dayTime, format, type Ms, sameDay } from "./times.ts"
 
 // How a project's tasks start, in words: TaskList.swift, AtOnce.swift, Schedules.swift.
@@ -113,16 +113,55 @@ export function limitWords(t: Todo, others: boolean): string {
     : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент.")
 }
 
+/** Those of a part of the queue that may change places: the ones not begun. */
+export const movable = (open: Todo[], stage: Stage) => open.filter(t => statusOf(t) === "new" && standing(t) === stage)
+/** The whole list once one of a part has gone to another place in it: the other parts stay where they are (moveTodos in Store.swift). */
+export function movedTo(open: Todo[], stage: Stage, id: string, to: number): string[] {
+  const part = movable(open, stage).map(t => t.id).filter(x => x !== id), of = (s: string) => open.filter(t => statusOf(t) === s)
+  part.splice(to, 0, id)
+  return [...of("running").map(t => t.id), ...of("new").map(t => standing(t) === stage ? part.shift()! : t.id), ...of("needs_you").map(t => t.id)]
+}
+
 // By the clock (docs/task-queue.md)
 
 /** `at`: "09:00" by the computer's clock; `days`: 1 is Monday; neither these nor `dates`: every day; `once`, unix ms, instead of the three. */
-export type Schedule = { id: string; chat: string; project: string; title: string; text: string; at?: string[]; days?: number[]; dates?: number[]; once?: Ms; next?: Ms; paused?: boolean }
+export type Schedule = { id: string; chat: string; project: string; title: string; text: string; at?: string[]; days?: number[]; dates?: number[]; once?: Ms; next?: Ms; paused?: boolean; readonly?: boolean; /** The latest first. */ runs?: Run[] }
+/** `task`, `key`: what came of it; `stage`: of that task now, none if it's deleted; `over`: passed over, the key of the one before, not finished. */
+export type Run = { due: Ms; at: Ms; task?: string; key?: string; stage?: string; over?: string }
 export const schedulesOf = (rest: Record<string, any> | undefined): Schedule[] => (Array.isArray(rest?.schedules) ? rest.schedules : []).filter((s: any) => typeof s?.id === "string")
 
 function momentWords(at: Ms, now: Ms): string {
   const t = clock(at)
   return sameDay(at, now) ? tr(`today at ${t}`, `сегодня в ${t}`) : sameDay(at, now + 86400_000) ? tr(`tomorrow at ${t}`, `завтра в ${t}`) : `${format({ weekday: "short", day: "numeric", month: "short" }, at)}, ${t}`
 }
+/** As TimeStamp.moment of the app. */
+export const runMoment = dayTime
+/** When it was to be, if it came later: the computer slept. */
+export const late = (r: Run) => !r.over && r.at - r.due > 300_000
+export function runWords(r: Run): string {
+  if (r.over) return tr("Skipped: the last one wasn’t finished", "Пропущен: прошлый не закончен")
+  if (!r.task) return tr("In the chat", "В чате")
+  switch (r.stage) {
+    case "done": return tr("Done", "Готово")
+    case "cancelled": return tr("Cancelled", "Отменена")
+    case "needs_you": return tr("Needs you", "Ждёт вас")
+    case "running": return tr("In progress", "В работе")
+    case "waiting": case "new": return tr("Waiting", "В ожидании")
+    default: return tr("Deleted", "Удалена")
+  }
+}
+/** When it goes, as it's being changed. */
+export type When = { kind: "daily" | "weekly" | "monthly" | "once"; times: string[]; days: number[]; dates: number[]; once: Ms }
+export const whenOf = (s: Schedule, now: Ms): When => ({ kind: s.once ? "once" : s.days?.length ? "weekly" : s.dates?.length ? "monthly" : "daily", times: s.at ?? ["09:00"], days: s.days ?? [], dates: s.dates ?? [], once: s.once ?? now + 86400_000 })
+/** Nothing is missing. */
+export const isWhole = (w: When, now: Ms) => w.kind === "once" ? w.once > now : w.times.length > 0 && w.times.every(t => /^\d\d:\d\d$/.test(t)) && (w.kind !== "weekly" || w.days.length > 0) && (w.kind !== "monthly" || w.dates.length > 0)
+const inOrder = (n: number[]) => [...n].sort((a, b) => a - b)
+const whenBody = (w: When) => w.kind === "once" ? { once: w.once } : { at: w.times, days: w.kind === "weekly" ? inOrder(w.days) : [], dates: w.kind === "monthly" ? inOrder(w.dates) : [] }
+/** Only what was changed of it: that alone goes to the computer. */
+export function scheduleChange(s: Schedule, title: string, text: string, was: When, w: When): Record<string, unknown> {
+  return { ...(title !== s.title ? { title } : {}), ...(text !== s.text ? { text } : {}), ...(JSON.stringify(whenBody(was)) !== JSON.stringify(whenBody(w)) ? whenBody(w) : {}) }
+}
+
 export const nextWords = (s: Schedule, now: Ms) => s.paused ? tr("Paused", "На паузе") : s.next ? momentWords(s.next, now) : ""
 /** The next of all of them. */
 export const soonest = (all: Schedule[]) => all.filter(s => s.next).sort((a, b) => a.next! - b.next!).at(0)

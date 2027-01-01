@@ -1,5 +1,6 @@
 import { type Author, authorWords, engineOf } from "./items.ts"
 import { own, said, tr } from "./language.ts"
+import { reviewed } from "./happened.ts"
 import { plain } from "./markdown.ts"
 import { type Attached, doer, type TaskEvent, type Todo } from "./tasks.ts"
 import { type Ms, sameDay } from "./times.ts"
@@ -97,6 +98,7 @@ export function eventWords(t: Todo, e: TaskEvent, by: Author, here: string): str
     case "cancelled": return and(cancelledWords(e.who))
     case "restored": return !e.who ? tr("You returned it to work", "Вы вернули в работу") : e.who === "hq" ? tr("Returned to work from the general chat", "Возвращена в работу из общего чата") : tr("Returned to work from the project chat", "Возвращена в работу из чата проекта")
     case "undone": case "returned": return undoneWords(e.kind === "returned", who, !e.who) + (words ? ` · ${words}` : "")
+    case "review": return reviewed(e.who) + (words ? ` · ${words}` : "")
     case "chat": return tr("Started in the chat", "Начата в чате")
     case "stopped": return !e.who ? tr("You stopped it", "Вы остановили") : e.who === "hq" ? tr(`Stopped from the general chat: ${words}`, `Остановлена из общего чата: ${words}`) : tr(`Stopped by the project chat: ${words}`, `Остановил чат проекта: ${words}`)
     case "moved": return and(movedWords(e.who, e.place))

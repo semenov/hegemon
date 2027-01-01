@@ -204,7 +204,7 @@ func TestWebLogin(t *testing.T) {
 	}
 	for _, c := range [][2]string{{"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/devices/x"}, {"POST", "/api/agents/codex/install"},
 		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/x/history"}, {"SUB", "/other"},
-		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
+		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/describe"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
 		// Files are only looked at, and those with keys aren't
 		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}, {"DELETE", "/api/topics/x"}, {"GET", "/api/topics/x"}, {"GET", "/api/chats/x/takeback"}, {"POST", "/api/chats/x/search"}, {"GET", "/api/search?q=a"}, {"POST", "/api/chats/x/undo"}, {"GET", "/api/chats/x/undotodo"}} {
 		if m := b.call(t, c[0], c[1], nil); m["status"] != float64(403) {
@@ -223,7 +223,7 @@ func TestWebLogin(t *testing.T) {
 	if m := b.call(t, "POST", "/api/topics", map[string]any{"text": "a", "model": "haiku", "about": map[string]any{"chat": "x", "item": "y"}}); m["status"] != float64(404) {
 		t.Error("a topic is begun from a message, there's only no such chat:", m)
 	}
-	for _, c := range [][2]any{{"/api/settings", map[string]any{"push_done": true, "secret": 1}}, {"/api/settings", map[string]any{"Pace": nil}}, {"/api/chats/x", map[string]any{"title": "a"}}} {
+	for _, c := range [][2]any{{"/api/settings", map[string]any{"push_done": true, "secret": 1}}, {"/api/settings", map[string]any{"Pace": nil}}, {"/api/chats/x", map[string]any{"about": "a"}}, {"/api/schedules/x", map[string]any{"agreed": "a"}}} {
 		if m := b.call(t, "PATCH", c[0].(string), c[1].(map[string]any)); m["status"] != float64(403) {
 			t.Errorf("%v: %v", c, m)
 		}
@@ -444,29 +444,30 @@ func TestWebInbox(t *testing.T) {
 	}
 }
 
-// The names of the commands after "/" are all the page is told of them: what else stands in a chat's panel in the apps isn't a browser's.
+// The names of the commands after "/" are all the page is told of them. A chat isn't deleted from a browser.
 func TestWebCommands(t *testing.T) {
 	id := "aaaaaaaa-1111-4222-8333-444444444444"
 	for at, want := range map[string]bool{
 		"GET /api/commands?project=x": true, "POST /api/commands": false,
-		"POST /api/chats/" + id + "/reset": false, "DELETE /api/chats/" + id: false,
+		"POST /api/chats/" + id + "/reset": true, "DELETE /api/chats/" + id: false,
 	} {
 		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
 			t.Error(at)
 		}
 	}
-	for body, want := range map[string]bool{`{"model":"haiku","effort":"low"}`: true, `{"pinned":true}`: false, `{"archived":true}`: false, `{"name":"x"}`: false} {
+	for body, want := range map[string]bool{`{"model":"haiku","effort":"low"}`: true, `{"pinned":true}`: false, `{"archived":true}`: false, `{"name":"x"}`: false, `{"title":"x"}`: true} {
 		if webBodyFits(rpcRequest{Method: "PATCH", Path: "/api/chats/" + id, Body: json.RawMessage(body)}) != want {
 			t.Error(body)
 		}
 	}
 }
 
-// The main screen's: a project is pinned or put away, nothing is deleted or renamed.
+// The main screen's: a project is pinned, put away or renamed, nothing is deleted.
 func TestWebMainScreen(t *testing.T) {
 	for at, want := range map[string]bool{
 		"POST /api/topics": true, "POST /api/chats/x/pin": true, "POST /api/chats/x/archive": true, "POST /api/projects/my%20shop/pin": true, "POST /api/projects/x/archive": true,
-		"GET /api/tasks/days?tz=Europe/Berlin": true, "DELETE /api/chats/x": false, "DELETE /api/projects/x": false, "POST /api/projects/x/rename": false, "POST /api/chats/x/rename": false, "POST /api/projects": false,
+		"GET /api/tasks/days?tz=Europe/Berlin": true, "DELETE /api/chats/x": false, "DELETE /api/projects/x": false, "POST /api/projects/x/rename": true, "POST /api/chats/x/rename": true, "POST /api/projects": false,
+		"GET /api/projects/x/folder": true, "GET /api/chats/x/folder": false, "POST /api/projects/x/describe": false, "POST /api/projects/x/place": false, "GET /api/deleted": false, "POST /api/deleted/x/restore": false,
 	} {
 		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
 			t.Error(at)
@@ -542,6 +543,33 @@ func TestWebRequest(t *testing.T) {
 			if got := webMay("POST", path) && webBodyFits(rpcRequest{Method: "POST", Path: path, Body: json.RawMessage(body)}); got != want {
 				t.Errorf("%s %s: %v", path, body, got)
 			}
+		}
+	}
+}
+
+// What's by the clock and the queue's order; of each call only what it's for.
+func TestWebSchedules(t *testing.T) {
+	for at, want := range map[string]bool{
+		"PATCH /api/schedules/s": true, "DELETE /api/schedules/s": true, "POST /api/schedules/s/run": true, "POST /api/chats/c/ordertodos": true,
+		"GET /api/schedules": false, "POST /api/schedules": false, "POST /api/schedules/s": false, "DELETE /api/schedules": false, "DELETE /api/schedules/": false, "DELETE /api/schedules/s/run": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
+		}
+	}
+	for _, c := range []struct {
+		at, body string
+		want     bool
+	}{
+		{"PATCH /api/schedules/s", `{"paused":true}`, true}, {"PATCH /api/schedules/s", `{"title":"a","text":"b","at":["09:00"],"days":[1],"dates":[]}`, true}, {"PATCH /api/schedules/s", `{"once":1}`, true},
+		{"PATCH /api/schedules/s", `{"agreed":"all"}`, false}, {"PATCH /api/schedules/s", `{"project":"x"}`, false}, {"PATCH /api/schedules/s", `{"model":"opus"}`, false}, {"PATCH /api/schedules/s", ``, false},
+		{"PATCH /api/%73chedules/s", `{"agreed":"all"}`, false}, {"PATCH /api/schedules/s?x=1", `{"agreed":"all"}`, false},
+		{"POST /api/chats/c/ordertodos", `{"ids":["a"]}`, true}, {"POST /api/chats/c/ordertodos", `{"ids":["a"],"start":true}`, false},
+		{"POST /api/chats/c/rename", `{"name":"a"}`, true}, {"POST /api/chats/c/rename", `{"name":"a","path":"/"}`, false}, {"POST /api/projects/p/rename", `{"name":"a"}`, true}, {"POST /api/projects/p/ren%61me", `{"to":"a"}`, false},
+	} {
+		m, p, _ := strings.Cut(c.at, " ")
+		if webBodyFits(rpcRequest{Method: m, Path: p, Body: json.RawMessage(c.body)}) != c.want {
+			t.Error(c.at, c.body)
 		}
 	}
 }

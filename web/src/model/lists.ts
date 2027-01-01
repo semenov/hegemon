@@ -11,7 +11,7 @@ export type ChatRow = {
   id: string; project: string; title: string; updated?: string; status: string; engine?: string; model?: string; model_id?: string; activity?: string; activity_ru?: string; preview?: string
   waiting?: boolean; unread?: boolean; archived?: boolean; pinned?: boolean; need_you?: number; todos?: number; background?: number; topic_of?: string; auto?: Queue
 }
-export type Project = { name: string; description?: string; modified?: string; last_chat?: string; chat?: string; archived?: boolean; pinned?: boolean; connected?: string; folder?: string }
+export type Project = { name: string; description?: string; modified?: string; last_chat?: string; chat?: string; archived?: boolean; pinned?: boolean; connected?: string; folder?: string; path?: string }
 
 const ownKeys = ["t", "from", "rev", "chats", "topics", "tasks"]
 
@@ -96,7 +96,8 @@ export function slugOf(q: string): string | undefined {
   const s = q.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9._-]/g, "")
   return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(s) ? s : undefined
 }
-
+/** Another name for a connected folder's project or for a topic: any words, as ProjectName.validFree in the app. */
+export function freeName(s: string): string | undefined { s = s.trim(); return s && s.length <= 64 && !s.includes("/") && !".-*~+".includes(s[0]) ? s : undefined }
 
 /** "Empty project" is the computer's word, not an agent's. */
 export const projectAbout = (p?: Project) => p?.description === "Empty project" ? tr("Empty project", "Пустой проект") : p?.description

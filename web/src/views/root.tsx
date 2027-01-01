@@ -15,6 +15,7 @@ import { EntryPage, InboxPage } from "./inbox.tsx"
 import { useKeyboard } from "./keyboard.ts"
 import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
+import { Asked } from "./project.tsx"
 import { ReplyOver } from "./quotes.tsx"
 import { FoundPane, SearchPane } from "./search.tsx"
 import { DevicesPage, DictationPage, inSheets, SettingsPage, SettingsSheets } from "./settings.tsx"
@@ -42,7 +43,7 @@ export function Root({ app, remote }: { app: App; remote?: Remote }) {
   if (s === "connecting" && !app.link.welcome) return <div className="wait full"><span className="spinner big" /></div>
   if (!app.link.welcome && remote) return remote.away(app)
   if (!app.link.welcome) return <div className="door"><Empty title={tr("The computer can't be reached", "Компьютер не отвечает")} words={tr("Lunokod isn't running on it, or is just starting. The page connects by itself.", "Lunokod на нём не запущен или только запускается. Страница подключится сама.")} /><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press></div>
-  return <AppContext value={app}><Panes route={app.route} remote={remote} /><ReplyOver />{app.keys && <KeysPanel />}{app.shown && <Viewer of={app.shown} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
+  return <AppContext value={app}><Panes route={app.route} remote={remote} /><ReplyOver />{app.keys && <KeysPanel />}{app.shown && <Viewer of={app.shown} />}{app.asks && <Asked key={"rename" in app.asks ? "name" : app.asks.about} of={app.asks} />}{app.notice && <div className="notice" role="status">{app.notice}</div>}</AppContext>
 }
 
 function Panes({ route, remote }: { route: Route; remote?: Remote }) {

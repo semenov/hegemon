@@ -12,7 +12,7 @@ import { mod } from "./keys.tsx"
 import { ModelPanel } from "./model.tsx"
 import { Held } from "./menu.tsx"
 import { connectionWords, Empty, IconPress } from "./parts.tsx"
-import { AboutAll, actsOf, asks, ChatLine, Line, ProjectLine, readAct, TopicLine } from "./lines.tsx"
+import { AboutAll, actsOf, asks, ChatLine, Line, ProjectLine, TopicLine, topicActs } from "./lines.tsx"
 import { SearchField } from "./search.tsx"
 import { AgentsCard, useNoAgent } from "./usage.tsx"
 import { useApp, useNow, useWatched, useWide } from "./use.ts"
@@ -31,7 +31,7 @@ function useHome(route: Route, query: string) {
   const project = (e: Entry) => <ProjectLine key={e.id} e={e} on={e.chat ? at === e.chat.id : route.at === "new" && route.project === e.name} tasks={tasks} waiting={waiting} now={now} />
   const topic = (c: ChatRow) => <TopicLine key={c.id} c={c} on={at === c.id} tasks={tasks} waiting={waiting} now={now} />
   const foundTopics = q ? [...topics.filter(t => rank(q, saidMessage(t.title)) !== undefined), ...found ?? []].filter((t, i, a) => a.findIndex(x => x.id === t.id) === i).map(t => topics.find(x => x.id === t.id) ?? t) : []
-  const acts = (id: string) => { const e = entries.find(e => e.id === id), t = topics.find(t => t.id === id); return e ? actsOf(app, e) : t ? [readAct(app, t)] : [] }
+  const acts = (id: string) => { const e = entries.find(e => e.id === id), t = topics.find(t => t.id === id) ?? found?.find(t => t.id === id); return e ? actsOf(app, e) : t ? topicActs(app, t) : [] }
   return { app, now, list, at, waiting, tasks, topics, home, entries, q, found, foundTopics, project, topic, acts, general: list?.general }
 }
 type Seen = ReturnType<typeof useHome>
@@ -156,7 +156,7 @@ export function NewChat({ of, back }: { of: Begun; back: boolean }) {
   const files = project && !create && <FilesPill project={project} />
   // As it will begin: with what's picked here, else with the settings' one
   const all = app.models, [picked, pick] = useState<ModelPick>(), [choosing, choose] = useState(false), now = picked ?? { model: app.settings?.model ?? "", effort: app.settings?.effort ?? "" }, level = all && levelOf(all, now)
-  return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}{room ? <><div className="head-name"><h1 className="cut">{name}</h1></div>{files}</> : <><div className="head-room"><div className="capsule"><h1 className="cut">{name}</h1></div></div>{back && <span className="icon-press" />}</>}</header>
+  return <main className="pane chat"><header className={room ? undefined : "middle-head"}>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack({ at: "home" })} />}{room ? <><div className="head-name"><h1 className="cut">{name}</h1></div>{p && <IconPress of="info" label={tr("About the project", "О проекте")} onClick={() => app.ask({ about: p.name })} />}{files}</> : <><div className="head-room">{p ? <button className="capsule" onClick={() => app.ask({ about: p.name })}><h1 className="cut">{name}</h1></button> : <div className="capsule"><h1 className="cut">{name}</h1></div>}</div>{back && <span className="icon-press" />}</>}</header>
     <div className="wait"><Empty title={name} words={words} /></div>
     {noAgent ?? <Composer key={keep} keep={keep} note={!room && files ? <div className="over-field">{files}</div> : undefined} focus hint={tr("Message", "Сообщение")} commands={create ? undefined : project || undefined} model={!room && all ? { name: modelLabel(all, now.model), level: level ? effortName(level) : "", choose: () => choose(true) } : undefined} send={async (text, enclosed) => {
       const said = keep + "\n" + [text, ...enclosed.map(e => e.id)].join("\n")

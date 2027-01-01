@@ -8,14 +8,16 @@ import {
 } from "../model/tasks.ts"
 import { running } from "../model/times.ts"
 import { DoneDays } from "../model/history.ts"
-import { type Asked, askedWords, autoNote, fewWords, heldBy, holdWords, nextWords, ruleWords, type Schedule, schedulesOf, soonest, together } from "../model/queue.ts"
+import { type Asked, askedWords, autoNote, fewWords, heldBy, holdWords, movable, movedTo, schedulesOf, together } from "../model/queue.ts"
 import { goBack, hrefOf, type OpenChat, type Route } from "../app.ts"
 import { type Finding, LatelyBars, useFound } from "./done.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { among, Older, Scrolls, useKept, useTaskDays } from "./lists.tsx"
 import { WithMenu } from "./hold.tsx"
 import { usePlaces } from "./newtask.tsx"
-import { Beacon, connectionWords, Empty, IconPress, Panel, TaskNumber } from "./parts.tsx"
+import { Movable } from "./order.tsx"
+import { SchedulesRow } from "./schedules.tsx"
+import { Beacon, connectionWords, Empty, IconPress, Panel, PanelHead, TaskNumber } from "./parts.tsx"
 import { Text, Words } from "./prose.tsx"
 import { SearchField } from "./search.tsx"
 import { useApp, useChat, useNow, useWatched } from "./use.ts"
@@ -119,8 +121,13 @@ export function Card({ t, chat = t.chat, project, on, found }: { t: Todo & { fou
   return <WithMenu t={{ ...t, chat }}>{found ? <div onClickCapture={() => app.keep(t)}>{card}</div> : card}</WithMenu>
 }
 export const SectionTitle = ({ stage, title, count }: { stage: Stage; title: string; count: number }) => <h2 style={{ color: stageColor[stage] }}>{title} · {count}</h2>
-function Sections({ of, ...rest }: { of: Section[]; chat?: string; on?: string; project?(t: Todo): string | undefined }) {
-  return <>{of.map(s => <section key={s.stage}><SectionTitle {...s} /><Cards of={s.works} {...rest} /></section>)}</>
+function Sections({ of, moves, ...rest }: { of: Section[]; chat?: string; on?: string; project?(t: Todo): string | undefined; /** Of the queue: which of a part change places, and how one does. */ moves?: { of(s: Stage): Todo[]; go(s: Stage, id: string, to: number): void } }) {
+  return <>{of.map(s => {
+    const may = moves && (s.stage === "new" || s.stage === "waiting") ? moves.of(s.stage) : []
+    if (may.length < 2) return <section key={s.stage}><SectionTitle {...s} /><Cards of={s.works} {...rest} /></section>
+    const still = s.works.filter(w => !may.includes(w[0]))
+    return <section key={s.stage}><SectionTitle {...s} /><Cards of={still} {...rest} />{may.map((t, i) => <Movable key={t.id} id={t.id} at={i} of={may.length} go={to => moves!.go(s.stage, t.id, to)}><Cards of={[[t]]} {...rest} /></Movable>)}</section>
+  })}</>
 }
 /** Tasks that aren't here yet: on their way, or no connection; never "No tasks". */
 function Coming() {
@@ -185,17 +192,6 @@ function AskedRow({ of }: { of: Asked }) {
     {answered && <IconPress of="cross" size={14} label={tr("Remove", "Убрать")} onClick={() => app.dropAsked(of.id)} />}</div>
 }
 
-// By the clock
-
-function SchedulesRow({ of, named }: { of: Schedule[]; named?: boolean }) {
-  const [open, set] = useState(false), now = useNow(60_000), next = soonest(of), name = tr("On schedule", "По расписанию")
-  return <><button className="plate plate-row quiet" onClick={() => set(true)}><span className="grow">{name} <span className="faint">{of.length}</span></span><span className="faint">{next ? nextWords(next, now) : tr("Paused", "На паузе")}</span><Icon of="right" size={12} color="var(--faint)" /></button>
-    {open && <Panel close={() => set(false)} label={name}><div className="tasks-panel"><PanelHead title={name} close={() => set(false)} />
-      {of.map(s => <div key={s.id} className="schedule">{named && <div className="small violet strong">{s.project || tr("General chat", "Общий чат")}</div>}<b>{plain(s.title)}</b><div className="muted">{ruleWords(s, now)}</div>
-        {s.paused ? <div className="faint">{tr("Paused", "На паузе")}</div> : !s.once && s.next && <div className="accent">{tr(`Next: ${nextWords(s, now)}`, `Следующий раз: ${nextWords(s, now)}`)}</div>}</div>)}
-      <p className="muted">{tr("To add one, say in the chat what is to be done and when.", "Чтобы добавить, скажите в чате, что и когда делать.")}</p></div></Panel>}</>
-}
-export const PanelHead = ({ title, close }: { title: string; close(): void }) => <div className="panel-head"><h2>{title}</h2><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={close} /></div>
 /** A page that lies over another, as a window of the app's: its name at the left, a cross at the right. */
 export function CrossHead({ title, to }: { title: string; to: Route }) {
   return <header className="cross-head"><h1 className="cut">{title}</h1><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={() => goBack(to)} /></header>
@@ -225,7 +221,7 @@ const noTasks = (agent: string) => {
   }
 }
 export function ProjectTasks({ on }: { on?: string }) {
-  const app = useWatched(useApp()), open = useChat()!, chat = useWatched(open.model), s = ofProject(chat.todos.rows, chat.done.rows), auto = chat.meta.auto, now = useNow(30_000), [picks, pick] = useState(false)
+  const app = useWatched(useApp()), open = useChat()!, chat = useWatched(open.model), queue = chat.queue, s = ofProject(queue, chat.done.rows), auto = chat.meta.auto, now = useNow(30_000), [picks, pick] = useState(false)
   if (!chat.loaded) return <Coming />
   const few = fewWords(auto, chat.todos.rows), schedules = schedulesOf(app.list?.rest).filter(x => x.chat === chat.id), byHand = chat.todos.rows.some(t => canStart(t) && (!t.auto || !auto?.on))
   return <div className="sections">
@@ -234,7 +230,7 @@ export function ProjectTasks({ on }: { on?: string }) {
       {schedules.length > 0 && <SchedulesRow of={schedules} />}
       {byHand && <p className="side-note">{matchMedia("(pointer: coarse)").matches ? tr("To start one yourself, hold a finger on it.", "Чтобы запустить самому, задержите палец на задаче.") : tr("To start one yourself, right-click it.", "Чтобы запустить самому, щёлкните правой кнопкой.")}</p>}
     </section>}
-    {s.length ? <Sections of={s} chat={chat.id} on={on} /> : <Empty title={tr("No tasks", "Задач нет")} words={chat.meta.project ? noTasks(engineTitle(chat.meta.engine)) : tr("From here, tasks go to the projects' own lists.", "Отсюда задачи уходят в списки самих проектов.")} />}
+    {s.length ? <Sections of={s} chat={chat.id} on={on} moves={{ of: s => movable(queue, s), go: (s, id, to) => { open.arrange(movedTo(queue, s, id, to)) } }} /> : <Empty title={tr("No tasks", "Задач нет")} words={chat.meta.project ? noTasks(engineTitle(chat.meta.engine)) : tr("From here, tasks go to the projects' own lists.", "Отсюда задачи уходят в списки самих проектов.")} />}
     {picks && <AtOnce open={open} close={() => pick(false)} />}
   </div>
 }

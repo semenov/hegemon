@@ -29,6 +29,8 @@ Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos
 
 La lista de todas las tareas tiene una búsqueda, un botón para una tarea nueva y, al final, el historial de lo hecho con estadísticas. Mantén pulsada una tarea, o haz clic derecho en ella, para iniciarla, cancelarla o eliminarla.
 
+Mantén pulsado un proyecto, o haz clic derecho en él, para cambiarle el nombre, empezar de cero su conversación o ver dónde está su carpeta. El panel de un chat, que se abre desde su nombre, ofrece lo mismo. En las tareas de un proyecto, arrastra una que no haya empezado por el tirador de la derecha para cambiar el orden. Las programaciones también se pueden pausar, cambiar, iniciar al momento y eliminar ahí.
+
 ## Dictar en el navegador
 
 Pulsa el micrófono junto al campo del mensaje. Tu ordenador convierte la voz en texto: el sonido le llega cifrado y no se guarda. La primera vez, la página pregunta si te parece bien, y el navegador pide permiso para usar el micrófono.
@@ -49,7 +51,7 @@ El número en el título de la pestaña es cuántas cosas te esperan.
 
 ## Qué queda solo en la app
 
-- empezar de cero una conversación, y cambiar el nombre de los chats, fijarlos, archivarlos y eliminarlos;
+- eliminar chats y proyectos, y recuperarlos;
 - añadir otros dispositivos, cambiarles el nombre y quitarlos;
 - quitar modelos de voz del ordenador;
 - los secretos y los archivos que pueden contener claves o contraseñas;
