@@ -36,7 +36,7 @@ ALLOWED = [
     ('tools/mac-release.py', r"profile'?,? '?hegemon", "the keychain's profile for notarization"),
     ('ios/Lunokod/Model/Language.swift android/shared/kotlin/model/ServerText.kt web/src/model/words.ts backend/web/app.js', r'Hegemon', 'saved texts with the name before, shown with the new one'),
     ('ios/* android/* web/* backend/web/app.js', r'hegemon:?\\?[/"]|"tower"|HEGEMON_FROM|Tower began|Tower\'s own|hegemon"\)', "a link, a command or a server from before"),
-    ('tools/deliver.py tools/sim.sh tools/sim-idle.py tools/android.sh tools/keep-mine.sh tools/restart-serve.sh', r'hegemon|tower', "until this Mac's folders, simulators and app have gone over"),
+    ('tools/deliver.py tools/deliver-check.py tools/sim.sh tools/sim-idle.py tools/android.sh tools/keep-mine.sh tools/restart-serve.sh', r'hegemon|tower', "until this Mac's folders, simulators and app have gone over"),
     ('ios/Lunokod/Views/Theme.swift android/shared/kotlin/views/Theme.kt docs/look.md', r'tower (light|beacon)', 'a light on a tower'),
     ('tools/film/* android/app/src/demo/assets/words.md backend/phone_e2e_test.go', r'tower', 'towers of a city, in the film and in examples'),
 ]

@@ -14,6 +14,7 @@
 PARTS="terminal app server other site renamed cut"
 HG='~/.local/bin/lunokod'
 STATE='~/Library/Application\ Support/lunokod'
+OLD='~/Library/Application\ Support/hegemon' # before Jan 1, 2027 (docs/renaming.md)
 SHOTS=${LUNOKOD_VM_SHOTS:-$V/shots}
 
 good=0 wrong=0
@@ -34,7 +35,7 @@ runs() { # [version]: the service is at work and answers
   into "$HG devices >/dev/null && $HG version" | grep -q "lunokod ${1:-[0-9]}" || { echo "$(into "$HG version")"; return 1; }
 }
 moved() { local p; p=$(server_pid); [ -n "$p" ] && [ "$p" != "$1" ]; } # another process than this one
-link() { into "$HG pair --no-wait" | grep -o 'lunokod://[^ ]*' | head -1; }
+link() { into "$HG pair --no-wait" | grep -oE '(lunokod|hegemon)://[^ ]*' | head -1; } # the second: 0.1.2 and before
 digits() { into "$HG pair --no-wait" | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' '; }
 devices() { into "$HG devices"; }
 has_device() { devices | grep -q "$1"; }
@@ -45,7 +46,7 @@ tell() {
   into 'mkdir -p ~/Dev/demo'
   LUNOKOD_E2E_LINK=$(link) LUNOKOD_SEND_PROJECT=demo LUNOKOD_SEND_MODEL=none LUNOKOD_SEND_TEXT=$1 "$W/client.test" -test.run 'TestSend$' -test.timeout 30s 2>&1 | grep -a '^CHAT'
 }
-chats_say() { into "grep -rqs '$1' $STATE/chats $STATE/tails $STATE/pages"; }
+chats_say() { into "grep -rqs '$1' $STATE/chats $STATE/tails $STATE/pages $OLD/chats $OLD/tails"; }
 stand_in() { # and the server looks again what agents there are, as by "Check again" in the app
   put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude' && soon 45 eval 'call POST /api/agents | grep -q "id:claude [^]]*state:ready"'
 }
@@ -344,7 +345,6 @@ answer_asks() { # what testRemoved asks of the computer (as tools/break-connecti
   done >/dev/null 2>&1
 }
 
-OLD='~/Library/Application\ Support/hegemon'
 old_pid() { into "launchctl list ai.semenov.hegemon 2>/dev/null | sed -n 's/.*\"PID\" = \([0-9]*\);/\1/p'"; }
 was_hegemon() { # the old one installed, with a device, a chat and what LUNOKOD_VM_DATA has
   into "mkdir -p ~/.config/hegemon ~/.local/bin ~/Dev/demo ~/.hegemon/topics/one; echo '{\"relay\": \"ws://127.0.0.1:$RELAY\"}' > ~/.config/hegemon/config.json; echo kept > ~/.config/hegemon/other.key; echo kept > ~/.hegemon/topics/one/file"
@@ -427,16 +427,17 @@ part_cut() {
 
 part_site() {
   into 'curl -fsSL https://lunokod.semenov.ai/install | sh' > "$RUN/installed" 2>&1
-  need "the command from the site installs what's out" runs || { cat "$RUN/installed"; return; }
+  need "the command from the site installs what's out" into "$HG devices" || { cat "$RUN/installed"; return; }
   echo "    $(into "$HG version")"
   is "reachable through the real relay" eval 'soon 20 call GET /api/version | grep -q "CALL 200"'
   is "a new agent is found" stand_in
   tell '<<<[{"say":"remember the lighthouse"}]>>>' >/dev/null
   is "an agent answers" soon 20 chats_say lighthouse
-  local p; p=$(server_pid)
+  local p; p=$(server_pid) # none: what's out was still Hegemon inside
   into "curl -fsSL http://127.0.0.1:$RELAY/install | LUNOKOD_FROM=http://127.0.0.1:$RELAY sh" > "$RUN/installed" 2>&1
   is "this folder's version goes over it" soon 120 moved "$p"
-  is "and runs" soon 20 runs 9.0.1
+  is "and runs" soon 90 runs 9.0.1
+  isnt "nothing of the old service is left" into 'launchctl list ai.semenov.hegemon || ls ~/Library/LaunchAgents/ai.semenov.hegemon.plist'
   is "with the chat, still reachable" eval 'chats_say lighthouse && soon 20 call GET /api/version | grep -q "CALL 200"'
   is "removed with the chats" into "$HG uninstall --delete-chats"
 }
