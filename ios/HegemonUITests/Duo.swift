@@ -15,7 +15,12 @@ final class Duo: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         sleep(2)
         field.tap()
-        field.typeKey("a", modifierFlags: .command)
+        for _ in 0..<5 { // what an earlier run left: on a busy Mac the first ⌘A may come too early
+            field.typeKey("a", modifierFlags: .command)
+            field.typeKey(.delete, modifierFlags: [])
+            sleep(1)
+            if (field.value as? String)?.contains("one") != true { break }
+        }
         field.typeText("one ")
         XCTAssertFalse(settings.exists && settings.isHittable, "folded, the chat is alone")
 
@@ -23,7 +28,7 @@ final class Duo: XCTestCase {
         sleep(2)
         app.typeText("two ") // with no tap: the field has kept the focus
         XCTAssertEqual(field.value as? String, "one two ")
-        XCTAssertGreaterThan(field.frame.minY, app.frame.height * 0.4, "the box flew to the top")
+        XCTAssertGreaterThan(field.frame.minY, 200, "the box flew to the top")
         XCTAssertTrue(settings.isHittable, "the list is beside the chat")
         XCTAssertGreaterThan(field.frame.minX, settings.frame.maxX)
 

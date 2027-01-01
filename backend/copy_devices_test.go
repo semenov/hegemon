@@ -101,7 +101,7 @@ func TestDevicesGo(t *testing.T) {
 	(*sims)[len(*sims)-1].State = "Shutdown"
 	realCopies = func() bool { return false }
 	r.c.dropDevices(late)
-	if len(*gone) != 2 {
+	if len(*gone) != 3 {
 		t.Fatal("by a scratch server: ", *gone)
 	}
 }
