@@ -306,7 +306,7 @@ part_other() {
   is "the other way: a command and nine boxes" screen wait "Type the digits" 10
   shot other
   d=$(there pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ')
-  screen click 1513,1101; sleep 1; screen type "$d"; sleep 1; shot digits
+  screen click 1513,1023; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
   is "the digits connect it to the other computer, whose agent is ready: it begins at once" screen wait "Usage" 40
   is "whose name is over the list" screen wait Lighthouse 15
