@@ -60,7 +60,15 @@ final class Connecting: XCTestCase {
         allow()
         // An agent is ready there: the app begins by itself. None (the virtual Mac's): it's put off.
         let done = app.buttons["launch.done"], gear = app.buttons["list.settings"]
-        for _ in 0..<40 where !done.exists && !gear.exists { usleep(500_000) }
+        let direct = app.buttons["direct.continue"] // the local network, asked about once: another computer than this device
+        for _ in 0..<40 where !done.exists && !gear.exists {
+            if direct.exists {
+                shot(app, "directly")
+                direct.tap()
+                allow()
+            }
+            usleep(500_000)
+        }
         if done.exists {
             shot(app, "agents")
             for _ in 0..<8 where !done.isHittable { app.swipeUp() }
