@@ -22,6 +22,16 @@ before), `Splice.kt`; `views/Dictating.kt` (the composer's box), `SpeechViews.kt
 - **To try it**: `DictationTest` (a pretend microphone and computer), on the emulator `tools/android-dictation.py <dir>`, two to three minutes. `--es dictateFile <wav>` plays a file in place of the microphone in a debug build, `--ez dictateHeld true` a call. The emulator runs
   without sound, so its real microphone hears silence.
 
+## How it moves
+
+Since Jan 1 (hgm-48b98c; the user, on the Tecno: "it jerks back and forth, as if the last phrases were typed anew"). The recognized text itself only grows; what jerked was our drawing of it. Recorded and counted frame by frame:
+
+- **The last letters went and came again** with every bunch of words, each 0.6 s. The new words were on the screen a frame before the typing heard of them, so four new letters flashed up and vanished, and the last four of the old ones were dimmed and came up anew. On a slow phone that frame is longer.
+  Now a letter the typing hasn't heard of is unseen, and one that was seen is never dimmed (`model/Typing.kt`, after the iPhone's `Typing`; `TypingTest`).
+- **A new line in a full box came in a jerk**: 10, 0, 0, 8, 16, 22 px a frame. Two animations, the content's size and the scrolling, began each other anew on every frame. Now there's one number, the text's height as it's shown, for the box and for the text in it; no `verticalScroll`, no `animateContentSize`.
+- **All of the text was laid out anew for every frame**, and the composer with it. Now once for each version (`Words` in `Dictating.kt`), and the typing only draws more of it, by clipping: so no letter moves sideways either. Don't read `now` or a letter's state outside drawing.
+- **To see it**: `tools/android-typing.py <dir>` records the screen, `tools/typing-frames.py` counts. A still letter that goes dim is counted; it should be none.
+
 ## On the phone itself
 
 Since Dec 31 (hgm-c9wg8p): GigaAM v4, the same files as the computer's `hear` and the relay's folder `gigaam-v4-rnnt-640-int8`, 252 MB. No cloud, nothing paid; the sound doesn't leave the phone.

@@ -1,17 +1,21 @@
 package ai.semenov.hegemon
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,35 +39,49 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlin.math.sin
 
 // Dictation in the composer (ComposerDictation.swift, DictationPanel.swift): the microphone, the questions before the first one, and what the box shows
 // while one speaks.
@@ -142,7 +161,7 @@ import kotlin.math.sin
     val touch = LocalHapticFeedback.current; val finishing = said.phase == Dictation.Phase.Finishing
     // With a keyboard: Enter sends, Escape stops and the words stay in the field
     OnKeys(listOf(Key.Enter, Key.NumPadEnter, Key.Escape), bare = true) { if (said.phase == Dictation.Phase.Recording && !said.fresh) if (it == Key.Escape) said.finish() else send() }
-    Words(said, Modifier.padding(horizontal = 10.dp).padding(top = 6.dp).heightIn(min = 40.dp, max = high.coerceIn(72.dp, 260.dp)).alpha(if (finishing) 0.6f else 1f))
+    Words(said, high.coerceIn(72.dp, 260.dp), Modifier.padding(horizontal = 10.dp).padding(top = 6.dp).alpha(if (finishing) 0.6f else 1f))
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.clip(CircleShape).background(Theme.raised)) { IconPress(Glyph.Cross, tr("Discard dictation", "Отменить диктовку"), size = 17) { touch.performHapticFeedback(HapticFeedbackType.ContextClick); said.cancel() } }
         Status(said, Modifier.weight(1f))
@@ -184,25 +203,12 @@ private val heights = listOf(0.55f, 0.85f, 1f, 0.8f, 0.5f)
     }
 }
 
-/** The newest letters come up softly, over this many. */
-private const val EDGE = 4f
-/** The words as they're heard, typed out letter by letter: they come in bunches, and one takes about the time until the next. Around them, dimmer, what the field had. */
-@Composable private fun Words(said: Dictation, modifier: Modifier) {
-    val words = said.splice.fit(said.heard); val now by rememberUpdatedState(words); val scroll = rememberScrollState()
-    var typed by remember(said) { mutableFloatStateOf(words.length + EDGE) } // turned in the middle, all of it is there
-    LaunchedEffect(said) {
-        val still = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f; var before = withFrameNanos { it }; var length = now.length; var rate = 24f
-        while (true) withFrameNanos { t ->
-            val dt = ((t - before) / 1e9f).coerceAtMost(0.1f); before = t; val end = now.length + EDGE
-            if (now.length != length) { typed = typed.coerceAtMost(minOf(length, now.length).toFloat()); length = now.length; rate = maxOf(24f, (end - typed) / 0.35f) }
-            if (typed < end) typed = if (still) end else minOf(end, typed + rate * dt)
-        }
-    }
-    // The newest line is seen, unless one reads above. By the finger, not by how far it is from the end: a line that comes in the middle of the gliding would stop it
-    var follows by remember { mutableStateOf(true) }
-    LaunchedEffect(scroll) { scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) follows = false } }
-    LaunchedEffect(scroll.isScrollInProgress) { if (!scroll.isScrollInProgress && scroll.value >= scroll.maxValue - 4) follows = true }
-    LaunchedEffect(scroll.maxValue) { if (follows) scroll.animateScrollTo(scroll.maxValue) }
+/**
+ * The words as they're heard, typed out letter by letter (`Typing`), and around them, dimmer, what the field had. Laid out once for each version, all of it; the typing only draws more of that,
+ * so no letter moves by it, and nothing around is measured. The height glides to a new line's, and the text with it: one number for both, with the bottom held (docs/android-dictation.md, How it moves).
+ */
+@Composable private fun Words(said: Dictation, most: Dp, modifier: Modifier) {
+    val words = said.splice.fit(said.heard)
     val hint = when {
         said.phase == Dictation.Phase.Starting -> "" // nothing until the microphone hears: a word said before that is lost
         said.cut -> tr("Goes on by itself once the microphone is free", "Продолжится сама, когда микрофон освободится")
@@ -212,15 +218,59 @@ private const val EDGE = 4f
     }
     val at = said.splice; val lead = (at.before + at.gapBefore).takeIf { it.isNotBlank() }.orEmpty().let { if (it.length > 300) "…" + it.takeLast(300) else it }
     val tail = (at.gapAfter + at.after).takeIf { it.isNotBlank() }.orEmpty().let { if (it.length > 90) it.take(90) + "…" else it }
-    Text(buildAnnotatedString {
-        withStyle(SpanStyle(Theme.muted)) { append(lead) }
-        if (words.isEmpty()) withStyle(SpanStyle(Theme.faint)) { append(hint) } else {
-            val solid = (typed - EDGE).toInt().coerceIn(0, words.length)
-            append(words, 0, solid)
-            // To the end of the word being typed, its letters still unseen: so a word begins on the line where it will end up
-            var i = solid
-            while (i < words.length && (i < typed || !words[i].isWhitespace())) { withStyle(SpanStyle(Theme.text.copy(alpha = ((typed - i) / EDGE).coerceIn(0f, 1f)))) { append(words[i]) }; i++ }
-        }
-        withStyle(SpanStyle(Theme.muted)) { append(tail) }
-    }, modifier.fillMaxWidth().verticalScroll(scroll).animateContentSize().semantics { if (words.isNotEmpty()) contentDescription = words }, style = ui(19, color = Theme.text).airy(1.3f))
+    val muted = Theme.muted; val faint = Theme.faint
+    val text = remember(lead, words, hint, tail, muted, faint) { buildAnnotatedString {
+        withStyle(SpanStyle(muted)) { append(lead) }
+        if (words.isEmpty()) withStyle(SpanStyle(faint)) { append(hint) } else append(words)
+        withStyle(SpanStyle(muted)) { append(tail) }
+    } }
+    val style = ui(19, color = Theme.text).airy(1.3f); val measurer = rememberTextMeasurer(2)
+
+    val typing = remember(said) { Typing(words) } // turned in the middle, all of it is there
+    /* read only while drawing */ var now by remember(said) { mutableDoubleStateOf(0.0) }
+    LaunchedEffect(said, words) {
+        val still = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
+        withFrameNanos { now = it / 1e9; typing.take(words, now, still) }
+        while (typing.runs(now)) withFrameNanos { now = it / 1e9 }
+    }
+
+    var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
+    /* the text's height as it's shown; 0: not yet */ val high = remember { Animatable(0f, 0.5f) }
+    /* how far the text is pulled down to read what went up; 0 stays with the newest words */ var lift by remember { mutableFloatStateOf(0f) }
+    val limit = with(LocalDensity.current) { most.roundToPx() }
+    val pulls = rememberScrollableState { by -> val to = (lift + by).coerceIn(0f, maxOf(0f, high.value - limit)); (to - lift).also { lift = to } }
+    LaunchedEffect(Unit) { snapshotFlow { laid?.size?.height }.collectLatest { h ->
+        if (h == null) return@collectLatest
+        val was = high.targetValue
+        // Reading above: that stays where it is
+        if (lift > 0) { high.snapTo(h.toFloat()); lift = (lift + h - was).coerceIn(0f, maxOf(0f, high.value - limit)) } else if (was == 0f) high.snapTo(h.toFloat()) else high.animateTo(h.toFloat(), spring(stiffness = 380f, visibilityThreshold = 0.5f))
+    } }
+    val near = with(LocalDensity.current) { 16.dp.toPx() }
+    LaunchedEffect(pulls.isScrollInProgress) { if (!pulls.isScrollInProgress && lift > 0 && lift < near) animate(lift, 0f) { v, _ -> lift = v } }
+
+    Spacer(modifier.fillMaxWidth().clipToBounds().scrollable(pulls, Orientation.Vertical).semantics { this.text = text; if (words.isNotEmpty()) contentDescription = words }.layout { it, room ->
+        val r = measurer.measure(text, style, constraints = Constraints(maxWidth = room.maxWidth)); laid = r
+        val h = (if (high.value == 0f) r.size.height else high.value.roundToInt()).coerceIn(minOf(40.dp.roundToPx(), limit), limit)
+        val p = it.measure(Constraints.fixed(room.maxWidth, h)); layout(p.width, h) { p.place(0, 0) }
+    }.drawBehind {
+        val r = laid ?: return@drawBehind
+        translate(top = minOf(0, limit - high.value.roundToInt()) + lift.roundToInt().toFloat()) { typed(r, lead.length, words.length, typing, now) }
+    })
+}
+
+/** Of the text laid out: what's around the words, those that are there, and the letters that are coming up. */
+private fun DrawScope.typed(r: TextLayoutResult, from: Int, length: Int, typing: Typing, now: Double) {
+    val solid = typing.solid(now).coerceAtMost(length)
+    if (solid == length) return drawText(r)
+    fun line(i: Int) = r.getLineForOffset(i)
+    fun x(i: Int) = r.getHorizontalPosition(i, true)
+    val a = from + solid; val la = line(a); val end = from + length; val total = r.layoutInput.text.length
+    clipRect(-4f, 0f, size.width + 4f, r.getLineTop(la)) { drawText(r) }
+    clipRect(-4f, r.getLineTop(la), x(a), r.getLineBottom(la)) { drawText(r) }
+    for (i in solid until length) { val s = typing.seen(i, now); if (s <= 0f) break; val b = r.getBoundingBox(from + i); if (b.width > 0) clipRect(b.left, b.top, b.right, b.bottom) { drawText(r, Theme.text.copy(alpha = s)) } }
+    if (end < total) {
+        val l = line(end)
+        clipRect(x(end), r.getLineTop(l), size.width + 4f, r.getLineBottom(l)) { drawText(r) }
+        clipRect(-4f, r.getLineBottom(l), size.width + 4f, r.size.height.toFloat()) { drawText(r) }
+    }
 }
