@@ -59,7 +59,7 @@ func TestProtocolDoc(t *testing.T) {
 	api := read("api.go")
 	_, api, _ = strings.Cut(api, "func callAPI(")
 	api, _, _ = strings.Cut(api, "\n}\n")
-	words := map[string][]string{"GET agents :id": {"GET /api/agents/setup"}, "POST account :id": {"POST /api/account/erase"}, "GET inbox :id": {"GET /api/inbox/entry"}, "POST inbox :id": {"POST /api/inbox/read"}}
+	words := map[string][]string{"GET agents :id": {"GET /api/agents/setup"}, "POST account :id": {"POST /api/account/erase"}, "GET inbox :id": {"GET /api/inbox/entry"}, "POST inbox :id": {"POST /api/inbox/read"}, "POST secrets :id": {"POST /api/secrets/given"}}
 	for _, s := range found(api, `case "([a-z]+)":`) {
 		words["GET tasks :id"] = append(words["GET tasks :id"], "GET /api/tasks/"+s)
 	}

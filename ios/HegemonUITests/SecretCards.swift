@@ -27,8 +27,14 @@ final class SecretCards: XCTestCase {
         sleep(3)
         shot("cards")
 
-        // Given in the feed: pasted, or typed in the sheet.
+        // Given in the feed: pasted; then typed over it in the sheet.
         XCTAssertFalse(app.buttons["key.give"].firstMatch.isEnabled)
+        UIPasteboard.general.string = "something-else-123"
+        sleep(1)
+        let paste = app.buttons.matching(identifier: "key.paste"), gives = app.buttons.matching(identifier: "key.give")
+        paste.element(boundBy: paste.count - 1).tap()
+        sleep(2)
+        XCTAssertTrue(gives.element(boundBy: gives.count - 1).isEnabled, "not pasted in the feed")
         let before = all("key.type").count
         all("key.type").element(boundBy: before - 1).tap()
         let secure = app.secureTextFields["secret.field"]

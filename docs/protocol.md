@@ -580,7 +580,7 @@ With `secrets` in the server's `can`, the kept ones can be looked at. Not from a
 | `PATCH /api/secrets/:id` | `{name?, project?}` → its row: renamed, moved (`""`: for all projects); 409 as above |
 | `DELETE /api/secrets/:id` | `{ok}`, also when it's gone already |
 | `GET /api/chats/:id/secret?item=` | what a card `give` holds: `{value}`, or for a file `{name, data}`, base64. As `GET /api/secrets/:id`: only when asked to, after the device's lock. 404: the card, the secret or the file is gone |
-| `POST /api/secrets/:id` | `:id` is only `given`. `{entry, value, shared?, client_id}`: the key a card `ask` waits for → `{ok}`. Kept under the card's name, the question is closed and the agent goes on. `entry`: the inbox's ID, `q/<chat>/<item>` for a question in a chat. 409 `over`: nobody waits for it any more |
+| `POST /api/secrets/given` | `{entry, value, shared?, client_id}`: the key a card `ask` waits for → `{ok}`. Kept under the card's name, the question is closed and the agent goes on. `entry`: the inbox's ID, `q/<chat>/<item>` for a question in a chat. 409 `over`: nobody waits for it any more |
 
 **Cards with a secret** (`secret_cards` in `can`): a `notice` item with `input.secret`, and the same in `brief.secret` of a question and an entry of the inbox: `{kind, name, id?, path?, size?, shared?, replace?, state?}`. Never the value.
 - `kind` `give`: a secret for the person, or with `path` and `size` a file on the computer. Show dots, and get the value by the first call above.
