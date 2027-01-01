@@ -9,10 +9,10 @@ import { back, clock, dollars, duration, goesOn, running } from "../model/times.
 import { toolInfo } from "../model/tools.ts"
 import { filePath, imagePath, smallImagePath } from "../model/paths.ts"
 import { canChange, canTakeBack, comesBack, takeBack } from "../queued.ts"
-import { go } from "../app.ts"
+import { go, hrefOf } from "../app.ts"
 import { AsideCard } from "./aside.tsx"
 import { Answer, AskCard } from "./asks.tsx"
-import { SentPicture } from "./enclosed.tsx"
+import { SentPicture, Thumbs } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Beacon, copied, IconPress, Press, Sure, TaskNumber } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
@@ -103,11 +103,17 @@ function Thinking({ row }: { row: Row }) {
   return more || open ? <button className="thinking" aria-expanded={open} onClick={() => set(!open)}>{words}<Icon of={open ? "down" : "right"} size={11} /></button> : <div className="thinking">{words}</div>
 }
 
+/** An important notice: a press opens it whole. */
+function Important({ it }: { it: Item }) {
+  const id = `n/${useChat()!.model.id}/${it.id}`, happened = plain(str(it.input, "happened") ?? ""), pictures = it.input?.pictures
+  return <a className="card important" href={hrefOf({ at: "entry", entry: id })}><Icon of="info" size={18} color="var(--accent)" /><div>
+    <div className="important-head">{tr("Important", "Важное")}</div><div className="important-words">{plain(it.text ?? "")}</div>{happened && <div className="important-more clamp3">{happened}</div>}
+    <Thumbs entry={id} of={Array.isArray(pictures) ? pictures : []} /></div><Icon of="right" size={12} color="var(--faint)" /></a>
+}
+
 function Notice({ it }: { it: Item }) {
   const words = said(it.text ?? "")
-  if (it.state === "important") return <div className="card important"><Icon of="info" size={18} color="var(--accent)" /><div>
-    <div className="small accent">{tr("Important", "Важное")}</div><div className="strong"><Words of={it.text ?? ""} /></div>
-    {str(it.input, "happened") && <div className="muted"><Text of={str(it.input, "happened")} /></div>}</div></div>
+  if (it.state === "important") return <Important it={it} />
   if (it.chat && !it.summary) return <div className="middle"><button className="moved" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of="out" size={12} /><span className="clamp2">{words}</span><Icon of="right" size={10} color="var(--muted)" /></button></div>
   if (it.chat) return <AsideCard title={words} text={it.summary!} open={() => go({ at: "chat", chat: it.chat! })} />
   return <Quiet sign={it.state === "error" ? "warning" : "info"} bad={it.state === "error"}><Typed of={words} /></Quiet>

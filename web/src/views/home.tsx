@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useEffect, useState } from "react"
-import { go, goBack, hrefOf, newId, type Route, why } from "../app.ts"
+import { entryRoute, go, goBack, hrefOf, newId, type Route, why } from "../app.ts"
 import { entryAsks, entryNeeds, entryPlace, type InboxEntry } from "../model/inbox.ts"
 import { chatName, isBusy } from "../model/items.ts"
 import { saidMessage, tr } from "../model/language.ts"
@@ -72,17 +72,17 @@ function Top({ on }: { on: boolean }) {
 
 /** What waits for an answer, of all the projects: the first ones at once, the others by a press. As InboxBlock in InboxView.swift, which has a page for them. */
 function Waits({ all }: { all: InboxEntry[] }) {
-  const [whole, show] = useState(false), most = 3, rest = all.length - most, title = tr("Inbox", "Входящие")
+  const most = 3, rest = all.length - most, title = tr("Inbox", "Входящие"), href = hrefOf({ at: "inbox" })
   const head = <><Icon of="trayFull" color="var(--attention)" /><b>{title}</b><b className="count">{all.length}</b></>
-  return <section className="waits">{rest > 0 ? <button className="card-head" aria-expanded={whole} onClick={() => show(!whole)}>{head}<span className="at-end muted">{whole ? tr("Show less", "Свернуть") : tr("All", "Все")}</span><Icon of={whole ? "down" : "right"} size={12} /></button> : <h2 className="card-head">{head}</h2>}
-    {(whole ? all : all.slice(0, most)).map(e => <WaitRow key={e.id} e={e} />)}
-    {rest > 0 && !whole && <button className="more" onClick={() => show(true)}>{tr(`${rest} more`, `и ещё ${rest}`)}</button>}</section>
+  return <section className="waits"><a className="card-head" href={href}>{head}<span className="at-end muted">{tr("All", "Все")}</span><Icon of="right" size={12} /></a>
+    {all.slice(0, most).map(e => <WaitRow key={e.id} e={e} />)}
+    {rest > 0 && <a className="more" href={href}>{tr(`${rest} more`, `и ещё ${rest}`)}</a>}</section>
 }
 function WaitRow({ e }: { e: InboxEntry }) {
-  const href = e.chat ? hrefOf(e.task ? { at: "task", chat: e.chat, task: e.task } : { at: "chat", chat: e.chat }) : undefined, asks = plain(entryAsks(e)) || e.title || ""
+  const href = hrefOf(entryRoute(e)), asks = plain(entryAsks(e)) || e.title || ""
   const inside = <><Icon of={e.need === "allow" ? "lock" : e.need === "do" ? "hand" : e.need === "know" ? "info" : e.failed ? "warning" : "question"} size={15} color="var(--attention)" /><div>
     {asks && <div className="clamp2">{asks}</div>}{e.command && <div className="mono cut">{e.command}</div>}<div className="small cut"><span className="violet">{entryPlace(e)}</span><span className="muted"> · {entryNeeds(e)}</span></div></div></>
-  return href ? <a className="wait-row" href={href}>{inside}</a> : <div className="wait-row">{inside}</div>
+  return <a className="wait-row" href={href}>{inside}</a>
 }
 
 function TaskCounts({ all, on, now }: { all: Todo[]; on: boolean; now: Ms }) {

@@ -1,5 +1,5 @@
 import { type Closing, closingIn, closingOf, withoutBareBullet } from "./closing.ts"
-import { asksChat, asksNow, type ChatMeta, type ChatState, hasId, isBusy, isNews, isNudge, isQuiet, isUnknown, type Item, type NewsLine, onItsWay, readItem, timeOf, works } from "./items.ts"
+import { asksChat, asksNow, type ChatMeta, type ChatState, hasId, isBusy, isNews, isNudge, isQuiet, isUnknown, type Item, type NewsLine, onItsWay, type OpenQuestion, readItem, timeOf, works } from "./items.ts"
 import { readTarget } from "./linkTarget.ts"
 import { type Block, Written } from "./markdown.ts"
 import { Rows } from "./rows.ts"
@@ -146,6 +146,8 @@ export class Chat extends Watched {
   unasked = 0
   /** Questions answered or put away here, before the computer says so. */
   answeredHere = new Set<string>()
+  /** Questions that went by themselves while the chat is on the screen: their cards stay as high as they were. */
+  gone = new Map<string, OpenQuestion>()
   /** Answers to requests, by the request's item: shown as done only once the computer has said so. */
   answering = new Map<string, Answering>()
   private seenNow = false
@@ -156,7 +158,7 @@ export class Chat extends Watched {
 
   /** It's on the screen. What comes while it isn't is there at once. */
   get seen() { return this.seenNow }
-  set seen(on: boolean) { this.seenNow = on; if (!on) for (const b of this.boxes) b.finish() }
+  set seen(on: boolean) { this.seenNow = on; if (!on) this.gone.clear(); if (!on) for (const b of this.boxes) b.finish() }
   /** Words still come out: `reveal` has something to do. */
   get writing() { return this.seenNow && this.boxes.some(b => b.revealing) }
   reveal(dt: number) { for (const b of this.boxes) if (b.revealing) b.reveal(dt) }
@@ -175,6 +177,7 @@ export class Chat extends Watched {
   /** What the computer sends of a chat. False: it doesn't follow what's here, so the chat has to be asked for whole again. */
   apply(m: any): boolean {
     let fits = true
+    const asked = this.meta.questions ?? [], worked = works(this.state), last = this.boxes.at(-1)
     if (m.t === "snap") this.whole(m)
     else if (m.t === "evs") {
       this.boxes = [...this.boxes]
@@ -184,6 +187,7 @@ export class Chat extends Watched {
         this.seq = e.seq
       }
     } else return true
+    this.parted(asked, worked, last)
     this.changed()
     return fits
   }
@@ -203,6 +207,14 @@ export class Chat extends Watched {
     this.earlier = m.earlier ?? 0; this.seq = m.seq ?? 0; this.loaded = true
     // What it says of a request it has answered counts; an answer on its way or not sent stays
     for (const [k, v] of this.answering) { const it = this.item(k); if (v === "taken" || it && !asksNow(it)) this.answering.delete(k) }
+  }
+
+  /** A question that isn't open any more, and nobody in this chat answered it: no turn of it is under way and no message came. As `holding` in ChatHold.swift. */
+  private parted(asked: OpenQuestion[], worked: boolean, last?: Box) {
+    const now = this.meta.questions ?? [], end = this.boxes.at(-1)
+    for (const q of now) this.gone.delete(q.id)
+    if (!this.seenNow || worked || works(this.state) || end && end.id !== last?.id && end.item.kind === "user") return
+    for (const q of asked) if (!this.answeredHere.has(q.id) && !now.some(n => n.id === q.id)) this.gone.set(q.id, q)
   }
 
   private take(e: any): boolean {

@@ -39,8 +39,8 @@ export function FileLink({ src, children }: { src: string; children: ReactNode }
 // Pictures
 
 /** The picture, once it's near what's seen; `again` asks once more for one that didn't come. */
-function usePicture(path: string): { ref: React.RefObject<HTMLButtonElement | null>; shot?: Shot; trouble?: string; again(): void } {
-  const app = useWatched(useApp()), ref = useRef<HTMLButtonElement>(null), [shot, set] = useState(() => app.pictures.now(path)), [trouble, fail] = useState<string>(), [near, come] = useState(!!shot), [n, more] = useState(0)
+function usePicture<E extends HTMLElement = HTMLButtonElement>(path: string): { ref: React.RefObject<E | null>; shot?: Shot; trouble?: string; again(): void } {
+  const app = useWatched(useApp()), ref = useRef<E>(null), [shot, set] = useState(() => app.pictures.now(path)), [trouble, fail] = useState<string>(), [near, come] = useState(!!shot), [n, more] = useState(0)
   const lost = useRef(false), online = app.link.state === "online"
   useEffect(() => {
     if (near) return
@@ -111,6 +111,15 @@ export function QuestionPictures({ entry, of }: { entry: string; of?: QuestionPi
   if (!some.length) return null
   return some.length === 1 ? <Picture path={entryPicture(entry, some[0])} alt={some[0].alt} w={some[0].w} h={some[0].h} />
     : <div className="strip">{some.map((p, i) => <Picture key={p.id} path={entryPicture(entry, p, true)} alt={p.alt} all={whole(entry, some)} at={i} className="tile" />)}</div>
+}
+/** All of a question's, small, in a row: on a card that is itself pressed. */
+export function Thumbs({ entry, of }: { entry: string; of?: QuestionPicture[] }) {
+  const all = (of ?? []).filter(p => p?.id), more = all.length - 4
+  return all.length ? <div className="thumbs">{all.slice(0, 4).map(p => <Thumb key={p.id} path={entryPicture(entry, p, true)} of={p} />)}{more > 0 && <span className="small muted">+{more}</span>}</div> : null
+}
+function Thumb({ path, of }: { path: string; of: QuestionPicture }) {
+  const { ref, shot } = usePicture<HTMLSpanElement>(path), w = of.w ?? shot?.w ?? 1, h = of.h ?? shot?.h ?? 1
+  return <span ref={ref} className="thumb" style={{ width: Math.round(Math.min(200, Math.max(60, 84 * w / Math.max(h, 1)))) }}>{shot && <img src={shot.url} alt={of.alt ?? of.reply ?? ""} draggable={false} />}</span>
 }
 export function ReplyPicture({ entry, of, at, shape, send }: { entry: string; of: QuestionPicture[]; at: number; shape: number; send?: (r: string) => void }) {
   return <Picture path={entryPicture(entry, of[at], true)} alt={of[at].alt || of[at].reply} all={whole(entry, of)} at={at} className="choice" shape={shape} send={send} />

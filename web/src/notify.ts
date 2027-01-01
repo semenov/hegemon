@@ -1,4 +1,4 @@
-import { type App, go, hrefOf, type Route, routeOf } from "./app.ts"
+import { type App, go, type Route, routeOf } from "./app.ts"
 import { tongue, tr } from "./model/language.ts"
 import { Watched } from "./model/watched.ts"
 
@@ -17,12 +17,8 @@ export function placeOf(n: Note): Route {
   if (kind === "l") return { at: "usage" } // an agent is signed out: how to sign in is there
   if (!n.chat) return { at: "home" }
   if (n.task) return { at: "task", chat: n.chat, task: n.task }
+  if (kind === "q" || kind === "a" || kind === "n") return { at: "entry", entry: n.entry! }
   return { at: kind === "s" ? "todos" : "chat", chat: n.chat } // "s": the project's tasks have stopped
-}
-/** The message a question of a chat is in: q/<chat>/<item>, and so a permission and a notice. */
-export function itemOf(n: Note): string | undefined {
-  const [kind, , item] = n.entry?.split("/") ?? []
-  return kind === "q" || kind === "a" || kind === "n" ? item : undefined
 }
 /** `wide`: the chat stands beside its tasks. */
 export function inSight(r: Route, wide: boolean, n: Note): boolean {
@@ -32,6 +28,7 @@ export function inSight(r: Route, wide: boolean, n: Note): boolean {
     case "todos": return n.chat === r.chat && (wide || !!n.task)
     case "task": return n.task === r.task || wide && n.chat === r.chat
     case "changes": return n.task === r.task
+    case "entry": return n.entry === r.entry
     default: return false
   }
 }
@@ -139,8 +136,6 @@ export class Notes extends Watched {
       shown.close(); window.focus()
       if (!tag) return
       this.app.show(undefined); go(placeOf(note))
-      const item = itemOf(note)
-      if (item && !note.task) toItem(item, hrefOf(placeOf(note)))
     }
   }
 
@@ -177,10 +172,11 @@ const wide = () => matchMedia("(min-width: 1240px)")
 const chosen = () => { try { return localStorage.getItem(CHOSEN) === "on" } catch { return false } }
 const sees = (eyes: string, n: Note) => inSight(routeOf(eyes.slice(EYES.length + 2)), eyes[EYES.length] === "1", n)
 
-/** Once the chat is there: a question may have been asked some screens above its end. */
-function toItem(item: string, href: string, tries = 30) {
-  if (location.hash !== href) return
+/** Once the chat is there, to what one asked to be shown of it; `away`: it isn't in what's here of the chat. */
+export function toItem(item: string, href: string, away: () => void, tries = 30) {
+  if (location.hash !== href) { if (tries > 20) setTimeout(() => toItem(item, href, away, tries - 1), 100); return } // gone back to, it opens a moment later
   const e = document.getElementById("r-" + item), f = e?.closest(".feed")
-  if (!e || !f) { if (tries > 0) setTimeout(() => toItem(item, href, tries - 1), 100); return }
+  if (!e || !f) { if (tries > 0) setTimeout(() => toItem(item, href, away, tries - 1), 100); else away(); return }
   if (e.getBoundingClientRect().top < f.getBoundingClientRect().top) e.scrollIntoView({ block: "start" })
+  e.classList.add("lit"); setTimeout(() => e.classList.remove("lit"), 2000)
 }

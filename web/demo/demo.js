@@ -136,6 +136,8 @@
       if (what === "comments") return ok({ comments: said2[new URL(m.path, "http://x").searchParams.get("todo")] ?? [] })
       const asked = new URL(m.path, "http://x").searchParams, src = asked.get("src") ?? ""
       if (m.path === "/api/uploads") { const id = "up" + ++n; return ok({ id, url: `${location.origin}/v1/blobs/${id}`, token: "t" }) }
+      if (m.path.startsWith("/api/inbox?")) return ok({ rows: [], more: false })
+      if (m.path.startsWith("/api/inbox/entry")) { const e = inbox().find(e => e.id === asked.get("id")); return e ? ok({ entry: e, comments: [] }) : this.say({ id: m.id, status: 404, body: { error: "No such entry" } }) }
       if (m.path.startsWith("/api/inbox/picture")) return ok({ data: watch(asked.get("p") === "0"), media_type: "image/svg+xml" })
       if (what === "image") { const p = sent[asked.get("item")]?.[asked.get("n")]; if (p) return ok({ data: p.data, media_type: p.media_type }) }
       if (what === "picture" || /^\/api\/tasks\/[^/]+\/picture/.test(m.path)) return ok({ data: chart, media_type: "image/svg+xml" })

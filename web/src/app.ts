@@ -1,8 +1,8 @@
 import { Chat, idThere, LOCAL } from "./model/chat.ts"
 import { Drafts } from "./model/drafts.ts"
 import { type Enclosed, Enclosures } from "./model/enclosed.ts"
-import { entryWaits } from "./model/inbox.ts"
-import { hasId, type Item } from "./model/items.ts"
+import { type EntryWhole, entryWaits, type InboxEntry } from "./model/inbox.ts"
+import { hasId, type Item, readItem } from "./model/items.ts"
 import { onLinux, said, tr } from "./model/language.ts"
 import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
@@ -29,6 +29,8 @@ export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `p
   | { at: "changes"; chat: string; task: string; n?: number }
   /** `path`: a file of the project's; `was`: gone from the disk, as in the last commit. Without a path the tree, or with `only` what has changed. */
   | { at: "files"; project: string; path?: string; was?: boolean; only?: boolean }
+  /** All that waits, or one chat's. */
+  | { at: "inbox"; chat?: string } | { at: "entry"; entry: string }
   | { at: "usage" | "settings" | "devices" | "dictation" } | UsageOf
 /** What one subscription, project, task or model has used; with the axis "" all there is. */
 export type UsageOf = { at: "usageOf"; axis: Axis; name: string; days: number }
@@ -38,6 +40,8 @@ export function routeOf(hash: string): Route {
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
   if (p[0] === "computer") return { at: "computer" }
   if (p[0] === "tasks") return { at: "tasks" }
+  if (p[0] === "inbox") return { at: "inbox", chat: p[1] || undefined }
+  if (p[0] === "entry" && p[1]) return { at: "entry", entry: p.slice(1).join("/") }
   if (p[0] === "new") return { at: "new", project: p[1] ?? "" }
   if (p[0] === "aside" && p[1] && p[2]) return { at: "aside", chat: p[1], item: p[2] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
@@ -54,6 +58,8 @@ export function hrefOf(r: Route): string {
     case "home": return "#/"
     case "computer": return "#/computer"
     case "tasks": return "#/tasks"
+    case "inbox": return r.chat ? `#/inbox/${e(r.chat)}` : "#/inbox"
+    case "entry": return `#/entry/${e(r.entry)}`
     case "settings": return "#/settings"
     case "devices": return "#/settings/devices"
     case "dictation": return "#/settings/dictation"
@@ -96,6 +102,12 @@ export function goBack(r: Route) {
   const href = hrefOf(r)
   history.replaceState({ at: way.at }, "", href); way.come(way.at, href, true); dispatchEvent(new HashChangeEvent("hashchange"))
 }
+/** The place this one was opened from, as far as this page has seen it. */
+export const cameFrom = (): Route | undefined => { const s = way.all.at(-2); return s && routeOf(s.href) }
+/** To where it was opened from, as it was left, on a wide screen too. */
+export const leave = (otherwise: Route) => { if (narrow()) goBack(otherwise); else if (cameFrom()) back(1); else goInstead(otherwise) }
+/** The page of a line of the inbox: a task's is the task's own. */
+export const entryRoute = (e: InboxEntry): Route => e.task && e.chat ? { at: "task", chat: e.chat, task: e.task } : { at: "entry", entry: e.id }
 
 const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
 /** The computer's Lunokod is from before this call. Those up to 0.1.1 have only the words for it. */
@@ -112,6 +124,9 @@ export type Aside = { chat: string; item: string; from: string; text: string; pa
 /** Pictures to look through, from the one at `at`. `from`: the small one that was pressed. `reply`: the ready answer one stands for, `send` gives it. */
 export type Look = { pictures: { path: string; name: string; reply?: string; /** It's here already, under no request. */ shot?: Shot }[]; at: number; from?: HTMLElement; send?: (reply: string) => void }
 export type Shown = Look | { file: string; name: string; line?: number }
+
+/** What has been closed, as far as it was scrolled to. `last`: what to ask for earlier ones by. */
+export type Past = { rows: InboxEntry[]; more: boolean; last: string; top: number }
 
 /** A chat with its connection to the computer. The last few stay as they were, so going back to one shows it at once. */
 export class OpenChat {
@@ -329,6 +344,7 @@ export class App extends Watched {
         if (!next) return sub.anew()
         this.list = next
       }
+      for (const id of this.closedHere) if (!this.list!.inbox.some(e => e.id === id)) this.closedHere.delete(id)
       this.look("projects", b => { this.projects = Array.isArray(b) ? b : b?.projects ?? []; knowProjects(this.projects!.map(p => p.name)) })
       this.look("models", b => { this.models = (Array.isArray(b) ? b : b?.models ?? []).filter((m: any) => typeof m?.value === "string") })
       this.changed()
@@ -432,7 +448,46 @@ export class App extends Watched {
     this.noticeOver = setTimeout(() => { this.notice = ""; this.changed() }, 5000)
   }
 
-  get waiting() { return this.list?.inbox.filter(entryWaits) ?? [] }
+  /** Open in the inbox, without those closed here before the computer says so. */
+  get inbox() { return this.list?.inbox.filter(e => !this.closedHere.has(e.id)) ?? [] }
+  get waiting() { return this.inbox.filter(entryWaits) }
+  readonly closedHere = new Set<string>()
+  /** Of the inbox's page, by the chat it's for: a page one comes back to is as it was. */
+  readonly past = new Map<string, Past>()
+  async pastOf(before = ""): Promise<{ rows: InboxEntry[]; more: boolean }> {
+    const b = await this.link.call("GET", `/api/inbox?before=${encodeURIComponent(before)}`)
+    return { rows: (b?.rows ?? []).filter((e: any) => typeof e?.id === "string"), more: !!b?.more }
+  }
+  async entry(id: string): Promise<EntryWhole> {
+    const b = await this.link.call("GET", `/api/inbox/entry?id=${encodeURIComponent(id)}`)
+    return { entry: b.entry, item: b.item && readItem(b.item), comments: (b.comments ?? []).filter((c: any) => typeof c?.id === "string") }
+  }
+
+  /** Gone from the lists at once, back if the computer didn't take it, which is said. */
+  private async closing(e: InboxEntry, what: string, body: object, o?: { timeout?: number }) {
+    const m = e.item && e.kind === "question" ? this.chats.get(e.chat ?? "")?.model : undefined
+    this.closedHere.add(e.id); m?.answered(e.item!); this.changed()
+    try { await this.link.call("POST", what, body, o); return true } catch (x) { this.closedHere.delete(e.id); m?.answered(e.item!, false); this.tell(why(x)); return false }
+  }
+  /** Numbers of answers that aren't known to have got there: the same one again goes under the same number, and isn't taken twice. */
+  private tried = new Map<string, string>()
+  /** A ready answer. */
+  async reply(e: InboxEntry, text: string) {
+    const key = e.id + "\n" + text, id = this.tried.get(key) ?? newId()
+    this.tried.set(key, id)
+    if (await this.closing(e, `/api/chats/${e.chat}/messages`, { text, client_id: id, answers: e.item ?? "" }, { timeout: PATIENCE })) this.tried.delete(key)
+  }
+  /** To a request for a permission, or to the agent's questions. */
+  allow(e: InboxEntry, it: Item, allow: boolean, answers?: Record<string, string>) { return this.closing(e, `/api/chats/${e.chat}/answer`, { request_id: it.request_id ?? "", allow, ...(answers ? { answers } : {}) }) }
+  /** Away with it, unanswered. */
+  drop(e: InboxEntry) { return this.closing(e, `/api/chats/${e.chat}/question`, { id: e.item ?? "" }) }
+  /** The tasks that stopped go on. */
+  goOn(e: InboxEntry) { return this.closing(e, `/api/chats/${e.chat}/auto`, { on: true }) }
+  /** A notice that was seen. It stays in the list till the computer has it: the page that shows it is the one that says so. */
+  async readNotice(e: InboxEntry) { try { await this.link.call("POST", "/api/inbox/read", { id: e.id }) } catch { /* the next time it's opened */ } }
+  async comment(e: InboxEntry, text: string, enclosed: Enclosed[], id: string) {
+    await this.link.call("POST", `/api/chats/${e.chat}/comment`, { question: e.item ?? "", text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
+  }
 
   /** Undefined until it's known. With none, the first message can be written at once. */
   get noProjects(): boolean | undefined {

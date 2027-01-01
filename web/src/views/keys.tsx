@@ -34,7 +34,7 @@ export function useKeys(app: App) {
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return
-      const r: Route = app.route, chat = "chat" in r ? r.chat : "", main = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey, on = field(), take = (f: () => void) => { e.preventDefault(); f() }
+      const r: Route = app.route, chat = "chat" in r && r.at !== "inbox" ? r.chat ?? "" : "", main = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey, on = field(), take = (f: () => void) => { e.preventDefault(); f() }
       if (main && !e.altKey && !e.shiftKey) switch (e.code) {
         case "KeyK": return take(() => app.seek())
         case "KeyF": {

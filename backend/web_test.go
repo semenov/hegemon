@@ -433,6 +433,17 @@ func TestWebNotForAgents(t *testing.T) {
 	}
 }
 
+func TestWebInbox(t *testing.T) {
+	for at, want := range map[string]bool{
+		"GET /api/inbox": true, "GET /api/inbox?before=x": true, "GET /api/inbox/entry?id=q/c1/r1": true, "GET /api/inbox/picture?id=x&p=1": true, "POST /api/inbox/read": true,
+		"POST /api/chats/c1/comment": true, "POST /api/inbox/entry": false, "GET /api/inbox/entry/x": false, "DELETE /api/inbox": false, "POST /api/chats/c1/comment/x": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
+		}
+	}
+}
+
 func TestWebHearing(t *testing.T) {
 	for at, want := range map[string]bool{
 		"GET /api/hearing": true, "POST /api/hearing": true, "POST /api/hearing/d1": true, "DELETE /api/hearing/d1": true,

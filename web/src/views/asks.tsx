@@ -1,21 +1,22 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Box, Chat } from "../model/chat.ts"
-import type { QuestionPicture } from "../model/inbox.ts"
+import { entryRoute, hrefOf } from "../app.ts"
+import type { InboxEntry, QuestionPicture } from "../model/inbox.ts"
 import { asksNow, engineTitle, given, type Item, str, works } from "../model/items.ts"
-import { tr } from "../model/language.ts"
+import { many, tr } from "../model/language.ts"
 import { toolInfo } from "../model/tools.ts"
 import { FromItem, QuestionPictures, ReplyPicture } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
 import { AuthorName, Press } from "./parts.tsx"
 import { Prose, Words } from "./prose.tsx"
 import { Inside } from "./tool.tsx"
-import { useChat, useWatched } from "./use.ts"
+import { useApp, useChat, useWatched } from "./use.ts"
 
 /** What an answer ends with, and what's to be done with it. As Asks.kt. */
-type Stand = "open" | "coming" | "settled" | null
+type Stand = "open" | "coming" | "settled" /** It went by itself while one looked. */ | "gone" | null
 function standOf(b: Box, chat: Chat): Stand {
   const last = chat.isLastWord(b)
-  return b.item.settled ? last ? "settled" : null : chat.open(b) ? "open" : chat.answeredHere.has(b.id) ? null : last && (b.streaming || works(chat.state)) ? "coming" : null
+  return b.item.settled ? last ? "settled" : null : chat.open(b) ? "open" : chat.answeredHere.has(b.id) ? null : chat.gone.has(b.id) ? "gone" : last && (b.streaming || works(chat.state)) ? "coming" : null
 }
 
 /** In as little height as they can be read in, as the app's ReplyGrid: one row if each fits in a line; two or three that don't, side by side in two
@@ -68,7 +69,7 @@ export function Answer({ box }: { box: Box }) {
 }
 
 function Question({ box }: { box: Box }) {
-  const open = useChat()!, chat = useWatched(open.model), end = box.closing!, stand = standOf(box, chat), entry = `q/${chat.id}/${box.id}`, pictures = chat.open(box)?.pictures
+  const open = useChat()!, chat = useWatched(open.model), end = box.closing!, stand = standOf(box, chat), entry = `q/${chat.id}/${box.id}`, pictures = (chat.open(box) ?? chat.gone.get(box.id))?.pictures
   // A computer that keeps no questions, and an answer that doesn't end with its question: the buttons alone, as the app's QuickReplies
   if (!stand && !chat.meta.holds && end.replies.length > 0 && chat.repliesLive(box)) return <>{end.question && <div className={box.blocks.length ? "after" : ""}><Words of={end.question} /></div>}<div className="quick">{end.replies.map(r => <button key={r} onClick={() => open.send(r, [], { answers: box.id })}><Words of={r} /></button>)}</div></>
   if (!stand) return end.question ? <div className={box.blocks.length ? "after" : ""}><Words of={end.question} /></div> : null
@@ -78,8 +79,16 @@ function Question({ box }: { box: Box }) {
     </div>
     <QuestionPictures entry={entry} of={pictures} />
     {end.replies.length > 0 && <Replies all={end.replies} on={stand === "open"} send={r => open.send(r, [], { answers: box.id })} entry={entry} pictures={pictures} />}
-    {stand === "settled" && <div className="muted small line"><Icon of="check" size={14} />{tr("Answered in the task", "Отвечено в задаче")}</div>}
+    <div className="question-foot">{stand === "open" ? <Discuss entry={entry} /> : stand === "settled" ? <><Icon of="check" size={14} />{tr("Answered in the task", "Отвечено в задаче")}</>
+      : stand === "gone" && <><Icon of="minus" size={14} />{tr("Not waiting for an answer any more", "Ответ больше не нужен")}</>}</div>
   </div>
+}
+
+/** Under a question or a request: the way to its page, where one can ask about it first. */
+function Discuss({ entry }: { entry: string }) {
+  const app = useWatched(useApp()), e: InboxEntry = app.list?.inbox.find(e => e.id === entry) ?? { id: entry }, n = e.comments ?? 0
+  return <a className="discuss" href={hrefOf(entryRoute(e))}><Icon of="bubble" size={14} />{e.busy ? <span className="shimmer">{tr("Being answered", "Вам отвечают")}</span>
+    : n ? tr(n === 1 ? "1 comment" : `${n} comments`, many(n, "комментарий", "комментария", "комментариев")) : tr("Ask about it", "Спросить подробнее")}<Icon of="right" size={11} color="var(--faint)" /></a>
 }
 
 /** The agent waits for a yes, or for answers of its own questions. */
@@ -92,7 +101,7 @@ export function AskCard({ box }: { box: Box }) {
     {it.tool === "AskUserQuestion" ? <Questions it={it} on={on} send={a => answer(true, a)} /> : <Permission it={it} asks={asks} on={on} answer={answer} />}
     {waits ? <div className="muted small">{tr("Sending the answer…", "Отправляю ответ…")}</div>
       : way ? <div className="bad small">{tr("The answer wasn't sent: ", "Ответ не отправлен: ") + way.failed}</div>
-        : !asks && <Outcome it={it} />}
+        : asks ? !chat.piece && <div className="question-foot"><Discuss entry={`a/${chat.id}/${it.id}`} /></div> : <Outcome it={it} />}
   </div>
 }
 function Outcome({ it }: { it: Item }) {
@@ -110,7 +119,7 @@ function Permission({ it, asks, on, answer }: { it: Item; asks: boolean; on: boo
   </>
 }
 
-function Questions({ it, on, send }: { it: Item; on: boolean; send(a: Record<string, string>): void }) {
+export function Questions({ it, on, send }: { it: Item; on: boolean; send(a: Record<string, string>): void }) {
   const all: any[] = (Array.isArray(given(it)?.questions) ? given(it).questions : []).filter((q: any) => str(q, "question")), asks = asksNow(it)
   const [picked, pick] = useState<Record<string, string[]>>({}), [other, type] = useState<Record<string, string>>({})
   const several = all.length > 1 || all.some(q => q.multiSelect), key = (q: any) => str(q, "question")

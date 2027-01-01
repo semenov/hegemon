@@ -1,7 +1,7 @@
 import "../style.css" // here, not in main.tsx: remote.tsx is to have the same
 import "../files.css"
 import { type ReactNode, useEffect } from "react"
-import { type App, goBack, hrefOf, type Route, routeOf } from "../app.ts"
+import { type App, cameFrom, goBack, hrefOf, leave, type Route, routeOf } from "../app.ts"
 import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import { AsideChat } from "./aside.tsx"
@@ -10,6 +10,7 @@ import { ChatPane } from "./chat.tsx"
 import { Viewer } from "./enclosed.tsx"
 import { FilesPage } from "./files.tsx"
 import { Home, NewChat, Nothing } from "./home.tsx"
+import { EntryPage, InboxPage } from "./inbox.tsx"
 import { useKeyboard } from "./keyboard.ts"
 import { KeysPanel, useKeys } from "./keys.tsx"
 import { Empty, IconPress, Press } from "./parts.tsx"
@@ -58,6 +59,8 @@ function Main({ route, back }: { route: Route; back: boolean }) {
   switch (route.at) {
     case "home": case "computer": return <Nothing />
     case "tasks": return <Alone title={tr("Tasks", "Задачи")} back={back ? { at: "home" } : undefined}><AllTasks /></Alone>
+    case "inbox": return <Side title={route.chat ? tr("Questions", "Вопросы") : tr("Inbox", "Входящие")} back={route.chat ? { at: "chat", chat: route.chat } : back ? { at: "home" } : undefined} main><InboxPage key={route.chat} chat={route.chat} /></Side>
+    case "entry": return <EntryPage key={route.entry} id={route.entry} narrow={back} />
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />
     case "new": return <NewChat key={route.project} project={route.project} back={back} />
@@ -76,14 +79,14 @@ function ChatPanes({ route, back }: { route: Route & { at: "chat" | "todos" | "t
   const app = useApp(), three = useWide(1240), open = useOpenChat(app, route.chat), topic = open.model.meta.project.startsWith("topic/")
   const here: Route = { at: "chat", chat: route.chat }, todos: Route = { at: "todos", chat: route.chat }, name = open.model.loaded ? chatName(open.model.meta) : ""
   const found = route.at === "found" && <FoundPane key={route.item} open={open} route={route} back={!three} />
-  const side = route.at === "search" || found && three ? <SearchPane key={"s " + route.chat} open={open} route={route as Route & { at: "search" | "found" }} narrow={!three} /> : found ? null : route.at === "task" ? <Side title={tr("Task", "Задача")} back={three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>
+  const side = route.at === "search" || found && three ? <SearchPane key={"s " + route.chat} open={open} route={route as Route & { at: "search" | "found" }} narrow={!three} /> : found ? null : route.at === "task" ? <Side title={tr("Task", "Задача")} back={cameFrom()?.at === "inbox" ? () => leave({ at: "inbox" }) : three ? todos : back || open.model.loaded ? todos : here}><TaskPage key={route.task} id={route.task} /></Side>
     : route.at === "todos" || three && !topic ? <Side title={three || !name ? tr("Tasks", "Задачи") : tr(`${name}: tasks`, `${name}: задачи`)} back={three ? undefined : here}><div className="page"><div className="page-in"><ProjectTasks /></div></div></Side> : null
   return <ChatContext value={open}>{(three || route.at === "chat") && <ChatPane open={open} back={back} tasks={!three} over={three && found || undefined} />}{!three && found}{side}</ChatContext>
 }
 /** A page that has no chat beside it. */
 const Alone = ({ title, back, children }: { title: string; back?: Route; children: ReactNode }) => <Side title={title} back={back} main><div className="page"><div className="page-in">{children}</div></div></Side>
-function Side({ title, back, main, children }: { title: string; back?: Route; main?: boolean; children: ReactNode }) {
-  return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => goBack(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
+function Side({ title, back, main, children }: { title: string; back?: Route | (() => void); main?: boolean; children: ReactNode }) {
+  return <section className={"pane side" + (main ? " main" : "")}><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={() => typeof back === "function" ? back() : goBack(back)} />}<div className="head-name"><h1 className="cut">{title}</h1></div></header>{children}</section>
 }
 
 /** This browser isn't let in yet. */

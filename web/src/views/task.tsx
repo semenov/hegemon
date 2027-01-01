@@ -123,7 +123,7 @@ function Commits({ t }: { t: Todo }) {
   </div>)
 }
 
-function Comments({ all, t, here, above }: { all: Comment[]; t: Todo; here: string; above?: string }) {
+export function Comments({ all, t, here, above }: { all: Comment[]; /** None: they are under a question. */ t?: Todo; here: string; above?: string }) {
   const rows = remarks(all)
   if (!rows.length) return <p className="faint">{tr("Nothing yet", "Пока ничего")}</p>
   return <div className="comments">{rows.map(r => r.is === "day" ? <div key={r.key} className="small muted strong">{dayLabel(r.at)}</div> : r.is === "steps" ? <StepRows key={r.key} all={r.all} here={here} />
@@ -140,10 +140,10 @@ function StepRows({ all, here }: { all: Comment[]; here: string }) {
     {(open ? all : [last]).map(c => <div key={c.id} className="remark"><Spot color="var(--accent)" /><span><Words of={plain(commentWords(c))} /></span>{open && <At c={c} />}</div>)}
   </div>
 }
-function EventRow({ c, t, here, above }: { c: Comment; t: Todo; here: string; above: boolean }) {
+function EventRow({ c, t, here, above }: { c: Comment; t?: Todo; here: string; above: boolean }) {
   const by = c.by ?? nobody, who = authorWords(by, here), k = c.event?.kind ?? ""
   const words = above ? c.kind === "ask" ? tr(`${who}: asks you, the question is above`, `${who}: задал вопрос, он вверху страницы`) : c.kind === "report" ? tr(`${who}: the report is above`, `${who}: отчёт вверху страницы`) : tr(`${who}: what went wrong is above`, `${who}: что пошло не так, написано вверху`)
-    : c.event ? eventWords(t, c.event, by, here) : commentWords(c)
+    : c.event ? eventWords(t ?? { id: "" }, c.event, by, here) : commentWords(c)
   const color = above || ["started", "reopened", "ready", "merged", "done", "runs", "ran"].includes(k) ? "var(--accent)" : k === "failed" ? "var(--attention)" : ["added", "agreed", "restored"].includes(k) ? "var(--link)" : "var(--faint)"
   return <div className="remark"><Spot color={color} /><span><Typed of={words} /></span><At c={c} /></div>
 }
