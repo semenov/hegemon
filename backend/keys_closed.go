@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
 )
 
@@ -24,6 +25,7 @@ func keyFiles() []string {
 	aside, _ := filepath.Glob(filepath.Join(stateDir, "before-restore-*")) // backup.go; it's made with no agent at work
 	out = append(out, aside...)
 	out = append(out, appKeys())
+	out = append(out, windowKeys()...)
 	dir := filepath.Dir
 	for i, p := range out { // the file itself may not be there yet
 		out[i] = filepath.Join(realPath(dir(p)), filepath.Base(p))
@@ -34,6 +36,16 @@ func keyFiles() []string {
 // appKeys is where the app on this computer has its keys: ios/Lunokod/Net/Keychain.swift, and the window for Linux, ThisComputer.kt in android/desktop.
 func appKeys() string {
 	return filepath.Join(placeNow(filepath.Join(stateHome(), "app.lunokod"), filepath.Join(stateHome(), "ai.semenov.hegemon")), "keys")
+}
+
+// windowKeys are those of the two windows the user compares on a Mac (docs/electron-app.md): the one on Electron keeps its key in the
+// page's store, so all its folder is closed (electron/src/main.js); the one on Compose was tied in a folder of its own (tools/compose-mac.py).
+// On Linux there's none yet: bubblewrap would want the folders to be there.
+func windowKeys() []string {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	return []string{filepath.Join(stateHome(), "app.lunokod.electron"), filepath.Join(homeDir, ".lunokod", "linux-look", "keys")}
 }
 
 // pairLocal gives the app on this very computer a link, so that it ties itself without a code.

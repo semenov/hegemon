@@ -10,3 +10,4 @@ Where each key lies on the user's Mac, the team, the key ids, the commands to pu
 - Releases of the server are signed with a key of their own, its public half in `backend/release.go`. Lost, installed servers take no more updates (`docs/release.md`).
 - The computer's key pair for the relay and its devices: `identity.json`, `devices.json`, `account.json` in the state folder (0600). `lunokod devices` lists them, `lunokod devices revoke <name|id>` removes one.
 - The phone keeps its key in the keychain (service `app.lunokod`); the Mac app in files, `~/Library/Application Support/app.lunokod/keys` (a development build has no keychain).
+- `app.lunokod.electron` and `app.lunokod.compose` are signed by hand with "Apple Development", with no app id at Apple: for this Mac only (`docs/electron-app.md`).

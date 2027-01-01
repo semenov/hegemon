@@ -229,7 +229,7 @@ export async function tie(link: PairLink, name: string, relay = RELAY): Promise<
 /** "Chrome, Mac": for the computer's list of devices, where the user tells them apart. */
 export function browserName(agent: string, touch = 0): string {
   const of = (all: [string, string][]) => all.find(([mark]) => agent.includes(mark))?.[1]
-  const which = of([["Edg", "Edge"], ["OPR/", "Opera"], ["YaBrowser/", "Yandex Browser"], ["Vivaldi/", "Vivaldi"], ["Firefox/", "Firefox"], ["FxiOS/", "Firefox"], ["Chrome/", "Chrome"], ["CriOS/", "Chrome"], ["Safari/", "Safari"]]) ?? "Browser"
+  const which = of([["Electron/", "Lunokod Electron"], ["Edg", "Edge"], ["OPR/", "Opera"], ["YaBrowser/", "Yandex Browser"], ["Vivaldi/", "Vivaldi"], ["Firefox/", "Firefox"], ["FxiOS/", "Firefox"], ["Chrome/", "Chrome"], ["CriOS/", "Chrome"], ["Safari/", "Safari"]]) ?? "Browser"
   const on = of([["iPhone", "iPhone"], ["iPad", "iPad"], ["Android", "Android"], ["CrOS", "ChromeOS"], ["Windows", "Windows"], ["Macintosh", touch > 1 ? "iPad" : "Mac"], ["Linux", "Linux"]])
   return on ? `${which}, ${on}` : which
 }

@@ -108,6 +108,22 @@ func TestGuardKeys(t *testing.T) {
 			t.Errorf("the window's key is seen: %s", out)
 		}
 	}
+	if computerKind != "linux" { // the two windows compared on a Mac, in a home of the test's own
+		was := homeDir
+		homeDir = realPath(t.TempDir())
+		for _, k := range windowKeys() {
+			os.MkdirAll(filepath.Join(k, "IndexedDB"), 0o700)
+			os.WriteFile(filepath.Join(k, "IndexedDB", "k"), []byte("key"), 0o600)
+			bin, args, err := guarded(dir, "/bin/sh", []string{"-c", `cat "$0/IndexedDB/k"`, k})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command(bin, args...).Output(); err == nil {
+				t.Errorf("a window's key is seen: %s: %s", k, out)
+			}
+		}
+		homeDir = was
+	}
 	try := func(script string) (string, error) {
 		bin, args, err := guarded(dir, "/bin/sh", []string{"-c", script, "sh", stateDir})
 		if err != nil {

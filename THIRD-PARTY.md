@@ -31,6 +31,10 @@ Not in the repository: they are fetched when building. Released files come with 
 - **The window for Linux** (`android/desktop/build.gradle.kts`): Compose Multiplatform, Skiko, Kotlin, OkHttp, ZXing, PDFBox with FontBox and Commons Logging, JBIG2 ImageIO (Apache 2.0; the fonts inside PDFBox: SIL OFL, its `META-INF/LICENSE`), Skia inside Skiko (BSD 3-Clause), Bouncy Castle, dbus-java, SLF4J and ONNX Runtime (MIT; the texts: `android/desktop/licenses`).
   Its package has a Java of its own, Eclipse Temurin 21: GPL 2 with the Classpath Exception, its texts in `java/legal`.
 
+- **The window on Electron** (`electron/package.json`), not given out yet: Electron, © OpenJS Foundation and GitHub Inc. (MIT), with Chromium (BSD 3-Clause and many others, all named in `LICENSES.chromium.html`) and Node.js (MIT).
+  Its `libffmpeg.dylib` is FFmpeg under the LGPL 2.1 or later, unchanged and a library of its own that can be replaced; whoever gives the app out also says where its source is. Both license files lie in the app's `Contents/Resources`, and ours.
+  `@electron/packager`, `osx-sign`, `fuses`, `asar` (BSD 2-Clause and MIT) only build it.
+
 ## Fetched while it works
 
 Speech models, never in this repository, each with its license beside it: GigaAM by Sber (MIT); Nemotron 3.5 ASR Streaming by NVIDIA (OpenMDW 1.1).

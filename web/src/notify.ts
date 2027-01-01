@@ -1,6 +1,7 @@
 import { type App, go, type Route, routeOf } from "./app.ts"
 import { tongue, tr } from "./model/language.ts"
 import { Watched } from "./model/watched.ts"
+import { shell } from "./shell.ts"
 
 // The browser's notifications, while the page is open (docs/web-app.md, Notifications). What is told of, and in which words, the computer decides, as for
 // the phones (docs/protocol.md, Over the connection); here: whether the person has asked for them, whether it's before their eyes, and where a click leads.
@@ -91,7 +92,7 @@ export class Notes extends Watched {
   /** The person's own press: only then the browser is asked for the permission. */
   async set(on: boolean) {
     if (on && await Notification.requestPermission() !== "granted") return this.changed()
-    try { on ? localStorage.setItem(CHOSEN, "on") : localStorage.removeItem(CHOSEN) } catch { return this.changed() }
+    try { on || shell ? localStorage.setItem(CHOSEN, on ? "on" : "off") : localStorage.removeItem(CHOSEN) } catch { return this.changed() }
     this.turn()
     // Seen at once whether the system lets the browser show any
     if (on) this.show({ title: "Lunokod", body: tr("Notifications are on", "Уведомления включены"), quiet: "1" })
@@ -133,7 +134,7 @@ export class Notes extends Watched {
     this.standing.set(key, { note, shown, since: Date.now(), unread: false })
     shown.onclose = () => { if (this.standing.get(key)?.shown === shown) this.standing.delete(key) }
     shown.onclick = () => {
-      shown.close(); window.focus()
+      shown.close(); window.focus(); shell?.front()
       if (!tag) return
       this.app.show(undefined); go(placeOf(note))
     }
@@ -169,7 +170,8 @@ export class Notes extends Watched {
 }
 
 const wide = () => matchMedia("(min-width: 1240px)")
-const chosen = () => { try { return localStorage.getItem(CHOSEN) === "on" } catch { return false } }
+/** An app has them from the start, as the others; a browser once they're asked for. */
+const chosen = () => { try { const c = localStorage.getItem(CHOSEN); return shell ? c !== "off" : c === "on" } catch { return false } }
 const sees = (eyes: string, n: Note) => inSight(routeOf(eyes.slice(EYES.length + 2)), eyes[EYES.length] === "1", n)
 
 /** Once the chat is there, to what one asked to be shown of it; `away`: it isn't in what's here of the chat. */

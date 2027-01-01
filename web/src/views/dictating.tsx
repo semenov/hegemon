@@ -1,3 +1,4 @@
+import { shell } from "../shell.ts"
 import "../dictation.css"
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Dictation } from "../model/dictation.ts"
@@ -71,7 +72,7 @@ export function Dictating({ of, asking, stopped, send }: { of: Dictation; stoppe
   const d = useWatched(of), box = useRef<HTMLDivElement>(null), on = d.phase === "recording", stop = tr("Stop dictation", "Закончить диктовку")
   useNow(250) // the seconds go
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [d])
-  const hint = d.phase === "starting" ? asking ? tr("Allow the microphone: the browser is asking about it", "Разрешите микрофон: браузер спрашивает о нём") : "" // nothing till it hears: a word said before that is lost
+  const hint = d.phase === "starting" ? asking ? shell ? tr("Allow the microphone: the system is asking about it", "Разрешите микрофон: система спрашивает о нём") : tr("Allow the microphone: the browser is asking about it", "Разрешите микрофон: браузер спрашивает о нём") : "" // nothing till it hears: a word said before that is lost
     : d.cut ? tr("Goes on by itself once the microphone is free", "Продолжится сама, когда микрофон освободится") : d.waiting ? tr("Speak, the text comes once the computer answers…", "Говорите, текст появится, когда компьютер ответит…")
     : d.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")
   const s = d.seconds, press = (f: () => void) => { if (!d.fresh) f() }

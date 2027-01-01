@@ -102,6 +102,7 @@ test("the browser says which it is", () => {
   assert.equal(browserName(mac + " Version/26.0 Safari/605.1.15"), "Safari, Mac")
   assert.equal(browserName(mac + " Version/26.0 Safari/605.1.15", 5), "Safari, iPad")
   assert.equal(browserName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36 Edg/144.0"), "Edge, Windows")
+  assert.equal(browserName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) lunokod-electron/0.1.0 Chrome/150.0.0.0 Electron/45.8.3 Safari/537.36"), "Lunokod Electron, Mac")
   assert.equal(browserName("curl"), "Browser")
 })
 

@@ -3,6 +3,7 @@ import type { App } from "../app.ts"
 import { said, tr } from "../model/language.ts"
 import { choose, type Computer, forget, type PairLink, pairLink } from "../net/computers.ts"
 import { Digits } from "../net/digits.ts"
+import { shell } from "../shell.ts"
 import { browserName, linkOf, Refusal, tie } from "../net/relay.ts"
 import type { Remote } from "./root.tsx"
 import { CopyLine, IconPress, Press, Sure } from "./parts.tsx"
@@ -75,14 +76,14 @@ function Tie({ all, asked, over }: { all: Computer[]; asked?: PairLink; over?():
     </form>
     <div className="not-yet"><b>{tr("No Lunokod on the computer yet?", "Lunokod на компьютере ещё нет?")}</b><p className="small muted">{tr("Run this in its terminal, on a Mac or Linux. It installs Lunokod and shows the digits.", "Выполните это в его терминале, на Маке или Linux. Команда установит Lunokod и покажет цифры.")}</p><CopyLine line={INSTALL} /></div>
     {forgets() && <p className="small attention">{tr("Safari forgets a page that isn't opened for a week. To stay connected, add this page to the Home Screen (on a Mac: to the Dock) and connect there.", "Safari забывает страницу, которую не открывали неделю. Чтобы остаться на связи, добавьте её на экран «Домой» (на Маке: в Dock) и подключите уже там.")}</p>}
-    <p className="small muted">{tr("The chats go through Lunokod's server encrypted: it can't read them. But the page itself comes from there too: whoever managed to replace it could see the chats of those who open it. The apps don't have this risk.", "Чаты идут через сервер Lunokod зашифрованными: прочитать их он не может. Но и сама страница приходит оттуда: тот, кто сумел бы её подменить, увидел бы чаты тех, кто её откроет. У приложений такого риска нет.")}</p>
+    <p className="small muted">{shell ? tr("The chats go through Lunokod's server encrypted: it can't read them.", "Чаты идут через сервер Lunokod зашифрованными: прочитать их он не может.") : tr("The chats go through Lunokod's server encrypted: it can't read them. But the page itself comes from there too: whoever managed to replace it could see the chats of those who open it. The apps don't have this risk.", "Чаты идут через сервер Lunokod зашифрованными: прочитать их он не может. Но и сама страница приходит оттуда: тот, кто сумел бы её подменить, увидел бы чаты тех, кто её откроет. У приложений такого риска нет.")}</p>
   </>
 }
 const Face = () => <img src="/icon.svg" width={64} height={64} alt="" />
 
 /** Nothing is open yet: the first computer, or a link in the address. */
 export function Begin({ all, asked }: { all: Computer[]; asked?: PairLink }) {
-  return <div className="door tie"><Face />{!asked && <h1>{tr("Connect this browser", "Подключите этот браузер")}</h1>}<Tie all={all} asked={asked} over={all.length ? () => location.reload() : undefined} /></div>
+  return <div className="door tie"><Face />{!asked && <h1>{shell ? tr("Connect this device", "Подключите это устройство") : tr("Connect this browser", "Подключите этот браузер")}</h1>}<Tie all={all} asked={asked} over={all.length ? () => location.reload() : undefined} /></div>
 }
 /** It won't work here at all. */
 export const Never = ({ why }: { why: string }) => <div className="door tie"><Face /><h1>Lunokod</h1><p className="muted">{trouble(new Refusal(why))}</p></div>
@@ -98,15 +99,16 @@ async function leave(app: App, c: Computer) {
 }
 function Leave({ app, of }: { app: App; of: Computer }) {
   const [sure, ask] = useState(false), on = app.link.state === "online"
-  return <><Press danger onClick={() => ask(true)}>{tr("Disconnect this browser", "Отключить этот браузер")}</Press>
-    {sure && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onNo={() => ask(false)} onYes={() => { ask(false); leave(app, of) }}
+  return <><Press danger onClick={() => ask(true)}>{shell ? tr("Disconnect this device", "Отключить это устройство") : tr("Disconnect this browser", "Отключить этот браузер")}</Press>
+    {sure && <Sure title={shell ? tr("Disconnect this device?", "Отключить это устройство?") : tr("Disconnect this browser?", "Отключить этот браузер?")} yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onNo={() => ask(false)} onYes={() => { ask(false); leave(app, of) }}
       words={on ? tr("The chats stay on the computer. To see them here again, connect with a new code.", "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду.")
+        : shell ? tr("The computer can't be told now: this device forgets its key, but stays in the computer's list until you take it off there.", "Сообщить компьютеру сейчас нельзя: устройство забудет свой ключ, но останется в списке компьютера, пока вы его там не уберёте.")
         : tr("The computer can't be told now: this browser forgets its key, but stays in the computer's list of devices until you take it off there.", "Сообщить компьютеру сейчас нельзя: браузер забудет свой ключ, но останется в списке устройств компьютера, пока вы его там не уберёте.")} />}</>
 }
 
 /** The screens root.tsx shows in place of its own when the page isn't on the computer itself. */
 export const remote = (of: Computer, all: Computer[]): Remote => ({
-  out: () => <div className="door tie"><Face /><h1>{tr("This browser isn't connected any more", "Этот браузер больше не подключён")}</h1><p className="muted">{tr(`${of.name} doesn't let it in. Connect with a new code.`, `${of.name} его не пускает. Подключитесь по новому коду.`)}</p><Tie all={all} /><Others all={all} of={of} /></div>,
+  out: () => <div className="door tie"><Face /><h1>{shell ? tr("This device isn't connected any more", "Это устройство больше не подключено") : tr("This browser isn't connected any more", "Этот браузер больше не подключён")}</h1><p className="muted">{tr(`${of.name} doesn't let it in. Connect with a new code.`, `${of.name} его не пускает. Подключитесь по новому коду.`)}</p><Tie all={all} /><Others all={all} of={of} /></div>,
   away: app => <div className="door tie"><Face /><h1>{of.name}</h1><p className="muted" role="status">{trouble(new Refusal(app.link.asleep ? "asleep" : "lost"))} {tr("The page connects by itself.", "Страница подключится сама.")}</p>
     <div className="presses center"><Press onClick={() => app.link.hurry()}>{tr("Try again", "Попробовать снова")}</Press><Leave app={app} of={of} /></div><Others all={all} of={of} /></div>,
   page: back => <ComputerPage of={of} all={all} back={back} />,
@@ -116,7 +118,7 @@ function ComputerPage({ of, all, back }: { of: Computer; all: Computer[]; back?:
   const app = useWatched(useApp()), [more, add] = useState(false), s = app.link.state
   return <main className="pane side main"><header>{back && <IconPress of="left" label={tr("Back", "Назад")} onClick={back} />}<div className="head-name"><h1 className="cut">{app.link.welcome?.name ?? of.name}</h1></div></header>
     <div className="page"><div className="page-in"><p className="line muted"><span className={"dot " + s} />{s === "online" ? tr("Connected", "На связи") : trouble(new Refusal(app.link.asleep ? "asleep" : "lost"))}</p>
-      <p className="muted">{tr("This browser is one of the computer's devices. It can be taken off here, or in the app: Settings, Devices.", "Этот браузер — одно из устройств компьютера. Убрать его можно здесь или в приложении: «Настройки», «Устройства».")}</p>
+      <p className="muted">{shell ? tr("This window is one of the computer's devices. It can be taken off here, or in the app: Settings, Devices.", "Это окно — одно из устройств компьютера. Убрать его можно здесь или в приложении: «Настройки», «Устройства».") : tr("This browser is one of the computer's devices. It can be taken off here, or in the app: Settings, Devices.", "Этот браузер — одно из устройств компьютера. Убрать его можно здесь или в приложении: «Настройки», «Устройства».")}</p>
       <div className="presses"><Leave app={app} of={of} /></div>
       <h2>{tr("Another computer", "Другой компьютер")}</h2><Others all={all} of={of} />
       {more ? <div className="tie in"><Tie all={all} over={() => add(false)} /></div> : <div className="presses"><Press onClick={() => add(true)}>{tr("Add a computer", "Добавить компьютер")}</Press></div>}

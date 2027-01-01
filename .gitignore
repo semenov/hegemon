@@ -12,3 +12,7 @@ __pycache__/
 
 # The web page is built here; what it needs comes by npm ci
 web/node_modules/
+
+# The window on Electron (docs/electron-app.md)
+electron/node_modules/
+electron/build/

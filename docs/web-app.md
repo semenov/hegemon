@@ -4,6 +4,8 @@ The page is given by the server on the person's own computer, at `http://127.0.0
 don't need it later, we'll drop it": so it's **kept apart** (Taking it out, below). First step: projects, a chat, questions, tasks; then files and what a task changed (hgm-wtnusy).
 Then settings, devices, the agents, their limits and usage (hgm-33a29v; `docs/web-usage.png`), search, quotes, the queue and keys (hgm-zrqf7f; `docs/web-search.png`).
 
+The same page is an app on Electron too, for now to compare: `docs/electron-app.md`; what it does otherwise there is `web/src/shell.ts`.
+
 ## What it's made of
 
 - `web/`: TypeScript, React, Vite, chosen with the user. React because the page is long lists that change by pieces, TypeScript because the protocol is large; both are what an agent writes with the fewest mistakes.

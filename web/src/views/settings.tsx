@@ -11,6 +11,7 @@ import { Icon, type Sign } from "./icons.tsx"
 import { ModelPanel } from "./model.tsx"
 import { mod } from "./keys.tsx"
 import { connectionWords, IconPress, Panel, Sure } from "./parts.tsx"
+import { shell } from "../shell.ts"
 import { useApp, useNow, useWatched, useWide } from "./use.ts"
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="group named"><h2>{title}</h2><div className="plate">{children}</div></section>
@@ -41,9 +42,9 @@ function Sheet({ title, to, top, children }: { title: string; to: Route; /** Wha
 /** The browser's language as the app calls the system's. */
 function browsers(): string { const t = firstOf(navigator.languages); return t === "ru" ? tr("Russian", "русский") : t === "en" ? tr("English", "английский") : tongueName[t] }
 function LanguageRow() {
-  const now = chosenTongue() ?? "", name = (t: string) => t ? tongueName[t as keyof typeof tongueName] : tr("As in the browser", "Как в браузере"), title = tr("Language", "Язык")
+  const now = chosenTongue() ?? "", name = (t: string) => t ? tongueName[t as keyof typeof tongueName] : shell ? tr("System", "Как в системе") : tr("As in the browser", "Как в браузере"), title = tr("Language", "Язык")
   return <label className="plate-row setting"><Chosen name={title} value={name(now)} sign={<Icon of="upDown" size={13} />} />
-    <small>{now ? tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.") : tr(`As in this browser, now ${browsers()}.`, `Как в этом браузере, сейчас ${browsers()}.`)}</small>
+    <small>{now ? tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.") : shell ? tr(`As in the system, now ${browsers()}.`, `Как в системе, сейчас ${browsers()}.`) : tr(`As in this browser, now ${browsers()}.`, `Как в этом браузере, сейчас ${browsers()}.`)}</small>
     <select aria-label={title} value={now} onChange={e => chooseTongue(tongues.find(x => x === e.target.value))}>{["", ...tongues].map(t => <option key={t} value={t}>{name(t)}</option>)}</select></label>
 }
 /** How the page reaches the computer: the one given by the computer itself is open only on it (docs/web-calls.md). */
@@ -85,7 +86,7 @@ export function SettingsPage() {
         note={sleep.off ? trc("Sleep on the Mac is already off right now, without Lunokod: it stays awake whatever is chosen here.", "Сейчас сон на Маке уже отключён без Lunokod: он не заснёт, что бы здесь ни было выбрано.") : undefined} on={!!s.stay_awake} set={stay_awake => app.set({ stay_awake })} />}
       <Opens name={tr("Agents and usage", "Агенты и расход")} value={agentsWord(ready)} to={hrefOf({ at: "usage" })} />
       <Opens name={tr("Devices", "Устройства")} value={tied ? `${tied}` : undefined} to={hrefOf({ at: "devices" })} />
-      <button className="plate-row" onClick={() => app.remote ? go({ at: "computer" }) : leave(true)}><b className="bad">{tr("Disconnect this browser", "Отключить этот браузер")}</b></button>
+      <button className="plate-row" onClick={() => app.remote ? go({ at: "computer" }) : leave(true)}><b className="bad">{shell ? tr("Disconnect this device", "Отключить это устройство") : tr("Disconnect this browser", "Отключить этот браузер")}</b></button>
     </Section>
     {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “~/.local/bin/lunokod web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «~/.local/bin/lunokod web» в его Терминале.")}
       yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onYes={() => { leave(false); app.leave() }} onNo={() => leave(false)} />}
@@ -99,10 +100,11 @@ function InBrowser() {
   const { notes } = useApp()
   useWatched(notes)
   if (!notes.can) return null
-  return <Switch name={tr("In this browser", "В этом браузере")} on={notes.on} set={on => notes.set(on)}
-    words={tr("Questions, answers and finished tasks, while this page is open, even in the background.", "Вопросы, ответы и готовые задачи, пока эта страница открыта, хотя бы в фоне.")}
+  return <Switch name={shell ? tr("On this computer", "На этом компьютере") : tr("In this browser", "В этом браузере")} on={notes.on} set={on => notes.set(on)}
+    words={shell ? tr("Questions, answers and finished tasks, also with the window closed, until you quit Lunokod.", "Вопросы, ответы и готовые задачи, в том числе с закрытым окном, пока вы не вышли из Lunokod.") : tr("Questions, answers and finished tasks, while this page is open, even in the background.", "Вопросы, ответы и готовые задачи, пока эта страница открыта, хотя бы в фоне.")}
     note={notes.refused ? tr("The browser forbids them for this page: allow notifications in its settings for this site.", "Браузер запретил их этой странице: разрешите уведомления в его настройках для этого сайта.")
       : notes.tooOld ? tr("Update the computer", "Обновите компьютер")
+      : notes.on && shell ? tr("If none appear, allow Lunokod's notifications in the computer's own settings.", "Если они не появляются, разрешите уведомления Lunokod в настройках самого компьютера.")
       : notes.on ? tr("If none appear, allow this browser's notifications in the computer's own settings.", "Если они не появляются, разрешите уведомления браузера в настройках самого компьютера.") : undefined} />
 }
 
@@ -140,5 +142,5 @@ export function DevicesPage() {
   return <><p className="muted">{tr(`Connected to ${got.computer}. Each sees all the chats and can give the agents work.`, `Подключены к компьютеру ${got.computer}. Каждое видит все чаты и может давать агентам работу.`)}</p>
     <div className="plate">{got.devices.map(d => <div className="plate-row" key={d.id}><Icon of={signs[d.kind ?? ""] ?? "phone"} size={22} color="var(--muted)" /><span className="grow"><b className="cut">{d.name}</b><small style={{ color: d.me || d.online ? "var(--green)" : undefined }}>{here(d)}</small>
       {d.old && d.app && <small>{tr(`Lunokod ${d.app}: update the app there`, `Lunokod ${d.app}: обновите там приложение`)}</small>}</span></div>)}</div>
-    <p className="fine">{tr("Devices are added, renamed and removed in the app on a phone or a computer, not in a browser.", "Добавить, переименовать или убрать устройство можно в приложении на телефоне или компьютере, но не в браузере.")}</p></>
+    <p className="fine">{shell ? tr("Devices are added, renamed and removed in the app on a phone.", "Добавить, переименовать или убрать устройство можно в приложении на телефоне.") : tr("Devices are added, renamed and removed in the app on a phone or a computer, not in a browser.", "Добавить, переименовать или убрать устройство можно в приложении на телефоне или компьютере, но не в браузере.")}</p></>
 }

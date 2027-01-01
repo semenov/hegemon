@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "./app.ts"
 import { startLanguage, tongue } from "./model/language.ts"
 import { type Computer, computers, currentOf, pairLink, rename } from "./net/computers.ts"
+import { menuWords, shell } from "./shell.ts"
 import { RELAY, through } from "./net/relay.ts"
 import { newKey } from "./net/seal.ts"
 import "./style.css"
@@ -19,6 +20,7 @@ addEventListener("hashchange", () => { if (isLink()) location.reload() })
 
 await startLanguage()
 document.documentElement.lang = tongue
+shell?.menu(menuWords())
 const root = createRoot(document.getElementById("root")!)
 
 async function start() {

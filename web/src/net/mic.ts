@@ -1,6 +1,7 @@
 import { type Mic, MicTrouble } from "../model/dictation.ts"
 import { tr } from "../model/language.ts"
 import { Resampler } from "../model/sound.ts"
+import { shell } from "../shell.ts"
 
 const OPENING = 3_000, SILENT = 1_500
 
@@ -32,7 +33,7 @@ export async function openMic(): Promise<Mic> {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } })
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "?"
-    throw new MicTrouble(name === "NotAllowedError" || name === "SecurityError" ? tr("The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.", "У браузера нет доступа к микрофону. Разрешите его в настройках браузера для этой страницы, а самому браузеру — в настройках конфиденциальности устройства.")
+    throw new MicTrouble(name === "NotAllowedError" || name === "SecurityError" ? shell ? tr("Lunokod has no leave to use the microphone. Allow it in the computer's privacy settings.", "У Lunokod нет доступа к микрофону. Разрешите его в настройках конфиденциальности компьютера.") : tr("The browser has no leave to use the microphone. Allow it in the browser's settings for this page, and for the browser itself in the device's privacy settings.", "У браузера нет доступа к микрофону. Разрешите его в настройках браузера для этой страницы, а самому браузеру — в настройках конфиденциальности устройства.")
       : name === "NotFoundError" ? tr("No microphone", "Нет микрофона") : tr("The microphone didn't turn on. Another app may have it: close that one and try once more.", "Микрофон не включился. Возможно, он занят другим приложением: закройте его и попробуйте ещё раз."))
   }
   const track = stream.getAudioTracks()[0], context = new AudioContext(), to = new Resampler(context.sampleRate)

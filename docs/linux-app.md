@@ -3,6 +3,8 @@
 The user, Dec 31, asked whether the window for Linux is to be made of the Android app and not as a web version: "Yes, on the basis of Android". A web version was talked over and turned down.
 So it's **one interface in Kotlin for Android and the computer**, drawn by Compose: Google's on Android, JetBrains' Compose Multiplatform on a computer. ![The window](linux-app.png)
 
+**Since Jan 2 it's being compared** with the browser's page in Electron, and one of them stays: `docs/electron-app.md`. As an app on the Mac: `tools/compose-mac.py`.
+
 What there is: the list, chats (reading, writing, answers, questions), tasks, the inbox, usage, files, settings, several computers: every screen of the Android app.
 
 ## Where the code lies
