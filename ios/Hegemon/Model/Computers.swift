@@ -22,7 +22,7 @@ final class Computers {
     private(set) var all = Macs.all
     @ObservationIgnored private var stores: [String: AppStore] = [:]
     @ObservationIgnored private var watching: Task<Void, Never>?
-    @ObservationIgnored private var active = false
+    @ObservationIgnored private(set) var active = false
 
     /// The menu with the computers is open.
     @ObservationIgnored private var watched = false

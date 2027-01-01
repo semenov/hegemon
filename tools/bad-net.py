@@ -13,6 +13,7 @@ ask for, `direct` (<port>+3, the app straight to the server). The relay itself i
   /relay?do=off|on
   /heard?text=<words>   how many times the agent was given a message with them
   /link   the pairing link, anew each time;  /log   what was ordered
+  /port   the server's own for the direct way: without the server it refuses, as the real one does, while the door at <port>+3 takes all
 """
 import atexit, http.server, json, os, random, signal, socket, subprocess, sys, threading, time, urllib.parse
 
@@ -206,6 +207,7 @@ def order(path, q):
     elif path == "/link":
         out = subprocess.run([setting("hegemon"), "pair", "--no-wait"], env=env, capture_output=True, text=True).stdout
         return next(w for w in out.split() if w.startswith("hegemon://"))
+    elif path == "/port": return str(ways["direct"].to)
     elif path == "/log": return "\n".join(ordered)
     elif path == "/stop": threading.Timer(0.2, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
     else: raise KeyError(path)

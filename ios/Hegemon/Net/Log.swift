@@ -61,11 +61,16 @@ enum Log {
         return h
     }())
 
+    private static let today = OSAllocatedUnfairLock(initialState: "")
+
     static func probe(_ text: String) {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
-        let line = f.string(from: .now) + "  " + text + "\n"
-        file.withLock { _ = try? $0?.write(contentsOf: Data(line.utf8)) }
+        let now = Date.now, line = f.string(from: now) + "  " + text + "\n"
+        f.dateFormat = "yyyy-MM-dd"
+        let day = f.string(from: now)
+        let new = today.withLock { t in defer { t = day }; return t != day }
+        file.withLock { _ = try? $0?.write(contentsOf: Data(((new ? "day: \(day)\n" : "") + line).utf8)) }
     }
     #else
     /// Nothing in a release. It's there so that a forgotten `#if DEBUG` around a call doesn't break its build.

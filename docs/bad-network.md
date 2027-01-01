@@ -21,6 +21,26 @@ hgm-zr24p8, Dec 31. What must hold on any network: a message is never lost and n
 - The relay wasn't changed: its limits (4 MB a frame, 30 s a write, a ping answered in 15 s) hold for parts.
 - Android has the same since hgm-pjvdrb: Android, below.
 
+## Measured: how soon the iPhone is back (hgm-5e4zft, Jan 1)
+
+The user's own phone, its `probe.log` of 40 hours (copied off, docs/testing.md), by `tools/returns.py <probe.log>`. Seconds from iOS opening the app to a connection:
+
+| | times | half | 9 of 10 | worst |
+|---|---|---|---|---|
+| back on the screen, all | 258 | 0.36 | 0.64 | 1.43 |
+| away 1 to 10 minutes | 86 | 0.39 | 1.09 | 1.43 |
+| away over an hour, a night too | 5 | 0.25 | 0.33 | 0.33 |
+| lost while open: nearly always the server's restart | 15 | 1.53 | 4.73 | 9.76 |
+
+- **The server's restart, with the app open**: the server listened again within a second, the phone came back after 1.5 s, three times after 4.7 to 9.8. `NWConnection` doesn't fail when it's refused, it goes to `.waiting` and doesn't try again by itself.
+  So the relay waited out its 1.2 s, and if it said "offline" (the server wasn't back there yet), all waited 4 s for the hanging direct try. Now a refusal is a failure (`RelayConnection.Refused`), the relay goes at once, and the direct way is tried again every 0.2 s for 2 s beside it.
+- **Most of a return was iOS's opening animation**, 0.2 to 0.9 s: the connection began when the app was `.active`. Now at `.inactive`, on the way from the background (`RootView.early`).
+- **A dead connection that doesn't say so** was pinged for 4 s (up to 10) on coming back or in another network. Now 1.5 s, or as long as connecting took if that was longer (`RelayConnection.back`). In those 40 hours it never happened: iOS told of each dead one itself.
+- **The app's log says it itself now**: "back after 345 s: on in 0.31 s, tries 1, chats open 1, direct" (also "started", "connection again", "asked anew"), "network: Wi-Fi, cellular", and the day ("day: 2027-01-01").
+  "On" is when the list and the open chats are asked for and answered; what's new in them comes right behind that answer.
+- Not in that log, so not known: returns over cellular (nearly all were at home), and anything before Dec 31, 02:27.
+- The relay wasn't the reason for any of them.
+
 ## Android
 
 hgm-pjvdrb, Dec 31: the same behavior and numbers (`RelayConnection.kt`, `Outbox.kt`, `Store.kt`). What differs:

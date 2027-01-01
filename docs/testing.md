@@ -168,6 +168,7 @@ Debug builds write a probe log on the phone, `Documents/probe.log` (`Log.probe`,
 with its caller, scroll phases. The phone's own log needs root, so copy this one off:
 `xcrun devicectl device copy from --device <phone> --domain-type appDataContainer
 --domain-identifier ai.semenov.hegemon --source Documents/probe.log --destination /tmp/probe.log`.
+How soon the app was connected again each time: `tools/returns.py <probe.log>` (`docs/bad-network.md`, Measured).
 It showed a screenshot hiding the keyboard is iOS 26's full-screen preview taking focus (and
 giving it back), not Tower.
 **How fast the chat scrolls** (hgm-367xp2, Dec 25). Debug builds measure frames while a chat is scrolled (`Net/Frames.swift`) and write into the probe log: each

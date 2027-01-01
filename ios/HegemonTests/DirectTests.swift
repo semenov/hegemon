@@ -44,6 +44,39 @@ final class DirectTests: XCTestCase {
         XCTAssertEqual(computer.done.map(\.path), ["/api/version", "/api/x", "/api/x", "/api/x"])
     }
 
+    /// The server starts anew: nobody listens for a moment, and the relay says the computer is away. It's tried again there, not waited for.
+    func testRefusedThenThere() async throws {
+        let relay = PretendComputer()
+        relay.closes = 4404
+        computer.refuses = 3
+        let c = RelayConnection(mac: computer.paired, near: PretendComputer.near(computer)) { _ in relay.socket() }
+        await c.keep(phone.rawRepresentation)
+        let t = Date.now
+        try await c.connectIfNeeded()
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 2)
+        let way = await way(c)
+        XCTAssertEqual(way, .direct)
+        XCTAssertEqual(relay.sockets.count, 1)
+        XCTAssertEqual(computer.sockets.count, 4)
+    }
+
+    /// Refused for good: the relay is there at once, without the direct way's head start, and nothing hangs without it either.
+    func testRefused() async throws {
+        Macs.defaults.set(Way.direct.rawValue, forKey: "directLast." + computer.id) // 1.2 s ahead
+        let nobody = PretendComputer()
+        nobody.refuses = 1000
+        let c = await computer.connection(near: PretendComputer.near(nobody))
+        var t = Date.now
+        try await get(c)
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 0.8)
+        let away = PretendComputer()
+        away.closes = 4404
+        let d = await away.connection(near: PretendComputer.near(nobody))
+        t = .now
+        do { try await d.connectIfNeeded(); XCTFail("nobody is there") } catch { XCTAssertEqual(error as? RelayConnection.RelayError, .offline) }
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 3.2)
+    }
+
     /// Going over from the relay: the stranger isn't gone to, the computer is.
     func testGoingOver() async throws {
         for (who, count) in [(stranger, 1), (computer, 2)] {

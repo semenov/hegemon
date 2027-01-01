@@ -107,6 +107,9 @@ final class AppStore {
     @ObservationIgnored private var lostAt: Date?
     /// Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting".
     private static let patience = 7.0
+    /// The app has come back to the screen, and nothing is subscribed anew yet; when it left it.
+    @ObservationIgnored private var isBack = false
+    @ObservationIgnored private var leftAt: Date?
 
     /// How this computer is reached now, or was last.
     private(set) var way: Way?
@@ -176,6 +179,7 @@ final class AppStore {
         attach()
         if !active { // back from the background: at once, not after the pause it was in, and what was wrong then may be over
             stopReconnecting()
+            isBack = true
             if case .offline(let t) = connection, t != .removed { connection = .connecting }
         }
         active = true
@@ -205,6 +209,7 @@ final class AppStore {
         nextPause = 0
         pausing?.cancel()
         Task {
+            await conn.back()
             await conn.check()
             tryDirect()
         }
@@ -252,6 +257,7 @@ final class AppStore {
     }
 
     func pause() {
+        if active { leftAt = .now }
         active = false
         healthTask?.cancel()
     }
@@ -260,14 +266,19 @@ final class AppStore {
     func reconnect() {
         guard reconnectTask == nil else { return }
         if lostAt == nil { lostAt = .now }
+        let back = isBack, only = connection == .online // nothing was lost: back from the notification centre, or over to the other way
+        isBack = false
         reconnectTask = Task { [weak self] in
             self?.nextPause = 0
+            var tries = 1
+            if back { await self?.conn?.back() }
             while let self, self.active, !Task.isCancelled {
                 do {
                     try await self.subscribeAll()
                     guard !Task.isCancelled else { return }
                     // From here to the end nothing comes in between: a loss after this begins a new one.
                     guard self.subscribed != nil else { throw RelayConnection.RelayError.connectionLost }
+                    self.tellFresh(back, only, tries)
                     self.lostAt = nil
                     withAnimation(.snappy) { self.connection = .online }
                     ShareInbox.shared.start()
@@ -275,6 +286,7 @@ final class AppStore {
                     break
                 } catch {
                     guard !Task.isCancelled else { return } // another connection by now
+                    tries += 1
                     let trouble = Trouble(error)
                     if trouble == .removed || trouble == .oldApp || Date.now.timeIntervalSince(self.lostAt ?? .now) >= Self.patience {
                         withAnimation(.snappy) { self.connection = .offline(trouble) } // stays while it goes on trying
@@ -292,6 +304,15 @@ final class AppStore {
             guard !Task.isCancelled else { return }
             self?.reconnectTask = nil
         }
+    }
+
+    /// How long it took from the loss, or from the app's return, till the list and the open chats were asked for anew and answered: by these lines
+    /// real returns are measured (docs/bad-network.md, Measured).
+    private func tellFresh(_ back: Bool, _ only: Bool, _ tries: Int) {
+        let took = Date.now.timeIntervalSince(lostAt ?? .now), chats = open.count
+        let away = back ? leftAt.map { Int(Date.now.timeIntervalSince($0)) } : nil
+        let what: LogWords = back ? away.map { "back after \($0) s" } ?? "started" : only ? "asked anew" : "connection again"
+        Log.add("\(what): on in \(took, "%.2f") s, tries \(tries), chats open \(chats), \(ours: way?.rawValue ?? "no way")")
     }
 
     private func stopReconnecting() {

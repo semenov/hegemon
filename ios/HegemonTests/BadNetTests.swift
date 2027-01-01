@@ -47,14 +47,15 @@ import XCTest
     private var phones: [Phone] = []
 
     /// `near`: at home, where the computer can be reached directly.
-    private func phone(near: Bool = false, chat: String? = nil, patience: Double = 20) async throws -> Phone {
+    /// `bare`: there, with nothing in between, so that a server that isn't there refuses.
+    private func phone(near: Bool = false, bare: Bool = false, chat: String? = nil, patience: Double = 20) async throws -> Phone {
         let said = try await order("link")
         let link = try XCTUnwrap(PairLink(said))
         let key = Curve25519.KeyAgreement.PrivateKey()
         Self.links += 1
         try await RelayConnection.tie(link, phone: key, name: "Phone \(Self.links)", ends: []).socket.close()
-        let p = port
-        let c = RelayConnection(mac: link.mac, near: .init(ends: { _ in near ? [.hostPort(host: "127.0.0.1", port: .init(integerLiteral: UInt16(p + 3)))] : [] }))
+        let own = bare ? UInt16(try await order("port")) : nil, p = own ?? UInt16(port + 3)
+        let c = RelayConnection(mac: link.mac, near: .init(ends: { _ in near ? [.hostPort(host: "127.0.0.1", port: .init(integerLiteral: p))] : [] }))
         await c.keep(key.rawRepresentation)
         RelayConnection.use(c, for: link.macID)
         let ph = Phone(AppStore(mac: link.mac), c)
@@ -304,6 +305,24 @@ import XCTest
         let t = Date.now
         ask(p, "F2")
         try await row("the server started anew, a message right then", p, ["F2"], since: t)
+    }
+    /// At home, by the direct way: the server goes over to a new version, and then it's away for 6 s, as after a crash.
+    func testServerRestartsAtHome() async throws {
+        let p = try await phone(near: true, bare: true)
+        XCTAssertEqual(p.store.way, .direct)
+        for n in 1...3 {
+            _ = try await order("server?do=restart")
+            let t = Date.now
+            ask(p, "F6\(n)")
+            try await row("at home, the server started anew", p, ["F6\(n)"], since: t)
+        }
+        _ = try await order("server?do=off")
+        await pause(6)
+        _ = try await order("server?do=on")
+        let t = Date.now
+        ask(p, "F7")
+        try await row("at home, the server away for 6 s", p, ["F7"], since: t)
+        XCTAssertEqual(p.store.way, .direct)
     }
     func testComputerSleeps() async throws {
         let p = try await phone()

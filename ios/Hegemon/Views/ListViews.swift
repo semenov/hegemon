@@ -41,6 +41,8 @@ struct RootView: View {
     @State private var pairLink: PairLink?
     /// On the way to a tapped notification's place (`go`).
     @State private var going: Task<Void, Never>?
+    /// The connection was begun before the app was all on the screen.
+    @State private var early = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -147,7 +149,12 @@ struct RootView: View {
             #if DEBUG
             Log.probe("scene: \(phase)")
             #endif
-            if phase == .active { Computers.shared.start() } else if phase == .background { Computers.shared.pause() }
+            switch phase {
+            case .background: early = false; Computers.shared.pause()
+            case .inactive: // on its way to the screen, while iOS opens it for half a second: by then all is fresh. On its way off it's at work already
+                if !Computers.shared.active { early = true; Computers.shared.start() }
+            default: if early { early = false } else { Computers.shared.start() }
+            }
         }
         .task {
             #if DEBUG

@@ -34,6 +34,8 @@ final class PretendComputer: @unchecked Sendable {
     var mute = false
     /// How many of the next connections lead nowhere: nothing is answered.
     var hangs = 0
+    /// How many of the next ones are refused at its address: the server isn't there yet.
+    var refuses = 0
     /// It doesn't answer pings.
     var deaf = false
     /// Another computer than the one the device is tied to.
@@ -175,6 +177,10 @@ final class PretendComputer: @unchecked Sendable {
                     else { waiting = c }
                 }
             }
+        }
+        func ready() async throws {
+            let no = lock.withLock { defer { if computer.refuses > 0 { computer.refuses -= 1 } }; return computer.refuses > 0 }
+            if no { throw RelayConnection.Refused() }
         }
         func ping() async throws {
             if lock.withLock({ computer.deaf }) { try await Task.sleep(for: .seconds(30)) }

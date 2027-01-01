@@ -67,6 +67,10 @@ final class Direct {
                 return true
             }
             guard other else { return }
+            let kinds = p.availableInterfaces.map { i in
+                switch i.type { case .wifi: "Wi-Fi"; case .cellular: "cellular"; case .wiredEthernet: "wire"; default: "other" }
+            }
+            Log.add("network: \(ours: p.status == .satisfied ? kinds.joined(separator: ", ") : "none")")
             Task { @MainActor in
                 if Direct.shared.near != near { withAnimation(.snappy) { Direct.shared.near = near } }
                 Direct.shared.changed?()
@@ -174,7 +178,7 @@ final class Direct {
 final class DirectSocket: RelaySocket, @unchecked Sendable {
     private let nw: NWConnection
     private let q = DispatchQueue(label: "ai.semenov.hegemon.direct")
-    private struct State { var waiting: CheckedContinuation<Void, Error>?; var up: Bool?; var code = 0 }
+    private struct State { var waiting: CheckedContinuation<Void, Error>?; var up: Bool?; var code = 0; var refused = false }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     init(_ end: NWEndpoint) {
@@ -198,8 +202,12 @@ final class DirectSocket: RelaySocket, @unchecked Sendable {
             case .ready:
                 Direct.permitted(true)
                 self.settle(true)
-            case .waiting: // the system tries on by itself, as it does while its question is on the screen
-                if self.nw.currentPath?.unsatisfiedReason == .localNetworkDenied { Direct.permitted(false) }
+            case .waiting(let e): // the system tries on by itself, as it does while its question is on the screen
+                if case .posix(.ECONNREFUSED) = e { // but not again before the network changes: nobody listens there, the server is starting anew say
+                    self.state.withLock { $0.refused = true }
+                    self.settle(false)
+                    self.nw.cancel()
+                } else if self.nw.currentPath?.unsatisfiedReason == .localNetworkDenied { Direct.permitted(false) }
             case .failed: self.settle(false); self.nw.cancel()
             case .cancelled: self.settle(false)
             default: break
@@ -223,8 +231,9 @@ final class DirectSocket: RelaySocket, @unchecked Sendable {
             defer { s.waiting = nil }
             return s.waiting
         }
-        if up { c?.resume() } else { c?.resume(throwing: RelayConnection.RelayError.connectionLost) }
+        if up { c?.resume() } else { c?.resume(throwing: why) }
     }
+    private var why: Error { state.withLock { $0.refused } ? RelayConnection.Refused() : RelayConnection.RelayError.connectionLost }
 
     /// Returns once it's open. Waits for as long as nobody closes it.
     func ready() async throws {
@@ -233,7 +242,7 @@ final class DirectSocket: RelaySocket, @unchecked Sendable {
                 if s.up == nil { s.waiting = c }
                 return s.up
             }
-            if up == true { c.resume() } else if up == false { c.resume(throwing: RelayConnection.RelayError.connectionLost) }
+            if up == true { c.resume() } else if up == false { c.resume(throwing: why) }
         }
     }
 

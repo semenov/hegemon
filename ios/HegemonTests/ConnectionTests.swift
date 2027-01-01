@@ -96,6 +96,18 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(computer.sockets.count, 2)
     }
 
+    /// Back on the screen with a connection that's dead and doesn't say so: it isn't waited for as long as in the middle of work.
+    func testDeadWhenBack() async throws {
+        let c = await computer.connection { $0.ping = 3; $0.back = 0.1; $0.idle = 0 }
+        try await c.connectIfNeeded()
+        computer.deaf = true
+        await c.back()
+        let t = Date.now
+        let n = try await c.connectIfNeeded()
+        XCTAssertEqual(n, 2)
+        XCTAssertLessThan(Date.now.timeIntervalSince(t), 1.5)
+    }
+
     // MARK: A bad network (docs/bad-network.md)
 
     /// The first one hangs, as one begun in a lift: another beside it comes through long before the first one's time is over.

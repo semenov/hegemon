@@ -90,6 +90,10 @@ actor RelayConnection {
         var another: TimeInterval = 4
         /// A request unanswered for this long, with not a word from the computer since: is it there at all?
         var doubt: TimeInterval = 8
+        /// A ping on coming back to the app or into another network: there the old connection is more often dead than slow.
+        var back: TimeInterval = 1.5
+        /// Who refuses at the computer's address is asked again for this long, beside the relay: a server going over to a new version is there within a second.
+        var refused: TimeInterval = 2
         /// The computer's word on that takes this long at most.
         var word: TimeInterval = 6
         /// Before the second try when the relay says the Mac is offline (the Mac reconnects).
@@ -131,6 +135,8 @@ actor RelayConnection {
     private var lastWord = Date.distantPast
     /// How long a ping may take here, by how long connecting took.
     private var patience: TimeInterval = 4
+    /// The same just back, until then.
+    private var hurry: TimeInterval = 4, hurryUntil = Date.distantPast
     private var asking: Task<Bool, Never>?
     private var doubting = false
 
@@ -425,7 +431,7 @@ actor RelayConnection {
     private func answers(_ s: any RelaySocket) async -> Bool {
         let began = Date.now
         do {
-            try await Self.within(max(timing.ping, patience), on: s, closing: false) { try await s.ping() }
+            try await Self.within(began < hurryUntil ? hurry : max(timing.ping, patience), on: s, closing: false) { try await s.ping() }
             if s === socket { lastHeard = .now }
             return s === socket
         } catch {
@@ -444,6 +450,9 @@ actor RelayConnection {
         _ = await alive()
     }
 
+    /// The app is on the screen again, or the network is another: what there is has to prove itself quickly.
+    func back() { hurryUntil = .now + 3 }
+
     private func connect() async throws {
         guard let relay = mac.relay, let macKey = mac.macKey,
               let raw = Keychain.get(mac.keyAccount) ?? kept,
@@ -454,7 +463,9 @@ actor RelayConnection {
         do {
             let (opened, way) = try await open(relay: relay, macKey: macKey, phone: phone)
             // A ping is one way there and back, opening took three or four.
-            patience = timing.ping < 1 ? timing.ping : min(max(timing.ping, Date.now.timeIntervalSince(started)), 10)
+            let took = Date.now.timeIntervalSince(started)
+            patience = timing.ping < 1 ? timing.ping : min(max(timing.ping, took), 10)
+            hurry = min(max(timing.back, took), patience)
             take(opened, way, moved: false)
             Log.add("connected to \(mac.name) in \(Date.now.timeIntervalSince(started), "%.2f")s, \(ours: way.rawValue) (api \(opened.api))")
         } catch {
@@ -480,7 +491,7 @@ actor RelayConnection {
 
     /// Both ways, the direct one a little ahead: whichever is open first, and the direct one is only once the computer has shown that it's itself. Away from home the direct one costs a moment, once for each network.
     private func open(relay: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey) async throws -> (Opened, Way) {
-        let id = mac.id, (deadline, another, connector, near) = (timing.handshake, timing.another, connector, near)
+        let id = mac.id, (deadline, another, again, connector, near) = (timing.handshake, timing.another, timing.refused, connector, near)
         let ends = near.ends(id)
         guard !ends.isEmpty else {
             return (try await Self.throughRelay(relay, macID: id, macKey: macKey, phone: phone, deadline: deadline, another: another, connector: connector), .relay)
@@ -490,7 +501,7 @@ actor RelayConnection {
         let head = Direct.headStart(id)
         let wait = Task { _ = try? await Task.sleep(for: .seconds(head)) }
         let d = Task {
-            do { sink.yield((.direct, .success(try await Self.directly(ends, macID: id, macKey: macKey, phone: phone, pairing: nil, near: near)))) } catch {
+            do { sink.yield((.direct, .success(try await Self.directly(ends, macID: id, macKey: macKey, phone: phone, pairing: nil, near: near, again: again) { wait.cancel() }))) } catch {
                 Direct.failed(id)
                 sink.yield((.direct, .failure(error)))
                 wait.cancel() // the relay's turn at once
@@ -722,6 +733,9 @@ actor RelayConnection {
     /// Who said "welcome" couldn't show that it's the computer: somebody else at its address, or it went away just then.
     struct Unproven: Error {}
 
+    /// The address is right as far as it goes, but nobody listens there.
+    struct Refused: Error {}
+
     /// What the computer's refusal is: by its code, and from a server before Dec 31, which gives none, by the words it always used.
     static func refusal(_ why: String, code: String?) -> RelayError {
         switch code ?? (why == "not paired" ? "not_paired" : why.hasPrefix("This app is too old") ? "app_too_old" : "") {
@@ -817,15 +831,38 @@ actor RelayConnection {
     }
 
     /// The same straight to the computer, at the first of these addresses where it is. One of them may be another device's by now, so it counts only
-    /// once the computer has shown that it's itself (`proven`).
+    /// once the computer has shown that it's itself (`proven`). Where it's refused it's tried again for so long (`again`), and the first refusal is told.
     static func directly(_ ends: [NWEndpoint], macID: String, macKey: Data, phone: Curve25519.KeyAgreement.PrivateKey,
-                         pairing: Pairing?, patience: TimeInterval = 4, near: Near = Near()) async throws -> Opened {
-        let sockets = ends.map(near.socket)
+                         pairing: Pairing?, patience: TimeInterval = 4, near: Near = Near(), again: TimeInterval = 0,
+                         refused: @escaping @Sendable () -> Void = {}) async throws -> Opened {
+        let made = OSAllocatedUnfairLock(initialState: [any RelaySocket]()), began = Date.now
         let (came, sink) = AsyncStream<(any RelaySocket)?>.makeStream()
-        for s in sockets { Task { sink.yield((try? await s.ready()) == nil ? nil : s) } }
+        let opening = ends.map { end in
+            Task {
+                while !Task.isCancelled {
+                    let s = near.socket(end)
+                    made.withLock { $0.append(s) }
+                    if Task.isCancelled { s.close() } // those there were have been closed by now
+                    do {
+                        try await s.ready()
+                        sink.yield(s)
+                        return
+                    } catch {
+                        guard error is Refused else { break }
+                        refused()
+                        guard Date.now.timeIntervalSince(began) < again, (try? await Task.sleep(for: .seconds(0.2))) != nil else { break }
+                    }
+                }
+                sink.yield(nil)
+            }
+        }
         let limit = Task { if (try? await Task.sleep(for: .seconds(patience))) != nil { sink.finish() } }
-        var won: (any RelaySocket)?, why: Error = RelayError.connectionLost, left = sockets.count
-        defer { limit.cancel(); for s in sockets where s !== won { s.close() } }
+        var won: (any RelaySocket)?, why: Error = RelayError.connectionLost, left = ends.count
+        defer {
+            limit.cancel()
+            opening.forEach { $0.cancel() }
+            for s in made.withLock({ $0 }) where s !== won { s.close() }
+        }
         for await s in came {
             // One after another: a code is good for one handshake.
             if let s {
