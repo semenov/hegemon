@@ -955,18 +955,34 @@ func TestUse(t *testing.T) {
 		cmd.Env = append(os.Environ(), "HEGEMON_LOCKS="+filepath.Join(dir, "locks"))
 		return cmd
 	}
-	first := use("phone,sim", "echo a >> "+log+"; sleep 1.5; echo b >> "+log)
+	free := filepath.Join(dir, "free") // the first holds them till then, however slow the computer
+	first := use("phone,sim", "echo a >> "+log+"; while [ ! -e "+free+" ]; do sleep 0.1; done; echo b >> "+log)
 	if err := first.Start(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { write(t, free, "") })
 	waitFor(t, "first", func() bool { return read(log) != "" })
 	out, err := use("other", "echo free").CombinedOutput()
 	if err != nil || string(out) != "free\n" || read(log) != "a\n" {
 		t.Fatal(string(out), err)
 	}
-	out, err = use("phone", "echo c >> "+log+"; exit 3").CombinedOutput()
-	if err == nil || err.(*exec.ExitError).ExitCode() != 3 || read(log) != "a\nb\nc\n" || !strings.Contains(string(out), "waiting for phone") {
-		t.Fatal(read(log), string(out), err)
+	said, err := os.Create(filepath.Join(dir, "said"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer said.Close()
+	second := use("phone", "echo c >> "+log+"; exit 3")
+	second.Stdout, second.Stderr = said, said
+	if err := second.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the second waits", func() bool { return strings.Contains(read(said.Name()), "waiting for phone") })
+	if read(log) != "a\n" {
+		t.Fatal("it didn't wait: ", read(log))
+	}
+	write(t, free, "")
+	if err := second.Wait(); err == nil || second.ProcessState.ExitCode() != 3 || read(log) != "a\nb\nc\n" {
+		t.Fatal(read(log), read(said.Name()), err)
 	}
 	first.Wait()
 }
