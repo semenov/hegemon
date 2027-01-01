@@ -46,12 +46,13 @@ import androidx.navigation3.ui.NavDisplay
         val shots: suspend (String, String, Boolean) -> ByteArray = remember(store) { store::questionPicture }
         // The list beside the pages, where there's room (Beside.kt)
         val wide = remember { mutableStateOf(false) }; val list = @Composable { HomePage(computers, now, pages.onTopics(id), { pages.turn(id, it) }, pages.seeking, { pages.seeking = false }) { r -> if (r is Route.Pair) tying.error = null; if (wide.value) pages.beside(id, r) else pages.go(id, r) } }
-        @Composable fun Shown(open: List<Route>) = NavDisplay(open, onBack = back) { r -> NavEntry(r) { CompositionLocalProvider(LocalShots provides shots, LocalLeaving provides if (wide.value) Leaving.of(pages.of(id).drop(1), r) else Leaving.Back) { when (r) {
+        @Composable fun Shown(open: List<Route>) = NavDisplay(open, onBack = back) { r -> NavEntry(r) { CompositionLocalProvider(LocalStore provides now, LocalShots provides shots, LocalLeaving provides if (wide.value) Leaving.of(pages.of(id).drop(1), r) else Leaving.Back) { when (r) {
             Route.Home -> if (wide.value) PickOne() else list()
             Route.Settings -> SettingsPage(now, back, go) { pages.home(id); computers.forget(id) }
             Route.Speech -> SpeechPage(now, back)
             Route.Deleted -> DeletedPage(now, back)
             Route.Consent -> ConsentPage(now, back)
+            is Route.Secrets -> SecretsPage(now, r.project, back)
             Route.Devices -> DevicesPage(now, back) { go(Route.AddDevice) }
             Route.AddDevice -> AddDevicePage(now, back)
             Route.Account -> AccountPage(now, back)

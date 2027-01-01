@@ -739,6 +739,7 @@
 "K": "K",
 "Keep it": "キャンセルしない",
 "Keyboard shortcuts": "キーボードショートカット",
+"Keys and tokens its agents can use": "エージェントが使えるキーとトークン",
 "Known after {1}'s next answer": "{1}の次の回答後にわかります",
 "Language": "言語",
 "Last here {1}, {2}": "最終接続{1}、{2}",

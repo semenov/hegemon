@@ -100,7 +100,7 @@ fun stand(box: ItemBox, chat: ChatModel): Stand? {
 }
 
 /** Under what waits for the person: asks about it first, or shows what was said. */
-@Composable private fun Discuss(item: Item, entry: InboxEntry?, on: Boolean = true) {
+@Composable internal fun Discuss(item: Item, entry: InboxEntry?, on: Boolean = true) {
     val taps = LocalTaps.current; val n = entry?.comments ?: 0
     Row(Modifier.clip(CircleShape).clickable(on, role = Role.Button) { taps.entry(item) }.heightIn(min = 40.dp).padding(end = 12.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         val color = if (on) Theme.violet else Theme.faint; val style = ui(13.5, FontWeight.Medium, color)

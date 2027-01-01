@@ -65,6 +65,6 @@ import androidx.compose.ui.unit.dp
         Choice(Glyph.Doc, tr("Files", "Файлы")) { gone { start { files.launch(arrayOf("*/*")) } } }
         Choice(Glyph.Key, tr("Secret", "Секрет")) { gone { secret = true } }
     }
-    if (secret) SecretPanel({ secret = false }) { field.addSecret(it) }
+    if (secret) SecretPanel({ secret = false }, shares = field.sharesSecrets) { s, shared -> field.addSecret(s, shared) }
     field.trouble?.let { Said(tr("Can't attach", "Нельзя прикрепить"), it) { field.trouble = null } }
 }

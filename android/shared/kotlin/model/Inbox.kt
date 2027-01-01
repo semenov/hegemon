@@ -5,7 +5,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The parts of a question, for somebody who has read nothing else. */
-@Immutable @Serializable data class Brief(val happened: String = "", val need: String = "", val then: String = "", val advice: String = "")
+@Immutable @Serializable data class Brief(val happened: String = "", val need: String = "", val then: String = "", val advice: String = "",
+    /** A key to paste in place of an answer, or a secret for the person (Secrets.kt). */ val secret: SecretOnCard? = null) {
+    val card get() = secret?.takeIf { it.known }
+}
 
 /** A picture of a question; `reply`: the ready answer it stands for, none: the whole question's (QuestionPicture.swift). The computer keeps a small one too. */
 @Immutable @Serializable data class QuestionPicture(val id: String, val alt: String = "", val reply: String = "", val w: Int = 1, val h: Int = 1, @SerialName("in_text") val inText: Boolean = false) {
@@ -72,7 +75,7 @@ import kotlinx.serialization.Serializable
 
     companion object {
         /** The entry of an item of a chat; a task's has another. */
-        fun id(chat: String, item: Item) = (when (item.kind) { "ask" -> "a"; "notice" -> "n"; else -> "q" }) + "/$chat/${item.id}"
+        fun id(chat: String, item: Item) = (when (item.kind) { "ask" -> "a"; "notice" -> if (item.secretCard?.asks == true) "q" else "n"; else -> "q" }) + "/$chat/${item.id}"
     }
 }
 

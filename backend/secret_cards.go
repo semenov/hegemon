@@ -260,9 +260,9 @@ func (c *Chat) secretCommand(r localRequest) (string, error) {
 }
 
 func (c *Chat) putGiven(from *Chat, card *SecretCard) (string, error) {
-	text := "The secret " + card.Name + " is ready. To see or copy it, open this chat in Lunokod on an iPhone or an iPad."
+	text := "The secret " + card.Name + " is ready. To see or copy it, open this chat in the Lunokod app."
 	if card.Path != "" {
-		text = "The file " + card.Name + " is ready. To save or send it, open this chat in Lunokod on an iPhone or an iPad."
+		text = "The file " + card.Name + " is ready. To save or send it, open this chat in the Lunokod app."
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -281,7 +281,7 @@ func (c *Chat) putGiven(from *Chat, card *SecretCard) (string, error) {
 		addNotice(c, it, b)
 	}
 	log.Printf("chat %s: a card with a secret", c.meta.ID[:8])
-	return "The user has a card with " + card.Name + " " + where + ": they open it with Face ID, then copy or share it. Say in a few words what it is, without the value.", nil
+	return "The user has a card with " + card.Name + " " + where + ": they unlock it, then copy or share it. Say in a few words what it is, without the value.", nil
 }
 
 // putAsked: a question whose answer is a secret (open_question.go).
@@ -296,7 +296,7 @@ func (c *Chat) putAsked(b Brief) (string, error) {
 		}
 	}
 	it := &Item{ID: c.newID("n"), Kind: "notice", Input: mustJSON(b),
-		Text: "The agent needs the key " + name + ". Paste it in Lunokod on an iPhone or an iPad, or attach it here with the plus button, Secret."}
+		Text: "The agent needs the key " + name + ". Paste it in the Lunokod app, or attach it here with the plus button, Secret."}
 	c.put(it)
 	at := it.TS.UnixMilli()
 	c.meta.QuestionN++

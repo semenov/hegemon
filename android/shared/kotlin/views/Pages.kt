@@ -57,6 +57,8 @@ import kotlinx.serialization.Serializable
     @Serializable data object Consent : Route
     /** The speech models. */
     @Serializable data object Speech : Route
+    /** Those kept on the computer: of a chat's project or topic and those for all; all of them without one. */
+    @Serializable data class Secrets(val project: String? = null) : Route
     @Serializable data object Devices : Route
     @Serializable data object AddDevice : Route
     @Serializable data object Account : Route

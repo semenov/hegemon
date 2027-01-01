@@ -126,7 +126,7 @@ internal val KeyEvent.pastes get() = type == KeyEventType.KeyDown && !isAltPress
         if (paste) Choice(Glyph.Into, tr("Paste", "Вставить")) { leave { Drops.To(field, taking).paste() } }
         Choice(Glyph.Key, tr("Secret", "Секрет")) { leave { secret = true } }
     }
-    if (secret) SecretPanel({ secret = false }) { field.addSecret(it) }
+    if (secret) SecretPanel({ secret = false }, shares = field.sharesSecrets) { s, shared -> field.addSecret(s, shared) }
     field.trouble?.let { Said(tr("Can't attach", "Нельзя прикрепить"), it) { field.trouble = null } }
 }
 
@@ -136,23 +136,29 @@ internal object Picker {
     suspend fun files(title: String): List<File> {
         if (open) return emptyList()
         open = true
-        try { return portal(title) ?: withContext(Dispatchers.Main) { FileDialog(front(), title, FileDialog.LOAD).run { isMultipleMode = true; isVisible = true; files.toList() } } } finally { open = false }
+        try { return portal("choosing files") { over, token -> OpenFile(over, title, mapOf("handle_token" to token, "multiple" to Variant(true))) } ?: withContext(Dispatchers.Main) { FileDialog(front(), title, FileDialog.LOAD).run { isMultipleMode = true; isVisible = true; files.toList() } } } finally { open = false }
+    }
+    /** Where to keep a file, called `name` at first; null: nowhere. The system's window asks itself whether to write over one that's there. */
+    suspend fun place(title: String, name: String): File? {
+        if (open) return null
+        open = true
+        try { return (portal("a place for a file") { over, token -> SaveFile(over, title, mapOf("handle_token" to token, "current_name" to Variant(name))) } ?: withContext(Dispatchers.Main) { FileDialog(front(), title, FileDialog.SAVE).run { file = name; isVisible = true; files.toList() } }).firstOrNull() } finally { open = false }
     }
     private fun front() = java.awt.Window.getWindows().filterIsInstance<ComposeWindow>().firstOrNull { it.isShowing }
 
     /** The desktop's, by its portal: GNOME's in GNOME, KDE's in KDE. Null: there's none, and Java's own is shown, which looks like nothing here. */
-    private suspend fun portal(title: String): List<File>? {
+    private suspend fun portal(what: String, ask: PortalFiles.(over: String, token: Variant<*>) -> DBusPath): List<File>? {
         val over = front()?.let { "x11:%x".format(it.windowHandle) }.orEmpty(); val done = CompletableDeferred<List<File>?>()
         val bus = withContext(Dispatchers.IO) { Bus.open() } ?: return null
         try {
-            val asked = withContext(Dispatchers.IO) { Bus.asked("choosing files") {
+            val asked = withContext(Dispatchers.IO) { Bus.asked(what) {
                 if (bus.owner(NAME) == null) bus.wake(NAME)
                 val token = "lunokod" + UUID.randomUUID().toString().replace("-", ""); val at = "/org/freedesktop/portal/desktop/request/${bus.conn.uniqueName.removePrefix(":").replace('.', '_')}/$token"
                 bus.conn.addSigHandler(PortalRequest.Response::class.java) { s -> if (s.path == at) done.complete(if (s.why.toInt() == 0) chosen(s.results["uris"]?.value) else emptyList()) }
                 bus.watch(NAME) { done.complete(emptyList()) } // it has died with its window
-                bus.at(NAME, "/org/freedesktop/portal/desktop", PortalFiles::class.java).OpenFile(over, title, mapOf("handle_token" to Variant(token), "multiple" to Variant(true)))
+                bus.at(NAME, "/org/freedesktop/portal/desktop", PortalFiles::class.java).ask(over, Variant(token))
             } } ?: return null
-            Log.add("choosing files: ${asked.path.isNotEmpty()}")
+            Log.add("$what: ${asked.path.isNotEmpty()}")
             return done.await()
         } finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { Bus.asked("the bus") { bus.conn.disconnect() } } }
     }
@@ -163,6 +169,7 @@ internal object Picker {
 /** https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html */
 @Suppress("FunctionName") @JvmSuppressWildcards @DBusInterfaceName("org.freedesktop.portal.FileChooser") interface PortalFiles : DBusInterface {
     fun OpenFile(over: String, title: String, options: Map<String, Variant<*>>): DBusPath
+    fun SaveFile(over: String, title: String, options: Map<String, Variant<*>>): DBusPath
 }
 @JvmSuppressWildcards @DBusInterfaceName("org.freedesktop.portal.Request") interface PortalRequest : DBusInterface {
     class Response(path: String, @JvmField val why: UInt32, @JvmField val results: Map<String, Variant<*>>) : DBusSignal(path, why, results)

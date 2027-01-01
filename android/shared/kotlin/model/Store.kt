@@ -114,6 +114,9 @@ class Store(val computer: Paired, private val world: World) {
     val fetched = Fetched(this) { Field(world, this, it) }
 
     val passed = Passed(this, world)
+    private val gifts = HashMap<String, KeyGift>()
+    /** The key an entry of the inbox asks for. */
+    fun gift(entry: String, shared: Boolean) = gifts.getOrPut(entry) { KeyGift(this, entry, shared) }
     private val files = HashMap<String, ProjectFiles>()
     private var openFolders: Map<String, Set<String>>? = null
     /** One project's tree, the same one each time it's looked at. */
@@ -456,7 +459,7 @@ class Store(val computer: Paired, private val world: World) {
     suspend fun <T> holding(work: suspend () -> T): T { held++; try { return work() } finally { held--; if (!active) letGo() } }
 
     /** Pictures inside the message, files around the connection, secrets as they are (docs/protocol.md, Files): the message's fields. */
-    suspend fun enclosed(all: List<Enclosure>, secrets: List<String>): Map<String, JsonElement> {
+    suspend fun enclosed(all: List<Enclosure>, secrets: List<Hidden>): Map<String, JsonElement> {
         val (pictures, files) = all.partition { it.picture }
         return buildMap {
             if (pictures.isNotEmpty()) put("images", JsonArray(pictures.map { p ->
@@ -464,7 +467,8 @@ class Store(val computer: Paired, private val world: World) {
                 withContext(world.work) { buildJsonObject { put("data", data.base64()); put("media_type", "image/jpeg"); put("thumb", p.thumb) } }
             }))
             if (files.isNotEmpty()) put("files", JsonArray(files.map { upload(it) }))
-            if (secrets.isNotEmpty()) put("secrets", JsonArray(secrets.map(::JsonPrimitive)))
+            if (secrets.isNotEmpty()) put("secrets", JsonArray(secrets.map { JsonPrimitive(it.value) }))
+            secrets.indices.filter { secrets[it].shared }.let { if (it.isNotEmpty()) put("shared_secrets", JsonArray(it.map(::JsonPrimitive))) }
         }
     }
 

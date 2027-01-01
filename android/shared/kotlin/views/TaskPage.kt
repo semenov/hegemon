@@ -206,7 +206,9 @@ import kotlinx.coroutines.launch
         if (rest.isNotEmpty()) Selectable { Blocks(rest) }
         Card(round = 18, edge = Theme.attention.copy(alpha = 0.45f)) { Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Asked(asks)
-            if (t.replies.isNotEmpty()) { val e = store.inbox.firstOrNull { it.task == t.id && it.closed == null }; PictureReplies(e?.id.orEmpty(), e?.pictures.orEmpty(), t.replies, !apart, settled(asks) { words -> back(); store.answerTask(id, t.id, words) }) }
+            val key = store.inbox.firstOrNull { it.task == t.id && it.closed == null && it.brief?.card?.asks == true }; val card = key?.brief?.card
+            if (key != null && card != null) KeyForm(remember(store, key.id) { store.gift(key.id, card.shared) }, card, key.project.isEmpty(), { store.doer(id, t.id) }) { back() }
+            else if (t.replies.isNotEmpty()) { val e = store.inbox.firstOrNull { it.task == t.id && it.closed == null }; PictureReplies(e?.id.orEmpty(), e?.pictures.orEmpty(), t.replies, !apart, settled(asks) { words -> back(); store.answerTask(id, t.id, words) }) }
         } }
         Text(if (t.replies.isNotEmpty()) tr("Tap an answer, and the task goes on. To ask something first, write below.", "Нажмите на ответ, и задача пойдёт дальше. Чтобы сначала спросить, напишите ниже.")
             else tr("Write your answer below, or ask something first.", "Напишите ответ ниже или сначала спросите."), style = quiet(13.5))

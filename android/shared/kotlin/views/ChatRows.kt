@@ -49,7 +49,7 @@ import kotlinx.coroutines.delay
         "thinking" -> Thinking(row.run)
         "tool" -> ToolCard(box, chat)
         "ask" -> AskCard(item, chat)
-        "notice" -> Notice(item)
+        "notice" -> { val card = remember(item.input) { item.secretCard }; if (card != null) SecretCard(box, card, chat) else Notice(item) }
         "compact" -> if (item.auto) AutoCompact(item, chat.meta.agent.title) else Compact(item, chat.meta.agent.title)
         "fresh" -> Fresh(item)
         "task" -> ChatTask(item, chat)

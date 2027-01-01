@@ -33,7 +33,7 @@ class Field(private val world: World, val store: Store, private val box: String)
     /** A quote has come: the field wants the keyboard. */
     var wanted by mutableStateOf(false)
     val enclosed = mutableStateListOf<Enclosure>()
-    val secrets = mutableStateListOf<String>()
+    val secrets = mutableStateListOf<Hidden>()
     /** The model picked for a chat that isn't there yet. */
     var pick by mutableStateOf<ModelPick?>(null); private set
     /** How many are still being copied here: until then nothing is sent. */
@@ -47,6 +47,8 @@ class Field(private val world: World, val store: Store, private val box: String)
 
     /** So many pictures more. */
     val room get() = Enclosure.PICTURES - enclosed.count { it.picture }
+    /** Whether a secret here can be for this project only or for all: what's said over all the projects is for all anyway. */
+    val sharesSecrets get() = store.keepsSecrets && box != "new:*planning" && store.list?.general?.id != box
     /** Nothing to send: a quote alone says nothing. */
     val nothing get() = state.text.isBlank() && enclosed.isEmpty() && secrets.isEmpty()
     val empty get() = nothing && quotes.isEmpty() && coming == 0
@@ -87,7 +89,7 @@ class Field(private val world: World, val store: Store, private val box: String)
         enclosed += e; typed()
     }
     fun remove(e: Enclosure) { if (enclosed.remove(e)) { typed(); world.dropEnclosed(listOf(e)) } }
-    fun addSecret(s: String) { secrets += s; forgetNumber() }
+    fun addSecret(s: String, shared: Boolean = false) { secrets += Hidden(s, shared); forgetNumber() }
     fun removeSecret(n: Int) { if (n in secrets.indices) secrets.removeAt(n); forgetNumber() }
     private fun forgetNumber() { if (read && kept.tried != null) keep(kept.copy(tried = null)) }
     fun quote(q: Quote) { if (q !in quotes) quotes += q; wanted = true; typed() }
@@ -100,7 +102,7 @@ class Field(private val world: World, val store: Store, private val box: String)
     fun unquote(q: Quote) { quotes -= q; typed() }
     fun choose(p: ModelPick) { pick = p; typed() }
 
-    class Taken(val text: String, val enclosed: List<Enclosure>, val secrets: List<String>)
+    class Taken(val text: String, val enclosed: List<Enclosure>, val secrets: List<Hidden>)
     /** Empties the field and gives what was in it, null if it was nothing. The disk keeps it until `sent`. */
     fun take(): Taken? {
         if (nothing) return null
@@ -182,7 +184,7 @@ class OpenChat(val id: String, val store: Store, private val world: World) : Cha
     fun send() { if (!field.nothing) agreed { field.take()?.let { t -> say(t.text, enclosed = t.enclosed, secrets = t.secrets) { field.sent() } } } }
     fun reply(box: ItemBox, words: String) = agreed { asks.firstOrNull { it.id == box.id }?.let { say(words, it) } }
 
-    private fun say(text: String, answers: OpenQuestion? = null, enclosed: List<Enclosure> = emptyList(), secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
+    private fun say(text: String, answers: OpenQuestion? = null, enclosed: List<Enclosure> = emptyList(), secrets: List<Hidden> = emptyList(), kept: () -> Unit = {}) {
         // Words right under a question may answer it: whether they do, the agent sees
         val q = if (text.startsWith("/")) null else answers ?: asks.firstOrNull(::inSight)
         val m = Unsent(UUID.randomUUID().toString(), computer, id, text, world.now(), q?.id, answers != null, answers?.takeUnless(::inSight)?.text, enclosed = enclosed, secrets = secrets.size)

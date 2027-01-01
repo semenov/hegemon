@@ -49,18 +49,19 @@ import androidx.compose.ui.unit.dp
 // needs no leave to see them all, so there's no strip of the latest ones here.
 
 /** A token or a password to go with the message: pasted, it's there at once; typed, with Add. Not kept through a turn of the phone: it would be written down. */
-@Composable internal fun SecretPanel(close: () -> Unit, add: (String) -> Unit) {
-    val value = remember { TextFieldState() }; val focus = remember { FocusRequester() }; val shell = LocalShell.current
+@Composable internal fun SecretPanel(close: () -> Unit, /** One the agent asked for, on its card: it's only typed here. */ name: String? = null, /** It may be for all projects. */ shares: Boolean = false, add: (String, shared: Boolean) -> Unit) {
+    val value = remember { TextFieldState() }; val focus = remember { FocusRequester() }; val shell = LocalShell.current; var shared by remember { mutableStateOf(false) }
     Panel(close) { gone ->
-        fun done(s: String) = s.trim().let { if (it.isNotEmpty()) gone { add(it) } }
+        fun done(s: String) = s.trim().let { if (it.isNotEmpty()) gone { add(it, shared) } }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp)) {
-            Text(tr("Secret", "Секрет"), style = ui(19, FontWeight.SemiBold))
-            Text(tr("The agent can use it but doesn't see it. Say in your message what it is, like “the token from Telegram”.", "Агент может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."), style = quiet(14.5))
+            Text(name ?: tr("Secret", "Секрет"), style = ui(19, FontWeight.SemiBold))
+            Text(if (name != null) tr("The agent can use it but doesn't see it.", "Агент может им пользоваться, но не видит его.") else tr("The agent can use it but doesn't see it. Say in your message what it is, like “the token from Telegram”.", "Агент может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."), style = quiet(14.5))
+            if (shares) SharedSwitch(shared) { shared = it } // over the field: what's pasted goes at once
             OutlinedSecureTextField(value, Modifier.fillMaxWidth().focusRequester(focus), textStyle = ui(16, color = Theme.text), placeholder = { Text(tr("Token, key or password", "Токен, ключ или пароль"), style = ui(16, color = Theme.faint)) },
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password), onKeyboardAction = { done(value.text.toString()) })
             QuietButton(tr("Paste", "Вставить")) { shell.pasted()?.let(::done) }
-            MainButton(tr("Add", "Добавить"), Modifier, value.text.isNotBlank()) { done(value.text.toString()) }
+            MainButton(if (name != null) tr("Done", "Готово") else tr("Add", "Добавить"), Modifier, value.text.isNotBlank()) { done(value.text.toString()) }
         }
     }
 }
@@ -70,7 +71,7 @@ private val round = RoundedCornerShape(18.dp)
 /** What's attached, over the words. `fixed`: it's being sent. */
 @Composable fun Attached(field: Field, fixed: Boolean) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(6.dp), Arrangement.spacedBy(8.dp)) {
     for (e in field.enclosed) if (e.picture) SmallPicture(e, if (fixed) null else ({ field.remove(e) })) else FileChip(e, if (fixed) null else ({ field.remove(e) }))
-    field.secrets.forEachIndexed { n, s -> Chip(Glyph.Key, Theme.accent, tr("Secret", "Секрет"), s.length.let { tr(if (it == 1) "1 character" else "$it characters", many(it, "символ", "символа", "символов")) }, if (fixed) null else ({ field.removeSecret(n) })) }
+    field.secrets.forEachIndexed { n, s -> Chip(Glyph.Key, Theme.accent, tr("Secret", "Секрет"), s.value.length.let { tr(if (it == 1) "1 character" else "$it characters", many(it, "символ", "символа", "символов")) }, if (fixed) null else ({ field.removeSecret(n) })) }
     repeat(field.coming) { Box(Modifier.size(64.dp).clip(round).background(Theme.raised), Alignment.Center) { Beacon(Beacon.Working, 7.dp) } }
 }
 

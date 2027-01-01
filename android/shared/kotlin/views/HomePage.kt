@@ -359,6 +359,7 @@ private fun subtitle(c: ChatRow, asked: String?, own: Boolean, notSent: Boolean)
     held?.let { t -> Menu({ held = null }) { leave ->
         if (!DESK) Text(t.name, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = ui(19, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Choice(Glyph.Pencil, tr("Rename", "Переименовать")) { leave { naming = t } }
+        if (store.keepsSecrets) Choice(Glyph.Key, tr("Secrets", "Секреты")) { leave { open(Route.Secrets(t.project)) } }
         Choice(Glyph.Trash, tr("Delete", "Удалить"), Theme.red) { leave { deleting = t } }
     } }
     naming?.let { t -> Rename(t.name) { to -> naming = null; if (to != null) store.retitle(t.id, to) } }

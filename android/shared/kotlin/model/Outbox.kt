@@ -51,11 +51,11 @@ class Outbox(private val world: World) {
     private val notSent get() = tr("Not sent", "Не отправлено")
     private fun old(m: Unsent) = world.now() - m.at >= FRESH
     /** The secrets' values, by the message, while the app lives. */
-    private val values = HashMap<String, List<String>>()
+    private val values = HashMap<String, List<Hidden>>()
     /** The same of what the computer has, until its agent has read it: taken back without them, a message would be poorer. */
-    private val lately = HashMap<String, List<String>>()
+    private val lately = HashMap<String, List<Hidden>>()
     fun hidden(id: String) = lately[id].orEmpty()
-    fun keepHidden(id: String, all: List<String>) { lately[id] = all }
+    fun keepHidden(id: String, all: List<Hidden>) { lately[id] = all }
     fun wasRead(id: String) { lately -= id }
     /** Those being sent now. */
     private val going = HashSet<String>()
@@ -75,7 +75,7 @@ class Outbox(private val world: World) {
     fun lostFiles(m: Unsent) = m.enclosed.any { !world.disk.enclosed(it.id).exists() }
 
     /** `kept`: the message is safe, so what it was made of may go. */
-    fun send(m: Unsent, store: Store, secrets: List<String> = emptyList(), kept: () -> Unit = {}) {
+    fun send(m: Unsent, store: Store, secrets: List<Hidden> = emptyList(), kept: () -> Unit = {}) {
         all = all + m
         if (secrets.isNotEmpty()) values[m.id] = secrets
         keeps[m.id] = kept

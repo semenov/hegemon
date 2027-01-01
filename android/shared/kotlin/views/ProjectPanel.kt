@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
         MainButton(if (chat != null) tr("Open the chat", "Открыть чат") else tr("Start a chat", "Начать чат")) { leave { go(chat?.let { Route.Chat(it) } ?: Route.Draft(name)) } }
         Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Theme.raised)) {
             if (store.showsFiles) { Doing(Glyph.Folder, tr("Files", "Файлы"), tr("Its folders, code and what has changed", "Папки, код и что изменилось")) { leave { go(Route.Files(name)) } }; Between(56) }
+            if (store.keepsSecrets) { Doing(Glyph.Key, tr("Secrets", "Секреты"), tr("Keys and tokens its agents can use", "Ключи и токены, которыми могут пользоваться агенты")) { leave { go(Route.Secrets(name)) } }; Between(56) }
             val e = p?.let { Entry(store.list?.chats?.rows?.find { c -> c.id == chat }, it) }
             if (e != null) {
                 Doing(Glyph.Pin, if (e.pinned) tr("Unpin", "Открепить") else tr("Pin", "Закрепить"), if (e.pinned) tr("Back to Recent only while it's in use", "Останется наверху, только пока в работе") else tr("Stays at the top of Recent", "Всегда наверху списка")) { store.pin(e, !e.pinned) }

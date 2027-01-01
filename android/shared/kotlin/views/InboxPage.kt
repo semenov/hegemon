@@ -136,16 +136,18 @@ private val InboxEntry.endedGlyph get() = when (how) { "allowed", "answered", "r
         Ends(end = { NeedBadge(e) }) { Text(e.place, style = ui(15, FontWeight.SemiBold, Theme.violet), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         AuthorLine(e.by, e.project, e.at.toLong())
     }
-    if (notice) { Asked(e.asks); SharedPictures(e.id, e.pictures) }
+    val card = e.brief?.card
+    if (notice && card != null && e.item != null) GivenSecret(e.chat, e.item, card) else if (notice) { Asked(e.asks); SharedPictures(e.id, e.pictures) }
     // One asked without the parts: what its message says before the question
-    Part(tr("What happened", "Что произошло"), e.brief?.happened?.ifEmpty { null }?.let(ServerText::show) ?: item?.takeIf { e.kind == "question" }?.let { remember(it) { Closing.of(it)?.takeIf { c -> c.question != null }?.rest?.let { t -> if (e.pictures.isEmpty()) t else QuestionPicture.without(t) } } })
-    Part(tr("What is needed from you", "Что нужно от вас"), e.brief?.need)
+    Part(if (notice && card != null) tr("From the task", "Из задачи") else tr("What happened", "Что произошло"), e.brief?.happened?.ifEmpty { null }?.let(ServerText::show) ?: item?.takeIf { e.kind == "question" }?.let { remember(it) { Closing.of(it)?.takeIf { c -> c.question != null }?.rest?.let { t -> if (e.pictures.isEmpty()) t else QuestionPicture.without(t) } } })
+    if (card == null) Part(tr("What is needed from you", "Что нужно от вас"), e.brief?.need) // the card says it
     if (waits && e.kind == "ask" && item?.tool == "AskUserQuestion") AskCard(item, chat)
     else if (!notice) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Asked(e.asks)
         SharedPictures(e.id, if (waits) e.pictures.filter { it.reply.isEmpty() } else e.pictures)
         if (command != null) Output(command, 14, Theme.codeText)
-        if (waits) when (e.kind) {
+        if (waits && card?.asks == true) KeyForm(remember(store, e.id) { store.gift(e.id, card.shared) }, card, e.project.isEmpty(), { store.hears(e) }) { decide {} }
+        else if (waits) when (e.kind) {
             "ask" -> { val say = settled<Boolean>(item != null) { allow -> decide { store.answer(e, item!!, allow) } }
                 Grid { Press(tr("Don't allow", "Не разрешать"), false, on = item != null) { say(false) }; Press(tr("Allow", "Разрешить"), true, on = item != null) { say(true) } } }
             "signin" -> { var door by rememberSaveable { mutableStateOf<String?>(null) }; Door(store, door, true) { door = it }; MainButton(tr("Sign in", "Войти")) { door = e.signin } }
