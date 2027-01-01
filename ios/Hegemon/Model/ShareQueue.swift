@@ -234,7 +234,8 @@ enum SharePicture {
         return (full, thumb)
     }
 
-    private static func scaled(_ s: CGImageSource, _ side: Int) -> UIImage? {
+    static func scaled(_ s: CGImageSource?, _ side: Int) -> UIImage? {
+        guard let s else { return nil }
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                   kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true]
         return CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
