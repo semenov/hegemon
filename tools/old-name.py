@@ -31,7 +31,7 @@ ALLOWED = [
     ('backend/platform_linux.go', r'hegemon\.service', 'the service before'),
     ('backend/copies.go', r'put aside by Hegemon', 'a commit made before, to know it again'),
     ('backend/silence.go', r'hegemonsilent', "the agents' word before"),
-    ('backend/update.go tools/film/stage.py', r'HEGEMON_|TOWER_', 'the variables before'),
+    ('backend/update.go backend/main_test.go tools/film/stage.py', r'HEGEMON_|TOWER_', 'the variables before'),
     ('backend/release.go tools/release/main.go tools/release.sh relay/install.sh', r'hegemon', 'versions up to 0.1.2 know no other name of a release'),
     ('tools/mac-release.py', r"profile'?,? '?hegemon", "the keychain's profile for notarization"),
     ('ios/Lunokod/Model/Language.swift android/shared/kotlin/model/ServerText.kt web/src/model/words.ts backend/web/app.js', r'Hegemon', 'saved texts with the name before, shown with the new one'),

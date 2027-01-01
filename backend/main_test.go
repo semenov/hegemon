@@ -37,7 +37,14 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	os.Unsetenv(heavyEnv) // tools/test.sh itself runs in one
+	// tools/test.sh itself runs in one. An older program's has only its old name, which ours would take over: on Jan 1, 2027 the trial of a
+	// machine that never fits made a real one.
+	unsetEnv(heavyEnv)
+	for _, kv := range os.Environ() {
+		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "HEGEMON_") || strings.HasPrefix(k, "TOWER_") {
+			os.Unsetenv(k)
+		}
+	}
 	ownCache()
 	if os.Getenv("LUNOKOD_STATE") != "" {
 		os.Exit(m.Run())
