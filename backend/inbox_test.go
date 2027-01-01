@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -147,6 +148,82 @@ func TestQuestionTalk(t *testing.T) {
 	if kept := shownItems(items); len(kept) != len(items) || n != 6 {
 		t.Fatal(len(kept), len(items), n)
 	}
+}
+
+// A context without a number, given over news while another question waits: it's for the new one and leaves the open one's alone (hgm-7ze6ry).
+func TestContextOfNewQuestion(t *testing.T) {
+	r := newNewsRig(t)
+	r.hold()
+	give := func(key, text string) string {
+		t.Helper()
+		out, err := handleLocal(localRequest{Cmd: "task", To: "context", Chat: r.c.meta.ID, Key: key, Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(out)
+	}
+	about := func(what, question string) string {
+		s := strings.Replace(goodBrief, "В магазине", what+": в магазине", 1)
+		return strings.Replace(s, "Считать ли остатки магазина по складу в Туле?", question, 1)
+	}
+	want := func(list ...string) {
+		t.Helper()
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		if len(r.c.meta.Questions) != len(list) {
+			t.Fatalf("%+v", r.c.meta.Questions)
+		}
+		for i, q := range r.c.meta.Questions {
+			got := ""
+			if q.Brief != nil {
+				got, _, _ = strings.Cut(q.Brief.Happened, ":")
+			}
+			if got != list[i] {
+				t.Fatalf("%s has the context %q, not %q", q.key(), got, list[i])
+			}
+		}
+	}
+	// news given to the agent, which runs the command before it says anything
+	news := func(id string) {
+		t.Helper()
+		r.c.mu.Lock()
+		r.c.meta.Telling, r.c.meta.TellingID = []TaskNews{{What: newsDone, ID: "x", Title: "A"}}, "u-"+newsPrefix+id
+		r.c.mu.Unlock()
+		if st, resp := r.c.send(messageIn{Text: "**A**", ClientID: newsPrefix + id, From: "A task is done", byAgent: true, quiet: true}); st != 200 {
+			t.Fatal(st, resp)
+		}
+		r.taken()
+	}
+	const keys, web = "Where shall the signing keys lie?", "Shall the web version open to everybody?"
+	const askKeys, askWeb = keys + "\n\n- → Here\n- → There", web + "\n\n- → Open it\n- → Keep it closed"
+
+	r.userAsks("the keys", "me")
+	give("", about("Keys", keys))
+	r.says("Two ways.\n\n" + askKeys)
+	want("Keys")
+
+	news("1")
+	if out := give("", about("Web", web)); !strings.Contains(out, "q1: «"+keys) {
+		t.Fatal(out)
+	}
+	want("Keys")
+	give("q1", about("Keys anew", keys)) // the other one's, by its number: the new one's still waits
+	r.says("It's ready.\n\n" + askWeb)
+	want("Keys anew", "Web")
+
+	// In an open one's words: it's that one's, and asking it again without a context loses none.
+	news("2")
+	give("", about("Web anew", "Shall the **web version**  open to everybody?"))
+	want("Keys anew", "Web anew")
+	r.says("Done.\n\n" + askWeb)
+	want("Keys anew", "Web anew")
+
+	// No question came after all: it's nobody's, not even one's that has none.
+	r.c.eachQuestion(func(q *OpenQuestion) { q.Brief = nil })
+	news("3")
+	give("", about("Roof", "Shall the roof be green?"))
+	r.says("The roof is done.")
+	want("", "")
 }
 
 // What a chat passes on is its word, with the user's as a quote; a change of the text shows what it was; and nobody signs as the user.

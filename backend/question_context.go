@@ -27,7 +27,9 @@ var (
 	recheckAfter = []time.Duration{24 * time.Hour, 3 * 24 * time.Hour, 7 * 24 * time.Hour}
 )
 
-// giveContext is `hegemon task context [q3]`. Caller doesn't hold c.mu.
+// giveContext is `hegemon task context [q3]`. Without a number its own `question:` tells which it's for: an open one in the same words,
+// else the one this turn will end with. Never simply the one that's open: that had another question's context written over its own
+// (hgm-7ze6ry). Caller doesn't hold c.mu.
 func (c *Chat) giveContext(key, text string) (string, error) {
 	b := c.readBrief(text)
 	c.mu.Lock()
@@ -37,16 +39,30 @@ func (c *Chat) giveContext(key, text string) (string, error) {
 		return "", err
 	}
 	if key == "" {
-		c.context = &b
-		if c.asksUser() || len(c.meta.Questions) == 0 || c.turnBy(nil) == "" {
-			return "Noted, for the question this message of yours ends with. Write that message now, with the question and its ready answers at the end as always; what you gave here isn't shown in the chat, only beside the question in the user's inbox.", nil
+		if i := slices.IndexFunc(c.meta.Questions, func(q OpenQuestion) bool { return sameWords(q.Text, b.question) }); i >= 0 {
+			key = c.meta.Questions[i].key()
+		} else if c.threadNow(&Item{Kind: "turn"}) != quietThread { // there nothing new is asked
+			c.context = &b
+			s := "Noted, for the question this message of yours ends with. Write that message now, with the question and its ready answers at the end as always; what you gave here isn't shown in the chat, only beside the question in the user's inbox."
+			if len(c.meta.Questions) > 0 {
+				s += " If you meant a question the user has before them already, give this once more with its number, hegemon task context <number>:"
+				for _, q := range c.meta.Questions {
+					s += "\n- " + q.key() + ": " + q.quoted()
+				}
+			}
+			return s, nil
 		}
 	}
 	q, err := c.questionBy(key, "context")
 	if err != nil {
 		return "", err
 	}
-	c.context = nil
+	if key == "" && q.Brief != nil {
+		return "", fmt.Errorf("%s has its context already: %s. To replace it: hegemon task context %s", q.key(), q.quoted(), q.key())
+	}
+	if c.context != nil && sameWords(c.context.question, b.question) { // given again, now with the number
+		c.context = nil
+	}
 	c.setBrief(q.ID, b)
 	return "Noted for " + q.key() + ": " + q.quoted(), nil
 }

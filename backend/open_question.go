@@ -47,8 +47,14 @@ func (q OpenQuestion) key() string { return fmt.Sprintf("q%d", q.N) }
 func (q OpenQuestion) quoted() string { return "«" + clip(oneLine(q.Text), 500) + "»" }
 
 func (q OpenQuestion) same(o OpenQuestion) bool {
-	plain := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-	return plain(q.Text) == plain(o.Text) || sameReplies(q.Replies, o.Replies)
+	return sameWords(q.Text, o.Text) || sameReplies(q.Replies, o.Replies)
+}
+
+func sameWords(a, b string) bool {
+	plain := func(s string) string {
+		return strings.ToLower(strings.Join(strings.Fields(strings.NewReplacer("*", "", "`", "").Replace(s)), " "))
+	}
+	return plain(a) == plain(b)
 }
 
 // openQuestion takes up what the turn that has just ended asked. A question of the turn with the user comes first, it's what
@@ -66,10 +72,10 @@ func (c *Chat) openQuestion(turn *Item) {
 	brief := c.context
 	c.context = nil
 	if !ok {
-		if brief != nil && len(c.meta.Questions) > 0 && c.meta.Questions[0].Brief == nil {
-			c.setBrief(c.meta.Questions[0].ID, *brief)
+		if i := slices.IndexFunc(c.meta.Questions, func(o OpenQuestion) bool { return o.ID == turn.Thread && o.Brief == nil }); brief != nil && i >= 0 {
+			c.setBrief(turn.Thread, *brief)
 		}
-		return
+		return // for no other question: nobody knows whose it is, and one without is asked about (askContexts)
 	}
 	q.Brief = brief
 	byUser := c.turnBy(turn) == ""
@@ -83,7 +89,7 @@ func (c *Chat) openQuestion(turn *Item) {
 	if i >= 0 {
 		if byUser || slices.Equal(list[i].Replies, q.Replies) {
 			q.N = list[i].N
-			if q.Brief == nil && turn.Thread != "" {
+			if q.Brief == nil && (turn.Thread != "" || sameWords(q.Text, list[i].Text)) {
 				q.Brief = list[i].Brief
 			}
 			if turn.Thread == "" && c.commented(list[i].ID) { // its comments stay with it
