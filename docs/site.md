@@ -65,6 +65,7 @@ Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`)
 ## Trying it
 
 `tools/site.sh <dir> <port> <simulator>` in the background: a project with Vite, a built page, somebody else's port 18499, a command that fails, a relay and a server; `KBPS=400` makes the wire slow. Then the UI test `SiteLook` (`TOWER_SHOTS`, `TOWER_WEB=<dir>/projects/shop/web`; `SLOW=1`); `touch <dir>/stop` ends it.
-`NOPROXY=1` with `SiteLook/testPage`: the web view isn't told of the proxy, as on a phone that doesn't ask it, and the page comes by the second way.
+`NOPROXY=1` with `SiteLook/testPage`: the web view is given a proxy that refuses, and the page comes by the second way. (With none at all the simulator opens what this Mac has on port 80.)
+Before the test wait until the app's settings have `macs` (`plutil -p`), and close it: `xcodebuild` puts the app in anew, and a tie a few seconds old was lost with that.
 **The simulator shares the Mac's localhost**, so a page that opens there doesn't prove that it went by the proxy: what does is "foreign: refused" on the page, whose port is open on the Mac.
 Server: `TestSite*`, `TestTunnel*`, `TestTrySite`.

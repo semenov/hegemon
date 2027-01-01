@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import WebKit
 
@@ -192,7 +193,9 @@ final class Site: NSObject {
             let store = data ?? WKWebsiteDataStore(forIdentifier: key)
             store.proxyConfigurations = [proxy]
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "siteNoProxy") { store.proxyConfigurations = [] } // as on an iPhone that doesn't ask it (docs/site.md, Trying it)
+            if UserDefaults.standard.bool(forKey: "siteNoProxy") { // refused, as on an iPhone that doesn't ask it (docs/site.md, Trying it)
+                store.proxyConfigurations = [ProxyConfiguration(socksv5Proxy: .hostPort(host: "127.0.0.1", port: 1))]
+            }
             #endif
             data = store
             let v = view ?? web(store)
