@@ -1,0 +1,13 @@
+/* Pictures over the page where one touches (views/looking.tsx), as the app's ImageViewer: black, round buttons of dark glass at the right, dots below. */
+.viewer.touched { background: none } .viewer.touched::backdrop { background: none; animation: none }
+.looking { position: fixed; inset: 0; overflow: hidden; color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none } .look-black { position: absolute; inset: 0; background: #000 }
+.look-stage { position: absolute; inset: 0; touch-action: none } .look-track { position: absolute; inset: 0 }
+.look-slide { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; overflow: hidden } .look-slide > p { padding: 0 32px; text-align: center; color: var(--muted) } .look-slide > .spinner { position: absolute } .look-slide > .low { bottom: 60px }
+/* Each picture is a layer of its own: so Safari moves it as it is and keeps it sharp when it's large. A drawing (SVG) is drawn anew instead. */
+.look-box { position: relative; flex: none } .look-box > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; pointer-events: none } .look-box.drawn > img { will-change: auto }
+.look-over { position: absolute; inset: 0; pointer-events: none; transition: opacity .15s ease-out } .look-over.out { opacity: 0 } .look-over:not(.out) button { pointer-events: auto }
+.look-top { position: absolute; top: calc(6px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); display: flex; gap: 12px }
+.look-top button { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgb(28 28 30 / .72); border: 1px solid rgb(255 255 255 / .18); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px) } .look-top button::after { content: ""; position: absolute; inset: -6px }
+.look-foot { position: absolute; inset: auto 24px max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 14px } .look-foot > p { padding: 9px 16px; border-radius: 16px; background: rgb(28 28 30 / .9); font-size: calc(14 * var(--f)); text-align: center }
+.look-foot > .press { min-width: 180px; max-width: 100%; padding: 12px 26px; border-radius: 12px } .look-dots { display: flex; gap: 9px; padding: 4px 0; font-size: calc(13 * var(--f)) } .look-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / .35) } .look-dots .on { background: #fff }
+.look-reply { display: flex; justify-content: center; padding: 0 20px 20px; flex: none }

@@ -49,15 +49,15 @@ export function Replies({ all, on, send, entry, pictures }: { all: string[]; on:
   }, [key])
   const press = (r: string) => <button key={r} disabled={!on} onClick={() => { if (performance.now() - since.current > 600) send(r) }}><Words of={r} /></button>
   const shown = entry ? all.flatMap(r => pictures?.find(p => p.reply === r) ?? []) : [], plain = all.filter(r => !shown.some(p => p.reply === r))
-  return <>{!!shown.length && <Pictured entry={entry!} of={shown} press={press} />}<div ref={box} className="replies">{plain.map(press)}</div></>
+  return <>{!!shown.length && <Pictured entry={entry!} of={shown} press={press} send={on ? send : undefined} />}<div ref={box} className="replies">{plain.map(press)}</div></>
 }
 
 /** The answers with a picture over each, as the app's PictureReplies: all as high for their width as the highest, within reason; wide ones one under another,
     three in a row, else two; three with long names beside their pictures. */
-function Pictured({ entry, of, press }: { entry: string; of: QuestionPicture[]; press(r: string): ReactNode }) {
+function Pictured({ entry, of, press, send }: { entry: string; of: QuestionPicture[]; press(r: string): ReactNode; send?: (r: string) => void }) {
   const n = of.length, shape = 1 / Math.min(n > 3 ? 1.5 : 2.2, Math.max(.45, ...of.map(p => Math.max(p.h ?? 1, 1) / Math.max(p.w ?? 1, 1)))), beside = n === 3 && shape < 1.7 && of.some(p => p.reply!.length > 14)
   const across = beside || shape > 1.7 || n === 1 ? 1 : n === 3 ? 3 : 2
-  return <div className={"replies shown" + (beside ? " beside" : "")} style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>{of.map((p, i) => <div key={p.id}><ReplyPicture entry={entry} of={of} at={i} shape={shape} />{press(p.reply!)}</div>)}</div>
+  return <div className={"replies shown" + (beside ? " beside" : "")} style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>{of.map((p, i) => <div key={p.id}><ReplyPicture entry={entry} of={of} at={i} shape={shape} send={send} />{press(p.reply!)}</div>)}</div>
 }
 
 export function Answer({ box }: { box: Box }) {

@@ -35,6 +35,15 @@ final class Drive: XCTestCase {
         case "at": // at <x> <y>, points
             let p = rest.split(separator: " ").compactMap { Double($0) }
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p[0], dy: p[1])).tap()
+        case "double": // double <x> <y>
+            let p = rest.split(separator: " ").compactMap { Double($0) }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p[0], dy: p[1])).doubleTap()
+        case "drag": // drag <x> <y> <x> <y> [<points a second> [<seconds held at the end>]]
+            let p = rest.split(separator: " ").compactMap { Double($0) }, zero = app.coordinate(withNormalizedOffset: .zero)
+            zero.withOffset(CGVector(dx: p[0], dy: p[1])).press(forDuration: 0.02, thenDragTo: zero.withOffset(CGVector(dx: p[2], dy: p[3])), withVelocity: XCUIGestureVelocity(p.count > 4 ? p[4] : 600), thenHoldForDuration: p.count > 5 ? p[5] : 0)
+        case "pinch": // pinch <scale>, over the middle
+            let k = Double(rest) ?? 2
+            app.pinch(withScale: k, velocity: k > 1 ? 3 : -3)
         case "to": // to <identifier or words>: scrolls down till it's on the screen
             for _ in 0..<12 { if find(rest) != nil { return "ok" }; app.swipeUp(velocity: .slow) }
             return "NOT FOUND"

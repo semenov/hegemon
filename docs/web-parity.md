@@ -42,10 +42,22 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 - Lists of tasks, history, statistics, a new task: tasks.
 - A task's page: task.
 - Files and changes: files.
-- Looking at pictures: pinch, pull, turning: picture.
 - Going from screen to screen with a motion: no pictures.
 
 The numbers: `hegemon task list`, they begin with "Веб:".
+
+## Pictures by touch
+
+hgm-gqaddd, Jan 1. `views/looking.tsx`, `looking.css`, the reckoning in `model/zoom.ts` (`web/test/zoom.test.ts`). Where one points with a mouse the viewer is the old one (`Look` in `enclosed.tsx`): arrows, Esc, a click; only the button with the ready answer is new there.
+
+- As `ImageViewer.swift`: grows out of its small one and back, two fingers up to 5 times, two taps 3 times at that place, a pull down or a push up closes (the same distances), dots, "Download" and the cross at the right, the ready answer below.
+  One tap hides the buttons: asked for here, the app has none.
+- The small one is found by `data-look`, the request of the large one, in the group (`.strip`, `.thumbs`, `.replies`) of the one pressed (`Look.from`). Meanwhile it's hidden. One that isn't on the screen: the picture fades.
+- Motion is set on the elements, not by React: `put` and `line`. `touchstart` is refused on the whole stage, or Safari's way back from the edge takes a turn of pictures. The way back (`hashchange`) closes the viewer.
+- Each `<img>` is a layer of its own (`will-change`), moved by its parent: Safari keeps it sharp when enlarged. An SVG isn't one: it would be blurred.
+- "Download" gives the picture to the system's "Share" ("Save Image" is there) if the browser can, else downloads it. More than 15 pictures: a count instead of dots.
+- A picture opened as a file has the file's page first, and a tap on it opens this, as in the app.
+- `tools/pairs.py`: the pair `picture`; by hand `double`, `drag`, `pinch` (`Drive.swift`).
 
 ## Left as it is, and why
 

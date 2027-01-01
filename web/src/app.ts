@@ -85,7 +85,9 @@ type Said = { answers?: string; shown?: string }
 /** What a topic is begun from: where it was said, its words to show, and the part that was selected. */
 export type Aside = { chat: string; item: string; from: string; text: string; part?: string }
 /** Opened over the page: pictures, one of them first, or a file. `path`: the request that brings it. */
-export type Shown = { pictures: { path: string; name: string }[]; at: number } | { file: string; name: string; line?: number }
+/** Pictures to look through, from the one at `at`. `from`: the small one that was pressed. `reply`: the ready answer one stands for, `send` gives it. */
+export type Look = { pictures: { path: string; name: string; reply?: string; /** It's here already, under no request. */ shot?: Shot }[]; at: number; from?: HTMLElement; send?: (reply: string) => void }
+export type Shown = Look | { file: string; name: string; line?: number }
 
 /** A chat with its connection to the computer. The last few stay as they were, so going back to one shows it at once. */
 export class OpenChat {

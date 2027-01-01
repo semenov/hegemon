@@ -61,7 +61,7 @@ function Bubble({ it }: { it: Item }) {
   return <div className={"mine" + (it.state === "sending" ? " sending" : "")}>
     {it.from && (it.by ? <AuthorName of={it.by} here={open.model.meta.project} /> : <span className="author violet"><Icon of="into" size={13} />{said(it.from)}</span>)}
     {it.re && <div className="re clamp2"><Words of={it.re} /></div>}
-    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <SentPicture key={k} small={i} path={smallImagePath(chat, idThere(it.id), k)} open={there ? () => app.show({ pictures, at: k }) : undefined} />)}</div>}
+    {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <SentPicture key={k} small={i} path={smallImagePath(chat, idThere(it.id), k)} look={imagePath(chat, it.id, k)} open={there ? from => app.show({ pictures, at: k, from }) : undefined} />)}</div>}
     {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="docFull" size={17} color="var(--violet)" /><span className="of-file"><span className="cut">{f.name}</span>{!!f.size && <small>{sizeWords(f.size)}</small>}</span></button>)}
     {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" /><span className="of-file"><span>{tr("Secret", "Секрет")}</span><small>{tr(`Hidden from ${agent}`, `Скрыт от ${agent}`)}</small></span></div>)}
     {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <SaidWords of={known} />}</div>}

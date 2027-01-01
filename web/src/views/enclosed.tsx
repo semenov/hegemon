@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { type Shown, why } from "../app.ts"
+import { type Look as Looked, type Shown, why } from "../app.ts"
 import { isDocument } from "../model/files.ts"
 import { type QuestionPicture } from "../model/inbox.ts"
 import { type Kind, kindOf, pictureName, placeOf, sizeWords } from "../model/kinds.ts"
@@ -10,8 +10,10 @@ import { addressOf, type Shot, shotOf } from "../model/pictures.ts"
 import { download } from "../net/files.ts"
 import { CallError } from "../net/link.ts"
 import { Icon } from "./icons.tsx"
+import { byTouch } from "./keyboard.ts"
+import { Looking } from "./looking.tsx"
 import { IconPress, Press } from "./parts.tsx"
-import { Text } from "./prose.tsx"
+import { Text, Words } from "./prose.tsx"
 import { useApp, useWatched } from "./use.ts"
 
 // Pictures and files that a message has or a text leads to. The computer gives only those, by the item they're in, so a text has to know whose it is.
@@ -68,12 +70,12 @@ function still(e: HTMLElement | null, change: () => void) {
 }
 
 /** `w`, `h`: known before it comes. `all`: what's looked through once it's open, this one at `at`. */
-export function Picture({ path, alt, w, h, all, at = 0, className, high = 440, shape }: { path: string; alt?: string; w?: number; h?: number; all?: { path: string; name: string }[]; at?: number; className?: string; high?: number; shape?: number }) {
+export function Picture({ path, alt, w, h, all, at = 0, className, high = 440, shape, send }: { path: string; alt?: string; w?: number; h?: number; all?: Looked["pictures"]; at?: number; className?: string; high?: number; shape?: number; send?: (r: string) => void }) {
   const app = useApp(), { ref, shot, trouble, again } = usePicture(path), W = shot?.w ?? w, H = shot?.h ?? h, name = alt || tr("Picture", "Картинка")
   // A long sheet shows its top: fitted into the height nothing in it could be read
   const sheet = !!W && !!H && !className && W / H < 0.4, size = shape ? { aspectRatio: shape } : className ? undefined : sheet ? { width: "min(100%, 420px)", aspectRatio: "0.8" } : W && H ? { width: `min(100%, ${W}px, ${Math.round(high * W / H)}px)`, aspectRatio: `${W} / ${H}` } : { width: "min(100%, 320px)", height: 200 }
-  return <button ref={ref} className={"shot " + (className ?? "") + (sheet ? " long" : "")} style={trouble ? undefined : size} title={alt} aria-label={name}
-    onClick={e => { e.stopPropagation(); if (trouble) again(); else app.show({ pictures: all ?? [{ path, name: alt ?? "" }], at }) }}>
+  return <button ref={ref} className={"shot " + (className ?? "") + (sheet ? " long" : "")} style={trouble ? undefined : size} title={alt} aria-label={name} data-look={all?.[at].path ?? path}
+    onClick={e => { e.stopPropagation(); if (trouble) again(); else app.show({ pictures: all ?? [{ path, name: alt ?? "" }], at, from: e.currentTarget, send }) }}>
     {shot ? <img src={shot.url} alt={alt ?? ""} draggable={false} /> : trouble ? <span className="picture-out"><Icon of="picture" size={17} /><span>{alt && <b>{alt}: </b>}{trouble}</span></span> : <span className="spinner" />}
     {sheet && shot && <span className="long-all">{tr("Show all", "Показать целиком")}</span>}
   </button>
@@ -81,9 +83,9 @@ export function Picture({ path, alt, w, h, all, at = 0, className, high = 440, s
 
 /** One of a message's own. The small one that came with the message gives the place its size and is there at once, without a connection too; the sharp one,
  *  `path`, lies over it once it's here, so nothing moves. `open`: none while the computer doesn't have the message. */
-export function SentPicture({ small, path, open }: { small: string; path: string; open?: () => void }) {
+export function SentPicture({ small, path, look, open }: { small: string; path: string; /** What it's looked at by. */ look: string; open?: (from: HTMLElement) => void }) {
   const { ref, shot } = usePicture(path), [late] = useState(!shot)
-  return <button ref={ref} disabled={!open} onClick={open}><img src={small.startsWith("data:image/") ? small : "data:image/jpeg;base64," + small} alt={tr("Picture", "Картинка")} draggable={false} />{shot && <img className={"sharp" + (late ? " late" : "")} src={shot.url} alt="" draggable={false} />}</button>
+  return <button ref={ref} disabled={!open} data-look={look} onClick={e => open?.(e.currentTarget)}><img src={small.startsWith("data:image/") ? small : "data:image/jpeg;base64," + small} alt={tr("Picture", "Картинка")} draggable={false} />{shot && <img className={"sharp" + (late ? " late" : "")} src={shot.url} alt="" draggable={false} />}</button>
 }
 
 /** `![what](path)` alone on its line. */
@@ -103,23 +105,28 @@ export function PictureStrip({ chat, item, n }: { chat: string; item: string; n:
 // A question's (docs/inbox.md, Its pictures): one that stands for a ready answer is over that answer, the others belong to the whole question
 
 export const entryPicture = (entry: string, p: QuestionPicture, small = false) => `/api/inbox/picture?id=${q(entry)}&p=${q(p.id)}${small ? "&small=1" : ""}`
-const whole = (entry: string, all: QuestionPicture[]) => all.map(p => ({ path: entryPicture(entry, p), name: p.alt ?? p.reply ?? "" }))
+const whole = (entry: string, all: QuestionPicture[]) => all.map(p => ({ path: entryPicture(entry, p), name: p.alt ?? p.reply ?? "", reply: p.reply }))
 export function QuestionPictures({ entry, of }: { entry: string; of?: QuestionPicture[] }) {
   const some = (of ?? []).filter(p => !p.reply && !p.in_text)
   if (!some.length) return null
   return some.length === 1 ? <Picture path={entryPicture(entry, some[0])} alt={some[0].alt} w={some[0].w} h={some[0].h} />
     : <div className="strip">{some.map((p, i) => <Picture key={p.id} path={entryPicture(entry, p, true)} alt={p.alt} all={whole(entry, some)} at={i} className="tile" />)}</div>
 }
-export function ReplyPicture({ entry, of, at, shape }: { entry: string; of: QuestionPicture[]; at: number; shape: number }) {
-  return <Picture path={entryPicture(entry, of[at], true)} alt={of[at].alt || of[at].reply} all={whole(entry, of)} at={at} className="choice" shape={shape} />
+export function ReplyPicture({ entry, of, at, shape, send }: { entry: string; of: QuestionPicture[]; at: number; shape: number; send?: (r: string) => void }) {
+  return <Picture path={entryPicture(entry, of[at], true)} alt={of[at].alt || of[at].reply} all={whole(entry, of)} at={at} className="choice" shape={shape} send={send} />
 }
 
 // Over the page
 
 export function Viewer({ of }: { of: Shown }) {
-  const app = useApp(), ref = useRef<HTMLDialogElement>(null), close = () => app.show(undefined)
-  useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} className="viewer" onCancel={e => { e.preventDefault(); close() }}>{"file" in of ? <OneFile key={of.file} of={of} close={close} /> : <Look of={of} close={close} />}</dialog>
+  const app = useApp(), ref = useRef<HTMLDialogElement>(null), close = () => app.show(undefined), leave = useRef<() => void>(undefined), [touch] = useState(byTouch)
+  useEffect(() => {
+    ref.current?.showModal()
+    if (touch) ref.current?.focus() // no button in it is to look picked
+    addEventListener("hashchange", close) // the way back of the phone: the page under it is another one
+    return () => removeEventListener("hashchange", close)
+  }, [])
+  return <dialog ref={ref} tabIndex={-1} className={"viewer" + (touch && "pictures" in of ? " touched" : "")} onCancel={e => { e.preventDefault(); (leave.current ?? close)() }}>{"file" in of ? <OneFile key={of.file} of={of} close={close} leave={leave} /> : touch ? <Looking of={of} close={close} leave={leave} /> : <Look of={of} close={close} />}</dialog>
 }
 
 function Head({ name, about, save, close, children }: { name: string; about?: string; save?: () => void; close(): void; children?: ReactNode }) {
@@ -127,8 +134,8 @@ function Head({ name, about, save, close, children }: { name: string; about?: st
     {save && <IconPress of="save" label={tr("Download", "Скачать")} onClick={save} />}<IconPress of="cross" label={tr("Close", "Закрыть")} onClick={close} /></header>
 }
 
-function Look({ of, close }: { of: Extract<Shown, { pictures: unknown }>; close(): void }) {
-  const app = useApp(), n = of.pictures.length, [at, go] = useState(of.at), { path, name } = of.pictures[at], [got, set] = useState<{ path: string; shot?: Shot; trouble?: string }>({ path, shot: app.pictures.now(path) }), here = got.path === path ? got : { path }
+function Look({ of, close }: { of: Looked; close(): void }) {
+  const app = useApp(), n = of.pictures.length, [at, go] = useState(of.at), { path, name, reply } = of.pictures[at], [got, set] = useState<{ path: string; shot?: Shot; trouble?: string }>({ path, shot: app.pictures.now(path) }), here = got.path === path ? got : { path }
   useEffect(() => {
     let over = false
     app.pictures.get(path).then(shot => { if (!over) set({ path, shot }) }, e => { if (!over) set({ path, trouble: e instanceof CallError ? why(e) : tr("Such a picture can't be shown here", "Такую картинку здесь не показать") }) })
@@ -143,11 +150,12 @@ function Look({ of, close }: { of: Extract<Shown, { pictures: unknown }>; close(
   const shot = here.shot
   return <><Head name={name || tr("Picture", "Картинка")} about={[n > 1 && `${at + 1} / ${n}`, shot && `${shot.w} × ${shot.h}`].filter(Boolean).join(" · ")} close={close} save={shot && (() => app.save(shot, pictureName(new URLSearchParams(path.split("?")[1]).get("src") ?? name, shot.type)))} />
     {shot ? <Zoom key={path} shot={shot} alt={name} close={close} /> : <div className="viewer-in center">{here.trouble ? <p className="muted">{here.trouble}</p> : <span className="spinner big" />}</div>}
+    {reply && of.send && <div className="look-reply"><Press main onClick={() => { close(); of.send!(reply) }}><Words of={reply} /></Press></div>}
     {n > 1 && <><button className="leaf back" disabled={at === 0} aria-label={tr("The picture before", "Предыдущая картинка")} onClick={() => turn(-1)}><Icon of="left" size={20} /></button><button className="leaf next" disabled={at === n - 1} aria-label={tr("The next picture", "Следующая картинка")} onClick={() => turn(1)}><Icon of="right" size={20} /></button></>}</>
 }
 
 /** Fitted to the window; a click shows it in its own size around that place, another one fits it again. */
-function Zoom({ shot, alt, close }: { shot: Shot; alt: string; close(): void }) {
+function Zoom({ shot, alt, close, look }: { shot: Shot; alt: string; close(): void; /** Where one touches: over the page of the file. */ look?: (from: HTMLElement) => void }) {
   const [large, set] = useState(false), room = useRef<HTMLDivElement>(null)
   const press = (e: React.MouseEvent<HTMLImageElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, img = e.currentTarget
@@ -155,12 +163,12 @@ function Zoom({ shot, alt, close }: { shot: Shot; alt: string; close(): void }) 
     const b = room.current!
     if (!large) { b.scrollLeft = x * img.offsetWidth - b.clientWidth / 2; b.scrollTop = y * img.offsetHeight - b.clientHeight / 2 }
   }
-  return <div ref={room} className={"viewer-in" + (large ? " large" : " center")} onClick={e => { if (e.target === e.currentTarget) close() }}><img src={shot.url} alt={alt} onClick={press} style={large ? { width: Math.max(shot.w, (room.current?.clientWidth ?? 0) * 1.5) } : undefined} /></div>
+  return <div ref={room} className={"viewer-in" + (large ? " large" : " center")} onClick={e => { if (e.target === e.currentTarget) close() }}><img src={shot.url} alt={alt} onClick={look ? e => look(e.currentTarget) : press} style={large ? { width: Math.max(shot.w, (room.current?.clientWidth ?? 0) * 1.5) } : undefined} /></div>
 }
 
 type Come = { name: string; bytes: Uint8Array; kind: Kind; shot?: Shot; url?: string }
-function OneFile({ of, close }: { of: Extract<Shown, { file: string }>; close(): void }) {
-  const app = useApp(), [f, set] = useState<Come>(), [trouble, fail] = useState(""), [n, again] = useState(0)
+function OneFile({ of, close, leave }: { of: Extract<Shown, { file: string }>; close(): void; leave: { current?: () => void } }) {
+  const app = useApp(), [f, set] = useState<Come>(), [trouble, fail] = useState(""), [n, again] = useState(0), [look, looks] = useState<Looked>()
   useEffect(() => {
     let over = false, url: string | undefined
     fail("")
@@ -178,7 +186,7 @@ function OneFile({ of, close }: { of: Extract<Shown, { file: string }>; close():
   const save = f && (() => app.save(new Blob([f.bytes as BlobPart]), f.name)), k = f?.kind
   return <><Head name={f?.name ?? of.name} about={f && sizeWords(f.bytes.length)} save={save} close={close} />
     {!f ? <div className="viewer-in center">{trouble ? <div className="empty"><p>{trouble}</p><div className="presses center after"><Press onClick={() => again(n + 1)}>{tr("Try again", "Попробовать снова")}</Press></div></div> : <span className="spinner big" />}</div>
-      : f.shot ? <Zoom shot={f.shot} alt={f.name} close={close} />
+      : f.shot ? <><Zoom shot={f.shot} alt={f.name} close={close} look={byTouch() ? from => looks({ pictures: [{ path: "", name: f.name, shot: f.shot }], at: 0, from }) : undefined} />{look && <Looking of={look} close={() => { leave.current = undefined; looks(undefined) }} leave={leave} />}</>
         : k?.is === "text" ? <TextFile name={f.name} text={k.text} cut={k.cut} line={of.line} />
           : <div className="viewer-in center"><div className="empty"><Icon of="doc" size={44} color="var(--violet)" /><h2>{f.name}</h2><p>{k?.is === "pdf" ? "PDF" : tr("It can't be shown here, only downloaded.", "Здесь его не показать, только скачать.")}</p>
             <div className="presses center after">{f.url && <a className="press main" href={f.url} target="_blank" rel="noopener">{tr("Open", "Открыть")}</a>}<button className={"press" + (f.url ? "" : " main")} onClick={save}>{tr("Download", "Скачать")}</button></div></div></div>}</>

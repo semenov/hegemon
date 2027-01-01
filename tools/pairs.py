@@ -24,6 +24,14 @@ def show():
     now = time.time(); iso = lambda ago: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - ago * 60)); os.makedirs(S + '/projects/atelier', exist_ok=True)
     def picture(color, size=(240, 160)):
         b = io.BytesIO(); Image.new('RGB', size, color).save(b, 'JPEG'); return base64.b64encode(b.getvalue()).decode()
+    def whole(n, color, size):
+        """The picture as sent, with lines and numbers on it: what's enlarged, and how sharp it is, can be seen."""
+        from PIL import ImageDraw, ImageFont
+        i = Image.new('RGB', size, color); d = ImageDraw.Draw(i); f = ImageFont.load_default(36); os.makedirs(f'{S}/state/images/{SHOW}', exist_ok=True)
+        for x in range(0, size[0], 120):
+            for y in range(0, size[1], 120): d.rectangle((x, y, x + 120, y + 120), outline='white', width=2); d.text((x + 14, y + 36), f'{x // 120}.{y // 120}', 'white', font=f)
+        i.save(f'{S}/state/images/{SHOW}/x0-{n}', 'JPEG', quality=90)
+    whole(0, '#7a5cff', (1440, 960)); whole(1, '#2aa58a', (960, 1440))
     text = '''## Что получилось
 
 Лента **считается** на сервере, а страница *только рисует* её. Число живёт в `feed.ts`, подробнее на [сайте](https://example.com/a) и в задаче hgm-uuzmj6.
@@ -72,10 +80,12 @@ struct Feed: View {
 def stage():
     for d in ('state/chats', 'state/tasks', 'projects', 'bin', 'data', 'shots', 'pairs', 'drive'): os.makedirs(f'{S}/{d}', exist_ok=True)
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
+    mine = open(S + '/bin/hegemon', 'rb').read() if os.path.exists(S + '/bin/hegemon') else None # a stage puts backend/hegemon there, which may be an old one
     for a in (('person', 'topics'), ('usage',), ('tasks',), ('task-page',), ('inbox', 'ru', 'pictures'), ('chat',), ('news',), ('stats', '20'), ('changes',)):
         r = subprocess.run(['python3', f'{HERE}/tools/stage-{a[0]}.py', S, *a[1:]], capture_output=True, text=True, env=ENV)
         if r.returncode: print(a, r.stderr[-400:])
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
+    if mine: open(S + '/hegemon.new', 'wb').write(mine); os.chmod(S + '/hegemon.new', 0o755); os.replace(S + '/hegemon.new', S + '/bin/hegemon')
     show()
     shutil.copy(HERE + '/tools/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
 
