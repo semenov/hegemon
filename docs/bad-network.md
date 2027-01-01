@@ -57,6 +57,9 @@ hgm-pjvdrb, Dec 31: the same behavior and numbers (`RelayConnection.kt`, `Outbox
 - `waits` isn't on the disk: at the start whatever has no `error` waits, if it's all there. The ten minutes go by the clock on the wall (`World.now`), and `Store`'s look every 2 s ends them: `delay` stands still in the phone's sleep.
 - A file's upload gets 30 s without an answer, not 20: OkHttp counts from when the socket's buffer swallowed the end.
 
+- **Back soon, as the iPhone** (hgm-txrszh, Jan 1): who refuses at the computer's address is tried again every 0.2 s for 2 s beside the relay (`Net.directly`, `again`), and a connection on coming back to the app gets 1.5 s to show that it lives, not 4 (`RelayConnection.back`).
+  The rest wasn't needed: OkHttp says a refusal at once, and Android's `onStart` comes before its opening animation. The window for Linux has the same code.
+
 To try it: `ConnectionTest`, `WritingTest`; on the emulator `tools/android-bad-net.py <dir with relayd and lunokod> [port] [case ...]`, with the stand below.
 
 ## The stand

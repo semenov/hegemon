@@ -5,7 +5,7 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 
 ## The signed build
 
-`tools/android-release.py`, some two minutes: builds the release, signs it, checks it (name, print of the key, alignment to 16 KB) and leaves in `dist/android-<version>`: `lunokod-android.apk` (14.5 MB), `android.txt` (version, SHA-256, size, date, commit) and `THIRD-PARTY.txt`.
+`tools/android-release.py`, some two minutes: builds the release, signs it, checks it (name, print of the key, alignment to 16 KB) and leaves in `dist/android-<version>`: `lunokod-android.apk` (16.1 MB), `android.txt` (version, SHA-256, size, date, commit) and `THIRD-PARTY.txt`.
 
 - **The key**: `docs/mine.md` says where. Gradle never sees it: `build release` is signed with the debug key as before, and only this script puts ours on, with `apksigner`. So no build of a task can leave the password in a cache.
   The key's print stands in `relay/android.go`; the script refuses a file signed with another one, and makes no key by itself.
@@ -18,14 +18,33 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 
 Only with the user's yes, each time. In this order:
 
-1. The privacy policy (`relay/privacy.*.md`) speaks of iPhone, iPad and Mac only: add Android, notifications through Google, and that the file and updates come from GitHub, which sees the phone's address. The start page's first line too (`landingHTML`).
+1. The texts are ready since Jan 1, 2027: the start page, the code's page and the privacy policy, in all eight languages, have what they say of Android between `<!--android` and `android-->`, and show it once `appsOut` has it.
+   Only the policy's date at its top is changed by hand, in the eight files, in the commit of step 4.
 2. The second copy of the key has to be off this Mac: done Jan 1, 2027, the user has it in a password manager.
 3. `tools/android-release.py --publish`, from main, pushed: a release `android-v0.1.0` at GitHub, beside the server's.
 4. `"android": "0.1.0"` into `appsOut` (`relay/about.go`), commit, deploy the relay. **That makes it public**: the page, the file under `/dl`, the word on the start page and on the code's page, and "0.1.0 is out" in the apps. Before it all of them are 404 or silent, so the relay can be deployed for other reasons.
-   In the same commit `"/android"` and `"/.well-known/assetlinks.json"` go into `paths` of `relay/homebase.toml`: what isn't listed there never reaches the relay (404, seen Dec 31).
+   Both paths are in `relay/homebase.toml` already (what isn't listed there never reaches the relay).
 5. From an Android phone: the page, the installation, and that a scanned code opens the app without the page (below).
 
 - **"Latest" at GitHub is the server's**: servers update themselves by it. Android's releases are made with `--latest=false` and tags of their own, and `/dl/latest/lunokod-android.apk` is answered from `appsOut`, not by GitHub (`relay/releases.go`). `tools/release.sh` looks at tags with `v` only. Never publish one for Android by hand without `--latest=false`: every server would look for its file there.
+
+## Google's rules for a file (read Jan 1, 2027)
+
+- **Nothing is needed today**: of apps installed straight from a file [the FAQ](https://developer.android.com/developer-verification/guides/faq) says "these new verification requirements won't apply to your app yet".
+  In January 2027 it begins with seven shops (Play, Galaxy, Honor, Oppo, Xiaomi, Transsion, Vivo) and goes on "over several months" to all ways of installing. No dates, nothing about Russia or Europe.
+- **After that** an app whose maker isn't known can be installed, and **updated**, only by the long way (developer mode, a restart, a day's wait) or by `adb`. So an app that friends have would stop renewing itself.
+- **The [limited account](https://developer.android.com/developer-verification/guides/limited-distribution)**, free, up to 50 devices: a Google account with two-step sign-in, a payments profile (legal name and address), an e-mail for Google; no ID.
+  Signing up: [the console](https://android.google.com/developerconsole). There the name `app.lunokod` and our key's SHA-256 (`relay/android.go`) are given; for a name that's in use already also an APK signed with our key, with a piece of text from the console in its assets.
+  Each friend's device is let in by a link or a QR code. It can become the full one ($25) later, not the other way round.
+- Others write that the limited account takes only names nobody has seen yet; Google's own pages don't say it. So: the name first, then the file to friends, if it's all the same to the user.
+
+## The Firebase key
+
+Looked at from outside on Jan 1, 2027: the key in `google-services.json` is refused by other Google services (Books, Gemini), but **not tied to our app**: any package name and any signature got an answer. It opens nothing of ours (sending takes the service account's key), somebody could only use up the project's quota.
+To tie it: console.cloud.google.com, project `hegemon-82852`, APIs & Services, Credentials, the Android key, Application restrictions, Android apps. The user does it there: Google's API for keys is off in the project. The apps by name and SHA-1:
+
+- `app.lunokod`, `55:01:5D:F9:52:9F:7E:DA:65:E6:93:3E:FF:0A:21:55:E2:2A:B2:C5`: what people get.
+- `app.lunokod` and `app.lunokod.trial`, `49:C5:E1:6D:49:0C:22:65:7A:DA:A3:85:EE:88:1C:A3:D8:43:20:BE`: this Mac's debug key, or the trials get no notifications.
 
 ## Updating itself
 
@@ -48,5 +67,6 @@ Only with the user's yes, each time. In this order:
 
 - `tools/android-update.py <dir>`: a relay (`ANDROID_OUT=0.1.1`, `RELEASES_URL`: both for trials only) and two debug builds on the emulator, from "0.1.1 is out" to the new one still being tied. `UpdateTest`: broken off, damaged, no space, no permission, the app ended.
 - A debug build has the button with `--ez updates true` only.
+- `tools/android-signed.py <dir> <apk>`: the very file people get: how soon it opens, tied past the relay, put over itself.
 - The page: `ANDROID_OUT=0.1.0 PORT=… DATA_DIR=… relayd`, then `/android?lang=ru`.
 

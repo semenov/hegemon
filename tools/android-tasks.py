@@ -2,7 +2,7 @@
 """Tasks and the inbox on Android, tried on this copy's emulator against a relay and a server of its own with the chats and tasks of stage-inbox.py
 (docs/android.md, Tasks and the inbox): what waits, answered from there; a task's page with its comments, started, cancelled, returned; search and history.
   tools/android.sh run && tools/android-tasks.py <dir with relayd, lunokod and client.test> [port]      (lunokod also as backend/lunokod)
-Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half; with `pictures` those of questions, a minute. Its screenshots are in <dir>/shots."""
+Three and a half minutes; with `attached` after the port only what goes with a comment, two and a half; with `pictures` those of questions, a minute; with `once` the number of tasks at once, half a minute. Its screenshots are in <dir>/shots."""
 import json, os, re, shutil, sys, time
 sys.dont_write_bytecode = True
 from android_check import *
@@ -102,5 +102,19 @@ def main():
         down()
     tap('The drip hose, 80 euros'); fits('answered: the task goes on', lambda: lies('b3wait')['status'] != 'needs_you')
 
+def once():
+    """How many tasks go at once, by − and +: what's tapped quickly goes as one number, and it's the server's then."""
+    links = stage('a', fill=fill); g = S + '/a/projects/garden'; os.makedirs(g, exist_ok=True); open(g + '/beds.txt', 'a').write('beds\n') # with git in its own folder its tasks may go side by side
+    sh('sh', '-c', f'cd {g} && git init -q && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm beds')
+    start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('garden')); tap('garden'); fits('its chat', lambda: seen('Questions', 'tasks')); time.sleep(1)
+    tap(next(t for t, _ in screen() if re.match(r'\d tasks', t))); fits("the project's tasks", lambda: seen('garden: tasks', 'At once')); tap('At once'); fits('the choice', lambda: seen('Tasks at once', 'One fewer', 'One more')); time.sleep(0.6); shot('once')
+    def number(): return next((int(t) for t, b in reversed(screen()) if t.isdigit() and b[3] > 1200), None) # the large one, in the panel
+    was = number(); x = {n: next(b for t, b in reversed(screen()) if t == n) for n in ('One fewer', 'One more')}
+    def press(n, k): x0, y0, x1, y1 = x[n]; shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; ' * k)
+    press('One more', 2); fits(f'{was} and two more', lambda: number() == was + 2); shot('once-more')
+    def told(): return [(json.load(open(f'{S}/a/state/chats/{n}')).get('auto') or {}).get('at_once') for n in os.listdir(S + '/a/state/chats') if n.endswith('.json')]
+    fits('the server has it', lambda: was + 2 in told()); press('One fewer', was + 4); fits('one at least, and the button rests', lambda: number() == 1 and seen('go one after another')); shot('once-one')
+    time.sleep(2); back(); fits('the row says it', lambda: seen('At once') and any(t == '1' for t, _ in screen()))
+
 shell('settings put secure show_ime_with_hard_keyboard 1')
-run(attached if 'attached' in sys.argv else pictures if 'pictures' in sys.argv else main)
+run(once if 'once' in sys.argv else attached if 'attached' in sys.argv else pictures if 'pictures' in sys.argv else main)
