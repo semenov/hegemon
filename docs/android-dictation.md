@@ -26,6 +26,8 @@ before), `Splice.kt`; `views/Dictating.kt` (the composer's box), `SpeechViews.kt
 
 Since Jan 1 (hgm-48b98c; the user, on the Tecno: "it jerks back and forth, as if the last phrases were typed anew"). The recognized text itself only grows; what jerked was our drawing of it. Recorded and counted frame by frame:
 
+![Before and after](android-typing.png)
+
 - **The last letters went and came again** with every bunch of words, each 0.6 s. The new words were on the screen a frame before the typing heard of them, so four new letters flashed up and vanished, and the last four of the old ones were dimmed and came up anew. On a slow phone that frame is longer.
   Now a letter the typing hasn't heard of is unseen, and one that was seen is never dimmed (`model/Typing.kt`, after the iPhone's `Typing`; `TypingTest`).
 - **A new line in a full box came in a jerk**: 10, 0, 0, 8, 16, 22 px a frame. Two animations, the content's size and the scrolling, began each other anew on every frame. Now there's one number, the text's height as it's shown, for the box and for the text in it; no `verticalScroll`, no `animateContentSize`.
