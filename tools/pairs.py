@@ -65,9 +65,8 @@ struct Feed: View {
              dict(kind='thinking', text='Сначала сравню снимки, потом проверю числа в таблице. Похоже, что отступы считаются дважды: один раз в списке и ещё раз в строке.', state='done', duration_ms=9000, ago=39),
              dict(kind='text', text=text, state='done', ago=38), dict(kind='turn', duration_ms=94000, cost_usd=.31, ago=38),
              dict(kind='user', text='Вот это место', re='Число живёт в `feed.ts`', state='sent', ago=20),
-             dict(kind='text', text='Старый код можно убрать сейчас или оставить до конца недели.\n\nУбрать старый код ленты сейчас?\n\n- → Да, убрать\n- → Оставить до пятницы\n- → Покажи, что там', state='done', ago=19), dict(kind='turn', duration_ms=8000, cost_usd=.02, ago=19),
-             dict(id='u-failed', kind='user', text='Покажи ещё список проектов', state='failed', error='Claude is not signed in', ago=3)]
-    items = [dict(dict(id=f'x{i}', ts=iso(it.pop('ago'))), **it) for i, it in enumerate(items)]
+             dict(kind='text', text='Старый код можно убрать сейчас или оставить до конца недели.\n\nУбрать старый код ленты сейчас?\n\n- → Да, убрать\n- → Оставить до пятницы\n- → Покажи, что там', state='done', ago=19), dict(kind='turn', duration_ms=8000, cost_usd=.02, ago=19)]
+    items = [dict(id=f'x{i}', ts=iso(it.pop('ago')), **it) for i, it in enumerate(items)]
     json.dump(dict(meta=dict(id=SHOW, project='atelier', title='atelier', created=iso(5000), updated=iso(19), started=True, prompt_rev=99, context_tokens=64000, context_window=200000, model_id='claude-opus-5-6'), items=items), open(f'{S}/state/chats/{SHOW}.json', 'w'), ensure_ascii=False)
 
 def stage():

@@ -30,6 +30,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **The feed** (hgm-utwvma, Jan 1, `feed.jpg`): a table is as wide as its words, or a card for each row (more than four columns on a phone, or words that don't fit: `Table` in `prose.tsx`); squares of done and not done; a short `---`;
   the quote over one's own message with its code; "Take back"; "Send again" also for one the agent didn't get; an unknown row reloads the page; ready answers without a kept question filled, at the right (`.quick`).
 - **Discuss separately** (`views/aside.tsx`, `#/aside/<chat>/<item>`): under an answer, and beside "Reply" for what's selected, which is the app's long press: in its feed there's no other menu on messages, pictures or files.
+  Looked at in Playwright's Chromium and WebKit at 402 wide (the app's halves of `feed.jpg` are the review's), with `claude-mock.py`: a topic begun, a message taken back, one sent again.
 
 ## Tasks filed
 
