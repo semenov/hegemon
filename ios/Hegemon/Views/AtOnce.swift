@@ -62,11 +62,14 @@ private struct AtOncePanel: View {
     @Environment(\.dismiss) private var dismiss
     /// Its own: the list under it can't show an alert over a panel.
     @State private var error: String?
+    /// Picked and not yet sent.
+    @State private var picked: Int?
+    @State private var sending: Task<Void, Never>?
 
     private var auto: AutoMode? { chat.meta.auto }
-    private var now: Int { auto?.together ?? 1 }
+    private var now: Int { picked ?? auto?.together ?? 1 }
     /// A server from before there was a number can do two, one that hasn't said how many three. Never fewer than are set.
-    private var choices: Int { auto?.atOnce == nil ? 2 : max(most ?? 3, now) }
+    private var choices: Int { auto?.atOnce == nil ? 2 : max(most ?? 3, auto?.together ?? 1) }
 
     private var note: String {
         if let serial { return serial }
@@ -129,25 +132,48 @@ private struct AtOncePanel: View {
         }
     }
 
+    /// As wide as the text under it. Twelve numbers in two rows looked like a switch broken in half (the user, Jan 1).
     private var picker: some View {
-        // Six in a row: twelve don't fit across a phone.
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 2), count: min(choices, 6)), spacing: 2) {
-            ForEach(1...choices, id: \.self) { n in
-                let on = n == now
-                Button { if !on { Haptics.tap(); Task { error = await chat.setAtOnce(n) } } } label: {
-                    Text("\(n)").font(.ui(15, .semibold).monospacedDigit())
-                        .foregroundStyle(on ? Theme.accent : Theme.text)
-                        .frame(width: 44, height: 34)
-                        .background(on ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("tasks.atonce.\(n)")
-            }
+        HStack(spacing: 8) {
+            step(-1, "minus", tr("One fewer", "На одну меньше"), id: "tasks.atonce.less")
+            Text("\(now)").font(.ui(30, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                .contentTransition(.numericText(value: Double(now)))
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("tasks.atonce.number")
+            step(1, "plus", tr("One more", "На одну больше"), id: "tasks.atonce.more")
         }
-        .padding(3)
+        .padding(8)
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: 20))
-        .fixedSize()
+    }
+
+    /// Held, it goes on by itself.
+    private func step(_ by: Int, _ sign: String, _ label: String, id: String) -> some View {
+        let can = (1...choices).contains(now + by)
+        return Button { pick(now + by) } label: {
+            Image(systemName: sign).font(.ui(17, .semibold)).foregroundStyle(can ? Theme.accent : Theme.faint)
+                .frame(width: 64, height: 48)
+                .background(Color.white.opacity(can ? 0.08 : 0.03), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(!can)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    /// Sent once the finger has stopped: on the way from 2 to 8 the numbers between start nothing. Goes on if the panel is closed.
+    private func pick(_ n: Int) {
+        guard (1...choices).contains(n) else { return }
+        Haptics.tap()
+        withAnimation(.snappy(duration: 0.2)) { picked = n }
+        sending?.cancel()
+        sending = Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            if Task.isCancelled { return }
+            let e = n == auto?.together ? nil : await chat.setAtOnce(n)
+            if Task.isCancelled { return }
+            (error, picked) = (e, nil)
+        }
     }
 }

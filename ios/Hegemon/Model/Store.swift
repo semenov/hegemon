@@ -1780,7 +1780,6 @@ final class ChatModel: Identifiable {
 
     /// How many of the project's tasks that change files go at once.
     func setAtOnce(_ n: Int) async -> String? {
-        Haptics.tap()
         let was = meta.auto
         meta.auto?.atOnce = n
         let e = await todoCall("POST", "auto", ["at_once": n])

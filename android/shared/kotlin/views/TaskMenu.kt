@@ -5,15 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,11 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
@@ -143,13 +143,16 @@ private fun ways(t: Todo, all: List<Todo>, auto: Queue?) = buildList {
         }
         if (serial == null) auto.fewWords(chat.model.todos.rows)?.let { Marked(it, ui(13.5).airy()) }
     }
+    var picked by remember { mutableStateOf<Int?>(null) }; var sending by remember { mutableStateOf<Job?>(null) }; val shown = picked ?: now
+    LaunchedEffect(now) { if (sending == null) picked = null }
     if (open) Panel({ open = false }) { Column(Modifier.padding(horizontal = 22.dp), Arrangement.spacedBy(16.dp)) {
         Text(tr("Tasks at once", "Сколько задач сразу"), Modifier.semantics { heading() }, style = ui(22, FontWeight.SemiBold))
-        if (serial == null) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
-            for (n in 1..maxOf(can?.most ?: 3, now)) { val on = n == now
-                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Theme.accent.copy(alpha = 0.16f) else Theme.raised).selectable(on, role = Role.RadioButton) { if (!on) store.setAtOnce(chat.id, n) }.defaultMinSize(48.dp, 48.dp), Alignment.Center) { Text("$n", style = ui(15, FontWeight.SemiBold, if (on) Theme.accent else Theme.text).figures) } }
+        if (serial == null) HowMany(shown, maxOf(can?.most ?: 3, now)) { n ->
+            picked = n; sending?.cancel()
+            // Sent once the finger has stopped: the numbers on the way start nothing. Goes on if the panel is closed.
+            sending = store.act { delay(600); sending = null; if (n == chat.model.meta.auto?.together) picked = null else store.setAtOnce(chat.id, n) { picked = null } }
         }
-        Text(serial ?: if (now == 1) tr("Tasks that change files go one after another, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной, каждая в своей копии проекта.")
+        Text(serial ?: if (shown == 1) tr("Tasks that change files go one after another, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной, каждая в своей копии проекта.")
             else tr("Each in a copy of the project, merged one at a time. Those that change no files go beside them.", "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом."), style = ui(15).airy())
         val rules = chat.model.meta.taskRules
         if (rules.isNotEmpty()) {
@@ -160,4 +163,15 @@ private fun ways(t: Todo, all: List<Todo>, auto: Queue?) = buildList {
             Blocks(rules)
         } else if (serial == null) Text(tr("What they share here and what must go alone, say in the chat.", "Что у них здесь общее и что делать только по одной, скажите в чате."), style = quiet(14))
     } }
+}
+
+/** A number between − and +, as wide as the text under it. */
+@Composable private fun HowMany(now: Int, most: Int, set: (Int) -> Unit) {
+    @Composable fun step(glyph: Glyph, label: String, n: Int) { val can = n in 1..most
+        Box(Modifier.size(64.dp, 48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = if (can) 0.08f else 0.03f)).clickable(can, role = Role.Button) { set(n) }.semantics { contentDescription = label }, Alignment.Center) { Sign(glyph, 18, if (can) Theme.accent else Theme.faint) } }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.raised).padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        step(Glyph.Minus, tr("One fewer", "На одну меньше"), now - 1)
+        Text("$now", Modifier.weight(1f), style = ui(30, FontWeight.SemiBold).figures, textAlign = TextAlign.Center)
+        step(Glyph.Plus, tr("One more", "На одну больше"), now + 1)
+    }
 }

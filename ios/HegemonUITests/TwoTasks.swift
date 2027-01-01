@@ -39,12 +39,17 @@ final class TwoTasks: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex.first { $0.isHittable }?.tap()
     }
 
-    private func number(_ n: Int) -> XCUIElement { app.buttons["tasks.atonce.\(n)"].firstMatch }
+    private var number: XCUIElement { app.staticTexts["tasks.atonce.number"].firstMatch }
+    private var less: XCUIElement { app.buttons["tasks.atonce.less"].firstMatch }
+    private var more: XCUIElement { app.buttons["tasks.atonce.more"].firstMatch }
 
     private func pick(_ n: Int) {
-        number(n).tap()
+        for _ in 0..<12 {
+            guard let now = Int(number.label), now != n else { break }
+            (now < n ? more : less).tap()
+        }
         sleep(2)
-        XCTAssertTrue(number(n).isSelected)
+        XCTAssertEqual(number.label, "\(n)")
     }
 
     func testTwo() {
@@ -59,8 +64,8 @@ final class TwoTasks: XCTestCase {
         XCTAssertTrue(app.staticTexts["Merging"].exists)
         XCTAssertTrue(app.staticTexts["Waits to merge"].exists)
         panel()
-        XCTAssertTrue(number(2).isSelected)
-        XCTAssertEqual(number(3).exists, old == nil)
+        XCTAssertEqual(number.label, "2")
+        XCTAssertEqual(more.isEnabled, old == nil)
         if old == nil {
             XCTAssertTrue(app.descendants(matching: .any)["tasks.rules"].firstMatch.exists)
             Tasks.shot(app, "two-rules")
@@ -114,7 +119,7 @@ final class TwoTasks: XCTestCase {
             staged(chat)
             Tasks.shot(app, "serial-list-\(chat)")
             panel()
-            XCTAssertEqual(number(1).exists, git)
+            XCTAssertEqual(number.exists, git)
             XCTAssertEqual(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.label.contains("git"), !git)
             Tasks.shot(app, "serial-\(chat)")
         }
@@ -124,9 +129,9 @@ final class TwoTasks: XCTestCase {
     func testTwelve() {
         staged("b0")
         panel()
-        XCTAssertTrue(number(12).waitForExistence(timeout: 5))
-        XCTAssertFalse(number(13).exists)
+        XCTAssertTrue(number.waitForExistence(timeout: 5))
         pick(12)
+        XCTAssertFalse(more.isEnabled)
         Tasks.shot(app, "twelve")
         close()
         XCTAssertTrue(app.buttons["tasks.atonce"].firstMatch.label.contains("12"))
@@ -170,8 +175,8 @@ final class TwoTasks: XCTestCase {
         staged("f0")
         let badges = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.state' AND label IN {'In progress', 'В работе'}"))
         panel()
-        if !number(1).isSelected { pick(1) } // from a run before
-        number(2).tap()
+        pick(1) // from a run before
+        more.tap()
         close()
         let two = expectation(for: NSPredicate { _, _ in badges.count == 2 }, evaluatedWith: nil)
         wait(for: [two], timeout: 15)

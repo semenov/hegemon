@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, type ReactNode, useEffect, useState } from "react"
+import { type CSSProperties, memo, type ReactNode, useEffect, useRef, useState } from "react"
 import { bgName, engineTitle, type Item } from "../model/items.ts"
 import { many, said, tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
@@ -201,11 +201,19 @@ export function CrossHead({ title, to }: { title: string; to: Route }) {
 
 /** How many go at once: picked here, as the project's rules have it (AtOnce.swift). */
 function AtOnce({ open, close }: { open: OpenChat; close(): void }) {
-  const app = useApp(), meta = useWatched(open.model).meta, auto = meta.auto, [can, know] = useState<{ most?: number; why?: string }>(), now = auto?.serial ? 1 : together(auto), name = tr("Tasks at once", "Сколько задач сразу")
+  const app = useApp(), meta = useWatched(open.model).meta, auto = meta.auto, [can, know] = useState<{ most?: number; why?: string }>(), [picked, set] = useState<number>(), wait = useRef(0), is = auto?.serial ? 1 : together(auto), now = picked ?? is, name = tr("Tasks at once", "Сколько задач сразу")
   useEffect(() => { app.link.call("GET", `/api/chats/${meta.id}/parallel`).then(know, () => {}) }, [meta.id])
-  const serial = auto?.serial || can?.why, all = Array.from({ length: Math.max(can?.most ?? 3, now) }, (_, i) => i + 1)
+  const serial = auto?.serial || can?.why, most = Math.max(can?.most ?? 3, is)
+  // What the computer says now is so, unless a finger is still at it
+  useEffect(() => { if (!wait.current) set(undefined) }, [is])
+  /** Sent once the finger has stopped: the numbers on the way start nothing. Goes on if the panel is closed. */
+  const step = (n: number) => {
+    set(n); clearTimeout(wait.current)
+    wait.current = window.setTimeout(async () => { wait.current = 0; if (n === is || !await open.act("auto", { at_once: n })) set(x => x === n ? undefined : x) }, 600)
+  }
   return <Panel close={close} label={name}><div className="tasks-panel"><PanelHead title={name} close={close} />
-    {!serial && <div className="numbers" role="radiogroup" aria-label={name}>{all.map(n => <button key={n} role="radio" aria-checked={n === now} onClick={() => open.act("auto", { at_once: n })}>{n}</button>)}</div>}
+    {!serial && <div className="how-many" role="group" aria-label={name}><button aria-label={tr("One fewer", "На одну меньше")} disabled={now <= 1} onClick={() => step(now - 1)}><Icon of="minus" size={20} /></button>
+      <output>{now}</output><button aria-label={tr("One more", "На одну больше")} disabled={now >= most} onClick={() => step(now + 1)}><Icon of="plus" size={20} /></button></div>}
     <p>{serial ? said(serial) : now === 1 ? tr("Tasks that change files go one after another, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной, каждая в своей копии проекта.")
       : tr("Each in a copy of the project, merged one at a time. Those that change no files go beside them.", "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом.")}</p>
     {meta.task_rules ? <div className="task-rules"><h3>{tr("The project's rules for tasks", "Правила проекта для задач")}</h3><p className="muted">{tr("Every task of this project gets them. To change them, say so in the chat.", "Их получает каждая задача этого проекта. Чтобы поменять, скажите в чате.")}</p><Text of={meta.task_rules} /></div>

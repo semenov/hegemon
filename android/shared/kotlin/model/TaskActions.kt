@@ -49,7 +49,8 @@ fun Store.dropUndo(chat: String, id: String) = task(chat, "POST", "undotodo") { 
 fun Store.stopTask(room: String) = act { call("POST", "/api/chats/$room/interrupt", timeout = 40_000) }
 fun Store.stopRun(room: String, run: String) = task(room, "POST", "stoptask") { put("task", run) }
 fun Store.setAuto(chat: String, on: Boolean) = task(chat, "POST", "auto") { put("on", on) }
-fun Store.setAtOnce(chat: String, n: Int) = task(chat, "POST", "auto") { put("at_once", n) }
+/** `failed`: the number is as it was. */
+fun Store.setAtOnce(chat: String, n: Int, failed: () -> Unit) = act { var did = false; try { call("POST", "/api/chats/$chat/auto", buildJsonObject { put("at_once", n) }, 40_000); did = true } finally { if (!did) failed() } }
 
 /** The end of what a running command has written; null if it can't be told now. */
 suspend fun Store.output(room: String, run: String): String? = try { call("GET", "/api/chats/$room/bgoutput?task=" + encoded(run)).str("output") } catch (_: IOException) { null }
