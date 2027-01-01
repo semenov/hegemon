@@ -11,8 +11,10 @@ final class SiteLook: XCTestCase {
         continueAfterFailure = true
         guard env["TOWER_SHOTS"] != nil else { throw XCTSkip("TOWER_SHOTS not set") }
         app = XCUIApplication()
-        app.launchArguments = ["-openChat", chat] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+        app.launchArguments = ["-directAsked", "YES", "-openChat", chat] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
         app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"] // notifications, after a fresh install
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
     }
 
     private func shot(_ name: String) {
@@ -22,7 +24,9 @@ final class SiteLook: XCTestCase {
     private func open(_ words: String) {
         let link = app.links[words].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 25), "no link \(words)")
-        link.tap()
+        sleep(1)
+        let all = app.links.matching(identifier: words).allElementsBoundByIndex
+        (all.last { $0.isHittable } ?? link).tap() // a task's page has the chat under it, with the same link
         XCTAssertTrue(app.buttons["site.close"].waitForExistence(timeout: 8), "\(words) didn't open")
     }
 
