@@ -146,7 +146,7 @@ export function EntryPage({ id, narrow }: { id: string; narrow: boolean }) {
       {all.length ? <div ref={feed}><Comments all={all} here={e.project ?? ""} /></div> : !awaits && <p className="muted">{!e.closed && entryWaits(e) ? tr("Ask anything about it here. The question stays open till you decide.", "Здесь можно спросить о чём угодно. Вопрос останется открытым, пока вы не решите.") : tr("No comments", "Комментариев нет")}</p>}
       {awaits && <><Again look={load} />{e.by && <div className="line"><AuthorName of={e.by} here={e.project} round /><span className="muted shimmer">{tr("is writing an answer", "пишет ответ")}</span></div>}</>}</section>}
   </div>
-  return <section className="pane side main entry">
+  return <section className="pane side main entry-pane">
     <header><IconPress of={three && (!from || from.at === "home") ? "cross" : "left"} label={three && (!from || from.at === "home") ? tr("Close", "Закрыть") : tr("Back", "Назад")} onClick={leave} /><div className="head-name" />
       {page && !e.closed && e.kind === "question" && <More><button onClick={() => act(() => app.drop(e))}><Icon of="cross" size={15} />{tr("Leave it unanswered", "Оставить без ответа")}</button></More>}</header>
     {page ? <div className="page" onClick={hideKeyboard} onTouchMove={hideKeyboard} data-reply={talks ? keep : undefined}>{e.chat && e.item ? <FromItem chat={e.chat} item={e.item}>{body}</FromItem> : body}</div>
@@ -169,7 +169,7 @@ function Inside({ e, whole, act }: { e: InboxEntry; whole?: EntryWhole; act(f: (
   const before = e.kind === "question" && it?.question ? withoutPictures(closingOf({ ...it, replies: it.replies ?? [] }, it.text ?? "")!.rest) : "", happened = b?.happened ? said(b.happened) : before
   const then = key?.asks ? tr("Once the key is here, the work goes on by itself. Until then it waits.", "Как только ключ будет здесь, работа пойдёт дальше сама. До этого она ждёт.")
     : b?.then ?? (e.need === "allow" && !e.closed && e.command ? tr("If you allow it, the step runs once and the work goes on. If not, it doesn't run. Until you answer, it waits.", "Если разрешить, шаг выполнится один раз, и работа пойдёт дальше. Если нет, он не выполнится. Пока ответа нет, шаг ждёт.") : undefined)
-  const question = <><div className="asked"><Words of={asks} /></div><QuestionPictures entry={e.id} of={e.closed || notice ? e.pictures?.map(p => ({ ...p, reply: undefined })) : e.pictures} /></>
+  const question = <><div className="asked"><Words of={asks} /></div><QuestionPictures entry={e.id} of={e.pictures?.map(p => ({ ...p, in_text: false, ...(e.closed || notice ? { reply: undefined } : {}) }))} /></>
   const apart = key && <p className="muted">{key.asks ? tr("The key is given in the app: this page takes none.", "Ключ передают в приложении: эта страница ключей не принимает.") : tr("It's shown in the app: this page shows no secrets.", "Показано в приложении: эта страница секретов не показывает.")}</p>
   const ready = e.kind === "ask" && !!it?.request_id
   return <>

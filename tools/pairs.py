@@ -6,6 +6,7 @@
   tools/pairs.py <dir> again [<words>...]          the same, but the page alone is shot, beside the app's pictures from before: twice as fast after a change of web/
   tools/pairs.py <dir> do app|web "<line>" ...     by hand, in the words of ios/HegemonUITests/Drive.swift; ends with a shot: <dir>/shots/hand.png
   tools/pairs.py <dir> page                        after a change of web/: builds it, puts it into the server and starts that anew
+  tools/pairs.py <dir> tie                         ties the app and lets Safari in once more
   tools/pairs.py <dir> link                        a one-time link to the page, for another browser
   tools/pairs.py <dir> down                        stops what it started, the simulator too"""
 import json, os, re, shutil, signal, subprocess, sys, time
@@ -95,7 +96,12 @@ def stop(name):
     except (OSError, ValueError): pass
 def build():
     run(HERE + '/tools/go.sh', 'build', '-o', S + '/hegemon.new', '.', cwd=HERE + '/backend'); os.makedirs(S + '/bin', exist_ok=True); shutil.copy(S + '/hegemon.new', S + '/bin/put'); os.replace(S + '/bin/put', S + '/bin/hegemon')
-def link(): return re.search(r'http://\S+', run(S + '/bin/hegemon', 'web', '--link', env=ENV, capture_output=True, text=True).stdout)[0]
+def link():
+    for _ in range(30): # on a busy computer the door opens some seconds after the server has begun
+        r = subprocess.run([S + '/bin/hegemon', 'web', '--link'], env=ENV, capture_output=True, text=True); m = re.search(r'http://\S+', r.stdout)
+        if m: return m[0]
+        time.sleep(1)
+    sys.exit(r.stderr)
 
 RU = '-quietPush|YES|-AppleLanguages|(ru)|-AppleLocale|ru_RU'
 def drive(lines):
@@ -146,6 +152,10 @@ def sheet(name, sides):
     ims = [Image.open(p).convert('RGB') for p in sides]; ims = [i.resize((560, round(i.height * 560 / i.width))) for i in ims]
     o = Image.new('RGB', (1130, max(i.height for i in ims)), 'white'); [o.paste(i, (k * 570, 0)) for k, i in enumerate(ims)]; o.save(f'{S}/pairs/{name}.png')
 
+def tie():
+    page = link(); open(S + '/page', 'w').write(page.split('#')[0]); pair = re.search(r'hegemon://\S+', run(S + '/bin/hegemon', 'pair', '--no-wait', env=ENV, capture_output=True, text=True).stdout)[0]
+    drive([f'launch {RU}|-pairLink|{pair}', 'sleep 6', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
+
 if what == 'up':
     os.makedirs(S + '/bin', exist_ok=True); build(); run(HERE + '/tools/go.sh', 'build', '-o', S + '/relayd', '.', cwd=HERE + '/relay'); stage()
     log = open(S + '/relay.log', 'w'); p = subprocess.Popen([S + '/relayd'], env=os.environ | dict(PORT=str(PORT), DATA_DIR=S + '/data', MAIL_FILE=S + '/letter.txt', PUBLIC_URL=f'http://127.0.0.1:{PORT}'), stdout=log, stderr=log, start_new_session=True); open(S + '/relay.pid', 'w').write(str(p.pid)); time.sleep(1); serve()
@@ -153,8 +163,8 @@ if what == 'up':
     subprocess.run(['xcrun', 'simctl', 'uninstall', sim, 'ai.semenov.hegemon'])
     runs = rest[0] if rest else HERE + '/ios/build/sim/Build/Products'
     d = subprocess.Popen([HERE + '/tools/drive.sh', 'start', S + '/drive', runs, sim], start_new_session=True); open(S + '/drive.pid', 'w').write(str(d.pid))
-    pair = re.search(r'hegemon://\S+', run(S + '/bin/hegemon', 'pair', '--no-wait', env=ENV, capture_output=True, text=True).stdout)[0]; page = link(); open(S + '/page', 'w').write(page.split('#')[0])
-    drive([f'launch {RU}|-pairLink|{pair}', 'sleep 6', 'shot tied', f'safari {page}', 'sleep 5', 'shot let-in'])
+    tie()
+elif what == 'tie': tie()
 elif what == 'stage': stop('server'); stage(); serve()
 elif what == 'page': run(HERE + '/tools/web.sh', stdout=subprocess.DEVNULL); build(); stop('server'); serve()
 elif what == 'link': print(link())

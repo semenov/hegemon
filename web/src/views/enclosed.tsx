@@ -115,7 +115,7 @@ export function QuestionPictures({ entry, of }: { entry: string; of?: QuestionPi
 /** All of a question's, small, in a row: on a card that is itself pressed. */
 export function Thumbs({ entry, of }: { entry: string; of?: QuestionPicture[] }) {
   const all = (of ?? []).filter(p => p?.id), more = all.length - 4
-  return all.length ? <div className="thumbs">{all.slice(0, 4).map(p => <Thumb key={p.id} path={entryPicture(entry, p, true)} of={p} />)}{more > 0 && <span className="small muted">+{more}</span>}</div> : null
+  return all.length ? <div className="entry-thumbs">{all.slice(0, 4).map(p => <Thumb key={p.id} path={entryPicture(entry, p, true)} of={p} />)}{more > 0 && <span className="small muted">+{more}</span>}</div> : null
 }
 function Thumb({ path, of }: { path: string; of: QuestionPicture }) {
   const { ref, shot } = usePicture<HTMLSpanElement>(path), w = of.w ?? shot?.w ?? 1, h = of.h ?? shot?.h ?? 1
