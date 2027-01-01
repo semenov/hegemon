@@ -9,7 +9,7 @@ import (
 )
 
 // The privacy policy, GET /privacy: the App Store card and the app lead there. The files, one a language, are the text itself, in the few marks of
-// Markdown that policyHTML knows. What the relay keeps or sends on changes: so do they, with the date at their top (docs/app-store/).
+// Markdown that policyHTML knows. What they say of Android shows with its first release (androidPart). What the relay keeps or sends on changes: so do they, with the date at their top (docs/app-store/).
 
 //go:embed privacy.*.md
 var policies embed.FS
@@ -19,7 +19,7 @@ func policy(lang string) string {
 	if err != nil {
 		b, _ = policies.ReadFile("privacy.en.md")
 	}
-	return string(b)
+	return androidPart(string(b), appsOut["android"])
 }
 
 func privacyPage(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,7 @@
 
 *Atualizada em 1º de janeiro de 2027. Para falar conosco: “Relatar um problema” no app ou, em público, [no GitHub](https://github.com/semenov/lunokod/issues).*
 
-Lunokod é um app para iPhone, iPad, Mac e Linux que conversa com agentes de programação, como o Claude Code ou o Codex, que rodam **no seu próprio computador**. Em resumo:
+Lunokod é um app para iPhone, iPad,<!--android Android,android--> Mac e Linux que conversa com agentes de programação, como o Claude Code ou o Codex, que rodam **no seu próprio computador**. Em resumo:
 
 - Seus chats, tarefas e arquivos ficam no seu computador e nos seus dispositivos. Não podemos lê-los.
 - Entre os seus dispositivos e o seu computador, eles trafegam com criptografia de ponta a ponta, diretamente ou pelo nosso servidor.
@@ -11,7 +11,7 @@ Lunokod é um app para iPhone, iPad, Mac e Linux que conversa com agentes de pro
 
 ## O que fica nos seus dispositivos
 
-- As chaves que conectam este dispositivo ao seu computador, nas Chaves do sistema; no Mac e no Linux, em arquivos que só o seu usuário pode ler.
+- As chaves que conectam este dispositivo ao seu computador, nas Chaves do sistema; no Mac e no Linux, em arquivos que só o seu usuário pode ler.<!--android No Android, elas são criptografadas com uma chave guardada pelo sistema.android-->
 - Mensagens e respostas dadas em notificações que ainda não foram enviadas, entre elas o que você compartilhou de outros apps com Lunokod, o que você digitou e não enviou, e pequenas marcas, como quais pastas estão abertas. Para que o compartilhamento funcione, também os nomes dos seus computadores, projetos e tópicos. Os chats em si são carregados do seu computador.
 - Se você usa o ditado, o modelo de fala (cerca de 480 MB ou menos, baixado uma vez do nosso servidor).
 
@@ -63,7 +63,7 @@ O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-ma
 - **Apple**, para entregar notificações: o endereço do dispositivo para notificações e um texto criptografado com uma chave que só o seu dispositivo e o seu computador têm. A Apple vê que há uma nova mensagem, não o que ela diz. O andamento do trabalho na Tela Bloqueada e no widget segue o mesmo caminho: a Apple e o nosso servidor veem que algo está sendo feito, e quando, mas não o quê.
 - **Google**, para entregar notificações a um telefone com Android, depois que você as permitir nele: o mesmo, o endereço do app para notificações e o texto criptografado. O Google vê que há uma nova mensagem e quando, não o que ela diz. Deixamos o Google Analytics de fora.
 - **Resend** (resend.com), que envia os nossos e-mails: o seu endereço de e-mail e a mensagem de login, com o nome do seu computador e um link válido por 15 minutos; e os problemas que você relata, a caminho de nós.
-- **GitHub**, onde ficam os nossos programas: o programa no seu computador procura lá uma versão nova a cada poucas horas, e os apps para Mac e Linux são baixados de lá. O GitHub vê o endereço de rede, como em qualquer download.
+- **GitHub**, onde ficam os nossos programas: o programa no seu computador procura lá uma versão nova a cada poucas horas, e os apps para<!--android Android,android--> Mac e Linux são baixados de lá. O GitHub vê o endereço de rede, como em qualquer download.
 - **GitHub ou outros sites**, fora isso, só se você abrir um link ou tocar para mostrar uma imagem que está lá: esse site vê o seu endereço, como em um navegador.
 
 ## Para que o app pede permissão
@@ -72,6 +72,7 @@ O e-mail é opcional, tudo funciona sem ele. Se você informar um (Ajustes, E-ma
 - **Câmera**: para ler o código de conexão e tirar fotos que você anexa. **Fotos**: para anexar imagens e para salvá-las.
 - **Rede local**: para chegar ao seu computador diretamente.
 - **Notificações**: para avisar que um agente terminou ou espera por você.
+<!--android- **Instalar apps** (Android): para colocar uma versão nova no lugar desta, já que ela não vem de uma loja.android-->
 
 Você pode recusar qualquer uma delas, e o resto continua funcionando.
 

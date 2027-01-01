@@ -99,3 +99,23 @@ func TestLanguages(t *testing.T) {
 		}
 	}
 }
+
+// What the policy says of Android shows with the app's first release, the same in all languages, and nothing of the marks is seen either way.
+func TestPrivacyOfAndroid(t *testing.T) {
+	was := appsOut
+	defer func() { appsOut = was }()
+	for _, version := range []string{"", "0.1.2"} {
+		appsOut = map[string]string{"android": version}
+		for _, lang := range languages {
+			p := policyHTML(policy(lang))
+			if strings.Contains(p, "android--") || strings.Contains(p, "--android") || strings.Contains(strings.SplitN(p, "<h2>", 2)[0], "Android") != (version != "") {
+				t.Errorf("%s, out %q: %s", lang, version, strings.SplitN(p, "<h2>", 2)[0])
+			}
+			for _, mark := range []string{"<li>", "<p>", "<strong>", "Android"} {
+				if en, n := strings.Count(policyHTML(policy("en")), mark), strings.Count(p, mark); en != n {
+					t.Errorf("%s, out %q: %d of %s, %d in English", lang, version, n, mark, en)
+				}
+			}
+		}
+	}
+}

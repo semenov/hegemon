@@ -2,7 +2,7 @@
 
 *Updated on January 1, 2027. To write to us: "Report a problem" in the app, or, openly to all, [on GitHub](https://github.com/semenov/lunokod/issues).*
 
-Lunokod is an app for iPhone, iPad, Mac and Linux that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
+Lunokod is an app for iPhone, iPad,<!--android Android,android--> Mac and Linux that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
 
 - Your chats, tasks and files stay on your computer and your devices. We can't read them.
 - Between your devices and your computer they travel encrypted from end to end, directly or through our server.
@@ -11,7 +11,7 @@ Lunokod is an app for iPhone, iPad, Mac and Linux that talks to coding agents, s
 
 ## What is on your devices
 
-- The keys that connect this device to your computer, in the system's keychain; on a Mac and on Linux, in files that only your user can read.
+- The keys that connect this device to your computer, in the system's keychain; on a Mac and on Linux, in files that only your user can read.<!--android On Android they're encrypted with a key that the system keeps.android-->
 - Messages and answers from notifications that aren't sent yet, among them what you've shared to Lunokod from other apps, what you've typed and not sent, and small marks such as which folders are open. So that sharing works, also the names of your computers, projects and topics. Chats themselves are loaded from your computer.
 - If you use dictation, the speech model (some 480 MB or less, downloaded once from our server).
 
@@ -63,7 +63,7 @@ An email is optional, everything works without it. If you enter one (Settings, E
 - **Apple**, to deliver notifications: the device's address for notifications, and a text encrypted with a key that only your device and your computer have. Apple sees that there's a new message, not what it says. The work on the lock screen and in the widget goes the same way: Apple and our server see that something is being worked on, and when, not what.
 - **Google**, to deliver notifications to a phone with Android, once you've allowed them there: the same, the app's address for notifications and the encrypted text. Google sees that there's a new message and when, not what it says. We've left Google Analytics out.
 - **Resend** (resend.com), which sends our letters: your email and the sign-in letter, with your computer's name and a link good for 15 minutes; and the problems you report, on their way to us.
-- **GitHub**, where our programs are kept: the program on your computer looks there for a new version every few hours, and the apps for Mac and Linux are downloaded from there. GitHub sees the network address, as with any download.
+- **GitHub**, where our programs are kept: the program on your computer looks there for a new version every few hours, and the apps for<!--android Android,android--> Mac and Linux are downloaded from there. GitHub sees the network address, as with any download.
 - **GitHub or other sites**, otherwise only if you open a link or tap to show a picture that lies there: that site sees your address, as in a browser.
 
 ## What the app asks permission for
@@ -72,6 +72,7 @@ An email is optional, everything works without it. If you enter one (Settings, E
 - **Camera**: to scan the connection code and take pictures you attach. **Photos**: to attach pictures and to save them.
 - **Local network**: to reach your computer directly.
 - **Notifications**: to tell you that an agent is done or waits for you.
+<!--android- **Installing apps** (Android): to put a new version in place of this one, as it doesn't come from a store.android-->
 
 Each can be refused, the rest goes on working.
 

@@ -26,22 +26,26 @@ func androidOnly(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// withAndroid is a page with what stands between <!--android and android--> once the app is out, and without it before.
+// androidPart is a text with what stands between <!--android and android--> once the app is out, and without it before.
+func androidPart(text, version string) string {
+	for {
+		before, rest, found := strings.Cut(text, "<!--android")
+		part, after, whole := strings.Cut(rest, "android-->")
+		if !found || !whole {
+			return text
+		}
+		if version == "" {
+			part = ""
+		}
+		text = before + part + after
+	}
+}
+
+// withAndroid is a page with what's said of the app in it, once it's out.
 func withAndroid(html string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		version, out := appsOut["android"], html
-		for {
-			before, rest, found := strings.Cut(out, "<!--android")
-			part, after, whole := strings.Cut(rest, "android-->")
-			if !found || !whole {
-				break
-			}
-			if version == "" {
-				part = ""
-			}
-			out = before + part + after
-		}
-		inTheirs(strings.ReplaceAll(out, "{version}", version))(w, r)
+		version := appsOut["android"]
+		inTheirs(strings.ReplaceAll(androidPart(html, version), "{version}", version))(w, r)
 	}
 }
 
