@@ -76,6 +76,7 @@ struct ItemRow: View {
         case "tool": ToolCard(box: box, chat: chat)
             .environment(\.openMacFile) { [id = box.item.id, chat, siteTask] src in MacFiles.open(chat: chat, item: id, src: src, of: siteTask) }
         case "ask": AskCard(item: box.item, chat: chat, discusses: true).disabled(chat.isPiece && box.item.asksNow) // answered in the chat itself
+        case "notice" where box.item.secretCard != nil: if let card = box.item.secretCard { SecretCardRow(item: box.item, card: card, chat: chat) }
         case "notice" where box.item.state == "important": ImportantCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
         case "compact" where box.item.auto == true: AutoCompactRow(item: box.item, agent: chat.meta.agent)

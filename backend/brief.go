@@ -27,6 +27,8 @@ type Brief struct {
 	Then     string    `json:"then,omitempty"`
 	Advice   string    `json:"advice,omitempty"`
 	Pictures []Picture `json:"pictures,omitempty"`
+	// A key to paste in place of an answer, or one for the user (secret_cards.go)
+	Secret *SecretCard `json:"secret,omitempty"`
 
 	question string
 	replies  []string

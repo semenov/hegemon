@@ -557,5 +557,15 @@
  "No such project": "Такого проекта нет",
  "A secret's name is Latin letters, digits and _, like TELEGRAM_BOT_TOKEN": "Название секрета пишется латинскими буквами, цифрами и знаком _, например TELEGRAM_BOT_TOKEN",
  "There's already a secret * for all projects": "Секрет * для всех проектов уже есть",
- "There's already a secret * in this project": "Секрет * в этом проекте уже есть"
+ "There's already a secret * in this project": "Секрет * в этом проекте уже есть",
+ "A key is needed: *": "Нужен ключ: *",
+ "The agent needs the key *. Paste it in Lunokod on an iPhone or an iPad, or attach it here with the plus button, Secret.": "Агенту нужен ключ *. Вставьте его в Lunokod на iPhone или iPad либо приложите здесь плюсом, «Секрет».",
+ "The secret * is ready. To see or copy it, open this chat in Lunokod on an iPhone or an iPad.": "Секрет * можно забрать. Чтобы посмотреть или скопировать, откройте этот чат в Lunokod на iPhone или iPad.",
+ "The file * is ready. To save or send it, open this chat in Lunokod on an iPhone or an iPad.": "Файл * можно забрать. Чтобы сохранить или отправить его, откройте этот чат в Lunokod на iPhone или iPad.",
+ "Paste it on the card, in the app. Where there's no card: attach it with the plus button, Secret.": "Вставьте его на карточке в приложении. Где карточки нет, приложите плюсом, «Секрет».",
+ "Once the key is here, the work goes on by itself. Until then it waits.": "Как только ключ будет здесь, работа пойдёт дальше сама. До этого она ждёт.",
+ "There's no such card any more": "Этой карточки больше нет",
+ "This key isn't needed any more": "Этот ключ больше не нужен",
+ "This secret was removed on the computer": "Этот секрет удалён на компьютере",
+ "This file is no longer on the computer": "Этого файла больше нет на компьютере"
 }

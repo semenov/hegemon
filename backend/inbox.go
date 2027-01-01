@@ -147,6 +147,9 @@ func (c *Chat) entries() (out []Entry) {
 		e.ID, e.Kind, e.Need, e.At, e.Item = questionEntry(c.meta.ID, q.ID), "question", needDecide, q.At, q.ID
 		e.Question, e.Replies, e.Brief = q.Text, q.Replies, q.Brief.bare()
 		e.Pictures = q.pictures()
+		if q.Brief.ask() != nil {
+			e.Ru = russian(q.Text)
+		}
 		if q.Brief != nil && q.Brief.Kind != "" && q.Brief.Kind != needKnow {
 			e.Need = q.Brief.Kind
 		}
@@ -225,6 +228,9 @@ func (c *Chat) taskEntry(t *Todo) (Entry, bool) {
 	}
 	if t.Need != nil {
 		b := *t.Need
+		if a := b.ask(); a != nil {
+			e.Question, e.Ru = keyIsNeeded+a.Name, russian(keyIsNeeded+a.Name)
+		}
 		if e.Brief, e.Pictures = b.bare(), b.Pictures; !t.asksPermit() && b.Kind != "" && b.Kind != needKnow {
 			e.Need = b.Kind
 		}
@@ -427,12 +433,17 @@ func addNotice(c *Chat, it *Item, b Brief) {
 	e := c.entry()
 	e.ID, e.Kind, e.Need, e.At, e.Item, e.Question, e.Brief = "n/"+c.meta.ID+"/"+it.ID, "notice", needKnow, it.TS.UnixMilli(), it.ID, it.Text, b.bare()
 	e.Pictures = b.Pictures
+	ru := it.Text
+	if b.Secret != nil { // our own words
+		ru = russian(it.Text)
+		e.Ru = ru
+	}
 	inbox.mu.Lock()
 	readInbox()
 	inbox.Notices = append([]Entry{e}, inbox.Notices...)
 	saveInbox()
 	inbox.mu.Unlock()
-	notifyIf(true, pushNote{Chat: c.meta.ID, Entry: e.ID, Title: c.name(), TitleRu: c.nameRu(), Body: it.Text, BodyRu: it.Text, Shots: &noteShots{folder: c.meta.ID, list: b.Pictures}})
+	notifyIf(true, pushNote{Chat: c.meta.ID, Entry: e.ID, Title: c.name(), TitleRu: c.nameRu(), Body: it.Text, BodyRu: ru, Shots: &noteShots{folder: c.meta.ID, list: b.Pictures}})
 	listChanged()
 }
 

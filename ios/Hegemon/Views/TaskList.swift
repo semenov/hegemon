@@ -1048,7 +1048,9 @@ private struct TaskDetails: View {
         let words = l.text.flatMap { $0.isEmpty ? nil : l.kind == "failed" ? ServerText.show($0) : $0 } ?? own ?? ""
         let asks = l.kind == "asked" && t.status == .needsYou ? t.questionWords.flatMap { words.hasSuffix($0) ? $0 : nil } : nil // answered, or another one was asked since: ordinary text
         VStack(alignment: .leading, spacing: 12) {
-            if let asks {
+            if asks != nil, let e = chat.store?.inbox?.open.first(where: { $0.task == t.id }), let card = e.brief?.secret, card.asks {
+                askedKey(e, card)
+            } else if let asks {
                 let rest = words.dropLast(asks.count).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !rest.isEmpty { MarkdownView(text: rest) }
                 QuestionBlock(question: asks, replies: t.replies ?? [], entry: chat.store?.inbox?.open.first { $0.task == t.id }) { reply($0) }
@@ -1077,6 +1079,18 @@ private struct TaskDetails: View {
         .taskFiles(chat, id, in: words)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
+    }
+
+    /// It waits for a key (SecretCards.swift).
+    private func askedKey(_ e: InboxEntry, _ card: SecretOnCard) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let why = e.brief?.happened { MarkdownView(text: why) }
+            RichQuestion(text: e.asks)
+            KeyForm(card: card, everywhere: e.project.isEmpty) { value, shared, id in
+                await chat.store?.give(value, shared: shared, for: e.id, chat: e.chat, clientID: id)
+            }
+        }
+        .id("question")
     }
 
     private func how(_ t: Todo) -> String {

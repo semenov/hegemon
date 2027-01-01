@@ -58,6 +58,7 @@ func (c *Chat) openQuestion(turn *Item) {
 		return
 	}
 	c.meta.Holds = true
+	c.keysCame()
 	if turn.State == "quiet" {
 		return
 	}
@@ -173,7 +174,7 @@ func (c *Chat) answersQuestion(in *messageIn) bool {
 		notes = append(notes, "The user has put away without an answer: "+strings.Join(c.meta.Dropped, ", ")+". Don't ask that again unless they come back to it.")
 		c.meta.Dropped, changed = nil, true
 	}
-	if in.From == "" && !in.byAgent && !in.quiet && !in.again && !in.resent && !in.Task && in.thread == "" {
+	if in.From == "" && !in.byAgent && !in.quiet && !in.given && !in.again && !in.resent && !in.Task && in.thread == "" {
 		note, did := c.takeAnswer(in)
 		if changed = changed || did; note != "" {
 			notes = append(notes, note)
@@ -305,7 +306,13 @@ func (c *Chat) questionsWord() string {
 	}
 	s := "The user still has " + what + " before them, with the buttons: the app keeps " + it + " there until they answer, whatever you write.\n"
 	for _, q := range list {
-		s += "- " + q.key() + ": " + q.quoted() + " (" + clip(strings.Join(q.Replies, " / "), 300) + ")\n"
+		s += "- " + q.key() + ": " + q.quoted()
+		if q.Brief.ask() != nil {
+			s += " (a card with a field to paste it into)"
+		} else {
+			s += " (" + clip(strings.Join(q.Replies, " / "), 300) + ")"
+		}
+		s += "\n"
 	}
 	return s + "So don't ask " + it + " again, in these words or others, don't repeat the replies, and don't say that you wait for an answer. Leave " + it + " alone, too, when the news are about something else. Only when what you're told here answers one of them itself, or what it asks about is done already or no longer there, take that one back, even if there's nothing else to do or say: run `hegemon task unask " + keys + " \"<what in the news has answered it>\"`, which the user sees, or they would answer it for nothing. That a question isn't about the task in the news is no reason. If another is needed instead, ask that at the end of your message as always; a question about something else too."
 }

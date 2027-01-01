@@ -88,7 +88,7 @@ func (c *Chat) settleQuestion() {
 func (c *Chat) settleOpen() {
 	for _, q := range slices.Clone(c.meta.Questions) {
 		it := c.find(q.ID)
-		if it == nil {
+		if it == nil || q.Brief.ask() != nil {
 			continue
 		}
 		for _, a := range slices.Backward(c.answered) {

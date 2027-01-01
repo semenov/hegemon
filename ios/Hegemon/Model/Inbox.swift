@@ -21,6 +21,8 @@ struct Brief: Codable, Equatable, Sendable {
     var need: String?
     var then: String?
     var advice: String?
+    /// A key to give in place of an answer, or a secret for you (SecretCards.swift).
+    var secret: SecretOnCard?
 }
 
 /// A line of the inbox.

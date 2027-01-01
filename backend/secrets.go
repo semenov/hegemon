@@ -34,7 +34,7 @@ import (
 const maxSecret = 64 << 10
 
 // secretsPrompt is appended to Claude's system prompt.
-const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project or for all of their projects are kept by Lunokod, not in the chat: ` + "`hegemon secret list`" + ` shows the names of both, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need one that isn't in the list, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
+const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project or for all of their projects are kept by Lunokod, not in the chat: ` + "`hegemon secret list`" + ` shows the names of both, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need one that isn't in the list, ask for it with a card: ` + "`hegemon secret ask NAME <<'EOF'`" + `, and on standard input, in the user's language, what it's for and where they get it. They get a field to paste it into, in the chat and in their inbox; it's saved under that name, and you go on by yourself. In a task's session that is your report, too, in place of "blocked": end your turn after it. Never ask them to paste a secret into a message. When the user wants a secret or a key file from this computer: ` + "`hegemon secret give NAME`" + ` or ` + "`hegemon secret give --file PATH`" + ` puts a card in the chat, where they see, copy or share it; you never write the value out. Need a new password: ` + "`hegemon secret new NAME`" + ` makes one and saves it unseen. A value that lies in a file or comes from a command goes into the list the same way, unseen: ` + "`<command> | hegemon secret put NAME`" + `.`
 
 type secret struct {
 	ID      string    `json:"id"`
@@ -210,10 +210,15 @@ func secretsNote(ids []string) string {
 			bin = "'" + self + "'" // a test server's own
 		}
 	}
-	shared := 0
+	shared, named := 0, 0
 	for _, id := range ids {
-		if s := secretByID(id); s != nil && s.shared() {
-			shared++
+		if s := secretByID(id); s != nil {
+			if s.shared() {
+				shared++
+			}
+			if s.Name != "" {
+				named++
+			}
 		}
 	}
 	stays := "It stays for this project"
@@ -221,6 +226,10 @@ func secretsNote(ids []string) string {
 		stays = "I gave it for all my projects, not just this one"
 	} else if shared > 0 {
 		stays = "Some of them are for all my projects, as the list says, the others stay for this one"
+	}
+	if len(ids) == 1 && named == 1 { // from a card (secret_cards.go)
+		name := secretByID(ids[0]).Name
+		return strings.ReplaceAll("I have given you "+name+", which you asked for: it's saved on this "+computer+" under that name. The value isn't in this chat, on purpose: use it without seeing it, HEGEMON secret run "+name+" -- sh -c '… \"$"+name+"\"', or HEGEMON secret write "+name+" .env for a program that reads that (git must ignore the file). "+stays+". Never print the value, read it back from a file, or put it in code or a commit. Go on with what you needed it for.", "HEGEMON", bin)
 	}
 	what := "a secret (a token, a key or a password), saved on this " + computer + " as " + ids[0]
 	if len(ids) > 1 {
@@ -241,6 +250,13 @@ const secretHelp = `usage, in the project's folder:
                                             output; VAR=NAME gives it as VAR
   hegemon secret write <NAME> <file>        put NAME=value in an env file that git ignores
                                             (--raw: the value is the whole file)
+  hegemon secret ask <NAME>                 a card for the user to paste it, in the chat and the inbox; what it's for and
+                                            where to get it on standard input (--shared: proposed for all projects;
+                                            --replace: the one there is no longer works)
+  hegemon secret give <NAME>                a card for the user to see, copy or share it
+  hegemon secret give --file <path>         the same with a file, up to 1 MB
+  hegemon secret new <NAME> [--length=24]   make a password and save it, unseen
+  hegemon secret put <NAME>                 save a value from standard input (--replace, and --shared: for all projects)
   hegemon secret rm <NAME>                  (one for all projects: --shared, here and to rename it)`
 
 func cmdSecret(args []string) error {
@@ -257,8 +273,14 @@ func cmdSecret(args []string) error {
 		return secretRun(dir, args)
 	}
 	var plain []string
-	flags := map[string]bool{}
+	flags, length := map[string]bool{}, 24
 	for _, a := range args {
+		if n, ok := strings.CutPrefix(a, "--length="); ok && cmd == "new" {
+			if length, err = passwordLength(n); err != nil {
+				return err
+			}
+			continue
+		}
 		if strings.HasPrefix(a, "--") {
 			flags[a] = true
 		} else {
@@ -283,6 +305,14 @@ func cmdSecret(args []string) error {
 			fmt.Printf("%-28s %s  added %s%s\n", name, s.ID, s.Created.Format("2006-01-02"), whose)
 		}
 		return nil
+	case cmd == "give" && len(plain) == 1:
+		return secretGive(dir, plain[0], flags["--file"])
+	case cmd == "ask" && len(plain) == 1:
+		return secretAsk(dir, plain[0], flags["--shared"], flags["--replace"])
+	case cmd == "new" && len(plain) == 1:
+		return secretPut(dir, plain[0], length, flags["--shared"], flags["--replace"])
+	case cmd == "put" && len(plain) == 1:
+		return secretPut(dir, plain[0], 0, flags["--shared"], flags["--replace"])
 	case cmd == "name" && len(plain) == 2:
 		s, err := findSecret(dir, plain[0])
 		if err != nil {

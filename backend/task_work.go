@@ -339,8 +339,12 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 				return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, in these parts:\n\n" + permitWords + "\n\nIf the task doesn't need that step, and you ask something else: hegemon task unask \"<why it isn't needed>\", then report")
 			}
 		}
+		if need = req.needs; need != nil && permits {
+			return "", errors.New("a step of this task waits for the user's Allow, and they're asked that first: hegemon task blocked, with a few sentences on what the step is for. If the task doesn't need the step: hegemon task unask \"<why>\", then ask for the key")
+		}
 		var err error
-		if req.Text, need, err = r.takeReport(req.Text, permits, &t, c.meta.Project); err != nil {
+		if need != nil {
+		} else if req.Text, need, err = r.takeReport(req.Text, permits, &t, c.meta.Project); err != nil {
 			return "", err
 		}
 	}
@@ -850,7 +854,8 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 			if now.Need != nil {
 				n.Shots = &noteShots{folder: taskPictures(t.ID), list: now.Need.Pictures}
 			}
-			if n.asks(doPick, n.Entry, t.Replies); t.asksPermit() {
+			if now.Need.ask() != nil { // a key typed into a notification would be a message: only the card
+			} else if n.asks(doPick, n.Entry, t.Replies); t.asksPermit() {
 				n.asks(doAllow, n.Entry, nil)
 			}
 		}

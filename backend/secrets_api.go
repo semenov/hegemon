@@ -168,6 +168,10 @@ func putSecret(s *secret, name, folder string) (int, any) {
 	if err := s.save(); err != nil {
 		return 500, errBody("Couldn't keep the secret: " + err.Error())
 	}
+	if name != "" {
+		cp := *s
+		go secretArrived(&cp) // an agent may wait for it (secret_cards.go)
+	}
 	return 200, s.row(secretPlaces())
 }
 

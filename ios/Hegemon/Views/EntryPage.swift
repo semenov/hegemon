@@ -141,12 +141,16 @@ struct EntryPage: View {
                 }
                 AuthorLine(by: e.by, here: e.project, at: e.date)
             }
-            if e.kind == "notice" {
+            if e.kind == "notice", let card = e.brief?.secret, let item = e.item {
+                GivenSecret(chat: e.chat, item: item, card: card)
+            } else if e.kind == "notice" {
                 RichQuestion(text: e.asks)
                 SharedPictures(entry: e.id, list: e.pictures ?? [])
             }
-            if let h = happened(e) { part(tr("What happened", "Что произошло"), h, "happened") }
-            if let n = e.brief?.need { part(tr("What is needed from you", "Что нужно от вас"), n, "wants") }
+            if let h = happened(e) { part(e.brief?.secret != nil && e.kind == "notice" ? tr("From the task", "Из задачи") : tr("What happened", "Что произошло"), h, "happened") }
+            if let n = e.brief?.need, e.brief?.secret == nil { // the card says it
+                part(tr("What is needed from you", "Что нужно от вас"), n, "wants")
+            }
             if e.kind == "notice" {
             } else if e.closed == nil { asks(e) } else {
                 RichQuestion(text: e.asks)
@@ -204,6 +208,15 @@ struct EntryPage: View {
                     OutputBox(text: c, color: Theme.codeText, limit: 14).accessibilityIdentifier("entry.command")
                 }
                 switch e.kind {
+                case _ where e.brief?.secret?.asks == true:
+                    if let card = e.brief?.secret {
+                        KeyForm(card: card, everywhere: e.project.isEmpty) { value, shared, id in
+                            hideKeyboard()
+                            let wrong = await store.give(value, shared: shared, for: e.id, chat: e.chat, clientID: id)
+                            if wrong == nil { dismiss() }
+                            return wrong
+                        }
+                    }
                 case "ask":
                     HStack(spacing: 10) {
                         Button { if let it = whole?.item { act { await store.answer(e, it, allow: false) } } } label: { Text(tr("Don't allow", "Не разрешать")).frame(maxWidth: .infinity) }

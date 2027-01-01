@@ -300,6 +300,9 @@ func (c *Chat) notifyAnswer(turn *Item) {
 				}
 			}
 		}
+		if !asks && c.askedKeySince(turn.TS.UnixMilli()-turn.DurationMS-2000) { // its card has told the phones (secret_cards.go)
+			return
+		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {
 			body = "Done"

@@ -32,7 +32,8 @@
           "chat_search",
           "question_pictures",
           "notes",
-          "secrets"
+          "secrets",
+          "secret_cards"
         ],
         "name": "Workbench",
         "system": "mac",

@@ -151,6 +151,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return listSecrets()
 	case "POST secrets":
 		return addSecret(req.Body)
+	case "POST secrets given":
+		return takeSecret(req.Body)
 	case "GET secrets :id":
 		return showSecret(id)
 	case "PATCH secrets :id":
@@ -228,6 +230,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET chats :id around":
 		q := u.Query()
 		return chatAround(id, q.Get("item"), q.Get("before"), q.Get("after"))
+	case "GET chats :id secret":
+		return givenSecret(id, u.Query().Get("item"))
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"), u.Query().Get("small") != "")
 	case "GET chats :id file":
@@ -449,6 +453,7 @@ type messageIn struct {
 	rules string
 
 	secretIDs []string // once kept
+	given     bool     // one the agent asked for, from its card: no answer to another question (secret_cards.go)
 
 	// The first of a project named after it (naming.go): its agent is asked for a better name before it begins; or
 	// that name is waited for, since it's told to another agent at once.
@@ -474,7 +479,7 @@ type messageIn struct {
 }
 
 func (m *messageIn) empty() bool {
-	return strings.TrimSpace(m.Text) == "" && len(m.Images) == 0 && len(m.Files) == 0 && len(m.Secrets) == 0
+	return strings.TrimSpace(m.Text) == "" && len(m.Images) == 0 && len(m.Files) == 0 && len(m.Secrets) == 0 && len(m.secretIDs) == 0
 }
 
 func createChat(body json.RawMessage) (int, any) {

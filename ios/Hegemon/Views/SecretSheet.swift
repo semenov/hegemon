@@ -5,6 +5,8 @@ import SwiftUI
 struct SecretSheet: View {
     /// The chat over all projects: what's given there is for all of them anyway.
     var everywhere = false
+    /// One the agent asked for, on its card (SecretCards.swift): only to type it here.
+    var name: String?
     let add: (String, _ shared: Bool) -> Void
     @Environment(AppStore.self) private var store
     @State private var shared = false
@@ -15,15 +17,15 @@ struct SecretSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(tr("Secret", "Секрет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text(tr("The agent can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.",
+            Text(name ?? tr("Secret", "Секрет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            Text(name != nil ? tr("The agent can use it but doesn't see it.", "Агент может им пользоваться, но не видит его.") : tr("The agent can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.",
                     "Агент может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."))
                 .font(.ui(14.5)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            if store.keepsSecrets, !everywhere { SharedSwitch(on: $shared) }
+            if store.keepsSecrets, !everywhere, name == nil { SharedSwitch(on: $shared) }
             SecretField(value: $value, focus: true, pasted: done, done: done)
             Button(action: done) {
-                Text(tr("Add", "Добавить"))
+                Text(name != nil ? tr("Done", "Готово") : tr("Add", "Добавить"))
                     .font(.ui(16, .semibold))
                     .foregroundStyle(trimmed.isEmpty ? Theme.faint : Theme.ground)
                     .frame(maxWidth: .infinity)

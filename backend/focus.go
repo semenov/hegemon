@@ -117,7 +117,10 @@ type localRequest struct {
 
 	Schedule *scheduleAsk `json:"schedule,omitempty"` // task schedule (schedules_say.go)
 
+	Secret *SecretCard `json:"secret,omitempty"` // secret give, ask (secret_cards.go)
+
 	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
+	needs        *Brief        // task blocked: it waits for a key (secret_cards.go)
 	sender       string        // task add by a program (send.go)
 	need, needBy string        // task add for another project's task: the link, and that project's name (links_say.go)
 }
@@ -284,6 +287,9 @@ func handleLocal(r localRequest) (string, error) {
 	}
 	if r.Cmd == "site" { // chats, topics and tasks alike
 		return siteCommand(r)
+	}
+	if r.Cmd == "secret" {
+		return c.secretCommand(r)
 	}
 	if r.Cmd == "permit" {
 		return c.permitHook(r)

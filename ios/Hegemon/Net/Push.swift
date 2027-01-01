@@ -211,6 +211,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         TypeSize.follow()
+        GivenFile.clear()
         UNUserNotificationCenter.current().delegate = Push.shared
         #if DEBUG
         if let picks = UserDefaults.standard.string(forKey: "demoButtons") { // simctl's notifications don't pass our extension (docs/testing.md)
