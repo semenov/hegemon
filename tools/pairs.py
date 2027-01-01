@@ -80,12 +80,10 @@ struct Feed: View {
 def stage():
     for d in ('state/chats', 'state/tasks', 'projects', 'bin', 'data', 'shots', 'pairs', 'drive'): os.makedirs(f'{S}/{d}', exist_ok=True)
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
-    mine = open(S + '/bin/hegemon', 'rb').read() if os.path.exists(S + '/bin/hegemon') else None # a stage puts backend/hegemon there, which may be an old one
     for a in (('person', 'topics'), ('usage',), ('tasks',), ('task-page',), ('inbox', 'ru', 'pictures'), ('chat',), ('news',), ('stats', '20'), ('changes',)):
         r = subprocess.run(['python3', f'{HERE}/tools/stage-{a[0]}.py', S, *a[1:]], capture_output=True, text=True, env=ENV)
         if r.returncode: print(a, r.stderr[-400:])
     json.dump(dict(relay=f'ws://127.0.0.1:{PORT}', projects_dir=S + '/projects', mac_name='MacBook Air'), open(S + '/config.json', 'w'))
-    if mine: open(S + '/hegemon.new', 'wb').write(mine); os.chmod(S + '/hegemon.new', 0o755); os.replace(S + '/hegemon.new', S + '/bin/hegemon')
     show()
     shutil.copy(HERE + '/tools/claude-mock.py', S + '/bin/claude'); os.chmod(S + '/bin/claude', 0o755)
 
