@@ -19,7 +19,7 @@ def typed(text): time.sleep(0.8); shell(f"input text '{text}'"); time.sleep(0.4)
 def clip():
     """What's on the clipboard, by pasting it into the chat's field; the field is emptied again."""
     tap('Message'); time.sleep(1); shell('input keyevent PASTE'); time.sleep(0.8); got = seen(VALUE)
-    if got: shell('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A; input keyevent DEL')
+    if got: shell('input keyevent MOVE_END' + ' DEL' * len(VALUE)) # Ctrl+A can't be pressed from here before Android 13
     if 'mInputShown=true' in shell('dumpsys input_method | grep mInputShown'): shell('input keyevent BACK')
     time.sleep(0.5); return got
 

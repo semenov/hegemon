@@ -112,7 +112,7 @@ def once():
     was = number(); x = {n: next(b for t, b in reversed(screen()) if t == n) for n in ('One fewer', 'One more')}
     def press(n, k): x0, y0, x1, y1 = x[n]; shell(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; ' * k)
     press('One more', 2); fits(f'{was} and two more', lambda: number() == was + 2); shot('once-more')
-    def told(): return [(json.load(open(f'{S}/a/state/chats/{n}')).get('auto') or {}).get('at_once') for n in os.listdir(S + '/a/state/chats') if n.endswith('.json')]
+    def told(): return [(json.load(open(f'{S}/a/state/chats/{n}'))['meta'].get('auto') or {}).get('at_once') for n in os.listdir(S + '/a/state/chats') if n.endswith('.json')]
     fits('the server has it', lambda: was + 2 in told()); press('One fewer', was + 4); fits('one at least, and the button rests', lambda: number() == 1 and seen('go one after another')); shot('once-one')
     time.sleep(2); back(); fits('the row says it', lambda: seen('At once') and any(t == '1' for t, _ in screen()))
 

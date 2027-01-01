@@ -12,7 +12,7 @@ its own way is `system/OwnSecrets.kt`, the same names in both. No new library.
 ## On Android
 
 - **The lock** (`rememberLock`): `BiometricPrompt` of Android itself, a finger, a face or the phone's code; no androidx library for it. Once for an open screen, anew after the app was away. A phone kept without a code isn't asked, as on the iPhone.
-  Android 10 takes the code another way (`setDeviceCredentialAllowed`), not tried there.
+  Android 10 takes the code another way (`setDeviceCredentialAllowed`); all of `tools/android-secrets.py` passed there on Jan 1.
 - The prompt puts the app on pause for a moment: what was asked for is done once it's in front again (`isBefore`, 2 s at most), and only leaving it (`ON_STOP`) locks.
 - **Closed to pictures** (`Unseen`): `FLAG_SECURE` only while a value is on the screen, so that the rest can still be photographed. It's taken off 600 ms after the value is gone and only in front: else the recent apps would catch the last frame.
 - **Copied for a minute** (`copySecret`): marked `EXTRA_IS_SENSITIVE`, so Android 13 and later show dots in their note of it. Emptied after 60 s if it's still ours, by a coroutine, and by a job (`ClearsClipboard`) should the app be closed by then.

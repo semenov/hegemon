@@ -58,6 +58,7 @@ Tried on the emulator with Android 16 and 10, and on the user's Tecno with Andro
 The user's Tecno POVA 4 Pro (Android 12, HiOS, 8 GB), Dec 31 (hgm-uxjnrk); how to connect: `docs/mine.md`. It has a PIN: once its screen is off, nothing more can be tapped, so what needs the screen goes first.
 
 - **Two apps.** The signed one is the user's, tied to the real computer: only installed over, never cleared. Everything tried goes into a build of its own beside it: `tools/android.sh gradle :app:assembleDebug -Ptrial` is `app.lunokod.trial`, with data of its own.
+  Since Jan 1 the user wants only `app.lunokod` to stay there (the one with the old id is gone): uninstall the trial one right after trying.
 - **`tools/android-phone.py <dir>`** with `ANDROID_PHONE=<serial>` and `ANDROID_ADB_SERVER_PORT=5039`, some two and a half minutes: a chat, the model's loading with the app away and ended, a dictation from a file, memory.
   With `ANDROID_PHONE` set the scripts touch only the trial build and none of the system's settings (`tools/android_check.py`).
 - **A note to one device**: `lunokod push-test --to "<its name>" [text]`; `LUNOKOD_PUSH_CHAT=<chat>` for where a tap leads. Without `--to` it goes to all of them, the user's iPhone too.

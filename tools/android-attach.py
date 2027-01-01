@@ -2,7 +2,7 @@
 """What goes with a message on Android, the model and "Share", tried on this copy's emulator against a relay and a server of its own
 (docs/android-attach.md): the system's pickers, a pasted picture, a secret, the model with the keyboard closed, sharing with and without a connection.
   tools/android.sh run && tools/android-attach.py <dir with relayd, lunokod and client.test> [port]
-As android-writing.py; with `writing`, `sharing` or `again` (Android closes us with the page open) after the port only that, about a minute each."""
+As android-writing.py; with `writing`, `sharing` or `again` (Android closes us with the page open) after the port only that, about a minute each; with `sharp` a sent screenshot as the chat shows it, half a minute: look at shots/sharp.png."""
 import json, os, re, subprocess, sys, time
 sys.dont_write_bytecode = True
 from android_check import *
@@ -38,6 +38,7 @@ def main():
     shell('content call --uri content://media --method scan_volume --arg external_primary', quiet=True)
     start(*DEBUG); opens(links['a']); tap('Connect'); fits('tied', lambda: seen('city-bike'))
     if 'again' in sys.argv: return again()
+    if 'sharp' in sys.argv: return sharp()
     if 'sharing' not in sys.argv: writing()
     if 'writing' not in sys.argv: sharing(); again()
 
@@ -93,5 +94,11 @@ def again():
     # The computer is away, so the page is still sending when it's ended: once it has sent, it closes by itself in a second
     off('a'); time.sleep(1); share('-t text/plain', '--es android.intent.extra.TEXT Only-once'); fits('the page', lambda: seen('Where to', 'Only-once')); tap('city-bike'); x0, y0, x1, y1 = next(b for t, b in reversed(screen()) if t == 'Send')
     left_and_back(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}; sleep 0.5;'); shot('again'); again = seen('Where to'); on('a'); start(*DEBUG); fits('sent', lambda: 'Only-once' in state(), 60); assert not again, 'the page has come once more'
+
+def sharp():
+    shell('am start -W -a android.settings.SETTINGS >/dev/null; sleep 2; screencap -p /sdcard/Pictures/page.png; content call --uri content://media --method scan_volume --arg external_primary')
+    id = re.search(r'_id=(\d+)', shell("content query --uri content://media/external/images/media --projection _id --where \"_display_name='page.png'\""))[1]
+    share('-t image/png', '--grant-read-uri-permission', f'--eu android.intent.extra.STREAM content://media/external/images/media/{id}', f'-d content://media/external/images/media/{id}'); fits('a screenshot shared', lambda: lying() == 1 and seen('Where to')); tap('city-bike'); tap('Send')
+    fits('sent', lambda: lying() == 0, 30); time.sleep(3); start(*DEBUG); tap('city-bike'); fits('the chat is open', lambda: seen('Attach', 'Message')); time.sleep(3); shot('sharp')
 
 run(main)

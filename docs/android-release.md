@@ -16,6 +16,12 @@ Which way of giving it out and why, Google's rules of 2027: `docs/android.md`, G
 
 ## A release
 
+**Not agreed and not planned** (the user, Jan 1, 2027): the app goes onto the user's own phone, by `adb`; giving it to everybody is talked over separately. Left for then:
+
+- the user's yes to publishing, then the steps below; the signed file built anew from main as it is that day;
+- the Firebase key tied to the app, and whether to take Google's free limited account: the user does both (the two sections below);
+- what can't be tried before: the renewal of the signed build through the real relay, and Android letting our links in by `assetlinks.json`.
+
 Only with the user's yes, each time. In this order:
 
 1. The texts are ready since Jan 1, 2027: the start page, the code's page and the privacy policy, in all eight languages, have what they say of Android between `<!--android` and `android-->`, and show it once `appsOut` has it.
