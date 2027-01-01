@@ -58,4 +58,4 @@ Un navegador que no usas durante 90 días se desvincula solo.
 
 ## ¿Es tan seguro como la app?
 
-Casi. Los chats van cifrados entre el navegador y tu ordenador, y nuestro relay no puede leerlos. Pero la página en sí viene de nuestro servidor cada vez que la abres. Si alguien entrara en el servidor y sustituyera la página, podría ver los chats de quienes la abrieran en ese momento, y escucharlos mientras estuviera abierta si le habían permitido usar el micrófono. Las apps no tienen este riesgo, así que para lo más importante usa la app.
+Casi. Los chats van cifrados entre el navegador y tu ordenador, y nuestro relay no puede leerlos. Pero la página en sí viene de nuestro servidor cada vez que la abres. Si alguien entrara en el servidor y sustituyera la página, podría ver los chats de quienes la abrieran en ese momento, y escuchar a esas personas mientras estuviera abierta si le habían permitido usar el micrófono. Las apps no tienen este riesgo, así que para lo más importante usa la app.

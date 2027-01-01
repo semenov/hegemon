@@ -54,7 +54,9 @@ The Android app hasn't been released; it can be built too: [docs/android.md](doc
 Your devices reach your computer through our server (or directly, when they're in the same network). It passes on encrypted messages and has no key to them. It does see:
 
 - the network addresses of your computer and devices, when they connect and how much data passes;
+- your computer's ID, a random-looking number made from its key, and the public keys of the devices that connect to it;
 - your email and the names of your computers and devices, only if you give an email; everything works without one;
+- what you send with "Report a problem": your words, your email if you add one, the versions, the kind of device and the technical logs, cleaned of names and contents. You see all of it before it goes.
 
 There are no ads, analytics or tracking. The agents work as they always do: what they read goes to Anthropic, OpenAI, Google or whoever runs the model you chose. In full: [the privacy policy](https://lunokod.semenov.ai/privacy).
 

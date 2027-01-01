@@ -6,7 +6,7 @@ Lunokod permet de piloter depuis votre téléphone des agents de code comme Clau
 
 ## Les trois éléments
 
-- L’app, sur votre iPhone, votre iPad ou votre Mac. C’est là que vous écrivez, dictez, répondez aux questions et regardez les résultats.
+- L’app, sur votre iPhone, votre iPad, votre Mac ou votre ordinateur Linux, ou la page dans un navigateur. C’est là que vous écrivez, dictez, répondez aux questions et regardez les résultats.
 - Votre ordinateur, un Mac ou une machine sous Linux. Un petit programme y travaille en arrière-plan. Vos projets, vos chats et les agents sont tous là.
 - La connexion. Chez vous, l’app peut parler directement à l’ordinateur. Ailleurs, tout passe par notre serveur, le relay, avec un chiffrement de bout en bout : il transmet les données sans pouvoir les lire.
 

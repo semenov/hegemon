@@ -6,7 +6,7 @@ Com o Lunokod, você comanda agentes de programação, como o Claude Code e o Co
 
 ## As três partes
 
-- O app, no seu iPhone, iPad ou Mac. É nele que você escreve, dita, responde a perguntas e vê os resultados.
+- O app, no seu iPhone, iPad, Mac ou computador com Linux, ou a página no navegador. É aí que você escreve, dita, responde a perguntas e vê os resultados.
 - O seu computador, um Mac ou uma máquina com Linux. Um pequeno programa roda nele em segundo plano. Os projetos, os chats e os agentes ficam todos ali.
 - A conexão. Em casa, o app pode falar direto com o computador. Fora de casa, tudo passa pelo nosso relay com criptografia de ponta a ponta: ele repassa os dados e não consegue lê-los.
 
