@@ -68,6 +68,8 @@ Since Jan 1 (hgm-z27ja4): on the user's Tecno a film playing quietly got into th
 - **Nothing said is lost for being quiet**: 3 s of sound that the remembered voice calls too quiet, and it isn't believed any more, all of it goes to the model. Stop before that: all of it goes too. So a film that talks for 3 s before the person begins does get in.
 - What is lost: somebody who goes 22 dB down in the middle of a dictation (ten times further from the phone). By loudness that's no different from the film. A film as loud as the speaker gets in.
 - **Counted** on 664 of the iPhone's recordings (levels only), made louder or quieter, against what the iPhone's gate lets through as they are: one line loses 7% at -10 dB and 24% at -15, and lets 6% too much in at +10 and 11% at +20; ours loses 0.4% at most and lets in 2.4% at most.
+- **Counted in words** with the real model: 30 recordings, 921 words, 12 dB louder, with a film of `say` 28 dB below the voice. One line: 157 of the film's words in the text; ours: 12, and 50 when the voice isn't known from before.
+  Without a film 11 words come out otherwise than through the iPhone's gate (one line: 22), 920 in all: the model's own wavering, none left out.
 - **The computer's own gate** still has one line, so a dictation from Android that the computer recognizes lets a film in as before.
 - In the log, after each part: `dictation: -21 dB, line -43, voice 80 of 210, left out 35 up to -46`. Numbers only, no words.
 - **To count words**: `GateOverRecordings` in `android/desktop/src/test`, skipped without `GATE_WAVS`; its comment names the rest. The film is made by `say -o`, never recorded in the room.
