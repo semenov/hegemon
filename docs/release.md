@@ -46,7 +46,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 ## Where the files are
 
 GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://lunokod.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
-the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
+the files can be moved without anybody's server noticing. Some 8 MB each (0.1.2; the Mac app says the size at the first launch, `FirstLaunchView.swift`). `RELEASES_URL` in the relay's environment: another place, for a trial.
 
 The app for Android lies beside them, `android-v…`, the window for Linux, `linux-v…`, and the Mac app, `mac-v…`, never as GitHub's "latest": `docs/android-release.md`, `docs/linux-app.md`, The Mac app below.
 

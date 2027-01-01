@@ -202,8 +202,8 @@ private struct ChoosePage: View {
         Text(store.mac == nil ? "Lunokod" : tr("Agents on this Mac", "Агенты на этом Маке"))
             .font(.ui(34, .bold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
         Text(found != nil ? tr("Lunokod works on this Mac already. All that's left is to connect.", "Lunokod на этом Маке уже работает. Осталось подключиться.")
-             : tr("You say what to do, and agents such as Claude or Codex do it on this Mac. For that the app installs a small program, 5 MB, which works in the background. Keep the Mac on and awake. The projects are in the folder ~/Dev.",
-                  "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на этом Маке. Для этого приложение поставит небольшую программу, 5 МБ, она работает в фоне. Мак должен быть включён и не спать. Проекты лежат в папке ~/Dev."))
+             : tr("You say what to do, and agents such as Claude or Codex do it on this Mac. For that the app installs a small program, 8 MB, which works in the background. Keep the Mac on and awake. The projects are in the folder ~/Dev.",
+                  "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на этом Маке. Для этого приложение поставит небольшую программу, 8 МБ, она работает в фоне. Мак должен быть включён и не спать. Проекты лежат в папке ~/Dev."))
             .font(.ui(16.5)).foregroundStyle(Theme.muted).lineSpacing(3).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         Button {
@@ -235,7 +235,7 @@ private struct HerePage: View {
     @State private var flow = FirstLaunch.shared
 
     private var steps: [(ids: [String], name: String)] {
-        [(["download"], tr("Downloading Lunokod, 5 MB", "Скачиваю Lunokod, 5 МБ")),
+        [(["download"], tr("Downloading Lunokod, 8 MB", "Скачиваю Lunokod, 8 МБ")),
          (["check"], tr("Checking the file", "Проверяю файл")),
          (["place", "service"], tr("Setting it to work in the background", "Настраиваю работу в фоне")),
          (["running"], tr("Starting", "Запускаю")),

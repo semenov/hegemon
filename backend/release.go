@@ -91,7 +91,7 @@ func newer(a, b string) bool {
 
 func programFile() string { return "hegemon-" + runtime.GOOS + "-" + runtime.GOARCH + ".gz" }
 
-var releaseClient = &http.Client{Timeout: 15 * time.Minute} // the file is some 5 MB, the network may be slow
+var releaseClient = &http.Client{Timeout: 15 * time.Minute} // the file is some 8 MB, the network may be slow
 
 // fetchRelease gets a file of a version, or of "latest". The relay only says where it is.
 func fetchRelease(ver, name string, limit int64) ([]byte, error) {
