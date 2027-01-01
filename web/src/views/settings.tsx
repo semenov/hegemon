@@ -23,7 +23,7 @@ const Leads = ({ name, words, to }: { name: string; words?: string; to: string }
 const Chosen = ({ name, value, sign }: { name: string; value: string; sign: ReactNode }) => <span className="chosen"><b>{name}</b><span>{value}{sign}</span></span>
 
 // The app's words for what one comes to from elsewhere too
-const POLICY = "https://lunokod.semenov.ai/privacy?lang=", PROBLEMS = "https://github.com/semenov/hegemon/issues"
+const POLICY = "https://lunokod.semenov.ai/privacy?lang=", PROBLEMS = "https://github.com/semenov/lunokod/issues"
 
 /** On a phone the settings are sheets over the list, as the app's: the large title, a cross, and those opened from them over them. */
 export function SettingsSheets({ at }: { at: Route["at"] }) {
@@ -87,7 +87,7 @@ export function SettingsPage() {
       <Opens name={tr("Devices", "Устройства")} value={tied ? `${tied}` : undefined} to={hrefOf({ at: "devices" })} />
       <button className="plate-row" onClick={() => app.remote ? go({ at: "computer" }) : leave(true)}><b className="bad">{tr("Disconnect this browser", "Отключить этот браузер")}</b></button>
     </Section>
-    {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “~/.local/bin/hegemon web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «~/.local/bin/hegemon web» в его Терминале.")}
+    {leaving && <Sure title={tr("Disconnect this browser?", "Отключить этот браузер?")} words={tr("The chats stay on the computer. To open them here again, run “~/.local/bin/lunokod web” in its Terminal.", "Чаты останутся на компьютере. Чтобы снова открыть их здесь, выполните «~/.local/bin/lunokod web» в его Терминале.")}
       yes={tr("Disconnect", "Отключить")} no={tr("Cancel", "Отмена")} onYes={() => { leave(false); app.leave() }} onNo={() => leave(false)} />}
   </>
 }
@@ -132,7 +132,7 @@ function here(d: Device): string {
   return seen ? tr(`Last here ${seen}, ${added}`, `Последний раз ${seen}, ${added}`) : added
 }
 
-/** Only to be looked at: who comes in is decided in the apps, which are tied with a code, and by `hegemon web` on the computer. */
+/** Only to be looked at: who comes in is decided in the apps, which are tied with a code, and by `lunokod web` on the computer. */
 export function DevicesPage() {
   const app = useWatched(useApp()), [got, set] = useState<{ computer: string; devices: Device[] }>(), [error, fail] = useState(""), beat = useNow(10_000), online = app.link.state === "online"
   useEffect(() => { if (online) app.link.call("GET", "/api/devices").then(b => { set(b); fail("") }, e => fail(why(e))) }, [app, online, beat])

@@ -107,5 +107,5 @@ function Door({ old, again }: { old: boolean; again(): void }) {
     <h1>{old ? tr("This link doesn't work any more", "Эта ссылка больше не действует") : tr("This browser isn't let in yet", "Этот браузер ещё не подключён")}</h1>
     <p className="muted">{old ? tr("A link lets one browser in, once, within ten minutes. Get a new one: run this in the computer's Terminal.", "Ссылка подключает один браузер, один раз и в течение десяти минут. Получите новую: выполните это в Терминале на компьютере.")
       : tr("Run this in the computer's Terminal: the page opens and lets this browser in.", "Выполните это в Терминале на компьютере: страница откроется и подключит браузер.")}</p>
-    <pre className="command">~/.local/bin/hegemon web</pre><Press onClick={again}>{tr("Try again", "Попробовать снова")}</Press></div>
+    <pre className="command">~/.local/bin/lunokod web</pre><Press onClick={again}>{tr("Try again", "Попробовать снова")}</Press></div>
 }

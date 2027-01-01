@@ -69,7 +69,7 @@ export type PairLink = { relay: string; id: string; key: Bytes; secret: Bytes; n
 export const isComputerId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{32}$/.test(s)
 
 export function pairLink(s: string): PairLink | null {
-  const query = /^\s*(?:https?:\/\/[^/?#\s]+\/(?:pair)?#|hegemon:\/\/pair\?|#)([^#\s]+)\s*$/.exec(s)?.[1]
+  const query = /^\s*(?:https?:\/\/[^/?#\s]+\/(?:pair)?#|(?:lunokod|hegemon):\/\/pair\?|#)([^#\s]+)\s*$/.exec(s)?.[1]
   if (!query) return null
   const q = new URLSearchParams(query), relay = relayOf(q.get("relay") ?? ""), id = q.get("mac"), key = fromBase64(q.get("key")), secret = fromBase64(q.get("secret"))
   if (!relay || !isComputerId(id) || key?.length !== 32 || !secret?.length) return null

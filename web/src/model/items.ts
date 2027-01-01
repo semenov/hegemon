@@ -92,7 +92,7 @@ export const engineTitle = (tag?: string | null): string => engines[tag ?? ""] ?
 export const engineOf = (tag?: string | null): string | undefined => engines[tag ?? ""]
 const engines: Record<string, string> = { claude: "Claude", codex: "Codex", opencode: "OpenCode", antigravity: "Antigravity" }
 
-/** "You", "Claude", "hegemon project chat"; `here`: the project whose page it is, not to be named again. */
+/** "You", "Claude", "lunokod project chat"; `here`: the project whose page it is, not to be named again. */
 export function authorWords(a: Author, here?: string): string {
   const there = a.name && a.name !== here ? a.name : undefined, agent = engineTitle(a.engine)
   switch (a.kind) {

@@ -11,7 +11,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const under = (dir: string, end: RegExp): string[] => readdirSync(new URL(dir, import.meta.url), { recursive: true }).map(String).filter(f => end.test(f)).map(f => read(`${dir}/${f}`))
 
 test("the page's colors are the app's", () => {
-  const theme = read("../../ios/Hegemon/Views/Theme.swift"), css = read("../src/style.css")
+  const theme = read("../../ios/Lunokod/Views/Theme.swift"), css = read("../src/style.css")
   const names = { ground: "ground", surface: "surface", raised: "raised", accent: "accent", violet: "violet", attention: "attention", link: "link", code: "codeText", codebg: "codeBg", text: "text", muted: "muted", faint: "faint", green: "green", red: "red", yellow: "yellow", mine: "userBubble" }
   for (const [ours, theirs] of Object.entries(names)) {
     const app = new RegExp(`static let ${theirs} = Color\\(hex: 0x(\\w+)\\)`).exec(theme)?.[1], page = new RegExp(`--${ours}: #(\\w+)`).exec(css)?.[1]
@@ -30,7 +30,7 @@ test("what the app says too, the page says in the same words", () => {
     }
     return all
   }
-  const app = words(under("../../ios/Hegemon", /\.swift$/)), page = words(under("../src", /\.tsx?$/)), english = new Map<string, string>()
+  const app = words(under("../../ios/Lunokod", /\.swift$/)), page = words(under("../src", /\.tsx?$/)), english = new Map<string, string>()
   for (const [en, all] of app) for (const ru of all) english.set(ru, en)
   const wrong: string[] = []
   for (const [en, all] of page) for (const ru of all) {

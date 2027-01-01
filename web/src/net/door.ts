@@ -3,7 +3,7 @@ import type { Dial, Obj } from "./wire.ts"
 
 // The door of the server on this computer (backend/web.go): a WebSocket on 127.0.0.1. The computer sends a number, the browser signs it.
 
-/** The word of a link of `hegemon web`, http://127.0.0.1:47434/#<word>. It's taken out of the address at once, and lives in memory till it's used. */
+/** The word of a link of `lunokod web`, http://127.0.0.1:47434/#<word>. It's taken out of the address at once, and lives in memory till it's used. */
 let ticket = ""
 export function takeTicket() {
   const word = location.hash.slice(1)

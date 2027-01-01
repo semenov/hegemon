@@ -66,7 +66,7 @@ function Tie({ all, asked, over }: { all: Computer[]; asked?: PairLink; over?():
   }
   return <>
     <p className="muted">{tr("Run this command on the computer", "Выполните команду на компьютере")}</p>
-    <pre className="command">~/.local/bin/hegemon pair</pre>
+    <pre className="command">~/.local/bin/lunokod pair</pre>
     <form className="digits" onSubmit={enter}>
       <label htmlFor="digits">{tr("Type the digits it shows, or paste its link", "Введите цифры, которые она покажет, или вставьте её ссылку")}</label>
       <input id="digits" value={typed} onChange={e => { set(e.target.value); say("") }} placeholder="000 000 000" inputMode="numeric" autoComplete="off" spellCheck={false} autoFocus disabled={busy} aria-invalid={!!bad} aria-describedby="bad" />

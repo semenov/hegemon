@@ -81,7 +81,7 @@ test("the digits give what every app gets", async () => {
 })
 
 const ID = "0123456789abcdef0123456789abcdef", RELAY = "wss://lunokod.semenov.ai"
-const linkWith = (key: Uint8Array, secret: Uint8Array, more = "") => `hegemon://pair?relay=${encodeURIComponent(RELAY)}&mac=${ID}&key=${Buffer.from(key).toString("base64url")}&secret=${Buffer.from(secret).toString("base64url")}&name=Vlad%27s+Mac${more}`
+const linkWith = (key: Uint8Array, secret: Uint8Array, more = "") => `lunokod://pair?relay=${encodeURIComponent(RELAY)}&mac=${ID}&key=${Buffer.from(key).toString("base64url")}&secret=${Buffer.from(secret).toString("base64url")}&name=Vlad%27s+Mac${more}`
 
 test("a link is taken in each of its forms, and nothing else is", () => {
   const link = linkWith(hex(h.computer_key), hex(h.pair_secret), "&at=192.168.1.5%3A4000"), q = link.split("?")[1]
