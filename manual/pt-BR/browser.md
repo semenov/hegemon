@@ -25,7 +25,7 @@ Se nenhum agente puder trabalhar no computador ainda, a página leva a **Agentes
 
 ## O que dá para fazer ali
 
-Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, uso e os principais ajustes. Você pode buscar na lista e em qualquer chat, selecionar palavras para responder a elas e alterar ou descartar uma mensagem que ainda está na fila. Selecione linhas de um arquivo, ou do que uma tarefa alterou, para escrever sobre elas; na página de uma tarefa concluída, dá para desfazer as alterações e trazê-las de volta. `⌘/` (`Ctrl+/` no Windows e no Linux) mostra os atalhos de teclado.
+Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, uso e os principais ajustes. Você pode buscar na lista e em qualquer chat, selecionar palavras para responder a elas, discutir uma resposta à parte, em um tópico próprio, e retirar uma mensagem que ainda está na fila. Selecione linhas de um arquivo, ou do que uma tarefa alterou, para escrever sobre elas; na página de uma tarefa concluída, dá para desfazer as alterações e trazê-las de volta. `⌘/` (`Ctrl+/` no Windows e no Linux) mostra os atalhos de teclado.
 
 ## Dite no navegador
 

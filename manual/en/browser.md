@@ -25,7 +25,7 @@ If no agent can work on the computer yet, the page leads to **Agents and usage**
 
 ## What you can do there
 
-Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, and change or drop a message that is still in the queue. Select lines of a file, or of what a task changed, to write about them; a finished task's changes can be undone, and brought back, on its page. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts.
+Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, discuss an answer separately, in a topic of its own, and take back a message that is still in the queue. Select lines of a file, or of what a task changed, to write about them; a finished task's changes can be undone, and brought back, on its page. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts.
 
 ## Dictate in the browser
 

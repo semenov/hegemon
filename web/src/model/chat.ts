@@ -350,6 +350,23 @@ export class Chat extends Watched {
     return false
   }
 
+  /** The last words of the answer a turn's end closes. */
+  lastWords(end: Box): Box | undefined {
+    for (let i = this.boxes.indexOf(end) - 1; i >= 0; i--) {
+      const b = this.boxes[i]
+      if (b.item.kind === "user" || b.item.kind === "turn") return
+      if (b.item.kind === "text" && !b.item.parent && b.text) return b
+    }
+  }
+  /** A message here can be talked over in a topic. */
+  get discussable() { return !this.piece && this.loaded && !this.meta.project.startsWith("topic/") }
+  /** Ready answers can be sent, where the computer keeps no questions: the chat's last word, its turn over, nothing else asked. */
+  repliesLive(b: Box): boolean {
+    if (this.piece || works(this.state) || !this.isLastWord(b)) return false
+    const after = this.boxes.slice(this.boxes.indexOf(b) + 1), end = after.findIndex(x => x.item.kind === "turn")
+    return end >= 0 && !after.slice(0, end).some(x => x.item.kind === "ask") && !after.slice(end).some(x => x.item.kind === "ask" && asksNow(x.item))
+  }
+
   /** The whole answer a turn's end closes, as Markdown, without tools and thinking. */
   answer(end: Box): string {
     const out: string[] = []

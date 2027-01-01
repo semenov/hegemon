@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react"
 import { type App, go, hrefOf, type Route } from "../app.ts"
 import { chatName } from "../model/items.ts"
 import { tr } from "../model/language.ts"
+import { AsideChat } from "./aside.tsx"
 import { ChangesPage } from "./changes.tsx"
 import { ChatPane } from "./chat.tsx"
 import { Viewer } from "./enclosed.tsx"
@@ -54,6 +55,7 @@ function Main({ route, back }: { route: Route; back: boolean }) {
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />
     case "new": return <NewChat key={route.project} project={route.project} back={back} />
+    case "aside": return <AsideChat key={route.item} route={route} />
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>
     case "dictation": return <Alone title={tr("Dictation", "Диктовка")} back={{ at: "settings" }}><DictationPage /></Alone>

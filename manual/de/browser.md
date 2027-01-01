@@ -25,7 +25,7 @@ Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agent
 
 ## Was dort geht
 
-Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, und eine Nachricht ändern oder verwerfen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
+Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
 
 ## Im Browser diktieren
 

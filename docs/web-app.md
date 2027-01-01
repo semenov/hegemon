@@ -76,8 +76,9 @@ hgm-zrqf7f, Dec 31. As the iPhone's (`docs/chat-ui.md`), by the same calls: `sea
   Its rows' ids begin with `p-`, the chat's with `r-`: both are on the page. The words are marked by the CSS Highlight API, so nothing drawn is changed; without it only the message lights up.
 - **Over the list**: projects by name, description, last message (`findIn`), topics by title and, asked from the computer, by what was said in them. No new project from there.
 - **Quotes** (`model/quote.ts`, `views/quotes.tsx`): select, "Reply". What can be answered in which box is said by `data-reply` on what holds it: a chat, or `<chat> <task>`. Code goes as code with its language. A quote alone isn't sent.
+- **Discuss separately** (`views/aside.tsx`): `POST /api/topics` with `about`, in `webCalls` since Jan 1: it begins a chat, as `POST /api/chats` does, which a browser might before. What it's from is kept in the tab (`App.asideOf`).
 - **Drafts** (`model/drafts.ts`) are the store's, not the box's: quotes and messages taken back are put in from elsewhere. `wanted` is the box to get the keyboard. Kept in the tab as the very text to be sent.
-- **The queue** (`queued.ts`): "Edit" brings a message back into the box with what's attached, fetched before it's taken; "Don't send" only drops it. One with a secret can only be dropped.
+- **The queue** (`queued.ts`): "Take back" brings a message into the box with what's attached, fetched before it's taken. One with a secret can only be dropped: "Don't send".
 - **Keys** (`views/keys.tsx`, one listener; the list by ⌘/ and in the settings): ⌘K the list's search, ⌘F the chat's (once more: the browser's own), ⌥↑ ⌥↓ the chat above and below, ⌘. stop, ↑ in an empty box the queued message, Esc. Ctrl for ⌘ elsewhere.
 - What comes in above must be held at that very moment (`earlier(hold)`): held after the answer it's too late, and the feed jumped by a screen or two.
 

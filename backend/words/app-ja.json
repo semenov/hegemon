@@ -1102,6 +1102,7 @@
 "Recording stopped: the page can't hold more sound until what you said has become text.": "録音を停止しました。話した内容がテキストになるまで、ページはこれ以上音声を保持できません。",
 "Recording stopped: the phone can't hold more sound until what you said has become text.": "録音を停止しました。話した内容が文字になるまで、これ以上の音声をスマートフォンに保存できません。",
 "Reload": "再読み込み",
+"Reload the page": "ページを再読み込み",
 "Remarks from the reviewers": "レビュアーからの指摘",
 "Remove": "削除",
 "Remove from the list": "一覧から削除",

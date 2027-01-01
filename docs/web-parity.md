@@ -27,6 +27,10 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
   "Connection": the computer's own page says "On this Mac", the other one "Through Lunokod's server". No "Version" in "App": the page has no number of its own, it's the computer's, which stands below.
   "Report a problem" leads to GitHub, and says that everybody sees it there: the app's own way takes the computer's log and the relay, both closed to a page (`webCalls`, the CSP, CORS).
 
+- **The feed** (hgm-utwvma, Jan 1, `feed.jpg`): a table is as wide as its words, or a card for each row (more than four columns on a phone, or words that don't fit: `Table` in `prose.tsx`); squares of done and not done; a short `---`;
+  the quote over one's own message with its code; "Take back"; "Send again" also for one the agent didn't get; an unknown row reloads the page; ready answers without a kept question filled, at the right (`.quick`).
+- **Discuss separately** (`views/aside.tsx`, `#/aside/<chat>/<item>`): under an answer, and beside "Reply" for what's selected, which is the app's long press: in its feed there's no other menu on messages, pictures or files.
+
 ## Tasks filed
 
 Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
@@ -34,7 +38,6 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 - The main screen on a phone: home, home-lists.
 - The page of the inbox and of a question, and the cards of questions in a chat: inbox.
 - A chat's head, its panel, the field (the model in it, the pills, "/"): chat-head, chat-field.
-- The feed: what is under an answer, a long press, wide tables, the queue: feed, feed-foot.
 - Lists of tasks, history, statistics, a new task: tasks.
 - A task's page: task.
 - Files and changes: files.
@@ -45,6 +48,7 @@ The numbers: `hegemon task list`, they begin with "Веб:".
 
 ## Left as it is, and why
 
+- Reading an answer aloud isn't in the page: the project's chat took it out of the task (Jan 1).
 - Safari's own: its bar below, the bar over the keyboard, the menu of the plus (photos, camera, files: the system's own), its menu over selected text, no haptics, no Dynamic Island and widget.
 - Links in one's own messages can be clicked, in the app they can't: nothing is lost by it.
 - The search field and the computer's name at the top, "New project" in the list's head, chat and task side by side: only on a wide screen, as the window of the Mac app.

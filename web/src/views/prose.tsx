@@ -1,4 +1,4 @@
-import { createContext, Fragment, memo, type ReactNode, useContext, useMemo } from "react"
+import { createContext, Fragment, memo, type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { tr } from "../model/language.ts"
 import { lang } from "../model/syntax.ts"
 import { type Block, inline, type Link, marks, parse, type Run, safeHref } from "../model/markdown.ts"
@@ -49,19 +49,31 @@ function Code({ of }: { of: Block & { is: "code" } }) {
   </div>
 }
 
+/** A table in which the words fit, its columns as wide as they need; else, and on a phone with more than four columns, a card for each row: its first
+ *  cell the title, the others under it with their column's name. As the app's TableBlock. */
+function Table({ rows }: { rows: string[][] }) {
+  const box = useRef<HTMLDivElement>(null), [wide, set] = useState(1e6), [need, want] = useState(0), n = Math.max(...rows.map(r => r.length)), full = rows.map(r => [...r, ...Array<string>(n - r.length).fill("")])
+  const cards = n > 4 && wide < 600 || need > wide
+  useLayoutEffect(() => { const e = box.current!, look = () => set(e.clientWidth), size = new ResizeObserver(look); look(); size.observe(e); return () => size.disconnect() }, [])
+  // How much its words take can be seen only while it's a table: one that grows is tried again
+  useLayoutEffect(() => want(0), [rows])
+  useLayoutEffect(() => { const e = box.current!; if (!cards && e.scrollWidth > e.clientWidth + 1) want(e.scrollWidth) })
+  const [head, ...rest] = full
+  return <div ref={box} className={cards ? "table cards" : "table"}>{cards ? rest.map((r, i) => <div key={i} className="table-card"><div className="strong"><Words of={r[0]} /></div>
+      {r.map((c, j) => j > 0 && c && <div key={j} className="table-line"><span><Words of={head[j]} /></span><div><Words of={c} /></div></div>)}</div>)
+    : <table><thead><tr>{head.map((c, i) => <th key={i}><Words of={c} /></th>)}</tr></thead><tbody>{rest.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><Words of={c} /></td>)}</tr>)}</tbody></table>}</div>
+}
+
 const One = memo(function One({ b }: { b: Block }) {
   const around = useContext(Around)
   switch (b.is) {
     case "p": return <p><Words of={b.words} /></p>
     case "h": return <div className={"h h" + Math.min(b.level, 4)} role="heading" aria-level={Math.min(b.level + 1, 6)}><Words of={b.words} /></div>
-    case "li": return <div className="li" style={{ marginInlineStart: `calc(${b.indent * 21} * var(--i))` }}><span className={"marker" + (b.marker === "•" ? " bullet" : "")}>{b.marker}</span><div><Words of={b.words} /></div></div>
+    case "li": return <div className="li" style={{ marginInlineStart: `calc(${b.indent * 21} * var(--i))` }}>{b.marker === "☐" || b.marker === "☑" ? <span className="marker tick"><Icon of={b.marker === "☑" ? "ticked" : "box"} size={14} label={b.marker === "☑" ? tr("Done", "Готово") : undefined} /></span> : <span className={"marker" + (b.marker === "•" ? " bullet" : "")}>{b.marker}</span>}<div className={b.marker === "☑" ? "ticked" : undefined}><Words of={b.words} /></div></div>
     case "quote": return <blockquote><Prose blocks={b.inner} /></blockquote>
     case "code": return <Code of={b} />
     case "rule": return <hr />
-    case "table": return <div className="table"><table>
-      <thead><tr>{b.rows[0]?.map((c, i) => <th key={i}><Words of={c} /></th>)}</tr></thead>
-      <tbody>{b.rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}><Words of={c} /></td>)}</tr>)}</tbody>
-    </table></div>
+    case "table": return <Table rows={b.rows} />
     case "picture": return around ? around.picture(b.src, b.alt) : <ProsePicture src={b.src} alt={b.alt} />
   }
 })

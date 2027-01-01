@@ -7,6 +7,9 @@ import type { Line } from "./sheet.ts"
 /** The words selected; undefined for nothing but space. */
 export const quoteOf = (s: string): string | undefined => s.replace(/\r\n?|\u2028/g, "\n").replaceAll("\uFFFC", "").trim() || undefined
 
+/** What of a message a topic is to be about: undefined for all of it, and for one word, which is selected only to get at the button. */
+export const partOf = (selected: string, whole: string): string | undefined => { const s = selected.trim(); return s === whole.trim() || !/\s/.test(s) ? undefined : s }
+
 export function codeQuote(code: string, lang = "", place = "", note = ""): string {
   const fence = "`".repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map(m => m[0].length + 1)))
   return (place && "`" + place + "`" + (note && ` (${note})`) + "\n") + fence + lang + "\n" + code + "\n" + fence

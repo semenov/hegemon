@@ -21,7 +21,7 @@ import { Voice } from "./voice.ts"
 import { Notes } from "./notify.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
-export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } | { at: "task"; chat: string; task: string }
+export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } /** A topic to begin from a message of a chat. */ | { at: "aside"; chat: string; item: string } | { at: "task"; chat: string; task: string }
   /** The search in a chat, and the conversation around one of those found. */
   | { at: "search"; chat: string; q: string } | { at: "found"; chat: string; q: string; item: string }
   /** `n`: which of the files the task changed. */
@@ -38,6 +38,7 @@ export function routeOf(hash: string): Route {
   if (p[0] === "computer") return { at: "computer" }
   if (p[0] === "tasks") return { at: "tasks" }
   if (p[0] === "new") return { at: "new", project: p[1] ?? "" }
+  if (p[0] === "aside" && p[1] && p[2]) return { at: "aside", chat: p[1], item: p[2] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
   if (p[0] === "chat" && p[1] && p[2] === "task" && p[3] && p[4] === "changes") return { at: "changes", chat: p[1], task: p[3], n: /^\d{1,5}$/.test(p[5] ?? "") ? +p[5] : undefined }
   if (p[0] === "chat" && p[1] && p[2] === "search") return p[4] ? { at: "found", chat: p[1], q: p[3], item: p[4] } : { at: "search", chat: p[1], q: p[3] ?? "" }
@@ -59,6 +60,7 @@ export function hrefOf(r: Route): string {
     case "usageOf": return `#/usage/${r.axis || "all"}/${e(r.name || "all")}/${r.days}`
     case "new": return r.project ? `#/new/${e(r.project)}` : "#/new"
     case "chat": return `#/chat/${e(r.chat)}`
+    case "aside": return `#/aside/${e(r.chat)}/${e(r.item)}`
     case "todos": return `#/chat/${e(r.chat)}/tasks`
     case "task": return `#/chat/${e(r.chat)}/task/${e(r.task)}`
     case "search": return `#/chat/${e(r.chat)}/search/${e(r.q)}`
@@ -80,6 +82,8 @@ export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.me
 export const PATIENCE = 10 * 60_000
 
 type Said = { answers?: string; shown?: string }
+/** What a topic is begun from: where it was said, its words to show, and the part that was selected. */
+export type Aside = { chat: string; item: string; from: string; text: string; part?: string }
 /** Opened over the page: pictures, one of them first, or a file. `path`: the request that brings it. */
 export type Shown = { pictures: { path: string; name: string }[]; at: number } | { file: string; name: string; line?: number }
 
@@ -152,6 +156,13 @@ export class OpenChat {
   }
   /** Under the same number: the computer doesn't take it twice. */
   again(local: string) {
+    const was = this.model.item(local)
+    // The computer has it, only its agent didn't get it: it puts the message at the chat's end itself (backend/send_again.go)
+    if (was && !local.startsWith(LOCAL)) {
+      this.model.change({ ...was, state: "sending", error: undefined })
+      this.post("messages", { text: was.text ?? "", client_id: local.slice(2) }, { timeout: 40_000 }).catch(e => { const now = this.model.item(local); if (now?.state === "sending") this.model.change({ ...now, state: "failed", error: why(e) }) })
+      return
+    }
     const it = this.model.item(local), { enclosed, o } = this.waiting.get(local) ?? { enclosed: [], o: {} as Said }
     if (!it) return
     this.model.change({ ...it, state: "sending", error: undefined })
@@ -383,6 +394,20 @@ export class App extends Watched {
   /** The first message of a project that has no chat yet; with `project` "" the computer makes one, with a folder and a name after the message. */
   async begin(project: string, text: string, enclosed: Enclosed[], id: string): Promise<void> {
     const row = await this.link.call("POST", "/api/chats", { ...(project ? { project } : { idea: true }), text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
+    goInstead({ at: "chat", chat: row.id })
+  }
+
+  /** What the topic being begun is from; kept in the tab, for the page loaded anew. */
+  asideOf(chat: string, item: string): Aside | undefined {
+    try { const a = JSON.parse(sessionStorage.getItem("aside") ?? "null"); return a?.chat === chat && a.item === item ? a : undefined } catch { return undefined }
+  }
+  discuss(a: Aside) {
+    try { sessionStorage.setItem("aside", JSON.stringify(a)) } catch { /* it's only not shown there */ }
+    go({ at: "aside", chat: a.chat, item: a.item })
+  }
+  /** Its first message. The chat it's from hears nothing of it. */
+  async beginTopic(chat: string, item: string, part: string | undefined, text: string, enclosed: Enclosed[], id: string): Promise<void> {
+    const row = await this.link.call("POST", "/api/topics", { about: { chat, item, ...(part ? { part } : {}) }, text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
     goInstead({ at: "chat", chat: row.id })
   }
 

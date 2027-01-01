@@ -69,6 +69,8 @@ export function Answer({ box }: { box: Box }) {
 
 function Question({ box }: { box: Box }) {
   const open = useChat()!, chat = useWatched(open.model), end = box.closing!, stand = standOf(box, chat), entry = `q/${chat.id}/${box.id}`, pictures = chat.open(box)?.pictures
+  // A computer that keeps no questions, and an answer that doesn't end with its question: the buttons alone, as the app's QuickReplies
+  if (!stand && !chat.meta.holds && end.replies.length > 0 && chat.repliesLive(box)) return <>{end.question && <div className={box.blocks.length ? "after" : ""}><Words of={end.question} /></div>}<div className="quick">{end.replies.map(r => <button key={r} onClick={() => open.send(r, [], { answers: box.id })}><Words of={r} /></button>)}</div></>
   if (!stand) return end.question ? <div className={box.blocks.length ? "after" : ""}><Words of={end.question} /></div> : null
   return <div className={"question " + stand}>
     <div className="question-head"><div className="asked"><Words of={end.question ?? tr("Your answer?", "Что ответить?")} /></div>

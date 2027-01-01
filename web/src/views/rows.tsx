@@ -1,21 +1,22 @@
 import { memo, type ReactNode, useLayoutEffect, useRef, useState } from "react"
-import { type Box, idThere, newsSteps, type Row, rowsOf } from "../model/chat.ts"
+import { type Box, idThere, newsSteps, type Row, rowsOf, saidIn } from "../model/chat.ts"
 import { asksChat, type Author, authorWords, type BgTask, bgName, type ChatState, engineTitle, isLetter, isNews, isNudge, isUnknown, type Item, type NewsLine, stateWords, str, timeOf } from "../model/items.ts"
 import { sizeWords } from "../model/kinds.ts"
 import { many, said, saidMessage, tr, trc } from "../model/language.ts"
-import { plain, preview } from "../model/markdown.ts"
+import { preview } from "../model/markdown.ts"
 import { signedOut, signedOutWords } from "../model/tasks.ts"
 import { back, clock, dollars, duration, goesOn, running } from "../model/times.ts"
 import { toolInfo } from "../model/tools.ts"
 import { filePath, imagePath, smallImagePath } from "../model/paths.ts"
 import { canChange, canTakeBack, comesBack, takeBack } from "../queued.ts"
 import { go } from "../app.ts"
+import { AsideCard } from "./aside.tsx"
 import { Answer, AskCard } from "./asks.tsx"
 import { SentPicture } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
-import { AuthorName, Beacon, copied, IconPress, Press, TaskNumber } from "./parts.tsx"
+import { AuthorName, Beacon, copied, IconPress, Press, Sure, TaskNumber } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
-import { SaidWords } from "./quotes.tsx"
+import { discuss, SaidWords } from "./quotes.tsx"
 import { ChatTask } from "./tasks.tsx"
 import { ToolCard } from "./tool.tsx"
 import { useApp, useChat, useNow, useWatched, useWatchedAll } from "./use.ts"
@@ -50,7 +51,7 @@ function Unknown({ row }: { row: Row }) {
   const n = row.length
   return <div>{row.map(b => b.text.trim() && <Prose key={b.id} blocks={b.blocks} />)}
     <Quiet sign="unknown">{n === 1 ? tr("This message isn’t supported by this version of the app.", "Это сообщение не поддерживается этой версией приложения.")
-      : tr(`${n} messages here aren’t supported by this version of the app.`, many(n, "сообщение", "сообщения", "сообщений") + (n % 10 === 1 && n % 100 !== 11 ? " здесь не поддерживается" : " здесь не поддерживаются") + " этой версией приложения.")}</Quiet></div>
+      : tr(`${n} messages here aren’t supported by this version of the app.`, many(n, "сообщение", "сообщения", "сообщений") + (n % 10 === 1 && n % 100 !== 11 ? " здесь не поддерживается" : " здесь не поддерживаются") + " этой версией приложения.")}{" "}<button className="link" onClick={() => location.reload()}>{tr("Reload the page", "Обновить страницу")}</button></Quiet></div>
 }
 
 function Bubble({ it }: { it: Item }) {
@@ -59,7 +60,7 @@ function Bubble({ it }: { it: Item }) {
   const there = !it.id.startsWith("local-"), chat = open.model.id, pictures = it.images?.map((_, k) => ({ path: imagePath(chat, it.id, k), name: "" })) ?? []
   return <div className={"mine" + (it.state === "sending" ? " sending" : "")}>
     {it.from && (it.by ? <AuthorName of={it.by} here={open.model.meta.project} /> : <span className="author violet"><Icon of="into" size={13} />{said(it.from)}</span>)}
-    {it.re && <div className="re clamp2"><Words of={plain(it.re)} /></div>}
+    {it.re && <div className="re clamp2"><Words of={it.re} /></div>}
     {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <SentPicture key={k} small={i} path={smallImagePath(chat, idThere(it.id), k)} open={there ? () => app.show({ pictures, at: k }) : undefined} />)}</div>}
     {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="docFull" size={17} color="var(--violet)" /><span className="of-file"><span className="cut">{f.name}</span>{!!f.size && <small>{sizeWords(f.size)}</small>}</span></button>)}
     {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" /><span className="of-file"><span>{tr("Secret", "Секрет")}</span><small>{tr(`Hidden from ${agent}`, `Скрыт от ${agent}`)}</small></span></div>)}
@@ -68,16 +69,23 @@ function Bubble({ it }: { it: Item }) {
       : it.state === "queued" ? <Queued it={it} agent={agent} />
         : it.state === "failed" ? <>
           <span className="time bad"><Icon of="alert" size={13} />{it.error ? said(it.error) : tr("Not sent", "Не отправлено")}</span>
-          {it.id.startsWith("local-") && <div className="presses"><button className="soft muted" onClick={() => open.forget(it.id)}>{tr("Remove", "Убрать")}</button><button className="soft" onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</button></div>}
+          {!open.model.piece && !it.from && /^(local|u)-/.test(it.id) && <NotSent it={it} />}
         </> : <Clock it={it} />}
   </div>
 }
 
-/** It can still be changed, or not said at all. */
+/** Once more, or away with it: one that only this page has. */
+function NotSent({ it }: { it: Item }) {
+  const open = useChat()!, [sure, ask] = useState(false)
+  return <div className="presses">{it.id.startsWith("local-") && <button className="soft muted" onClick={() => ask(true)}>{tr("Remove", "Убрать")}</button>}<button className="soft" onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</button>
+    {sure && <Sure title={tr("Remove this message?", "Убрать это сообщение?")} words={tr("It wasn't sent, and it's only on this device.", "Оно не отправлено и есть только на этом устройстве.")} yes={tr("Remove", "Убрать")} no={tr("Cancel", "Отмена")} onYes={() => { ask(false); open.forget(it.id) }} onNo={() => ask(false)} />}</div>
+}
+
+/** Back into the box, while the agent hasn't read it. One with a secret, which a browser can't have back, can only be dropped. */
 function Queued({ it, agent }: { it: Item; agent: string }) {
   const app = useApp(), open = useChat()!, may = !useWatched(open.model).piece && canTakeBack(it)
   return <span className="queued"><span className="time">{tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`)}</span>
-    {may && (comesBack(it) ? <span className="spinner" /> : <>{canChange(it) && <button className="link" onClick={() => takeBack(app, open, it, true)}>{tr("Change", "Изменить")}</button>}<button className="link" onClick={() => takeBack(app, open, it, false)}>{tr("Don't send", "Не отправлять")}</button></>)}</span>
+    {may && <button className="link" disabled={comesBack(it)} onClick={() => takeBack(app, open, it, canChange(it))}>{comesBack(it) ? tr("Taking back…", "Забираем…") : canChange(it) ? tr("Take back", "Забрать") : tr("Don't send", "Не отправлять")}</button>}</span>
 }
 
 /** Shows it folded to so many lines, and says whether that hides anything. */
@@ -101,13 +109,12 @@ function Notice({ it }: { it: Item }) {
     <div className="small accent">{tr("Important", "Важное")}</div><div className="strong"><Words of={it.text ?? ""} /></div>
     {str(it.input, "happened") && <div className="muted"><Text of={str(it.input, "happened")} /></div>}</div></div>
   if (it.chat && !it.summary) return <div className="middle"><button className="moved" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of="out" size={12} /><span className="clamp2">{words}</span><Icon of="right" size={10} color="var(--muted)" /></button></div>
-  if (it.chat) return <button className="card leads" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of="bubble" size={14} color="var(--violet)" />
-    <div><div className="violet strong">{words}</div><div className="muted clamp3">{preview(it.summary!)}</div></div><Icon of="right" size={12} color="var(--faint)" /></button>
+  if (it.chat) return <AsideCard title={words} text={it.summary!} open={() => go({ at: "chat", chat: it.chat! })} />
   return <Quiet sign={it.state === "error" ? "warning" : "info"} bad={it.state === "error"}><Typed of={words} /></Quiet>
 }
 
 function TurnEnd({ box }: { box: Box }) {
-  const it = box.item, open = useChat()!, [done, copy] = copied(), [asked, ask] = useState(false)
+  const it = box.item, app = useApp(), open = useChat()!, [done, copy] = copied(), [asked, ask] = useState(false)
   const now = useNow(60_000, !!(it.until || it.goes_on))
   if (it.error) {
     const out = signedOut(it.signin, it.error), act = (what: string) => { ask(true); open.act(what).then(ok => { if (!ok) ask(false) }) }
@@ -119,9 +126,10 @@ function TurnEnd({ box }: { box: Box }) {
     </div>
   }
   if (!it.duration_ms) return null
-  const at = timeOf(it)
+  const at = timeOf(it), words = open.model.discussable ? open.model.lastWords(box) : undefined
   return <div className="turn"><span>{[at !== undefined && clock(at), duration(it.duration_ms), it.cost_usd && it.cost_usd >= 0.00005 && dollars(it.cost_usd)].filter(Boolean).join(" · ")}</span>
-    <IconPress of={done ? "check" : "copy"} size={13} label={tr("Copy answer", "Скопировать ответ")} onClick={() => copy(open.model.answer(box))} /></div>
+    <IconPress of={done ? "check" : "copy"} size={13} label={tr("Copy answer", "Скопировать ответ")} onClick={() => copy(open.model.answer(box))} />
+    {words && <IconPress of="talk" size={14} label={tr("Discuss separately", "Обсудить отдельно")} onClick={() => discuss(app, open.model, idThere(words.id), saidIn(words))} />}</div>
 }
 function GoOn({ it, off, onClick }: { it: Item; off: boolean; onClick(): void }) {
   return useWatched(useChat()!.model).wasCut(it) ? <Press small off={off} onClick={onClick}>{tr("Go on", "Продолжить")}</Press> : null

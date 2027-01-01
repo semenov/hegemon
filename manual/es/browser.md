@@ -25,7 +25,7 @@ Si en el ordenador aún no puede trabajar ningún agente, la página te lleva a 
 
 ## Qué puedes hacer ahí
 
-Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas y cambiar o descartar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado.
+Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado.
 
 ## Dictar en el navegador
 

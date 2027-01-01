@@ -6,6 +6,7 @@ import { closingIn, closingOf } from "../src/model/closing.ts"
 import { asksChat, isLetter, isNews, isNudge } from "../src/model/items.ts"
 import { speak, tr } from "../src/model/language.ts"
 import { homeOf, List } from "../src/model/lists.ts"
+import { partOf } from "../src/model/quote.ts"
 import { linkAt, linkOf, parse, plain, safeHref } from "../src/model/markdown.ts"
 import { statusOf, standing } from "../src/model/tasks.ts"
 
@@ -111,4 +112,20 @@ test("languages: a hole keeps its place, the unknown stays English", () => {
   assert.equal(tr("Nothing such", "Ничего такого"), "Nothing such")
   speak("ru", {}); assert.equal(tr("Yes", "Да"), "Да")
   speak("en", {})
+})
+
+test("what a topic is begun from, and ready answers without a question kept", () => {
+  assert.equal(partOf("the whole of it ", " the whole of it"), undefined)
+  assert.equal(partOf("whole", "the whole of it"), undefined)
+  assert.equal(partOf(" whole of ", "the whole of it"), "whole of")
+  const c = new Chat("c"), put = (items: any[]) => c.apply({ t: "snap", seq: 1, meta: { id: "c", project: "p", title: "p" }, state: { status: "idle" }, items })
+  put([{ id: "u-1", kind: "user", text: "a" }, { id: "t-1", kind: "text", text: "First" }, { id: "s", kind: "text", text: "an agent's", parent: "x" }, { id: "e-1", kind: "turn" }, { id: "e-2", kind: "turn" }])
+  const at = (id: string) => c.boxes.find(b => b.id === id)!
+  assert.ok(c.discussable)
+  assert.equal(c.lastWords(at("e-1"))?.id, "t-1")
+  assert.equal(c.lastWords(at("e-2")), undefined)
+  put([{ id: "t-1", kind: "text", text: "Done.\n\n- → Yes\n- → No" }, { id: "e-1", kind: "turn" }])
+  assert.ok(c.repliesLive(at("t-1")))
+  put([{ id: "t-1", kind: "text", text: "Done.\n\n- → Yes\n- → No" }, { id: "e-1", kind: "turn" }, { id: "u-2", kind: "user", text: "Yes" }])
+  assert.ok(!c.repliesLive(at("t-1")))
 })
