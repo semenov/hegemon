@@ -19,13 +19,13 @@ Safari forgets a page that isn't opened for a week. Add it to the Home Screen fi
 
 ## Start a project
 
-Write what you want to build, research or try. With no projects yet, the box for it is there at once; later press **New project** over the list. The project gets its folder and its name from your first message.
+Write what you want to build, research or try. With no projects yet, the box for it is there at once; later press **New project**. The project gets its folder and its name from your first message.
 
 If no agent can work on the computer yet, the page leads to **Agents and usage**, with the commands to install one and sign it in. Run them on the computer: the page notices by itself when it's done.
 
 ## What you can do there
 
-Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, discuss an answer separately, in a topic of its own, and take back a message that is still in the queue. Select lines of a file, or of what a task changed, to write about them; a finished task's changes can be undone, and brought back, on its page. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts. On a phone, tap a chat's name to see how much of its context is used, and to search or compact the conversation. Type `/` to pick a command.
+Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. On a phone the page looks as the app does: swipe a row of the list, or hold it, to pin it or put it away. You can search the list and any chat, select words to reply to them, discuss an answer separately, in a topic of its own, and take back a message that is still in the queue. Select lines of a file, or of what a task changed, to write about them; a finished task's changes can be undone, and brought back, on its page. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts. On a phone, tap a chat's name to see how much of its context is used, and to search or compact the conversation. Type `/` to pick a command.
 
 The list of all tasks has a search, a button for a new task and, at the end, the history of what's done, with statistics. Hold a task, or right-click it, to start, cancel or delete it.
 

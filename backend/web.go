@@ -560,6 +560,7 @@ var webCalls = map[string]bool{
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
 	"GET inbox picture": true, "GET inbox entry": true, "POST chats :id comment": true, // the page of a question
+	"POST chats :id pin": true, "POST chats :id archive": true, "POST projects :id pin": true, "POST projects :id archive": true, // the main screen: nothing is deleted or renamed by them
 	"GET hearing": true, "POST hearing": true, "POST hearing :id": true, "DELETE hearing :id": true, // dictation; :id is the dictation, its own device's
 }
 

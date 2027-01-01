@@ -5,7 +5,7 @@ import { Chat, LOCAL } from "../src/model/chat.ts"
 import { closingIn, closingOf } from "../src/model/closing.ts"
 import { asksChat, isLetter, isNews, isNudge } from "../src/model/items.ts"
 import { speak, tr } from "../src/model/language.ts"
-import { homeOf, List } from "../src/model/lists.ts"
+import { homeOf, List, slugOf } from "../src/model/lists.ts"
 import { partOf } from "../src/model/quote.ts"
 import { linkAt, linkOf, parse, plain, safeHref } from "../src/model/markdown.ts"
 import { wasNow } from "../src/model/comments.ts"
@@ -106,6 +106,12 @@ test("projects in their places", () => {
   const now = Date.parse("2026-12-31T12:00:00Z"), p = (name: string, more = {}) => ({ name, ...more })
   const h = homeOf([{ id: "1", project: "a", title: "", status: "idle", updated: "2026-12-30T00:00:00Z" }], [p("a"), p("b"), p("c", { archived: true }), p("d", { pinned: true })], now)
   assert.deepEqual([h.recent, h.rest, h.archived].map(l => l.map(e => e.name)), [["d", "a"], ["b"], ["c"]])
+})
+
+test("a new project's name out of a search", () => {
+  assert.equal(slugOf("  Garden Lights "), "garden-lights")
+  assert.equal(slugOf("сад"), undefined)
+  assert.equal(slugOf(".git"), undefined)
 })
 
 test("languages: a hole keeps its place, the unknown stays English", () => {

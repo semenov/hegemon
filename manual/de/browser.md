@@ -19,13 +19,13 @@ Safari vergisst eine Seite, die eine Woche lang nicht geöffnet wurde. Füge sie
 
 ## Ein Projekt anfangen
 
-Schreib, was du bauen, herausfinden oder ausprobieren möchtest. Hast du noch keine Projekte, ist das Feld dafür gleich da, später klickst du über der Liste auf **Neues Projekt**. Ordner und Namen bekommt das Projekt aus deiner ersten Nachricht.
+Schreib, was du bauen, herausfinden oder ausprobieren möchtest. Hast du noch keine Projekte, ist das Feld dafür gleich da, später klickst du auf **Neues Projekt**. Ordner und Namen bekommt das Projekt aus deiner ersten Nachricht.
 
 Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agenten und Nutzung**. Dort stehen die Befehle, um einen zu installieren und anzumelden. Führe sie auf dem Computer aus: Die Seite merkt von selbst, wenn alles bereit ist.
 
 ## Was dort geht
 
-Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel. Tippe auf dem Smartphone auf den Namen eines Chats: Du siehst, wie viel vom Kontext belegt ist, und kannst das Gespräch durchsuchen oder komprimieren. Gib `/` ein, um einen Befehl zu wählen.
+Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Auf dem Handy sieht die Seite aus wie die App: Wische über eine Zeile der Liste oder halte sie gedrückt, um sie anzuheften oder zu archivieren. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel. Tippe auf dem Smartphone auf den Namen eines Chats: Du siehst, wie viel vom Kontext belegt ist, und kannst das Gespräch durchsuchen oder komprimieren. Gib `/` ein, um einen Befehl zu wählen.
 
 Die Liste aller Aufgaben hat eine Suche, eine Taste für eine neue Aufgabe und am Ende den Verlauf des Erledigten mit Statistik. Halte eine Aufgabe gedrückt oder klicke mit der rechten Maustaste darauf, um sie zu starten, abzubrechen oder zu löschen.
 

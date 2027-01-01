@@ -52,11 +52,21 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - Names of classes are common to all the styles: `.bars` and `.note` were dictation's and the files', and the chart was 27 points wide in Safari. Look for a name before taking it.
 - Otherwise than in the app: no dragging to another place in the queue; what's by the clock is only shown; the feed opens by a row at the end of all tasks.
 
+## The main screen on a phone
+
+hgm-ga2awp, Jan 1, `docs/web-parity/home.jpg`. `home.tsx` has two: `Phone` and, from 800 wide, `Beside`; the rows are `lines.tsx`, the cards over them `cards.tsx`, the styles `home.css`.
+
+- **Head**: the inbox with its number, "Projects | Topics" with dots, the settings; the computer under it.
+- **Below**: the round search, which is the field itself (`#find.low`: the page goes over the keyboard for it, as for a message), and "New project" or "New topic". The last line of a search is a new project of that name.
+- **Rows**: dividers, two lines of text, a model that isn't the usual one, numbers of tasks with the diamond, the task that goes, the pulse, "↪ project" at a topic.
+- **Swipe** (`Slide`): right pins, left puts away, a long one does it at once; not from the very left edge, that's Safari's "back". **A long press** (`Held`; a mouse has the browser's own menu): pin, put away, read, tasks, files.
+- **Cards**: the picture of a question, 14 days of done tasks, the last thing that happened. **No connection**: in words, with "Try again". The first project, and none at all.
+- **Calls opened for it**: a new topic, pin and archive of a chat and a project. Renaming and deleting stay closed (`TestWebMainScreen`), so the row's menu hasn't them, nor "About the project".
+
 ## Tasks filed
 
 Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 
-- The main screen on a phone: home, home-lists.
 - Looking at pictures: pinch, pull, turning: picture.
 
 The numbers: `hegemon task list`, they begin with "Веб:".

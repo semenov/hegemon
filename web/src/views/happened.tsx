@@ -10,7 +10,7 @@ import { kept, Older, Scrolls, useFresh, why } from "./lists.tsx"
 import { Empty } from "./parts.tsx"
 import { useApp, useEvery, useNow, useWatched } from "./use.ts"
 
-const sign = (kind: string): Sign => {
+export const happenedSign = (kind: string): Sign => {
   switch (kind) {
     case "added": return "plus"
     case "started": return "play"
@@ -25,7 +25,7 @@ const sign = (kind: string): Sign => {
     default: return "dot"
   }
 }
-const color = (kind: string) => kind === "asked" || kind === "failed" ? "var(--attention)" : kind === "added" || kind === "answered" ? "var(--link)" : kind === "project" || kind === "review" ? "var(--violet)" : kind === "cancelled" || kind === "undone" ? "var(--muted)" : "var(--accent)"
+export const happenedColor = (kind: string) => kind === "asked" || kind === "failed" ? "var(--attention)" : kind === "added" || kind === "answered" ? "var(--link)" : kind === "project" || kind === "review" ? "var(--violet)" : kind === "cancelled" || kind === "undone" ? "var(--muted)" : "var(--accent)"
 
 /** What happened in all the projects, the latest first (Feed.swift). */
 export function Activity() {
@@ -45,8 +45,8 @@ export function Activity() {
 }
 
 function One({ of: r, waits }: { of: Happening; waits: boolean }) {
-  const app = useApp(), words = happeningWords(r), strong = waits || r.kind === "done", c = color(r.kind), here = !!r.task && app.list?.tasks.rows.some(t => t.id === r.task)
-  const inside = <><span className={"event-sign" + (r.kind === "project" ? " full" : "")} style={strong ? { background: c, color: "var(--ground)" } : { background: `color-mix(in srgb, ${c} 14%, transparent)`, color: c }}>{r.kind === "failed" ? "!" : <Icon of={sign(r.kind)} size={14} />}</span>
+  const app = useApp(), words = happeningWords(r), strong = waits || r.kind === "done", c = happenedColor(r.kind), here = !!r.task && app.list?.tasks.rows.some(t => t.id === r.task)
+  const inside = <><span className={"event-sign" + (r.kind === "project" ? " full" : "")} style={strong ? { background: c, color: "var(--ground)" } : { background: `color-mix(in srgb, ${c} 14%, transparent)`, color: c }}>{r.kind === "failed" ? "!" : <Icon of={happenedSign(r.kind)} size={14} />}</span>
     <span className="grow"><span className="line"><span className={"clamp2 " + (isQuietly(r) && !waits ? "muted" : "strong")}>{happeningName(r)}</span><span className="time at-end">{clock(r.at)}</span></span>
       <span className="small faint">{r.kind !== "project" && <><span className="violet">{r.project || tr("General chat", "Общий чат")}</span> · </>}<span className={waits ? "attention" : r.kind === "done" ? "accent" : undefined}>{happened(r, waits)}</span></span>
       {words && <span className={"words " + (waits ? "attention clamp3" : "muted clamp2")}>{words}</span>}</span></>

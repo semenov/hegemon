@@ -2,8 +2,10 @@ import { useEffect } from "react"
 
 /** A phone's or a tablet's screen: what one types on comes up over the page. */
 export const byTouch = () => matchMedia("(pointer: coarse)").matches
+/** Where one writes low on the page, right over the keyboard: a message, the search of the main screen (`low`). */
+const isLow = (e: unknown): e is HTMLTextAreaElement | HTMLInputElement => e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement && e.classList.contains("low")
 /** The keyboard away, if it's there: what stood in the field stays. */
-export const hideKeyboard = () => { const e = document.activeElement; if (byTouch() && e instanceof HTMLTextAreaElement) e.blur() }
+export const hideKeyboard = () => { const e = document.activeElement; if (byTouch() && isLow(e)) e.blur() }
 
 /**
  * The page over the keyboard, as in the app: its head stays, the feed gives way. Safari doesn't make the page lower, whatever `interactive-widget` says; it moves all of it
@@ -15,7 +17,7 @@ export function useKeyboard() {
   useEffect(() => {
     const seen = visualViewport, page = document.getElementById("root"), root = document.documentElement
     if (!seen || !page || !byTouch()) return
-    const key = () => "keyboard " + root.clientWidth, types = () => document.activeElement instanceof HTMLTextAreaElement && page.contains(document.activeElement)
+    const key = () => "keyboard " + root.clientWidth, types = () => isLow(document.activeElement) && page.contains(document.activeElement)
     let late: ReturnType<typeof setTimeout> | undefined, going: ReturnType<typeof setTimeout> | undefined
     const high = (h?: number) => { page.classList.toggle("over-keyboard", h !== undefined); page.style.height = h === undefined ? "" : h + "px" }
     const set = () => {
@@ -37,7 +39,7 @@ export function useKeyboard() {
     const down = (e: TouchEvent) => { from = e.touches.length === 1 ? e.touches[0] : undefined; at = e.timeStamp }
     const tap = (e: TouchEvent) => {
       const t = e.changedTouches[0], field = e.target
-      if (!(field instanceof HTMLTextAreaElement) || !page.contains(field) || types() || page.style.height || !from || !t) return
+      if (!isLow(field) || !page.contains(field) || types() || page.style.height || !from || !t) return
       if (e.timeStamp - at > 300 || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > 10) return // held, or moved: Safari's own
       e.preventDefault()
       const was = page.clientHeight

@@ -8,7 +8,7 @@ import { moment, type Ms } from "./times.ts"
 
 /** A chat's row in the list (docs/protocol.md, Chat). */
 export type ChatRow = {
-  id: string; project: string; title: string; updated?: string; status: string; engine?: string; activity?: string; activity_ru?: string; preview?: string
+  id: string; project: string; title: string; updated?: string; status: string; engine?: string; model?: string; model_id?: string; activity?: string; activity_ru?: string; preview?: string
   waiting?: boolean; unread?: boolean; archived?: boolean; pinned?: boolean; need_you?: number; todos?: number; background?: number; topic_of?: string; auto?: Queue
 }
 export type Project = { name: string; description?: string; modified?: string; last_chat?: string; chat?: string; archived?: boolean; pinned?: boolean; connected?: string; folder?: string }
@@ -90,6 +90,13 @@ export function findIn(all: Entry[], query: string): Entry[] {
   return all.flatMap(e => { const r = rank(q, e.name, e.project?.description, e.chat?.preview); return r === undefined ? [] : [{ e, r }] })
     .sort((a, b) => a.r - b.r || +a.e.archived - +b.e.archived || b.e.active - a.e.active).map(x => x.e)
 }
+
+/** What a search would name a new project, as the app does; undefined: it can't be a folder's name. */
+export function slugOf(q: string): string | undefined {
+  const s = q.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9._-]/g, "")
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(s) ? s : undefined
+}
+
 
 /** "Empty project" is the computer's word, not an agent's. */
 export const projectAbout = (p?: Project) => p?.description === "Empty project" ? tr("Empty project", "Пустой проект") : p?.description

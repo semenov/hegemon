@@ -71,7 +71,8 @@ function Main({ route, back }: { route: Route; back: boolean }) {
     case "feed": return <Side title={tr("Activity", "Лента")} back={back ? { at: "home" } : { at: "tasks" }} main><Activity /></Side>
     case "files": return <FilesPage key={route.project} route={route} />
     case "changes": return <ChangesPage key={route.task} route={route} />
-    case "new": return <NewChat key={route.project} project={route.project} back={back} />
+    case "new": return <NewChat key={route.project} of={route} back={back} />
+    case "topic": case "general": return <NewChat key={route.at} of={{ at: route.at }} back={back} />
     case "aside": return <AsideChat key={route.item} route={route} />
     case "settings": return <Alone title={tr("Settings", "Настройки")} back={back ? { at: "home" } : undefined}><SettingsPage /></Alone>
     case "devices": return <Alone title={tr("Devices", "Устройства")} back={{ at: "settings" }}><DevicesPage /></Alone>

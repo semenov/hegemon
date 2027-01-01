@@ -20,7 +20,8 @@
       text("a3", L("They're in `Reminders.swift`:\n\n- a repeat after **10 minutes**\n- quiet hours from 23 to 8\n\n| Medicine | Time |\n|---|---|\n| Morning | 8:00 |\n| Evening | 22:30 |\n\n", "Они в `Reminders.swift`:\n\n- повтор через **10 минут**\n- тихие часы с 23 до 8\n\n| Лекарство | Время |\n|---|---|\n| Утреннее | 8:00 |\n| Вечернее | 22:30 |\n\n") + q + rs.map(r => "\n- → " + r).join("").replace("\n", "\n\n"), 8, { question: q, replies: rs, tail: q + "\n\n" + rs.map(r => "- → " + r).join("\n") }),
       { id: "a4", kind: "turn", ts: iso(now - 8 * min), duration_ms: 41000 }] },
     c2: { project: "garden", items: [said("g1", L("What's to be planted in March?", "Что сажать в марте?"), 70), text("g2", L("Tomatoes and peppers, on the windowsill.", "Томаты и перец, на подоконнике."), 69)] },
-    c3: { project: "recipes", items: [] },
+    c3: { project: "recipes", items: [], model: "cx:gpt-6" },
+    c4: { project: "topic/r1", items: [said("r1", L("Which router is good for the cottage?", "Какой роутер взять для дачи?"), 20), text("r2", L("One with an LTE modem and two sockets for an outer antenna.", "Со встроенным модемом LTE и двумя разъёмами под внешнюю антенну."), 19)] },
   }
   // Two files, sealed beforehand as the computer seals them, and pictures drawn here
   const papers = {
@@ -44,7 +45,7 @@
     [L("Does it remind when the phone is silent?", "Напоминает ли, когда телефон без звука?"), L("Yes, it's marked as urgent, so it comes through.", "Да, напоминание помечено срочным и проходит.")], [L("Add the vitamins", "Добавь витамины"), L("Added: at 8:00, with the morning ones, in the same color.", "Добавил: в 8:00, вместе с утренними, тем же цветом.")]]
   chats.c1.old = Array.from({ length: 40 }, (_, i) => { const ago = (45 - i) * 720, [ask, answer] = weeks[i % 3]; return [said("o" + i, ask, ago), text("p" + i, answer, ago - 1), { id: "q" + i, kind: "turn", ts: iso(now - (ago - 1) * min), duration_ms: 21000 }] }).flat()
   const all = c => [...c.old ?? [], ...c.items], count = l => l.filter(i => i.kind === "user" || i.kind === "text").length
-  const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: c.model?.startsWith("cx:") ? "codex" : "claude", model: c.model ?? "opus", effort: c.effort ?? "", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
+  const row = id => { const c = chats[id], last = c.items.findLast(i => i.text); return { ...c.at, id, project: c.project, title: c.project, status: c.busy ? "thinking" : "idle", engine: c.model?.startsWith("cx:") ? "codex" : "claude", model: c.model ?? "opus", effort: c.effort ?? "", created: iso(now - 9e8), updated: last?.ts ?? iso(now - 3e8), preview: last ? (last.kind === "user" ? "You: " : "") + last.text.split("\n")[0] : "", todos: tasks.filter(t => t.chat === id && t.stage !== "done").length, need_you: tasks.filter(t => t.chat === id && t.stage === "needs_you").length, auto: { on: true }, questions: c.questions ?? [] } }
   // The project's files, the same in each, and what the task with commits changed
   const files = {
     "README.md": L("# Medicine\n\nReminds you to take it. The code is in [Reminders.swift](Sources/Reminders.swift).\n\n- a repeat after **10 minutes**\n- quiet hours\n", "# Лекарства\n\nНапоминает их принять. Код в [Reminders.swift](Sources/Reminders.swift).\n\n- повтор через **10 минут**\n- тихие часы\n"),
@@ -89,13 +90,14 @@
     return { since: now - 90 * 864e5, total: row("", 1), service: row("", 0.02), rows: names.map((n, i) => row(n, shares[i] / sum)) }
   }
   const heard = new Map(), hearing = [{ id: "gigaam-v4", name: "GigaAM v4", about: L("Russian, and English words in it", "Русский и английские слова в нём"), languages: ["ru", "en"], state: "ready", size: 292e6, bytes: 292e6 }]
+  const happened = [{ id: "f1", at: now - 12 * min, kind: "started", project: "meds", title: L("Export to a table", "Выгрузка в таблицу") }, { id: "f2", at: now - 40 * min, kind: "asked", chat: "c1", project: "meds", task: "t1", title: L("Reminders on the watch", "Напоминания на часах") }]
   const has = { list: false, chats: new Set() }
 
   window.WebSocket = class {
     constructor() { setTimeout(() => this.say({ t: "welcome", name: L("Made-up computer", "Пример"), api: 16, run: "demo", system: "mac", version: "1.9", page: "demo" }), 60) }
     say(m) { this.onmessage?.({ data: JSON.stringify(m) }) }
     close() { setTimeout(() => this.onclose?.(), 0) }
-    list() { if (has.list) this.say({ t: "list", rev: ++rev, chats: Object.keys(chats).map(row), topics: [], tasks: tasks.filter(t => t.stage !== "done"), inbox: { open: inbox(), history: 0 }, projects: "p", system: "mac", ...more }) }
+    list() { if (has.list) this.say({ t: "list", rev: ++rev, chats: Object.keys(chats).filter(c => c !== "c4").map(row), topics: [{ ...row("c4"), title: L("Which router for the cottage", "Какой роутер взять для дачи"), topic_of: "garden", unread: true }], older_topics: 2, feed: happened[0], tasks: tasks.filter(t => t.stage !== "done"), inbox: { open: inbox(), history: 0 }, projects: "p", system: "mac", ...more }) }
     whole(id) { const c = chats[id], of = f => tasks.filter(t => t.chat === id && f(t)); if (has.chats.has(id)) this.say({ t: "snap", chat: id, seq, items: c.items, meta: row(id), state: this.state(c), todos: of(t => t.stage !== "done"), done_todos: of(t => t.stage === "done"), earlier: count(c.old ?? []) }) }
     state(c) { return { status: c.busy ? "thinking" : "idle", running: true, since: iso(Date.now()) } }
     events(id, ...all) { if (has.chats.has(id)) this.say({ t: "evs", chat: id, events: all.map(e => ({ ...e, seq: ++seq })) }) }
@@ -130,7 +132,7 @@
       }
       if (m.path.startsWith("/api/tasks/usage")) return ok(usage(new URL(m.path, "http://x").searchParams))
       if (m.method === "PATCH" && id) { const c = chats[id]; c.model = b.model || "opus"; c.effort = b.effort; ok(row(id)); this.whole(id); return this.list() }
-      if (m.path === "/api/projects") return ok(Object.values(chats).map(c => ({ name: c.project, chats: 1, git: true })))
+      if (m.path === "/api/projects") return ok(Object.values(chats).filter(c => c !== chats.c4).map(c => ({ name: c.project, chats: 1, git: true })))
       if (/^\/api\/tasks(\?|$)/.test(m.path)) { const k = new URL(m.path, "http://x").searchParams.get("key"); return ok({ tasks: tasks.filter(t => !k || t.key === k || t.id === k) }) }
       if (/^\/api\/projects\/[^/]+\/(files|changes|find|file)\?/.test(m.path) || /^task(changes|file)$/.test(what)) { const a = looked(m.path); return a ? ok(a) : this.say({ id: m.id, status: 404, body: { error: "No such file" } }) }
       if (what === "comments") return ok({ comments: said2[new URL(m.path, "http://x").searchParams.get("todo")] ?? [] })
@@ -152,6 +154,10 @@
       }
       if (what === "search") { const words = (asked.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean); return ok({ found: all(chats[id]).filter(x => x.text && words.every(w => x.text.toLowerCase().includes(w))).reverse().map(x => ({ id: x.id, ts: x.ts, mine: x.kind === "user", found: x.text })), next: "" }) }
       if (what === "takeback") { const c = chats[id], u = c.items.find(x => x.id === b.item); if (u?.state !== "queued") return this.say({ id: m.id, status: 409, body: { error: "read already", code: "already_read" } }); c.items.splice(c.items.indexOf(u), 1); this.events(id, { op: "del", id: u.id }); return ok() }
+      if (m.path.startsWith("/api/tasks/feed")) return ok({ rows: happened })
+      if (m.path.startsWith("/api/tasks/days")) return ok({ days: [4, 5, 2, 1, 1, 3, 2, 2, 6, 6, 3, 7, 4].map((n, i) => { const d = new Date(now - (13 - i) * 864e5); return { day: `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, 0)}-${`${d.getDate()}`.padStart(2, 0)}`, n } }) })
+      const placed = /^\/api\/chats\/(\w+)\/(pin|archive)$/.exec(m.path)
+      if (placed) { Object.assign(chats[placed[1]].at ??= {}, placed[2] === "pin" ? { pinned: b.pinned, archived: false } : { archived: b.archived, pinned: false }); ok(); return this.list() }
       if (m.path.startsWith("/api/topics")) return ok([])
       ok()
       if (what === "messages") return this.reply(id, b.text, b.client_id, b.images, b.files)

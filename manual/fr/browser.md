@@ -19,13 +19,13 @@ Safari oublie une page qui n’est pas ouverte pendant une semaine. Ajoutez-la d
 
 ## Démarrer un projet
 
-Écrivez ce que vous voulez construire, étudier ou essayer. Si vous n’avez encore aucun projet, le champ de saisie est là d’emblée ; par la suite, cliquez sur **Nouveau projet** au-dessus de la liste. Le projet tire son dossier et son nom de votre premier message.
+Écrivez ce que vous voulez construire, étudier ou essayer. Si vous n’avez encore aucun projet, le champ de saisie est là d’emblée ; par la suite, cliquez sur **Nouveau projet**. Le projet tire son dossier et son nom de votre premier message.
 
 Si aucun agent ne peut encore travailler sur l’ordinateur, la page vous amène à **Agents et utilisation**, avec les commandes pour en installer un et le connecter. Lancez-les sur l’ordinateur : la page remarque d’elle-même quand c’est fait.
 
 ## Ce que vous pouvez y faire
 
-Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, discuter à part d’une réponse, dans un sujet à elle, et récupérer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier. Sur un téléphone, touchez le nom d’un chat pour voir quelle part du contexte est utilisée, faire une recherche dans la conversation ou la résumer. Tapez `/` pour choisir une commande.
+Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Sur un téléphone, la page ressemble à l’app : balayez une ligne de la liste, ou maintenez-la, pour l’épingler ou l’archiver. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, discuter à part d’une réponse, dans un sujet à elle, et récupérer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier. Sur un téléphone, touchez le nom d’un chat pour voir quelle part du contexte est utilisée, faire une recherche dans la conversation ou la résumer. Tapez `/` pour choisir une commande.
 
 La liste de toutes les tâches a une recherche, un bouton pour une nouvelle tâche et, à la fin, l’historique de ce qui est fait, avec des statistiques. Maintenez le doigt sur une tâche, ou faites un clic droit, pour la lancer, l’annuler ou la supprimer.
 

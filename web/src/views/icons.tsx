@@ -89,6 +89,8 @@ const paths = {
   photo: "M4 5h16v14H4zM8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3M4 17l5-4 3 2.5 4-4.5 4 4",
   openFolder: "M3 19V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 8z",
   open: "M14 4h6v6M20 4l-9 9M17 14v6H4V7h6",
+  bang: "M12 4v10M12 19.4v.1",
+  folderPlus: "M12 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M18 14v7M14.5 17.5h7",
   docFull: "M7 2h5.6v6.2c0 .9.7 1.6 1.6 1.6H20V19.5a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 7 2zM14.3 2.4L19.6 8.1H14.8a.5.5 0 0 1-.5-.5z",
   trayFull: "M7.6 4h8.8a2.6 2.6 0 0 1 2.4 1.6l2.9 7c.2.5.3 1 .3 1.5v3.4a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-3.4c0-.5.1-1 .3-1.5l2.9-7A2.6 2.6 0 0 1 7.6 4zM7.3 5.9L4.6 12.4H8.6c.5 0 .9.4 1 .9a2.45 2.45 0 0 0 4.8 0c.1-.5.5-.9 1-.9h4L16.7 5.9zM8.5 7.3h7v1.3h-7zM7.7 9.8h8.6v1.3H7.7z",
   warningFull: "M10.3 3.5a2 2 0 0 1 3.4 0l8.4 14.5a2 2 0 0 1-1.7 3H3.6a2 2 0 0 1-1.7-3zM11 9a1 1 0 0 1 2 0v4.5a1 1 0 0 1-2 0zM12 15.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4",
@@ -112,7 +114,7 @@ const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "al
 /** Of one that is lines and a full shape, the shape: a list's first line is done. */
 const shape: Partial<Record<string, string>> = { list: "M5.5 2.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 1 0 0-8.4M4.9 8.6L2.9 6.6l1-1 1 1L7.1 4.2l1 1z" }
 /** Drawn bolder, as the app has them: semibold among words of a medium weight. */
-const bold = new Set<string>(["right", "down", "up", "upDown", "left", "cross", "plus", "check", "arrowUp", "arrowDown"])
+const bold = new Set<string>(["right", "down", "up", "upDown", "left", "cross", "plus", "check", "arrowUp", "arrowDown", "bang"])
 export type Sign = keyof typeof paths
 
 /** `label`: for who listens; without one it's only beside words that say it. */

@@ -1,0 +1,50 @@
+/* The main screen: views/home.tsx, lines.tsx, cards.tsx. The numbers are those of ListViews.swift, Topics.swift, InboxView.swift, AllTasks.swift and OfflineNote.swift. */
+.row .name { flex: 0 1 auto }
+/* What stands beside a name gives way to it: the words first, then the model's name */
+.row .of-all { display: flex; flex-wrap: wrap; flex: 0 1000000 auto; min-width: 0; height: calc(13 * 1.35 * var(--f)); column-gap: 5px; overflow: hidden; line-height: 1.35 } .of-all > .icon { margin-top: calc(2 * var(--i)) } .of-all > span { white-space: nowrap }
+.model-tag { flex: 0 1000000 auto; font-size: calc(12.5 * var(--f)); color: var(--muted); line-height: 1.2 }
+.row .line > .grow { flex: 1 0 0 } .says.bad { color: var(--red) } .says .number { font-size: .95em }
+.from-project { gap: 5px; margin-top: 4px; font-size: calc(13 * var(--f)); font-weight: 500; line-height: 1.2; color: var(--violet) }
+.works { display: flex; flex-direction: column; gap: 6px; margin: 2px 10px 14px 38px } .works > a { position: relative; display: flex; align-items: center; gap: 9px; min-height: calc(46 * var(--i)); padding: calc(10.5 * var(--i)) 12px calc(10.5 * var(--i)) 15px; overflow: hidden; border-radius: 13px; background: rgb(236 236 238 / .08); color: var(--text); font-size: calc(14.5 * var(--f)) } .works > a:hover { background: rgb(236 236 238 / .12) } .works > a:active { background: rgb(236 236 238 / .18) }
+.works > a::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--edge) } .works > a > span { flex: 1; min-width: 0 } .works .cut { display: block; line-height: calc(25 * var(--i)) }
+.home-in { -webkit-touch-callout: none } .home-in :is(.row, .waits, .counts) { -webkit-user-select: none; user-select: none }
+
+/* A row under a finger */
+.slide { position: relative } .slid { display: none; position: absolute; inset-block: 0; width: var(--by); overflow: hidden; color: #fff; font-size: calc(13 * var(--c)); font-weight: 500 } .slid > span { position: absolute; inset-block: 0; width: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; line-height: 1.15 }
+.slid.pin { left: 0; background: var(--violet) } .slid.pin > span { right: 0 } .slid.put-away { right: 0; background: #616161 } .slid.put-away > span { left: 0 } .to-right > .slid.pin, .to-left > .slid.put-away { display: block } .far > .slid { filter: brightness(1.15) }
+
+/* Cards */
+.waits > a { text-decoration: none } .waits > a.card-head { color: var(--text) } .waits > a.more { display: block }
+.wait-thumb { flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: var(--surface) } .wait-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover }
+.counts.tasks { padding: 0; overflow: hidden } .counts.tasks > a { display: block; padding: 0 12px; color: var(--text) } .counts.tasks:hover:not(.on) { background: var(--raised) } .counts.tasks > a:hover { background: rgb(255 255 255 / .035) }
+.counts.tasks > a.today { display: flex; margin: 10px 0 0; padding: 0 14px 0 16px } .counts.tasks > a.today.last-thing { margin: 0 } .today > .icon { color: var(--muted); margin-inline-start: auto } .today > .lately + .icon { margin-inline-start: 0 }
+.counts .lately { gap: 3px; width: 118px; height: 24px; margin-inline-start: auto } .counts .lately > i { border-radius: 2.4px }
+.last-thing > .cut { font-size: calc(14 * var(--f)) } .last-thing > .time { font-size: calc(12.5 * var(--f)) } .feed-mark { display: grid; place-items: center; flex: none; width: calc(19 * var(--i)); height: calc(19 * var(--i)); margin-inline-start: 3px; border-radius: 50%; color: var(--of); background: color-mix(in srgb, var(--of) 14%, transparent) } .feed-mark.strong { color: var(--ground); background: var(--of) } .feed-mark > .icon { stroke-width: 3.5 }
+.offline-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; padding: 13px 16px; border-radius: 18px; background: var(--raised) } .offline-note > b { font-size: calc(15.5 * var(--f)); font-weight: 600; line-height: 1.25 } .offline-note > p { font-size: calc(14 * var(--f)); line-height: 1.3; color: var(--muted) } .offline-note > .link { padding: 7px 0 3px; font-size: calc(14.5 * var(--f)) }
+.turns { transition: rotate .25s } [aria-expanded=true] > .turns { rotate: 180deg }
+
+/* On a phone */
+.phone { position: relative } .phone > .top { justify-content: space-between; gap: 8px; min-height: 60px; padding: 8px 16px } .phone > .top > b { font-size: calc(17 * var(--c)) }
+.to-inbox, .to-settings { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; height: 44px; border-radius: 22px; flex: none; position: relative; color: var(--muted) } .to-inbox:has(> b) { padding: 0 12px 0 11px; color: var(--text) } .to-inbox > b { font-size: calc(15 * var(--c)); font-weight: 700; color: var(--attention); font-variant-numeric: tabular-nums } .to-inbox > i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent) }
+.home-switch { position: relative; display: flex; padding: 3px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); min-width: 0 } .home-switch > button { position: relative; flex: 0 1 auto; height: 34px; padding: 0 17px; border-radius: 17px; font-size: calc(15.5 * var(--c)); font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .25s, color .25s } .home-switch > [aria-selected=true] { background: var(--raised); color: var(--text) }
+.home-switch i { position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent) } .home-switch i.waiting { background: var(--attention) }
+.phone .where { display: flex; align-items: center; gap: 7px; padding: 4px 4px 8px; font-size: calc(13 * var(--f)); font-weight: 500; line-height: 1.2; color: var(--muted) } .phone .where > .dot { width: 7px; height: 7px; flex: none }
+.phone > .home-in { padding: 0 16px calc(84px + env(safe-area-inset-bottom)) } .phone .counts, .phone .waits { margin-bottom: 10px } .phone .row.all-of-them { margin: 0 0 10px }
+.phone .slide { margin-inline: -16px; overflow: hidden } .phone .slides, .phone .slide > .row { position: relative; background: var(--ground) }
+.phone .home-in .slide .row { margin: 0; padding: 12px 16px; border-radius: 0 } .phone .slide .row:hover { background: none } .phone .slide .row:active { background: rgb(255 255 255 / .05) } .phone .slide .says { min-height: 2.4em } .phone .works { margin: 2px 16px 14px 44px }
+.phone .slides::after, .phone .slide > .row::after { content: ""; position: absolute; inset: auto 16px 0 44px; height: 1px; background: var(--line) }
+.phone .home-in .fold { gap: 8px; margin: 0; padding: 18px 0 10px; color: var(--faint); font-weight: 500; border-radius: 0 } .phone .fold:hover { background: none } .phone .how-many::before { content: "· " } .phone .how-many { margin-inline-start: -4px } .phone .fold > .turns { margin: 0 }
+.first-of-all { padding: 36px 24px 0; text-align: center } .first-of-all.lower { padding-top: 70px } .first-of-all > h2 { font-size: calc(20 * var(--f)) } .first-of-all > p { margin-top: 14px; font-size: calc(15 * var(--f)); color: var(--muted) }
+.nothing { padding: 24px 0; text-align: center; font-size: calc(16 * var(--f)); color: var(--muted) }
+.make-it { display: flex; align-items: center; gap: 10px; min-height: calc(56 * var(--i)); font-size: calc(16 * var(--f)); font-weight: 600; color: var(--accent) }
+/* What floats over the list */
+.list-bar { position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: center; gap: 12px; padding: 12px 16px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(22 22 24 / .9)); pointer-events: none } .list-bar > * { pointer-events: auto }
+.over-keyboard .list-bar { padding-bottom: 8px }
+.seek { position: relative; display: flex; align-items: center; flex: 0 0 52px; height: 52px; border-radius: 26px; overflow: hidden; transition: flex .35s cubic-bezier(.2, .8, .2, 1) } .seek > .icon { flex: none; margin-inline-start: calc((50px - 21 * var(--i)) / 2); stroke-width: 2.6; pointer-events: none }
+.seek > input { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 26px; background: none; color: var(--text); font: inherit; font-size: max(var(--least), 17 * var(--c)); padding: 0 16px 0 48px; caret-color: transparent; -webkit-appearance: none; appearance: none } .seek > input::placeholder { color: transparent } .seek > input:focus-visible { outline: none }
+.seeking > .seek { flex: 1 1 52px } .seeking > .seek > .icon { color: var(--muted) } .seeking > .seek > input { caret-color: var(--accent) } .seeking > .seek > input::placeholder { color: var(--faint) }
+.shut { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; color: var(--text) }
+.begin { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px; border-radius: 26px; background: var(--aurora); color: var(--ground); font-size: calc(17 * var(--c)); font-weight: 600; white-space: nowrap; box-shadow: 0 6px 18px rgb(157 140 255 / .45) }
+@media (pointer: coarse) { #root input.low:focus { animation: unmoved .01s } }
+/* The likeness of a row pressed long (views/menu.tsx): the rows have no ground of their own */
+.home .menu-row { background: var(--surface) !important; border-radius: 12px !important }

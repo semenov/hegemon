@@ -24,7 +24,7 @@ import { Voice } from "./voice.ts"
 import { Notes } from "./notify.ts"
 
 /** Where one is; kept in the address, so that the browser's own Back works. */
-export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | { at: "chat" | "todos"; chat: string } /** A topic to begin from a message of a chat. */ | { at: "aside"; chat: string; item: string } | { at: "task"; chat: string; task: string }
+export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `project` "": one that isn't there yet, the computer names it after the first message. */ | { at: "new"; project: string } | /** A topic and the chat about all the projects before their first message. */ { at: "topic" | "general" } /** All that waits, or one chat's. */ | { at: "inbox"; chat?: string } | { at: "chat" | "todos"; chat: string } /** A topic to begin from a message of a chat. */ | { at: "aside"; chat: string; item: string } | { at: "task"; chat: string; task: string }
   /** The search in a chat, and the conversation around one of those found. */
   | { at: "search"; chat: string; q: string } | { at: "found"; chat: string; q: string; item: string }
   /** All that the agent wrote and did for a task. */
@@ -46,6 +46,7 @@ export function routeOf(hash: string): Route {
   let p: string[]
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
   if (p[0] === "computer") return { at: "computer" }
+  if (p[0] === "topic" || p[0] === "general") return { at: p[0] }
   if (p[0] === "inbox") return { at: "inbox", chat: p[1] || undefined }
   if (p[0] === "entry" && p[1]) return { at: "entry", entry: p.slice(1).join("/") }
   if (p[0] === "tasks") return { at: p[1] === "new" ? "newTask" : "tasks" }
@@ -68,6 +69,7 @@ export function hrefOf(r: Route): string {
     case "home": return "#/"
     case "computer": return "#/computer"
     case "tasks": return "#/tasks"
+    case "topic": case "general": return "#/" + r.at
     case "inbox": return r.chat ? `#/inbox/${e(r.chat)}` : "#/inbox"
     case "entry": return `#/entry/${e(r.entry)}`
     case "newTask": return "#/tasks/new"
@@ -135,6 +137,8 @@ export const why = (e: unknown) => e instanceof CallError && !e.lost ? said(e.me
 /** How long a message waits for the connection before it's said not to be sent. */
 export const PATIENCE = 10 * 60_000
 
+/** What a first message begins. `create`: a project of this name, if there's none. */
+export type Begun = { at: "topic" | "general" } | { at: "new"; project: string; create?: boolean }
 type Said = { answers?: string; shown?: string }
 /** What a topic is begun from: where it was said, its words to show, and the part that was selected. */
 export type Aside = { chat: string; item: string; from: string; text: string; part?: string }
@@ -205,6 +209,7 @@ export class OpenChat {
   /** Those the computer hasn't said it has. */
   private waiting = new Map<string, { enclosed: Enclosed[]; o: Said }>()
   get unsent() { return this.waiting.size > 0 }
+  get failed() { return [...this.waiting.keys()].some(k => this.model.item(k)?.state === "failed") }
   /** Files among them: they go with the page. */
   get sending() { return [...this.waiting].some(([k, w]) => w.enclosed.length > 0 && this.model.item(k)?.state === "sending") }
   /** What was written before goes before: a message waits for the files of those above it. */
@@ -405,7 +410,7 @@ export class App extends Watched {
       this.route = routeOf(location.hash)
       this.over = overOf(was, this.route, this.over)
       if (from !== "usageOf" && from !== "usage") this.before = from === "chat" || from === "settings" ? was : undefined
-      this.shown = undefined; this.changed()
+      this.shown = undefined; this.turn(); this.changed()
     }
     addEventListener("popstate", moved); addEventListener("hashchange", moved)
     document.addEventListener("click", e => {
@@ -546,14 +551,31 @@ export class App extends Watched {
     await this.link.call("POST", `/api/chats/${e.chat}/comment`, { question: e.item ?? "", text, client_id: id, ...await this.pack(enclosed) }, { timeout: PATIENCE })
   }
 
+  /** Which of the two lists a phone shows: that of what was opened last, so that Back comes to where it is (docs/topics.md). */
+  topics = false
+  private turn() {
+    const r = this.route
+    if (r.at === "topic") this.topics = true
+    else if (r.at === "new" || r.at === "general") this.topics = false
+    else if (r.at === "chat" && this.list?.row(r.chat)) this.topics = this.list.topics.rows.some(c => c.id === r.chat)
+  }
+  turnTo(topics: boolean) { this.topics = topics; this.changed() }
+  /** A message in that chat didn't go, and is there to be sent again. */
+  notSent(chat: string) { return !!this.chats.get(chat)?.failed }
+  /** A project is pinned or put into the archive, or back; `chat`: of one that has one. What came of it comes with the list. */
+  async place(e: { chat?: { id: string }; folder: string }, to: { pinned: boolean } | { archived: boolean }) {
+    try { await this.link.call("POST", `/api/${e.chat ? "chats/" + encodeURIComponent(e.chat.id) : "projects/" + encodeURIComponent(e.folder)}/${"pinned" in to ? "pin" : "archive"}`, to) } catch (x) { this.tell(why(x)) }
+  }
+  async read(chat: string) { try { await this.link.call("POST", `/api/chats/${encodeURIComponent(chat)}/read`, {}) } catch (x) { this.tell(why(x)) } }
+
   /** Undefined until it's known. With none, the first message can be written at once. */
   get noProjects(): boolean | undefined {
     return this.list && this.projects && !this.projects.some(p => !p.archived) && !this.list.chats.rows.some(c => c.project && !c.archived)
   }
 
   /** The first message of a project that has no chat yet; with `project` "" the computer makes one, with a folder and a name after the message. */
-  async begin(project: string, text: string, enclosed: Enclosed[], id: string, on?: ModelPick): Promise<void> {
-    const row = await this.link.call("POST", "/api/chats", { ...(project ? { project } : { idea: true }), text, client_id: id, ...(on ? { model: on.model || "default", effort: on.effort } : {}), ...await this.pack(enclosed) }, { timeout: PATIENCE })
+  async begin(what: Begun, text: string, enclosed: Enclosed[], id: string, on?: ModelPick): Promise<void> {
+    const row = await this.link.call("POST", what.at === "topic" ? "/api/topics" : "/api/chats", { ...(what.at !== "new" ? what.at === "topic" ? {} : { project: "" } : what.project ? { project: what.project, create: what.create } : { idea: true }), text, client_id: id, ...(on ? { model: on.model || "default", effort: on.effort } : {}), ...await this.pack(enclosed) }, { timeout: PATIENCE })
     goInstead({ at: "chat", chat: row.id })
   }
 

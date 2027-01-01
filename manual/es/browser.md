@@ -19,13 +19,13 @@ Safari olvida una página que no se abre en una semana. Añádela primero a la p
 
 ## Empezar un proyecto
 
-Escribe qué quieres crear, investigar o probar. Si aún no hay proyectos, el campo para hacerlo ya está a la vista; más adelante, pulsa **Proyecto nuevo** encima de la lista. La carpeta y el nombre del proyecto salen de tu primer mensaje.
+Escribe qué quieres crear, investigar o probar. Si aún no hay proyectos, el campo para hacerlo ya está a la vista; más adelante, pulsa **Proyecto nuevo**. La carpeta y el nombre del proyecto salen de tu primer mensaje.
 
 Si en el ordenador aún no puede trabajar ningún agente, la página te lleva a **Agentes y uso**, con los comandos para instalar uno e iniciar sesión. Ejecútalos en el ordenador: la página se da cuenta sola cuando está listo.
 
 ## Qué puedes hacer ahí
 
-Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado. En el teléfono, toca el nombre de un chat para ver cuánto contexto se ha usado y para buscar en la conversación o compactarla. Escribe `/` para elegir un comando.
+Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. En el teléfono la página se ve como la app: desliza una fila de la lista, o mantenla pulsada, para fijarla o archivarla. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado. En el teléfono, toca el nombre de un chat para ver cuánto contexto se ha usado y para buscar en la conversación o compactarla. Escribe `/` para elegir un comando.
 
 La lista de todas las tareas tiene una búsqueda, un botón para una tarea nueva y, al final, el historial de lo hecho con estadísticas. Mantén pulsada una tarea, o haz clic derecho en ella, para iniciarla, cancelarla o eliminarla.
 

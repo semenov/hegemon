@@ -4,7 +4,7 @@ import { type Pages, type TaskDay, tasksQuery, zone } from "../model/history.ts"
 import { tr } from "../model/language.ts"
 import { dayStart, type Ms } from "../model/times.ts"
 import { Watched } from "../model/watched.ts"
-import { useApp, useEvery } from "./use.ts"
+import { useApp, useEvery, useWatched } from "./use.ts"
 
 // What the long lists of tasks share: they keep their place, go on by themselves near the end, and are asked for anew only while one is at their top.
 
@@ -60,7 +60,7 @@ export class TaskDays extends Watched {
 }
 export const daysOf = (app: App) => kept(app, "days", () => new TaskDays())
 export const loadDays = async (app: App, q = ""): Promise<TaskDay[]> => (await app.link.call("GET", tasksQuery("days", { tz: zone(), q })))?.days ?? []
-export function useTaskDays() { const app = useApp(), days = daysOf(app); useEvery(60_000, days, () => days.refresh(app)); return days }
+export function useTaskDays() { const app = useApp(), days = daysOf(app); useEvery(60_000, days, () => days.refresh(app)); return useWatched(days) }
 
 /** Its name on a card: with one project in all there's nothing to tell apart. */
 export function among(app: App, project?: string): string | undefined {

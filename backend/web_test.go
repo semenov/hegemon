@@ -206,7 +206,7 @@ func TestWebLogin(t *testing.T) {
 		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/x/history"}, {"SUB", "/other"},
 		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
 		// Files are only looked at, and those with keys aren't
-		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}, {"GET", "/api/topics/x"}, {"GET", "/api/chats/x/takeback"}, {"POST", "/api/chats/x/search"}, {"GET", "/api/search?q=a"}, {"POST", "/api/chats/x/undo"}, {"GET", "/api/chats/x/undotodo"}} {
+		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}, {"DELETE", "/api/topics/x"}, {"GET", "/api/topics/x"}, {"GET", "/api/chats/x/takeback"}, {"POST", "/api/chats/x/search"}, {"GET", "/api/search?q=a"}, {"POST", "/api/chats/x/undo"}, {"GET", "/api/chats/x/undotodo"}} {
 		if m := b.call(t, c[0], c[1], nil); m["status"] != float64(403) {
 			t.Errorf("%s %s: %v", c[0], c[1], m)
 		}
@@ -458,6 +458,18 @@ func TestWebCommands(t *testing.T) {
 	for body, want := range map[string]bool{`{"model":"haiku","effort":"low"}`: true, `{"pinned":true}`: false, `{"archived":true}`: false, `{"name":"x"}`: false} {
 		if webBodyFits(rpcRequest{Method: "PATCH", Path: "/api/chats/" + id, Body: json.RawMessage(body)}) != want {
 			t.Error(body)
+		}
+	}
+}
+
+// The main screen's: a project is pinned or put away, nothing is deleted or renamed.
+func TestWebMainScreen(t *testing.T) {
+	for at, want := range map[string]bool{
+		"POST /api/topics": true, "POST /api/chats/x/pin": true, "POST /api/chats/x/archive": true, "POST /api/projects/my%20shop/pin": true, "POST /api/projects/x/archive": true,
+		"GET /api/tasks/days?tz=Europe/Berlin": true, "DELETE /api/chats/x": false, "DELETE /api/projects/x": false, "POST /api/projects/x/rename": false, "POST /api/chats/x/rename": false, "POST /api/projects": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
 		}
 	}
 }
