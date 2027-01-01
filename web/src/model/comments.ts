@@ -39,7 +39,7 @@ export function cancelledWords(by?: string): string {
   return !by ? tr("You cancelled it", "Вы отменили") : by === "chat" ? tr("Cancelled from the project chat", "Отменена из чата проекта")
     : by === "hq" ? tr("Cancelled from the general chat", "Отменена из общего чата") : tr(`Cancelled along with ${by}, which had asked for it`, `Отменена вместе с ${by}, которая о ней просила`)
 }
-function undoneWords(back: boolean, who: string, person: boolean): string {
+export function undoneWords(back: boolean, who: string, person: boolean): string {
   if (person) return back ? tr("You brought its changes back", "Вы вернули её изменения в проект") : tr("You undid its changes", "Вы убрали её изменения из проекта")
   return back ? tr(`${who} brought its changes back`, `${who} вернул её изменения в проект`) : tr(`${who} undid its changes`, `${who} убрал её изменения из проекта`)
 }

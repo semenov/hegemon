@@ -27,6 +27,8 @@ Kann auf dem Computer noch kein Agent arbeiten, führt dich die Seite zu **Agent
 
 Chats, Fragen, Aufgaben, Dateien und was eine Aufgabe daran geändert hat, Anhänge, Nutzung und die wichtigsten Einstellungen. Du kannst die Liste und jeden Chat durchsuchen, Text markieren, um darauf zu antworten, eine Antwort in einem eigenen Thema separat besprechen und eine Nachricht zurücknehmen, die noch in der Warteschlange steht. Markiere Zeilen einer Datei oder der Änderungen einer Aufgabe, um etwas dazu zu schreiben. Die Änderungen einer fertigen Aufgabe kannst du auf ihrer Seite rückgängig machen und auch wieder zurückholen. `⌘/` (`Ctrl+/` unter Windows und Linux) zeigt die Tastenkürzel.
 
+Die Liste aller Aufgaben hat eine Suche, eine Taste für eine neue Aufgabe und am Ende den Verlauf des Erledigten mit Statistik. Halte eine Aufgabe gedrückt oder klicke mit der rechten Maustaste darauf, um sie zu starten, abzubrechen oder zu löschen.
+
 ## Im Browser diktieren
 
 Klicke auf das Mikrofon am Textfeld. Dein Computer macht aus der Sprache Text: Der Ton geht verschlüsselt dorthin und wird nicht aufbewahrt. Beim ersten Mal fragt die Seite, ob das in Ordnung ist, und der Browser bittet um das Mikrofon.

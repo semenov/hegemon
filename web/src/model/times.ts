@@ -11,7 +11,7 @@ export function moment(s?: string | null): Ms | undefined {
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>()
-function format(o: Intl.DateTimeFormatOptions, at: Ms): string {
+export function format(o: Intl.DateTimeFormatOptions, at: Ms): string {
   // The user's region in the interface's language: whether the day has 24 hours or twice 12
   const region = typeof navigator === "undefined" ? undefined : navigator.language.split("-").find((p, i) => i > 0 && /^[A-Z]{2}$/.test(p))
   const locale = tongue.includes("-") || !region ? tongue : `${tongue}-${region}`

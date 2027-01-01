@@ -27,6 +27,8 @@ Se nenhum agente puder trabalhar no computador ainda, a página leva a **Agentes
 
 Chats, perguntas, tarefas, arquivos e o que uma tarefa alterou neles, anexos, uso e os principais ajustes. Você pode buscar na lista e em qualquer chat, selecionar palavras para responder a elas, discutir uma resposta à parte, em um tópico próprio, e retirar uma mensagem que ainda está na fila. Selecione linhas de um arquivo, ou do que uma tarefa alterou, para escrever sobre elas; na página de uma tarefa concluída, dá para desfazer as alterações e trazê-las de volta. `⌘/` (`Ctrl+/` no Windows e no Linux) mostra os atalhos de teclado.
 
+A lista de todas as tarefas tem uma busca, um botão para uma nova tarefa e, no fim, o histórico do que foi feito, com estatísticas. Toque e segure uma tarefa, ou clique nela com o botão direito, para iniciar, cancelar ou excluir.
+
 ## Dite no navegador
 
 Clique no microfone ao lado do campo de mensagem. O seu computador transforma a fala em texto: o som chega lá criptografado e não fica guardado. Na primeira vez, a página pergunta se está tudo bem, e o navegador pede acesso ao microfone.

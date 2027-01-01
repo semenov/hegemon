@@ -1,21 +1,30 @@
-import { type CSSProperties, memo, type ReactNode } from "react"
-import { bgName, type Item } from "../model/items.ts"
-import { many, tr } from "../model/language.ts"
+import { type CSSProperties, memo, type ReactNode, useEffect, useState } from "react"
+import { bgName, engineTitle, type Item } from "../model/items.ts"
+import { many, said, tr } from "../model/language.ts"
 import { plain } from "../model/markdown.ts"
 import {
-  agentAndMoney, attachedWords, doer, everywhere, isMarkdown, isParked, isUndone, mergeWords, ofProject, questionWords, type Section, signedOut, signedOutWords, skippedWords, type Stage, standing, stateName,
-  statusOf, taskAttached, taskTime, thingWords, toMerge, type Todo, waiting, waitsFor,
+  agentAndMoney, asker, attachedWords, canStart, doer, everywhere, isMarkdown, isParked, isUndone, mergeBrief, ofProject, type Queued, questionWords, section, type Section, sharedOf, signedOut, signedOutWords, skippedWords, type Stage, standing, stateName,
+  statusOf, taskAttached, taskName, taskTime, type Thing, thingMoved, thingWords, togetherWords, toMerge, type Todo, waiting, waitsFor,
 } from "../model/tasks.ts"
 import { running } from "../model/times.ts"
-import { hrefOf } from "../app.ts"
+import { DoneDays } from "../model/history.ts"
+import { type Asked, askedWords, autoNote, fewWords, heldBy, holdWords, nextWords, ruleWords, type Schedule, schedulesOf, soonest, together } from "../model/queue.ts"
+import { goBack, hrefOf, type OpenChat, type Route } from "../app.ts"
+import { type Finding, LatelyBars, useFound } from "./done.tsx"
 import { Icon, type Sign } from "./icons.tsx"
-import { connectionWords, Empty, TaskNumber } from "./parts.tsx"
-import { Words } from "./prose.tsx"
+import { among, Older, Scrolls, useKept, useTaskDays } from "./lists.tsx"
+import { WithMenu } from "./hold.tsx"
+import { usePlaces } from "./newtask.tsx"
+import { Beacon, connectionWords, Empty, IconPress, Panel, TaskNumber } from "./parts.tsx"
+import { Text, Words } from "./prose.tsx"
+import { SearchField } from "./search.tsx"
 import { useApp, useChat, useNow, useWatched } from "./use.ts"
 
 /** One color and sign for a state everywhere. */
-export const stageColor: Record<Stage, string> = { needs_you: "var(--attention)", running: "var(--accent)", done: "var(--accent)", waiting: "var(--violet)", new: "var(--link)", cancelled: "var(--muted)" }
-const stageSign: Record<Stage, Sign> = { needs_you: "alertFull", running: "dotted", done: "check", waiting: "hourglass", new: "circle", cancelled: "cross" }
+export const stageColor: Record<Stage, string> = { needs_you: "var(--attention)", running: "var(--accent)", done: "var(--accent)", review: "var(--violet)", waiting: "var(--violet)", new: "var(--link)", cancelled: "var(--muted)" }
+const stageSign: Record<Stage, Sign> = { needs_you: "alertFull", running: "dotted", done: "check", review: "branch", waiting: "hourglass", new: "circle", cancelled: "cross" }
+/** The card's edge: quieter once it's over. */
+const edge = (t: Todo) => { const s = statusOf(t), c = tint(t); return s === "done" || s === "cancelled" ? `color-mix(in srgb, ${c} 40%, transparent)` : c }
 export const tint = (t: Todo) => isUndone(t) ? "var(--muted)" : stageColor[standing(t)]
 
 /** Of a task in the chat: as it is now, or as it was if it's no longer in the list. */
@@ -27,18 +36,24 @@ export function ChatTask({ item }: { item: Item }) {
 }
 
 /** The same everywhere: a colored edge for the state, the title on top; state, time and number on a quiet line below. */
-export const TaskCard = memo(function TaskCard({ t, gone, project, href, on }: { t: Todo; gone?: string; project?: string; href?: string; on?: boolean }) {
-  const color = gone ? "var(--faint)" : tint(t), says = detail(t), needs = statusOf(t) === "needs_you"
+export const TaskCard = memo(function TaskCard({ t, gone, project, href, on, found }: { t: Todo; gone?: string; project?: string; href?: string; on?: boolean; /** The words around what was looked for. */ found?: string }) {
+  const color = gone ? "var(--faint)" : tint(t), says = found ? [null, plain(found)] : detail(t), needs = statusOf(t) === "needs_you"
   const inside: ReactNode = <>
     {project && <div className="small violet strong cut">{project}</div>}
     <div className={"task-title " + (t.title ? "clamp2" : "clamp3") + (statusOf(t) === "cancelled" ? " muted" : "")}><Words of={t.title || taskWhole(t)} /></div>
     {says && <div className={"task-says" + (needs ? " attention clamp2" : " cut")}>{says[0] && <b>{says[0]}: </b>}{says[1]}</div>}
-    {!gone && <><Runs t={t} />{t.things?.[0] && <div className="small muted line"><Icon of="order" size={12} />{thingWords(t.things[0])}</div>}</>}
+    {!gone && <><Runs t={t} />{t.things?.[0] && <Line of={t.things[0]} />}</>}
     <Meta t={t} gone={gone} color={color} />
   </>
-  return href ? <a className={"task" + (on ? " on" : "")} style={{ "--edge": color } as CSSProperties} href={href}>{inside}</a> : <div className="task" style={{ "--edge": color } as CSSProperties}>{inside}</div>
+  return href ? <a className={"task" + (on ? " on" : "")} style={{ "--edge": gone ? color : edge(t) } as CSSProperties} href={href}>{inside}</a> : <div className="task" style={{ "--edge": gone ? color : edge(t) } as CSSProperties}>{inside}</div>
 })
 const taskWhole = (t: Todo) => isMarkdown(t) ? plain(t.text ?? "") : t.text ?? ""
+
+/** In the line for something there's only one of, and who has moved it there. */
+function Line({ of }: { of: Thing }) {
+  const moved = thingMoved(of)
+  return <><div className="small muted line"><Icon of="order" size={12} />{thingWords(of)}</div>{moved && <div className="small muted clamp2">{moved}</div>}</>
+}
 
 /** What it left running. */
 export function Runs({ t }: { t: Todo }) {
@@ -55,9 +70,12 @@ function detail(t: Todo): [string | null, string] | null {
   const skipped = skippedWords(t)
   if (skipped) return t.failed ? [null, plain(skipped)] : [tr("Question", "Вопрос"), plain(questionWords(t) ?? skipped)]
   if (s === "cancelled") return t.result ? [tr("Why", "Почему"), plain(t.result)] : null
+  if (s === "new" && t.lost) return [null, tr(`Continues the cancelled ${t.lost.key}`, `Продолжала отменённую ${t.lost.key}`)]
   if (t.result) return [tr("Result", "Результат"), plain(t.result)]
+  const a = s === "new" && asker(t)
+  if (a) return [tr(`${a.project} asks`, `${a.project} спрашивает`), plain(a.asks ?? "")]
   if (isParked(t)) { const w = waitsFor(t); if (w) return [null, w] }
-  if (toMerge(t)) return [null, mergeWords(t)]
+  if (toMerge(t)) return [null, mergeBrief(t)]
   if (s === "new" && t.continues) return [tr("Continues", "Продолжает"), plain(t.continues.name ?? "")]
   const step = s === "running" ? t.steps?.at(-1)?.text : ""
   return step ? [tr("Now", "Сейчас"), plain(step)] : null
@@ -65,10 +83,10 @@ function detail(t: Todo): [string | null, string] | null {
 
 /** The state as a badge, then quietly when; the number at the end. */
 export function Meta({ t, gone, color, page }: { t: Todo; gone?: string; color: string; page?: boolean }) {
-  const now = useNow(60_000, statusOf(t) === "running" && !gone), rest = [!gone && waiting(t), taskTime(t, now)].filter(Boolean).join(" · "), has = taskAttached(t), attached = attachedWords(has), number = (has.pictures ?? 0) + (has.files?.length ?? 0) + (has.secrets ?? 0)
+  const now = useNow(60_000, statusOf(t) === "running" && !gone), rest = [!gone && waiting(t), ...taskTime(t, now).split(" · ")].filter(Boolean), has = taskAttached(t), attached = attachedWords(has), number = (has.pictures ?? 0) + (has.files?.length ?? 0) + (has.secrets ?? 0)
   return <div className="meta">
-    <span className="badge" style={{ color: gone ? "var(--muted)" : color }}>{!gone && <Icon of={isUndone(t) ? "back" : stageSign[standing(t)]} size={11} />}{gone ?? stateName(t)}</span>
-    {rest && <span className="faint">{rest}</span>}
+    <span className="badge" style={{ color: gone ? "var(--muted)" : color }}>{!gone && <Icon of={isUndone(t) ? "back" : stageSign[standing(t)]} size={13} />}{gone ?? stateName(t)}</span>
+    {rest.length > 0 && <span className="faint rest">{rest.map((w, i) => <span key={i}>{i > 0 && "\u00a0· "}{w}</span>)}</span>}
     {!gone && doer(t) !== "Claude" && <span className="muted">{agentAndMoney(t)}</span>}
     {!gone && !page && t.readonly && <Icon of="eye" size={13} color="var(--faint)" label={tr("Changes no files", "Не меняет файлы")} />}
     {attached && <span className="clip faint" title={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)}><Icon of="clip" size={12} label={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)} />{number > 1 && number}</span>}
@@ -76,30 +94,148 @@ export function Meta({ t, gone, color, page }: { t: Todo; gone?: string; color: 
   </div>
 }
 
-function Sections({ of, chat, on }: { of: Section[]; chat?: string; on?: string }) {
-  return <div className="sections">{of.map(s => <section key={s.key}>
-    {s.title && <h2 style={{ color: stageColor[s.stage] }}>{s.title} <span className="muted">{s.count}</span></h2>}
-    {s.of !== undefined && <h3>{s.of || tr("General chat", "Общий чат")}</h3>}
-    {s.tasks.map(t => <TaskCard key={(t.chat ?? "") + "/" + t.id} t={t} project={chat || s.of !== undefined ? undefined : t.project || tr("General chat", "Общий чат")} href={hrefOf({ at: "task", chat: chat ?? t.chat ?? "", task: t.id })} on={on === t.id} />)}
-  </section>)}</div>
+/** Several that one agent does in one session: what they share is said once, below. */
+function SharedCard({ of, project }: { of: Todo[]; project?: string }) {
+  const t = sharedOf(of), step = of.flatMap(x => x.steps?.at(-1) ?? []).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.text, things = of.flatMap(x => x.things?.[0] ?? [])
+  return <div className="task shared" style={{ "--edge": edge(t) } as CSSProperties}>
+    {project && <div className="small violet strong cut">{project}</div>}
+    <div className="small muted line"><Icon of="stack" size={13} />{togetherWords(of.length)}</div>
+    {of.map(x => <WithMenu key={x.id} t={x}><a className="shared-row" href={hrefOf({ at: "task", chat: x.chat ?? "", task: x.id })}><span className="grow task-title clamp2"><Words of={taskName(x)} /></span><TaskNumber of={x.key} still /><Icon of="right" size={11} color="var(--faint)" /></a></WithMenu>)}
+    {step && <div className="task-says clamp2">{plain(step)}</div>}
+    <Runs t={t} />{things[0] && <Line of={things[0]} />}
+    <Meta t={t} color={tint(t)} />
+  </div>
+}
+/** Cards of tasks; `chat`: all of this one. */
+function Cards({ of, chat, project, on, found }: { of: Todo[][]; chat?: string; /** What the card says it's of. */ project?(t: Todo): string | undefined; on?: string; found?: boolean }) {
+  return <>{of.map(work => work.length > 1 ? <SharedCard key={work[0].id} of={chat ? work.map(t => ({ ...t, chat })) : work} project={project?.(work[0])} /> : <Card key={(work[0].chat ?? "") + "/" + work[0].id} t={work[0]} chat={chat} project={project?.(work[0])} on={on === work[0].id} found={found} />)}</>
+}
+export function Card({ t, chat = t.chat, project, on, found }: { t: Todo & { found?: string }; chat?: string; project?: string; on?: boolean; found?: boolean }) {
+  const app = useApp()
+  // The project's chat is gone: there's no page for it
+  if (!chat) return <button className="bare" onClick={() => app.tell(tr("Couldn't open it", "Не удалось открыть") + ". " + tr("Its project's chat is gone.", "Чата её проекта больше нет."))}><TaskCard t={t} project={project} found={t.found} /></button>
+  const card = <TaskCard t={t} project={project} href={hrefOf({ at: "task", chat, task: t.id })} on={on} found={found ? t.found : undefined} />
+  // Of a found one the page is opened with what came here: it may be in no list
+  return <WithMenu t={{ ...t, chat }}>{found ? <div onClickCapture={() => app.keep(t)}>{card}</div> : card}</WithMenu>
+}
+export const SectionTitle = ({ stage, title, count }: { stage: Stage; title: string; count: number }) => <h2 style={{ color: stageColor[stage] }}>{title} · {count}</h2>
+function Sections({ of, ...rest }: { of: Section[]; chat?: string; on?: string; project?(t: Todo): string | undefined }) {
+  return <>{of.map(s => <section key={s.stage}><SectionTitle {...s} /><Cards of={s.works} {...rest} /></section>)}</>
 }
 /** Tasks that aren't here yet: on their way, or no connection; never "No tasks". */
 function Coming() {
   const s = useWatched(useApp()).link.state
   return s === "offline" ? <Empty title={connectionWords(s)} words={tr("The computer can't be reached", "Компьютер не отвечает")} /> : <div className="wait"><span className="spinner big" /></div>
 }
+
+/** Of all the projects, as they stand now, and a search over all there ever were (AllTasks.swift). */
 export function AllTasks() {
-  const app = useWatched(useApp()), all = app.list?.tasks.rows, now = useNow(60_000)
-  if (!all) return <Coming />
-  const s = everywhere(all, now)
-  return s.length ? <Sections of={s} /> : <Empty title={tr("No tasks", "Задач нет")} words={tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей.")} />
+  const app = useWatched(useApp()), all = app.list?.tasks.rows, now = useNow(60_000), [query, type] = useKept("tasks query", ""), [top, atTop] = useState(true), found = useFound("tasks", query, undefined, undefined, top), places = usePlaces(), searching = !!query.trim()
+  const days = useTaskDays()
+  if (!all) return <div className="page"><Coming /></div>
+  const s = everywhere(all, now), today = s.done.length, name = (t: Todo) => among(app, t.project)
+  const held = app.list!.chats.rows.map(c => heldBy(c.auto, now)).find(Boolean), schedules = schedulesOf(app.list!.rest), empty = !s.first.length && !s.queued.length && !s.review.length && !app.given.length
+  const counted = days.all && new DoneDays(days.all, now), known = today > 0 || !!counted?.total, latest = [...s.done].sort((a, b) => (b.done ?? 0) - (a.done ?? 0))
+  const anything = all.length > 0 || known
+  return <Scrolls page="tasks" className="all-tasks" top={atTop} end={searching ? () => { found.pages.more() } : undefined}
+    over={anything && <SearchField id="find-task" value={query} set={type} hint={tr("Search all tasks", "Искать по всем задачам")} step={() => {}} enter={() => {}} away={() => type("")} />}
+    under={!searching && places?.length ? <div className="new-task"><a href={hrefOf({ at: "newTask" })}><Icon of="plus" size={18} />{tr("New task", "Новая задача")}</a></div> : undefined}>
+    {searching ? <Found of={found} name={name} /> : <div className="sections">
+      {schedules.length > 0 && <SchedulesRow of={schedules} named />}
+      {app.given.map(a => <AskedRow key={a.id} of={a} />)}
+      <Sections of={s.first} project={name} />
+      {held && !s.queued.length && s.first.some(x => x.stage === "waiting") && <p className="side-note">{holdWords(held)}</p>}
+      {s.queued.length > 0 && <section><SectionTitle stage="new" title={section("new")} count={s.queued.reduce((n, q) => n + q.tasks.length, 0)} />
+        {held && <p className="side-note">{holdWords(held)}</p>}
+        {s.queued.map(q => <QueuedOf key={q.chat} of={q} name={among(app, q.project)} />)}</section>}
+      <Sections of={s.review} project={name} />
+      {!anything && empty && <Empty title={tr("No tasks", "Задач нет")} words={tr("Ask for something here or in a project's chat, and it becomes a task.", "Попросите о чём-нибудь здесь или в чате проекта, и это станет задачей.")} />}
+      {known && <section>
+        <a className="done-card" href={hrefOf({ at: "history", tab: "tasks" })} aria-label={tr(`Done today: ${today}. History`, `Готово сегодня: ${today}. История`)}>
+          <span className="line"><b className="accent">{tr("Done today", "Готово сегодня")} · {today}</b><span className="at-end">{tr("History", "История")}</span><Icon of="right" size={11} color="var(--faint)" /></span>
+          {counted && <LatelyBars all={counted.lately(today)} />}</a>
+        <Cards of={latest.slice(0, 5).map(t => [t])} project={name} />
+        {latest.length > 5 && <a className="all-of-day" href={hrefOf({ at: "history", tab: "tasks" })}>{tr(`All ${latest.length} done today`, `Все ${latest.length} за сегодня`)}</a>}
+      </section>}
+      {s.cancelled.length > 0 && <section><SectionTitle stage="cancelled" title={tr("Cancelled today", "Отменены сегодня")} count={s.cancelled.length} /><Cards of={s.cancelled.slice(0, 5).map(t => [t])} project={name} /></section>}
+      {anything && <a className="plate plate-row" href={hrefOf({ at: "feed" })}><span className="grow">{tr("Activity", "Лента")}</span><Icon of="right" size={12} color="var(--faint)" /></a>}
+    </div>}
+  </Scrolls>
+}
+/** A project's queue: its name leads to all its tasks. */
+const QueuedOf = ({ of, name }: { of: Queued; name?: string }) => <>{name && <h3><a href={hrefOf({ at: "todos", chat: of.chat })}>{name}<Icon of="right" size={10.5} color="var(--faint)" /></a></h3>}<Cards of={of.tasks.map(t => [t])} /></>
+
+/** What the search over all tasks has found: those not finished as the list has them, then the finished by pages. */
+function Found({ of, name }: { of: Finding; name(t: Todo): string | undefined }) {
+  const { pages, days } = of
+  if (pages.problem) return <Empty title={pages.problem} />
+  if (!pages.loaded) return <div className="wait"><span className="spinner big" /></div>
+  const open = pages.extra ?? [], done = pages.rows, cancelled = done.filter(t => statusOf(t) === "cancelled").length, n = Math.max(done.length, cancelled + (days?.reduce((n, d) => n + d.n, 0) ?? 0))
+  if (!open.length && !done.length) return <Empty title={tr("Nothing found", "Ничего не нашлось")} words={tr("It looks in the names, texts, reports and numbers of all tasks.", "Поиск идёт по названиям, текстам, отчётам и номерам всех задач.")} />
+  return <div className="sections">
+    {(["needs_you", "running", "waiting", "new"] as const).map(s => { const rows = open.filter(t => standing(t) === s); return rows.length > 0 && <section key={s}><SectionTitle stage={s} title={section(s)} count={rows.length} /><Cards of={rows.map(t => [t])} project={name} found /></section> })}
+    {done.length > 0 && <section><SectionTitle stage="done" title={cancelled ? tr("Done and cancelled", "Готово и отменено") : section("done")} count={n} /><Cards of={done.map(t => [t])} project={name} found /><Older of={pages} /></section>}
+  </div>
+}
+
+/** Given here and not a task yet: how far it is, a tap leads to the project's chat. */
+function AskedRow({ of }: { of: Asked }) {
+  const app = useApp(), answered = of.state === "answered"
+  return <div className="given-row"><a href={hrefOf({ at: "chat", chat: of.chat })} onClick={() => { if (answered) app.dropAsked(of.id) }}><Beacon is={answered ? "unread" : "busy"} /><span className="grow"><span className="clamp2">{of.text}</span><small>{of.project} · {askedWords(of)}</small></span></a>
+    {answered && <IconPress of="cross" size={14} label={tr("Remove", "Убрать")} onClick={() => app.dropAsked(of.id)} />}</div>
+}
+
+// By the clock
+
+function SchedulesRow({ of, named }: { of: Schedule[]; named?: boolean }) {
+  const [open, set] = useState(false), now = useNow(60_000), next = soonest(of), name = tr("On schedule", "По расписанию")
+  return <><button className="plate plate-row quiet" onClick={() => set(true)}><span className="grow">{name} <span className="faint">{of.length}</span></span><span className="faint">{next ? nextWords(next, now) : tr("Paused", "На паузе")}</span><Icon of="right" size={12} color="var(--faint)" /></button>
+    {open && <Panel close={() => set(false)} label={name}><div className="tasks-panel"><PanelHead title={name} close={() => set(false)} />
+      {of.map(s => <div key={s.id} className="schedule">{named && <div className="small violet strong">{s.project || tr("General chat", "Общий чат")}</div>}<b>{plain(s.title)}</b><div className="muted">{ruleWords(s, now)}</div>
+        {s.paused ? <div className="faint">{tr("Paused", "На паузе")}</div> : !s.once && s.next && <div className="accent">{tr(`Next: ${nextWords(s, now)}`, `Следующий раз: ${nextWords(s, now)}`)}</div>}</div>)}
+      <p className="muted">{tr("To add one, say in the chat what is to be done and when.", "Чтобы добавить, скажите в чате, что и когда делать.")}</p></div></Panel>}</>
+}
+const PanelHead = ({ title, close }: { title: string; close(): void }) => <div className="panel-head"><h2>{title}</h2><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={close} /></div>
+/** A page that lies over another, as a window of the app's: its name at the left, a cross at the right. */
+export function CrossHead({ title, to }: { title: string; to: Route }) {
+  return <header className="cross-head"><h1 className="cut">{title}</h1><IconPress of="cross" size={18} label={tr("Close", "Закрыть")} onClick={() => goBack(to)} /></header>
+}
+
+// A project's
+
+/** How many go at once: picked here, as the project's rules have it (AtOnce.swift). */
+function AtOnce({ open, close }: { open: OpenChat; close(): void }) {
+  const app = useApp(), meta = useWatched(open.model).meta, auto = meta.auto, [can, know] = useState<{ most?: number; why?: string }>(), now = auto?.serial ? 1 : together(auto), name = tr("Tasks at once", "Сколько задач сразу")
+  useEffect(() => { app.link.call("GET", `/api/chats/${meta.id}/parallel`).then(know, () => {}) }, [meta.id])
+  const serial = auto?.serial || can?.why, all = Array.from({ length: Math.max(can?.most ?? 3, now) }, (_, i) => i + 1)
+  return <Panel close={close} label={name}><div className="tasks-panel"><PanelHead title={name} close={close} />
+    {!serial && <div className="numbers" role="radiogroup" aria-label={name}>{all.map(n => <button key={n} role="radio" aria-checked={n === now} onClick={() => open.act("auto", { at_once: n })}>{n}</button>)}</div>}
+    <p>{serial ? said(serial) : now === 1 ? tr("Tasks that change files go one after another, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной, каждая в своей копии проекта.")
+      : tr("Each in a copy of the project, merged one at a time. Those that change no files go beside them.", "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом.")}</p>
+    {meta.task_rules ? <div className="task-rules"><h3>{tr("The project's rules for tasks", "Правила проекта для задач")}</h3><p className="muted">{tr("Every task of this project gets them. To change them, say so in the chat.", "Их получает каждая задача этого проекта. Чтобы поменять, скажите в чате.")}</p><Text of={meta.task_rules} /></div>
+      : !serial && <p className="muted">{tr("What they share here and what must go alone, say in the chat.", "Что у них здесь общее и что делать только по одной, скажите в чате.")}</p>}
+  </div></Panel>
+}
+const noTasks = (agent: string) => {
+  switch (agent) {
+    case "Codex": return tr("Ask Codex for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Codex в чате, и здесь появится задача.")
+    case "OpenCode": return tr("Ask OpenCode for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь OpenCode в чате, и здесь появится задача.")
+    case "Antigravity": return tr("Ask Antigravity for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Antigravity в чате, и здесь появится задача.")
+    default: return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
+  }
 }
 export function ProjectTasks({ on }: { on?: string }) {
-  const chat = useWatched(useChat()!.model), open = useChat()!, s = ofProject(chat.todos.rows, chat.done.rows), auto = chat.meta.auto
+  const app = useWatched(useApp()), open = useChat()!, chat = useWatched(open.model), s = ofProject(chat.todos.rows, chat.done.rows), auto = chat.meta.auto, now = useNow(30_000), [picks, pick] = useState(false)
   if (!chat.loaded) return <Coming />
-  return <>
-    {chat.meta.project && <label className="switch"><span><b>{tr("Auto-start", "Автозапуск")}</b></span><input type="checkbox" role="switch" checked={!!auto?.on} onChange={e => open.act("auto", { on: e.target.checked })} /></label>}
-    {s.length ? <Sections of={s} chat={chat.id} on={on} /> : <Empty title={tr("No tasks", "Задач нет")} words={tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей.")} />}
-  </>
+  const few = fewWords(auto, chat.todos.rows), schedules = schedulesOf(app.list?.rest).filter(x => x.chat === chat.id), byHand = chat.todos.rows.some(t => canStart(t) && (!t.auto || !auto?.on))
+  return <div className="sections">
+    {chat.meta.project && <section className="auto"><label className="switch"><span><b>{tr("Auto-start", "Автозапуск")}</b><small>{autoNote(auto, chat.todos.rows, now)}</small></span><input type="checkbox" role="switch" checked={!!auto?.on} onChange={e => open.act("auto", { on: e.target.checked })} /></label>
+      {auto?.at_once != null && <button className="plate plate-row quiet" onClick={() => pick(true)}><span className="grow">{tr("At once", "Сколько сразу")}{few && <small>{few}</small>}</span><b>{auto.serial ? 1 : together(auto)}</b><Icon of="right" size={12} color="var(--faint)" /></button>}
+      {schedules.length > 0 && <SchedulesRow of={schedules} />}
+      {byHand && <p className="side-note">{matchMedia("(pointer: coarse)").matches ? tr("To start one yourself, hold a finger on it.", "Чтобы запустить самому, задержите палец на задаче.") : tr("To start one yourself, right-click it.", "Чтобы запустить самому, щёлкните правой кнопкой.")}</p>}
+    </section>}
+    {s.length ? <Sections of={s} chat={chat.id} on={on} /> : <Empty title={tr("No tasks", "Задач нет")} words={chat.meta.project ? noTasks(engineTitle(chat.meta.engine)) : tr("From here, tasks go to the projects' own lists.", "Отсюда задачи уходят в списки самих проектов.")} />}
+    {picks && <AtOnce open={open} close={() => pick(false)} />}
+  </div>
 }
 export const tasksWords = (n: number) => tr(n === 1 ? "1 task" : `${n} tasks`, many(n, "задача", "задачи", "задач"))

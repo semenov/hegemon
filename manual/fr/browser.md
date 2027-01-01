@@ -27,6 +27,8 @@ Si aucun agent ne peut encore travailler sur l’ordinateur, la page vous amène
 
 Vous y trouvez les chats, les questions, les tâches, les fichiers et ce qu’une tâche y a modifié, les pièces jointes, l’utilisation et les principaux réglages. Vous pouvez faire une recherche dans la liste et dans chaque chat, sélectionner des mots pour y répondre, discuter à part d’une réponse, dans un sujet à elle, et récupérer un message encore dans la file d’attente. Sélectionnez des lignes d’un fichier, ou de ce qu’une tâche a modifié, pour écrire à leur sujet ; les modifications d’une tâche terminée s’annulent et se rétablissent sur sa page. `⌘/` (`Ctrl+/` sous Windows et Linux) affiche les raccourcis clavier.
 
+La liste de toutes les tâches a une recherche, un bouton pour une nouvelle tâche et, à la fin, l’historique de ce qui est fait, avec des statistiques. Maintenez le doigt sur une tâche, ou faites un clic droit, pour la lancer, l’annuler ou la supprimer.
+
 ## Dicter dans le navigateur
 
 Cliquez sur le micro près du champ de message. C’est votre ordinateur qui transforme la parole en texte : le son y arrive chiffré et n’est pas conservé. La première fois, la page vous demande si cela vous convient, et le navigateur demande l’accès au micro.

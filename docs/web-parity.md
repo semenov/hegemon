@@ -38,13 +38,22 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **Menus** (`views/menu.tsx`): `MenuPress`, "⋯" of a head; `Held` with `data-hold` on the rows inside, a long press by a finger, in place of Safari's own menu for a link. A mouse keeps the browser's menu.
 - **The inbox, the page of a question, its cards in a chat** (hgm-t8k6mb; `web-parity/inbox.jpg`; `views/inbox.tsx`, `inbox.css`): `docs/web-inbox.md`. Otherwise than in the app: a key isn't given or shown there, signing in leads to "Agents and usage" with the command to copy.
 
+## Lists of tasks (hgm-mgwsmw, Jan 1)
+
+`docs/web-parity/tasks-done.jpg`: all tasks, history, statistics, a new task. What each holds: `docs/task-screens.md`, `docs/task-history.md`.
+
+- `views/tasks.tsx` (lists, cards, how many at once), `hold.tsx` (a card's menu: a long press, the right button; rows of the list have `menu.tsx`), `done.tsx`, `stats.tsx`, `happened.tsx` (the feed), `newtask.tsx`; `tasks.css`; the models `history.ts`, `happened.ts`, `queue.ts`.
+- Addresses: `#/tasks`, `#/tasks/new`, `#/history`, `/stats`, `/usage`, `#/feed`. A task opened from one of them goes back to it (`App.over`).
+- Calls added: `GET tasks/history`, `days`, `stats`, `feed`, a chat's `parallel`, `DELETE` of a task. `open` (marks as seen) is let through only for the history.
+- Names of classes are common to all the styles: `.bars` and `.note` were dictation's and the files', and the chart was 27 points wide in Safari. Look for a name before taking it.
+- Otherwise than in the app: no dragging to another place in the queue; what's by the clock is only shown; the feed opens by a row at the end of all tasks.
+
 ## Tasks filed
 
 Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 
 - The main screen on a phone: home, home-lists.
 - A chat's head, its panel, the field (the model in it, the pills, "/"): chat-head, chat-field.
-- Lists of tasks, history, statistics, a new task: tasks.
 - A task's page: task.
 - Looking at pictures: pinch, pull, turning: picture.
 

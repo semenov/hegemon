@@ -203,7 +203,7 @@ func TestWebLogin(t *testing.T) {
 		t.Fatal(m)
 	}
 	for _, c := range [][2]string{{"POST", "/api/pairing"}, {"DELETE", "/api/devices/x"}, {"GET", "/api/account"}, {"POST", "/api/account"}, {"PATCH", "/api/devices/x"}, {"POST", "/api/agents/codex/install"},
-		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/history"}, {"SUB", "/other"},
+		{"DELETE", "/api/chats/x"}, {"GET", "/api/projects/x/raw?path=a"}, {"GET", "/api/log"}, {"POST", "/api/push"}, {"GET", "/api/tasks/x/history"}, {"SUB", "/other"},
 		{"GET", "/projects"}, {"GET", "//evil/api/projects"}, {"GET", "/api/chats/x/folder"}, {"GET", "/api/tasks/x/other"}, {"POST", "/api/projects/x/rename"}, {"GET", "/api/projects/"}, {"GET", "/api/chats/a%2Ffolder"},
 		// Files are only looked at, and those with keys aren't
 		{"GET", "/api/projects/x/file?path=.env&open=1"}, {"GET", "/api/projects/x/file?path=.env&%6fpen="}, {"GET", "/api/chats/x/taskfile?todo=t&path=.env&open=1"}, {"POST", "/api/projects/x/file"}, {"GET", "/api/folders?open=1"}, {"GET", "/api/topics/x"}, {"GET", "/api/chats/x/takeback"}, {"POST", "/api/chats/x/search"}, {"GET", "/api/search?q=a"}, {"POST", "/api/chats/x/undo"}, {"GET", "/api/chats/x/undotodo"}} {
@@ -457,5 +457,18 @@ func TestWebHearing(t *testing.T) {
 	// A model is removed on the computer itself or from the apps
 	if !webMayOf("DELETE", "/api/hearing", webHere) {
 		t.Error("the page here can't remove a model")
+	}
+}
+
+func TestWebTasks(t *testing.T) {
+	for at, want := range map[string]bool{
+		"GET /api/tasks/history?q=a&open=1": true, "GET /api/tasks/days?tz=Europe%2FBerlin": true, "GET /api/tasks/stats?days=7": true, "GET /api/tasks/feed?after=1": true,
+		"GET /api/chats/a/parallel": true, "DELETE /api/chats/a/todos?todo=t": true,
+		"GET /api/tasks/feed?open=1": false, "GET /api/tasks/T-1/file?src=.env&open=1": false, "GET /api/chats/a/file?src=.env&open=1": false, "GET /api/projects/a/file?path=.env&open=1": false,
+		"GET /api/tasks/history/x?open=1": false, "POST /api/tasks/history": false, "DELETE /api/chats/a": false, "DELETE /api/tasks": false,
+	} {
+		if m, p, _ := strings.Cut(at, " "); webMay(m, p) != want {
+			t.Error(at)
+		}
 	}
 }

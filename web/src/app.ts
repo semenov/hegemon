@@ -8,6 +8,7 @@ import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
 import { Pictures, type Shot } from "./model/pictures.ts"
 import { Searching } from "./model/search.ts"
+import { type Asked, askedNow, latestOf } from "./model/queue.ts"
 import type { Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
 import type { ModelInfo } from "./model/models.ts"
@@ -32,6 +33,9 @@ export type Route = { at: "home" } | { at: "computer" } | { at: "tasks" } /** `p
   /** All that waits, or one chat's. */
   | { at: "inbox"; chat?: string } | { at: "entry"; entry: string }
   | { at: "usage" | "settings" | "devices" | "dictation" } | UsageOf
+  /** The finished tasks of all projects, how they went, and what the agents used; what happened; a task for a project that's still to be picked. */
+  | { at: "history"; tab: HistoryTab } | { at: "feed" | "newTask" }
+export type HistoryTab = "tasks" | "stats" | "usage"
 /** What one subscription, project, task or model has used; with the axis "" all there is. */
 export type UsageOf = { at: "usageOf"; axis: Axis; name: string; days: number }
 
@@ -39,9 +43,11 @@ export function routeOf(hash: string): Route {
   let p: string[]
   try { p = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent) } catch { return { at: "home" } }
   if (p[0] === "computer") return { at: "computer" }
-  if (p[0] === "tasks") return { at: "tasks" }
   if (p[0] === "inbox") return { at: "inbox", chat: p[1] || undefined }
   if (p[0] === "entry" && p[1]) return { at: "entry", entry: p.slice(1).join("/") }
+  if (p[0] === "tasks") return { at: p[1] === "new" ? "newTask" : "tasks" }
+  if (p[0] === "history") return { at: "history", tab: p[1] === "stats" || p[1] === "usage" ? p[1] : "tasks" }
+  if (p[0] === "feed") return { at: "feed" }
   if (p[0] === "new") return { at: "new", project: p[1] ?? "" }
   if (p[0] === "aside" && p[1] && p[2]) return { at: "aside", chat: p[1], item: p[2] }
   if (p[0] === "files" && p[1]) return p[3] && (p[2] === "at" || p[2] === "was") ? { at: "files", project: p[1], path: p.slice(3).join("/"), was: p[2] === "was" } : { at: "files", project: p[1], only: p[2] === "changed" }
@@ -60,6 +66,9 @@ export function hrefOf(r: Route): string {
     case "tasks": return "#/tasks"
     case "inbox": return r.chat ? `#/inbox/${e(r.chat)}` : "#/inbox"
     case "entry": return `#/entry/${e(r.entry)}`
+    case "newTask": return "#/tasks/new"
+    case "history": return "#/history" + (r.tab === "tasks" ? "" : "/" + r.tab)
+    case "feed": return "#/feed"
     case "settings": return "#/settings"
     case "devices": return "#/settings/devices"
     case "dictation": return "#/settings/dictation"
@@ -108,6 +117,10 @@ export const cameFrom = (): Route | undefined => { const s = way.all.at(-2); ret
 export const leave = (otherwise: Route) => { if (narrow()) goBack(otherwise); else if (cameFrom()) back(1); else goInstead(otherwise) }
 /** The page of a line of the inbox: a task's is the task's own. */
 export const entryRoute = (e: InboxEntry): Route => e.task && e.chat ? { at: "task", chat: e.chat, task: e.task } : { at: "entry", entry: e.id }
+
+const lists = ["tasks", "history", "feed"]
+/** Stays while one is at the task and what it changed. */
+export const overOf = (was: Route, now: Route, over: Route | undefined) => now.at !== "task" && now.at !== "changes" ? undefined : lists.includes(was.at) ? was : was.at === "task" || was.at === "changes" ? over : undefined
 
 const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
 /** The computer's Lunokod is from before this call. Those up to 0.1.1 have only the words for it. */
@@ -256,6 +269,8 @@ export class App extends Watched {
   /** From another device: the computer has a page of its own, with a way to leave it (views/tie.tsx). */
   readonly remote: boolean
   route: Route = { at: "home" }
+  /** The list a task was opened from, if it's one of all projects: its page leads back there. */
+  over: Route | undefined
   list: List | undefined
   /** Undefined until they have come. */
   projects: Project[] | undefined
@@ -345,6 +360,7 @@ export class App extends Watched {
         this.list = next
       }
       for (const id of this.closedHere) if (!this.list!.inbox.some(e => e.id === id)) this.closedHere.delete(id)
+      this.followAsked()
       this.look("projects", b => { this.projects = Array.isArray(b) ? b : b?.projects ?? []; knowProjects(this.projects!.map(p => p.name)) })
       this.look("models", b => { this.models = (Array.isArray(b) ? b : b?.models ?? []).filter((m: any) => typeof m?.value === "string") })
       this.changed()
@@ -365,8 +381,9 @@ export class App extends Watched {
         way.come(at, href(), narrow() && (fresh || !!pressed) && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       }
       clearTimeout(pressed); pressed = undefined
-      const from = this.route.at
+      const was = this.route, from = was.at
       this.route = routeOf(location.hash)
+      this.over = overOf(was, this.route, this.over)
       if (from !== "usageOf" && from !== "usage") this.fromSettings = from === "settings"
       this.shown = undefined; this.changed()
     }
@@ -514,6 +531,20 @@ export class App extends Watched {
     goInstead({ at: "chat", chat: row.id })
   }
 
+  /** Given from the screen of all tasks, and not among them yet. */
+  given: Asked[] = []
+  private followAsked() { this.given = this.given.flatMap(a => askedNow(a, this.list?.row(a.chat), this.list?.tasks.rows ?? []) ?? []) }
+  dropAsked(id: string) { this.given = this.given.filter(a => a.id !== id); this.changed() }
+  /** Gives the words to the project's chat, made for it if there's none yet: its agent writes the task up. */
+  async newTask(project: string, text: string, enclosed: Enclosed[], id: string): Promise<void> {
+    const after = latestOf(this.list?.of(project)?.id, this.list?.tasks.rows ?? [])
+    const row = await this.link.call("POST", "/api/chats", { project, text, client_id: id, task: true, ...await this.pack(enclosed) }, { timeout: PATIENCE })
+    // The list may have been faster than the answer
+    const a = askedNow({ id, project, chat: row.id, text, after, state: "sent" }, this.list?.row(row.id) ?? row, this.list?.tasks.rows ?? [])
+    if (a && !this.given.some(x => x.id === id)) this.given = [...this.given, a]
+    this.changed()
+  }
+
   /** A task by its number, wherever it is. */
   async openTask(key: string) {
     const here = this.list?.tasks.rows.find(t => t.key === key)
@@ -529,7 +560,7 @@ export class App extends Watched {
   }
   /** Finished long ago, so in no list: those opened by their number. Nothing of them comes by itself. */
   readonly bygone = new Map<string, Todo>()
-  private keep(t: Todo) {
+  keep(t: Todo) {
     this.bygone.set(t.id, t)
     try { if (t.key) sessionStorage.setItem("task " + t.id, t.key) } catch { /* then it isn't found once the page loads anew */ }
   }

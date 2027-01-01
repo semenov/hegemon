@@ -27,6 +27,8 @@ Si en el ordenador aún no puede trabajar ningún agente, la página te lleva a 
 
 Chats, preguntas, tareas, archivos y lo que una tarea cambió en ellos, adjuntos, uso y los ajustes principales. Puedes buscar en la lista y en cualquier chat, seleccionar palabras para responder a ellas, hablar de una respuesta aparte, en su propio tema, y retirar un mensaje que sigue en la cola. Selecciona líneas de un archivo, o de lo que cambió una tarea, para escribir sobre ellas; los cambios de una tarea terminada se pueden deshacer, y recuperar, en su página. `⌘/` (`Ctrl+/` en Windows y Linux) muestra los atajos de teclado.
 
+La lista de todas las tareas tiene una búsqueda, un botón para una tarea nueva y, al final, el historial de lo hecho con estadísticas. Mantén pulsada una tarea, o haz clic derecho en ella, para iniciarla, cancelarla o eliminarla.
+
 ## Dictar en el navegador
 
 Pulsa el micrófono junto al campo del mensaje. Tu ordenador convierte la voz en texto: el sonido le llega cifrado y no se guarda. La primera vez, la página pregunta si te parece bien, y el navegador pide permiso para usar el micrófono.

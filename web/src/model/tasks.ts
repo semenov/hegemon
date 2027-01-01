@@ -2,34 +2,38 @@ import type { Author, BgTask, FileRef } from "./items.ts"
 import { engineOf, engineTitle } from "./items.ts"
 import { decimal, many, said, tr } from "./language.ts"
 import { plain } from "./markdown.ts"
-import { ago, clock, dated, dayStart, dollars, type Ms, range, span } from "./times.ts"
+import { ago, clock, dated, dayStart, dayTime, dollars, type Ms, range, span } from "./times.ts"
 
 // A task, the same in a chat and in the list of all projects (docs/protocol.md, Task), and what's said of it. As Tasks.kt and TaskWords.kt.
 
-export type Stage = "new" | "running" | "waiting" | "needs_you" | "done" | "cancelled"
-const stages: Stage[] = ["new", "running", "waiting", "needs_you", "done", "cancelled"]
+/** `review`: done, and its branch is with the reviewers. */
+export type Stage = "new" | "running" | "waiting" | "needs_you" | "review" | "done" | "cancelled"
+const stages: Stage[] = ["new", "running", "waiting", "needs_you", "review", "done", "cancelled"]
 export type Attached = { pictures?: number; files?: FileRef[]; secrets?: number }
 export type TaskEvent = { kind: string; at?: Ms; text?: string; with?: Attached; who?: string; place?: string; by?: Author; was?: string }
 export type Linked = { kind?: string; project?: string; key?: string; title?: string; now?: string; asks?: string }
 type Named = { key?: string; name?: string; gone?: boolean }
-type ThingRow = { id?: string; me?: boolean; holds?: boolean; title?: string; cmd?: string }
+type ThingRow = { id?: string; me?: boolean; holds?: boolean; title?: string; cmd?: string; /** Who moved it in the line, and why. */ by?: string; why?: string }
 export type Thing = { name?: string; rows?: ThingRow[]; room?: boolean; lacks?: { what?: string; need?: number; free?: number } }
+
+/** New ones wait for a limit to be used evenly (backend/pace.go). `turn`: they only begin one at a time. */
+export type PaceWait = { until?: Ms; used?: number; due?: number; days?: number; turn?: boolean }
 
 export type Todo = {
   id: string; key?: string; title?: string; text?: string; created?: Ms; stage?: string; auto?: boolean; go?: boolean; running?: boolean; sent?: boolean; readonly?: boolean
   model?: string; /** The model was named for it. */ chosen?: boolean; engine?: string; cost?: number; by?: string; events?: TaskEvent[]; pictures?: number; files?: FileRef[]; secrets?: number
-  until?: Ms; spare?: number; cap?: number; pace?: { until?: Ms }; merge?: string; long?: BgTask[]; background?: BgTask[]; keeps?: string
+  until?: Ms; spare?: number; cap?: number; pace?: PaceWait; merge?: string; long?: BgTask[]; background?: BgTask[]; keeps?: string
   skipped?: string; failed?: boolean; signin?: string; question?: string; answer?: string; enclosed?: Attached
   steps?: { text?: string; at?: Ms }[]; result?: string; done?: Ms; undone?: Ms; undoing?: { at?: Ms; back?: boolean; agent?: boolean; why?: string }; began?: Ms; usual?: number[]; place?: { by?: string; to?: string }
-  parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; finished?: Ms; stands?: string
+  parked?: boolean; relay?: string; awaits?: Linked[]; next?: Linked[]; answering?: object; talking?: object; waits?: string; continues?: Named; behind?: Named; lost?: Named; finished?: Ms; stands?: string
   chat?: string; project?: string; room?: string; replies?: string[]; alone?: boolean; left?: string; things?: Thing[]; thread?: TaskEvent[]
   work?: { parts?: { repo?: string; branch?: string; commits?: { hash?: string; subject?: string }[]; more?: number }[] }
 }
 
 /** One from after this page: as done if it has ended, else as being done. */
 export const standing = (t: Todo): Stage => stages.find(s => s === t.stage) ?? (t.done ? "done" : "running")
-/** The same without "waiting": whether an agent is at it, or it can still be begun. */
-export function statusOf(t: Todo): Exclude<Stage, "waiting"> { const s = standing(t); return s === "waiting" ? t.running ? "running" : "new" : s }
+/** The same without "waiting" and "in review": whether an agent is at it, or it can still be begun. */
+export function statusOf(t: Todo): Exclude<Stage, "waiting" | "review"> { const s = standing(t); return s === "waiting" ? t.running ? "running" : "new" : s === "review" ? "done" : s }
 
 export const doer = (t: Todo) => engineTitle(t.engine)
 export const agentAndMoney = (t: Todo) => t.cost ? `${doer(t)} · ${dollars(t.cost)}` : doer(t)
@@ -56,7 +60,7 @@ export const goesOnLater = (t: Todo) => statusOf(t) === "new" && !isParked(t) &&
 export const waitsForRun = (t: Todo) => !!t.long?.length && (isParked(t) || !!t.running && !!t.keeps)
 /** A limit is waited out in the middle of it. */
 const isLater = (t: Todo) => !!t.running && (t.until ?? 0) > Date.now()
-const asker = (t: Todo) => t.awaits?.find(a => a.asks)
+export const asker = (t: Todo) => t.awaits?.find(a => a.asks)
 
 export const skippedWords = (t: Todo) => t.skipped && (t.failed || t.skipped === "It needs you") ? said(t.skipped) : t.skipped
 export const questionWords = (t: Todo) => t.question && t.question === t.skipped ? skippedWords(t) : t.question
@@ -81,7 +85,7 @@ export function stateName(t: Todo): string {
       return isLater(t) ? till ? tr(`Paused till ${till}`, `Пауза до ${till}`) : tr("Goes on later", "Продолжится позже")
         : t.merge === "waits" ? tr("Waits to merge", "Ждёт слияния") : t.merge === "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
     }
-    case "done": return isUndone(t) ? tr("Undone", "Изменения убраны") : tr("Done", "Готово")
+    case "done": return isUndone(t) ? tr("Undone", "Изменения убраны") : standing(t) === "review" ? section("review") : tr("Done", "Готово")
     case "cancelled": return tr("Cancelled", "Отменена")
   }
   return toMerge(t) ? tr("Waits to merge", "Ждёт слияния") : isParked(t) ? tr("Waits", "Ждёт") : goesOnLater(t) ? tr("In line", "В очереди")
@@ -118,6 +122,12 @@ export function mergeWords(t: Todo): string {
       : tr("It's merged by itself as soon as a place is free.", "Вольётся сама, как только освободится место.")
 }
 
+/** The same on its card, in a line. */
+export const mergeBrief = (t: Todo) => t.behind ? tr(`Finished, merged after ${t.behind.key}`, `Готова, вольётся после ${t.behind.key}`) : tr("Finished. ", "Готова. ") + mergeWords(t)
+
+/** Beside a task's badge. */
+export const paceBrief = (p: PaceWait) => p.until ? tr(`waits till about ${dayTime(p.until)}`, `ждёт примерно до ${dayTime(p.until)}`) : tr("one at a time", "начинаются по одной")
+
 /** What an open one waits for, if not just its turn. */
 export function waiting(t: Todo): string | undefined {
   if (statusOf(t) !== "new") return
@@ -130,6 +140,8 @@ export function waiting(t: Todo): string | undefined {
     case "hold": return tr("the tasks are on hold", "задачи на паузе")
     case "busy": return tr("the computer is overloaded", "компьютер перегружен")
   }
+  if (!t.go && t.pace) return paceBrief(t.pace)
+  if (!t.go && t.cap !== undefined) return tr("the ceiling is reached", "потолок достигнут")
   if (isAnswered(t)) return tr("answered, goes next", "с ответом, следующая")
   if (t.waits) return t.continues ? undefined : tr("after the one it continues", "после той, что продолжает")
   return t.go ? tr("starts next", "следующая") : t.auto ? undefined : tr("you start it", "вручную")
@@ -146,7 +158,7 @@ export function taskTime(t: Todo, now: Ms): string {
     return worked < 60_000 ? words : `${span(worked)} · ${words}`
   }
   const at = t.done ?? t.created, by = s === "new" ? engineOf(t.by) : undefined
-  return [at && ago(at, now), by && tr(`by ${by}`, `от ${by}`), s === "new" && t.by === "script" && tr("script", "скрипт")].filter(Boolean).join(" · ")
+  return [at && ago(at, now), by && tr(`by ${by}`, `от ${by}`), s === "new" && t.by === "script" && tr("script", "скрипт"), s === "new" && t.by === "schedule" && tr("on schedule", "по расписанию")].filter(Boolean).join(" · ")
 }
 
 // The page of one
@@ -234,6 +246,16 @@ export function thingWords(t: Thing): string {
   return tr(`In line for ${t.name}: ${p} of ${n}`, `Очередь на ${t.name}: ${p}-е место из ${n}`) + (who ? tr(`, now “${who}”`, `, сейчас «${who}»`) : "")
 }
 
+/** Somebody has changed its place in the line for a thing. */
+export function thingMoved(t: Thing): string | undefined {
+  const r = t.rows?.find(r => r.me && r.by)
+  if (!r) return
+  if (r.by === "merge") return tr("Goes first: the other tasks can't merge until it's done", "Идёт первой: пока она не закончит, другие задачи не могут слиться")
+  if (r.by === "deploy") return tr("Goes first: the others can't install theirs until it's done", "Идёт первой: пока она не закончит, другие не могут установить своё")
+  const who = r.by === "hq" ? tr("Moved from the general chat", "Место изменил общий чат") : tr("Moved by the project chat", "Место изменил чат проекта")
+  return r.why ? `${who}: ${plain(r.why)}` : who
+}
+
 // Lists
 
 export const section = (s: Stage): string => {
@@ -242,6 +264,7 @@ export const section = (s: Stage): string => {
     case "running": return tr("In progress", "В работе")
     case "waiting": return tr("Waiting", "В ожидании")
     case "new": return tr("Not started", "Не начаты")
+    case "review": return tr("In review", "На проверке")
     case "done": return tr("Done", "Готово")
     case "cancelled": return tr("Cancelled", "Отменены")
   }
@@ -253,41 +276,47 @@ export function worksOf(all: Todo[]): Todo[][] {
   for (const t of all) { const k = t.running && t.room ? "room " + t.room : `${t.chat ?? ""}/${t.id}`; out.set(k, [...out.get(k) ?? [], t]) }
   return [...out.values()]
 }
-export const doneToday = (all: Todo[], now: Ms) => all.filter(t => t.stage === "done" && (t.done ?? 0) >= dayStart(now)).length
+export const doneToday = (all: Todo[], now: Ms) => all.filter(t => statusOf(t) === "done" && !!t.done && (t.done ?? 0) >= dayStart(now)).length
 
-export type Section = { key: string; stage: Stage; title: string; count: number; tasks: Todo[]; /** The project's, over its own among those not begun. */ of?: string }
+export type Section = { stage: Stage; title: string; count: number; /** Those one agent does together are one. */ works: Todo[][] }
+/** Those not begun, of one project. */
+export type Queued = { chat: string; project: string; tasks: Todo[] }
 
-/** Of all the projects. Of what's finished only today's, and of a hundred only the latest. */
-export function everywhere(all: Todo[], now: Ms): Section[] {
-  const of = (s: Stage) => all.filter(t => standing(t) === s), out: Section[] = [], today = (s: Stage) => of(s).filter(t => (t.done ?? 0) >= dayStart(now))
-  const add = (stage: Stage, tasks: Todo[], title = section(stage), count = tasks.length) => { if (tasks.length) out.push({ key: stage, stage, title, count, tasks }) }
-  add("needs_you", of("needs_you"))
-  add("running", of("running"), undefined, worksOf(of("running")).length)
-  add("waiting", of("waiting"))
-  const fresh = new Map<string, Todo[]>()
+const sectionOf = (stage: Stage, tasks: Todo[], title = section(stage)): Section[] => {
+  const works = stage === "running" ? worksOf(tasks) : tasks.map(t => [t])
+  return works.length ? [{ stage, title, count: works.length, works }] : []
+}
+const ended = (all: Todo[], now: Ms) => all.filter(t => (t.done ?? 0) >= dayStart(now))
+
+/** Of all the projects, as they stand now. Of what's finished only today's. */
+export function everywhere(all: Todo[], now: Ms) {
+  const of = (s: Stage) => all.filter(t => standing(t) === s), fresh = new Map<string, Todo[]>()
   for (const t of of("new")) fresh.set(t.chat ?? "", [...fresh.get(t.chat ?? "") ?? [], t])
-  let first = true
-  for (const [chat, tasks] of [...fresh].sort((a, b) => (a[1][0].project ?? "").localeCompare(b[1][0].project ?? ""))) {
-    out.push({ key: "new " + chat, stage: "new", title: first ? section("new") : "", count: of("new").length, tasks, of: tasks[0].project ?? "" }); first = false
+  const queued: Queued[] = [...fresh].map(([chat, tasks]) => ({ chat, project: tasks[0].project ?? "", tasks }))
+  return {
+    first: (["needs_you", "running", "waiting"] as const).flatMap(s => sectionOf(s, of(s))),
+    queued: queued.sort((a, b) => a.project.toLowerCase().localeCompare(b.project.toLowerCase())), review: sectionOf("review", of("review")),
+    done: ended(all, now).filter(t => statusOf(t) === "done"), cancelled: ended(of("cancelled"), now),
   }
-  add("done", today("done").slice(0, 5), tr("Done today", "Готово сегодня"), today("done").length)
-  add("cancelled", today("cancelled").slice(0, 5), tr("Cancelled today", "Отменены сегодня"), today("cancelled").length)
-  return out
 }
 
 /** Of one project: the open ones, and its last finished ones. */
 export function ofProject(open: Todo[], done: Todo[]): Section[] {
-  const out: Section[] = []
-  const add = (stage: Stage, tasks: Todo[], count = tasks.length) => { if (tasks.length) out.push({ key: stage, stage, title: section(stage), count, tasks }) }
   const of = (s: Stage) => open.filter(t => standing(t) === s)
-  add("needs_you", of("needs_you"))
-  add("running", of("running"), worksOf(of("running")).length)
-  // One that keeps its place in work isn't in the queue
-  add("waiting", of("waiting").sort((a, b) => +(statusOf(a) === "new") - +(statusOf(b) === "new")))
-  add("new", of("new"))
-  for (const s of ["done", "cancelled"] as const) add(s, done.filter(t => standing(t) === s))
-  return out
+  return [
+    ...sectionOf("needs_you", of("needs_you")), ...sectionOf("running", of("running")),
+    // One that keeps its place in work isn't in the queue
+    ...sectionOf("waiting", of("waiting").sort((a, b) => +(statusOf(a) === "new") - +(statusOf(b) === "new"))), ...sectionOf("new", of("new")),
+    ...(["review", "done", "cancelled"] as const).flatMap(s => sectionOf(s, done.filter(t => standing(t) === s))),
+  ]
 }
+
+/** What several done in one session share: the state, the agent, what runs. The time is of the one worked on the longest. */
+export function sharedOf(all: Todo[]): Todo {
+  const began = all.flatMap(t => t.began ?? []), cost = all.flatMap(t => t.cost ?? [])
+  return { ...all[0], key: undefined, usual: undefined, readonly: undefined, pictures: undefined, files: undefined, secrets: undefined, began: began.length ? Math.min(...began) : undefined, cost: cost.length ? Math.max(...cost) : undefined }
+}
+export const togetherWords = (n: number) => tr(`${n} tasks together, one agent`, many(n, "задача", "задачи", "задач") + " вместе, один агент")
 
 /** The time, with the day unless it's today, and nothing for none. */
 export const when = (at?: Ms) => at ? dated(at) : ""

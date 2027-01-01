@@ -1,6 +1,7 @@
 import type { Comment } from "./comments.ts"
 import { type Author, authorWords, generalName, type Item } from "./items.ts"
 import { own, tr } from "./language.ts"
+import type { PaceWait } from "./tasks.ts"
 
 /** `secret`: a key is asked for, or given to the person. */
 export type Brief = { happened?: string; need?: string; then?: string; advice?: string; secret?: { asks?: boolean } }
@@ -59,4 +60,8 @@ export function awaitsWord(e: InboxEntry, all: Comment[], now = Date.now()): boo
 export const entryBy = (e: InboxEntry) => e.by ? authorWords(e.by, e.project) : ""
 
 /** A project's queue of tasks, done with nobody asked (docs/protocol.md, Queue). */
-export type Queue = { on?: boolean; why?: string; at_once?: number; until?: number }
+/** Auto-start, as the computer has it (AutoMode in Models.swift): `until`: nothing starts by itself till then; `serial`: why only one at a time goes here. */
+export type Queue = {
+  on?: boolean; why?: string; at_once?: number; until?: number; jobs?: { task: string }[]; serial?: string; few?: { why: string; task: string }; spare?: number; cap?: number
+  pace?: PaceWait; behind?: string; hold?: { for?: string[]; until: number }
+}

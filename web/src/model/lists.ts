@@ -1,4 +1,4 @@
-import type { InboxEntry } from "./inbox.ts"
+import type { InboxEntry, Queue } from "./inbox.ts"
 import { chatName, isBusy } from "./items.ts"
 import { own, tr } from "./language.ts"
 import { Rows } from "./rows.ts"
@@ -9,7 +9,7 @@ import { moment, type Ms } from "./times.ts"
 /** A chat's row in the list (docs/protocol.md, Chat). */
 export type ChatRow = {
   id: string; project: string; title: string; updated?: string; status: string; engine?: string; activity?: string; activity_ru?: string; preview?: string
-  waiting?: boolean; unread?: boolean; archived?: boolean; pinned?: boolean; need_you?: number; todos?: number; background?: number; topic_of?: string
+  waiting?: boolean; unread?: boolean; archived?: boolean; pinned?: boolean; need_you?: number; todos?: number; background?: number; topic_of?: string; auto?: Queue
 }
 export type Project = { name: string; description?: string; modified?: string; last_chat?: string; chat?: string; archived?: boolean; pinned?: boolean; connected?: string; folder?: string }
 

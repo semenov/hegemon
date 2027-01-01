@@ -1,0 +1,103 @@
+import type { Queue } from "./inbox.ts"
+import { isBusy } from "./items.ts"
+import { said, tr } from "./language.ts"
+import type { ChatRow } from "./lists.ts"
+import { doer, type PaceWait, type Todo } from "./tasks.ts"
+import { clock, dayTime, format, type Ms, sameDay } from "./times.ts"
+
+// How a project's tasks start, in words: TaskList.swift, AtOnce.swift, Schedules.swift.
+
+export const together = (q?: Queue) => q?.at_once ?? 1
+
+/** The next ones wait for the server to restart onto a new version: what for, and till when at most. */
+export const heldBy = (q: Queue | undefined, now: Ms) => q?.on && q.hold && q.hold.until > now ? q.hold : undefined
+export function holdWords(h: { for?: string[]; until: number }): string {
+  const first = h.for?.[0], more = (h.for?.length ?? 0) - 1, by = clock(h.until)
+  if (!first) return tr("Lunokod is restarting onto a new version. The next ones start right after, in a minute at most.", "Lunokod переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
+  const what = more === 0 ? tr(`“${first}”`, `«${first}»`) : tr(`“${first}” and ${more} more`, `«${first}» и ещё ${more}`)
+  return tr(`To restart onto its new version, Lunokod waits for ${what}. The next ones start after that, at ${by} at the latest.`, `Чтобы перейти на новую версию, Lunokod ждёт ${what}. Следующие начнутся после этого, самое позднее в ${by}.`)
+}
+
+function paceWords(p: PaceWait): string {
+  if (!p.until) return tr("The limit is being used a little faster than evenly, so new tasks start one at a time, the projects in turn.", "Лимит тратится чуть быстрее, чем нужно для ровного темпа. Новые задачи начинаются по одной, проекты по очереди.")
+  const till = dayTime(p.until)
+  return (p.used !== undefined && p.due !== undefined ? tr(`${p.used}% is used, at an even pace it would be ${p.due}%. `, `Потрачено ${p.used}%, при ровном темпе было бы ${p.due}%. `) : "")
+    + tr(`New tasks go on by themselves at about ${till}.`, `Новые задачи пойдут сами примерно в это время: ${till}.`)
+}
+const atCeiling = (cap: number, agent: string | undefined, at: string) => {
+  const en = agent ? agent + " " : "", ru = agent ? " " + agent : ""
+  return tr(`Tasks have used the ${cap}% of the ${en}limit you left them. They go on by themselves at ${at}.`, `Задачи дошли до вашего потолка: ${cap}% лимита${ru}. Пойдут дальше сами: ${at}.`)
+}
+
+/** Under the switch: what happens now. */
+export function autoNote(q: Queue | undefined, open: Todo[], now: Ms): string {
+  if (q?.on) {
+    if (q.pace && (!q.pace.until || q.pace.until > now)) return paceWords(q.pace)
+    if (q.until && q.until > now) {
+      const at = dayTime(q.until)
+      if (q.cap !== undefined) return atCeiling(q.cap, undefined, at)
+      if (q.spare !== undefined) return tr(`${q.spare}% of the agent's limit is left, kept for your chats. They go on by themselves at ${at}.`, `Осталось ${q.spare}% лимита агента, они для ваших чатов. Пойдут дальше сами: ${at}.`)
+      if (q.jobs) return tr(`The agent's limit is used up. They go on by themselves at ${at}.`, `Лимит агента исчерпан. Пойдут дальше сами: ${at}.`)
+      return tr(`Waiting until ${at}, then they go on.`, `Ждут до ${at}, потом пойдут дальше.`)
+    }
+    const t = open.find(t => t.running && (t.until ?? 0) > now) // it keeps its place, so no other is next
+    if (t) {
+      const till = dayTime(t.until!), agent = doer(t)
+      if (t.spare === undefined) return tr(`The agent's limit is used up. They go on by themselves at ${till}.`, `Лимит агента исчерпан. Пойдут дальше сами: ${till}.`)
+      if (t.cap !== undefined) return atCeiling(t.cap, agent, till)
+      return tr(`${t.spare}% of the ${agent} limit is left, kept for your chats. Its tasks go on by themselves at ${till}.`, `Осталось ${t.spare}% лимита ${agent}, они для ваших чатов. Его задачи пойдут дальше сами: ${till}.`)
+    }
+  }
+  if (q?.behind) return tr(`The next one waits for what runs in the chat: ${said(q.behind)}`, `Следующая ждёт того, что работает в чате: ${said(q.behind)}`)
+  const held = heldBy(q, now)
+  if (held) return holdWords(held)
+  if (q?.on) {
+    if (together(q) > 1) return tr("They start by themselves.", "Запускаются сами.")
+    return tr("They start by themselves, one after another.", "Запускаются сами, по одной.") + (q.jobs ? tr(" Those that change no files go beside them.", " Те, что не меняют файлы, идут рядом.") : "")
+  }
+  if (q?.why) return tr(`Stopped: ${said(q.why)}`, `Остановлены: ${said(q.why)}`)
+  return tr("On hold. You start each one yourself.", "На паузе. Каждую запускаете вы.")
+}
+
+/** Why fewer go than may, though others wait. */
+export function fewWords(q: Queue | undefined, open: Todo[]): string | undefined {
+  const t = together(q) > 1 && q?.few && open.find(t => t.id === q.few!.task)
+  if (!t) return
+  const it = t.key ?? tr(`“${t.title}”`, `«${t.title}»`)
+  return q!.few!.why === "alone" ? tr(`${it} goes alone. The others start after it.`, `${it} идёт одна. Остальные начнутся после неё.`)
+    : q!.few!.why === "next" ? tr(`Next is ${it}, and it goes alone: it starts when nothing else is being done.`, `Следующая ${it}, она идёт одна: начнётся, когда закончатся те, что в работе.`) : undefined
+}
+
+// By the clock (docs/task-queue.md)
+
+/** `at`: "09:00" by the computer's clock; `days`: 1 is Monday; neither these nor `dates`: every day; `once`, unix ms, instead of the three. */
+export type Schedule = { id: string; chat: string; project: string; title: string; text: string; at?: string[]; days?: number[]; dates?: number[]; once?: Ms; next?: Ms; paused?: boolean }
+export const schedulesOf = (rest: Record<string, any> | undefined): Schedule[] => (Array.isArray(rest?.schedules) ? rest.schedules : []).filter((s: any) => typeof s?.id === "string")
+
+function momentWords(at: Ms, now: Ms): string {
+  const t = clock(at)
+  return sameDay(at, now) ? tr(`today at ${t}`, `сегодня в ${t}`) : sameDay(at, now + 86400_000) ? tr(`tomorrow at ${t}`, `завтра в ${t}`) : `${format({ weekday: "short", day: "numeric", month: "short" }, at)}, ${t}`
+}
+export const nextWords = (s: Schedule, now: Ms) => s.paused ? tr("Paused", "На паузе") : s.next ? momentWords(s.next, now) : ""
+/** The next of all of them. */
+export const soonest = (all: Schedule[]) => all.filter(s => s.next).sort((a, b) => a.next! - b.next!).at(0)
+/** "On weekdays at 09:00". */
+export function ruleWords(s: Schedule, now: Ms): string {
+  if (s.once) return tr("Once, ", "Один раз, ") + momentWords(s.once, now)
+  const days = [...s.days ?? []].sort((a, b) => a - b), dates = [...s.dates ?? []].sort((a, b) => a - b).join(", ")
+  const on = days.join() === "1,2,3,4,5" ? tr("On weekdays", "По будням") : days.join() === "6,7" ? tr("On weekends", "По выходным") : days.length ? days.map(d => format({ weekday: "short" }, new Date(2024, 0, d).getTime())).join(", ") // the 1st was a Monday
+    : dates ? tr(`Every month on ${dates}`, `Каждый месяц, числа: ${dates}`) : tr("Every day", "Каждый день")
+  return on + tr(" at ", " в ") + (s.at ?? ["09:00"]).join(", ")
+}
+
+// Given from the screen of all tasks, and not among them yet
+
+/** `after`: when the latest task of that chat was made, as it was sent, by the computer's clock: a later one is this one's. */
+export type Asked = { id: string; project: string; chat: string; text: string; after: Ms; state: "sent" | "writing" | "answered" }
+export const latestOf = (chat: string | undefined, tasks: Todo[]): Ms => tasks.reduce((n, t) => t.chat === chat ? Math.max(n, t.created ?? 0) : n, 0)
+/** What the list says now; undefined: its task is there, or the chat is gone. */
+export function askedNow(a: Asked, row: ChatRow | undefined, tasks: Todo[]): Asked | undefined {
+  if (!row || latestOf(a.chat, tasks) > a.after) return
+  return isBusy(row) ? { ...a, state: "writing" } : a.state === "writing" ? { ...a, state: "answered" } : a
+}
+export const askedWords = (a: Asked) => a.state === "sent" ? tr("given to the agent", "передано агенту") : a.state === "writing" ? tr("the agent is writing the task up", "агент оформляет задачу") : tr("the agent answered in the chat", "агент ответил в чате")

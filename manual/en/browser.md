@@ -27,6 +27,8 @@ If no agent can work on the computer yet, the page leads to **Agents and usage**
 
 Chats, questions, tasks, files and what a task changed in them, attachments, usage and the main settings. You can search the list and any chat, select words to reply to them, discuss an answer separately, in a topic of its own, and take back a message that is still in the queue. Select lines of a file, or of what a task changed, to write about them; a finished task's changes can be undone, and brought back, on its page. `⌘/` (`Ctrl+/` on Windows and Linux) shows the keyboard shortcuts.
 
+The list of all tasks has a search, a button for a new task and, at the end, the history of what's done, with statistics. Hold a task, or right-click it, to start, cancel or delete it.
+
 ## Dictate in the browser
 
 Press the microphone at the message box. Your computer turns the speech into text: the sound goes there encrypted and isn't kept. The first time, the page asks whether that's all right, and the browser asks for the microphone.

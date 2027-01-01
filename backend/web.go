@@ -553,6 +553,8 @@ var webCalls = map[string]bool{
 	"POST chats :id restoretodo": true, "POST chats :id auto": true, "GET chats :id undo": true, "POST chats :id undotodo": true,
 	"GET projects :id files": true, "GET projects :id changes": true, "GET projects :id file": true, "GET projects :id find": true,
 	"GET chats :id taskchanges": true, "GET chats :id taskfile": true,
+	"GET tasks history": true, "GET tasks days": true, "GET tasks stats": true, "GET tasks feed": true, // what's finished, and what happened
+	"GET chats :id parallel": true, "DELETE chats :id todos": true,
 	"GET models": true, "POST agents": true, "GET tasks usage": true, "PATCH settings": true, "PATCH chats :id": true,
 	"GET devices": true, "POST unpair": true, // serve answers these two itself
 	"POST uploads": true, "GET chats :id image": true, "GET chats :id picture": true, "GET chats :id file": true, "GET tasks :id picture": true, "GET tasks :id file": true,
@@ -616,11 +618,12 @@ func webMayOf(method, path string, calls map[string]bool) bool {
 		}
 		parts[1] = ":id"
 	}
-	// A file with keys is shown when it's asked for apart, with "open": not in a browser
-	if u.Query().Has("open") {
+	call := method + " " + strings.Join(parts, " ")
+	// A file with keys is shown when it's asked for apart, with "open": not in a browser. In the history it's "those not finished too".
+	if u.Query().Has("open") && call != "GET tasks history" {
 		return false
 	}
-	return calls[method+" "+strings.Join(parts, " ")]
+	return calls[call]
 }
 
 // browserName: "Safari", "Chrome"… for the list, where the user tells them apart.

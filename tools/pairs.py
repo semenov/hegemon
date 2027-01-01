@@ -108,6 +108,7 @@ def drive(lines):
     if r != 'ok': print('  ' + r.replace('\n', '\n  '))
 def app(*lines, at=''): return [f'launch {RU}{"|" + at if at else ""}', 'sleep 2.5', *lines]
 def web(path, *lines): return [f'safari {read("page")}?{time.time_ns()}{path}', 'sleep 2.5', *lines]
+HISTORY = ['to today.all', 'tap today.all', 'sleep 1', 'to all.history', 'tap all.history', 'sleep 1']
 
 def pairs():
     task = lambda chat, id, *a: (app('sleep 1', *a, at=f'-demoTask|{chat}/{id}'), web(f'#/chat/{chat}/task/{id}', *a))
@@ -140,6 +141,12 @@ def pairs():
         'field': chat(SHOW, 'tap Сообщение', 'sleep 1', 'type Привет', w=['tap Сообщение', 'sleep 1', 'type Привет']),
         'new': (app('tap Новый проект', 'sleep 1'), web('#/new')), 'hold': chat(SHOW, 'down', 'hold Старый код', w=['down', 'hold Старый код']),
         'tasks': (app('to today.all', 'tap today.all', 'sleep 1'), web('#/tasks')), 'tasks-2': (app('to today.all', 'tap today.all', 'sleep 1', 'up'), web('#/tasks', 'up')),
+        'tasks-hold': (app('to today.all', 'tap today.all', 'sleep 1', 'hold Поливать сад без нас'), web('#/tasks', 'hold Поливать сад без нас')),
+        'task-new-one': (app('to today.all', 'tap today.all', 'sleep 1', 'tap Новая задача', 'sleep 1'), web('#/tasks/new')),
+        'history': (app(*HISTORY), web('#/history')), 'history-2': (app(*HISTORY, 'up'), web('#/history', 'up')),
+        'stats': (app(*HISTORY, 'tap Статистика', 'sleep 1'), web('#/history/stats')), 'stats-2': (app(*HISTORY, 'tap Статистика', 'sleep 1', 'up'), web('#/history/stats', 'up')),
+        'feed': (app('to today.feed', 'tap today.feed', 'sleep 1'), web('#/feed')),
+        'at-once': (app('tap Задачи', 'tap Сколько сразу', 'sleep 1', at='-openChat|' + CARDS), web(f'#/chat/{CARDS}/tasks', 'tap At once', 'sleep 1')),
         'task-asks': task(GARDEN, 'T-b3wait'), 'task-asks-2': task(GARDEN, 'T-b3wait', 'up', 'up'), 'task-new': task('aaaaaaaa-1111-4222-8333-444444444444', 'T-uuzmj6'),
         'task-done': task(GARDEN, 'hgm-chng22'), 'task-done-2': task(GARDEN, 'hgm-chng22', 'up', 'up'), 'task-runs': task('01aaaaaa-1111-4222-8333-444444444444', 'T-t1axyz'),
         'usage-of': (app('sleep 1', 'up', 'tap garden', at='-demoUsage|YES'), web('#/usage', 'up', 'tap garden')),
