@@ -71,10 +71,8 @@ The site, a line of its own at the end of `.apps` (`src/page.html`, `src/lang/*.
 
 In this order, each with the user's yes:
 
-1. **The releases, 0.1.2 of all** (`docs/release.md`): the server first, then the window for Linux and the Mac app (not Android: its key has no second copy yet), which nobody sees until the relay says so.
-   0.1.1 still sends the start of a new project's first message to the relay, which no longer knows that call (404, nothing kept), and can't delete a project on macOS 13 and 14.
-2. **The relay** (branch `relay-0.1.2` until then: the apps' versions, the new words of the policy): `REPORT_MAIL` set and `OPENROUTER_KEY` unset (`docs/mine.md`), then `homebase deploy`.
-   Without `REPORT_MAIL` reports of problems wait on its disk, a month at most, and the app says "Sent" all the same; once it's set, they go out at once.
+1. ~~The releases, 0.1.2~~: out since Jan 1 (hgm-u9x3ky), the server, the window for Linux and the Mac app. Not Android: its key has no second copy off this Mac yet.
+2. ~~The relay~~: deployed the same day, `REPORT_MAIL` set, `OPENROUTER_KEY` unset; a report sent as a trial went out as a letter.
 3. **The app on their iPhone**: TestFlight (`docs/release.md`, For TestFlight), or for now the page at `https://web.lunokod.app`, which needs the server of step 1.
 4. The address for invitations, then the README and the site.
 5. Letters from `lunokod.app`: nicer, and nobody needs it to begin, as the email is optional.
