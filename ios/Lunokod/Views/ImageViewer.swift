@@ -120,7 +120,7 @@ struct ImageViewer: View {
 }
 
 /// Dark glass with a thin rim: it reads on light pictures as well as dark ones.
-private struct GlassCircle: ViewModifier {
+struct GlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(width: 38, height: 38)

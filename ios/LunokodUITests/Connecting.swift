@@ -21,7 +21,7 @@ final class Connecting: XCTestCase {
     }
 
     private func allow() { // notifications, at the first connection; the local network
-        let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
         if b.waitForExistence(timeout: 6) { b.tap() }
     }
 
@@ -32,6 +32,29 @@ final class Connecting: XCTestCase {
         shot(app, "first")
         XCTAssertTrue(app.digitsField().waitForExistence(timeout: 5))
         shot(app, "first-digits")
+    }
+
+    /// The camera's screen (the simulator has no camera: black): the cross leads back to the page, its button to the digits with the keyboard.
+    func testCamera() {
+        let app = start()
+        let scan = app.buttons["pair.scan"], close = app.buttons["scan.close"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 15))
+        scan.tap()
+        allow()
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        sleep(1)
+        shot(app, "camera")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["pair.digits"].exists)
+        scan.tap()
+        XCTAssertTrue(app.buttons["scan.byHand"].waitForExistence(timeout: 10))
+        app.buttons["scan.byHand"].tap()
+        XCTAssertTrue(app.textFields["pair.digits"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("481")
+        XCTAssertEqual((app.textFields["pair.digits"].value as? String)?.filter { $0 != " " }, "481")
+        shot(app, "camera-digits")
     }
 
     /// LUNOKOD_DIGITS: a wrong code first, then the right one.

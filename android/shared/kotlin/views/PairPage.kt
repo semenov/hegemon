@@ -2,6 +2,7 @@ package app.lunokod
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +44,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -93,20 +97,32 @@ private const val installCommand = "curl -fsSL https://lunokod.semenov.ai/instal
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 PairHere(tying, again)
-                if (scanning && going == null) Scanner(Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 300.dp).clip(RoundedCornerShape(22.dp))) { code ->
-                    if (PairLink.of(code) != null) { scanning = false; tying.typed(code) }
-                } else if (going == null && !byHand) MainButton(tr("Scan the code", "Сканировать код")) { scanning = true }
+                if (going == null && !byHand) MainButton(tr("Scan the code", "Сканировать код")) { scanning = true }
                 if (going != null) Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Text(if (going.isEmpty()) tr("Connecting…", "Подключаюсь…") else tr("Connecting to $going…", "Подключаюсь к $going…"), style = ui(16))
                 }
                 if (byHand) Digits(typed, enabled = going == null, changed = { tying.error = null }) { tying.typed(typed.text.toString()) }
-                else if (going == null) QuietButton(tr("Type the digits", "Ввести цифры")) { scanning = false; byHand = true }
+                else if (going == null) QuietButton(tr("Type the digits", "Ввести цифры")) { byHand = true }
                 tying.error?.let { Text(it, style = ui(14, color = Theme.red)) }
                 // Not in the way of the first time
                 if (again == null) Text(withCode(tr("Lunokod is on the computer already? `~/.local/bin/lunokod pair` shows a new code.", "Lunokod на компьютере уже стоит? Новый код покажет `~/.local/bin/lunokod pair`.")), style = quiet(13.5))
             }
         }
+    }
+    if (scanning && going == null) ScanScreen({ scanning = false }, { scanning = false; byHand = true }) { code ->
+        if (scanning && PairLink.of(code) != null) { scanning = false; tying.typed(code) }
+    }
+}
+
+/** The camera on the whole screen: within the page it came up below the edge, out of sight. The cross and the phone's "back" close it. */
+@Composable private fun ScanScreen(close: () -> Unit, digits: () -> Unit, found: (String) -> Unit) = Dialog(close, wholeScreen) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Scanner(Modifier.fillMaxSize(), found)
+        val words = tr("Close", "Закрыть")
+        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(role = Role.Button, onClick = close)
+            .size(48.dp).semantics { contentDescription = words }, Alignment.Center) { Sign(Glyph.Cross, 16, Color.White) }
+        QuietButton(tr("Type the digits", "Ввести цифры"), Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp).widthIn(max = 420.dp).fillMaxWidth(), digits)
     }
 }
 

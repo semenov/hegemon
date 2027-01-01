@@ -54,7 +54,7 @@ PORT=$P DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:$P 
 # in the server's config.json: "relay": "ws://127.0.0.1:$P"; in the app: -relay ws://127.0.0.1:$P (the number itself)
 ```
 
-`Connecting` (`testFirst`, `testDigits`, `testDevices`, `testEmail`) goes through it, with `LUNOKOD_RELAY`, `LUNOKOD_DIGITS` (from `lunokod pair --no-wait`), `LUNOKOD_OTHER`, `LUNOKOD_RU`, `LUNOKOD_SHOTS`.
+`Connecting` (`testFirst`, `testCamera`, `testDigits`, `testDevices`, `testEmail`) goes through it, with `LUNOKOD_RELAY`, `LUNOKOD_DIGITS` (from `lunokod pair --no-wait`), `LUNOKOD_OTHER`, `LUNOKOD_RU`, `LUNOKOD_SHOTS`.
 `Connecting/testWhy` (why there's no connection, connecting a removed device again) needs `tools/break-connection.sh <dir> <port> <sim>` beside it, with `relayd` and `lunokod` built into `<dir>`:
 it starts both, ties the simulator, and stops, starts and revokes what the test asks for; `LUNOKOD_SHOTS=<dir>/shots`, `LUNOKOD_RELAY=ws://127.0.0.1:<port>`; `touch <dir>/stop` ends it. In a newly installed app the page about working directly comes after the code, and the test taps Continue there (`why-direct`).
 `DirectWay` (tied and working without the relay, then out of the house and back in the middle of an answer): `tools/two-ways.sh <dir> <port>` beside it, `<dir>` with `relayd` and `lunokod`; `LUNOKOD_RELAY=ws://127.0.0.1:<port>`, `LUNOKOD_LINK=<dir>/link.txt`, `LUNOKOD_SHOTS=<dir>/shots`, `LUNOKOD_RU=1`; the app newly installed. Which way it went is in the app's `probe.log`. `LUNOKOD_E2E_WAY=ws://<address>:<port>` takes the Go client past the relay.

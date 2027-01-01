@@ -18,6 +18,8 @@ struct PairView: View {
     @State private var connecting: String? // the computer's name, "" while it isn't known
     @State private var error: String?
     @State private var scanning = false
+    /// What the camera's screen was left for, done once it's gone: this page may have to close too, or bring the keyboard.
+    @State private var left: (() -> Void)?
     /// The camera was refused: the scanner would be an empty box.
     @State private var blind = false
     @State private var byHand = false
@@ -33,6 +35,15 @@ struct PairView: View {
     private var mac: Bool { ProcessInfo.processInfo.isMacCatalystApp }
 
     var body: some View {
+        content
+            #if !targetEnvironment(macCatalyst)
+            .fullScreenCover(isPresented: $scanning, onDismiss: { left?(); left = nil }) {
+                ScanScreen { l in left = { start(l) }; scanning = false } digits: { left = { type() }; scanning = false }
+            }
+            #endif
+    }
+
+    @ViewBuilder private var content: some View {
         if let l = tells {
             LaunchPage {
                 Beacon(mode: .unread, size: 16)
@@ -83,13 +94,7 @@ struct PairView: View {
                     .accessibilityIdentifier("pair.thisMac")
                 }
                 #else
-                if scanning, DataScannerViewController.isSupported {
-                    QRScanner { code in
-                        if let l = PairLink(code) { scanning = false; start(l) }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .frame(height: 300)
-                } else if connecting == nil, !byHand {
+                if connecting == nil, !byHand {
                     Button {
                         Haptics.tap()
                         typing = false
@@ -100,7 +105,7 @@ struct PairView: View {
                     .buttonStyle(AmberButton())
                     .accessibilityIdentifier("pair.scan")
                 }
-                if blind, !scanning, connecting == nil {
+                if blind, connecting == nil {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(tr("Lunokod isn't allowed to use the camera. Allow it in the settings, or type the digits.", "У Lunokod нет доступа к камере. Разрешите его в настройках или введите цифры."))
                             .font(.ui(14)).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
@@ -125,7 +130,7 @@ struct PairView: View {
                 if mac || byHand {
                     digits.padding(.bottom, typing ? 14 : 0).id("field").disabled(connecting != nil) // stays where it is: taken away and put back it lost what was typed next
                 } else if connecting == nil {
-                    Button { Haptics.tap(); scanning = false; byHand = true; typing = true } label: {
+                    Button { Haptics.tap(); type() } label: {
                         Text(tr("Type the digits", "Ввести цифры")).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(QuietButton())
@@ -174,7 +179,7 @@ struct PairView: View {
             if let t = UserDefaults.standard.string(forKey: "demoPaste") { typed = t; byHand = true } // -demoPaste <text>: the field filled
             #endif
         }
-        .onChange(of: link) { if let link { start(link) } }
+        .onChange(of: link) { if let link { scanning = false; start(link) } }
         #if targetEnvironment(macCatalyst)
         .task {
             // Only offered, and only if it isn't there yet. At the first launch the choice before this page looks for it.
@@ -314,11 +319,14 @@ struct PairView: View {
         return stride(from: 0, to: digits.count, by: 3).map { i in String(digits.dropFirst(i).prefix(3)) }.joined(separator: " ")
     }
 
+    private func type() { byHand = true; typing = true }
+
     private func scan() {
         error = nil
         Task {
             let may = await AVCaptureDevice.requestAccess(for: .video) // asks once, then answers by itself
-            withAnimation(.snappy) { (scanning, blind) = (may, !may) }
+            scanning = may
+            withAnimation(.snappy) { blind = !may }
         }
     }
 
@@ -363,12 +371,58 @@ struct PairView: View {
 }
 
 #if !targetEnvironment(macCatalyst)
-struct QRScanner: UIViewControllerRepresentable {
+/// The camera on the whole screen: within the page it came up below the edge, out of sight (the user, Jan 1).
+private struct ScanScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    let found: (PairLink) -> Void
+    let digits: () -> Void
+    @State private var done = false // the camera goes on reading while the screen goes away
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if DataScannerViewController.isSupported { // not in the simulator
+                QRScanner { code in
+                    if !done, let l = PairLink(code) { done = true; found(l) }
+                }
+                .ignoresSafeArea()
+            }
+            RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.75), lineWidth: 3)
+                .frame(width: 250, height: 250).allowsHitTesting(false).accessibilityHidden(true)
+            VStack(spacing: 18) {
+                HStack {
+                    Spacer()
+                    Button { Haptics.tap(); dismiss() } label: {
+                        Image(systemName: "xmark").font(.ui(15, .bold)).foregroundStyle(.white).modifier(GlassCircle())
+                            .frame(width: 48, height: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel(tr("Close", "Закрыть"))
+                    .accessibilityIdentifier("scan.close")
+                }
+                Spacer()
+                Text(tr("Point the camera at the code, or type the digits under it.", "Наведите камеру на код или введите цифры под ним."))
+                    .font(.ui(16, .medium)).foregroundStyle(.white).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.black.opacity(0.55), in: .rect(cornerRadius: 14, style: .continuous))
+                Button { Haptics.tap(); digits() } label: { Text(tr("Type the digits", "Ввести цифры")).frame(maxWidth: .infinity) }
+                    .buttonStyle(QuietButton())
+                    .frame(maxWidth: 420)
+                    .accessibilityIdentifier("scan.byHand")
+            }
+            .padding(.horizontal, 16).padding(.bottom, 16)
+        }
+    }
+}
+
+private struct QRScanner: UIViewControllerRepresentable {
     let onCode: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
-                                           qualityLevel: .balanced, isHighlightingEnabled: true)
+                                           qualityLevel: .balanced, isGuidanceEnabled: false, isHighlightingEnabled: true) // the words on the screen are ours
         vc.delegate = context.coordinator
         try? vc.startScanning()
         return vc
