@@ -138,7 +138,7 @@ function Compact({ it }: { it: Item }) {
   const [open, set] = useState(false), agent = engineTitle(useChat()!.model.meta.engine), at = (it.text ?? "").indexOf(": "), sizes = at < 0 ? "" : it.text!.slice(at + 2).replace(" tokens", tr(" tokens", " токенов"))
   if (it.auto) return <div className="anew small muted line center"><Icon of="squeeze" size={13} />{[tr("Compacted", "Разговор сжат"), sizes].filter(Boolean).join(" · ")}</div>
   return <div className="card left compact"><div><div className="line strong"><Icon of="squeeze" size={15} color="var(--violet)" />{tr(`What ${agent} remembers`, `Что помнит ${agent}`)}</div>
-      {sizes && <div className="faint small">{tr(`Compacted ${sizes}`, `Сжат: ${sizes}`)}</div>}</div>
+      {sizes && <div className="faint small">{tr(`Compacted ${sizes}`, "Сжат: " + sizes)}</div>}</div>
     {!it.summary ? <div className="muted">{trc(`${agent} compacted the conversation; its summary isn't on the Mac.`, `${agent} сжал разговор; пересказа на Маке нет.`)}</div> : <>
       {open ? <Text of={it.summary} /> : <div className="muted clamp3">{preview(it.summary)}</div>}
       <button className="link violet" aria-expanded={open} onClick={() => set(!open)}>{open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ")}</button></>}</div>
