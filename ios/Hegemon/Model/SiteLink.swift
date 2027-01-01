@@ -2,18 +2,14 @@ import Foundation
 
 /// Links to what a project shows in a browser on the computer: `http://localhost:5173/`, or a page among its files (docs/site.md).
 enum SiteLink {
-    private static let hosts: Set<String> = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1", mac]
+    private static let hosts: Set<String> = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1", host]
 
-    /// WebKit on macOS never asks a proxy for `localhost` itself, only for names under it: a Mac asks for its page by such a name (docs/site.md).
-    private static let mac = "site.localhost"
-    #if targetEnvironment(macCatalyst)
-    static let host = mac
-    #else
-    static let host = "localhost"
-    #endif
+    /// WebKit on a Mac never asks a proxy for `localhost` itself, and on a real iPhone it looks the same (not in the simulator), only for names under it:
+    /// so a page is asked for by such a name (docs/site.md).
+    static let host = "site.localhost"
 
     /// Any of these names, as a proxy hears them.
-    static func isOurs(_ host: String) -> Bool { host == "localhost" || host == mac }
+    static func isOurs(_ host: String) -> Bool { host == "localhost" || host == self.host }
 
     /// What the web view is to load for an address of `of`.
     static func inside(_ url: URL) -> URL {

@@ -2,6 +2,7 @@ import XCTest
 
 /// A project's sites opened from its chat and a task's report (docs/site.md, Trying it): with tools/site.sh running.
 /// TOWER_SHOTS=<dir> saves screenshots there, TOWER_WEB=<the project's web folder> changes a module on the go. SLOW=1: over a slow wire. TOWER_RU=1.
+/// NOPROXY=1: testPage by the way without the proxy.
 final class SiteLook: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var app: XCUIApplication!
@@ -11,7 +12,7 @@ final class SiteLook: XCTestCase {
         continueAfterFailure = true
         guard env["TOWER_SHOTS"] != nil else { throw XCTSkip("TOWER_SHOTS not set") }
         app = XCUIApplication()
-        app.launchArguments = ["-directAsked", "YES", "-openChat", chat] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+        app.launchArguments = ["-directAsked", "YES", "-openChat", chat] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"]) + (env["NOPROXY"] == nil ? [] : ["-siteNoProxy", "YES"])
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"] // notifications, after a fresh install
         if allow.waitForExistence(timeout: 4) { allow.tap() }
@@ -99,7 +100,7 @@ final class SiteLook: XCTestCase {
     func testPlace() {
         for report in [false, true] {
             app.terminate()
-            app.launchArguments = (report ? ["-demoTask", chat + "/T-hgm-site22"] : ["-openChat", chat]) + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+            app.launchArguments = (report ? ["-demoTask", chat + "/T-hgm-site22"] : ["-openChat", chat]) + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"]) + (env["NOPROXY"] == nil ? [] : ["-siteNoProxy", "YES"])
             app.launch()
             open("страница"); says("script: works")
             let web = app.webViews.firstMatch, box = app.descendants(matching: .any)["composer.quote"].firstMatch
@@ -132,7 +133,7 @@ final class SiteLook: XCTestCase {
 
     func testReport() {
         app.terminate()
-        app.launchArguments = ["-demoTask", chat + "/T-hgm-site22"] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"])
+        app.launchArguments = ["-demoTask", chat + "/T-hgm-site22"] + (env["TOWER_RU"] == nil ? [] : ["-AppleLanguages", "(ru)"]) + (env["NOPROXY"] == nil ? [] : ["-siteNoProxy", "YES"])
         app.launch()
         open("страница"); says("Built page"); shot("report"); close()
     }

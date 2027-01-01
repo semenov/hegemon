@@ -13,11 +13,13 @@ final class SitePipe: @unchecked Sendable {
     }
 
     private final class Stream {
-        let id: Int, port: Int, nw: NWConnection
+        let id: Int, port: Int
+        /// Where the bytes go: a connection of the web view's, or `gives`, for a page asked for without the proxy (nil: the end).
+        let nw: NWConnection?, gives: ((Data?) -> Void)?
         var out = 0 // on its way to the computer
         var reading = false, over = false, last = false
         var coming = 0 // from the computer, not yet with the web view
-        init(id: Int, port: Int, nw: NWConnection) { (self.id, self.port, self.nw) = (id, port, nw) }
+        init(id: Int, port: Int, nw: NWConnection?, gives: ((Data?) -> Void)? = nil) { (self.id, self.port, self.nw, self.gives) = (id, port, nw, gives) }
     }
 
     private static let window = 256 << 10, piece = 32 << 10
@@ -29,6 +31,7 @@ final class SitePipe: @unchecked Sendable {
     private var listener: NWListener?
     private var streams: [Int: Stream] = [:]
     private var next = 1
+    private var told: Set<String> = [] // steps in the log, each once: only on q
     private let outbox: AsyncStream<(Int, Data)>.Continuation
     private var tasks: [Task<Void, Never>] = []
     /// Why a port didn't open last: "stopped", "refused", "lost". Told on the main thread.
@@ -74,6 +77,7 @@ final class SitePipe: @unchecked Sendable {
             }
             l.start(queue: q)
         }
+        Log.add("site: the proxy listens on \(Int(port.rawValue))")
         q.async { self.listener?.cancel(); self.listener = l }
         var proxy = ProxyConfiguration(socksv5Proxy: .hostPort(host: "127.0.0.1", port: port))
         proxy.applyCredential(username: user, password: password)
@@ -87,15 +91,53 @@ final class SitePipe: @unchecked Sendable {
         q.async {
             self.listener?.cancel()
             self.listener = nil
-            for s in self.streams.values { s.nw.cancel() }
-            self.streams = [:]
+            for s in Array(self.streams.values) { self.finish(s) }
         }
         Task { [conn] in await conn.close() }
+    }
+
+    /// How far a page got: when it doesn't open, this says where it stopped.
+    private func step(_ words: LogWords) {
+        if told.insert(words.all).inserted { Log.add("site: \(words)") }
+    }
+
+    // MARK: Without the proxy
+
+    /// Asks for a file of the project's pages by itself, for `SitePlain`. `gives` is called on the pipe's queue: the answer as it comes from the
+    /// computer, head and all, then nil. Returns what stops it.
+    func get(_ request: Data, _ gives: @escaping @Sendable (Data?) -> Void) -> @Sendable () -> Void {
+        let id = q.sync { () -> Int in
+            let s = Stream(id: next, port: 80, nw: nil, gives: gives)
+            next += 1
+            streams[s.id] = s
+            post(s.id, ["open": target(80)])
+            post(s.id, ["d": request.base64EncodedString()])
+            return s.id
+        }
+        return { [weak self] in
+            self?.q.async {
+                guard let self, let s = self.streams[id] else { return }
+                self.post(id, ["end": true])
+                self.finish(s)
+            }
+        }
+    }
+
+    private func target(_ port: Int) -> [String: Any] {
+        var to: [String: Any] = ["port": port]
+        switch source {
+        case .port(let chat): to["chat"] = chat
+        case .page(let chat, let project, let page, let copy):
+            if port == 80 { (to["page"], to["copy"], to["project"], to["port"]) = (page, copy, project, nil) }
+            to["chat"] = chat
+        }
+        return to
     }
 
     // MARK: The web view's side
 
     private func greet(_ nw: NWConnection) {
+        step("the web view came to the proxy")
         nw.start(queue: q)
         read(nw, 2) { [self] head in
             guard head[0] == 5 else { return nw.cancel() }
@@ -121,20 +163,14 @@ final class SitePipe: @unchecked Sendable {
             read(nw, Int(h[4]) + 2) { [self] rest in
                 let host = String(decoding: rest.dropLast(2), as: UTF8.self).lowercased()
                 let port = Int(rest[rest.count - 2]) << 8 | Int(rest[rest.count - 1])
+                step("asked for port \(port), ours \(SiteLink.isOurs(host))")
                 guard SiteLink.isOurs(host) else { return answer(nw, [5, 2, 0, 1, 0, 0, 0, 0, 0, 0], close: true) }
                 // Said to be open at once: waiting for the computer would cost a way there and back for each connection.
                 answer(nw, [5, 0, 0, 1, 0, 0, 0, 0, 0, 0])
                 let s = Stream(id: next, port: port, nw: nw)
                 next += 1
                 streams[s.id] = s
-                var to: [String: Any] = ["port": port]
-                switch source {
-                case .port(let chat): to["chat"] = chat
-                case .page(let chat, let project, let page, let copy):
-                    if port == 80 { (to["page"], to["copy"], to["project"], to["port"]) = (page, copy, project, nil) }
-                    to["chat"] = chat
-                }
-                post(s.id, ["open": to])
+                post(s.id, ["open": target(port)])
                 more(s)
             }
         }
@@ -154,9 +190,9 @@ final class SitePipe: @unchecked Sendable {
 
     /// Reads on as long as the computer keeps up.
     private func more(_ s: Stream) {
-        guard !s.reading, !s.over, s.out + Self.piece <= Self.window else { return }
+        guard let nw = s.nw, !s.reading, !s.over, s.out + Self.piece <= Self.window else { return }
         s.reading = true
-        s.nw.receive(minimumIncompleteLength: 1, maximumLength: Self.piece) { [self] d, _, end, error in
+        nw.receive(minimumIncompleteLength: 1, maximumLength: Self.piece) { [self] d, _, end, error in
             s.reading = false
             guard !s.over else { return }
             if let d, !d.isEmpty {
@@ -173,7 +209,8 @@ final class SitePipe: @unchecked Sendable {
     private func finish(_ s: Stream) {
         s.over = true
         streams[s.id] = nil
-        s.nw.cancel()
+        s.nw?.cancel()
+        s.gives?(nil)
     }
 
     // MARK: The computer's side
@@ -196,17 +233,23 @@ final class SitePipe: @unchecked Sendable {
                 more(s)
             }
             if let bytes, !bytes.isEmpty {
-                s.coming += 1
-                // Acknowledged once the web view has it: a page that takes its time holds the computer back.
-                s.nw.send(content: bytes, completion: .contentProcessed { [self] e in
-                    s.coming -= 1
-                    guard !s.over else { return }
-                    if e == nil { post(id, ["got": bytes.count]) } else { finish(s); post(id, ["end": true]) }
-                    if s.last, s.coming == 0 { bye(s) }
-                })
+                step("the computer answers")
+                if let gives = s.gives {
+                    gives(bytes)
+                    post(id, ["got": bytes.count])
+                } else if let nw = s.nw {
+                    s.coming += 1
+                    // Acknowledged once the web view has it: a page that takes its time holds the computer back.
+                    nw.send(content: bytes, completion: .contentProcessed { [self] e in
+                        s.coming -= 1
+                        guard !s.over else { return }
+                        if e == nil { post(id, ["got": bytes.count]) } else { finish(s); post(id, ["end": true]) }
+                        if s.last, s.coming == 0 { bye(s) }
+                    })
+                }
             }
             if end {
-                if let why { tell(s.port, why) }
+                if let why { step("ended, \(ours: ["stopped", "refused"].contains(why) ? why : "?")"); tell(s.port, why) }
                 s.last = true
                 if s.coming == 0 { bye(s) }
             }
@@ -215,10 +258,11 @@ final class SitePipe: @unchecked Sendable {
 
     /// The end as a server says it, after all that came before.
     private func bye(_ s: Stream) {
+        guard let nw = s.nw else { return finish(s) }
         s.over = true
         streams[s.id] = nil
-        s.nw.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [q] _ in
-            q.asyncAfter(deadline: .now() + 2) { s.nw.cancel() }
+        nw.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [q] _ in
+            q.asyncAfter(deadline: .now() + 2) { nw.cancel() }
         })
     }
 

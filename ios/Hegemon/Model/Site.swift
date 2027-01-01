@@ -191,6 +191,9 @@ final class Site: NSObject {
             if mac.kind != .demo { SiteData.note(key, of: mac.id) }
             let store = data ?? WKWebsiteDataStore(forIdentifier: key)
             store.proxyConfigurations = [proxy]
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "siteNoProxy") { store.proxyConfigurations = [] } // as on an iPhone that doesn't ask it (docs/site.md, Trying it)
+            #endif
             data = store
             let v = view ?? web(store)
             view = v
@@ -211,6 +214,7 @@ final class Site: NSObject {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = store
         c.allowsInlineMediaPlayback = true
+        if case .page = place { c.setURLSchemeHandler(SitePlain { [weak self] in self?.pipe }, forURLScheme: SitePlain.scheme) }
         let v = WKWebView(frame: .zero, configuration: c)
         v.navigationDelegate = self
         v.uiDelegate = self
@@ -269,6 +273,12 @@ final class Site: NSObject {
         if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain", e.code == 102 { return } // a download that was turned down, a link that opened elsewhere
         Log.add("site: \(ours: e.domain) \(e.code), \(refused.map { "\($0.port) \($0.why)" as LogWords } ?? "-")")
+        // The proxy wasn't asked, or didn't do: a page from the files has a way without it (SitePlain).
+        if refused == nil, case .page = place, let view, let asked = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let url = SitePlain.url(asked) {
+            Log.add("site: the page goes without the proxy")
+            view.load(URLRequest(url: url))
+            return
+        }
         switch refused?.why {
         case "stopped": Task { await look() }
         case "refused": phase = .busy
@@ -288,6 +298,7 @@ extension Site: WKNavigationDelegate, WKUIDelegate {
         guard let url = action.request.url else { return .cancel }
         switch url.scheme?.lowercased() {
         case "about", "blob", "data": return .allow
+        case SitePlain.scheme: if case .page = place { return .allow } else { return .cancel }
         case "http", "https":
             guard let own = SiteLink.of(url.absoluteString).map(SiteLink.inside) else {
                 // The page stays what it is: another site's link opens in the browser. In a frame, a map or a video, it's a part of the page.

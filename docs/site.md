@@ -7,10 +7,14 @@ sees nothing new and has no path of its own for it, nothing is published, no tun
 
 - **The page has its real address**, `http://localhost:5173/`, not a rewritten one: a site's own absolute paths, WebSockets and what it keeps work as in a browser. The web view gets a proxy (`WKWebsiteDataStore.proxyConfigurations`, SOCKS5 on the device's own loopback, with a password), and
   the proxy passes the bytes. Tried and dropped: serving pages by a scheme of our own (`WKURLSchemeHandler`): no WebSocket, no cookies, no secure context.
-- **On a Mac the name is `site.localhost`** (`SiteLink.host`): WebKit on macOS never gives `localhost` itself to a proxy, whatever `matchDomains` says, and the page "couldn't connect" (tried Dec 31);
-  names under it, it does. The chat and what goes to the agent have `localhost`.
+- **The name inside is `site.localhost`** (`SiteLink.host`): WebKit on macOS never gives `localhost` itself to a proxy, whatever `matchDomains` says, and the page "couldn't connect" (tried Dec 31); names under it, it does.
+  A real iPhone seems to do the same (Jan 1, iOS 27.2.1, hgm-ccwdz3: -1004 in 0.1 s, the proxy wasn't asked), **and the simulator doesn't**: there both names go to the proxy, on 26.5 and 27.3. So it's one name everywhere.
+  The chat and what goes to the agent have `localhost`.
   Plain http to such a name has to be allowed: `NSExceptionDomains` in `project.yml`, `NSAllowsLocalNetworking` isn't enough for it.
-  Only for a Mac that looks at another computer: on the computer itself the browser opens the site. Not solved: a page that calls `http://localhost:<another port>` by its full address goes to that Mac itself.
+  On a Mac only when it looks at another computer: on the computer itself the browser opens the site. Not solved: a page that calls `http://localhost:<another port>` by its full address goes to the device itself.
+- **A page from the files has a second way, without the proxy** (`Net/SitePlain.swift`): if its address doesn't load, whatever the reason, it's asked for anew by `hegemon-page://localhost/...`, a scheme of ours, over the same tunnel and from the same handler on the computer, so with the same refusals.
+  Not for a project's server: no WebSocket and no cookies there.
+- **Each step is in the app's log**, "site: ...": the proxy listens, the web view came to it, what it asked for, the computer answers, the error's code. From the phone: `Documents/probe.log` (`Net/Log.swift`), copied without starting the app.
 - **Only what there's a reason for opens** (`owns` in `site.go`). The port's listener, or a program above it, was started by a chat or a task of this project (`HEGEMON_CHAT`), or by us for a look, or it works in the project's folder or a copy of it. One that another project's chat started never does; nor does Lunokod's own.
   It's asked anew for each connection of the page, so a page can't reach other ports either, nor the home network: the proxy takes only `localhost`. The rest of the internet the page gets from the phone itself, as any page does.
 - **The agent says how a site is started**: `hegemon site --port 5173 -- npm run dev`. The command is tried at once in the agent's own session, stopped and noted (`state/sites.json`). So agents still clean up after themselves, and the site opens weeks later. **The user's tap starts it**: the first time the command is shown and there's a button, afterwards the link
@@ -55,11 +59,12 @@ The app has long shown `![…](path)` in a report, and nobody had told the agent
 
 ## The code
 
-Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams),
+Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams), `Net/SitePlain.swift` (a page without the proxy),
 `Model/Site.swift`, `Views/SitePage.swift`; `Model/SitePlace.swift` and `Views/SitePointing.swift` for places. In the background iOS takes the proxy's socket away: on return it's opened anew and the page stays as it was. Protocol: `docs/protocol.md`, Sites.
 
 ## Trying it
 
 `tools/site.sh <dir> <port> <simulator>` in the background: a project with Vite, a built page, somebody else's port 18499, a command that fails, a relay and a server; `KBPS=400` makes the wire slow. Then the UI test `SiteLook` (`TOWER_SHOTS`, `TOWER_WEB=<dir>/projects/shop/web`; `SLOW=1`); `touch <dir>/stop` ends it.
+`NOPROXY=1` with `SiteLook/testPage`: the web view isn't told of the proxy, as on a phone that doesn't ask it, and the page comes by the second way.
 **The simulator shares the Mac's localhost**, so a page that opens there doesn't prove that it went by the proxy: what does is "foreign: refused" on the page, whose port is open on the Mac.
 Server: `TestSite*`, `TestTunnel*`, `TestTrySite`.
