@@ -43,7 +43,6 @@ Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
 - Lists of tasks, history, statistics, a new task: tasks.
 - A task's page: task.
 - Files and changes: files.
-- Going from screen to screen with a motion: no pictures.
 - Looking at pictures: pinch, pull, turning: picture.
 
 The numbers: `hegemon task list`, they begin with "Веб:".
