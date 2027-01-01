@@ -28,6 +28,7 @@ passed=$HOME/Library/Caches/lunokod-tests-passed
 [[ $(uname) = Darwin ]] || passed=${XDG_CACHE_HOME:-$HOME/.cache}/lunokod-tests-passed
 if [[ -z $LUNOKOD_HEAVY || -z $LUNOKOD_WORDS ]]; then
   ../tools/words.py || exit 1 # the words of the iPhone's app, of Android's and of the browser's page, a second
+  python3 ../tools/old-name.py || exit 1 # the names from before: only where docs/renaming.md has them, a second
   ../tools/web.sh --check || exit 1 # the browser's page in the server is the one in web/, an instant
   ../tools/manual.py || exit 1 # the docs for people: links, pictures, the words of the screens, a second
   python3 ../tools/notes-check.py || exit 1 # the notes: CLAUDE.md's size, files that are named but gone, a second

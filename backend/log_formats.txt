@@ -323,6 +323,7 @@ relay: connected to %s as %s
 relay: it's from before /v1/about, and works as it did
 relay: paired %s (%s)
 relay: what it can isn't known: %v
+renaming a project: %v
 reply %s %s: %v
 req %d %s %s
 request for %s of %s: %v

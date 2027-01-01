@@ -253,6 +253,9 @@ func answerLocal(r localRequest) (a localReply) {
 }
 
 func handleLocal(r localRequest) (string, error) {
+	if r.Cmd == "projects" && r.To == "rename" {
+		return renameLater(r.Project, r.Title)
+	}
 	if r.Cmd == "projects" {
 		return projectsText(), nil
 	}

@@ -29,7 +29,7 @@ const helpText = `lunokod: the part of Lunokod that works on this ` + computer +
   lunokod describe   describe projects for the picker (those without one, or the named ones)
   lunokod dictations how much was dictated and what it cost, by day; lunokod dictations <days>
   lunokod secret     secrets from the phone, for commands: list, name, run, write, rm
-  lunokod projects   list projects
+  lunokod projects   list projects; lunokod projects rename <project> <new name>: its folder too, once nobody works there
   lunokod add        make this folder a project in the app, wherever it lies; lunokod add <folder> [--name <name>]
                      (moved it? lunokod add <where it is now> --as <project>)
   lunokod models     the agents' models and their levels, for lunokod task; lunokod models <agent>

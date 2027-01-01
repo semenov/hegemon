@@ -83,7 +83,7 @@ func main() {
 	case "secret":
 		err = cmdSecret(os.Args[2:])
 	case "projects":
-		err = askServer(localRequest{Cmd: "projects"})
+		err = cmdProjects(os.Args[2:])
 	case "add":
 		err = cmdAdd(os.Args[2:])
 	case "models":

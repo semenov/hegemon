@@ -30,6 +30,13 @@ what has the old name on purpose. `tools/old-name.py` finds the old name everywh
 - The links at the old paths stay: chats, transcripts, git and the user's scripts name files by them.
 - A scratch server moves nothing. To try the whole: another `HOME`, `LUNOKOD_SERVICE` and `LUNOKOD_OLD_SERVICE`.
 
+- Tried in a clean Mac: `tools/vm.sh test renamed cut` (an update from a release; by `make install`, with the server killed all the while).
+
+## The projects' folders
+
+`~/Dev/hegemon` is `~/Dev/lunokod` and `~/Dev/hegemon-site` is `~/Dev/lunokod-site`, renamed as any project is, with the chat, the tasks, the
+copies and Claude's conversations. From inside a project: `lunokod projects rename <project> <new name>` waits until nobody works there.
+
 ## The apps
 
 - **iPhone.** Another id is another app: tied anew, asked anew about notifications. The old one goes on beside it. The relay finds out which

@@ -1349,6 +1349,7 @@ func reapIdle() {
 		}
 		reapCodex()
 		reapOpenCode()
+		renamesDue()
 	}
 }
 
