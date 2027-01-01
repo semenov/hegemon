@@ -22,6 +22,10 @@ final class Drive: XCTestCase {
             app = XCUIApplication()
             app.launchArguments = rest.split(separator: "|").map(String.init)
             app.launch()
+        case "safari": // safari [<address>]: what follows is done there, till "launch" or "app"
+            app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            if let u = URL(string: rest), !rest.isEmpty { app.open(u) } else { app.activate() }
+        case "app": app = XCUIApplication(); app.activate()
         case "tap", "hold": // tap <identifier, label or a part of it>
             for _ in 0..<6 {
                 if let e = find(rest) { word == "tap" ? e.tap() : e.press(forDuration: 1.2); return "ok" }

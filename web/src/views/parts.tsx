@@ -62,23 +62,44 @@ export function Press({ children, main, onClick, off, small, danger }: { childre
 export const IconPress = ({ of, label, onClick, size = 18 }: { of: Sign; label: string; onClick(): void; size?: number }) =>
   <button className="icon-press" aria-label={label} title={label} onClick={onClick}><Icon of={of} size={size} /></button>
 
+const sheet = matchMedia("(max-width: 799px)")
 /** A window over the page. The browser's own: focus, Esc and what's behind it are its care. */
-export function Panel({ close, wide, label, children }: { close(): void; wide?: boolean; label?: string; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} aria-label={label} className={wide ? "wide" : undefined} onCancel={e => { e.preventDefault(); close() }} onMouseDown={e => { if (e.target === ref.current) close() }}>{children}</dialog>
+export function Panel({ close, wide, alert, label, children }: { close(): void; wide?: boolean; /** Only a question, yes or no: in the middle on a phone too. */ alert?: boolean; label?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null), out = useRef(close)
+  out.current = close
+  useEffect(() => {
+    ref.current?.showModal()
+    // By touch no button in it is to look picked
+    if (matchMedia("(pointer: coarse)").matches && !document.activeElement?.matches("input, textarea")) ref.current?.focus()
+  }, [])
+  // On a phone it's a sheet from below, as the app's: pulled down by its upper edge it goes away
+  useEffect(() => {
+    const d = ref.current
+    if (!d || alert) return
+    let from: number | undefined, by = 0
+    const down = (e: TouchEvent) => { const y = e.touches[0].clientY; from = sheet.matches && e.touches.length === 1 && y - d.getBoundingClientRect().top < 64 ? y : undefined; by = 0 }
+    const move = (e: TouchEvent) => { if (from === undefined) return; by = Math.max(0, e.touches[0].clientY - from); e.preventDefault(); d.style.transition = "none"; d.style.translate = `0 ${by}px` }
+    const up = () => {
+      if (from === undefined) return
+      from = undefined; d.style.transition = "translate .22s ease-out"
+      if (by > 90) { d.style.translate = "0 100%"; setTimeout(() => out.current(), 200) } else d.style.translate = ""
+    }
+    d.addEventListener("touchstart", down, { passive: true }); d.addEventListener("touchmove", move, { passive: false }); d.addEventListener("touchend", up); d.addEventListener("touchcancel", up)
+    return () => { d.removeEventListener("touchstart", down); d.removeEventListener("touchmove", move); d.removeEventListener("touchend", up); d.removeEventListener("touchcancel", up) }
+  }, [alert])
+  return <dialog ref={ref} tabIndex={-1} aria-label={label} className={alert ? "alert" : wide ? "wide" : undefined} onCancel={e => { e.preventDefault(); close() }} onMouseDown={e => { if (e.target === ref.current) close() }}>{children}</dialog>
 }
 
 /** Asks once more before what's hard to take back. */
 export function Sure({ title, words, yes, no, main, onYes, onNo }: { title: string; words?: string; yes: string; no: string; /** Nothing is lost by it. */ main?: boolean; onYes(): void; onNo(): void }) {
-  return <Panel close={onNo}>
+  return <Panel close={onNo} alert>
     <div className="sure"><h2>{title}</h2>{words && <p>{words}</p>}<div className="presses"><Press onClick={onNo}>{no}</Press><Press danger={!main} main={main} onClick={onYes}>{yes}</Press></div></div>
   </Panel>
 }
 
 /** A few choices in a row, one picked. */
-export function Choices<T extends string | number | boolean>({ all, picked, name, pick, label, small }: { all: T[]; picked?: T; name(x: T): string; pick(x: T): void; label?: string; small?: boolean }) {
-  return <div className={"choices" + (small ? " small" : "")} role="radiogroup" aria-label={label}>{all.map(x => <button key={`${x}`} role="radio" aria-checked={x === picked} onClick={() => pick(x)}>{name(x)}</button>)}</div>
+export function Choices<T extends string | number | boolean>({ all, picked, name, pick, label, small, quiet }: { all: T[]; picked?: T; name(x: T): string; pick(x: T): void; label?: string; small?: boolean; /** What one looks at, not a setting: as the system's own, gray. */ quiet?: boolean }) {
+  return <div className={"choices" + (small ? " small" : "") + (quiet ? " looks" : "")} role="radiogroup" aria-label={label}>{all.map(x => <button key={`${x}`} role="radio" aria-checked={x === picked} onClick={() => pick(x)}>{name(x)}</button>)}</div>
 }
 /** What's picked, as a word that opens the others. */
 export function Pick<T extends string | number>({ all, picked, name, pick, label }: { all: T[]; picked: T; name(x: T): string; pick(x: T): void; label: string }) {

@@ -44,7 +44,7 @@ export const Typed = memo(function Typed({ of }: { of: string }) { return <Runs 
 function Code({ of }: { of: Block & { is: "code" } }) {
   const [done, copy] = copied()
   return <div className="code" data-lang={of.lang}>
-    <div className="code-head"><span>{of.lang}</span><button className="quiet" onClick={() => copy(of.code)}><Icon of={done ? "check" : "copy"} size={13} />{done ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать")}</button></div>
+    <div className="code-head"><span>{of.lang || tr("code", "код")}</span><button className={"quiet" + (done ? " done" : "")} onClick={() => copy(of.code)}><Icon of={done ? "check" : "copy"} size={13} />{done ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать")}</button></div>
     <pre><Colored text={of.code} lang={lang(of.lang ?? "")} /></pre>
   </div>
 }

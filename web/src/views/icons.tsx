@@ -14,7 +14,7 @@ const paths = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M16 16l5 5",
   folder: "M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   people: "M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M2 20a7 7 0 0 1 14 0M16 4.5a4 4 0 0 1 0 7M18 14a7 7 0 0 1 4 6",
-  list: "M3 6l1.5 1.5L7 5M3 13l1.5 1.5L7 12M3 20l1.5 1.5L7 19M11 6.5h10M11 13.5h10M11 20.5h10",
+  list: "M12 6.5h9.5M12 17.5h9.5M5.5 14.3a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 1 0 0-6.4",
   ask: "M4 5h16v12h-9l-5 4v-4H4zM9.8 9.2a2.2 2.2 0 1 1 3 2c-.6.3-.8.6-.8 1.3M12 14.6v.1",
   question: "M8.2 8.2a3.8 3.8 0 1 1 5.5 3.4c-1.1.6-1.7 1.4-1.7 2.9M12 19v.1",
   map: "M9 4L3 7v13l6-3 6 3 6-3V4l-6 3zM9 4v13M15 7v13",
@@ -66,12 +66,12 @@ const paths = {
   unknown: "M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M10 9.5a2 2 0 1 1 2.8 2c-.6.3-.8.6-.8 1.3M12 15.5v.1",
   order: "M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3",
   both: "M7 8h13M17 5l3 3-3 3M17 16H4M7 13l-3 3 3 3",
-  pin: "M9 3h6l-1 6 4 4v2H6v-2l4-4zM12 15v6",
-  stack: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+  pin: "M8.5 2.5h7a1 1 0 0 1 0 2H15l.6 5.3c1.9 1 3.1 2.5 3.4 4.2a1 1 0 0 1-1 1.2h-5V21a1 1 0 0 1-2 0v-5.8H6a1 1 0 0 1-1-1.2c.3-1.7 1.5-3.2 3.4-4.2L9 4.5h-.5a1 1 0 0 1 0-2z",
+  stack: "M12 2.5l9.5 5.1L12 12.7 2.5 7.6zM4.7 10.7L2.5 11.9 12 17l9.5-5.1-2.2-1.2L12 14.7zM4.7 15L2.5 16.2 12 21.3l9.5-5.1L19.3 15 12 19z",
   tray: "M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5",
   key: "M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M11.5 12.5L20 4M17 7l3 3M14.5 9.5l2 2",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7.5V12l3 2",
-  bars: "M6 20v-7M12 20V5M18 20V10",
+  bars: "M4 12h2.6A1.4 1.4 0 0 1 8 13.4v5.2A1.4 1.4 0 0 1 6.6 20H4a1.4 1.4 0 0 1-1.4-1.4v-5.2A1.4 1.4 0 0 1 4 12zM10.7 8h2.6a1.4 1.4 0 0 1 1.4 1.4v9.2a1.4 1.4 0 0 1-1.4 1.4h-2.6a1.4 1.4 0 0 1-1.4-1.4V9.4A1.4 1.4 0 0 1 10.7 8zM17.4 4H20a1.4 1.4 0 0 1 1.4 1.4v13.2A1.4 1.4 0 0 1 20 20h-2.6a1.4 1.4 0 0 1-1.4-1.4V5.4A1.4 1.4 0 0 1 17.4 4z",
   phone: "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 19h2",
   tablet: "M4 4h16v16H4zM11 17.5h2",
   laptop: "M5 5h14v11H5zM2 19.5h20",
@@ -84,15 +84,27 @@ const paths = {
   photo: "M4 5h16v14H4zM8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3M4 17l5-4 3 2.5 4-4.5 4 4",
   openFolder: "M3 19V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h16l-3 8z",
   open: "M14 4h6v6M20 4l-9 9M17 14v6H4V7h6",
+  docFull: "M7 2h5.6v6.2c0 .9.7 1.6 1.6 1.6H20V19.5a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 7 2zM14.3 2.4L19.6 8.1H14.8a.5.5 0 0 1-.5-.5z",
+  trayFull: "M7.6 4h8.8a2.6 2.6 0 0 1 2.4 1.6l2.9 7c.2.5.3 1 .3 1.5v3.4a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-3.4c0-.5.1-1 .3-1.5l2.9-7A2.6 2.6 0 0 1 7.6 4zM7.3 5.9L4.6 12.4H8.6c.5 0 .9.4 1 .9a2.45 2.45 0 0 0 4.8 0c.1-.5.5-.9 1-.9h4L16.7 5.9zM8.5 7.3h7v1.3h-7zM7.7 9.8h8.6v1.3H7.7z",
+  warningFull: "M10.3 3.5a2 2 0 0 1 3.4 0l8.4 14.5a2 2 0 0 1-1.7 3H3.6a2 2 0 0 1-1.7-3zM11 9a1 1 0 0 1 2 0v4.5a1 1 0 0 1-2 0zM12 15.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 1 0 0-2.4",
+  checkFull: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M10.7 16.6L6.7 12.6l1.5-1.5 2.5 2.5 5.1-5.8 1.5 1.4z",
+  handFull: "M6.5 12V6a1.6 1.6 0 0 1 3.2 0V3.9a1.6 1.6 0 0 1 3.2 0V5.5a1.6 1.6 0 0 1 3.2 0V8.5a1.6 1.6 0 0 1 3.2 0V14a7.5 7.5 0 0 1-7.5 8c-3.2 0-4.9-1.6-6.4-4.2L2.9 14.5a1.6 1.6 0 0 1 2.5-1.9z",
+  minusCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M8 12h8",
+  box: "M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4z",
+  boxFull: "M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3zM10.7 16.6L6.7 12.6l1.5-1.5 2.5 2.5 5.1-5.8 1.5 1.4z",
 }
-const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "alertFull"])
+const filled = new Set<string>(["spark", "play", "person", "dot", "micFull", "alertFull", "bars", "trayFull", "stack", "pin", "warningFull", "checkFull", "handFull", "boxFull", "docFull"])
+/** Of one that is lines and a full shape, the shape: a list's first line is done. */
+const shape: Partial<Record<string, string>> = { list: "M5.5 2.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 1 0 0-8.4M4.9 8.6L2.9 6.6l1-1 1 1L7.1 4.2l1 1z" }
+/** Drawn bolder, as the app has them: semibold among words of a medium weight. */
+const bold = new Set<string>(["right", "down", "up", "left", "cross", "plus", "check", "arrowUp", "arrowDown"])
 export type Sign = keyof typeof paths
 
 /** `label`: for who listens; without one it's only beside words that say it. */
 export function Icon({ of, size = 16, color, label, className }: { of: Sign; size?: number; color?: string; label?: string; className?: string }) {
   const solid = filled.has(of)
   return <svg className={"icon " + (className ?? "")} width={size} height={size} viewBox="0 0 24 24" fill={solid ? "currentColor" : "none"} fillRule="evenodd" stroke={solid ? "none" : "currentColor"}
-    strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ "--s": size, color } as CSSProperties} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-    {label && <title>{label}</title>}<path d={paths[of]} />
+    strokeWidth={bold.has(of) ? 2.6 : 2} strokeLinecap="round" strokeLinejoin="round" style={{ "--s": size, color } as CSSProperties} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    {label && <title>{label}</title>}<path d={paths[of]} />{shape[of] && <path d={shape[of]} fill="currentColor" stroke="none" />}
   </svg>
 }

@@ -1,4 +1,4 @@
-import { tongue, tr } from "./language.ts"
+import { tr } from "./language.ts"
 
 // A project's files, to look at (docs/files.md, ProjectFiles.kt): the folders that are open, and what git says of what's in them.
 
@@ -100,9 +100,4 @@ export function near(path: string, src: string): string {
   return parts.join("/")
 }
 
-const units: [string, number][] = [["byte", 1], ["kilobyte", 1e3], ["megabyte", 1e6], ["gigabyte", 1e9]]
-export function sizeWords(n: number): string {
-  const [unit, by] = units.findLast(([, by]) => n >= by) ?? units[0], x = n / by
-  return new Intl.NumberFormat(tongue, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: x < 10 && by > 1e3 ? 1 : 0 }).format(x)
-}
 export const isDocument = (path: string) => /\.(?:md|markdown|mdown|mkd)$/i.test(path)

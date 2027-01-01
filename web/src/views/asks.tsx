@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Box, Chat } from "../model/chat.ts"
 import type { QuestionPicture } from "../model/inbox.ts"
 import { asksNow, engineTitle, given, type Item, str, works } from "../model/items.ts"
@@ -18,15 +18,46 @@ function standOf(b: Box, chat: Chat): Stand {
   return b.item.settled ? last ? "settled" : null : chat.open(b) ? "open" : chat.answeredHere.has(b.id) ? null : last && (b.streaming || works(chat.state)) ? "coming" : null
 }
 
+/** In as little height as they can be read in, as the app's ReplyGrid: one row if each fits in a line; two or three that don't, side by side in two
+    lines; four, two by two; longer ones one under another. No word is broken for it. */
+function columns(box: HTMLElement) {
+  const all = [...box.children] as HTMLElement[], n = all.length, width = box.clientWidth, gap = 8
+  if (!n || !width) return
+  const part = (k: number) => (width - gap * (k - 1)) / k, lay = (s: string) => { box.style.gridTemplateColumns = s }
+  for (const e of all) e.style.gridColumn = ""
+  box.style.alignItems = "start"; lay(`repeat(${n}, max-content)`)
+  const own = all.map(e => e.getBoundingClientRect().width), one = Math.max(...all.map(e => e.offsetHeight)), sum = own.reduce((a, b) => a + b, 0), more = (width - gap * (n - 1) - sum) / n
+  if (more >= 0) lay(own.every(w => w <= part(n)) ? `repeat(${n}, minmax(0, 1fr))` : own.map(w => `minmax(0, ${w + more}fr)`).join(" "))
+  else {
+    const k = n > 3 ? 2 : n
+    lay(`repeat(${k}, minmax(0, 1fr))`)
+    if (k > 1 && !all.every(e => e.scrollWidth <= e.clientWidth && e.offsetHeight < one * 1.8)) lay("minmax(0, 1fr)")
+    else if (n % k) all[n - 1].style.gridColumn = "1 / -1"
+  }
+  box.style.alignItems = ""
+}
+
 /** Ready answers. A click meant for what was here a moment ago doesn't count. */
 export function Replies({ all, on, send, entry, pictures }: { all: string[]; on: boolean; send(s: string): void; /** The inbox's number of the question, and its pictures: one that stands for an answer is over it. */ entry?: string; pictures?: QuestionPicture[] }) {
   const since = useRef(0), key = on + all.join("\n")
   useEffect(() => { since.current = performance.now() }, [key])
-  const shown = entry ? all.flatMap(r => pictures?.find(p => p.reply === r) ?? []) : []
-  return <div className={"replies" + (shown.length ? " shown" : "")}>{all.map((r, i) => {
-    const button = <button key={i} disabled={!on} onClick={() => { if (performance.now() - since.current > 600) send(r) }}><Words of={r} /></button>, at = shown.findIndex(p => p.reply === r)
-    return at < 0 ? button : <div key={i}><ReplyPicture entry={entry!} of={shown} at={at} />{button}</div>
-  })}</div>
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const e = box.current!, look = () => columns(e), w = new ResizeObserver(look)
+    look(); w.observe(e); document.fonts?.ready.then(look)
+    return () => w.disconnect()
+  }, [key])
+  const press = (r: string) => <button key={r} disabled={!on} onClick={() => { if (performance.now() - since.current > 600) send(r) }}><Words of={r} /></button>
+  const shown = entry ? all.flatMap(r => pictures?.find(p => p.reply === r) ?? []) : [], plain = all.filter(r => !shown.some(p => p.reply === r))
+  return <>{!!shown.length && <Pictured entry={entry!} of={shown} press={press} />}<div ref={box} className="replies">{plain.map(press)}</div></>
+}
+
+/** The answers with a picture over each, as the app's PictureReplies: all as high for their width as the highest, within reason; wide ones one under another,
+    three in a row, else two; three with long names beside their pictures. */
+function Pictured({ entry, of, press }: { entry: string; of: QuestionPicture[]; press(r: string): ReactNode }) {
+  const n = of.length, shape = 1 / Math.min(n > 3 ? 1.5 : 2.2, Math.max(.45, ...of.map(p => Math.max(p.h ?? 1, 1) / Math.max(p.w ?? 1, 1)))), beside = n === 3 && shape < 1.7 && of.some(p => p.reply!.length > 14)
+  const across = beside || shape > 1.7 || n === 1 ? 1 : n === 3 ? 3 : 2
+  return <div className={"replies shown" + (beside ? " beside" : "")} style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>{of.map((p, i) => <div key={p.id}><ReplyPicture entry={entry} of={of} at={i} shape={shape} />{press(p.reply!)}</div>)}</div>
 }
 
 export function Answer({ box }: { box: Box }) {
@@ -63,16 +94,16 @@ export function AskCard({ box }: { box: Box }) {
   </div>
 }
 function Outcome({ it }: { it: Item }) {
-  const [sign, words, color]: [Sign, string, string] = it.state === "answered" ? ["check", it.answer ?? tr("Answered", "Есть ответ"), "var(--green)"]
-    : it.state === "allowed" ? ["check", tr("Allowed", "Разрешено"), "var(--green)"] : it.state === "denied" ? ["hand", tr("Not allowed", "Не разрешено"), "var(--red)"]
-      : ["minus", tr("No longer needed", "Уже не нужно"), "var(--muted)"]
+  const [sign, words, color]: [Sign, string, string] = it.state === "answered" ? ["checkFull", it.answer ?? tr("Answered", "Есть ответ"), "var(--green)"]
+    : it.state === "allowed" ? ["checkFull", tr("Allowed", "Разрешено"), "var(--green)"] : it.state === "denied" ? ["handFull", tr("Not allowed", "Не разрешено"), "var(--red)"]
+      : ["minusCircle", tr("No longer needed", "Уже не нужно"), "var(--muted)"]
   return <div className="line small" style={{ color }}><Icon of={sign} size={14} /><span>{words}</span></div>
 }
 function Permission({ it, asks, on, answer }: { it: Item; asks: boolean; on: boolean; answer(allow: boolean): void }) {
   const info = toolInfo(it), agent = engineTitle(useChat()!.model.meta.engine)
   return <>
     <div className="asked plain">{agent + tr(" wants to: ", " просит разрешения: ") + info.title.slice(0, 1).toLowerCase() + info.title.slice(1)}</div>
-    <Inside it={it} detail={info.detail} />
+    <Inside it={it} detail={info.detail} asks />
     {asks && <div className="presses"><Press off={!on} onClick={() => answer(false)}>{tr("Don't allow", "Не разрешать")}</Press><Press main off={!on} onClick={() => answer(true)}>{tr("Allow", "Разрешить")}</Press></div>}
   </>
 }
@@ -94,7 +125,7 @@ function Questions({ it, on, send }: { it: Item; on: boolean; send(a: Record<str
       <div className="options">{(Array.isArray(q.options) ? q.options : []).map((o: any, j: number) => {
         const label = str(o, "label"), chosen = (picked[key(q)] ?? []).includes(label)
         return <button key={j} disabled={!on} aria-pressed={several ? chosen : undefined} className={chosen ? "chosen" : ""} onClick={() => choose(q, label)}>
-          {q.multiSelect && <Icon of={chosen ? "check" : "circle"} size={16} />}<span><b>{label}</b>{str(o, "description") && <span className="muted">{str(o, "description")}</span>}</span>
+          {q.multiSelect && <Icon of={chosen ? "boxFull" : "box"} size={16} />}<span><b>{label}</b>{str(o, "description") && <span className="muted">{str(o, "description")}</span>}</span>
         </button>
       })}</div>
       <form className="other" onSubmit={e => { e.preventDefault(); if (!several && on && said(q)) done() }}>

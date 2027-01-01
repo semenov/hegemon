@@ -1,0 +1,48 @@
+# The page beside the app
+
+hgm-tre54r, Jan 1 (the user: "go through all of it and make the web consistent with the iOS app, there are many small flaws"). The sample is the app on the iPhone;
+the page differs only where a browser leaves no choice, and on a wide screen, where the sample is the Mac app (`docs/mac-ipad.md`).
+
+## Pairs, and what keeps them alike
+
+- `tools/pairs.py <dir> up`, then `shoot [words]`: the app in the simulator and the page in Safari of the same simulator, on the same made-up data, side by side in `<dir>/pairs/`.
+  About 20 s a pair. After a change of `web/`: `page`, then `again [words]`, which shoots the page only. At the end `down`. The names of the pairs are in the script.
+- By hand: `do app|web "<line>" …`, the words of `ios/HegemonUITests/Drive.swift` (`tap`, `hold`, `down`, `type`). One driver at a time.
+- `link` gives a one-time link for a browser of Playwright: wide (1280) and tablet (820) are looked at there.
+- `web/test/look.test.ts` runs with `tools/web.sh`: the colors of `style.css` are those of `Theme.swift`; an English text that the app has too has the app's Russian; times and sizes are written as the app writes them.
+- Common parts, for a new screen: `Panel` (on a phone a sheet from below, pulled down by its edge; `alert` stays in the middle), `Choices` (`quiet`: gray, for what one looks at; accent for a setting),
+  `.plate` with its rows, `Switch`, `.glass` (round buttons and capsules of heads, pills over the field), icons of `icons.tsx` (own drawings: Apple's may not be copied; `bold` is the app's weight of small arrows).
+- A call the page isn't allowed yet (`webCalls`, `docs/web-app.md`) is open to a browser anywhere once added: think of both pages.
+
+## Put right at once
+
+- **Colors, sizes, signs**: the segment's gray and accent, the switch, dividers and rounding of plates, round glass buttons and capsules, the button to the end at the right, the day's label, small arrows; list, chart, stack, pin, tray, warning signs.
+- **Heads of pages** on a phone: the glass button back, the title in the middle. **Windows**: sheets from below, pulled down to close; no button looks picked when one opens by touch.
+- **Text of answers**: tables, code with its head (the word for code, "Copied"), code in a line, quotes, links, underlined.
+- **Steps of the agent**: a card with a sign, the title and its first line, the beacon while it goes, "in the background", the plan open.
+- **Questions**: ready answers laid as the app does (a row, two by two, a column), pictures over the answers as large as there, the permission's buttons; its command without "$".
+- **Messages**: a file and a secret in two lines, a message that didn't go, "moved", compaction ("What Claude remembers", the retelling).
+- **Words, numbers**: "Close search", "Change", hours as 05:15, sizes by thousands ("48 kB", "61 bytes") everywhere from one function; usage: weights, the gray of the axes, "Show all".
+
+## Tasks filed
+
+Each has its pictures in `docs/web-parity/` (the app on the left of each pair).
+
+TASKS
+
+## Left as it is, and why
+
+- Safari's own: its bar below, the bar over the keyboard, the menu of the plus (photos, camera, files: the system's own), its menu over selected text, no haptics, no Dynamic Island and widget.
+- Links in one's own messages can be clicked, in the app they can't: nothing is lost by it.
+- The search field and the computer's name at the top, "New project" in the list's head, chat and task side by side: only on a wide screen, as the window of the Mac app.
+- "Keyboard shortcuts" in the settings: the page's own, it's for a computer.
+- Signs are drawn anew, so they're alike and not the same.
+- First launch: the app scans a code, the page is let in by `hegemon web` or digits; its texts are its own.
+
+## Closed in a browser for safety
+
+Not to be opened without the user: secrets, tying and removing devices, the account's email, signing agents in and installing them, data for agents, a file as it is (`raw`). Why: `docs/web-app.md`.
+
+## Not looked at
+
+Waiting in the queue behind a limit, an update being put on, real dictation by voice: read in the code only. Safari on a real iPad; a real iPhone.

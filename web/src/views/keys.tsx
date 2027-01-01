@@ -67,7 +67,7 @@ export function KeysPanel() {
   const rows: [string, string][] = [
     [mod("K"), tr("Find a project or a chat", "Найти проект или чат")], [mod("F"), tr("Search in the chat", "Поиск по чату")], [`${alt("↑")} ${alt("↓")}`, tr("The chat above or below in the list", "Чат выше или ниже в списке")],
     ["Enter", tr("Send", "Отправить")], [(mac ? "⇧" : "Shift+") + "Enter", tr("New line", "Новая строка")], ["↑", tr("In an empty box: change the message in the queue", "В пустом поле: изменить сообщение в очереди")],
-    [mod("."), tr("Stop the agent", "Остановить агента")], ["Esc", tr("Close the search", "Закрыть поиск")], [mod("/"), tr("This list", "Этот список")],
+    [mod("."), tr("Stop the agent", "Остановить агента")], ["Esc", tr("Close search", "Закрыть поиск")], [mod("/"), tr("This list", "Этот список")],
   ]
   return <Panel close={close} label={tr("Keyboard shortcuts", "Сочетания клавиш")}><div className="sure"><h2>{tr("Keyboard shortcuts", "Сочетания клавиш")}</h2>
     <dl className="keys">{rows.map(([k, w]) => <div key={k}><dt>{k.split(" ").map(x => <kbd key={x}>{x}</kbd>)}</dt><dd>{w}</dd></div>)}</dl>

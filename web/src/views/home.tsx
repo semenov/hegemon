@@ -73,7 +73,7 @@ function Top({ on }: { on: boolean }) {
 /** What waits for an answer, of all the projects: the first ones at once, the others by a press. As InboxBlock in InboxView.swift, which has a page for them. */
 function Waits({ all }: { all: InboxEntry[] }) {
   const [whole, show] = useState(false), most = 3, rest = all.length - most, title = tr("Inbox", "Входящие")
-  const head = <><Icon of="tray" color="var(--attention)" /><b>{title}</b><b className="count">{all.length}</b></>
+  const head = <><Icon of="trayFull" color="var(--attention)" /><b>{title}</b><b className="count">{all.length}</b></>
   return <section className="waits">{rest > 0 ? <button className="card-head" aria-expanded={whole} onClick={() => show(!whole)}>{head}<span className="at-end muted">{whole ? tr("Show less", "Свернуть") : tr("All", "Все")}</span><Icon of={whole ? "down" : "right"} size={12} /></button> : <h2 className="card-head">{head}</h2>}
     {(whole ? all : all.slice(0, most)).map(e => <WaitRow key={e.id} e={e} />)}
     {rest > 0 && !whole && <button className="more" onClick={() => show(true)}>{tr(`${rest} more`, `и ещё ${rest}`)}</button>}</section>

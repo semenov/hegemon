@@ -35,7 +35,7 @@ export function AgentsCard({ on, now }: { on: boolean; now: Ms }) {
   const app = useApp(), all = agentsOf(app.list?.rest ?? {}, now), c = usageCard(all, now), to = hrefOf({ at: "usage" }), kind = "counts" + (on ? " on" : "")
   if (!c.gauges.length) return all.every(a => a.state === "unknown") ? null : <a className={kind} href={to}><div className="line"><b>{tr("Connect an agent", "Подключите агента")}</b><Icon of="right" size={12} color="var(--faint)" className="at-end" /></div>
     <Fine>{c.out.length ? trc("On your Mac, but can't work yet: ", "Есть на Маке, но пока не работает: ") + c.out.join(", ") : trc("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")}</Fine></a>
-  return <a className={kind} href={to}><div className="card-head"><Icon of="bars" color="var(--accent)" /><b>{tr("Usage", "Расход")}</b><span className="verdict at-end cut" style={{ color: c.verdict.color }}>{c.verdict.text}</span><Icon of="right" size={12} color="var(--faint)" /></div>
+  return <a className={kind} href={to}><div className="card-head"><Icon of="bars" color="var(--accent)" /><b>{tr("Usage", "Расход")}</b><span className="verdict at-end cut" style={{ color: c.verdict.color }}>{c.verdict.text}</span><Icon of="right" size={12} /></div>
     {c.cells.length === 0 ? <div className="rings">{c.gauges.map(g => <span key={g.engine}><Ring of={g} size={42} /><small className="cut">{engineName[g.engine]} {gaugeTag(g)}</small></span>)}</div>
       : <div className={"rings" + (c.cells.length > 2 ? "" : " beside")}>{c.cells.map((x, i) => <span key={i}><Ring of={x.gauge} size={c.cells.length > 2 ? 42 : 48} /><span><b className="cut">{x.title}</b>{x.lines.slice(0, c.cells.length > 2 ? 1 : 2).map((l, i) => <small key={i} className="cut" title={l.text} style={{ color: l.color }}>{l.text}</small>)}</span></span>)}</div>}
   </a>
@@ -86,11 +86,11 @@ export function UsagePage() {
     <Overview all={all} now={now} open={p => open("pool", p)} />
     {app.noReports ? null : !report ? all.known && <Waiting /> : (report.total.n > 0 || all.here.some(isReady)) && <section className="group">
       <div className="line"><h2 className="grow">{tr("What it goes on", "На что уходит")}</h2><Pick all={periods} picked={days} name={periodName} label={tr("Period", "Период")} pick={d => setDays(lastDays = d)} /></div>
-      <Choices all={["project", "task", "model"] as Axis[]} picked={axis} name={axisName} pick={a => setAxis(lastAxis = a)} />
+      <Choices quiet all={["project", "task", "model"] as Axis[]} picked={axis} name={axisName} pick={a => setAxis(lastAxis = a)} />
       <div className="plate">{report.total.n === 0 ? <div className="plate-row muted">{tr("Nothing in this time", "За это время ничего")}</div> : <>
-        <div className="plate-row muted small total"><span className="grow">{tr("Total", "Всего")}</span>{compact(report.total, "total") + tr(" tokens", " токенов")}</div>
+        <div className="plate-row small total"><span className="grow">{tr("Total", "Всего")}</span>{compact(report.total, "total") + tr(" tokens", " токенов")}</div>
         <Rows key={axis + days} axis={axis} first={report} path={o => usagePath(axis, days, "", "", o)} to={n => open(axis, n)} />
-        <a className="plate-row small" href={open("", "")}><b className="grow">{tr("More details", "Подробнее")}</b><Icon of="right" size={12} color="var(--faint)" /></a></>}</div>
+        <a className="plate-row small" href={open("", "")}><span className="grow">{tr("More details", "Подробнее")}</span><Icon of="right" size={12} color="var(--faint)" /></a></>}</div>
     </section>}
   </>
 }
@@ -119,7 +119,7 @@ function AgentRow({ of: a, now, to }: { of: Agent; now: Ms; to: string }) {
     {ends && <Fine color="var(--attention)">{tr(`Sign in again soon: this one ends by ${day}`, `Скоро нужен новый вход: этот закончится не позже ${day}`)}</Fine>}
     {a.metered ? <Fine>{tr("Paid by use, with an API key", "Оплата по расходу, по ключу API")}</Fine> : !shown.length && <Fine>{idle([])}</Fine>}
     {shown.map(({ p, w }) => <div className="pool" key={p[0].pool}>
-      {shown.length > 1 && <div className="line small muted"><span className="strong grow">{groupName(p[0].pool)}</span>{w ? share(w) : idle(p)}</div>}
+      {shown.length > 1 && <div className="line small muted"><span className="grow">{groupName(p[0].pool)}</span>{w ? share(w) : idle(p)}</div>}
       {w ? <><Meter value={w.used} color={windowColor(w)} mark={w.cap} /><Fine color={windowTint(w)}>{windowWords(w, now)}</Fine>
         {p.length > 1 && <Fine>{p.filter(x => x !== w).map((x, i) => <span key={i}>{i > 0 && " · "}<span style={{ color: windowTint(x) }}>{windowBrief(x, now)}</span></span>)}</Fine>}</> : shown.length === 1 && <Fine>{idle(p)}</Fine>}
     </div>)}
@@ -155,7 +155,7 @@ function Rows({ axis, first, path, to }: { axis: Axis; first: UsageReport; path(
     return to ? <a className="plate-row usage-row" key={r.name} href={to(r.name)}>{inside}</a> : <div className="plate-row usage-row" key={r.name}>{inside}</div>
   }
   return <div className="usage-rows">{(all ? rows : rows.slice(0, 5)).map(row)}
-    {(all ? (pages.at(-1) ?? first).more : rows.length > 5) && <button className="plate-row accent strong small" disabled={asking} onClick={more}>{all ? tr("Show more", "Показать ещё") : tr("Show all", "Показать все")}</button>}
+    {(all ? (pages.at(-1) ?? first).more : rows.length > 5) && <button className="plate-row all" disabled={asking} onClick={more}>{all ? tr("Show more", "Показать ещё") : tr("Show all", "Показать все")}</button>}
     {none && row(none)}</div>
 }
 

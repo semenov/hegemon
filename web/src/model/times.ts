@@ -25,7 +25,9 @@ const midnight = (at: Ms) => { const d = new Date(at); return Date.UTC(d.getFull
 const days = (at: Ms, now: Ms) => Math.round((midnight(now) - midnight(at)) / 86400_000)
 export const sameDay = (a: Ms, b: Ms) => midnight(a) === midnight(b)
 
-export const clock = (at: Ms) => format({ hour: "numeric", minute: "2-digit" }, at)
+/** "05:15" or "5:15", as the system itself writes it in this language and region, and the app with it: asked for a bare "numeric" hour, Safari drops the zero. */
+const hour = (): "numeric" | "2-digit" => format({ timeStyle: "short" }, new Date(2026, 0, 1, 5, 5).getTime()).startsWith("0") ? "2-digit" : "numeric"
+export const clock = (at: Ms) => format({ timeStyle: "short" }, at)
 
 /** "Yesterday", "Wednesday", "Wed, 3 December". */
 export function dayLabel(at: Ms, now = Date.now()): string {
@@ -86,7 +88,7 @@ export function inTime(at: Ms, now: Ms): string {
   const m = Math.floor((at - now) / 60000), h = Math.floor(m / 60), r = m % 60
   return m < 1 ? "" : m < 60 ? tr(` · in ${m} min`, ` · через ${m} мин`) : tr(` · in ${h} h ${r} min`, ` · через ${h} ч ${r} мин`)
 }
-export const far = (at: Ms, now: Ms) => format(at - now < 6 * 86400_000 ? { weekday: "long", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }, at)
+export const far = (at: Ms, now: Ms) => format(at - now < 6 * 86400_000 ? { weekday: "long", hour: hour(), minute: "2-digit" } : { day: "numeric", month: "long", hour: hour(), minute: "2-digit" }, at)
 
 /** When a used-up limit is back. */
 export function back(at: Ms, now: Ms): string {

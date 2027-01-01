@@ -68,10 +68,10 @@ function still(e: HTMLElement | null, change: () => void) {
 }
 
 /** `w`, `h`: known before it comes. `all`: what's looked through once it's open, this one at `at`. */
-export function Picture({ path, alt, w, h, all, at = 0, className, high = 440 }: { path: string; alt?: string; w?: number; h?: number; all?: { path: string; name: string }[]; at?: number; className?: string; high?: number }) {
+export function Picture({ path, alt, w, h, all, at = 0, className, high = 440, shape }: { path: string; alt?: string; w?: number; h?: number; all?: { path: string; name: string }[]; at?: number; className?: string; high?: number; shape?: number }) {
   const app = useApp(), { ref, shot, trouble, again } = usePicture(path), W = shot?.w ?? w, H = shot?.h ?? h, name = alt || tr("Picture", "Картинка")
   // A long sheet shows its top: fitted into the height nothing in it could be read
-  const sheet = !!W && !!H && !className && W / H < 0.4, size = className ? undefined : sheet ? { width: "min(100%, 420px)", aspectRatio: "0.8" } : W && H ? { width: `min(100%, ${W}px, ${Math.round(high * W / H)}px)`, aspectRatio: `${W} / ${H}` } : { width: "min(100%, 320px)", height: 200 }
+  const sheet = !!W && !!H && !className && W / H < 0.4, size = shape ? { aspectRatio: shape } : className ? undefined : sheet ? { width: "min(100%, 420px)", aspectRatio: "0.8" } : W && H ? { width: `min(100%, ${W}px, ${Math.round(high * W / H)}px)`, aspectRatio: `${W} / ${H}` } : { width: "min(100%, 320px)", height: 200 }
   return <button ref={ref} className={"shot " + (className ?? "") + (sheet ? " long" : "")} style={trouble ? undefined : size} title={alt} aria-label={name}
     onClick={e => { e.stopPropagation(); if (trouble) again(); else app.show({ pictures: all ?? [{ path, name: alt ?? "" }], at }) }}>
     {shot ? <img src={shot.url} alt={alt ?? ""} draggable={false} /> : trouble ? <span className="picture-out"><Icon of="picture" size={17} /><span>{alt && <b>{alt}: </b>}{trouble}</span></span> : <span className="spinner" />}
@@ -110,8 +110,8 @@ export function QuestionPictures({ entry, of }: { entry: string; of?: QuestionPi
   return some.length === 1 ? <Picture path={entryPicture(entry, some[0])} alt={some[0].alt} w={some[0].w} h={some[0].h} />
     : <div className="strip">{some.map((p, i) => <Picture key={p.id} path={entryPicture(entry, p, true)} alt={p.alt} all={whole(entry, some)} at={i} className="tile" />)}</div>
 }
-export function ReplyPicture({ entry, of, at }: { entry: string; of: QuestionPicture[]; at: number }) {
-  return <Picture path={entryPicture(entry, of[at], true)} alt={of[at].alt || of[at].reply} all={whole(entry, of)} at={at} className="choice" />
+export function ReplyPicture({ entry, of, at, shape }: { entry: string; of: QuestionPicture[]; at: number; shape: number }) {
+  return <Picture path={entryPicture(entry, of[at], true)} alt={of[at].alt || of[at].reply} all={whole(entry, of)} at={at} className="choice" shape={shape} />
 }
 
 // Over the page

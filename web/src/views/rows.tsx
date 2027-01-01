@@ -61,14 +61,14 @@ function Bubble({ it }: { it: Item }) {
     {it.from && (it.by ? <AuthorName of={it.by} here={open.model.meta.project} /> : <span className="author violet"><Icon of="into" size={13} />{said(it.from)}</span>)}
     {it.re && <div className="re clamp2"><Words of={plain(it.re)} /></div>}
     {!!it.images?.length && <div className="thumbs">{it.images.map((i, k) => <SentPicture key={k} small={i} path={smallImagePath(chat, idThere(it.id), k)} open={there ? () => app.show({ pictures, at: k }) : undefined} />)}</div>}
-    {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="doc" size={17} color="var(--violet)" /><span>{f.name}</span>{!!f.size && <span className="time">{sizeWords(f.size)}</span>}</button>)}
-    {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" />{tr("Secret", "Секрет")}</div>)}
+    {it.files?.map((f, k) => <button key={k} disabled={!there} className="bubble attached" onClick={() => app.show({ file: filePath(chat, it.id, f.name), name: f.name })}><Icon of="docFull" size={17} color="var(--violet)" /><span className="of-file"><span className="cut">{f.name}</span>{!!f.size && <small>{sizeWords(f.size)}</small>}</span></button>)}
+    {it.secrets?.map((_, k) => <div key={k} className="bubble attached"><Icon of="key" size={17} color="var(--accent)" /><span className="of-file"><span>{tr("Secret", "Секрет")}</span><small>{tr(`Hidden from ${agent}`, `Скрыт от ${agent}`)}</small></span></div>)}
     {text && <div className="bubble">{it.from && known === text ? <Text of={text} /> : <SaidWords of={known} />}</div>}
     {it.state === "sending" ? <span className="time">{app.link.state === "online" ? tr("Sending…", "Отправляется…") : tr("No connection. It will go by itself.", "Нет связи. Отправится само.")}</span>
       : it.state === "queued" ? <Queued it={it} agent={agent} />
         : it.state === "failed" ? <>
           <span className="time bad"><Icon of="alert" size={13} />{it.error ? said(it.error) : tr("Not sent", "Не отправлено")}</span>
-          {it.id.startsWith("local-") && <div className="presses"><Press small onClick={() => open.forget(it.id)}>{tr("Remove", "Убрать")}</Press><Press small onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</Press></div>}
+          {it.id.startsWith("local-") && <div className="presses"><button className="soft muted" onClick={() => open.forget(it.id)}>{tr("Remove", "Убрать")}</button><button className="soft" onClick={() => open.again(it.id)}>{tr("Send again", "Отправить ещё раз")}</button></div>}
         </> : <Clock it={it} />}
   </div>
 }
@@ -77,7 +77,7 @@ function Bubble({ it }: { it: Item }) {
 function Queued({ it, agent }: { it: Item; agent: string }) {
   const app = useApp(), open = useChat()!, may = !useWatched(open.model).piece && canTakeBack(it)
   return <span className="queued"><span className="time">{tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`)}</span>
-    {may && (comesBack(it) ? <span className="spinner" /> : <>{canChange(it) && <button className="link" onClick={() => takeBack(app, open, it, true)}>{tr("Edit", "Изменить")}</button>}<button className="link" onClick={() => takeBack(app, open, it, false)}>{tr("Don't send", "Не отправлять")}</button></>)}</span>
+    {may && (comesBack(it) ? <span className="spinner" /> : <>{canChange(it) && <button className="link" onClick={() => takeBack(app, open, it, true)}>{tr("Change", "Изменить")}</button>}<button className="link" onClick={() => takeBack(app, open, it, false)}>{tr("Don't send", "Не отправлять")}</button></>)}</span>
 }
 
 /** Shows it folded to so many lines, and says whether that hides anything. */
@@ -100,8 +100,9 @@ function Notice({ it }: { it: Item }) {
   if (it.state === "important") return <div className="card important"><Icon of="info" size={18} color="var(--accent)" /><div>
     <div className="small accent">{tr("Important", "Важное")}</div><div className="strong"><Words of={it.text ?? ""} /></div>
     {str(it.input, "happened") && <div className="muted"><Text of={str(it.input, "happened")} /></div>}</div></div>
-  if (it.chat) return <button className="card leads" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of={it.summary ? "bubble" : "out"} size={14} color="var(--violet)" />
-    <div><div className="violet strong">{words}</div>{it.summary && <div className="muted clamp3">{preview(it.summary)}</div>}</div><Icon of="right" size={12} color="var(--faint)" /></button>
+  if (it.chat && !it.summary) return <div className="middle"><button className="moved" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of="out" size={12} /><span className="clamp2">{words}</span><Icon of="right" size={10} color="var(--muted)" /></button></div>
+  if (it.chat) return <button className="card leads" onClick={() => go({ at: "chat", chat: it.chat! })}><Icon of="bubble" size={14} color="var(--violet)" />
+    <div><div className="violet strong">{words}</div><div className="muted clamp3">{preview(it.summary!)}</div></div><Icon of="right" size={12} color="var(--faint)" /></button>
   return <Quiet sign={it.state === "error" ? "warning" : "info"} bad={it.state === "error"}><Typed of={words} /></Quiet>
 }
 
@@ -136,10 +137,11 @@ function Fresh({ it }: { it: Item }) {
 function Compact({ it }: { it: Item }) {
   const [open, set] = useState(false), agent = engineTitle(useChat()!.model.meta.engine), at = (it.text ?? "").indexOf(": "), sizes = at < 0 ? "" : it.text!.slice(at + 2).replace(" tokens", tr(" tokens", " токенов"))
   if (it.auto) return <div className="anew small muted line center"><Icon of="squeeze" size={13} />{[tr("Compacted", "Разговор сжат"), sizes].filter(Boolean).join(" · ")}</div>
-  return <div className="anew"><Ruled sign="squeeze" words={tr("Compacted", "Разговор сжат")} />
-    <div className="faint small">{sizes || tr(`${agent} remembers it in short`, `${agent} помнит его вкратце`)}</div>
-    {it.summary && <button className="link violet" aria-expanded={open} onClick={() => set(!open)}>{open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ")}</button>}
-    {open && <div className="card left"><div className="strong">{tr(`What ${agent} remembers`, `Что помнит ${agent}`)}</div><Text of={it.summary!} /></div>}</div>
+  return <div className="card left compact"><div><div className="line strong"><Icon of="squeeze" size={15} color="var(--violet)" />{tr(`What ${agent} remembers`, `Что помнит ${agent}`)}</div>
+      {sizes && <div className="faint small">{tr(`Compacted ${sizes}`, `Сжат: ${sizes}`)}</div>}</div>
+    {!it.summary ? <div className="muted">{trc(`${agent} compacted the conversation; its summary isn't on the Mac.`, `${agent} сжал разговор; пересказа на Маке нет.`)}</div> : <>
+      {open ? <Text of={it.summary} /> : <div className="muted clamp3">{preview(it.summary)}</div>}
+      <button className="link violet" aria-expanded={open} onClick={() => set(!open)}>{open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ")}</button></>}</div>
 }
 
 /** The light at the end of the conversation while the agent works. */

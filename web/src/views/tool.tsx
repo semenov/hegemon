@@ -7,7 +7,7 @@ import { duration, moment, running } from "../model/times.ts"
 import { FromItem, PictureStrip } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
 import { Text } from "./prose.tsx"
-import { Output } from "./parts.tsx"
+import { Beacon, Output } from "./parts.tsx"
 import { useChat, useNow, useWatched } from "./use.ts"
 
 /** One step of the agent's: what it does in a line, the rest behind a click. As ToolCard.kt. */
@@ -15,16 +15,15 @@ export const ToolCard = memo(function ToolCard({ box }: { box: Box }) {
   useWatched(box)
   const [open, set] = useState(false), it = box.item, info = toolInfo(it), chat = useChat()!, agent = it.tool === "Task" || it.tool === "Agent"
   const goes = it.state === "running" || it.state === "streaming" || it.bg?.status === "running"
-  return <div className={"tool" + (open ? " open" : "")}>
+  const bad = it.state === "error" || it.state === "denied" || !!it.bg && bgFailed(it.bg), plan = it.tool === "TodoWrite"
+  return <div className={"tool" + (bad ? " failed" : it.state === "interrupted" ? " stopped" : "")}>
     <button className="tool-head" aria-expanded={open} onClick={() => set(!open)}>
-      <Icon of={info.glyph} size={15} className={goes ? "busy" : ""} color="var(--muted)" />
-      <span className={"tool-title" + (info.code ? " mono" : "")}>{info.title}</span>
+      <span className="tile"><Icon of={info.glyph} size={15} /></span>
+      <span className="grow"><span className={"tool-title" + (info.code ? " mono clamp2" : "")}>{info.title}</span>{info.detail && <span className="tool-detail">{info.detail.split("\n")[0]}</span>}</span>
       <Stand it={it} goes={goes} />
-      <Icon of={open ? "down" : "right"} size={12} color="var(--faint)" />
     </button>
-    {!open && info.detail && <div className="tool-detail">{info.detail}</div>}
     {!!it.pictures && <div className="tool-shots"><PictureStrip chat={chat.model.id} item={it.id} n={it.pictures} /></div>}
-    {open && <div className="tool-body"><FromItem chat={chat.model.id} item={it.id}><Inside it={it} detail={info.detail} /></FromItem>
+    {(open || plan) && <div className="tool-body"><FromItem chat={chat.model.id} item={it.id}><Inside it={it} detail={info.detail} /></FromItem>
       {agent && <Steps boxes={chat.model.children(it.tool_id)} all={open} />}</div>}
     {!open && agent && goes && <Steps boxes={chat.model.children(it.tool_id)} />}
   </div>
@@ -33,14 +32,14 @@ export const ToolCard = memo(function ToolCard({ box }: { box: Box }) {
 function Stand({ it, goes }: { it: Item; goes: boolean }) {
   const now = useNow(1000, goes), from = moment(it.ts), bg = it.bg
   const ms = goes ? from === undefined || now - from < 3000 ? undefined : now - from : it.duration_ms && it.duration_ms >= 1000 ? it.duration_ms : undefined
-  const words = !bg || bg.status === "running" ? "" : bg.status === "killed" || bg.status === "stopped" ? tr("stopped", "остановлено") : bgFailed(bg) ? exitCode(bg) !== undefined ? tr(`exit ${exitCode(bg)}`, `код ${exitCode(bg)}`) : tr("failed", "ошибка") : ""
   const failed = bg ? bgFailed(bg) : it.state === "error"
+  const words = !bg || bg.status === "running" ? "" : bg.status === "killed" || bg.status === "stopped" ? tr("stopped", "остановлено") : bgFailed(bg) ? exitCode(bg) !== undefined ? tr(`exit ${exitCode(bg)}`, `код ${exitCode(bg)}`) : tr("failed", "ошибка") : ""
   return <span className="tool-stand">
-    {bg && (words || <Icon of="timer" size={13} color="var(--accent)" label={tr("In the background", "В фоне")} />)}
+    {bg && (words || goes) && <span className={"bg" + (words && failed ? " bad" : "")}>{words || <Icon of="timer" size={12} color="var(--accent)" label={tr("In the background", "В фоне")} />}</span>}
     {ms !== undefined && <span className="figures">{ms < 60_000 ? tr(`${Math.floor(ms / 1000)}s`, `${Math.floor(ms / 1000)} с`) : goes ? running(ms) : duration(ms)}</span>}
-    {goes ? <span className="spinner" /> : failed ? <Icon of="warning" size={13} color="var(--red)" label={tr("Error", "Ошибка")} />
-      : (bg ? bg.status === "completed" : it.state === "done") ? <Icon of="check" size={13} color="var(--green)" label={tr("Done", "Готово")} />
-        : it.state === "denied" ? <Icon of="hand" size={13} color="var(--red)" label={tr("Not allowed", "Не разрешено")} /> : <Icon of="stop" size={13} color="var(--muted)" label={tr("Stopped", "Остановлена")} />}
+    {goes ? <Beacon is="busy" /> : failed ? <Icon of="warningFull" size={13} color="var(--red)" label={tr("Error", "Ошибка")} />
+      : (bg ? bg.status === "completed" : it.state === "done") ? <Icon of="check" size={15} color="var(--green)" label={tr("Done", "Готово")} />
+        : it.state === "denied" ? <Icon of="handFull" size={13} color="var(--red)" label={tr("Not allowed", "Не разрешено")} /> : <Icon of="stop" size={13} color="var(--muted)" label={tr("Stopped", "Остановлена")} />}
   </span>
 }
 
@@ -51,10 +50,10 @@ export function Changes({ old, now }: { old: string; now: string }) {
 }
 
 /** What it was given and what came of it. */
-export function Inside({ it, detail }: { it: Item; detail?: string }) {
+export function Inside({ it, detail, asks }: { it: Item; detail?: string; /** Before it's run: only what it is. */ asks?: boolean }) {
   const input = given(it), result = it.result ? <Output of={it.result} max={12} className={it.state === "error" ? "bad" : ""} /> : null
   switch (it.tool) {
-    case "Bash": return <><Output of={"$ " + str(input, "command")} max={12} className="command" />{result
+    case "Bash": return <><Output of={(asks ? "" : "$ ") + str(input, "command")} max={12} className="command" />{result
       ?? (it.bg?.status === "running" ? <p className="faint">{tr("Runs in the background; its output comes here when it ends.", "Работает в фоне; вывод появится здесь, когда закончится.")}</p> : null)}</>
     case "Edit": return <>{input && <Changes old={str(input, "old_string")} now={str(input, "new_string")} />}{it.state === "error" && result}</>
     case "MultiEdit": return <>{Array.isArray(input?.edits) && input.edits.map((e: any, i: number) => <Changes key={i} old={str(e, "old_string")} now={str(e, "new_string")} />)}{it.state === "error" && result}</>
@@ -62,7 +61,7 @@ export function Inside({ it, detail }: { it: Item; detail?: string }) {
     case "ExitPlanMode": return <Text of={str(input, "plan")} />
     case "TodoWrite": return <div className="plan">{(Array.isArray(input?.todos) ? input.todos : []).map((t: any, i: number) => {
       const s = str(t, "status")
-      return <div key={i} className={s}><Icon of={s === "completed" ? "check" : s === "in_progress" ? "play" : "circle"} size={14} /><span>{s === "in_progress" && str(t, "activeForm") || str(t, "content")}</span></div>
+      return <div key={i} className={s}><Icon of={s === "completed" ? "checkFull" : s === "in_progress" ? "dotted" : "circle"} size={14} /><span>{s === "in_progress" && str(t, "activeForm") || str(t, "content")}</span></div>
     })}</div>
     case "Task": case "Agent": return <>{str(input, "prompt") && <Output of={str(input, "prompt")} max={6} />}{it.result && <Text of={it.result} />}</>
   }

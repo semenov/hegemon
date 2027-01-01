@@ -41,8 +41,9 @@ export function placeOf(src: string): { name: string; line?: number } {
 }
 
 export function sizeWords(n: number): string {
-  const [v, unit] = n >= 1 << 20 ? [n / (1 << 20), "megabyte"] : n >= 1024 ? [n / 1024, "kilobyte"] : [n, "byte"]
-  return new Intl.NumberFormat(tongue, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: unit === "megabyte" && v < 100 ? 1 : 0 }).format(v)
+  // By thousands, as the system's files and the app
+  const [v, unit] = n >= 1e9 ? [n / 1e9, "gigabyte"] : n >= 1e6 ? [n / 1e6, "megabyte"] : n >= 1000 ? [n / 1000, "kilobyte"] : [n, "byte"]
+  return new Intl.NumberFormat(tongue, { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short", maximumFractionDigits: n >= 1e6 && v < 100 ? 1 : 0 }).format(v)
 }
 
 /** Whether what's pasted is meant as files: a table or a text from a program comes with its picture too, and files with their names as text. */
