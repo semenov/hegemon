@@ -44,7 +44,7 @@ final class SecretCards: XCTestCase {
         let give = app.buttons.matching(identifier: "key.give")
         give.element(boundBy: give.count - 1).tap()
         XCTAssertTrue(any("key.given").waitForExistence(timeout: 10), "not given")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goes on'")).firstMatch.waitForExistence(timeout: 30), "the agent didn't go on")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'goes on' OR value CONTAINS 'goes on'")).firstMatch.waitForExistence(timeout: 30), "the agent didn't go on")
         sleep(1)
         shot("given")
         XCTAssertFalse(app.debugDescription.contains(key), "the value is on the screen")
@@ -60,8 +60,12 @@ final class SecretCards: XCTestCase {
             shot("page")
             UIPasteboard.general.string = key
             let page = any("entry.page")
-            page.descendants(matching: .any)["key.paste"].firstMatch.tap()
             sleep(1)
+            page.buttons["key.paste"].firstMatch.tap()
+            let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: page.buttons["key.give"].firstMatch)
+            let pasted = XCTWaiter.wait(for: [ready], timeout: 8) == .completed
+            shot("pasted")
+            XCTAssertTrue(pasted, "nothing pasted")
             page.buttons["key.give"].tap()
             XCTAssertTrue(any("entry.page").waitForNonExistence(timeout: 10), "the page stays")
         }

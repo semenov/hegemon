@@ -157,7 +157,9 @@ struct EntryPage: View {
                 SharedPictures(entry: e.id, list: e.pictures ?? [])
                 if let c = e.command, !c.isEmpty { OutputBox(text: c, color: Theme.codeText, limit: 14) }
             }
-            if let t = e.brief?.then ?? allowed(e) { part(tr("What follows", "Что будет дальше"), t, "then") }
+            if e.brief?.secret?.asks == true {
+                part(tr("What follows", "Что будет дальше"), tr("Once the key is here, the work goes on by itself. Until then it waits.", "Как только ключ будет здесь, работа пойдёт дальше сама. До этого она ждёт."), "then")
+            } else if let t = e.brief?.then ?? allowed(e) { part(tr("What follows", "Что будет дальше"), t, "then") }
             if let a = e.brief?.advice { part(tr("The agent's advice", "Совет агента"), a, "advice") }
             if let s = e.ended, e.kind != "notice" {
                 Label(s, systemImage: e.endedIcon).font(.ui(15, .medium)).foregroundStyle(e.how == "allowed" || e.how == "answered" ? Theme.accent : Theme.muted)

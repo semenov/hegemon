@@ -967,6 +967,7 @@
 "Once a task is done, it's here.": "タスクが完了すると、ここに表示されます。",
 "Once an agent is installed and signed in, this page notices it by itself.": "エージェントをインストールしてサインインすると、このページが自動的に認識します。",
 "Once tasks are done, it's here how they went.": "タスクが完了すると、どう進んだかがここに表示されます。",
+"Once the key is here, the work goes on by itself. Until then it waits.": "キーが届くと、作業は自動で続きます。それまでは待機します。",
 "Once {1} stops": "{1}の停止後",
 "Once, ": "1回のみ、",
 "One moment…": "お待ちください…",
