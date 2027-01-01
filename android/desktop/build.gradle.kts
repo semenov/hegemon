@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-version = providers.gradleProperty("appVersion").getOrElse("0.1.0") // here for each release by hand; -PappVersion for a trial
+version = providers.gradleProperty("appVersion").getOrElse("0.1.2") // here for each release by hand; -PappVersion for a trial
 
 kotlin { jvmToolchain(21) }
 

@@ -15,7 +15,7 @@ android {
         if (providers.gradleProperty("trial").isPresent) applicationIdSuffix = ".trial"
         minSdk = 29 // Android 10
         targetSdk = 36 // 37 has to ask before it touches the home network: then ACCESS_LOCAL_NETWORK goes into the manifest, the rest is there (docs/android.md, Directly)
-        versionName = providers.gradleProperty("appVersion").getOrElse("0.1.0") // here for each release by hand; the property is for trials (tools/android-update.py)
+        versionName = providers.gradleProperty("appVersion").getOrElse("0.1.2") // here for each release by hand; the property is for trials (tools/android-update.py)
         versionCode = versionName!!.split('.').fold(0) { n, part -> n * 1000 + part.toInt() } // 0.1.0 is 1000: Android puts only a higher one over it
         // One that people get, with our key put on it afterwards (tools/android-release.py): only that one may put a newer one in its place
         buildConfigField("boolean", "RELEASED", providers.gradleProperty("released").isPresent.toString())

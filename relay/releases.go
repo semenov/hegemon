@@ -22,6 +22,9 @@ const (
 	linuxList    = "linux.txt"
 )
 
+// The app for the Mac (tools/mac-release.py).
+const macApp, macSum = "lunokod-mac.zip", "mac.txt"
+
 var (
 	releaseVersion = regexp.MustCompile(`^\d{1,6}\.\d{1,6}\.\d{1,6}$`)
 	releaseName    = regexp.MustCompile(`^[a-z0-9][a-zA-Z0-9.-]{0,60}$`)
@@ -40,13 +43,15 @@ func serveRelease(w http.ResponseWriter, r *http.Request) {
 		at = releasesAt
 	}
 	version, file := r.PathValue("version"), r.PathValue("file")
-	// Android's app and Linux's window have releases of their own, and "latest" at GitHub is always the server's (tools/android-release.py, linux-release.py)
+	// The apps for Android, Linux and the Mac have releases of their own, and "latest" at GitHub is always the server's (tools/android-release.py, linux-release.py, mac-release.py)
 	tag, app := "v", ""
 	switch {
 	case file == androidApp || file == androidSum:
 		app = "android"
 	case file == linuxList || file == linuxList+".sig" || strings.HasPrefix(file, linuxPackage):
 		app = "linux"
+	case file == macApp || file == macSum:
+		app = "mac"
 	}
 	if app != "" {
 		tag = app + "-v"

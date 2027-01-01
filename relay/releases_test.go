@@ -74,6 +74,24 @@ func TestLinuxWindow(t *testing.T) {
 	}
 }
 
+// The Mac app: nothing of it before it's out, then its own numbers.
+func TestMacApp(t *testing.T) {
+	rl, err := newRelay(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := appsOut
+	defer func() { appsOut = was }()
+	for out, want := range map[string]string{"": "", "0.2.0": releasesAt + "/download/mac-v0.2.0/" + macApp} {
+		appsOut = map[string]string{"mac": out}
+		w := httptest.NewRecorder()
+		rl.routes().ServeHTTP(w, httptest.NewRequest("GET", "/dl/latest/"+macApp, nil))
+		if got := w.Header().Get("Location"); got != want || want == "" && w.Code != 404 {
+			t.Errorf("%q out: %d %q, want %q", out, w.Code, got, want)
+		}
+	}
+}
+
 func TestAndroid(t *testing.T) {
 	rl, err := newRelay(t.TempDir())
 	if err != nil {

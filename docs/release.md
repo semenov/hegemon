@@ -48,7 +48,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://lunokod.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
 the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
 
-The app for Android lies beside them, `android-v…`, and the window for Linux, `linux-v…`, never as GitHub's "latest": `docs/android-release.md`, `docs/linux-app.md`.
+The app for Android lies beside them, `android-v…`, the window for Linux, `linux-v…`, and the Mac app, `mac-v…`, never as GitHub's "latest": `docs/android-release.md`, `docs/linux-app.md`, The Mac app below.
 
 ## Making a release
 
@@ -75,6 +75,16 @@ The app for Android lies beside them, `android-v…`, and the window for Linux, 
 - What has to go along with a build: the browser's page has `web/public/licenses.txt` (the build drops React's notice), the APK `assets/licenses/`, a release `THIRD-PARTY.txt`.
   The Linux window's package has `THIRD-PARTY.txt` (`NOTICE` in it) and Java's own texts in `java/legal`: its GPL 2 comes with the Classpath Exception, which lets a program lie beside it.
 - The repository is public with all its history: no keys, ids of devices, emails or other projects' matters in files or commit messages (`docs/mine.md` is for those). Looked through on Dec 31, no keys found.
+
+## The Mac app (hgm-du97rn, Jan 1)
+
+**`tools/mac-release.py`**, in the background: the Release build for Apple's and Intel's processors, signed with the Developer ID, checked by Apple (notarization, which publishes nothing), with Apple's ticket stapled, into `dist/mac-<version>`:
+`lunokod-mac.zip` and `mac.txt` (version, SHA-256, size, date, commit). `--publish`, only with the user's yes: `mac-v<version>` at GitHub. Till `"mac"` is in `appsOut` (`relay/about.go`) `/dl/latest/lunokod-mac.zip` is 404.
+
+- **macOS 15 or later** (iOS 18's Catalyst), while the server goes from 13 on: on 13 and 14 there's the browser's page.
+- No provisioning profile and no change in Apple's account: the microphone is the only entitlement. One that needs a profile (push, a keychain group) would change that.
+- It doesn't update itself: the settings say that a newer one is out and to install it from where this one came. By hand: unpack, over the old one.
+- In the zip it's `Hegemon.app`, and the Finder shows "Lunokod" (`docs/history.md`).
 
 ## For TestFlight (hgm-mc88zf, Dec 31)
 

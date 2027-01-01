@@ -15,7 +15,7 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     # The app's version, the one place: the app, its extension, Settings, and what the server is told (docs/versions.md).
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.1.2"
     # Always 1 here. What goes to TestFlight gets a number that grows from tools/archive.py, all the targets the same one.
     CURRENT_PROJECT_VERSION: "1"
     # Without it -destination 'generic/platform=iOS Simulator' builds everything twice, for Intel's Macs too (docs/testing.md, What loads the Mac).
