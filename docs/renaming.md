@@ -36,6 +36,15 @@ what has the old name on purpose. `tools/old-name.py` finds the old name everywh
 
 `~/Dev/hegemon` is `~/Dev/lunokod` and `~/Dev/hegemon-site` is `~/Dev/lunokod-site`, renamed as any project is, with the chat, the tasks, the
 copies and Claude's conversations. From inside a project: `lunokod projects rename <project> <new name>` waits until nobody works there.
+Nothing is left at a project's old path, no link either: what names it from outside is put right by hand. For the site that was homebase's entry
+(`homebase -a lunokod-site forget`, then `homebase` in its `site/`). On the server it's still `hegemon-site`: its volume with the films goes by that.
+
+## With the next release
+
+The manual and the site's pages that say `lunokod` are ready in `~/Dev/lunokod-site`, and not out: 0.1.2, which people install, calls itself
+`hegemon`. When a newer one is out: a task there, "put the command lunokod on the site" (its `NOTES.md`; the front page with the user's yes).
+base still runs the old program by its own role, `roles/hegemon` in `~/Dev/infra`: before its next version there look
+how the two get on, as the role writes the service and the folders itself (not tried).
 
 ## The apps
 
