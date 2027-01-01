@@ -47,9 +47,9 @@ hr { border: 0; border-top: 1px solid var(--line) }
 .panes { display: flex; height: 100% } .panes > .panes { flex: 1; min-width: 0 }
 /* A phone's screens, one over another (views/stack.tsx); `clip`: nothing may scroll it to what stands beside it */
 .stack { position: relative; height: 100%; overflow: clip } .screen { position: absolute; inset: 0; background: var(--ground) }
-.comes, .goes { z-index: 1; animation: comes .42s cubic-bezier(.2, .8, .2, 1) both } .yields, .returns { animation: yields .42s cubic-bezier(.2, .8, .2, 1) both } .goes, .returns { animation-direction: reverse; animation-timing-function: cubic-bezier(.8, 0, .8, .2) }
+.comes, .goes { z-index: 1; animation: comes .45s cubic-bezier(.32, .72, 0, 1) both } .yields, .returns { animation: yields .45s cubic-bezier(.32, .72, 0, 1) both } .goes, .returns { animation-direction: reverse; animation-timing-function: cubic-bezier(1, 0, .68, .28) }
 @keyframes comes { from { transform: translateX(100%) } } @keyframes yields { to { transform: translateX(-30%) } }
-:is(.yields, .returns)::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; animation: darkens .42s both; animation-timing-function: inherit; animation-direction: inherit } @keyframes darkens { to { opacity: .3 } }
+:is(.yields, .returns)::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; animation: darkens .45s both; animation-timing-function: inherit; animation-direction: inherit } @keyframes darkens { to { opacity: .3 } }
 .pane { display: flex; flex-direction: column; min-width: 0; height: 100%; flex: 1 }
 .panes > .home { flex: 0 0 clamp(290px, 27vw, 350px); border-inline-end: 1px solid var(--line) }
 .panes > .chat { position: relative }
