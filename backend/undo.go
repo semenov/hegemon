@@ -773,6 +773,7 @@ func undoTodo(id string, body json.RawMessage) (int, any) {
 		Drop     bool   `json:"drop"`
 		Text     string `json:"text"`
 		ClientID string `json:"client_id"`
+		Member   string `json:"by_member"`
 	}
 	if json.Unmarshal(body, &in) != nil {
 		return 400, errBody("bad request")
@@ -830,7 +831,7 @@ func undoTodo(id string, body json.RawMessage) (int, any) {
 	}
 	if in.Agent {
 		text := cmp.Or(strings.TrimSpace(in.Text), map[bool]string{false: "Take out of the project what this task changed.", true: "Put back into the project what this task changed."}[in.Back])
-		status, resp := answerTask(id, in.ID, messageIn{Text: text, ClientID: in.ClientID})
+		status, resp := answerTask(id, in.ID, messageIn{Text: text, ClientID: in.ClientID, Member: in.Member})
 		if status != 200 {
 			forget()
 			return status, resp

@@ -536,6 +536,7 @@
 "This computer is too slow to recognize speech as you speak: * s for a second of it": "このコンピュータでは、話す速さに音声認識が追いつきません: 音声1秒あたり{1}秒",
 "This computer isn't signed in with that email any more, so nothing was deleted": "このコンピュータはすでにそのメールアドレスでサインインしていないため、何も削除されませんでした",
 "This device isn't on the list any more": "このデバイスはすでに一覧にありません",
+"This device's access is limited, and this version of {app} on the computer can't do that yet. Update {app} there": "このデバイスのアクセスは制限されており、コンピュータの {app} のこのバージョンはまだ対応していません。コンピュータの {app} をアップデートしてください",
 "This dictation has ended": "この音声入力は終了しています",
 "This file is no longer on the computer": "このファイルはもうコンピュータにありません",
 "This file isn't linked in the answer": "このファイルへのリンクは回答にありません",

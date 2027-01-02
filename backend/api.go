@@ -24,6 +24,9 @@ import (
 	"crypto/rand"
 )
 
+// wordsCome: the calls that may bring somebody's words (messageIn).
+var wordsCome = []string{"chats", "topics", "inbox", "secrets"}
+
 // callAPI answers one request from the phone. Paths are /api/...; bodies are JSON.
 func callAPI(req rpcRequest) (status int, body any) {
 	defer func() {
@@ -55,6 +58,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	id := ""
 	if len(parts) > 1 {
 		id = parts[1]
+	}
+	if req.Method == "POST" && slices.Contains(wordsCome, parts[0]) {
+		req.Body = signedBy(req.Body, memberFrom(req.from))
 	}
 	if parts[0] == "chats" && len(parts) > 1 && roomRefuses(id, strings.Join(parts[2:], "/")) {
 		return 409, errBody("This is a task's conversation: that's done on the task")
@@ -358,12 +364,13 @@ type Project struct {
 	LastChat    time.Time `json:"last_chat,omitempty"`
 	Chats       int       `json:"chats"`
 	Git         bool      `json:"git"`
-	Archived    bool      `json:"archived,omitempty"` // under Archived (projects.go)
-	Pinned      bool      `json:"pinned,omitempty"`   // stays in Recent
-	Chat        string    `json:"chat,omitempty"`     // its chat's id
-	Path        string    `json:"path,omitempty"`     // of one connected from elsewhere (places.go)
-	Connected   time.Time `json:"connected,omitzero"` // when: a fresh one is among the recent, chat or not
-	Folder      string    `json:"folder,omitempty"`   // "gone", "closed", "asking"; "": it's there
+	Archived    bool      `json:"archived,omitempty"`   // under Archived (projects.go)
+	Pinned      bool      `json:"pinned,omitempty"`     // stays in Recent
+	Chat        string    `json:"chat,omitempty"`       // its chat's id
+	Path        string    `json:"path,omitempty"`       // of one connected from elsewhere (places.go)
+	Connected   time.Time `json:"connected,omitzero"`   // when: a fresh one is among the recent, chat or not
+	ProjectID   string    `json:"project_id,omitempty"` // permanent (project_ids.go)
+	Folder      string    `json:"folder,omitempty"`     // "gone", "closed", "asking"; "": it's there
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -387,7 +394,7 @@ func listProjects() []Project {
 		if l.State == lookGone && !at.Connected {
 			continue
 		}
-		p := Project{Name: at.Name, Modified: l.Modified, Description: projectDescription(at.Name, l.Empty, descs), Git: l.Git, Folder: l.State}
+		p := Project{Name: at.Name, Modified: l.Modified, Description: projectDescription(at.Name, l.Empty, descs), Git: l.Git, Folder: l.State, ProjectID: projectID(at.Name)}
 		if at.Connected {
 			p.Path = tildePath(at.Dir)
 			if pl, _ := placeOf(at.Name); pl.Added > 0 {
@@ -445,7 +452,9 @@ type messageIn struct {
 	Answers string `json:"answers,omitempty"`
 	Shown   string `json:"shown,omitempty"`
 	// Written on the screen of all tasks as a new one, without the chat before the user (new_task.go)
-	Task   bool   `json:"task,omitempty"`
+	Task bool `json:"task,omitempty"`
+	// Who says it (members.go): by the device it came from, whatever it says itself (signedBy).
+	Member string `json:"by_member,omitempty"`
 	thread string // the question it's a comment on (threads.go)
 	re     string // Item.Re
 	again  bool   // sent before, by the last server
@@ -768,7 +777,7 @@ func (c *Chat) say(in messageIn) (status int, resp any) {
 		if c.busy() {
 			return 409, coded(whyBusy, errBody("It's working: stop it first"))
 		}
-		c.put(&Item{ID: itemID, Kind: "user", Text: in.Text, State: "sent"})
+		c.put(&Item{ID: itemID, Kind: "user", Text: in.Text, State: "sent", Member: in.Member})
 		c.startOver()
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
@@ -894,7 +903,7 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued", Member: in.Member}
 	message := map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}
 	if l := c.loosen(itemID, &in); l != nil {
 		it.Takeable, message["uuid"] = true, l.uuid

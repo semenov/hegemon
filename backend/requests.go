@@ -977,6 +977,7 @@ func requestTodo(id string, body json.RawMessage) (int, any) {
 		Fix      bool              `json:"fix"`
 		Text     string            `json:"text"`
 		ClientID string            `json:"client_id"`
+		Member   string            `json:"by_member"`
 	}
 	if json.Unmarshal(body, &in) != nil {
 		return 400, errBody("bad request")
@@ -1012,7 +1013,7 @@ func requestTodo(id string, body json.RawMessage) (int, any) {
 		if len(remarks) == 0 {
 			return 409, errBody("There are no new remarks")
 		}
-		if status, resp := answerTask(id, in.ID, messageIn{Text: remarksText(t, in.Text, remarks), ClientID: in.ClientID}); status != 200 {
+		if status, resp := answerTask(id, in.ID, messageIn{Text: remarksText(t, in.Text, remarks), ClientID: in.ClientID, Member: in.Member}); status != 200 {
 			return status, resp
 		}
 		c.mu.Lock()
@@ -1040,7 +1041,7 @@ func requestTodo(id string, body json.RawMessage) (int, any) {
 		if len(why) == 0 {
 			return 409, errBody(sendStale)
 		}
-		return answerTask(id, in.ID, messageIn{Text: fixText(in.Text, why), ClientID: in.ClientID})
+		return answerTask(id, in.ID, messageIn{Text: fixText(in.Text, why), ClientID: in.ClientID, Member: in.Member})
 	}
 	sent, err := c.sendRequests(t, main, in.Heads)
 	if err != nil {

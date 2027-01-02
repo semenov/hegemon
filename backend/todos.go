@@ -104,6 +104,7 @@ type Todo struct {
 	Waits      string    `json:"waits,omitempty"`       // it continues this one, which is blocked
 	Result     string    `json:"result,omitempty"`      // what came of it
 	Done       int64     `json:"done,omitempty"`        // when (unix ms); it's in doneTodos then
+	Member     string    `json:"member,omitempty"`      // who of the members set it (members.go); none: not known, or nobody, as with By
 	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat; "script": sent by a program (send.go); "schedule": a run of one (schedules.go)
 	Talk       bool      `json:"talk,omitempty"`        // before rooms: a conversation kept for its question
 	Reopened   bool      `json:"reopened,omitempty"`    // the user had more to say after it was done
@@ -302,7 +303,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 		in.ClientID = newUUID()
 	}
 	t := Todo{ID: in.ClientID, Text: strings.TrimSpace(in.Text), Created: time.Now().UnixMilli(), Pictures: len(in.Images), Secrets: len(in.Secrets),
-		Auto: in.Auto == nil || *in.Auto, ReadOnly: in.ReadOnly}
+		Auto: in.Auto == nil || *in.Auto, ReadOnly: in.ReadOnly, Member: in.Member}
 	t.event(evAdded, "")
 	ok := map[string]any{"ok": true, "id": t.ID}
 	c.mu.Lock()
@@ -607,7 +608,7 @@ func (t Todo) message(x todoExtra) messageIn {
 	if t.Tries > 1 {
 		id = fmt.Sprintf("%s-%d", t.ID, t.Tries)
 	}
-	return messageIn{Text: t.Text, ClientID: id, Images: x.Images, Files: x.files(t.Files), paths: x.Paths, secretIDs: x.Secrets}
+	return messageIn{Text: t.Text, ClientID: id, Images: x.Images, Files: x.files(t.Files), paths: x.Paths, secretIDs: x.Secrets, Member: t.Member}
 }
 
 // startTodo: POST /api/chats/:id/starttodo {id}: the user starts it by hand: it's next, whether the

@@ -141,6 +141,9 @@ var pushClient = &http.Client{Timeout: 30 * time.Second}
 // sendPush hands a note for one phone to the relay. gone: Apple or Google says the phone's address is no longer valid;
 // again: it may work a little later.
 func sendPush(d pairedDevice, n pushNote) (gone, again bool, err error) {
+	if !mayAll(d.ID) { // limited since the note was made
+		return false, false, errors.New(errLimited)
+	}
 	id, err := loadIdentity()
 	if err != nil {
 		return false, false, err
@@ -231,7 +234,7 @@ func notify(n pushNote) {
 	n.Body, n.BodyRu = keysNamed(n.Body), keysNamed(n.BodyRu)
 	keepNoted(n)
 	for _, d := range loadDevices() {
-		if d.PushToken != "" && !holds(d, n) {
+		if d.PushToken != "" && mayAll(d.ID) && !holds(d, n) {
 			go pushTo(d, n)
 		}
 	}

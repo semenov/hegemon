@@ -155,15 +155,21 @@ type testPhone struct {
 }
 
 func (p *testPhone) call(t *testing.T, method, path string, body any) map[string]any {
+	m := p.ask(t, method, path, body)
+	if m["status"] != float64(200) {
+		t.Fatalf("%s %s: %v", method, path, m)
+	}
+	return m
+}
+
+// ask is call for an answer that may be a refusal.
+func (p *testPhone) ask(t *testing.T, method, path string, body any) map[string]any {
 	p.nextID++
 	id := p.nextID
 	p.send(map[string]any{"id": id, "method": method, "path": path, "body": body})
 	for {
 		m := p.wire(t)
 		if v, ok := m["id"].(float64); ok && int(v) == id {
-			if st := m["status"].(float64); st != 200 {
-				t.Fatalf("%s %s: %v", method, path, m)
-			}
 			return m
 		}
 		p.backlog = append(p.backlog, m)

@@ -50,6 +50,7 @@ type noteAnswer struct {
 	Allow    *bool  `json:"allow"` // allow, go
 	// The agents the phone's user has agreed to; nil from an app before Dec 31. The note named the one of then, and another may work there by now.
 	Agents []string `json:"agents"`
+	Member string   `json:"by_member"` // as messageIn.Member
 }
 
 // hearer is the agent words sent to this place go to now. No lock held.
@@ -102,7 +103,7 @@ func answerFromNote(body json.RawMessage) (int, any) {
 	}
 	var status int
 	var resp any
-	msg := messageIn{Text: in.Text, ClientID: in.ClientID}
+	msg := messageIn{Text: in.Text, ClientID: in.ClientID, Member: in.Member}
 	switch kind {
 	case "c":
 		status, resp = c.say(msg)
@@ -110,7 +111,7 @@ func answerFromNote(body json.RawMessage) (int, any) {
 		msg.talk, msg.late = true, true
 		status, resp = answerTask(chat, id, msg)
 	case "k":
-		status, resp = comment(chat, mustJSON(map[string]any{"question": id, "text": in.Text, "client_id": in.ClientID}))
+		status, resp = comment(chat, mustJSON(map[string]any{"question": id, "text": in.Text, "client_id": in.ClientID, "by_member": in.Member}))
 	case "q", "a", "t", "s":
 		status, resp = c.answerEntry(in, button, msg)
 	default:
@@ -196,7 +197,7 @@ func (c *Chat) answerEntry(in noteAnswer, button bool, msg messageIn) (int, any)
 		if q, _ := askPicks(ask); q != "" {
 			return answer(chat, mustJSON(map[string]any{"request_id": ask.RequestID, "allow": true, "answers": map[string]string{q: msg.Text}}))
 		}
-		return comment(chat, mustJSON(map[string]any{"question": id, "text": in.Text, "client_id": in.ClientID}))
+		return comment(chat, mustJSON(map[string]any{"question": id, "text": in.Text, "client_id": in.ClientID, "by_member": in.Member}))
 	}
 	return 400, errBody("bad request")
 }

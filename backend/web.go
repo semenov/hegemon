@@ -199,7 +199,7 @@ func webRows() (rows []deviceRow) {
 		for s := range webOn.all {
 			on = on || s.browser.ID == b.ID
 		}
-		rows = append(rows, deviceRow{ID: b.ID, Name: b.Name, Kind: "browser", Added: b.Added, LastSeen: b.Seen, Online: on})
+		rows = append(rows, deviceRow{ID: b.ID, Name: b.Name, Kind: "browser", Added: b.Added, LastSeen: b.Seen, Online: on, Member: memberOf(b.ID)})
 	}
 	return rows
 }
@@ -483,6 +483,9 @@ func (s *webSession) watch() {
 			s.conn.CloseNow()
 			return
 		}
+		if !mayAll(s.browser.ID) {
+			s.pc.stopSubs()
+		}
 	}
 }
 
@@ -505,6 +508,10 @@ func (s *webSession) serve(msg []byte) {
 	}
 	reply := func(status int, body any) {
 		s.send(mustJSON(rpcResponse{ID: req.ID, Status: status, Body: mustJSON(body)}))
+	}
+	if req.Path != "/api/unpair" && !mayAll(s.browser.ID) {
+		reply(403, withCode(403, errBody(errLimited)))
+		return
 	}
 	if !webMay(req.Method, req.Path) && !webMayOf(req.Method, req.Path, webHere) || !webBodyFits(req) {
 		reply(403, errBody("not from a browser"))

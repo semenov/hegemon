@@ -100,7 +100,7 @@ func foundOpen(q, project string) []historyRow {
 		if project == "" || name == project {
 			for _, t := range c.todoList() {
 				if hasWords(plainText(t.Key+"\n"+t.Title+"\n"+t.Text+"\n"+t.Skipped), words) {
-					out = append(out, historyRow{TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name}, foundIn(t, words)})
+					out = append(out, historyRow{TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name, ProjectID: projectID(c.folderKey())}, foundIn(t, words)})
 				}
 			}
 		}
@@ -144,7 +144,7 @@ func taskHistory(q, project, before, after string, open bool) (int, any) {
 			next = fmt.Sprintf("%d.%s", tasks[i-1].Done, tasks[i-1].Key)
 			break
 		}
-		rows = append(rows, historyRow{TaskRow{Todo: t.short(), Chat: t.chat, Project: t.name}, foundIn(t.Todo, words)})
+		rows = append(rows, historyRow{TaskRow{Todo: t.short(), Chat: t.chat, Project: t.name, ProjectID: projectID(t.Project)}, foundIn(t.Todo, words)})
 	}
 	out := map[string]any{"tasks": wireHistory(rows), "next": next}
 	if open && after == "" {

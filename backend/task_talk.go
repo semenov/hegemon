@@ -91,6 +91,9 @@ func (c *Chat) talkOn(t *Todo, m messageIn, with *Attached) {
 	t.AnswerID = m.ClientID
 	t.event(evSaid, m.Text)
 	t.Events[len(t.Events)-1].With = with
+	if m.Member != "" {
+		t.Events[len(t.Events)-1].By = &Author{Kind: auUser, Member: m.Member}
+	}
 	talk := TaskTalk{At: time.Now().UnixMilli()}
 	if t.Talking != nil {
 		talk = *t.Talking

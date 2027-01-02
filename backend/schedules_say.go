@@ -282,8 +282,11 @@ func (c *Chat) scheduleAdd(req localRequest, planning bool, project string, now 
 	if err := s.setTime(at, days, dates, once, now); err != nil {
 		return "", fmt.Errorf("%w (it's %s now)", err, now.Format("Mon Jan 2 2006, 15:04"))
 	}
+	c.mu.Lock()
+	said := c.turnMember()
+	c.mu.Unlock()
 	to.mu.Lock()
-	s.Project = to.folderKey()
+	s.Project, s.Member = to.folderKey(), said
 	t := Todo{}
 	err = to.pickDoer(&t, req)
 	s.Model, s.Effort = t.Model, t.Effort

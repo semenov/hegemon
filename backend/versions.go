@@ -50,6 +50,8 @@ var serverCan = []string{
 	"notes",             // the same day, notifications over the connection (notes_open.go)
 	"secrets",           // Jan 1, the list of secrets, their values, and those for all projects (secrets_api.go)
 	"secret_cards",      // the same day, a secret on a card in the chat, to take or to paste (secret_cards.go)
+	"project_ids",       // Jan 2, projects' permanent IDs beside their names (project_ids.go)
+	"members",           // the same day, whose a device is, and who of them set a task or answered (members.go)
 	"task_names",        // Jan 2, the tasks' titles by their numbers, for the texts (task_names.go)
 }
 

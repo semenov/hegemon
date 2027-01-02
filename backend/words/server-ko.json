@@ -536,6 +536,7 @@
 "This computer is too slow to recognize speech as you speak: * s for a second of it": "이 컴퓨터는 실시간으로 음성을 인식하기에 너무 느려요. 음성 1초에 {1}초가 걸려요",
 "This computer isn't signed in with that email any more, so nothing was deleted": "이 컴퓨터는 더 이상 그 이메일로 로그인되어 있지 않아 아무것도 삭제하지 않았어요",
 "This device isn't on the list any more": "이 기기는 더 이상 목록에 없어요",
+"This device's access is limited, and this version of {app} on the computer can't do that yet. Update {app} there": "이 기기의 접근 권한은 제한되어 있으며, 컴퓨터의 이 {app} 버전은 아직 이를 지원하지 않습니다. 컴퓨터의 {app} 앱을 업데이트하세요",
 "This dictation has ended": "이미 끝난 받아쓰기예요",
 "This file is no longer on the computer": "이 파일은 더 이상 컴퓨터에 없어요",
 "This file isn't linked in the answer": "답변에 이 파일의 링크가 없어요",

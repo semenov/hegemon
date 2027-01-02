@@ -235,7 +235,7 @@ func liveStep(now time.Time) {
 	}
 	made := map[string]Glance{} // by language
 	for _, d := range loadDevices() {
-		if d.PushEnv == "" || d.PushToken == "" && d.Live == nil {
+		if d.PushEnv == "" || d.PushToken == "" && d.Live == nil || !mayAll(d.ID) {
 			continue
 		}
 		g, ok := made[d.PushLang]

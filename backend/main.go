@@ -187,6 +187,7 @@ func serve() {
 		log.Fatal(err)
 	}
 	mendDevices()
+	beginMembers()
 	copyBeforeTails()
 	copyBeforePages()
 	meter.start(filepath.Join(stateDir, "usage"))
@@ -196,6 +197,7 @@ func serve() {
 		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; LUNOKOD_MODELS=app for the app's own)")
 	}
 	moveSketches()
+	giveAllProjectIDs()
 	handleSignals()
 	for _, c := range allChats() {
 		c.lookAfterStart()

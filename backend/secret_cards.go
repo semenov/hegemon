@@ -388,6 +388,7 @@ func takeSecret(body json.RawMessage) (int, any) {
 		Value    string `json:"value"`
 		Shared   bool   `json:"shared"`
 		ClientID string `json:"client_id"`
+		Member   string `json:"by_member"`
 	}
 	if json.Unmarshal(body, &in) != nil || in.ClientID == "" {
 		return 400, errBody("bad request")
@@ -427,12 +428,12 @@ func takeSecret(body json.RawMessage) (int, any) {
 			os.Remove(secretPath(old.ID))
 		}
 	}
-	return c.handSecret(open[i], s.ID, in.ClientID)
+	return c.handSecret(open[i], s.ID, in.ClientID, in.Member)
 }
 
 // handSecret tells the agent that waits for it. No lock held.
-func (c *Chat) handSecret(e Entry, id, clientID string) (status int, resp any) {
-	msg := messageIn{ClientID: clientID, secretIDs: []string{id}, given: true}
+func (c *Chat) handSecret(e Entry, id, clientID, member string) (status int, resp any) {
+	msg := messageIn{ClientID: clientID, secretIDs: []string{id}, given: true, Member: member}
 	if e.Kind == "task" {
 		status, resp = answerTask(c.meta.ID, e.Task, msg)
 	} else if status, resp = c.say(msg); status == 200 {
@@ -456,7 +457,7 @@ func secretArrived(s *secret) {
 		c.mu.Unlock()
 		for _, e := range open {
 			if a := e.Brief.ask(); a != nil && a.Name == s.Name && (!a.Replace || s.Created.UnixMilli() > e.At) && inFolder(dir, s.Folder) {
-				c.handSecret(e, s.ID, newUUID())
+				c.handSecret(e, s.ID, newUUID(), "")
 			}
 		}
 	}

@@ -31,7 +31,7 @@ func (m *macMux) connected() map[uint32]string {
 func dropGone() {
 	known := map[string]bool{}
 	for _, d := range loadDevices() {
-		known[string(d.Key)] = true
+		known[string(d.Key)] = mayAll(d.ID) // limited now: it comes again, and is refused
 	}
 	for _, m := range allMuxes() {
 		for ch, key := range m.connected() {
@@ -49,9 +49,10 @@ type deviceRow struct {
 	Added    time.Time `json:"added"`
 	LastSeen time.Time `json:"last_seen,omitzero"`
 	Online   bool      `json:"online,omitempty"`
-	Me       bool      `json:"me,omitempty"`  // the one that asks
-	App      string    `json:"app,omitempty"` // the app's version there
-	Old      bool      `json:"old,omitempty"` // and it's to be updated
+	Me       bool      `json:"me,omitempty"`     // the one that asks
+	App      string    `json:"app,omitempty"`    // the app's version there
+	Old      bool      `json:"old,omitempty"`    // and it's to be updated
+	Member   string    `json:"member,omitempty"` // whose it is (members.go)
 }
 
 // listDevices: GET /api/devices.
@@ -65,7 +66,7 @@ func listDevices(from []byte) (int, any) {
 	rows := []deviceRow{}
 	for _, d := range loadDevices() {
 		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from),
-			d.App, d.oldApp()})
+			d.App, d.oldApp(), memberOf(d.ID)})
 	}
 	rows = append(rows, webRows()...)
 	accountSoon()

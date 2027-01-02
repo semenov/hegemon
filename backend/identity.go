@@ -182,6 +182,25 @@ func (id *identity) macID() string {
 	return hex.EncodeToString(sum[:16])
 }
 
+var hostIs struct {
+	sync.Mutex
+	dir, id string
+}
+
+// hostID is macID of this computer, for what's written down often; "" if the keys can't be read.
+func hostID() string {
+	hostIs.Lock()
+	defer hostIs.Unlock()
+	if hostIs.dir != stateDir || hostIs.id == "" {
+		data, _ := os.ReadFile(identityPath())
+		hostIs.dir, hostIs.id = stateDir, ""
+		if id := readIdentity(data); id != nil {
+			hostIs.id = id.macID()
+		}
+	}
+	return hostIs.id
+}
+
 func (id *identity) dhPrivate() *ecdh.PrivateKey {
 	k, _ := ecdh.X25519().NewPrivateKey(id.DHKey)
 	return k

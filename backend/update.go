@@ -432,7 +432,7 @@ func newUpdater() (*updater, error) {
 // ---- trying it ----
 
 // trialFiles is what the new version is tried on, of the state folder. No keys, no secrets.
-var trialFiles = []string{"chats", "rooms", "topics", "tasks", "folders.json", "places.json", "settings.json", "limits.json", "models.json", "codex-models.json", "codex-limits.json", "antigravity-models.json", "antigravity-limits.json", "descriptions.json"}
+var trialFiles = []string{"chats", "rooms", "topics", "tasks", "folders.json", "places.json", "project_ids.json", "members.json", "settings.json", "limits.json", "models.json", "codex-models.json", "codex-limits.json", "antigravity-models.json", "antigravity-limits.json", "descriptions.json"}
 
 var trialOK = regexp.MustCompile(`(?m)^trial ok: (\d+) chats$`)
 

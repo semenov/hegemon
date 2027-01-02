@@ -536,6 +536,7 @@
 "This computer is too slow to recognize speech as you speak: * s for a second of it": "Dieser Computer ist zu langsam, um beim Sprechen mitzukommen: {1} s für eine Sekunde Sprache",
 "This computer isn't signed in with that email any more, so nothing was deleted": "Dieser Computer ist nicht mehr mit dieser E-Mail angemeldet, deshalb wurde nichts gelöscht",
 "This device isn't on the list any more": "Dieses Gerät steht nicht mehr in der Liste",
+"This device's access is limited, and this version of {app} on the computer can't do that yet. Update {app} there": "Der Zugriff dieses Geräts ist eingeschränkt, und diese Version von {app} auf dem Computer kann das noch nicht. Aktualisiere {app} dort",
 "This dictation has ended": "Dieses Diktat ist beendet",
 "This file is no longer on the computer": "Diese Datei ist nicht mehr auf dem Computer",
 "This file isn't linked in the answer": "Diese Datei ist in der Antwort nicht verlinkt",

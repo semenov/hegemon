@@ -436,7 +436,8 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	if err := json.Unmarshal(plain, &req); err != nil {
 		return
 	}
-	if findDevice(pc.phoneKey) == nil {
+	dev := findDevice(pc.phoneKey)
+	if dev == nil {
 		m.closeChan(ch, whyNotPaired, "not paired")
 		return
 	}
@@ -451,6 +452,10 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		if err != nil {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
+	}
+	if req.Path != "/api/unpair" && !mayAll(dev.ID) {
+		reply(403, withCode(403, errBody(errLimited)))
+		return
 	}
 	if pc.browser {
 		if !webMay(req.Method, req.Path) || !webBodyFits(req) {

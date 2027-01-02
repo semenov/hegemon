@@ -870,7 +870,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody(err.Error())
 	}
 	if compact { // before what goes with a message, and what one takes out (ocForget): the task's rules stay
-		it := &Item{ID: itemID, Kind: "user", Text: in.Text, From: in.From, Re: in.re, State: "sent"}
+		it := &Item{ID: itemID, Kind: "user", Text: in.Text, From: in.From, Re: in.re, State: "sent", Member: in.Member}
 		c.putMessage(it, in.again)
 		if err := c.ocCompact(s); err != nil {
 			cp := *it
@@ -909,7 +909,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued", Member: in.Member}
 	it.Takeable = l != nil
 	for _, im := range in.Images {
 		if im.Thumb != "" {

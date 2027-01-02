@@ -18,10 +18,10 @@ import (
 //   - `lunokod pair` says no in an agent's session. That one is only a sign on the door: Claude and OpenCode run as the user, with
 //     no sandbox, and can write these files themselves. docs/devices.md, What agents can't get.
 
-// keyFiles are the computer's keys, the links that work now, the list of devices, the keys of the app on this
+// keyFiles are the computer's keys, the links that work now, the list of devices and of whose they are, the keys of the app on this
 // computer, which is a device too, and wherever copies of these are.
 func keyFiles() []string {
-	out := []string{identityPath(), pairingPath(), devicesPath(), webPath(), filepath.Join(stateDir, "keys"), backupsDir(), damagedDir()}
+	out := []string{identityPath(), pairingPath(), devicesPath(), membersPath(), webPath(), filepath.Join(stateDir, "keys"), backupsDir(), damagedDir()}
 	aside, _ := filepath.Glob(filepath.Join(stateDir, "before-restore-*")) // backup.go; it's made with no agent at work
 	out = append(out, aside...)
 	out = append(out, appKeys())

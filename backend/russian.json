@@ -171,6 +171,7 @@
  "the process ended, see *": "процесс завершился, см. *",
  "no key for steno: *": "нет ключа для steno: *",
  "not from a browser": "из браузера это недоступно",
+ "This device's access is limited, and this version of Lunokod on the computer can't do that yet. Update Lunokod there": "У этого устройства ограниченный доступ, а эта версия Lunokod на компьютере такого ещё не умеет. Обновите его там",
  "not paired": "не подключён",
  "bad frame": "испорченный пакет",
  "bad keys": "неверные ключи",

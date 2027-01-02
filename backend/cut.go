@@ -384,7 +384,7 @@ func (c *Chat) takeCut(in *messageIn) {
 // Caller holds c.mu.
 func (c *Chat) sentAgain(it *Item) (in messageIn, whole bool) {
 	whole = true
-	in = messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true, thread: it.Thread, Answers: it.Answers}
+	in = messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true, thread: it.Thread, Answers: it.Answers, Member: it.Member}
 	if root := c.find(it.Thread); it.Thread != "" && root != nil {
 		in.note = c.commentNote(root)
 	}

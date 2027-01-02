@@ -185,7 +185,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	if i >= 0 && c.todos[i].Running { // into the work under way
 		t := &c.todos[i]
 		r := getChat(t.Room)
-		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), note: c.aboutTask(todo, userNote)}
+		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), note: c.aboutTask(todo, userNote), Member: in.Member}
 		if in.by != "" {
 			m.note = c.aboutTask(todo, agentNote(in.by, *t))
 		}
@@ -208,7 +208,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	}
 	if t := c.anyTask(todo); in.talk && t.talks() {
 		taken = true
-		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), paths: x.Paths}
+		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), paths: x.Paths, Member: in.Member}
 		if with != nil {
 			m.Files = x.files(with.Files)
 		}
@@ -280,9 +280,10 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 func (c *Chat) answerFromChat(t *Todo, req localRequest) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
 	me := c.chatAuthor()
+	me.Member = req.member(c)
 	in := messageIn{Text: req.Text, inChat: true, author: &me}
 	if req.above != nil { // the project's chat hears of it, and through whom it came
-		in.inChat, in.through, in.author = false, true, &Author{Kind: auHQ}
+		in.inChat, in.through, in.author = false, true, &Author{Kind: auHQ, Member: me.Member}
 		if req.above.by != "" {
 			in.by, in.who = "the one in "+planningName+", the chat over all the projects, which knows what was agreed with the user there", planningName
 		}
@@ -328,8 +329,12 @@ func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
 	if in.decided { // in a talk: what they said is there already, and turns out to be the answer
 		for i := range slices.Backward(t.Events) {
 			if t.Events[i].Kind == evSaid {
-				t.Events = slices.Clone(t.Events)                                    // copies of the task are about
-				t.Events[i].Kind, t.Events[i].By = evAnswered, &Author{Kind: auUser} // only they say things in a talk
+				t.Events = slices.Clone(t.Events) // copies of the task are about
+				m := ""
+				if t.Events[i].By != nil {
+					m = t.Events[i].By.Member
+				}
+				t.Events[i].Kind, t.Events[i].By = evAnswered, &Author{Kind: auUser, Member: m} // only they say things in a talk
 				return
 			}
 		}
@@ -342,7 +347,7 @@ func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
 	e := &t.Events[len(t.Events)-1]
 	e.With, e.Who = with, in.who
 	if e.By = in.author; e.By == nil && in.by == "" {
-		e.By = &Author{Kind: auUser}
+		e.By = &Author{Kind: auUser, Member: in.Member}
 	}
 }
 

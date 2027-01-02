@@ -94,8 +94,10 @@ func (m *macMux) tunnelMessage(ch uint32, pc *phoneChannel, plain []byte) bool {
 	}
 	ts := pc.tuns
 	pc.subMu.Unlock()
-	if in.Open != nil && findDevice(pc.phoneKey) == nil {
-		return true
+	if in.Open != nil {
+		if d := findDevice(pc.phoneKey); d == nil || !mayAll(d.ID) {
+			return true
+		}
 	}
 	ts.take(in, dialSite)
 	return true

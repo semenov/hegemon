@@ -54,6 +54,7 @@ type wireItem struct {
 	About      string          `json:"about,omitempty"`
 	Session    string          `json:"session,omitempty"`
 	Turns      int             `json:"turns,omitempty"`
+	Member     string          `json:"member,omitempty"`
 	Error      string          `json:"error,omitempty"`
 	SignIn     string          `json:"signin,omitempty"`
 	PayAt      string          `json:"pay,omitempty"` // with Error (payless)
@@ -123,7 +124,7 @@ func (it *Item) wire(fold string) *wireItem {
 		Title: it.Title, TitleRu: it.TitleRu, Result: it.Result, Pictures: it.Pictures, Parent: it.Parent, Bg: it.Bg,
 		RequestID: it.RequestID, Answer: it.Answer, Summary: it.Summary, Auto: it.Auto, News: it.News, Settled: it.Settled,
 		Answers: it.Answers, By: it.By, DurationMS: it.DurationMS, CostUSD: it.CostUSD, About: it.About, Session: it.Session,
-		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, GoesOn: it.GoesOn, Cut: it.Cut, Fold: fold,
+		Turns: it.Turns, Error: it.Error, SignIn: it.SignIn, Until: it.Until, Limit: it.Limit, GoesOn: it.GoesOn, Cut: it.Cut, Member: it.Member, Fold: fold,
 	}
 	if it.Todo != nil {
 		t := it.Todo.wire()
@@ -320,6 +321,7 @@ type wireTodo struct {
 	Result     string         `json:"result,omitempty"`
 	Done       int64          `json:"done,omitempty"`
 	By         string         `json:"by,omitempty"`
+	Member     string         `json:"member,omitempty"`
 	Talk       bool           `json:"talk,omitempty"`
 	Began      int64          `json:"began,omitempty"`
 	Usual      []int          `json:"usual,omitempty"`
@@ -421,7 +423,7 @@ func (t Todo) wire() wireTodo {
 		Background: t.Background, Work: t.Work, Replies: t.Replies, Answer: t.Answer, AnswerWith: t.AnswerWith, Waits: t.Waits, Result: t.Result,
 		Done: t.Done, By: t.By, Talk: t.Talk, Began: t.Began, Usual: t.Usual, Thread: t.Thread, Parked: t.Parked, Relay: t.Relay, Long: t.Long,
 		Keeps: t.Keeps, Lines: t.Lines, MergeAt: t.MergeAt, Cancelled: t.Cancelled, Left: t.Left, Undoing: t.Undoing, Undone: t.Undone,
-		MergeAfter: t.MergeAfter, Stands: t.Stands, Awaits: t.Awaits, Next: t.Next,
+		MergeAfter: t.MergeAfter, Stands: t.Stands, Awaits: t.Awaits, Next: t.Next, Member: t.Member,
 		Stage: t.stage(), Engine: engineName(engineOf(t.Model)),
 	}
 	if t.Failed {
@@ -461,15 +463,16 @@ func wireTodos(list []Todo) []wireTodo {
 // wireTask is a task with whose it is: a row of the list of all, of the history, one found by its key.
 type wireTask struct {
 	wireTodo
-	Chat    string `json:"chat,omitempty"` // the project's; none if that's deleted
-	Project string `json:"project"`        // the chat's name, as in the list
-	Found   string `json:"found,omitempty"`
-	Status  string `json:"status,omitempty"` // one found by its key, or GET /api/tasks: as it's stored
-	Updated int64  `json:"updated,omitempty"`
+	Chat      string `json:"chat,omitempty"`       // the project's; none if that's deleted
+	Project   string `json:"project"`              // the chat's name, as in the list
+	ProjectID string `json:"project_id,omitempty"` // permanent (project_ids.go)
+	Found     string `json:"found,omitempty"`
+	Status    string `json:"status,omitempty"` // one found by its key, or GET /api/tasks: as it's stored
+	Updated   int64  `json:"updated,omitempty"`
 }
 
 func (r TaskRow) wire() wireTask {
-	return wireTask{wireTodo: r.Todo.wire(), Chat: r.Chat, Project: r.Project}
+	return wireTask{wireTodo: r.Todo.wire(), Chat: r.Chat, Project: r.Project, ProjectID: r.ProjectID}
 }
 
 func wireHistory(rows []historyRow) []wireTask {
@@ -482,7 +485,7 @@ func wireHistory(rows []historyRow) []wireTask {
 }
 
 func (s storedTask) wire(chat string) wireTask {
-	return wireTask{wireTodo: s.Todo.wire(), Chat: chat, Project: s.Project, Status: s.Status, Updated: s.Updated}
+	return wireTask{wireTodo: s.Todo.wire(), Chat: chat, Project: s.Project, ProjectID: projectID(s.Project), Status: s.Status, Updated: s.Updated}
 }
 
 // ---- chats ----
@@ -490,6 +493,7 @@ func (s storedTask) wire(chat string) wireTask {
 type wireMeta struct {
 	ID            string         `json:"id"`
 	Project       string         `json:"project"`
+	ProjectID     string         `json:"project_id,omitempty"`
 	Title         string         `json:"title"`
 	Created       time.Time      `json:"created"`
 	Updated       time.Time      `json:"updated"`
@@ -560,7 +564,7 @@ func (a *Auto) wire() *wireAuto {
 }
 
 func (m ChatMeta) wire() wireMeta {
-	w := wireMeta{ID: m.ID, Project: m.Project, Title: m.Title, Created: m.Created, Updated: m.Updated, Model: m.Model, ModelID: m.ModelID,
+	w := wireMeta{ID: m.ID, Project: m.Project, ProjectID: projectID(folderKey(m.Idea, m.Project)), Title: m.Title, Created: m.Created, Updated: m.Updated, Model: m.Model, ModelID: m.ModelID,
 		Effort: m.Effort, Engine: engineName(m.Engine), CostUSD: m.CostUSD, SessionCost: m.SessionCost, SessionTurns: m.SessionTurns, SessionSince: m.SessionSince,
 		ContextTokens: m.ContextTokens, ContextWindow: m.ContextWindow, Archived: m.Archived, Pinned: m.Pinned, AnsweredAt: m.AnsweredAt, ReadAt: m.ReadAt,
 		Auto: m.Auto.wire(), TaskRules: m.TaskRules, Holds: m.Holds, Of: m.Of, Task: m.Task, TopicOf: m.TopicOf, ReadOnly: m.ReadOnly}

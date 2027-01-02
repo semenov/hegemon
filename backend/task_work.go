@@ -619,6 +619,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly, Agreed: clip(req.Agreed, 2000)}
+	if by == "chat" {
+		t.Member = req.member(c)
+	}
 	if req.need != "" {
 		t.For = []string{req.need}
 	}
@@ -798,6 +801,14 @@ func (r localRequest) attached(c *Chat) []sentWith {
 		return r.above.with
 	}
 	return c.lastAttached()
+}
+
+// member is whose words in the chat a command goes on from; "" if that isn't known. Caller holds c.mu.
+func (r localRequest) member(c *Chat) string {
+	if r.above != nil {
+		return r.above.member
+	}
+	return c.turnMember()
 }
 
 // attach gives the task these pictures and files. Caller holds the chat's mu.
@@ -1165,8 +1176,9 @@ func cmdTask(args []string) error {
 // TaskRow is a task in the list of all projects' (the main screen's Tasks): short, without its steps.
 type TaskRow struct {
 	Todo
-	Chat    string `json:"chat"`
-	Project string `json:"project"` // the chat's name, as in the list
+	Chat      string `json:"chat"`
+	Project   string `json:"project"` // the chat's name, as in the list
+	ProjectID string `json:"project_id,omitempty"`
 }
 
 // Finished tasks of all projects in the list: the latest, and all of the last day (Today counts them)
@@ -1187,13 +1199,13 @@ func allTasks() []TaskRow {
 		rows := seen(c, "tasks", func() (rows [2][]TaskRow) {
 			name := c.name()
 			for _, t := range c.todoList() {
-				rows[0] = append(rows[0], TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name})
+				rows[0] = append(rows[0], TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name, ProjectID: projectID(c.folderKey())})
 			}
 			for i, t := range c.doneTodos {
 				if t.inReview() {
-					rows[0] = append(rows[0], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+					rows[0] = append(rows[0], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name, ProjectID: projectID(c.folderKey())})
 				} else if i < 200 && t.Done > week {
-					rows[1] = append(rows[1], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+					rows[1] = append(rows[1], TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name, ProjectID: projectID(c.folderKey())})
 				}
 			}
 			return rows

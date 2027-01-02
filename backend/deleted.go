@@ -476,6 +476,7 @@ func (c *Chat) besideNew(other *Chat, d *deletion) error {
 	open, done := projectTasks(d.Tasks)
 	other.mu.Lock()
 	defer other.mu.Unlock()
+	dropProjectID(d.Tasks) // that one has its own
 	moveTasks(d.Tasks, other.folderKey())
 	for i := range open {
 		open[i].Auto, open[i].Go = false, false

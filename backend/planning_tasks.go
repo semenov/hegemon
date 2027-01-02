@@ -24,6 +24,8 @@ type fromPlanning struct {
 	with []sentWith // the user's message there has it attached
 	by   string     // whose words they are, as Chat.turnBy
 	link string     // task add
+
+	member string // whose words, as Chat.turnMember
 }
 
 // everyProject is the projects' chats, by name.
@@ -62,7 +64,7 @@ func withTask(key string) *Chat {
 // planningCommand is `lunokod task` in the chat over all the projects. No lock held.
 func (c *Chat) planningCommand(req localRequest) (string, error) {
 	c.mu.Lock()
-	req.above = &fromPlanning{with: c.lastAttached(), by: c.turnBy(nil)}
+	req.above = &fromPlanning{with: c.lastAttached(), by: c.turnBy(nil), member: c.turnMember()}
 	c.mu.Unlock()
 	switch req.To {
 	case "list":

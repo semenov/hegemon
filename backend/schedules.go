@@ -41,6 +41,7 @@ type Schedule struct {
 	Effort   string   `json:"effort,omitempty"`
 	Agreed   string   `json:"agreed,omitempty"` // what the user said yes to, for each run
 	Created  int64    `json:"created"`
+	Member   string   `json:"member,omitempty"` // who set it (members.go); its tasks are theirs
 
 	Runs []ScheduleRun `json:"runs,omitempty"` // the latest first
 }
@@ -423,7 +424,7 @@ func (c *Chat) runSchedule(s Schedule, due int64, now time.Time) (ScheduleRun, b
 		return run, true, nil
 	}
 	t := Todo{ID: id, Text: s.Text, Title: s.Title, Created: now.UnixMilli(), By: bySchedule, Auto: true, ReadOnly: s.ReadOnly, Alone: s.Alone && !s.ReadOnly,
-		Model: s.Model, Effort: s.Effort, Agreed: s.Agreed}
+		Model: s.Model, Effort: s.Effort, Agreed: s.Agreed, Member: s.Member}
 	t.event(evAdded, bySchedule)
 	if t.Agreed != "" {
 		t.event(evAgreed, t.Agreed)

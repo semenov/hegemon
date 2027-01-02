@@ -92,6 +92,10 @@ type TaskRun struct {
 	Look    bool       `json:"look,omitempty"` // it's over, and what it committed is still to be looked up (git_later.go)
 	// What it took from the OpenRouter balance, in dollars, while there was one (openrouter.go).
 	Cost float64 `json:"cost,omitempty"`
+	// The computer it was done on (identity.macID), and the member whose that one is there, whose subscriptions it goes by (docs/hosts.md).
+	// None in those from before Jan 2, 2027: it isn't known.
+	Host   string `json:"host,omitempty"`
+	Member string `json:"member,omitempty"`
 }
 
 // RepoMark is a git repository in the project's folder: where it was when the run began, and the
@@ -455,6 +459,7 @@ func moveTasks(from, to string) string {
 	}
 	var writes []taskWrite
 	moveSchedules(from, to) // its lock comes before the store's
+	moveProjectID(from, to)
 	taskStore.Lock()
 	loadTasks()
 	now := time.Now().UnixMilli()
@@ -864,7 +869,7 @@ func (t *Todo) lastRun() *TaskRun {
 // runStart begins a go at the task: where the repositories are now (none: they aren't its business). The one before is closed (endRun).
 func (t *Todo) runStart(repos []RepoMark) {
 	t.runEnd("stopped", "")
-	t.Runs = append(t.Runs, TaskRun{Started: time.Now().UnixMilli(), Repos: repos})
+	t.Runs = append(t.Runs, TaskRun{Started: time.Now().UnixMilli(), Repos: repos, Host: hostID(), Member: ownerID()})
 }
 
 // runEnd closes the open run: how it ended, its session. What was committed meanwhile is looked up after (lookAtRun), if there's any to

@@ -29,6 +29,8 @@ type Item struct {
 	// user: small JPEG previews of attached pictures (base64), and attached files
 	Images []string  `json:"images,omitempty"`
 	Files  []FileRef `json:"files,omitempty"`
+	// user: who of the members wrote it, or whose task it is (members.go); none: not known
+	Member string `json:"member,omitempty"`
 	// user, while it's queued: the agent can still give it back (take_back.go)
 	Takeable bool `json:"takeable,omitempty"`
 	// user: the IDs of attached secrets (secrets.go); never their values

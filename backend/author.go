@@ -16,6 +16,7 @@ type Author struct {
 	Name   string `json:"name,omitempty"`   // the project's, the program's, the other task's
 	Engine string `json:"engine,omitempty"` // of an agent: "claude", "codex", "opencode", "antigravity"
 	Key    string `json:"key,omitempty"`    // task: which
+	Member string `json:"member,omitempty"` // user: who of them (members.go); of an agent that passes on their words, whose; none: not known
 }
 
 const (

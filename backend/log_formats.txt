@@ -266,6 +266,9 @@ log: %v
 lunokod serve: projects in %s, permission mode %s
 machine %s stays: %v
 mail: %v
+members: %s is damaged and there's no copy of it: no device is let in (docs/hosts.md)
+members: %v
+members: NOT SAVED: %v
 models: %v
 models: the usual effort: %v
 no copy could be made of the chats, so they're kept as before: %v
@@ -303,6 +306,8 @@ project name: no answer in %s
 project name: no answer to use: %v
 project name: not asked for: %s
 project name: not asked for: the limit is used up
+projects' IDs: %v
+projects' IDs: NOT SAVED: %v
 projects: new ones go to %s now, not to %s; %d stay where they are
 promote: %v
 ps: %v
