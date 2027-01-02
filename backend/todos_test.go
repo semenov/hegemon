@@ -64,7 +64,7 @@ func TestTodos(t *testing.T) {
 	c.mu.Lock()
 	open, _ := projectTasks(c.folderKey())
 	c.mu.Unlock()
-	if len(open) != 2 || open[0].Thumb != pic.Thumb || open[0].Pictures != 1 || !strings.HasPrefix(open[0].Key, "hgm-") || len(open[0].Key) != 10 {
+	if len(open) != 2 || open[0].Thumb != pic.Thumb || open[0].Pictures != 1 || !strings.HasPrefix(open[0].Key, keyPrefix) || len(open[0].Key) != 8 {
 		t.Fatalf("%+v", open)
 	}
 

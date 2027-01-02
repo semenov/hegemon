@@ -70,7 +70,7 @@ Mercurial), `◆17` (no key for it), `hgm17` (two people's Macs both have a 17),
 random tag per machine plus a counter (hidden state). Taken: `hgm-` and 6 random characters without 0/o/1/l/i
 (887 million; on one Mac never twice). Order is by date. Commits carry a `Task: <id>` line.
 
-Since Jan 2, 2027 (hgm-nxkxb5) `t-` and six of the same characters, at least one a digit: `hgm-` was left from Hegemon, and a number must not hang on
+Since Jan 2, 2027 (hgm-nxkxb5) `t-` and six of the same characters, at least one a digit: `hgm-` was left from the first name, and a number must not hang on
 the app's name. Random still: later several computers will make and take tasks of one project without agreeing on the next number. Turned down by the
 user: `lun-`, `#`, `@`, `~`, `+` and other signs, `project-214`, no prefix, words. The old ones, some thousand, stay as they are for good.
 People see the title in its place (`docs/task-store.md`), so the number needn't be a pretty one.

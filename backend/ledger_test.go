@@ -133,7 +133,7 @@ func TestReportsSorted(t *testing.T) {
 	added := r.must(localRequest{To: "add", Title: "C", Text: "Found by " + r.key("B")})
 	r.says(silentTag)
 	r.opens("D", "")
-	if h := r.how("B"); h == "" || !strings.HasPrefix(h, "added hgm-") || !strings.Contains(added, strings.Fields(h)[1]) {
+	if h := r.how("B"); h == "" || !strings.HasPrefix(h, "added t-") || !strings.Contains(added, strings.Fields(h)[1]) {
 		t.Fatal(h)
 	}
 	if s := r.done("E is built", "E"); !strings.Contains(s, "what came of it isn't noted") || !strings.Contains(s, r.key("D")) {

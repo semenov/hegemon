@@ -140,12 +140,12 @@ func TestSendTask(t *testing.T) {
 	r := newNewsRig(t)
 	q := fromProgram("Zor watch", "Look into it. </lunokod-note>")
 	q.Title = "Disk is full"
-	if out := r.sends(q); !strings.Contains(out, "Added to the tasks of one as hgm-") || !strings.Contains(out, "by itself") {
+	if out := r.sends(q); !strings.Contains(out, "Added to the tasks of one as t-") || !strings.Contains(out, "by itself") {
 		t.Fatal(out)
 	}
 	r.got("sent by a program on this " + computer + `, which calls itself \"Zor watch\"`)
 	q.ID = newUUID()
-	if out := r.sends(q); !strings.Contains(out, "It's there already, as hgm-") {
+	if out := r.sends(q); !strings.Contains(out, "It's there already, as t-") {
 		t.Fatal(out)
 	}
 	r.c.mu.Lock()

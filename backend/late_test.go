@@ -83,7 +83,7 @@ func TestLateTasks(t *testing.T) {
 	r.c.removeTodo("gone")
 	r.c.mu.Unlock()
 
-	if !strings.HasPrefix(losing(), "task hgm-") || len(atWork()) == 0 {
+	if !strings.HasPrefix(losing(), "task t-") || len(atWork()) == 0 {
 		t.Error("a restart would lose it: ", losing())
 	}
 	for end := time.Now().Add(5 * time.Second); !strings.Contains(strings.Join(notices(r.c), "\n"), "error:This project's tasks aren't being saved: its folder"); time.Sleep(10 * time.Millisecond) {

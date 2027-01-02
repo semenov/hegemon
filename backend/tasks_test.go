@@ -39,7 +39,7 @@ func TestTaskStore(t *testing.T) {
 	r.want("B|B|true")
 
 	a := r.todo("A")
-	if !strings.HasPrefix(a.Key, "hgm-") || len(a.Key) != 10 || strings.ContainsAny(a.Key[4:], "01oli") {
+	if !strings.HasPrefix(a.Key, keyPrefix) || len(a.Key) != 8 || strings.ContainsAny(a.Key[2:], "01oli") {
 		t.Fatal(a.Key)
 	}
 	var kinds []string
