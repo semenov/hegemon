@@ -13,6 +13,7 @@
             "model": "cx:gpt-6-luna",
             "preview": "It's dry.",
             "project": "Shed",
+            "project_id": "p-shedshedshedshe2",
             "running": false,
             "status": "idle",
             "title": "Shed",

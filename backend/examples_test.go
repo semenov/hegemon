@@ -205,7 +205,19 @@ func exampleTodos() (open, done []Todo) {
 	}
 }
 
+// exampleIDs: the projects' IDs in the examples, the same each time.
+func exampleIDs(t *testing.T) {
+	set := func(m map[string]string) {
+		projectIDs.Lock()
+		defer projectIDs.Unlock()
+		projectIDs.dir, projectIDs.byKey, projectIDs.lost, projectIDs.unsaved = stateDir, m, false, false
+	}
+	set(map[string]string{"Garden": "p-gardengardengar2", "Shed": "p-shedshedshedshe2"})
+	t.Cleanup(func() { set(nil) })
+}
+
 func exampleChat(t *testing.T) *Chat {
+	exampleIDs(t)
 	emptyState(t)
 	c := newChat(ChatMeta{ID: "chat-1", Project: "Garden", Title: "Garden", Created: exampleTime, Updated: exampleTime.Add(time.Hour), Model: "haiku", ModelID: "claude-haiku-5-5",
 		ContextTokens: 42000, ContextWindow: 200000, SessionCost: 0.12, SessionTurns: 1, SessionSince: exampleTime.Unix(),

@@ -34,6 +34,8 @@
           "notes",
           "secrets",
           "secret_cards",
+          "project_ids",
+          "members",
           "task_names"
         ],
         "name": "Workbench",

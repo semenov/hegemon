@@ -351,6 +351,7 @@
       "model": "haiku",
       "model_id": "claude-haiku-5-5",
       "project": "Garden",
+      "project_id": "p-gardengardengar2",
       "session_cost": 0.12,
       "session_since": 1772355600,
       "session_turns": 1,
