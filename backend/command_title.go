@@ -708,6 +708,8 @@ func (n *namer) lunokod(args []string) *step {
 			return one(21, "List the projects")
 		case "models":
 			return one(21, "Look at the models")
+		case "limits":
+			return one(21, "Look at what's left of the limits")
 		case "load":
 			return one(21, "Look how busy the computer is")
 		}

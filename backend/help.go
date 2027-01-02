@@ -33,6 +33,7 @@ const helpText = `lunokod: the part of Lunokod that works on this ` + computer +
   lunokod add        make this folder a project in the app, wherever it lies; lunokod add <folder> [--name <name>]
                      (moved it? lunokod add <where it is now> --as <project>)
   lunokod models     the agents' models and their levels, for lunokod task; lunokod models <agent>
+  lunokod limits     how much is left of the agents' limits, when they reset, and where tasks stop; lunokod limits <agent>
   lunokod handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --new [name]: to a new project, named after the task if you don't
   lunokod task       in a chat: add (on stdin), show, edit, model, answer, start, list; in a task's own session, on

@@ -92,6 +92,12 @@ func main() {
 			r.Key = os.Args[2]
 		}
 		err = askServer(r)
+	case "limits":
+		r := localRequest{Cmd: "limits"}
+		if len(os.Args) > 2 {
+			r.Key = os.Args[2]
+		}
+		err = askServer(r)
 	case "handoff":
 		err = cmdHandoff(os.Args[2:])
 	case "topic":

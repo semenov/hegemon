@@ -81,7 +81,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | models | handoff | topic | task | parallel | repos | pair | send | add
+	Cmd   string `json:"cmd"` // projects | models | limits | handoff | topic | task | parallel | repos | pair | send | add
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -155,7 +155,7 @@ func (c *Chat) localEnv() []string {
 
 func askServer(r localRequest) error {
 	r.Chat = os.Getenv("LUNOKOD_CHAT")
-	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" && r.Cmd != "add" {
+	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" && r.Cmd != "limits" && r.Cmd != "add" {
 		return errors.New("this works only in a Lunokod chat (in one that was open before an update, after Claude restarts)")
 	}
 	a, err := askLocal(r) // codex_tasks.go
@@ -261,6 +261,9 @@ func handleLocal(r localRequest) (string, error) {
 	}
 	if r.Cmd == "models" {
 		return modelsText(r.Key)
+	}
+	if r.Cmd == "limits" { // limits_say.go
+		return limitsCommand(r.Key)
 	}
 	if r.Cmd == "load" { // load.go
 		return madeNowText(), nil

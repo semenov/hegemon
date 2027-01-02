@@ -108,6 +108,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellKeys() {
 		out = append(out, focusNote(keyNews+keyNamed))
 	}
+	if c.tellLimits() {
+		out = append(out, focusNote(limitsPrompt))
+	}
 	if c.tellPlanning() {
 		out = append(out, focusNote(planningNews+planningPrompt))
 	}

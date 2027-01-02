@@ -505,7 +505,7 @@ func (c *Chat) ocRefused(session, req, call, tool string, input any, why string)
 const plainWord = `(?:[\w./:=@,+-]+|'[^']*'|"[^"$` + "`" + `\\]*")`
 
 // One command of ours, or a few in a row ("lunokod task step … && lunokod task ask …").
-const ownOne = oursRe + ` (?:task(?: ` + plainWord + `)+|models(?: [\w-]+)?)`
+const ownOne = oursRe + ` (?:task(?: ` + plainWord + `)+|(?:models|limits)(?: [\w-]+)?)`
 
 const ownTask = ownOne + `(?:(?: &&|;) ` + ownOne + `)*`
 

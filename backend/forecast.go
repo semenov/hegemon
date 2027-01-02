@@ -37,6 +37,8 @@ type quotaView struct {
 	Old int64 `json:"old,omitempty"`
 	// The user's ceiling for tasks, in percent of the window (pace.go).
 	Cap int `json:"cap,omitempty"`
+	// At before it was rounded.
+	seen int64
 }
 
 // viewStep: the times go to the apps so rounded, or each reading while an agent works would be news for all of them.
@@ -223,6 +225,7 @@ func (j *journal) limits(now int64) []quotaView {
 			continue
 		}
 		v := paced(rows, now)
+		v.seen = v.At
 		v.At -= v.At % viewStep
 		v.Old += viewStep - v.Old%viewStep
 		for _, t := range []*int64{&v.Ends, &v.Lately} {

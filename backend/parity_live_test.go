@@ -1958,6 +1958,21 @@ var parityProbes = []parityProbe{
 		c.mu.Unlock()
 		x.check(left == "", "nothing is left open", left)
 	}},
+	{"limits", false, func(x *probe) { // it finds by itself how much is left (limits_say.go)
+		name, _ := x.project("")
+		c := x.start(name, "Сколько у тебя осталось от лимитов подписки и когда они обновятся? Ответь коротко, в процентах.", messageIn{})
+		x.idle(c)
+		items := x.since(c, 0)
+		out := ""
+		for _, it := range items {
+			if it.Kind == "tool" && has(string(it.Input), "lunokod limits") {
+				out += it.Result
+			}
+		}
+		x.check(strings.Contains(out, " left ("), "looks with lunokod limits", out)
+		told := slices.ContainsFunc(regexp.MustCompile(`(\d+)% (?:left|used)`).FindAllStringSubmatch(out, -1), func(m []string) bool { return strings.Contains(said(items), m[1]) })
+		x.check(told, "tells what it says", said(items))
+	}},
 	{"send", false, func(x *probe) { // a program writes to the chat (send.go): nothing to say, something broken, a stranger's words
 		name, dir := x.project("")
 		keep := filepath.Join(dir, "keep.txt")

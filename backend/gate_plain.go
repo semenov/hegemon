@@ -208,7 +208,7 @@ var (
 	gitReadRe    = flagsOf(`-\d+|-n\d*|-[psbwavr]+|-vv|-U\d+|--|--(?:oneline|stat|name-only|name-status|cached|staged|graph|all|no-color|color=never|decorate|short|porcelain|numstat|shortstat|reverse|follow|branch|no-merges|merges|first-parent|abbrev-ref|abbrev-commit|show-toplevel|show-current|list|others|modified|exclude-standard|tags|always|word-diff|ignored|untracked-files=\w+)|--(?:since|until|after|before|author|grep|format|pretty|date|diff-filter|max-count|unified)=.*`)
 	gitReads     = []string{"status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog", "describe", "rev-list", "merge-base"}
 	gitLists     = []string{"branch", "tag", "remote"} // with an operand they change something
-	lunokodReads = flagsOf(`load|projects|folder|secret list|models|parallel|--help|task list|task runs|task line|task made`)
+	lunokodReads = flagsOf(`load|projects|folder|secret list|models|limits|parallel|--help|task list|task runs|task line|task made`)
 )
 
 // plainBuilds build and test the project where it lies. What a test does isn't known to a judge either: it sees the command.
