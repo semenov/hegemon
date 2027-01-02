@@ -88,7 +88,6 @@ private fun edged(tint: Color) = Modifier.fillMaxWidth().clip(RoundedCornerShape
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(t) }.padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Marked(t.name, ui(16, FontWeight.SemiBold).airy(1.25f), max = 2)
-                t.key?.let { TaskNumber(it, 12.75) }
             }
             Sign(Glyph.Right, 11, Theme.faint)
         }
@@ -155,8 +154,8 @@ private fun detail(t: Todo): Pair<String?, String>? {
     if (gone == null && task.doer != Engine.Claude) Text(task.agentAndMoney, style = ui(13, color = Theme.muted))
     if (gone == null && task.readonly) Sign(Glyph.Eye, 12, Theme.faint, label = tr("Changes no files", "Не меняет файлы"))
     task.attached.words?.let { Sign(Glyph.Clip, 12, Theme.faint, label = tr("Attached: $it", "Прикреплено: $it")) }
-    if (task.key != null) Row(Modifier.weight(1f), Arrangement.End) {
+    if (copies && task.key != null) Row(Modifier.weight(1f), Arrangement.End) {
         val context = LocalShell.current
-        TaskNumber(task.key, 12.75, if (copies) Modifier.clip(CircleShape).clickable(onClickLabel = tr("Copy number", "Копировать номер"), role = Role.Button) { context.copy(task.key) }.padding(vertical = 8.dp) else Modifier)
+        TaskNumber(task.key, 12.75, Modifier.clip(CircleShape).clickable(onClickLabel = tr("Copy number", "Копировать номер"), role = Role.Button) { context.copy(task.key) }.padding(vertical = 8.dp))
     }
 }

@@ -121,7 +121,6 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
         Text(task?.let { plainLine(it.name) } ?: tr("Task's chat", "Чат задачи"), Modifier.semantics { heading() }, style = ui(15, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (task != null) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(task.stateName + (task.together(all) - 1).let { if (it > 0) tr(" +$it more", " + ещё $it") else "" }, Modifier.weight(1f, false), style = ui(11.5, FontWeight.Medium, task.standing.color), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            task.key?.let { TaskNumber(it, 11.5) }
         }
     } } }, { if (task != null && task.status != Stage.Cancelled) Below(Glyph.Bubble, tr("Write to ${task.agent}", "Написать ${task.agent}")) { go(Route.Task(r.chat, r.task, task.key)) } }) { room ->
         val why = chat.refused

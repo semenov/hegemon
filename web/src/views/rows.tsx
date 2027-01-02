@@ -15,12 +15,14 @@ import { AsideCard } from "./aside.tsx"
 import { Answer, AskCard } from "./asks.tsx"
 import { SentPicture, Thumbs } from "./enclosed.tsx"
 import { Icon, type Sign } from "./icons.tsx"
-import { AuthorName, Beacon, copied, IconPress, Press, Sure, TaskNumber } from "./parts.tsx"
+import { AuthorName, Beacon, copied, IconPress, Press, Sure } from "./parts.tsx"
 import { Prose, Text, Typed, Words } from "./prose.tsx"
 import { discuss, SaidWords } from "./quotes.tsx"
 import { ChatTask } from "./tasks.tsx"
 import { ToolCard } from "./tool.tsx"
 import { useApp, useChat, useNow, useWatched, useWatchedAll } from "./use.ts"
+import { Numbered } from "./lines.tsx"
+import { TaskNumber } from "./number.tsx"
 
 /** One row of the feed. It's drawn again when its own words change, not when others come. */
 export const FeedRow = memo(function FeedRow({ row }: { row: Row }) {
@@ -108,7 +110,7 @@ function Thinking({ row }: { row: Row }) {
 function Important({ it }: { it: Item }) {
   const id = `n/${useChat()!.model.id}/${it.id}`, happened = plain(str(it.input, "happened") ?? ""), pictures = it.input?.pictures
   return <a className="card important" href={hrefOf({ at: "entry", entry: id })}><Icon of="info" size={18} color="var(--accent)" /><div>
-    <div className="important-head">{tr("Important", "Важное")}</div><div className="important-words">{plain(it.text ?? "")}</div>{happened && <div className="important-more clamp3">{happened}</div>}
+    <div className="important-head">{tr("Important", "Важное")}</div><div className="important-words"><Numbered of={plain(it.text ?? "")} /></div>{happened && <div className="important-more clamp3"><Numbered of={happened} /></div>}
     <Thumbs entry={id} of={Array.isArray(pictures) ? pictures : []} /></div><Icon of="right" size={12} color="var(--faint)" /></a>
 }
 
@@ -157,7 +159,7 @@ function Compact({ it }: { it: Item }) {
   return <div className="card left compact"><div><div className="line strong"><Icon of="squeeze" size={15} color="var(--violet)" />{tr(`What ${agent} remembers`, `Что помнит ${agent}`)}</div>
       {sizes && <div className="faint small">{tr(`Compacted ${sizes}`, "Сжат: " + sizes)}</div>}</div>
     {!it.summary ? <div className="muted">{trc(`${agent} compacted the conversation; its summary isn't on the Mac.`, `${agent} сжал разговор; пересказа на Маке нет.`)}</div> : <>
-      {open ? <Text of={it.summary} /> : <div className="muted clamp3">{preview(it.summary)}</div>}
+      {open ? <Text of={it.summary} /> : <div className="muted clamp3"><Numbered of={preview(it.summary)} /></div>}
       <button className="link violet" aria-expanded={open} onClick={() => set(!open)}>{open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ")}</button></>}</div>
 }
 
@@ -177,7 +179,7 @@ export function BackgroundLines({ all }: { all: BgTask[] }) {
 
 // What isn't written to the person: agents among themselves, and the app's news of the tasks to the chat. One quiet card each, unfolded in its place
 
-const asked = /^Question from task (hgm-\w+) of (.*)$/
+const asked = /^Question from task ((?:hgm|t)-\w+) of (.*)$/
 function Talk({ box }: { box: Box }) {
   const chat = useWatched(useChat()!.model), [open, set] = useState(false), it = box.item, x = asksChat(it) ? chat.exchange(box) : undefined
   const m = x && asked.exec(it.from ?? ""), agent = engineTitle(chat.meta.engine), from = it.from ?? ""
@@ -186,7 +188,7 @@ function Talk({ box }: { box: Box }) {
       <div className="line">{it.by ? <AuthorName of={it.by} name={false} round /> : <Icon of={x ? "both" : "into"} size={13} color="var(--violet)" />}
         <span className="talk-title">{m ? <>{tr("Task ", "Задача ")}<TaskNumber of={m[1]} still />{m[2] !== chat.meta.project && tr(` of ${m[2]}`, ` («${m[2]}»)`)}{tr(" asked the chat", " спросила чат")}</> : <span className="violet">{said(from)}</span>}</span>
         <Icon of={open ? "down" : "right"} size={12} color="var(--faint)" /></div>
-      {!open && <div className="muted clamp2">{preview(box.text)}</div>}
+      {!open && <div className="muted clamp2"><Numbered of={preview(box.text)} /></div>}
       <div className="small muted">{!x ? it.state === "queued" ? tr(`Queued, ${agent} will read it next`, `В очереди, ${agent} прочтёт следующим`) : <Clock it={it} />
         : x.stand === "answering" ? <span className="shimmer">{tr("The chat is answering it", "Чат отвечает ей")}</span>
           : x.stand === "answered" ? "✓ " + tr("The chat answered it", "Чат ей ответил") + (x.over ? " · " + clock(x.over) : "")
@@ -200,20 +202,20 @@ function Talk({ box }: { box: Box }) {
 }
 
 function News({ box }: { box: Box }) {
-  const chat = useWatched(useChat()!.model), [open, set] = useState(false), it = box.item, x = chat.newsTurn(box), general = !chat.meta.project
+  const app = useApp(), chat = useWatched(useChat()!.model), [open, set] = useState(false), it = box.item, x = chat.newsTurn(box), general = !chat.meta.project
   const n = it.news ?? [], steps = newsSteps(x), last = steps.at(-1), more = steps.length - 1, by: Author = { kind: general ? "hq" : "chat" }, manager = authorWords(by)
   const title = n.some(l => l.what === "given" || l.what === "apart") ? tr("News from the projects", "Новости из проектов") : n.length === 1 && n[0].key ? tr("News of a task", "Новость задачи") : tr("News of the tasks", "Новости задач")
   return <div className="card talk">
     <button aria-expanded={open} onClick={() => set(!open)}>
       <div className="line">{it.by ? <AuthorName of={it.by} here={chat.meta.project} round /> : <Icon of="list" size={13} color="var(--muted)" />}<span className="talk-title muted cut">{title}</span><Clock it={it} /><Icon of={open ? "down" : "right"} size={12} color="var(--faint)" /></div>
-      {!it.news && !open && <div className="clamp3">{preview(box.text)}</div>}
+      {!it.news && !open && <div className="clamp3"><Numbered of={preview(box.text)} /></div>}
       {!open && x.lines.slice(0, 3).map((l, i) => <NewsRow key={i} l={l} />)}
       {!open && x.lines.length > 3 && <div className="small muted">{tr(`and ${x.lines.length - 3} more`, `и ещё ${x.lines.length - 3}`)}</div>}
       {x.working ? <div className="small muted shimmer">{tr(`${manager} is on it`, `${manager} занимается этим`)}</div>
         : last && !open && <div className="small muted line"><Icon of="into" size={12} /><span className="clamp2">{manager + ": " + toolInfo(last.item).title + (more > 0 ? tr(` and ${more} more`, ` и ещё ${more}`) : "")}</span></div>}
     </button>
     {open && <div className="talk-body"><div className="small muted">{tr("The app told the chat of this by itself", "Приложение само сообщило об этом чату")}</div>
-      {it.news ? n.map((l, i) => <div key={i} className="news-one"><NewsRow l={l} />{l.key && <TaskNumber of={l.key} />}{l.text && <Text of={l.text} />}</div>) : <Text of={box.text} />}
+      {it.news ? n.map((l, i) => <div key={i} className="news-one">{l.key ? <button className="opens" onClick={() => app.openTask(l.key!)}><NewsRow l={l} /><Icon of="right" size={11} color="var(--faint)" /></button> : <NewsRow l={l} />}{l.text && <Text of={l.text} />}</div>) : <Text of={box.text} />}
       {x.inside.length > 0 && <><div className="small violet strong">{general ? tr("What the general chat did", "Что сделал общий чат") : tr("What the project chat did", "Что сделал чат проекта")}</div><Rows of={x.inside} /></>}</div>}
   </div>
 }

@@ -341,7 +341,7 @@ function join(all: Node[]): Run[] {
 }
 
 /** As the server's keyRe: not inside a path or base64. */
-const key = /(?<![\w/+=-])hgm-[a-z0-9]{6}\b/gi
+const key = /(?<![\w/+=-])(?:hgm-[a-z0-9]{6}|t-(?=[a-z]*[0-9])[a-z0-9]{6})\b/gi
 const hash = /(?<![\p{L}\p{N}_/+=#-])#([\p{L}\p{N}][\p{L}\p{N}._-]{0,63})/gu
 const site = /(?<![\w/.@:-])(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):\d{2,5}(?:\/[^\s<>"'`|)\]}«»]*)?/gi
 

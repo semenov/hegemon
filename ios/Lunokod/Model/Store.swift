@@ -25,7 +25,9 @@ final class AppStore {
     /// The main screen shows the topics, not the projects: so until the app is closed, it opens on the projects.
     var showsTopics = false
     /// Every project's tasks (AllTasksView).
-    var allTasks: [TaskRow] = []
+    var allTasks: [TaskRow] = [] { didSet { syncTaskNames() } }
+    @ObservationIgnored var keptNames: KeptNames? // TaskNames.swift
+    @ObservationIgnored var namesAsked: Task<Void, Never>?
     /// Written on the screen of all tasks, and not among them yet (NewTask.swift).
     var askedTasks: [AskedTask] = []
     /// The last thing that happened in any project; the rest is behind it (FeedView).
@@ -226,6 +228,7 @@ final class AppStore {
         if let mac, Direct.learn(v.direct, of: mac.id) { tryDirect() }
         guard v != server else { return }
         withAnimation(.snappy) { server = v }
+        if listLoaded { loadTaskNames() } // the first time the list is here before it's known that the computer tells them
     }
 
     private func attach() {
@@ -918,6 +921,7 @@ final class AppStore {
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             if l.sleep != sleep { sleep = l.sleep }
             listLoaded = true
+            loadTaskNames()
             #if DEBUG
             Marks.shown("list")
             #endif

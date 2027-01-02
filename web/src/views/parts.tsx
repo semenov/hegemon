@@ -3,7 +3,6 @@ import { type Author, authorWords } from "../model/items.ts"
 import { tr } from "../model/language.ts"
 import type { State } from "../net/link.ts"
 import { Icon, type Sign } from "./icons.tsx"
-import { useApp } from "./use.ts"
 
 /** Copies, and says for a moment that it's done. */
 export function copied(): [boolean, (s: string) => void] {
@@ -41,11 +40,10 @@ export function AuthorName({ of, here, name = true, round, bare }: { of: Author;
   return <span className={"author" + (round ? " round" : "")} style={{ color }}>{!bare && <Icon of={sign} size={13} label={name ? undefined : authorWords(of, here)} />}{name && authorWords(of, here)}</span>
 }
 
-/** A task's number; a click opens the task, unless it stands on what opens it anyway. */
-export function TaskNumber({ of, still }: { of?: string; still?: boolean }) {
-  const app = useApp()
-  if (!of) return null
-  return still ? <span className="number">◆ {of}</span> : <button className="number" onClick={e => { e.stopPropagation(); app.openTask(of) }}>◆ {of}</button>
+/** A task's own number, on its page: a press copies it. */
+export function OwnNumber({ of }: { of: string }) {
+  const [done, copy] = copied()
+  return <button className="number" aria-label={tr("Copy number", "Копировать номер")} title={tr("Copy number", "Копировать номер")} onClick={() => copy(of)}>{done && <Icon of="check" size={12} />}◆ {of}</button>
 }
 
 /** An output: its first lines (or last, of what still runs), the rest behind a click. */

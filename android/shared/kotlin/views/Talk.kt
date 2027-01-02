@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
 private val faded = Theme.surface.copy(alpha = 0.55f)
 private val inside = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
 
-private val asked = Regex("Question from task (hgm-\\w+) of (.*)")
-/** "Task ◆ hgm-j2q7pg asked the chat", with its project if that's another one; what others sent says itself whose it is. */
+private val asked = Regex("Question from task ((?:hgm|t)-\\w+) of (.*)")
+/** "Task ◆ Dark icon asked the chat", with its project if that's another one; what others sent says itself whose it is. */
 private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
     val m = asked.matchEntire(it.from.orEmpty()).takeIf { _ -> it.asksChat }
     return buildAnnotatedString {
@@ -128,8 +128,7 @@ private fun title(it: Item, chat: ChatModel, size: Float): AnnotatedString {
         Text(tr("The app told the chat of this by itself", "Приложение само сообщило об этом чату"), Modifier.padding(top = 5.dp), style = ui(13, color = Theme.muted).airy())
         item.news?.forEachIndexed { i, l ->
             Column(Modifier.padding(top = if (i == 0) 20.dp else 14.dp), Arrangement.spacedBy(5.dp)) {
-                NewsRow(l)
-                l.key?.let { Rich(remember(it) { Words(it) }, ui(13.5), Modifier.padding(start = 22.dp)) }
+                Leads(l.key) { NewsRow(l) }
                 if (!l.text.isNullOrEmpty()) Blocks(l.text, Modifier.padding(start = 22.dp))
             }
         } ?: Blocks(box.text, Modifier.padding(top = 18.dp))

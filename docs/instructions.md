@@ -128,6 +128,8 @@ hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporar
 **Room on the computer** (`loadPrompt`, an item of its own after `cleanTask`'s in every task's rules, `docs/parity.md` 49; hgm-ubqr36, Dec 31): big builds and whole test runs by `lunokod heavy --`, what's made by `lunokod make --` waits by itself, both in the background, since that may take minutes; small things as they are. The wait is in the command and not in the agent's care:
 an agent that looks first and starts then does it at the same moment as another. `lunokod load` is only to look. How it works: `docs/computer-room.md`, Room on the computer.
 
+**How a task is named** (`keyNamed`, chats and tasks of all four agents; `keyRev`, hgm-nxkxb5): by its ID alone, for the app shows the title there (`docs/task-store.md`).
+
 **What's looked at in a browser** (`sitePrompt`, all projects' chats and tasks; `siteRev` brings it to the chats that go on; hgm-3a57xy, Dec 31): a link to the page or to localhost, `lunokod site` instead of a server left running, one picture after a visible change. `docs/site.md`.
 
 ## Who checks

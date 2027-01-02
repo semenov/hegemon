@@ -23,7 +23,7 @@ import (
 // Todo is what's kept, with what the server works out for the app; that gets a wireTodo (wire.go).
 type Todo struct {
 	ID       string    `json:"id"`
-	Key      string    `json:"key,omitempty"` // hgm-k7f3xq, what it's known by (tasks.go)
+	Key      string    `json:"key,omitempty"` // t-k7f3xq, what it's known by (tasks.go)
 	Text     string    `json:"text"`
 	Title    string    `json:"title,omitempty"`  // from who added it (todo_titles.go)
 	Created  int64     `json:"created"`          // unix ms

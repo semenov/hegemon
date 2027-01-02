@@ -7,10 +7,11 @@ import { hasId, type Item, readItem } from "./model/items.ts"
 import { onLinux, said, tr } from "./model/language.ts"
 import { List, type Project } from "./model/lists.ts"
 import { knowProjects } from "./model/markdown.ts"
+import { taskNames } from "./model/names.ts"
 import { Pictures, type Shot } from "./model/pictures.ts"
 import { Searching } from "./model/search.ts"
 import { type Asked, askedNow, latestOf } from "./model/queue.ts"
-import type { Todo } from "./model/tasks.ts"
+import { taskName, type Todo } from "./model/tasks.ts"
 import type { Comment } from "./model/comments.ts"
 import type { ModelInfo, ModelPick } from "./model/models.ts"
 import { type Axis, axes, type UsageReport, reportOf } from "./model/usage.ts"
@@ -389,7 +390,7 @@ export class App extends Watched {
     for (const what of ["dragover", "drop"] as const) addEventListener(what, e => { if (!e.defaultPrevented && e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "none" } })
     addEventListener("beforeunload", e => { if (this.voice.any || [...this.chats.values()].some(c => c.sending)) e.preventDefault() })
     const sub = this.link.sub("/chats", () => ({ changes: true }), m => {
-      if (m.t === "list") this.list = List.of(m)
+      if (m.t === "list") { this.list = List.of(m); this.lookForNames() }
       else if (!this.list || m.from < this.list.rev) return
       else {
         const next = this.list.changed(m)
@@ -398,6 +399,7 @@ export class App extends Watched {
       }
       for (const id of this.closedHere) if (!this.list!.inbox.some(e => e.id === id)) this.closedHere.delete(id)
       this.followAsked()
+      if (this.list) taskNames.list(this.list.tasks.rows, taskName)
       this.look("projects", b => { this.projects = Array.isArray(b) ? b : b?.projects ?? []; knowProjects(this.projects!.map(p => p.name)) })
       this.look("models", b => { this.models = (Array.isArray(b) ? b : b?.models ?? []).filter((m: any) => typeof m?.value === "string") })
       this.changed()
@@ -442,6 +444,11 @@ export class App extends Watched {
       took(await this.link.call("GET", `/api/${what}`))
       this.changed()
     } catch { this.asked.delete(what); setTimeout(() => this.look(what, took), 5000) }
+  }
+
+  /** What the tasks are called, those finished long ago too: what's new, each time the whole list comes, for the connection is new then. */
+  private async lookForNames() {
+    try { taskNames.take(await this.link.call("GET", `/api/tasks/names?since=${taskNames.at}`)) } catch { /* an older computer, or with the next list; till then they're numbers */ }
   }
 
   /** What can be written after "/", by the project; asked for at the first one. Nothing where the computer's Lunokod doesn't tell a page. */
@@ -639,7 +646,7 @@ export class App extends Watched {
     if (here) return go({ at: "task", chat: here.chat ?? "", task: here.id })
     try {
       const t = await this.task(key)
-      if (t?.chat) { this.keep(t); go({ at: "task", chat: t.chat, task: t.id }) } else this.tell(tr("There's no such task any more", "Такой задачи уже нет"))
+      if (t?.chat) { this.keep(t); go({ at: "task", chat: t.chat, task: t.id }) } else { taskNames.forget(key); this.tell(tr("There's no such task any more", "Такой задачи уже нет")) }
     } catch (e) { this.tell(why(e)) }
   }
   async task(key: string): Promise<Todo | undefined> {

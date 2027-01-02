@@ -87,7 +87,7 @@ struct TaskCard: View {
     }
 }
 
-/// A task's last line: its state as a colored badge, then quietly when, and its ID at the end.
+/// A task's last line: its state as a colored badge, then quietly when; on its page its ID at the end.
 struct TaskMeta: View {
     let task: Todo
     var later = false
@@ -97,7 +97,7 @@ struct TaskMeta: View {
     var clip = false
     /// How many others its session does now.
     var more = 0
-    /// On the task's page a tap on the number copies it; on a card it opens the task, as all of the card.
+    /// On the task's page a tap on the number copies it; a card has the title, and no number.
     var copies = false
     /// Of several done in one session (`SharedCard`): it leads there, in the number's place.
     var toSession = false
@@ -174,10 +174,8 @@ struct TaskMeta: View {
             if clip, let a = task.attached { paperclip(a) }
             if gone == nil, task.status == .running, more > 0 { together(more) }
             Spacer(minLength: 8)
-            if let k = task.key {
-                Group {
-                    if copies { CopiedKey(key: k) } else { TaskKey.label(k, size: 12.75).fixedSize() }
-                }
+            if copies, let k = task.key {
+                CopiedKey(key: k)
                 .accessibilityLabel(k)
                 .accessibilityIdentifier("task.key")
             }
@@ -377,7 +375,7 @@ extension Todo {
             default: tr("It's merged by itself as soon as a place is free.", "Вольётся сама, как только освободится место.")
             }
         }
-        return tr("It's merged by itself after \(a.key), “\(a.name)”.", "Вольётся сама после \(a.key) «\(a.name)».") + (stands == "folder"
+        return tr("It's merged by itself after \(a.key).", "Вольётся сама после \(a.key).") + (stands == "folder"
             ? tr(" That one works in the project's own folder, so nothing is changed there until it ends.", " Та работает в самой папке проекта, поэтому до её конца там ничего не меняется.")
             : stands == "merging" ? tr(" That one is being merged now.", " Та сливается сейчас.") : "")
     }
@@ -572,8 +570,10 @@ struct LinkedTasks: View {
                 let l = list[i], (how, pink) = stands(l)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l.project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet)
-                    LinkedText(l.title ?? (l.kind == "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта")), size: 15.5)
-                        .foregroundStyle(Theme.text)
+                    OpensTask(key: l.key) {
+                        LinkedText(l.title ?? (l.kind == "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта")), size: 15.5, links: l.key == nil)
+                            .foregroundStyle(Theme.text)
+                    }
                     if let q = l.asks, !q.isEmpty {
                         LinkedText(tr("“\(MD.plain(q))”", "«\(MD.plain(q))»"), size: 15).foregroundStyle(Theme.text).padding(.vertical, 4)
                             .accessibilityIdentifier("linked.asks")
@@ -582,7 +582,6 @@ struct LinkedTasks: View {
                         Text(how).font(.ui(14)).foregroundStyle(pink ? Theme.attention : Theme.muted)
                             .accessibilityIdentifier("linked.stands")
                     }
-                    if let k = l.key { LinkedText(k, size: 13) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

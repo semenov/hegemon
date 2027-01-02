@@ -12,7 +12,20 @@ import java.io.File
 
 /** An agent's Markdown taken apart, as on the iPhone (AnswerTests.swift). */
 class MarkdownTest {
-    @After fun back() { Known.projects(emptyList()) }
+    @After fun back() { Known.projects(emptyList()); Known.tasks = emptyMap() }
+
+    @Test fun bothKindsOfNumbers() {
+        assertEquals(listOf(Link.Task("t-k7f3xq"), Link.Task("hgm-abcdef")), Inline.marks("See T-k7f3xq and hgm-abcdef, not t-shirts, t-mobile, a/t-k7f3xq, t-k7f3xq9, sch-k7f3xq, w-k7f3xq").mapNotNull { it.link })
+    }
+    @Test fun aTitleForANumber() {
+        val told = TaskNames().with(wire.parseToJsonElement("""{"names":{"t-k7f3xq":"Dark icon","hgm-abcdef":"Old"},"at":5}""") as kotlinx.serialization.json.JsonObject)
+        assertEquals(5L, told.at); assertEquals(told.told, TaskNames().with(told.json).told)
+        Known.tasks = told.without("hgm-abcdef").told
+        val shown = styled(Inline.marks("After t-k7f3xq goes hgm-abcdef."), 17f, "", null)
+        assertEquals("After ◆\u00a0Dark icon goes ◆hgm\u2011abcdef.", shown.text)
+        assertEquals("After t-k7f3xq goes ◆hgm\u2011abcdef.", shown.written())
+        assertEquals(80, TaskNames.short("я".repeat(200)).length)
+    }
     private fun p(s: String) = Block.Paragraph(Words(s))
     private fun li(s: String, marker: String = "•", indent: Int = 0) = Block.Entry(marker, Words(s), indent)
     private fun code(lang: String, s: String, open: Boolean = false) = Block.Code(lang, s, open)

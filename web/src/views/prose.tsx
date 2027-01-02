@@ -5,6 +5,7 @@ import { type Block, inline, type Link, marks, parse, type Run, safeHref } from 
 import { Colored } from "./code.tsx"
 import { FileLink, ProsePicture } from "./enclosed.tsx"
 import { Icon } from "./icons.tsx"
+import { TaskNumber } from "./number.tsx"
 import { copied } from "./parts.tsx"
 import { useApp } from "./use.ts"
 
@@ -20,7 +21,7 @@ function To({ link, children }: { link: Link; children: ReactNode }) {
       if (href && link.to === "site" && app.remote) return <button className="link" onClick={e => { e.stopPropagation(); app.tell(tr("This site is on the computer: it opens there or in the app.", "Этот сайт на компьютере: он открывается там или в приложении.")) }}>{children}</button>
       return href ? <a href={href} target="_blank" rel="noreferrer noopener">{children}</a> : <>{children}</>
     }
-    case "task": return <button className="number inline" onClick={e => { e.stopPropagation(); app.openTask(link.key) }}>◆ {children}</button>
+    case "task": return <TaskNumber of={link.key} inline />
     case "project": return <button className="link" onClick={e => { e.stopPropagation(); app.openProject(link.name) }}>{children}</button>
     case "file": { const href = around?.href(link.src); return href ? <a href={href}>{children}</a> : <FileLink src={link.src}>{children}</FileLink> }
   }

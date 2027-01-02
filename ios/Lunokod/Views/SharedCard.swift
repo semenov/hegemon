@@ -100,9 +100,8 @@ struct SharedCard: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 LinkedText(t.name, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
-                HStack(spacing: 8) {
-                    if let k = t.key { TaskKey.label(k, size: 12.75).fixedSize().accessibilityLabel(k) }
-                    if let a = t.attached {
+                if let a = t.attached {
+                    HStack(spacing: 8) {
                         Image(systemName: "paperclip").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
                             .accessibilityLabel(tr("Attached: \(a)", "Прикреплено: \(a)"))
                     }

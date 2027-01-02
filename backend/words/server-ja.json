@@ -94,6 +94,7 @@
 "Agent “*” was stopped": "エージェント「{1}」を停止しました",
 "Agent: *": "エージェント: {1}",
 "Agent:…": "エージェント:…",
+"Also does here: *": "ここでまとめて実行: {1}",
 "Also does here: *, *": "ここでまとめて実行: {1}、{2}",
 "Another agent works there by now, and you haven't agreed that it gets your words": "そこでは今、別のエージェントが作業しています。そのエージェントに言葉を渡すことにはまだ同意していません",
 "Another program has this port": "このポートは別のプログラムが使用中です",

@@ -119,7 +119,7 @@ export function waitsFor(t: Todo): string | undefined {
 
 /** One that's finished and put aside: when it's merged. */
 export function mergeWords(t: Todo): string {
-  if (t.behind) return tr(`It's merged by itself after ${t.behind.key}, “${t.behind.name}”.`, `Вольётся сама после ${t.behind.key} «${t.behind.name}».`)
+  if (t.behind) return tr(`It's merged by itself after ${t.behind.key}.`, `Вольётся сама после ${t.behind.key}.`)
   return t.stands === "hold" ? tr("It's merged once you let the project's tasks go.", "Вольётся, когда вы отпустите задачи проекта.")
     : !t.auto && !t.go ? tr("It's merged once you start it.", "Вольётся, когда вы её запустите.")
       : tr("It's merged by itself as soon as a place is free.", "Вольётся сама, как только освободится место.")

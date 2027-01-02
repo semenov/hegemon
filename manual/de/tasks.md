@@ -45,6 +45,6 @@ Du kannst dem Agenten direkt auf der Seite schreiben, während er arbeitet und a
 
 **Alle Aufgaben durchsuchen** sucht in Namen, Texten und Berichten. Unter **Verlauf** bleibt alles erhalten, was erledigt wurde, und die **Statistik** dort zeigt, wie lange Aufgaben dauern.
 
-Jede Aufgabe hat eine Nummer wie `hgm-4k2x9p`. Sie steht auch in den Commits. So kommst du von einer Codezeile zu dem Gespräch, aus dem sie entstanden ist.
+Jede Aufgabe hat eine Nummer wie `t-4k2x9p`. Sie steht auch in den Commits. So kommst du von einer Codezeile zu dem Gespräch, aus dem sie entstanden ist. In Antworten und Berichten steht statt der Nummer der Titel der Aufgabe, ein Tipp darauf öffnet sie. Die Nummer selbst findest du auf der Seite der Aufgabe, ein Tipp kopiert sie.
 
 > **Gut zu wissen.** Für „heute fertig“ beginnt der Tag um fünf Uhr morgens. So zählt ein später Abend noch ganz zum selben Tag.

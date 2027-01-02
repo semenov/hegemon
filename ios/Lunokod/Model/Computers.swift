@@ -17,7 +17,7 @@ struct Attention: Decodable, Equatable {
 final class Computers {
     static let shared = Computers()
 
-    private(set) var current: AppStore { didSet { Computer.shared.turn(to: current.mac); current.syncProjectLinks() } }
+    private(set) var current: AppStore { didSet { Computer.shared.turn(to: current.mac); current.syncProjectLinks(); current.syncTaskNames() } }
     /// All of them, in the order they were added.
     private(set) var all = Macs.all
     @ObservationIgnored private var stores: [String: AppStore] = [:]

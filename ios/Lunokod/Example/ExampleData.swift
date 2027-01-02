@@ -55,7 +55,7 @@ extension ExampleComputer {
     // MARK: The bakery
 
     private func bakery() {
-        var form = task("t-form", "hgm-f0rmfx", tr("The order form loses what was typed", "Форма заказа теряет введённое"),
+        var form = task("t-form", "t-f0rmfx", tr("The order form loses what was typed", "Форма заказа теряет введённое"),
                         tr("If the card is declined, the customer has to fill in the whole form again. Keep what was typed.", "Если карту отклонили, покупатель заполняет всю форму заново. Введённое должно оставаться."), stage: "done", ago: 190)
         form = done(form, 165, 22, tr("""
             **After a declined payment the form keeps the name, the phone and the note.** The card's number isn't kept, on purpose.
@@ -79,27 +79,27 @@ extension ExampleComputer {
                    "work": ["parts": [["commits": [["hash": "4f1c2ab", "subject": "Keep the order form after a declined payment"]]]]] as Fields])
         changes["t-form"] = [ExampleData.change("src/order.js", "changed", ExampleData.orderDiff),
                              ExampleData.change("test/order.test.js", "added", ExampleData.testDiff)]
-        var photos = task("t-photos", "hgm-ph0t0s", tr("Lighter photos in the shop window", "Лёгкие фотографии на витрине"),
+        var photos = task("t-photos", "t-ph0t0s", tr("Lighter photos in the shop window", "Лёгкие фотографии на витрине"),
                           tr("The front page takes 6 s on a phone. Make the photos lighter with no visible loss.", "Главная открывается на телефоне 6 секунд. Сделай фотографии легче без заметной потери качества."), stage: "done", ago: 180)
         photos = done(photos, 95, 31, tr("The front page opens in **1.4 s** instead of 6. The photos went from 9.2 MB to 780 KB; each screen gets its own size.",
                                          "Главная открывается за **1,4 с** вместо 6. Фотографии занимают 780 КБ вместо 9,2 МБ, каждый экран получает свой размер."),
                       ["model": "cx:gpt-6.2-sol", "engine": "codex"])
         changes["t-photos"] = [ExampleData.change("src/photos.js", "added", ExampleData.photosDiff)]
 
-        let pickup = task("t-pickup", "hgm-p1ckup", tr("Pick-up time in the order", "Время самовывоза в заказе"),
+        let pickup = task("t-pickup", "t-p1ckup", tr("Pick-up time in the order", "Время самовывоза в заказе"),
                           tr("Let the customer choose when to pick the order up. Only while the bakery is open, not sooner than in an hour.", "Покупатель выбирает, когда заберёт заказ. Только в часы работы, не раньше чем через час."), stage: "running", ago: 80)
             .merging(["running": true, "sent": true, "began": Self.ms(14), "usual": [20, 40], "room": "example-room",
                       "steps": [step(12, tr("The opening hours are read from the settings", "Часы работы берутся из настроек")), step(4, tr("The choice of time is in the form, the tests are being written", "Выбор времени есть в форме, пишутся тесты"))]]) { _, b in b }
         let question = tr("Shall the newsletter go out on Friday morning or on Saturday?", "Отправлять рассылку в пятницу утром или в субботу?")
-        let letter = task("t-letter", "hgm-n3wslt", tr("A letter about the Christmas bread", "Письмо о рождественском хлебе"),
+        let letter = task("t-letter", "t-n3wslt", tr("A letter about the Christmas bread", "Письмо о рождественском хлебе"),
                           tr("Prepare a newsletter about the Christmas bread for the customers who agreed to get letters.", "Подготовь рассылку о рождественском хлебе для тех, кто согласился получать письма."), stage: "needs_you", ago: 130)
             .merging(["sent": true, "began": Self.ms(60), "asked": Self.ms(38), "question": question, "replies": [tr("Friday morning", "В пятницу утром"), tr("Saturday", "В субботу")],
                       "skipped": tr("The letter is ready, 412 customers get it. On Fridays 38% open the letters, on Saturdays 29%.", "Письмо готово, его получат 412 покупателей. По пятницам письма открывают 38%, по субботам 29%.") + "\n\n" + question,
                       "brief": ["happened": tr("The letter about the Christmas bread is ready, 412 customers get it.", "Письмо о рождественском хлебе готово, его получат 412 покупателей."),
                                 "need": tr("Choose the day it's sent.", "Выбрать день отправки."), "then": tr("It goes out by itself at 9:00 on that day.", "Письмо само уйдёт в этот день в 9:00."),
                                 "advice": tr("Friday: more people open letters then.", "Пятница: в этот день письма открывают чаще.")]]) { _, b in b }
-        let allergens = task("t-allerg", "hgm-a11erg", tr("Allergens on every product's page", "Аллергены на странице каждого товара"), tr("Show nuts, milk, eggs and gluten with small signs, with a filter in the list.", "Показать значками орехи, молоко, яйца и глютен, в списке добавить фильтр."), stage: "new", ago: 75)
-        let hours = task("t-hours", "hgm-h0urs1", tr("Holiday hours", "Часы работы в праздники"), tr("Let the owner set other hours for single days, with no programmer.", "Чтобы владелец сам задавал другие часы на отдельные дни, без программиста."), stage: "new", ago: 74)
+        let allergens = task("t-allerg", "t-a11erg", tr("Allergens on every product's page", "Аллергены на странице каждого товара"), tr("Show nuts, milk, eggs and gluten with small signs, with a filter in the list.", "Показать значками орехи, молоко, яйца и глютен, в списке добавить фильтр."), stage: "new", ago: 75)
+        let hours = task("t-hours", "t-h0urs1", tr("Holiday hours", "Часы работы в праздники"), tr("Let the owner set other hours for single days, with no programmer.", "Чтобы владелец сам задавал другие часы на отдельные дни, без программиста."), stage: "new", ago: 74)
 
         var c = Chat(row: chat("example-bakery", "bakery", "bakery", ago: 3, ["pinned": true]))
         c.items = [
@@ -141,11 +141,11 @@ extension ExampleComputer {
                 """)),
             card("b-7", 190, form), card("b-8", 190, photos), turn("b-9", 189, 74),
             ["id": "b-10", "kind": "user", "role": "news", "state": "sent", "ts": Self.time(95), "from": "News of the tasks", "text": "",
-             "news": [["what": "done", "key": "hgm-f0rmfx", "title": form["title"]!], ["what": "done", "key": "hgm-ph0t0s", "title": photos["title"]!]] as [Fields]],
+             "news": [["what": "done", "key": "t-f0rmfx", "title": form["title"]!], ["what": "done", "key": "t-ph0t0s", "title": photos["title"]!]] as [Fields]],
             user("b-11", 82, tr("Great! Now let people choose when they pick the order up, and show the allergens. And set holiday hours.", "Отлично! Теперь пусть покупатели выбирают, когда заберут заказ, и видят аллергены. И ещё часы работы в праздники.")),
             card("b-12", 80, pickup), card("b-13", 75, allergens), card("b-14", 74, hours),
-            asks("b-15", 3, tr("The pick-up time (hgm-p1ckup) is being done, the other two wait for their turn. The faster front page and the form are ready, but customers don't see them yet.",
-                               "Время самовывоза (hgm-p1ckup) уже делается, две другие ждут очереди. Быстрая главная и форма готовы, но покупатели их ещё не видят."),
+            asks("b-15", 3, tr("t-p1ckup is being done, the other two wait for their turn. The faster front page and the form are ready, but customers don't see them yet.",
+                               "t-p1ckup уже делается, две другие ждут очереди. Быстрая главная и форма готовы, но покупатели их ещё не видят."),
                  tr("Shall the bakery's new version go online tonight after closing time?", "Выложить новую версию сайта пекарни сегодня вечером, после закрытия?"), [tr("Yes, tonight", "Да, сегодня вечером"), tr("No, I'll look at it first", "Нет, сначала посмотрю")],
                  brief: ["happened": tr("The order form and the faster front page are ready and tested.", "Форма заказа и быстрая главная готовы и проверены."), "need": tr("Say whether they may go online tonight.", "Сказать, можно ли выложить их сегодня вечером."),
                          "then": tr("The site is updated at 20:00, in a minute.", "Сайт обновится в 20:00, это займёт минуту.")],
@@ -175,7 +175,7 @@ extension ExampleComputer {
     // MARK: The hiking app: an agent asks for a permission
 
     private func trail() {
-        var maps = task("t-maps", "hgm-maps01", tr("Maps without the internet", "Карты без интернета"), tr("Download the map of a route beforehand.", "Скачивать карту маршрута заранее."), stage: "done", ago: 420)
+        var maps = task("t-maps", "t-maps01", tr("Maps without the internet", "Карты без интернета"), tr("Download the map of a route beforehand.", "Скачивать карту маршрута заранее."), stage: "done", ago: 420)
         (maps["model"], maps["engine"], maps["by"]) = ("cx:gpt-6.2-sol", "codex", "codex")
         maps = done(maps, 300, 48, tr("A route's map is downloaded with one button and works in airplane mode. A day's route takes some 18 MB.", "Карта маршрута скачивается одной кнопкой и работает в авиарежиме. Маршрут на день занимает около 18 МБ."))
         let command = "git push origin main"
@@ -191,7 +191,7 @@ extension ExampleComputer {
              "then": tr("Sent: three commits are on GitHub.", "Отправлено: три коммита на GitHub."), "else": tr("All right, the commits stay on the computer.", "Хорошо, коммиты остаются на компьютере.")],
         ]
         c.state = ["status": "waiting", "running": true, "activity": "Waiting for you", "activity_ru": "Ждёт вас", "since": Self.time(26)]
-        c.todos = [task("t-gpx", "hgm-gpx001", tr("Open routes from other apps", "Открывать маршруты из других приложений"), tr("Take GPX files by “Share”.", "Принимать файлы GPX через «Поделиться»."), stage: "new", ago: 41)]
+        c.todos = [task("t-gpx", "t-gpx001", tr("Open routes from other apps", "Открывать маршруты из других приложений"), tr("Take GPX files by “Share”.", "Принимать файлы GPX через «Поделиться»."), stage: "new", ago: 41)]
         c.done = [maps] + older("trail-app", [
             (3, tr("The height of a climb on a chart", "График высоты подъёма")), (6, tr("Battery: half as much in the background", "Батарея: вдвое меньше в фоне")), (7, tr("Units: miles or kilometres", "Мили или километры")), (11, tr("A crash with an empty route", "Падение на пустом маршруте")),
         ], engine: .codex)
@@ -244,11 +244,11 @@ extension ExampleComputer {
         all.items = [
             user("g-1", 52, tr("What's going on?", "Что сейчас идёт?")),
             text("g-2", 51, tr("""
-                - #bakery: the pick-up time is being done (hgm-p1ckup). The Christmas letter waits for you: Friday or Saturday.
+                - #bakery: t-p1ckup is being done. The Christmas letter waits for you: Friday or Saturday.
                 - #trail-app: the offline maps are ready, Codex asks whether it may send them to GitHub.
                 - #home-budget: nothing going on.
                 """, """
-                - #bakery: делается время самовывоза (hgm-p1ckup). Письмо о рождественском хлебе ждёт вас: пятница или суббота.
+                - #bakery: делается t-p1ckup. Письмо о рождественском хлебе ждёт вас: пятница или суббота.
                 - #trail-app: карты без интернета готовы, Codex спрашивает, можно ли отправить их на GitHub.
                 - #home-budget: ничего не идёт.
                 """)),
@@ -274,7 +274,7 @@ extension ExampleComputer {
     private func older(_ project: String, _ all: [(Double, String)], engine: Engine = .claude) -> [Fields] {
         let letters = Array("abcdefghjkmnpqrstuvwxyz")
         return all.enumerated().map { n, t in
-            let ago = t.0 * 1440 + Double(n % 3) * 70, key = "hgm-" + project.prefix(4).filter(\.isLetter).padding(toLength: 4, withPad: "x", startingAt: 0) + "\(n % 10)" + String(letters[n])
+            let ago = t.0 * 1440 + Double(n % 3) * 70, key = "t-" + project.prefix(4).filter(\.isLetter).padding(toLength: 4, withPad: "x", startingAt: 0) + "\(n % 10)" + String(letters[n])
             var x = task("t-\(project)-\(n)", key, t.1, t.1, stage: "done", ago: ago + 90)
             (x["engine"], x["by"], x["model"]) = (engine.word, engine.word, engine == .codex ? "cx:gpt-6.2-sol" : "")
             return done(x, ago, 18 + Double(n * 3), tr("Done and checked, the tests pass.", "Сделано и проверено, тесты проходят."))

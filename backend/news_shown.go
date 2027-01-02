@@ -42,7 +42,7 @@ func newsLines(news []TaskNews) (lines []NewsLine) {
 
 // Messages from before Dec 27 have the titles alone, and over them what happened, unless that was different things.
 var (
-	oldNewsRe = regexp.MustCompile(`(?m)^\*\*(.+?)\*\*(?:: (.+?))?(?: \((hgm-\w+)\))?$`)
+	oldNewsRe = regexp.MustCompile(`(?m)^\*\*(.+?)\*\*(?:: (.+?))?(?: \((` + keyPattern + `)\))?$`)
 	oldLabels = map[string]string{}
 	oldLists  = map[string]string{}
 )

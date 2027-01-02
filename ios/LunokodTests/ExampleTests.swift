@@ -64,7 +64,7 @@ import XCTest
                 XCTAssertNotNil(s.meta); XCTAssertNotNil(s.state)
                 for t in (s.todos?.rows ?? []) + (s.doneTodos?.rows ?? []) {
                     let key = try XCTUnwrap(t.key)
-                    XCTAssertNotNil(key.wholeMatch(of: /hgm-[a-z0-9]{6}/), key)
+                    XCTAssertNotNil(key.wholeMatch(of: /t-(?=[a-z]*[0-9])[a-z0-9]{6}/), key)
                 }
             }
         }

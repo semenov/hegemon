@@ -5,10 +5,10 @@
   const task = (id, key, chat, project, stage, title, more = {}) => ({ id, key, chat, project, stage, title, text: title, auto: true, engine: "claude", model: "haiku", created: now - 95 * min, ...more })
   const ask = L("Remind again after 10 minutes if a dose is missed?", "Повторять напоминание через 10 минут, если приём пропущен?"), yes = [L("Yes, remind again", "Да, повторять"), L("No, once is enough", "Нет, один раз")]
   const tasks = [
-    task("t1", "hgm-k3w9pa", "c1", "meds", "needs_you", L("Reminders on the watch", "Напоминания на часах"), { sent: true, question: ask, replies: yes, skipped: ask, text: L("Show the reminders about medicine on the watch, with the button Taken.", "Показывать напоминания о лекарствах на часах, с кнопкой «Принято».") }),
-    task("t2", "hgm-7hd2mx", "c1", "meds", "running", L("Export to a table", "Выгрузка в таблицу"), { running: true, started: now - 12 * min, steps: [{ at: now - 8 * min, text: L("The file is written, checking the dates", "Файл пишется, проверяю даты") }] }),
-    task("t3", "hgm-q8v5ne", "c2", "garden", "new", L("A calendar of watering", "Календарь полива"), { auto: false }),
-    task("t4", "hgm-b4t6zc", "c1", "meds", "done", L("Dark icon", "Тёмная иконка"), { sent: true, done: now - 40 * min, work: { parts: [{ commits: [{ hash: "4c1f0ab", subject: "A dark icon" }] }] }, result: L("The icon has a dark version, the app is installed.", "У иконки есть тёмный вариант, приложение установлено.") }),
+    task("t1", "t-k3w9pa", "c1", "meds", "needs_you", L("Reminders on the watch", "Напоминания на часах"), { sent: true, question: ask, replies: yes, skipped: ask, text: L("Show the reminders about medicine on the watch, with the button Taken.", "Показывать напоминания о лекарствах на часах, с кнопкой «Принято».") }),
+    task("t2", "t-7hd2mx", "c1", "meds", "running", L("Export to a table", "Выгрузка в таблицу"), { running: true, started: now - 12 * min, steps: [{ at: now - 8 * min, text: L("The file is written, checking the dates", "Файл пишется, проверяю даты") }] }),
+    task("t3", "t-q8v5ne", "c2", "garden", "new", L("A calendar of watering", "Календарь полива"), { auto: false }),
+    task("t4", "t-b4t6zc", "c1", "meds", "done", L("Dark icon", "Тёмная иконка"), { sent: true, done: now - 40 * min, work: { parts: [{ commits: [{ hash: "4c1f0ab", subject: "A dark icon" }] }] }, result: L("The icon has a dark version, the app is installed.", "У иконки есть тёмный вариант, приложение установлено.") }),
   ]
   const q = L("Shall the quiet hours begin at 22:00, though the last dose is at 22:30?", "Начинать тихие часы в 22:00, хотя последний приём в 22:30?"), rs = [L("Yes, from 22:00", "Да, с 22:00"), L("No, from 23:00", "Нет, с 23:00")]
   const said = (id, text, ago) => ({ id, kind: "user", role: "user", state: "sent", text, ts: iso(now - ago * min) }), text = (id, t, ago, more = {}) => ({ id, kind: "text", state: "done", text: t, ts: iso(now - ago * min), ...more })
@@ -85,7 +85,7 @@
   const usage = q => {
     const by = q.get("by"), days = +q.get("days") || 90, part = ["pool", "project", "task", "model"].some(k => q.has(k)) ? 0.4 : 1, whole = 41e6 * days * part
     const row = (name, x) => ({ name, n: Math.ceil(x * 900), values: { total: whole * x, input: whole * x * 0.985, read: whole * x * 0.93, write: whole * x * 0.04, output: whole * x * 0.015, estimate: whole * x * 7e-7 }, known: { total: Math.ceil(x * 900) } })
-    const names = { project: ["meds", "garden", "recipes", "@hq"], task: ["hgm-7hd2mx", "hgm-k3w9pa", "hgm-b4t6zc", "@none"], model: ["claude-opus-5-5", "gpt-6", "claude-haiku-5-5"], pool: ["Claude", "Codex"], purpose: ["chat", "task", "compact"], chat: ["c1", "c2"] }[by] ?? []
+    const names = { project: ["meds", "garden", "recipes", "@hq"], task: ["t-7hd2mx", "t-k3w9pa", "t-b4t6zc", "@none"], model: ["claude-opus-5-5", "gpt-6", "claude-haiku-5-5"], pool: ["Claude", "Codex"], purpose: ["chat", "task", "compact"], chat: ["c1", "c2"] }[by] ?? []
     const shares = [0.52, 0.27, 0.14, 0.07], sum = names.reduce((s, _, i) => s + shares[i], 0)
     return { since: now - 90 * 864e5, total: row("", 1), service: row("", 0.02), rows: names.map((n, i) => row(n, shares[i] / sum)) }
   }
@@ -130,6 +130,7 @@
         heard.set(m.path, have)
         return ok({ text: words.join(" ") + (b.final && words.length ? "." : ""), have, final: b.final })
       }
+      if (m.path.startsWith("/api/tasks/names")) return ok({ names: Object.fromEntries(tasks.map(t => [t.key, t.title])), at: now })
       if (m.path.startsWith("/api/tasks/usage")) return ok(usage(new URL(m.path, "http://x").searchParams))
       if (m.method === "PATCH" && id) { const c = chats[id]; c.model = b.model || "opus"; c.effort = b.effort; ok(row(id)); this.whole(id); return this.list() }
       if (m.path === "/api/projects") return ok(Object.values(chats).filter(c => c !== chats.c4).map(c => ({ name: c.project, chats: 1, git: true })))

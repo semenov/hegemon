@@ -19,7 +19,7 @@ for f in glob.glob(src+"/rooms/*.json"):
     for k in range(N-1):
         c["meta"]["id"]=str(uuid.uuid4()); save(dst+"/rooms/"+c["meta"]["id"]+".json",c)
 al="23456789abcdefghjkmnpqrstuvwxyz"; n=0
-for f in glob.glob(src+"/tasks/hgm-*.json"):
+for f in glob.glob(src+"/tasks/hgm-*.json")+glob.glob(src+"/tasks/t-*.json"):
     c=json.load(open(f))
     if c.get("status")!="done": continue
     for k in range(N-1):

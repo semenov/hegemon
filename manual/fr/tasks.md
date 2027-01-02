@@ -45,6 +45,6 @@ Vous pouvez écrire à l’agent directement sur la page, pendant qu’il travai
 
 **Rechercher dans toutes les tâches** parcourt les noms, les textes et les comptes rendus. **Historique** garde tout ce qui a été fait, avec des **Statistiques** sur la durée des tâches.
 
-Chaque tâche porte un numéro du type `hgm-4k2x9p`. Il figure aussi dans les commits : vous pouvez ainsi remonter d’une ligne de code à la discussion qui l’a fait naître.
+Chaque tâche porte un numéro du type `t-4k2x9p`. Il figure aussi dans les commits : vous pouvez ainsi remonter d’une ligne de code à la discussion qui l’a fait naître. Dans les réponses et les rapports, le titre de la tâche remplace son numéro : touchez-le pour l’ouvrir. Le numéro lui-même se trouve sur la page de la tâche, touchez-le pour le copier.
 
 > **Bon à savoir.** Pour le compte des tâches « terminées aujourd’hui », la journée commence à cinq heures du matin : une soirée qui se prolonge compte ainsi pour un seul jour.

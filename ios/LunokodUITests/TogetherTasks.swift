@@ -59,7 +59,7 @@ final class TogetherTasks: XCTestCase {
         XCTAssertTrue(title("all", 2).waitForExistence(timeout: 10), "another number than on the main screen")
         XCTAssertEqual(rows.count, 3)
         shot("cards")
-        let row = rows.matching(NSPredicate(format: "label CONTAINS 'hgm-tt22bb'")).firstMatch
+        let row = rows.matching(NSPredicate(format: "label CONTAINS 'Гонка в тесте TestMoveSketches'")).firstMatch
         row.tap()
         XCTAssertTrue(app.buttons["task.together.hgm-uuzmj6"].firstMatch.waitForExistence(timeout: 10), "its page didn't open")
         XCTAssertFalse(app.buttons["task.together.hgm-tt22bb"].exists, "another one's page")

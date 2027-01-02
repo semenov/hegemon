@@ -105,7 +105,8 @@
   history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
   (`c.todos`, `c.doneTodos`) and works on them as before; `todosChanged` writes them (`saveTasks`, only what changed), the
   chat's file no longer has them. The app's list still gets the last 30 done (`doneList`), and steps made from the timeline (`forApp`).
-  - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), on the card's last line, copied from the page's menu; Claude is told it with the task
+  - Key `t-k7f3xq`, always with a digit, so that no word is taken for one (why: `docs/tasks-plan.md`); until Jan 2, 2027 `hgm-k7f3xq`. Those stay and
+    work everywhere: both kinds are in `keyPattern` (`backend/tasks.go`), and whatever looks for a key uses it. It's on the task's page; Claude is told it with the task
     and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
   - On the task's page a tap on its number copies it, with "Copied" over it as for `inline code` (the user, Dec 24; `CopiedKey`, `TaskScreen/testKey`).
   - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, cancelled, restored, undone, returned, chat.
@@ -131,7 +132,15 @@
     task's text, result and history. `TaskKey.link` marks it as `hgm:<key>`; the text sets `TaskLinks.tapped` (an object in the
     environment: a closure there would redraw every text), and `.taskLinks(chat)` on the screen opens the page over it, so Back is
     where the tap was. Pages open over pages, not pushed: `TaskSessionView` drops its chat once it's covered.
-    - Its look, one everywhere (the user, Dec 24: a color and maybe an icon): ◆ and the key in JetBrains Mono, violet, no underline;
+    - **What's shown is the title, not the key** (the user, Jan 2, 2027; hgm-nxkxb5): "◆ The camera for the code", violet, in the text's own font, and it goes on in the
+      next line as the words around it do. Of an unknown one (another computer's, deleted) the key stays. What's copied, quoted or stored has the key.
+      - The names come by `GET /api/tasks/names` (`backend/task_names.go`): all of them once, kept by the app, then only what has changed, each time the whole
+        list comes; over them the list's own. `TaskNames.swift`, `web/src/model/names.ts`, `android/shared/kotlin/model/TaskNames.kt`. Not asked key by key: each text would jump.
+      - A notification gets them from the server (`keysNamed`). Read aloud, an unknown key is left out.
+      - Where the title stands already (cards, headers, news, linked tasks) there's no number; the title is what leads to the task. In the history "key title" loses its title on the way (`keysOnce`).
+      - The agents are told to write the key alone (`keyNamed`, `keyRev`), or the title would stand there twice.
+      - An app from before shows `t-…` as plain text, `hgm-…` as its link.
+    - The key's own look, where it's seen (the user, Dec 24: a color and maybe an icon): ◆ and the key in JetBrains Mono, violet, no underline;
       `TaskKey.label` alone (cards, headers), `LinkedText` in SwiftUI texts (titles, previews, history), `SelectableText` where the text can
       be selected, `TaskKey.link` in answers. The color and icon weren't said: violet is the tasks' own and no state has it, the diamond is
       the app icon's. Compared with ◇ and # in `tools/task-key-drafts/icons.jpg` (`-demoKeyIcon <character>`, Debug).

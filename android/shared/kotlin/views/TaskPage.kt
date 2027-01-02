@@ -127,7 +127,6 @@ import kotlinx.coroutines.launch
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Sign(Glyph.Into, 12, Theme.muted)
                 Text(if (c == null) tr("Continues an earlier task", "Продолжает более раннюю задачу") else tr("Continues", "Продолжает"), Modifier.weight(1f), style = ui(13.5, FontWeight.Medium, Theme.muted))
-                if (c != null) TaskNumber(c.key, 12.75)
             }
             if (c != null) Marked(c.name, ui(15.5, FontWeight.Medium).airy(1.3f), max = 2)
             Text(if (c?.gone == true) tr("That task was deleted. The agent remembers it all the same.", "Ту задачу удалили, но агент её помнит.")
@@ -179,8 +178,8 @@ import kotlinx.coroutines.launch
         if (t.isParked) {} else if (t.toMerge) Rich(remember(t, Language.tongue) { Words.plain(t.mergeLine) }, quiet)
         else if (t.answered || t.go || t.goesOn || t.stands == "busy") Text(t.standsLine, style = quiet)
         else if (!apart) {
-            t.lost?.let { l -> Rich(remember(l, Language.tongue) { Words.plain(tr("It was to continue ${l.key}, “${l.name}”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
-                "Она должна была продолжить ${l.key} «${l.name}», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.")) }, quiet) }
+            t.lost?.let { l -> Rich(remember(l, Language.tongue) { Words.plain(tr("It was to continue ${l.key}, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
+                "Она должна была продолжить ${l.key}, а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.")) }, quiet) }
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(Theme.raised).padding(horizontal = 12.dp)) {
                 SwitchRow(tr("Auto-start", "Автозапуск"), t.auto, if (!t.auto) tr("You start it yourself.", "Запускаете её вы.")
                     else if (auto?.held() == true) Queue.holding
@@ -332,7 +331,7 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
     for (k in keys) { val t = (m.todos.rows + m.done.rows).firstOrNull { it.key == k }
         Row(Modifier.pageCard { link("", Link.Task(k)) }.heightIn(min = 28.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Sign(t?.standing?.glyph ?: Glyph.Circle, 13, t?.standing?.color ?: Theme.faint, label = t?.stateName)
-            Box(Modifier.weight(1f)) { if (t != null) Marked(t.name, ui(15), max = 1) else TaskNumber(k, 14) }
+            Box(Modifier.weight(1f)) { if (t != null) Marked(t.name, ui(15), max = 1) else TaskName(k, 14) }
             Sign(Glyph.Right, 11, Theme.faint)
         }
     }
@@ -346,10 +345,9 @@ private data class Four(val glyph: Glyph, val color: Color, val title: String, v
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Sign(glyph, 12.5, Theme.muted); Text(name, style = ui(13.5, FontWeight.Medium, Theme.muted)) }
         for (l in list) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(l.project, style = ui(13, FontWeight.SemiBold, Theme.violet))
-            Marked(l.title ?: if (l.kind == "ask") tr("an answer to a question", "ответ на вопрос") else tr("the project's chat", "чат проекта"), ui(15.5).airy(1.3f))
+            Leads(l.key) { Marked(l.title ?: if (l.kind == "ask") tr("an answer to a question", "ответ на вопрос") else tr("the project's chat", "чат проекта"), ui(15.5).airy(1.3f)) }
             l.asks?.ifEmpty { null }?.let { Marked(Markdown.plain(it).let { q -> tr("“$q”", "«$q»") }, ui(15).airy(1.3f), Modifier.padding(vertical = 4.dp)) }
             stands(l)?.let { Text(it, style = ui(14, color = if (l.needsYou && l.asks.isNullOrEmpty()) Theme.attention else Theme.muted)) }
-            l.key?.let { k -> Rich(remember(k) { Words.plain(k) }, ui(13)) }
         }
     }
     Column(Modifier.pageCard(), Arrangement.spacedBy(14.dp)) {

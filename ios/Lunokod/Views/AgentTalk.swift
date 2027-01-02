@@ -154,15 +154,15 @@ struct AgentTalkCard: View {
 }
 
 @MainActor enum AgentTalk {
-    /// "Task ◆ hgm-j2q7pg asked the chat", with its project if that's another one; what others sent here says itself whose it is.
+    /// "Task ◆ The gallery asked the chat", with its project if that's another one; what others sent here says itself whose it is.
     static func title(_ it: Item, in chat: ChatModel, size: CGFloat) -> Text {
         let from = it.from ?? ""
-        guard it.asksChat, let m = from.wholeMatch(of: /Question from task (hgm-\w+) of (.*)/) else {
+        guard it.asksChat, let m = from.wholeMatch(of: /Question from task ((?:hgm|t)-\w+) of (.*)/) else {
             return Text(ServerText.show(from)).font(.ui(size, .medium)).foregroundStyle(Theme.violet)
         }
         let of = String(m.2), other = of != chat.meta.name && of != chat.meta.project
         let words = { (s: String) in Text(s).font(.ui(size, .medium)).foregroundStyle(Theme.text) }
-        return words(tr("Task ", "Задача ")) + TaskKey.label(String(m.1), size: size)
+        return words(tr("Task ", "Задача ")) + TaskKey.named(String(m.1), size: size)
             + words((other ? tr(" of \(of)", " («\(of)»)") : "") + tr(" asked the chat", " спросила чат"))
     }
 

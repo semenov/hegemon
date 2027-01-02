@@ -1,3 +1,4 @@
+import { taskNames } from "./names.ts"
 import { type Agent, type Engine, isCommon, isReady, isShort, isUnused, known, lasts, type LimitWindow, mainWindow, percent, resetsAt, trouble, windowName } from "./agents.ts"
 import { decimal, many, saidMessage, tr } from "./language.ts"
 import type { List } from "./lists.ts"
@@ -56,9 +57,9 @@ export function usageLabel(axis: Axis, value: string, list: List | undefined, mo
     case "project": return value === "@hq" ? tr("General chat", "Общий чат") : value === "@topics" ? tr("Topics", "Темы") : value
     case "chat": {
       const row = list?.row(value), task = list?.tasks.rows.find(t => t.room === value)?.key
-      return row ? saidMessage(row.title) || row.project || tr("General chat", "Общий чат") : task ? `◆ ${task}` : value.slice(0, 8)
+      return row ? saidMessage(row.title) || row.project || tr("General chat", "Общий чат") : task ? `◆ ${taskNames.of(task) ?? task}` : value.slice(0, 8)
     }
-    case "task": return list?.tasks.rows.find(t => t.key === value)?.title || value
+    case "task": return list?.tasks.rows.find(t => t.key === value)?.title || (taskNames.of(value) ?? value)
     case "model": return modelName(models, value)
     case "pool": return value.startsWith("Antigravity · ") ? `Antigravity · ${groupName(value)}` : value
     case "purpose": switch (value) {

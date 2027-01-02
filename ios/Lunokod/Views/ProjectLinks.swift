@@ -41,7 +41,8 @@ enum ProjectLink {
     /// Zero-width word joiner after `-`: keeps hyphenated project names on one line while using Exo 2's own `-` glyph.
     private static let joiner = "\u{2060}"
 
-    static var revision: Int { ProjectRegistry.shared.revision }
+    /// Of the tasks' names too: whatever keeps a text ready goes by it.
+    static var revision: Int { ProjectRegistry.shared.revision &+ TaskNames.shared.revision }
     static var known: [String: String] { ProjectRegistry.shared.known }
 
     static func update(_ names: [String]) { ProjectRegistry.shared.update(names) }

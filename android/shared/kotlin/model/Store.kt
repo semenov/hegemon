@@ -199,6 +199,8 @@ class Store(val computer: Paired, private val world: World) {
             val m = withContext(world.work) { kept.list("models")?.readRows(ModelInfo.serializer()) }
             if (modelsJson == null && m != null) { models = Models(m); modelsJson = kept["models"] }
             if (server == null) server = kept["server"]?.read(ServerInfo.serializer())
+            kept.obj("names")?.let { if (names.at == 0L) names = TaskNames().with(it) }
+            showNames()
         } finally { looked = true } }
         scope.launch { for (e in conn.events) when (e) {
             is RelayConnection.Event.Push -> take(e.message)
@@ -423,6 +425,7 @@ class Store(val computer: Paired, private val world: World) {
         val s = try { call("GET", "/api/version", timeout = 8_000).read(ServerInfo.serializer()) ?: return } catch (_: RelayError) { return } catch (_: ServerError) { return }
         if (s == server) return
         server = s
+        if (list != null) loadNames() // the first time the list is here before it's known that the computer tells them
         save()
         if (withContext(world.io) { place.learn(s.direct) }) conn.tryDirect(soon = true)
     }
@@ -439,6 +442,23 @@ class Store(val computer: Paired, private val world: World) {
             save()
         }
     }
+
+    private var names = TaskNames()
+    private var namesAsked: Job? = null
+    /** Keys are random, so those of several computers lie side by side. */
+    private fun showNames() { val all = Known.tasks + names.all(list?.tasks?.rows.orEmpty()); if (all != Known.tasks) Known.tasks = all }
+    /** What's new, each time the whole list has come: then the connection is new. */
+    private fun loadNames() {
+        if (server?.can("task_names") != true || namesAsked?.isActive == true) return
+        namesAsked = scope.launch {
+            val came = try { call("GET", "/api/tasks/names?since=${names.at}") as? JsonObject } catch (_: RelayError) { null } catch (_: ServerError) { null }
+            val next = names.with(came ?: return@launch)
+            if (next.told == names.told && next.at == names.at) return@launch
+            names = next; showNames(); save()
+        }
+    }
+    /** The computer has no such task any more: its number again. */
+    fun forgetName(key: String) { names = names.without(key); Known.tasks -= key; save() }
 
     private fun loadModels() { scope.launch {
         val came = try { call("GET", "/api/models") } catch (_: RelayError) { return@launch } catch (_: ServerError) { return@launch }
@@ -572,6 +592,7 @@ class Store(val computer: Paired, private val world: World) {
                 list?.takeIf { checking && !working(l) }?.let { was -> Log.add("list check: ${if (was.json == l.json) "same" else "APART in ${apart(was, l)}"}, ${l.chats.all.size} chats, ${l.tasks.all.size} tasks") }
                 checking = false
                 show(l)
+                loadNames()
             }
             "list+" -> {
                 val was = list ?: return askList()
@@ -588,6 +609,7 @@ class Store(val computer: Paired, private val world: World) {
     private fun show(l: ListState) {
         val was = list
         list = l
+        if (was?.tasks != l.tasks) showNames()
         if (was?.waits != l.waits) l.waits?.let { world.told.waits(computer.id, it) }
         if (modelsJson == null || was?.rest?.get("models") != l.rest["models"]) loadModels()
         if (closedHere.isNotEmpty()) closedHere = l.inbox.mapNotNullTo(HashSet()) { e -> e.id.takeIf { it in closedHere } }
@@ -624,12 +646,13 @@ class Store(val computer: Paired, private val world: World) {
         if (list == null && projectsJson == null) return
         saving = scope.launch {
             if (!now) delay(2_000)
-            val (l, p, s) = Triple(list, projectsJson, server); val m = modelsJson // the latest, when it's written
+            val (l, p, s) = Triple(list, projectsJson, server); val m = modelsJson; val n = names // the latest, when it's written
             withContext(world.io) {
                 world.disk.saveList(computer.id, buildJsonObject {
                     if (l != null) put("list", l.json)
                     if (p != null) put("projects", p)
                     if (m != null) put("models", m)
+                    put("names", n.json)
                     if (s != null) put("server", wire.encodeToJsonElement(ServerInfo.serializer(), s))
                 })
             }

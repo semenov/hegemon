@@ -8,6 +8,7 @@ import { Icon } from "./icons.tsx"
 import { hideKeyboard } from "./keyboard.ts"
 import { Typed } from "./prose.tsx"
 import { useApp } from "./use.ts"
+import { written } from "./number.tsx"
 
 /** A quote as it looks in the box and in the message sent. */
 function Quote({ of, whole }: { of: string; whole?: boolean }) {
@@ -45,17 +46,17 @@ type Picked = { box: string; quote: string; text: string; at: Element; lines?: b
 function picked(): Picked | undefined {
   const s = getSelection()
   if (!s?.rangeCount || s.isCollapsed) return
-  const r = s.getRangeAt(0), of = (n: Node) => n instanceof Element ? n : n.parentElement, common = of(r.commonAncestorContainer), room = common?.closest<HTMLElement>("[data-reply]")
+  const said = written(s), r = s.getRangeAt(0), of = (n: Node) => n instanceof Element ? n : n.parentElement, common = of(r.commonAncestorContainer), room = common?.closest<HTMLElement>("[data-reply]")
   if (!room || common!.closest("textarea, input")) return
   // Of a file, lines: a long one isn't gone through letter by letter
-  const lines = pickedLines(room, r), code = common!.closest<HTMLElement>(".code"), text = lines ? undefined : quoteOf(s.toString())
-  const quote = lines ? lines.quote : text && code ? codeQuote(s.toString().replace(/^\n+|\n+$/g, ""), code.dataset.lang) : text
+  const lines = pickedLines(room, r), code = common!.closest<HTMLElement>(".code"), text = lines ? undefined : quoteOf(said)
+  const quote = lines ? lines.quote : text && code ? codeQuote(said.replace(/^\n+|\n+$/g, ""), code.dataset.lang) : text
   if (!quote) return
   const see = (room.closest(".feed, .page") ?? room).getBoundingClientRect(), shown = (lines ? lines.at.map(l => l.getBoundingClientRect()) : [...r.getClientRects()].filter(b => b.width > 0)).filter(b => b.bottom > see.top && b.top < see.bottom)
   if (!shown.length) return
   // A phone has a menu of its own at what's selected, above it or right under it: there the button stands at the foot of what's read, away from both
   const pills = room.closest(".chat-in")?.querySelector<HTMLElement>(".over-field")?.offsetHeight ?? 0, touch = matchMedia("(pointer: coarse)").matches, under = touch || shown[0].top - see.top < 46, at = under ? shown.at(-1)! : shown[0], x = lines ? Math.min(at.left + 190, at.left + at.width / 2) : at.left + at.width / 2
-  return { box: room.dataset.reply!, quote, text: s.toString(), at: common!, lines: !!lines, under, x, y: Math.min(touch ? Math.max(at.bottom + 8, see.bottom - 52 - pills) : under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
+  return { box: room.dataset.reply!, quote, text: said, at: common!, lines: !!lines, under, x, y: Math.min(touch ? Math.max(at.bottom + 8, see.bottom - 52 - pills) : under ? at.bottom + 8 : at.top - 8, innerHeight - 50) }
 }
 
 /** "Reply" at what's selected. */

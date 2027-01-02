@@ -3,7 +3,7 @@
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
   numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
-  task numbers violet with ◆ (`TaskKey`), link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
+  tasks in a text violet, ◆ and the title (`TaskKey`; the number in the code font), link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
   context levels and errors, and for git's changes in a project's files (`docs/files.md`). Mint→violet gradient (`Theme.aurora`) only
   on primary buttons. All in `Views/Theme.swift`.
 - Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Lunokod/Fonts`, registered via

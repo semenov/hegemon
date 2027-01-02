@@ -45,6 +45,6 @@ You can write to the agent right on the page, while it works or after.
 
 **Search all tasks** looks through names, texts and reports. **History** keeps everything that was done, with **Statistics** on how long tasks take.
 
-Every task has a number like `hgm-4k2x9p`. It's in the commits too, so you can go from a line of code to the talk that led to it.
+Every task has a number like `t-4k2x9p`. It's in the commits too, so you can go from a line of code to the talk that led to it. In what you read, its title stands in its place: a tap opens the task. The number itself is on the task's page, where a tap copies it.
 
 > **Good to know.** The day of "done today" begins at five in the morning, so that a late evening counts as one day.

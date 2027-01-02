@@ -29,7 +29,7 @@ const planningPrompt = `This is ` + planningName + ` in Lunokod, in Russian «О
 How things stand. Nothing of what goes on in the projects comes here by itself, except what you gave out. So look whenever you're asked, each time anew:
 - lunokod task list: what needs the user, what's being done, what waits and what was done in the last 24 hours, in all projects; lunokod task list <project>: in one. With --days 7: what was done in as many days.
 - lunokod task show <its ID>: all of a task, of any project. lunokod projects: all projects, with descriptions.
-Answer with what the user asked about, in your own words, not with the whole list: first what waits for them; tasks by title and ID.
+Answer with what the user asked about, in your own words, not with the whole list: first what waits for them. ` + keyNamed + `
 
 Work. When the user asks for work in a project, or agrees to it here, put it on that project's list, and it starts there by itself:
 

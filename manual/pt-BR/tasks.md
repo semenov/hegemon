@@ -45,6 +45,6 @@ Você pode escrever ao agente ali mesmo, durante o trabalho ou depois.
 
 **Buscar em todas as tarefas** procura em nomes, textos e relatórios. **Histórico** guarda tudo o que foi feito, com **Estatísticas** de quanto tempo as tarefas levam.
 
-Cada tarefa tem um número, como `hgm-4k2x9p`. Ele também está nos commits, então de uma linha de código dá para chegar à conversa que a originou.
+Cada tarefa tem um número, como `t-4k2x9p`. Ele também está nos commits, então de uma linha de código dá para chegar à conversa que a originou. Nas respostas e nos relatórios, o título da tarefa aparece no lugar do número: toque nele para abri-la. O número fica na página da tarefa; toque nele para copiar.
 
 > **Bom saber.** O dia de “concluídas hoje” começa às cinco da manhã, para que uma noite que se estende conte como um dia só.

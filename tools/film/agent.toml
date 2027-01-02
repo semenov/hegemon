@@ -9,7 +9,7 @@ answer = "city-rush"
 # ---- on the big screen the three tasks go on and on (stage.py, world "busy") ----
 
 [[play]]
-when = 'This task is hgm-\w+ ."Карта и захват.*Без спешки'
+when = 'This task is (?:hgm|t)-\w+ ."Карта и захват.*Без спешки'
 steps = [
   { cmd = "lunokod task step 'Улицы и бегун на месте'", what = "Записать шаг" },
   { sleep = 9 },
@@ -18,7 +18,7 @@ steps = [
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Значок.*Без спешки'
+when = 'This task is (?:hgm|t)-\w+ ."Значок.*Без спешки'
 steps = [
   { cmd = "lunokod task step 'Первые наброски: башни, комета, квартал'", what = "Записать шаг" },
   { sleep = 12 },
@@ -27,7 +27,7 @@ steps = [
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Неоновые высотки.*Без спешки'
+when = 'This task is (?:hgm|t)-\w+ ."Неоновые высотки.*Без спешки'
 steps = [
   { cmd = "lunokod task step 'Первые башни стоят'", what = "Записать шаг" },
   { sleep = 15 },
@@ -72,7 +72,7 @@ END""", what = "Сдать работу" },
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Карта и захват'
+when = 'This task is (?:hgm|t)-\w+ ."Карта и захват'
 steps = [
   { say = "Начну с улиц и бегуна, потом научу его захватывать кварталы." },
   { write = "index.html", from = "${city}/index.html" },
@@ -95,7 +95,7 @@ END""", what = "Сдать работу" },
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Неоновые высотки'
+when = 'This task is (?:hgm|t)-\w+ ."Неоновые высотки'
 steps = [
   { say = "Ставлю башни на каждый квартал. В центре выше, к окраинам ниже." },
   { write = "skyline.js", from = "${city}/skyline.js" },
@@ -115,7 +115,7 @@ END""", what = "Сдать работу" },
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Значок приложения'
+when = 'This task is (?:hgm|t)-\w+ ."Значок приложения'
 steps = [
   { say = "Набросаю несколько и оставлю три лучших." },
   { cmd = "mkdir -p design && cp ${icons}/*.png design/", what = "Нарисовать варианты" },
@@ -137,7 +137,7 @@ END""", what = "Спросить о значке" },
 ]
 
 [[play]]
-when = 'This task is hgm-\w+ ."Поставить на iPhone'
+when = 'This task is (?:hgm|t)-\w+ ."Поставить на iPhone'
 steps = [
   { say = "Соберу приложение, как только в проекте будут и город, и значок." },
   { cmd = "until git cat-file -e main:skyline.js && git cat-file -e main:icon.png; do sleep 1; done 2>/dev/null; git rebase -q main; ls", what = "Дождаться города и значка" },
@@ -152,7 +152,7 @@ END""", what = "Сдать работу" },
 # ---- the boxing coach ----
 
 [[play]]
-when = 'This task is hgm-\w+ ."Голос тренера'
+when = 'This task is (?:hgm|t)-\w+ ."Голос тренера'
 steps = [
   { say = "Подсказки беру из ошибок, которые уже видит камера." },
   { cmd = "lunokod task step 'Тренер замечает опущенные руки'", what = "Записать шаг" },

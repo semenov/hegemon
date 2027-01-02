@@ -310,6 +310,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 			days, _ := strconv.Atoi(q.Get("days"))
 			week, _ := strconv.Atoi(q.Get("week"))
 			return 200, taskStats(q.Get("tz"), days, week, time.Now())
+		case "names":
+			since, _ := strconv.ParseInt(q.Get("since"), 10, 64)
+			return taskNames(since)
 		case "feed":
 			return feed(q.Get("after"))
 		case "history":

@@ -16,7 +16,7 @@ import (
 // reach the agent is manager.go's; here is what becomes of them:
 //
 //   - A report of a task that's done or has failed is unsorted (ChatMeta.Unsorted) from the turn in which it was told until it's known what came
-//     of it. The agent says so without a step of its own, in the tag with which it says nothing (<lunokod-silent sorted="hgm-…"/>); or the app sees
+//     of it. The agent says so without a step of its own, in the tag with which it says nothing (<lunokod-silent sorted="t-…"/>); or the app sees
 //     it from what the agent did in that turn (sortReports); or by `lunokod task sorted`. It's noted in the task's history (evSorted).
 //   - What the agent promised or put off is on a list (ChatMeta.Later, `lunokod task later`), and comes back as news when the tasks it waits for
 //     are over, or at its time.
@@ -84,7 +84,7 @@ const (
 // ---- after a turn ----
 
 // tagSorted finds what the agent named as sorted, in its tags of silence.
-var sortedID = regexp.MustCompile(`(?i)hgm-[a-z0-9]{6}\b|\bp\d+\b`)
+var sortedID = regexp.MustCompile(`(?i)\b` + keyPattern + `\b|\bp\d+\b`)
 
 func tagSorted(s string) (out []string) {
 	if !strings.Contains(strings.ToLower(s), "sorted") {
@@ -514,7 +514,7 @@ func (r *localRequest) sortedArgs(args []string) error {
 // ---- what the agents are told ----
 
 // ledgerPrompt is a part of managerPrompt; chats that knew that before get it by itself.
-const ledgerPrompt = `- Nothing that a task reports, and nothing you promise, may get lost: this conversation gets compacted, the app's lists don't. So the report of each finished or failed task has to be sorted, once: does it name something found, left undone or suggested that isn't a task yet? Add the task, put it off or tell the user, and name the ID of the task whose report it's from (in the new task's text, in what you put off, in your words). If nothing is left to do, name its ID in the tag instead, which costs nothing: <lunokod-silent sorted="hgm-abc123 hgm-def456"/>. Otherwise: lunokod task sorted <ID>... "<what came of it, briefly>". What isn't sorted the app reminds you of. If the news say that a report is shortened, read it whole first (lunokod task show).
+const ledgerPrompt = `- Nothing that a task reports, and nothing you promise, may get lost: this conversation gets compacted, the app's lists don't. So the report of each finished or failed task has to be sorted, once: does it name something found, left undone or suggested that isn't a task yet? Add the task, put it off or tell the user, and name the ID of the task whose report it's from (in the new task's text, in what you put off, in your words). If nothing is left to do, name its ID in the tag instead, which costs nothing: <lunokod-silent sorted="t-abc123 t-def456"/>. Otherwise: lunokod task sorted <ID>... "<what came of it, briefly>". What isn't sorted the app reminds you of. If the news say that a report is shortened, read it whole first (lunokod task show).
 - What you promise ("when that's done, I'll…") or put off goes on the app's list in the same turn, not only into your words: lunokod task later --when <task> "<what to do then, so that you understand it with all of this forgotten>". Several --when wait for all of them; --at "2027-01-31 09:00" for a time; with neither it's only kept. It comes back to you by itself then, and after a compact; lunokod task later shows the list. Once it's done or pointless: lunokod task sorted <p3> "<what came of it>", or its number in the tag. What can be a task right away is a task.`
 
 const ledgerNews = "What you have to do about the tasks' reports, and what you promise, is now kept by the app too.\n\n"

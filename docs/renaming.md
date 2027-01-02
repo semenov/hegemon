@@ -59,7 +59,8 @@ how the two get on, as the role writes the service and the folders itself (not t
 - **Names both sides sign or derive keys with**: `hegemon-push-v1`, `-code-`, `-direct-`, `-web-`, `-model-`, `-computer-`, `tower-relay-v1`,
   `tower-blob-v1`. Another word there cuts off every paired device and every file on the relay.
 - **`hegemon.semenov.ai`**: the relay's address in older apps and links. Never remove it. The letters come from `login@hegemon.semenov.ai`.
-- **`hgm-`** in the tasks' numbers: they stand in chats, commits and the history.
+- **`hgm-`** in the numbers of tasks made until Jan 2, 2027: they stand in chats, commits and the history, and are never changed. New ones are `t-…` (`docs/tasks-plan.md`).
+  The links' scheme within the app (`hgm:`, `hgm-project:`) is seen by nobody.
 - **A release's list begins with `hegemon`**, and each file lies there under both names: versions up to 0.1.2 know no other.
 - Firebase's project `hegemon-82852` (Google renames none), the volume `ship-tower-data`, the keychain's profile `hegemon` for notarization,
   the Android key's alias, OpenCode's key for our instructions (chats that are going have it).

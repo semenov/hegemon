@@ -280,7 +280,7 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var with: Attached?
     /// The other project, where it's about one (backend/links.go).
     var who: String?
-    /// moved: "first", "last", "before hgm-…" or "after hgm-…" (backend/order.go).
+    /// moved: "first", "last", "before t-…" or "after t-…" (backend/order.go).
     var place: String?
     /// Who wrote it, and an edited text as it was before (Inbox.swift). Nil from a server before Dec 27.
     var by: Author?
@@ -353,7 +353,7 @@ struct TaskWork: Codable, Equatable, Sendable {
 
 struct Todo: Codable, Equatable, Sendable, Identifiable {
     var id: String
-    /// What it's known by in texts, logs and commits: hgm-k7f3xq (backend/tasks.go).
+    /// What it's known by in texts, logs and commits: t-k7f3xq (backend/tasks.go).
     var key: String?
     var text: String
     /// From who added it; none for one added in the app (backend/todo_titles.go).

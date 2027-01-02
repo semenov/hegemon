@@ -65,7 +65,7 @@ struct TogetherTasks: View {
                 if let t {
                     LinkedText(t.name, size: 15, links: false).foregroundStyle(Theme.text).lineLimit(1)
                 } else {
-                    TaskKey.label(key, size: 14)
+                    TaskKey.named(key, size: 14)
                 }
                 Spacer(minLength: 6)
                 Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint)
@@ -107,7 +107,6 @@ struct ContinuesRow: View {
                     Image(systemName: "arrow.turn.down.right").font(.ui(12, .semibold)).accessibilityHidden(true)
                     Text(c == nil ? tr("Continues an earlier task", "Продолжает более раннюю задачу") : tr("Continues", "Продолжает"))
                     Spacer(minLength: 8)
-                    if let c { TaskKey.label(c.key, size: 12.75).fixedSize() }
                 }
                 .font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
                 if let c {
@@ -283,7 +282,7 @@ struct TaskSessionView: View {
         .onDisappear { if let room, !covered { chat.closeRoom(room) } }
     }
 
-    /// What this is the session of: the task's title, its state and number, as the chat's bar has the
+    /// What this is the session of: the task's title and its state, as the chat's bar has the
     /// project's name. A tap opens the task's page, as the name opens the project's panel.
     private var header: some View {
         let label = VStack(spacing: 1) {
@@ -295,10 +294,6 @@ struct TaskSessionView: View {
                     if chat.together(t) > 1 {
                         Text(tr("+\(chat.together(t) - 1) more", "+ ещё \(chat.together(t) - 1)")).font(.ui(11)).foregroundStyle(Theme.muted)
                             .accessibilityIdentifier("session.more")
-                    }
-                    if let k = t.key {
-                        Text("·").font(.ui(11)).foregroundStyle(Theme.muted)
-                        TaskKey.label(k, size: 11.5)
                     }
                 } else {
                     Text(tr("Task's chat", "Чат задачи")).font(.ui(11)).foregroundStyle(Theme.muted)

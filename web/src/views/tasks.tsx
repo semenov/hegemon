@@ -17,10 +17,11 @@ import { WithMenu } from "./hold.tsx"
 import { usePlaces } from "./newtask.tsx"
 import { Movable } from "./order.tsx"
 import { SchedulesRow } from "./schedules.tsx"
-import { Beacon, connectionWords, Empty, IconPress, Panel, PanelHead, TaskNumber } from "./parts.tsx"
+import { Beacon, connectionWords, Empty, IconPress, OwnNumber, Panel, PanelHead } from "./parts.tsx"
 import { Text, Words } from "./prose.tsx"
 import { SearchField } from "./search.tsx"
 import { useApp, useChat, useNow, useWatched } from "./use.ts"
+import { Numbered } from "./lines.tsx"
 
 /** One color and sign for a state everywhere. */
 export const stageColor: Record<Stage, string> = { needs_you: "var(--attention)", running: "var(--accent)", done: "var(--accent)", review: "var(--violet)", waiting: "var(--violet)", new: "var(--link)", cancelled: "var(--muted)" }
@@ -43,7 +44,7 @@ export const TaskCard = memo(function TaskCard({ t, gone, project, href, on, fou
   const inside: ReactNode = <>
     {project && <div className="small violet strong cut">{project}</div>}
     <div className={"task-title " + (t.title ? "clamp2" : "clamp3") + (statusOf(t) === "cancelled" ? " muted" : "")}><Words of={t.title || taskWhole(t)} /></div>
-    {says && <div className={"task-says" + (needs ? " attention clamp2" : " cut")}>{says[0] && <b>{says[0]}: </b>}{says[1]}</div>}
+    {says && <div className={"task-says" + (needs ? " attention clamp2" : " cut")}>{says[0] && <b>{says[0]}: </b>}<Numbered of={says[1] ?? ""} /></div>}
     {!gone && <><Runs t={t} />{t.things?.[0] && <Line of={t.things[0]} />}</>}
     <Meta t={t} gone={gone} color={color} />
   </>
@@ -92,7 +93,7 @@ export function Meta({ t, gone, color, page }: { t: Todo; gone?: string; color: 
     {!gone && doer(t) !== "Claude" && <span className="muted">{agentAndMoney(t)}</span>}
     {!gone && !page && t.readonly && <Icon of="eye" size={13} color="var(--faint)" label={tr("Changes no files", "Не меняет файлы")} />}
     {attached && <span className="clip faint" title={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)}><Icon of="clip" size={12} label={tr(`Attached: ${attached}`, `Прикреплено: ${attached}`)} />{number > 1 && number}</span>}
-    {t.key && <span className="at-end"><TaskNumber of={t.key} still /></span>}
+    {page && t.key && <span className="at-end"><OwnNumber of={t.key} /></span>}
   </div>
 }
 
@@ -102,8 +103,8 @@ function SharedCard({ of, project }: { of: Todo[]; project?: string }) {
   return <div className="task shared" style={{ "--edge": edge(t) } as CSSProperties}>
     {project && <div className="small violet strong cut">{project}</div>}
     <div className="small muted line"><Icon of="stack" size={13} />{togetherWords(of.length)}</div>
-    {of.map(x => <WithMenu key={x.id} t={x}><a className="shared-row" href={hrefOf({ at: "task", chat: x.chat ?? "", task: x.id })}><span className="grow task-title clamp2"><Words of={taskName(x)} /></span><TaskNumber of={x.key} still /><Icon of="right" size={11} color="var(--faint)" /></a></WithMenu>)}
-    {step && <div className="task-says clamp2">{plain(step)}</div>}
+    {of.map(x => <WithMenu key={x.id} t={x}><a className="shared-row" href={hrefOf({ at: "task", chat: x.chat ?? "", task: x.id })}><span className="grow task-title clamp2"><Words of={taskName(x)} /></span><Icon of="right" size={11} color="var(--faint)" /></a></WithMenu>)}
+    {step && <div className="task-says clamp2"><Numbered of={plain(step)} /></div>}
     <Runs t={t} />{things[0] && <Line of={things[0]} />}
     <Meta t={t} color={tint(t)} />
   </div>

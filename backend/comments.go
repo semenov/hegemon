@@ -100,7 +100,7 @@ func (c *Chat) taskComments(t *Todo) []Comment {
 			cm.Kind, cm.Was = "edit", clip(e.Was, maxText)
 		default:
 			ev := e
-			ev.By, ev.Was, ev.Text = nil, "", clip(ev.Text, maxEntry)
+			ev.By, ev.Was, ev.Text = nil, "", clip(keysOnce(ev.Text), maxEntry)
 			cm.Kind, cm.Text, cm.Event = "event", "", &ev
 		}
 		out = append(out, cm)

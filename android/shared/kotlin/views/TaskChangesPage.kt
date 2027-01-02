@@ -188,7 +188,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
         else if (v.why != null) {
             Text(v.reason(back), style = ui(16).airy())
             if (v.clash.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (x in v.clash.take(5)) if (v.why == "shared") TaskNumber(x, 14) else Text(x, style = code(13, color = Theme.muted), maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                for (x in v.clash.take(5)) if (v.why == "shared") TaskName(x, 14) else Text(x, style = code(13, color = Theme.muted), maxLines = 1, overflow = TextOverflow.StartEllipsis)
                 if (v.clash.size > 5) Text(tr("and ${v.clash.size - 5} more", "и ещё ${v.clash.size - 5}"), style = ui(13, color = Theme.faint))
             }
             if (v.why != "nothing" && v.why != "busy") {
@@ -202,7 +202,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Text(files(v.files), style = ui(14.5, FontWeight.Medium, Theme.muted)); LineCounts(v.add, v.del, 13) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                v.after?.let { a -> Line(Glyph.Hourglass, Theme.violet, tr("Not at once: ${a.key}, “${a.name}”, is being merged. It happens by itself right after.", "Не сразу: сейчас вливается ${a.key} «${a.name}». Это произойдёт само сразу после неё.")) }
+                v.after?.let { a -> Line(Glyph.Hourglass, Theme.violet, tr("Not at once: ${a.key} is being merged. It happens by itself right after.", "Не сразу: сейчас вливается ${a.key}. Это произойдёт само сразу после неё.")) }
                 Next(v)
                 Line(Glyph.Box, Theme.muted, if (back) tr("Nothing is installed or deployed by this.", "Ничего при этом не устанавливается и не выкладывается.")
                     else tr("What it did outside the project stays: installed apps, what was deployed to a server, published or sent, and created things.", "Что она сделала вне проекта, останется: установленное, выложенное на сервер, опубликованное, отправленное и созданное."))

@@ -3,6 +3,20 @@ import XCTest
 /// A tap on a task's card opens its page, in every state, from the chat and from the project's list. The app ends by itself where the stack
 /// goes too deep for a phone (StackWatch.swift). tools/stage-stack.py; LUNOKOD_STACK=1.
 final class TaskStack: XCTestCase {
+    /// A card has no number on it, only the title: as `tools/stage-stack.py` writes them.
+    private static let titles = [
+        "aa11aa": "Идёт сейчас, от другой задачи",
+        "aa22aa": "Не начата, от другой задачи",
+        "aa33aa": "Не начата, от чата проекта",
+        "aa44aa": "Не начата, от человека",
+        "aa55aa": "Не начата, начнёт человек",
+        "bb11bb": "Задан вопрос",
+        "bb22bb": "Не получилось",
+        "cc11cc": "Готова, с коммитом",
+        "cc22cc": "Отменена",
+        "dd11dd": "Ждёт другой проект",
+        "dd22dd": "Поставлена из другого проекта",
+    ]
     private let keys = ["aa11aa", "aa22aa", "aa33aa", "aa44aa", "aa55aa", "bb11bb", "bb22bb", "cc11cc", "cc22cc", "dd11dd", "dd22dd"]
 
     func testChat() throws { try go(list: false) }
@@ -42,7 +56,7 @@ final class TaskStack: XCTestCase {
         var left = Set(keys)
         for _ in 0..<14 where !left.isEmpty {
             for key in left.sorted() {
-                let cards = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.key' AND label == %@", "hgm-" + key)).allElementsBoundByIndex
+                let cards = app.staticTexts.matching(NSPredicate(format: "label == %@", Self.titles[key] ?? key)).allElementsBoundByIndex
                 guard let card = cards.first(where: { $0.isHittable && $0.frame.minY > 130 && $0.frame.maxY < app.frame.height - (list ? 15 : 140) }) else { continue }
                 card.tap()
                 XCTAssertTrue(app.buttons["task.menu"].firstMatch.waitForExistence(timeout: 5), "didn't open: " + key)

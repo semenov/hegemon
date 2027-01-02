@@ -6,9 +6,10 @@ import { dated } from "../model/times.ts"
 import { agentAsked, agentOffer, undoFollow, undoName, undoNeedsAgent, undoOf, undoReason, undoWaits, type UndoView } from "../model/undo.ts"
 import { Counts, filesWords } from "./changes.tsx"
 import { Icon, type Sign } from "./icons.tsx"
-import { IconPress, Panel, Press, TaskNumber } from "./parts.tsx"
+import { IconPress, Panel, Press } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { useApp, useChat } from "./use.ts"
+import { TaskNumber } from "./number.tsx"
 
 /** What it changed is out of the project, or on its way there, or couldn't be taken out. */
 export function Undone({ t, open, drop }: { t: Todo; open(): void; drop(): void }) {
@@ -54,7 +55,7 @@ export function UndoPanel({ t, close, done }: { t: Todo; close(): void; done(): 
         <div><p>{back ? tr("What the task changed will be in the project again.", "То, что изменила задача, снова будет в проекте.") : tr("What the task changed goes out of the project, and only that.", "Из проекта уйдёт то, что изменила задача, и только это.")}</p>
           <div className="small muted line">{filesWords(v.files)}<Counts add={v.add} del={v.del} /></div></div>
         <div className="undo-rows">
-          {v.after && row("hourglass", "var(--violet)", tr(`Not at once: ${v.after.key}, “${v.after.name}”, is being merged. It happens by itself right after.`, `Не сразу: сейчас вливается ${v.after.key} «${v.after.name}». Это произойдёт само сразу после неё.`))}
+          {v.after && row("hourglass", "var(--violet)", tr(`Not at once: ${v.after.key} is being merged. It happens by itself right after.`, `Не сразу: сейчас вливается ${v.after.key}. Это произойдёт само сразу после неё.`))}
           {next}
           {row("parcel", muted, back ? tr("Nothing is installed or deployed by this.", "Ничего при этом не устанавливается и не выкладывается.")
             : tr("What it did outside the project stays: installed apps, what was deployed to a server, published or sent, and created things.", "Что она сделала вне проекта, останется: установленное, выложенное на сервер, опубликованное, отправленное и созданное."))}

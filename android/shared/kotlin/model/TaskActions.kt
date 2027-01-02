@@ -67,7 +67,7 @@ fun Store.openTask(key: String, go: (Route) -> Unit) {
     list?.tasks?.rows?.firstOrNull { it.key == key }?.let { return go(it.route) }
     act {
         val t = findTask(key)
-        if (t == null) problem = trc("There's no task $key: it was deleted, or it's from another Mac.", "Задачи $key нет: её удалили, или она с другого Мака.") else openTask(t, go)
+        if (t == null) { forgetName(key); problem = trc("There's no task $key: it was deleted, or it's from another Mac.", "Задачи $key нет: её удалили, или она с другого Мака.") } else openTask(t, go)
     }
 }
 /** One of the history or of a search. */

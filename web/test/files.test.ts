@@ -88,6 +88,6 @@ test("undoing: which tasks, and why not", () => {
   for (const undoing of [{ why: "changed" }, { agent: true }]) { assert.ok(canUndo({ ...t, undoing })); assert.ok(!undoWaits({ ...t, undoing })) }
   const v = undoOf({ why: "", files: 2, next: [1, 2, 3, 4].map(i => ({ key: "a-" + i, name: "N" + i })), clash: null })
   assert.equal(v.why, undefined); assert.deepEqual(v.clash, []); assert.equal(v.back, false)
-  assert.equal(undoFollow(v), "Other tasks go on from this one and may need its changes: a-1, “N1”, a-2, “N2”, a-3, “N3” and 1 more.")
+  assert.equal(undoFollow(v), "Other tasks go on from this one and may need its changes: a-1, a-2, a-3 and 1 more.")
   assert.match(undoReason("nothing", true), /bring back/); assert.match(undoReason("gone", false), /Not all of its commits/); assert.match(undoReason("many", false), /Nothing was touched/)
 })

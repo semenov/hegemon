@@ -921,8 +921,8 @@ private struct TaskDetails: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if !apart, let on = t.auto {
             if let l = t.lost {
-                LinkedText(tr("It was to continue \(l.key), “\(l.name)”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
-                              "Она должна была продолжить \(l.key) «\(l.name)», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените."), size: 15).foregroundStyle(Theme.muted)
+                LinkedText(tr("It was to continue \(l.key), which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
+                              "Она должна была продолжить \(l.key), а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените."), size: 15).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("task.lost")
             }

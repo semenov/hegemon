@@ -393,7 +393,7 @@ func backwards(cs []Commit) []Commit {
 	return out
 }
 
-var usRe = regexp.MustCompile(`(?i)\b(?:lunokod|hegemon)\b|\bhgm-[a-z0-9]{6}\b`)
+var usRe = regexp.MustCompile(`(?i)\b(?:lunokod|hegemon)\b|(?:^|[^\w/+=-])` + keyPattern + `\b`)
 
 // namesUs: nobody in such a repository knows what that is.
 func namesUs(s string) bool { return usRe.MatchString(s) }

@@ -67,7 +67,7 @@ enum AloudText {
 
     static func hasRussian(_ s: String) -> Bool { s.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } }
 
-    /// Without the marks, and without what only an eye can use: addresses, commit and task numbers, emoji.
+    /// Without the marks, and without what only an eye can use: addresses, commits' numbers, emoji.
     static func clean(_ markdown: String) -> String {
         let a = LinkTarget.inline(markdown)
         var s = ""
@@ -76,7 +76,8 @@ enum AloudText {
             s += run.inlinePresentationIntent?.contains(.code) == true ? code(part) : part
         }
         s = s.replacing(/https?:\/\/(?:www\.)?([^\/\s)]+)[^\s)]*/) { String($0.output.1) }
-        s = s.replacing(/\b(?:hgm-[a-z0-9]{6}|(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40})\b/, with: "")
+        s = TaskKey.named(in: s, mark: "") { _ in "" } // a task by its title, and no number nobody can place
+        s = s.replacing(/\b(?:(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40})\b/, with: "")
         s = s.replacing(/\s*(?:→|⇒|->|=>|·)\s*/, with: ", ")
         s = s.replacing(/[#*_`|◆<>]/, with: " ")
         s = String(s.unicodeScalars.filter { !($0.properties.isEmojiPresentation || $0.value == 0xFE0F || $0.value == 0x200D || (0x2600...0x27BF).contains($0.value)) }

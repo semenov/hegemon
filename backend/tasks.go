@@ -24,10 +24,11 @@ import (
 // and finished tasks in memory (c.todos, c.doneTodos) and works on them as before; todosChanged
 // writes them here.
 //
-// Each task has a key, hgm-k7f3xq: "hgm-" and 6 random characters. The user wanted one that can be
-// found in any text, log or commit and is ours beyond doubt, typed on a keyboard and said aloud; a
-// counter (#17, hgm17) repeats as soon as two people use it, and a code of the person's (initials)
-// has to be agreed on. Random needs neither; on this Mac a key is never given twice.
+// Each task has a key, t-k7f3xq: "t-" and 6 random characters, a digit among them, so no word is taken for one. The user wanted one
+// that can be found in any text, log or commit, typed on a keyboard and said aloud; a counter (#17) repeats as soon as two people
+// or two computers use it, and a code of the person's (initials) has to be agreed on. Random needs neither; on this Mac a key is
+// never given twice. Until Jan 2, 2027 it was hgm-k7f3xq, after the app's old name: those about a thousand stay as they are, in
+// chats, commits and files, and are found for good (docs/tasks-plan.md). People see the task's title in its place (task_names.go).
 
 // TaskEvent is a line of a task's timeline.
 type TaskEvent struct {
@@ -134,13 +135,17 @@ type storedTask struct {
 	Updated int64  `json:"updated"`
 }
 
-const keyPrefix = "hgm-"
+const keyPrefix = "t-"
+
+// keyPattern is a key, of both kinds, for every expression that looks for one (RE2 can't look ahead for the digit). The apps have the
+// same: TaskKey (ios), markdown.ts (web), Markdown.kt (android).
+const keyPattern = `(?:hgm-[a-z0-9]{6}|t-(?:[0-9][a-z0-9]{5}|[a-z][0-9][a-z0-9]{4}|[a-z]{2}[0-9][a-z0-9]{3}|[a-z]{3}[0-9][a-z0-9]{2}|[a-z]{4}[0-9][a-z0-9]|[a-z]{5}[0-9]))`
 
 // The key's characters: no 0/o, 1/l/i, which look and sound alike.
 const keyChars = "23456789abcdefghjkmnpqrstuvwxyz"
 
 // keyRe finds keys in text; not inside base64 (an image in a log: "+HGm2...").
-var keyRe = regexp.MustCompile(`(?i)(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`)
+var keyRe = regexp.MustCompile(`(?i)(?:^|[^\w/+=-])(` + keyPattern + `)\b`)
 
 var taskStore struct {
 	sync.Mutex
@@ -162,7 +167,9 @@ func loadTasks() {
 	}
 	taskStore.dir = tasksDir()
 	taskStore.byID, taskStore.usual = map[string]*storedTask{}, nil
+	old, _ := filepath.Glob(filepath.Join(tasksDir(), "hgm-*.json"))
 	files, _ := filepath.Glob(filepath.Join(tasksDir(), keyPrefix+"*.json"))
+	files = append(old, files...)
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
@@ -199,7 +206,7 @@ func newKey() string {
 			n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
 			b = append(b, keyChars[n.Int64()])
 		}
-		if k := string(b); !used[k] {
+		if k := string(b); isKey(k) && !used[k] { // isKey: it has a digit
 			return k
 		}
 	}
@@ -662,7 +669,7 @@ Something that plainly continues a task (a fix to what it did, "now the same for
 
 ` + cancelPrompt + `
 
-The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a lunokod-note on how the tasks stand: that's how you know what was done.`
+The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like t-k7f3xq, older ones like hgm-k7f3xq. ` + keyNamed + ` With a message you may get a lunokod-note on how the tasks stand: that's how you know what was done.`
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
 // its rules with the task (autoNote).

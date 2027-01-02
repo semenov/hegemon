@@ -61,12 +61,12 @@ sleep 1
 at 320 750
 sleep 1
 shot tasks
-tap hgm-n3wslt
+tap t-n3wslt
 sleep 1
 shot question
 back
-to hgm-f0rmfx
-tap hgm-f0rmfx
+to t-f0rmfx
+tap t-f0rmfx
 sleep 1
 shot task-page
 tap task.changes

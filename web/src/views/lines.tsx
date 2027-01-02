@@ -11,6 +11,7 @@ import { standing, taskName, type Todo, worksOf } from "../model/tasks.ts"
 import { ago, type Ms, moment } from "../model/times.ts"
 import { Icon, type Sign } from "./icons.tsx"
 import type { Act } from "./menu.tsx"
+import { TaskNumber } from "./number.tsx"
 import { Beacon } from "./parts.tsx"
 import { stageSign, tasksWords, tint } from "./tasks.tsx"
 import { useApp } from "./use.ts"
@@ -19,7 +20,7 @@ import { useApp } from "./use.ts"
 
 /** A line with tasks' numbers marked as everywhere; the row itself is what's pressed. */
 export const Numbered = memo(function Numbered({ of }: { of: string }) {
-  return <>{useMemo(() => marks(of), [of]).map((r, i) => r.link?.to === "task" ? <span key={i} className="number inline">◆ {r.text}</span> : <Fragment key={i}>{r.text}</Fragment>)}</>
+  return <>{useMemo(() => marks(of), [of]).map((r, i) => r.link?.to === "task" ? <TaskNumber key={i} of={r.link.key} still inline /> : <Fragment key={i}>{r.text}</Fragment>)}</>
 })
 export const asks = (all: InboxEntry[], chat: string) => { const e = all.find(e => e.chat === chat && !e.task); return e && plain(entryAsks(e)) }
 

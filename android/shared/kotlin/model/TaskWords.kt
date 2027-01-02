@@ -41,7 +41,7 @@ val Todo.report: String get() {
 /** Under "Finished", with why it isn't merged yet. */
 val Todo.mergeLine: String get() {
     val a = behind ?: return mergeWords.removePrefix(tr("Finished. ", "Готова. "))
-    return tr("It's merged by itself after ${a.key}, “${a.name}”.", "Вольётся сама после ${a.key} «${a.name}».") + when (stands) {
+    return tr("It's merged by itself after ${a.key}.", "Вольётся сама после ${a.key}.") + when (stands) {
         "folder" -> tr(" That one works in the project's own folder, so nothing is changed there until it ends.", " Та работает в самой папке проекта, поэтому до её конца там ничего не меняется.")
         "merging" -> tr(" That one is being merged now.", " Та сливается сейчас.")
         else -> ""

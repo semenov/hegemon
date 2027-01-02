@@ -22,7 +22,7 @@ the page differs only where a browser leaves no choice, and on a wide screen, wh
 - **Steps of the agent**: a card with a sign, the title and its first line, the beacon while it goes, "in the background", the plan open.
 - **Questions**: ready answers laid as the app does (a row, two by two, a column), pictures over the answers as large as there, the permission's buttons; its command without "$".
 - **Messages**: a file and a secret in two lines, a message that didn't go, "moved", compaction ("What Claude remembers", the retelling).
-- **Words, numbers**: "Close search", "Change", hours as 05:15, sizes by thousands ("48 kB", "61 bytes") everywhere from one function; a task's number in a text in the code font with its small diamond; names of languages; usage: weights, the gray of the axes, "Show all".
+- **Words, numbers**: "Close search", "Change", hours as 05:15, sizes by thousands ("48 kB", "61 bytes") everywhere from one function; a task in a text by its title after the diamond; names of languages; usage: weights, the gray of the axes, "Show all".
 - **Settings** (hgm-dz57wk; `web-parity/settings.jpg`; `views/settings.tsx`, `settings.css`): on a phone they, the devices and the dictation are sheets over the list (`SettingsSheets`), closed by the cross, the edge or "back"; rows, values and notes as the app's, `Chosen` is a setting's first line.
   "Connection": the computer's own page says "On this Mac", the other one "Through Lunokod's server". No "Version" in "App": the page has no number of its own, it's the computer's, which stands below.
   "Report a problem" leads to GitHub, and says that everybody sees it there: the app's own way takes the computer's log and the relay, both closed to a page (`webCalls`, the CSP, CORS).

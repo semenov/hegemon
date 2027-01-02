@@ -57,7 +57,7 @@ final class TaskMarkdown: XCTestCase {
         app.buttons["task.menu"].firstMatch.tap()
         app.buttons["Copy text"].firstMatch.tap()
         sleep(1)
-        let key = app.links.matching(NSPredicate(format: "label CONTAINS %@", "hgm\u{2011}m2xf7c")).firstMatch
+        let key = app.links.matching(NSPredicate(format: "label CONTAINS %@", "Своё хранилище для задач")).firstMatch
         XCTAssertTrue(key.exists, "no link to a task")
         key.tap()
         XCTAssertTrue(app.staticTexts["Своё хранилище для задач"].waitForExistence(timeout: 5), "the key didn't open its task")

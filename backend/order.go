@@ -193,7 +193,7 @@ func (c *Chat) inLine() (ids []string) {
 	return ids
 }
 
-// placeIn reads "first", "last", "before hgm-…" or "after hgm-…".
+// placeIn reads "first", "last", "before t-…" or "after t-…".
 func placeIn(s string) (how, key string, err error) {
 	how, key, _ = strings.Cut(strings.TrimSpace(s), " ")
 	if key = strings.ToLower(strings.TrimSpace(key)); (how == "first" || how == "last") && key == "" || (how == "before" || how == "after") && key != "" {

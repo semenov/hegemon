@@ -123,13 +123,17 @@ func TestFindKeys(t *testing.T) {
 	if strings.Join(got, ",") != "hgm-k7f3xq,hgm-abc234" {
 		t.Fatal(got)
 	}
+	got = findKeys("T-K7F3XQ, (t-222222) hgm-k7f3xq t-abcdef t-shirts a/t-k7f3xq cut-k7f3xq t-k7f3xqq t-k7f3x AAA+t-zzzzz9 t-zzzzz9.")
+	if strings.Join(got, ",") != "t-k7f3xq,t-222222,hgm-k7f3xq,t-zzzzz9" {
+		t.Fatal(got)
+	}
 }
 
 // A task Claude adds shows in the chat as a card, which follows it.
 func TestTaskCard(t *testing.T) {
 	emptyState(t)
 	r := newAutoRig(t)
-	if out, err := r.command("add", "Tidy the README"); err != nil || !strings.Contains(out, "hgm-") {
+	if out, err := r.command("add", "Tidy the README"); err != nil || !strings.Contains(out, "t-") {
 		t.Fatal(out, err)
 	}
 	card := func() Item {
@@ -143,7 +147,7 @@ func TestTaskCard(t *testing.T) {
 		return Item{}
 	}
 	c := card()
-	if c.Todo == nil || c.Todo.Text != "Tidy the README" || !strings.HasPrefix(c.Todo.Key, "hgm-") || c.State != "" {
+	if c.Todo == nil || c.Todo.Text != "Tidy the README" || !strings.HasPrefix(c.Todo.Key, "t-") || c.State != "" {
 		t.Fatalf("%+v", c)
 	}
 	id := c.Todo.ID

@@ -13,7 +13,7 @@ import (
 // `lunokod task show` and `edit`. One being done gets the new text in its session; one that needs the user
 // or is done goes on with their words, `lunokod task answer`.
 
-const editPrompt = `When the user wants a task changed ("in hgm-k7f3xq add that…"; the app's Change button puts the task's ID at the start of their message), look at its whole text first: lunokod task show <its ID>. If it hasn't been started, write it anew, whole, with what they asked for worked in and the rest kept word for word, and with a title that still fits:
+const editPrompt = `When the user wants a task changed ("in t-k7f3xq add that…"; the app's Change button puts the task's ID at the start of their message), look at its whole text first: lunokod task show <its ID>. If it hasn't been started, write it anew, whole, with what they asked for worked in and the rest kept word for word, and with a title that still fits:
 
 lunokod task edit <its ID> ` + titleArg + ` <<'EOF'
 <the whole new text>
@@ -104,6 +104,9 @@ func (c *Chat) taskNotes() []string {
 		} else {
 			out = append(out, focusNote(appWords(c.hasNow())))
 		}
+	}
+	if c.tellKeys() {
+		out = append(out, focusNote(keyNews+keyNamed))
 	}
 	if c.tellPlanning() {
 		out = append(out, focusNote(planningNews+planningPrompt))

@@ -9,6 +9,7 @@ import { Icon, type Sign } from "./icons.tsx"
 import { kept, Older, Scrolls, useFresh, why } from "./lists.tsx"
 import { Empty } from "./parts.tsx"
 import { useApp, useEvery, useNow, useWatched } from "./use.ts"
+import { Numbered } from "./lines.tsx"
 
 export const happenedSign = (kind: string): Sign => {
   switch (kind) {
@@ -49,7 +50,7 @@ function One({ of: r, waits }: { of: Happening; waits: boolean }) {
   const inside = <><span className={"event-sign" + (r.kind === "project" ? " full" : "")} style={strong ? { background: c, color: "var(--ground)" } : { background: `color-mix(in srgb, ${c} 14%, transparent)`, color: c }}>{r.kind === "failed" ? "!" : <Icon of={happenedSign(r.kind)} size={14} />}</span>
     <span className="grow"><span className="line"><span className={"clamp2 " + (isQuietly(r) && !waits ? "muted" : "strong")}>{happeningName(r)}</span><span className="time at-end">{clock(r.at)}</span></span>
       <span className="small faint">{r.kind !== "project" && <><span className="violet">{r.project || tr("General chat", "Общий чат")}</span> · </>}<span className={waits ? "attention" : r.kind === "done" ? "accent" : undefined}>{happened(r, waits)}</span></span>
-      {words && <span className={"words " + (waits ? "attention clamp3" : "muted clamp2")}>{words}</span>}</span></>
+      {words && <span className={"words " + (waits ? "attention clamp3" : "muted clamp2")}><Numbered of={words} /></span>}</span></>
   if (!r.chat) return <button className="thing" onClick={() => app.tell(tr("Its project's chat is gone.", "Чата её проекта больше нет."))}>{inside}</button>
   // Finished long ago, it's in no list: asked for by its number
   if (r.task && !here && r.key) return <button className="thing" onClick={() => app.openTask(r.key!)}>{inside}</button>

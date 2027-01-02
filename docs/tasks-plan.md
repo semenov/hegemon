@@ -36,7 +36,7 @@ a new one starts at ~20-30k and rereads the files it needs; steps are a few hund
 on the same code is what "Continues the previous one" is for.
 
 1. ~~Tasks belong to a project, not a chat: a store of their own on the Mac, full history, an id each.~~ Built Dec 23
-   (`backend/tasks.go`; `docs/task-store.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
+   (`backend/tasks.go`; `docs/task-store.md`, The task store). The id was `hgm-k7f3xq`, now `t-k7f3xq`, not #1, #2: the user's call (below).
 2. ~~A task's page as an issue~~ (built Dec 23; `docs/task-screens.md`, The task's page): status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
    the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
 3. ~~The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.~~ Built Dec 23, night.
@@ -68,7 +68,12 @@ copied and said aloud, short. Turned down: `#17` (GitHub's), `HG-17` (a project 
 Mercurial), `◆17` (no key for it), `hgm17` (two people's Macs both have a 17), `hgm-vs17` with the person's initials
 (has to be typed and agreed on, two people may have the same ones; git's name isn't there on every machine), a
 random tag per machine plus a counter (hidden state). Taken: `hgm-` and 6 random characters without 0/o/1/l/i
-(887 million; on one Mac never twice). Order is by date. Commits carry a `Task: hgm-...` line.
+(887 million; on one Mac never twice). Order is by date. Commits carry a `Task: <id>` line.
+
+Since Jan 2, 2027 (hgm-nxkxb5) `t-` and six of the same characters, at least one a digit: `hgm-` was left from Hegemon, and a number must not hang on
+the app's name. Random still: later several computers will make and take tasks of one project without agreeing on the next number. Turned down by the
+user: `lun-`, `#`, `@`, `~`, `+` and other signs, `project-214`, no prefix, words. The old ones, some thousand, stay as they are for good.
+People see the title in its place (`docs/task-store.md`), so the number needn't be a pretty one.
 
 Also from the user, for what comes later: each project gets a control session (its chat: where the user talks and
 tasks come from), and each task a session of its own; later several at once (worktrees or the like), so a task keeps

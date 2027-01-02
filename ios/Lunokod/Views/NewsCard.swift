@@ -232,7 +232,7 @@ struct NewsCard: View {
     }
 }
 
-/// The news with the tasks' numbers to tap, and every step of the chat.
+/// The news, each leading to its task, and every step of the chat.
 struct NewsSheet: View {
     let box: ItemBox
     let chat: ChatModel
@@ -248,8 +248,7 @@ struct NewsSheet: View {
                 if let news = box.item.news {
                     ForEach(Array(news.enumerated()), id: \.offset) { i, l in
                         VStack(alignment: .leading, spacing: 5) {
-                            News.row(l)
-                            if let k = l.key { LinkedText(k, size: 13.5).padding(.leading, 22) }
+                            OpensTask(key: l.key) { News.row(l) }
                             if let t = l.text, !t.isEmpty { MarkdownView(text: t).padding(.leading, 22) }
                         }
                         .padding(.top, i == 0 ? 20 : 14)

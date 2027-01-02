@@ -28,6 +28,9 @@ import { NewTask } from "./newtask.tsx"
 import { AllTasks, CrossHead, ProjectTasks } from "./tasks.tsx"
 import { UsageOfPage, usageOfTitle, UsagePage } from "./usage.tsx"
 import { AppContext, ChatContext, useApp, useOpenChat, useWatched, useWide } from "./use.ts"
+import { copyWritten } from "./number.tsx"
+
+document.addEventListener("copy", copyWritten)
 
 /** What the page for other devices shows in place of what's here (tie.tsx): it's given from outside, so that the page on the computer itself has none of it. */
 export type Remote = { out(): ReactNode; away(app: App): ReactNode; page(back?: () => void): ReactNode }

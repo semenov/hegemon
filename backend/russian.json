@@ -422,6 +422,7 @@
  "Left for a chat of its own": "Делается отдельно, в своём чате",
  "Left for a session of its own": "Делается отдельно, в своём чате",
  "Also does here: *, *": "Делает здесь же: *, *",
+ "Also does here: *": "Делает здесь же: *",
  "1 commit": "1 коммит",
  "* commits": "коммитов: *",
  "Nobody is here to answer": "Ответить некому",

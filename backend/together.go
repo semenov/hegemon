@@ -204,7 +204,7 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 	r.mu.Lock()
 	for _, id := range take {
 		o := c.todos[c.todoAt(id)]
-		r.put(&Item{ID: r.newID("n"), Kind: "notice", Text: fmt.Sprintf("Also does here: %s, %s", o.Key, o.name())})
+		r.put(&Item{ID: r.newID("n"), Kind: "notice", Text: "Also does here: " + o.Key})
 	}
 	r.mu.Unlock()
 	c.todosChanged()
@@ -575,7 +575,7 @@ func (c *Chat) aboutTask(id, note string) string {
 
 // ---- whose commits ----
 
-var taskTrailer = regexp.MustCompile(`(?mi)^\s*Task:\s*(hgm-[a-z0-9]{6})\b`)
+var taskTrailer = regexp.MustCompile(`(?mi)^\s*Task:\s*(` + keyPattern + `)\b`)
 
 // commitTasks is the tasks each of these commits names, by its short hash.
 func commitTasks(dir, revs string) map[string][]string {

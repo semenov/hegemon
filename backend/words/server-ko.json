@@ -94,6 +94,7 @@
 "Agent “*” was stopped": "에이전트 ‘{1}’ 중지됨",
 "Agent: *": "에이전트: {1}",
 "Agent:…": "에이전트: …",
+"Also does here: *": "여기서 함께 진행: {1}",
 "Also does here: *, *": "여기서 함께 진행: {1}, {2}",
 "Another agent works there by now, and you haven't agreed that it gets your words": "지금은 다른 에이전트가 작업 중이며, 그 에이전트에게 내용을 전달하는 데 아직 동의하지 않으셨습니다",
 "Another program has this port": "다른 프로그램이 이 포트를 사용 중이에요",

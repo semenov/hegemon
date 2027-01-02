@@ -71,7 +71,7 @@ object Usage {
     } else when (axis) {
         "project" -> if (value == "@hq") General.name else if (value == "@topics") tr("Topics", "Темы") else value
         "chat" -> list?.row(value)?.let { ServerText.message(it.title).ifEmpty { it.project } } ?: list?.tasks?.rows?.firstOrNull { it.room == value }?.key?.let { "◆ $it" } ?: value.take(8)
-        "task" -> list?.tasks?.rows?.firstOrNull { it.key == value }?.title?.ifEmpty { null } ?: value
+        "task" -> list?.tasks?.rows?.firstOrNull { it.key == value }?.title?.ifEmpty { null } ?: Known.tasks[value] ?: value
         "model" -> models.all.firstOrNull { m -> m.resolvedModel == value || m.value.endsWith(":$value") || m.levels?.any { it.model?.endsWith(":$value") == true } == true }.let { (if (it?.value == "default") it.note else it?.displayName) ?: value }
         "pool" -> if (value.startsWith("Antigravity · ")) "Antigravity · " + group(value) else value
         "purpose" -> when (value) {

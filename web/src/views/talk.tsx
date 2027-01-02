@@ -6,7 +6,7 @@ import { doer, standing, stateName, statusOf, taskName } from "../model/tasks.ts
 import { Feed } from "./feed.tsx"
 import { Icon } from "./icons.tsx"
 import { type Act, MenuPress } from "./menu.tsx"
-import { IconPress, TaskNumber } from "./parts.tsx"
+import { IconPress } from "./parts.tsx"
 import { Words } from "./prose.tsx"
 import { copyNumber, stopAct, useTask } from "./task.tsx"
 import { stageSign, tint } from "./tasks.tsx"
@@ -19,7 +19,7 @@ export function TalkPane({ id }: { id: string }) {
   // One from before rooms is known for that only once the task is here
   useEffect(() => { if (ready) return open.open() }, [open, ready])
   const acts = (): Act[] => t ? [{ name: tr("About the task", "О задаче"), of: "info", go: to }, ...(isBusy(talk.state) || t.merge === "waits" ? stopAct(app, chat, t) : []), ...copyNumber(t)] : []
-  const name = t ? <Words of={taskName(t)} /> : tr("Task's chat", "Чат задачи"), stands = t && <span className="cut stands" style={{ color: tint(t) }}><Icon of={stageSign[standing(t)]} size={11} />{stateName(t)}{t.key && <> <span className="muted">·</span> <TaskNumber of={t.key} still /></>}</span>
+  const name = t ? <Words of={taskName(t)} /> : tr("Task's chat", "Чат задачи"), stands = t && <span className="cut stands" style={{ color: tint(t) }}><Icon of={stageSign[standing(t)]} size={11} />{stateName(t)}</span>
   const back = <IconPress of="left" label={tr("Back", "Назад")} onClick={to} />, more = t ? <MenuPress acts={acts} /> : <span className="icon-press" />
   return <section className="pane side talk-pane">
     {room ? <header>{back}<div className="head-name"><h1 className="cut">{name}</h1>{stands && <span className="small">{stands}</span>}</div>{more}</header>

@@ -45,6 +45,6 @@ Puedes escribir al agente en la misma página, mientras trabaja o después.
 
 **Buscar en todas las tareas** mira en nombres, textos e informes. **Historial** guarda todo lo que se ha hecho, con **Estadísticas** de cuánto tardan las tareas.
 
-Cada tarea tiene un número como `hgm-4k2x9p`. También está en los commits, así que puedes ir de una línea de código a la conversación de la que salió.
+Cada tarea tiene un número como `t-4k2x9p`. También está en los commits, así que puedes ir de una línea de código a la conversación de la que salió. En las respuestas y los informes, en lugar del número aparece el título de la tarea: tócalo para abrirla. El número está en la página de la tarea; tócalo para copiarlo.
 
 > **Conviene saberlo.** El día de «hecho hoy» empieza a las cinco de la mañana, para que una noche larga cuente como un solo día.

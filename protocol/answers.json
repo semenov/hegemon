@@ -33,7 +33,8 @@
           "question_pictures",
           "notes",
           "secrets",
-          "secret_cards"
+          "secret_cards",
+          "task_names"
         ],
         "name": "Workbench",
         "system": "mac",

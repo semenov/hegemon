@@ -260,7 +260,7 @@ typealias Fields = [String: Any]
 
     private func add(_ text: String, to chat: String) -> Fields {
         let letters = Array("abcdefghjkmnpqrstuvwxyz23456789"), id = "t-" + UUID().uuidString
-        let key = "hgm-" + String((0..<6).map { _ in letters.randomElement()! })
+        let key = "t-" + String((0..<5).map { _ in letters.randomElement()! }) + String((2...9).randomElement()!)
         let first = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
         let title = first.count > 48 ? String(first.prefix(48)) + "…" : first
         var t = task(id, key, title, text, stage: "new", ago: 0)
@@ -359,7 +359,7 @@ typealias Fields = [String: Any]
         switch (method, p.count > 1 ? p[1] : "") {
         case (_, "version"):
             return ["api": 16, "version": AppVersion.number, "app_api": AppVersion.api, "name": Example.name, "waiting": inbox().count, "unread": 0, "working": 1,
-                    "can": ["repeat", "agent_setup", "task_talk", "cancel", "topics", "files", "naming", "task_changes", "usage", "undo", "worked_out"]] as Fields
+                    "can": ["repeat", "agent_setup", "task_talk", "cancel", "topics", "files", "naming", "task_changes", "usage", "undo", "worked_out", "task_names"]] as Fields
         case ("GET", "projects") where p.count == 2: return projects
         case (_, "schedules"): return try schedule(method, id, b)
         case (_, "projects"): return try project(method, id, last, q, all, b)
@@ -714,6 +714,8 @@ typealias Fields = [String: Any]
             if q["open"] != nil { a["open"] = openTasks().filter(fits) }
             return a
         case "days": return ["days": days(q["q"] ?? "")]
+        case "names":
+            return ["names": Dictionary((openTasks() + doneTasks()).compactMap { t in (t["key"] as? String).map { ($0, t["title"] as? String ?? "") } }, uniquingKeysWith: { a, _ in a }), "at": 0] as Fields
         case "stats": return stats(q["days"].flatMap(Int.init) ?? 0)
         case "usage": return usage(q)
         case "feed": return ["rows": q["after"] == nil ? feed() : [], "next": ""] as Fields

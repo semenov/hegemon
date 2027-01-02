@@ -196,7 +196,7 @@ struct UndoPanel: View {
         }
         VStack(alignment: .leading, spacing: 13) {
             if let a = v.after {
-                row("hourglass", Theme.violet, tr("Not at once: \(a.key), “\(a.name)”, is being merged. It happens by itself right after.", "Не сразу: сейчас вливается \(a.key) «\(a.name)». Это произойдёт само сразу после неё."), "undo.after")
+                row("hourglass", Theme.violet, tr("Not at once: \(a.key) is being merged. It happens by itself right after.", "Не сразу: сейчас вливается \(a.key). Это произойдёт само сразу после неё."), "undo.after")
             }
             if let n = v.next, !n.isEmpty {
                 row("exclamationmark.triangle", Theme.attention, next(n), "undo.next")
@@ -232,7 +232,7 @@ struct UndoPanel: View {
         if let c = v.clash, !c.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(c.prefix(5), id: \.self) { x in
-                    if why == "shared" { TaskKey.label(x, size: 14) } else { Text(x).font(.code(13)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.head) }
+                    if why == "shared" { TaskKey.named(x, size: 14) } else { Text(x).font(.code(13)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.head) }
                 }
                 if c.count > 5 { Text(tr("and \(c.count - 5) more", "и ещё \(c.count - 5)")).font(.ui(13)).foregroundStyle(Theme.faint) }
             }
@@ -251,7 +251,7 @@ struct UndoPanel: View {
     }
 
     private func next(_ n: [UndoView.Named]) -> String {
-        let names = n.prefix(3).map { tr("\($0.key), “\($0.name)”", "\($0.key) «\($0.name)»") }.joined(separator: ", ") + (n.count > 3 ? tr(" and \(n.count - 3) more", " и ещё \(n.count - 3)") : "")
+        let names = n.prefix(3).map(\.key).joined(separator: ", ") + (n.count > 3 ? tr(" and \(n.count - 3) more", " и ещё \(n.count - 3)") : "")
         return n.count == 1 ? tr("Another task goes on from this one and may need its changes: \(names).", "Эту задачу продолжает другая, ей могут быть нужны эти изменения: \(names).")
             : tr("Other tasks go on from this one and may need its changes: \(names).", "Эту задачу продолжают другие, им могут быть нужны эти изменения: \(names).")
     }

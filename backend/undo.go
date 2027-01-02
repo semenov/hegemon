@@ -62,7 +62,7 @@ const (
 )
 
 // The last line of a commit that does it, whoever makes it.
-var undoesRe = regexp.MustCompile(`(?mi)^\s*(Undoes|Returns):\s*(hgm-[a-z0-9]{6})\b`)
+var undoesRe = regexp.MustCompile(`(?mi)^\s*(Undoes|Returns):\s*(` + keyPattern + `)\b`)
 
 func undoTrailer(back bool, key string) string {
 	if back {

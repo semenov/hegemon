@@ -67,12 +67,12 @@ struct TableBlock: View {
     }
 
     private static func measureLongestWord(_ s: String, head: Bool) -> CGFloat {
-        let plain = String(MD.inline(s, codeSize: 13).characters)
+        let plain = TaskKey.named(in: String(MD.inline(s, codeSize: 13).characters), mark: TaskKey.symbol)
         let font = head ? Fonts.ui(13, .semibold) : Fonts.ui(14)
         let code = Fonts.code(13)
         return plain.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { w in
             let s = String(w)
-            return (TaskKey.ranges(in: s).isEmpty ? 0 : 14 * Fonts.k) + // its icon
+            return (TaskKey.ranges(in: s).isEmpty && !s.hasPrefix(TaskKey.symbol) ? 0 : 14 * Fonts.k) + // its icon
             (ProjectLink.known[s.lowercased()] != nil ? 10 * Fonts.k : 0) + // inserted '#'
             max((s as NSString).size(withAttributes: [.font: font]).width,
                 (s as NSString).size(withAttributes: [.font: code]).width)

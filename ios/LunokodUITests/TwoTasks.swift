@@ -142,11 +142,11 @@ final class TwoTasks: XCTestCase {
 
     /// Why fewer go than the number says: `tools/stage-few.py`, a chat for each reason. LUNOKOD_RU=1 for Russian.
     func testFew() {
-        for (chat, words) in [("a0", "hgm-bb11bb"), ("e0", "hgm-cc22cc"), ("d0", "")] {
+        for (chat, words) in [("a0", "Переписать хранилище"), ("e0", "Переписать хранилище"), ("d0", "")] {
             staged(chat)
             if !words.isEmpty {
                 XCTAssertTrue(few.waitForExistence(timeout: 5))
-                XCTAssertTrue(few.label.replacingOccurrences(of: "\u{2011}", with: "-").contains(words), few.label) // keys are drawn with a hyphen that does not break
+                XCTAssertTrue(few.label.contains(words), few.label)
             }
             Tasks.shot(app, "few-\(chat)")
         }
@@ -189,7 +189,7 @@ final class TwoTasks: XCTestCase {
         let line = app.descendants(matching: .any)["task.toMerge"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         sleep(1)
-        XCTAssertTrue(line.label.replacingOccurrences(of: "\u{2011}", with: "-").contains("hgm-aa11aa"), line.label)
+        XCTAssertTrue(line.label.contains("Смена агента: чат вместе с задачами"), line.label)
         Tasks.shot(app, "beside-page")
         app.swipeUp()
         sleep(1)

@@ -95,7 +95,7 @@ func innerRepos(dir string) []string {
 
 func repoAt(dir, name string) string { return filepath.Join(dir, reposFolder, name) }
 
-var taskBranch = regexp.MustCompile(`^hgm-[a-z0-9]{6}(-together)?$`)
+var taskBranch = regexp.MustCompile(`^` + keyPattern + `(-together)?$`)
 
 // innerBase is the branch the tasks begin from in the repository: the one it's on in the project's folder, whatever it's called. Not
 // that of a task, which the user may be looking at there: then the one its server calls the main one.
@@ -539,14 +539,14 @@ const aroundRules = `What holds for the repositories in ` + reposFolder + `/, al
 // aroundInFolder is for a task that works in the project's folder itself.
 const aroundInFolder = `This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. The project's own git is private. In a repository you change make a branch %s, commit only there, and at the end put the repository back on the branch it was on. ` + aroundRules
 
-const aroundReads = `This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. Branches called hgm-… there are the work of tasks that isn't merged. ` + aroundOwn
+const aroundReads = `This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. Branches called t-… (older ones hgm-…) there are the work of tasks that isn't merged. ` + aroundOwn
 
 // aroundChat is for the project's chat.
 const aroundChat = `
 This project lies around clean repositories, in ` + reposFolder + `/, each with its own git: %s. The project's own git is private.
 - Nothing of the project's own goes into them: notes, tools, rules, plans and private names stay in the project's folder. Notes useful to all who work on that code belong in the repository.
 - ` + aroundOwn + `
-- What a task does in one stays there on a branch named after the task (hgm-…), not merged and not sent. lunokod repos lists these branches. A new task begins without them: one that builds on another's work is added with --after and its ID. More to be done in the same branch, after a review say: lunokod task answer <its ID>.
+- What a task does in one stays there on a branch named after the task (t-…), not merged and not sent. lunokod repos lists these branches. A new task begins without them: one that builds on another's work is added with --after and its ID. More to be done in the same branch, after a review say: lunokod task answer <its ID>.
 - Merge such a branch or delete it only when the user says so: here, with git, in ` + reposFolder + `/<name>.
 - To send it to the repository's server for review (a pull or merge request) the user presses the button on the task's page; or, when they ask you: lunokod repos send <task> says what would go, and sends nothing; with --agreed, once they have said yes to that, it goes. Never push it yourself. The task is in review then; more to be done in it goes there with lunokod task answer, and the new commits are sent the same way.
 - No right to write to a repository, and the user wants to send there all the same: a copy of theirs on the server, a fork. Making one is public, so ask first; then add it as a remote and set it as remote.pushDefault in that repository.`

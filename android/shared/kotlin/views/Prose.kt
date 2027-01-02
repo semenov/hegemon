@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -103,8 +104,25 @@ fun styled(runs: List<Run>, size: Float, item: String, tap: ((String, Link) -> U
 }
 private const val CODE = "code"
 
-/** ◆ hgm-k7f3xq, the same everywhere. */
+/** A task in a text, the same everywhere: ◆ and its title, or its number while nobody here knows that one. What's copied has the number (`written`). */
 fun AnnotatedString.Builder.taskKey(key: String, size: Float) {
+    val name = Known.tasks[key.lowercase()] ?: return taskNumber(key, size)
+    pushStringAnnotation(TASK, key.lowercase())
+    // The diamond stays with the first word, the title goes on in the next line as the words around it do
+    withStyle(ui(size, FontWeight.Medium, Theme.violet).toSpanStyle()) { append("◆\u00a0"); append(name) }
+    pop()
+}
+private const val TASK = "task"
+/** The text as it was written: the tasks' numbers where their titles are shown. */
+fun AnnotatedString.written(): String = buildString {
+    var from = 0
+    for (a in getStringAnnotations(TASK, 0, this@written.length).sortedBy { it.start }) { append(this@written.text, from, a.start); append(a.item); from = a.end }
+    append(this@written.text, from, this@written.length)
+}
+val AnnotatedString.namesTasks get() = getStringAnnotations(TASK, 0, length).isNotEmpty()
+
+/** ◆ t-k7f3xq */
+fun AnnotatedString.Builder.taskNumber(key: String, size: Float) {
     withStyle(code(size * 0.945f).toSpanStyle().copy(letterSpacing = 0.22.em)) { append("◆") }
     withStyle(code(size * 0.9f).toSpanStyle()) { append(key.lowercase().replace('-', '\u2011')) }
 }
@@ -124,9 +142,9 @@ private fun AnnotatedString.fading(over: Int, color: Color): AnnotatedString {
 
 /** A text with links and `code`; a tap on `code` copies all of it. With a mouse one selects in it instead: a tap that's listened for would be in the way. */
 @Composable fun Rich(words: Words, style: TextStyle, modifier: Modifier = Modifier, fade: () -> Int = { 0 }, max: Int = Int.MAX_VALUE) {
-    val taps = LocalTaps.current; val item = LocalItem.current; val hold = LocalHold.current; val context = LocalShell.current; val known = Known.projects
+    val taps = LocalTaps.current; val item = LocalItem.current; val hold = LocalHold.current; val context = LocalShell.current; val known = Known.projects; val named = Known.tasks
     val looked = LocalSearch.current
-    val text = remember(words, taps, item, known, style, looked) { styled(words.runs, style.fontSize.value / Fonts.scale, item, taps.link).marked(looked) }
+    val text = remember(words, taps, item, known, named, style, looked) { styled(words.runs, style.fontSize.value / Fonts.scale, item, taps.link).marked(looked) }
     val coming = fade()
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     val tap = if (DESK || words.runs.none { it.code && it.link == null }) Modifier else Modifier.pointerInput(text, hold) {
@@ -217,10 +235,20 @@ private val corner = RoundedCornerShape(12.dp)
 
 /** Plain text with the tasks' numbers and the projects' names in it marked, but no links: in a card that has a tap of its own. */
 @Composable fun Marked(text: String, style: TextStyle, modifier: Modifier = Modifier, max: Int = Int.MAX_VALUE) {
-    val size = style.fontSize.value / Fonts.scale; val known = Known.projects
-    Text(remember(text, size, known) { styled(Inline.marks(text), size, "", null) }, modifier, style = style, maxLines = max, overflow = TextOverflow.Ellipsis)
+    val size = style.fontSize.value / Fonts.scale; val known = Known.projects; val named = Known.tasks
+    Text(remember(text, size, known, named) { styled(Inline.marks(text), size, "", null) }, modifier, style = style, maxLines = max, overflow = TextOverflow.Ellipsis)
 }
+@Composable fun TaskName(key: String, size: Number, modifier: Modifier = Modifier) { val named = Known.tasks
+    Text(remember(key, size, named) { buildAnnotatedString { taskKey(key, size.toFloat()) } }, modifier, style = ui(size, color = Theme.violet), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+/** Only on the task's own page. */
 @Composable fun TaskNumber(key: String, size: Number, modifier: Modifier = Modifier) =
-    Text(remember(key, size) { buildAnnotatedString { taskKey(key, size.toFloat()) } }, modifier, style = ui(size, color = Theme.violet), softWrap = false)
+    Text(remember(key, size) { buildAnnotatedString { taskNumber(key, size.toFloat()) } }, modifier, style = ui(size, color = Theme.violet), softWrap = false)
+
+/** What tells of a task leads to it, where its title is there already. */
+@Composable fun Leads(key: String?, content: @Composable () -> Unit) {
+    if (key == null) return content()
+    val taps = LocalTaps.current; val item = LocalItem.current
+    Row(Modifier.clickable(role = Role.Button) { taps.link(item, Link.Task(key)) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f, false)) { content() }; Sign(Glyph.Right, 11, Theme.faint) }
+}
 
 @Composable fun Gap(high: Int) = Spacer(Modifier.height(high.dp))

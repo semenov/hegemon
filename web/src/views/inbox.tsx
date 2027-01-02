@@ -20,6 +20,7 @@ import { AuthorName, Beacon, CopyLine, IconPress, Output, Press } from "./parts.
 import { Text, Words } from "./prose.tsx"
 import { Comments } from "./task.tsx"
 import { useApp, useEvery, useWatched, useWide } from "./use.ts"
+import { Numbered } from "./lines.tsx"
 
 // What waits for the person from all the projects, and the page of one of them. As InboxView.swift and EntryPage.swift.
 
@@ -80,7 +81,7 @@ function Card({ e, project }: { e: InboxEntry; project: boolean }) {
   const over = !!e.closed, asks = plain(entryAsks(e)), at = e.closed ?? e.at
   return <a className={"inbox-card" + (over ? " over" : "")} href={hrefOf(entryRoute(e))}>
     <div className={"inbox-head " + (entryWaits(e) ? "attention" : over ? "muted" : "accent")}><Icon of={over ? endedSign(e) : entrySign(e)} size={14} /><span className="clamp2">{over ? entryEnded(e) : entryNeeds(e)}</span>{!!at && <span className="time">{dayTime(at)}</span>}</div>
-    {asks && <div className="inbox-asks">{asks}</div>}
+    {asks && <div className="inbox-asks"><Numbered of={asks} /></div>}
     {!over && <Thumbs entry={e.id} of={e.pictures} />}
     {!over && e.command && <div className="inbox-command">{e.command}</div>}
     <div className="inbox-foot">{project && <span className="violet cut">{entryPlace(e)}</span>}<span className="muted cut">{project && "· "}{e.title ? plain(e.title) : entryBy(e)}</span><span className="grow" />

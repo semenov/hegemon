@@ -74,7 +74,7 @@ type wireItem struct {
 var (
 	otherThanProse = regexp.MustCompile(`^(#{1,6} |[-*+] |\d{1,3}[.)] |(?:---|\*\*\*|___)$|!\[[^\]]*\]\(.+\)$)`)
 	tableRule      = regexp.MustCompile(`^\|[|: -]*-[|: -]*$`)
-	keyOnly        = regexp.MustCompile(`^hgm-\w+$`)
+	keyOnly        = regexp.MustCompile(`^` + keyPattern + `$`)
 )
 
 // The roles of a "user" item.

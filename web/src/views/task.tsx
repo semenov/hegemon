@@ -25,7 +25,7 @@ import { Icon, type Sign } from "./icons.tsx"
 import { hideKeyboard } from "./keyboard.ts"
 import { type Act, MenuPress } from "./menu.tsx"
 import { ModelPanel } from "./model.tsx"
-import { AuthorName, Beacon, IconPress, TaskNumber } from "./parts.tsx"
+import { AuthorName, Beacon, IconPress } from "./parts.tsx"
 import { Text, Typed, Words } from "./prose.tsx"
 import { SaidWords } from "./quotes.tsx"
 import { ReviewCard, ReviewPanel } from "./review.tsx"
@@ -33,6 +33,7 @@ import { Meta, Runs, stageSign, tint } from "./tasks.tsx"
 import { Undone, UndoPanel } from "./undo.tsx"
 import { useApp, useChat, useNow, useWatched, useWide } from "./use.ts"
 import { Limited, MadeThings, WaysPanel } from "./ways.tsx"
+import { TaskNumber } from "./number.tsx"
 
 /** A task by its id, wherever it is: among the chat's, in the list of all, which has only what a row shows, or finished long ago, which the computer finds by its number. */
 export function useTask(id: string) {
@@ -162,8 +163,8 @@ function useQuestion(page: React.RefObject<HTMLDivElement | null>, on: boolean, 
 /** Which one it goes on after, in that one's session, and what this means. */
 function Continues({ t }: { t: Todo }) {
   const app = useApp(), c = t.continues!, inside = <><div>
-    <div className="small muted line"><Icon of="into" size={13} />{tr("Continues", "Продолжает")}{c.key && <span className="at-end"><TaskNumber of={c.key} still /></span>}</div>
-    {c.name && <div className="name clamp2"><Words of={c.name} /></div>}
+    <div className="small muted line"><Icon of="into" size={13} />{tr("Continues", "Продолжает")}</div>
+    {c.name ? <div className="name clamp2"><Words of={c.name} /></div> : c.key && <div className="cut"><TaskNumber of={c.key} still /></div>}
     <div className="small muted">{c.gone ? tr("That task was deleted. The agent remembers it all the same.", "Ту задачу удалили, но агент её помнит.")
       : statusOf(t) === "new" && !t.ready ? tr("Begins after that one, in the same chat: the agent will know what was done there.", "Начнётся после неё, в том же чате: агент будет знать, что там сделано.")
         : tr("In the same chat: the agent knows what was done there.", "В том же чате: агент знает, что там сделано.")}</div></div></>
@@ -172,8 +173,8 @@ function Continues({ t }: { t: Todo }) {
 
 function AutoStart({ t, chat, set }: { t: Todo; chat: Chat; set(on: boolean): void }) {
   const now = useNow(30_000)
-  return <>{t.lost && <p className="muted"><Typed of={tr(`It was to continue ${t.lost.key}, “${t.lost.name}”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.`,
-    `Она должна была продолжить ${t.lost.key} «${t.lost.name}», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.`)} /></p>}
+  return <>{t.lost && <p className="muted"><Typed of={tr(`It was to continue ${t.lost.key}, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.`,
+    `Она должна была продолжить ${t.lost.key}, а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените.`)} /></p>}
     <label className="card leads switch"><span className="grow"><b>{tr("Auto-start", "Автозапуск")}</b><small className="muted">{startNote(t, chat.meta.auto, chat.todos.rows, now, canStart(t))}</small></span><input type="checkbox" role="switch" checked={!!t.auto} onChange={e => set(e.target.checked)} /></label></>
 }
 
@@ -204,15 +205,16 @@ function Together({ keys, chat }: { keys: string[]; chat: Chat }) {
     {keys.map(k => { const t = all.find(t => t.key === k); return <button key={k} className="card leads" onClick={() => app.openTask(k)}>{t && <Icon of={stageSign[standing(t)]} size={14} color={tint(t)} label={stateName(t)} />}<div className="cut">{t ? taskName(t) : <TaskNumber of={k} still />}</div><Icon of="right" size={12} color="var(--faint)" /></button> })}</div>
 }
 
+const linkedName = (l: Linked) => l.title ?? (l.kind === "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта"))
 /** Who asks it something, what it waits for in other projects, and what goes on by itself after it. */
 function LinkedTasks({ t }: { t: Todo }) {
-  const some = t.awaits ?? [], next = t.next ?? [], parts: [string, Sign, Linked[], (l: Linked) => string | undefined, boolean][] = [
+  const app = useApp(), some = t.awaits ?? [], next = t.next ?? [], parts: [string, Sign, Linked[], (l: Linked) => string | undefined, boolean][] = [
     [tr("Asks this task", "Спрашивает эту задачу"), "ask", some.filter(l => l.asks), () => answersSoon(t), false], [tr("Waits for", "Ждёт"), "hourglass", some.filter(l => !l.asks), linkedStands, true],
     t.relay ? [tr("Waits for an answer from", "Ждёт ответа от"), "hourglass", next, l => capital(answersWhen(l) ?? ""), true] : [tr("Goes on after it", "После неё продолжится"), "into", next, () => undefined, false]]
   if (!parts.some(p => p[2].length)) return null
   return <div className="card left linked">{parts.map(([name, of, all, how, waits]) => all.length > 0 && <div key={name}><div className="small muted line"><Icon of={of} size={13} />{name}</div>
-    {all.map((l, i) => { const h = how(l); return <div key={i}><div className="small violet strong">{l.project}</div><div><Words of={l.title ?? (l.kind === "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта"))} /></div>
-      {l.asks && <div className="asks"><Words of={tr(`“${plain(l.asks)}”`, `«${plain(l.asks)}»`)} /></div>}{h && <div className={"how " + (waits && linkedNeedsYou(l) ? "attention" : "muted")}>{h}</div>}{l.key && <div className="small"><TaskNumber of={l.key} /></div>}</div> })}</div>)}</div>
+    {all.map((l, i) => { const h = how(l); return <div key={i}><div className="small violet strong">{l.project}</div>{l.key ? <button className="opens" onClick={() => app.openTask(l.key!)}><Words of={linkedName(l)} /><Icon of="right" size={11} color="var(--faint)" /></button> : <div><Words of={linkedName(l)} /></div>}
+      {l.asks && <div className="asks"><Words of={tr(`“${plain(l.asks)}”`, `«${plain(l.asks)}»`)} /></div>}{h && <div className={"how " + (waits && linkedNeedsYou(l) ? "attention" : "muted")}>{h}</div>}</div> })}</div>)}</div>
 }
 
 /** The agent's place: how it stands, or what it says. */

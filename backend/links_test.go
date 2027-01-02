@@ -307,7 +307,7 @@ func TestLinksAskChat(t *testing.T) {
 	}
 	r.lineIn(s, turnDone)
 	waitFor(t, "the chat is asked", func() bool { return r.lastIn(r.home).Text == "Is the domain in use?" })
-	if it := r.lastIn(r.home); !strings.HasPrefix(it.From, "Question from task hgm-") {
+	if it := r.lastIn(r.home); !strings.HasPrefix(it.From, "Question from task t-") {
 		t.Fatalf("%+v", it)
 	}
 	r.got("This message is from another agent, not from the user")

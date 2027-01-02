@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -30,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,14 +48,21 @@ val LocalReply = compositionLocalOf<((Quote) -> Unit)?> { null }
 /** Text to select in, across its paragraphs, with "Reply" in its menu where that goes somewhere. */
 @Composable fun Selectable(content: @Composable () -> Unit) {
     val reply = LocalReply.current; val state = rememberSelectionState()
-    Selecting(state, Modifier, if (reply == null) null else tr("Reply", "Ответить"), { state.quote()?.let { q -> state.clear(); reply?.invoke(q) } }, content)
+    val board = LocalClipboard.current
+    // A task's number where its title is shown
+    val copying = remember(board, state) { object : Clipboard by board {
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) { val all = state.selectedTexts; board.setClipEntry(if (clipEntry == null || all.none { it.namesTasks }) clipEntry else clipOf(all.filter { it.isNotEmpty() }.joinToString("\n") { it.written().trimEnd('\n') })) }
+    } }
+    CompositionLocalProvider(LocalClipboard provides copying) {
+        Selecting(state, Modifier, if (reply == null) null else tr("Reply", "Ответить"), { state.quote()?.let { q -> state.clear(); reply?.invoke(q) } }, content)
+    }
 }
 
 /** The mark on code to select, so that what's picked in it alone is quoted as code. */
 const val BLOCK = "block"
 private fun SelectionState.quote(): Quote? {
     val all = selectedTexts.filter { it.text.isNotEmpty() }; val one = all.singleOrNull()
-    return if (one != null && one.text.isNotBlank() && one.getStringAnnotations(BLOCK, 0, one.length).isNotEmpty()) Quote.code(one.text.trim('\n')) else Quote.words(all.joinToString("\n") { it.text.trimEnd('\n') })
+    return if (one != null && one.text.isNotBlank() && one.getStringAnnotations(BLOCK, 0, one.length).isNotEmpty()) Quote.code(one.text.trim('\n')) else Quote.words(all.joinToString("\n") { it.written().trimEnd('\n') })
 }
 
 /** A quote as it looks in the field and in the message sent. */

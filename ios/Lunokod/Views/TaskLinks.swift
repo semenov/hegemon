@@ -1,17 +1,18 @@
 import SwiftUI
 
-/// Task keys in text (hgm-k7f3xq) are links to the task's page (the user, Dec 24): in answers, the
+/// Task keys in text (t-k7f3xq, and hgm-k7f3xq from before Jan 2, 2027) are links to the task's page (the user, Dec 24), shown as its
+/// title after a diamond (Jan 2; TaskNames), or as the key where the title isn't known: in answers, the
 /// user's messages, a task's text, result and history. The text only says which key was tapped
 /// (`TaskLinks`, in the environment); the screen it's on opens the page over itself (`.taskLinks`),
 /// so Back is where the tap was.
 enum TaskKey {
     static let scheme = "hgm"
 
-    /// As the backend's keyRe: not inside a path or base64.
-    private static let re = try! NSRegularExpression(pattern: #"(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b"#, options: .caseInsensitive)
+    /// As the backend's keyRe: not inside a path or base64. A new one has a digit, so no word is taken for it.
+    private static let re = try! NSRegularExpression(pattern: #"(?:^|[^\w/+=-])(hgm-[a-z0-9]{6}|t-(?=[a-z]*[0-9])[a-z0-9]{6})\b"#, options: .caseInsensitive)
 
     static func ranges(in s: String) -> [NSRange] {
-        guard s.range(of: "hgm-", options: .caseInsensitive) != nil else { return [] }
+        guard s.range(of: "hgm-", options: .caseInsensitive) != nil || s.range(of: "t-", options: .caseInsensitive) != nil else { return [] }
         return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).map { $0.range(at: 1) }
     }
 
@@ -50,7 +51,28 @@ enum TaskKey {
     private static let hyphen = "\u{2011}"
     private static func whole(_ key: String) -> String { key.replacingOccurrences(of: "-", with: hyphen) }
 
-    /// The key by itself: a card's last line, a header.
+    /// Keeps the diamond and the first word of a title on one line.
+    private static let joiner = "\u{2060}"
+
+    private static func title(_ key: String) -> String? { TaskNames.shared.name(key.lowercased()) }
+
+    /// A text with the titles in place of the keys, as it's seen: for measuring and for reading aloud.
+    static func named(in s: String, mark: String = symbol + " ", unknown: (String) -> String = { $0 }) -> String {
+        let out = NSMutableString(string: s)
+        for r in ranges(in: s).reversed() {
+            let key = out.substring(with: r)
+            out.replaceCharacters(in: r, with: title(key).map { mark + $0 } ?? unknown(key))
+        }
+        return out as String
+    }
+
+    /// The task's title after the diamond, where the key was written; the key if nobody knows it.
+    static func named(_ key: String, size: CGFloat) -> Text {
+        guard let name = title(key) else { return label(key, size: size) }
+        return label("", size: size) + Text(joiner + name).font(.ui(size, .medium)).foregroundStyle(color)
+    }
+
+    /// The key itself: on the task's page, where it's copied.
     static func label(_ key: String, size: CGFloat) -> Text {
         let l = look(size)
         return (Text(symbol).font(.code(l.icon)).kerning(l.gap).baselineOffset(l.lift) + Text(whole(key)).font(.code(l.key))).foregroundStyle(color)
@@ -62,7 +84,7 @@ enum TaskKey {
         let all = NSRange(location: 0, length: s.length), l = look(size)
         for r in ranges(in: s.string).reversed() {
             var span = NSRange()
-            let key = (s.string as NSString).substring(with: r), dash = NSRange(location: r.location + 3, length: 1)
+            let key = (s.string as NSString).substring(with: r), dash = NSRange(location: r.location + (key as NSString).range(of: "-").location, length: 1)
             s.replaceCharacters(in: dash, with: hyphen)
             s.addAttribute(.taskMark, value: "-", range: dash)
             if s.attribute(.link, at: r.location, effectiveRange: nil) != nil { continue }
@@ -72,6 +94,11 @@ enum TaskKey {
             s.addAttributes([.link: url(key), .foregroundColor: UIColor(color),
                              .font: Fonts.code(l.key)], range: r)
             var at = s.attributes(at: r.location, effectiveRange: nil)
+            if let name = title(key) {
+                at[.font] = Fonts.ui(size, .medium)
+                at[.taskMark] = key
+                s.replaceCharacters(in: r, with: NSAttributedString(string: joiner + name, attributes: at))
+            }
             at[.font] = Fonts.code(l.icon)
             at[.kern] = l.gap
             at[.baselineOffset] = l.lift
@@ -85,22 +112,24 @@ enum TaskKey {
         let s = String(a.characters)
         var out = Text(""), done = a.startIndex
         for r in ranges(in: s) {
+            let length = r.length
             guard let r = Range(r, in: s) else { continue }
             let from = a.index(a.startIndex, offsetByCharacters: s.distance(from: s.startIndex, to: r.lowerBound))
-            let to = a.index(from, offsetByCharacters: 10)
+            let to = a.index(from, offsetByCharacters: length)
             let range = from..<to
             if a[range].runs.contains(where: { $0.link != nil }) { continue }
             if let run = a.runs[from].inlinePresentationIntent, run.contains(.code), a.runs[from].range != range { continue }
             let key = String(s[r])
             out = out + Text(AttributedString(a[done..<from]))
             if links {
-                var k = AttributedString(whole(key))
+                let name = title(key)
+                var k = AttributedString(name.map { joiner + $0 } ?? whole(key))
                 k.link = url(key)
                 k.foregroundColor = color
-                k.font = .code(look(size).key)
+                k.font = name == nil ? .code(look(size).key) : .ui(size, .medium)
                 out = out + label("", size: size) + Text(k)
             } else {
-                out = out + label(key, size: size)
+                out = out + named(key, size: size)
             }
             done = to
         }
@@ -194,6 +223,29 @@ struct SelectableText: View {
     }
 }
 
+/// What tells of a task leads to it: as its key in a text would, where the title is there already.
+struct OpensTask<Words: View>: View {
+    let key: String?
+    @ViewBuilder let words: Words
+    @Environment(\.taskLinks) private var links
+
+    var body: some View {
+        if let key, let links {
+            Button { links.tapped = key } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    words
+                    Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("task.opens." + key)
+        } else {
+            words
+        }
+    }
+}
+
 /// Where a tapped key goes: an object, not a closure, so the texts that read it aren't redrawn with
 /// each update of the screen.
 @MainActor @Observable
@@ -267,10 +319,11 @@ private struct TaskLinkOpener: ViewModifier {
             return
         }
         busy = true
+        let said = TaskKey.named(in: key)
         // Another project's, or finished long ago: the Mac has them all. It's quick, so the pill is for when it isn't.
         let hud = Task {
             try await Task.sleep(for: .milliseconds(500))
-            return MacFiles.wait(tr("Getting \(key)", "Получаю \(key)"))
+            return MacFiles.wait(tr("Getting \(said)", "Получаю \(said)"))
         }
         Task {
             defer { busy = false }
@@ -280,13 +333,14 @@ private struct TaskLinkOpener: ViewModifier {
             if let done = try? await hud.value { done() }
             switch found {
             case .failure(let e):
-                problem = ActionError(title: tr("Couldn't open \(key)", "Не удалось открыть \(key)"), message: e.localizedDescription)
+                problem = ActionError(title: tr("Couldn't open \(said)", "Не удалось открыть \(said)"), message: e.localizedDescription)
             case .success(nil):
+                store.forgetName(key)
                 problem = ActionError(title: tr("No task \(key)", "Задачи \(key) нет"), message: trc("It was deleted, or it's from another Mac.", "Её удалили, или она с другого Мака."))
             case .success(let t?):
                 guard t.todo.id != current else { return }
                 guard let id = t.chat else {
-                    problem = ActionError(title: tr("Couldn't open \(key)", "Не удалось открыть \(key)"), message: tr("Its project's chat is gone.", "Чата её проекта больше нет."))
+                    problem = ActionError(title: tr("Couldn't open \(said)", "Не удалось открыть \(said)"), message: tr("Its project's chat is gone.", "Чата её проекта больше нет."))
                     return
                 }
                 let (m, borrowed) = id == chat.id ? (chat, false) : store.borrow(id)

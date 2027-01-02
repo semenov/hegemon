@@ -145,7 +145,7 @@ object Diff {
     val pushed: Boolean = false, val after: Todo.Named? = null, val next: List<Todo.Named> = emptyList(), val left: List<String> = emptyList(),
 ) {
     fun follow(): String {
-        val names = next.take(3).joinToString { tr("${it.key}, “${it.name}”", "${it.key} «${it.name}»") } + if (next.size > 3) tr(" and ${next.size - 3} more", " и ещё ${next.size - 3}") else ""
+        val names = next.take(3).joinToString { it.key } + if (next.size > 3) tr(" and ${next.size - 3} more", " и ещё ${next.size - 3}") else ""
         return if (next.size == 1) tr("Another task goes on from this one and may need its changes: $names.", "Эту задачу продолжает другая, ей могут быть нужны эти изменения: $names.")
             else tr("Other tasks go on from this one and may need its changes: $names.", "Эту задачу продолжают другие, им могут быть нужны эти изменения: $names.")
     }

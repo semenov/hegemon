@@ -1,6 +1,9 @@
 package app.lunokod
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** A paragraph's words, or a cell's: read once, off the main thread if it's for an old message (`Block.prepare`). */
 @Immutable class Words private constructor(val source: String, private val plain: Boolean) {
@@ -270,8 +273,12 @@ class Written {
     }
 }
 
-/** The projects of the computer on the screen, for `#name`: whoever has the list tells it here. */
-object Known { @Volatile var projects: Map<String, String> = emptyMap(); fun projects(names: List<String>) { projects = names.associateBy { it.lowercase() } } }
+/** The projects of the computer on the screen, for `#name`, and what the tasks are called, by key (TaskNames.kt): whoever has the list tells it here. */
+object Known {
+    @Volatile var projects: Map<String, String> = emptyMap(); fun projects(names: List<String>) { projects = names.associateBy { it.lowercase() } }
+    /** Whatever shows one is drawn again when it changes. */
+    var tasks: Map<String, String> by mutableStateOf(emptyMap())
+}
 
 /** Bold, italic, struck out, `code`, links, as CommonMark has them; then what's ours: tasks' numbers, #projects, local addresses. */
 object Inline {
@@ -421,7 +428,7 @@ object Inline {
     // What's ours
 
     /** As the server's keyRe: not inside a path or base64. */
-    private val key = Regex("(?:^|[^\\w/+=-])(hgm-[a-z0-9]{6})\\b", RegexOption.IGNORE_CASE)
+    private val key = Regex("(?:^|[^\\w/+=-])(hgm-[a-z0-9]{6}|t-(?=[a-z]*[0-9])[a-z0-9]{6})\\b", RegexOption.IGNORE_CASE)
     private val hash = Regex("(?:^|[^\\p{L}\\p{N}_/+=#-])(#([\\p{L}\\p{N}][\\p{L}\\p{N}._-]{0,63}))")
     private val site = Regex("(?<![\\w/.@:-])(?:https?://)?(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1]):\\d{2,5}(?:/[^\\s<>\"'`|)\\]}«»]*)?", RegexOption.IGNORE_CASE)
 
@@ -433,7 +440,7 @@ object Inline {
             val t = m.value.trimEnd('.', ',', ':', ';', '!', '?', '…')
             (Link.of(if (t.startsWith("http", true)) t else "http://$t") as? Link.Site)?.let { places += m.range.first..<m.range.first + t.length to it }
         }
-        if (text.contains("hgm-", true)) for (m in key.findAll(text)) m.groups[1]!!.let { places += it.range to Link.Task(it.value.lowercase()) }
+        if (text.contains("hgm-", true) || text.contains("t-", true)) for (m in key.findAll(text)) m.groups[1]!!.let { places += it.range to Link.Task(it.value.lowercase()) }
         if (known.isNotEmpty() && '#' in text) for (m in hash.findAll(text)) {
             val r = m.groups[1]!!.range; var name = m.groupValues[2]
             while (name.isNotEmpty() && name.lowercase() !in known && name.last() in ".-_") name = name.dropLast(1)

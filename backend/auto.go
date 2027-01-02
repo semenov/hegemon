@@ -1210,6 +1210,7 @@ EOF
 {long}
 - Then save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one.
 - ` + cleanTask + `
+- ` + keyNamed + `
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
 lunokod task done <<'EOF'

@@ -24,7 +24,7 @@ export const canUndo = (t: Todo) => statusOf(t) === "done" && !undoWaits(t) && !
 export const undoName = (back: boolean) => back ? tr("Bring changes back", "Вернуть изменения") : tr("Undo changes", "Убрать изменения")
 
 export function undoFollow({ next }: UndoView): string {
-  const names = next.slice(0, 3).map(n => tr(`${n.key}, “${n.name}”`, `${n.key} «${n.name}»`)).join(", ") + (next.length > 3 ? tr(` and ${next.length - 3} more`, ` и ещё ${next.length - 3}`) : "")
+  const names = next.slice(0, 3).map(n => n.key).join(", ") + (next.length > 3 ? tr(` and ${next.length - 3} more`, ` и ещё ${next.length - 3}`) : "")
   return next.length === 1 ? tr(`Another task goes on from this one and may need its changes: ${names}.`, `Эту задачу продолжает другая, ей могут быть нужны эти изменения: ${names}.`)
     : tr(`Other tasks go on from this one and may need its changes: ${names}.`, `Эту задачу продолжают другие, им могут быть нужны эти изменения: ${names}.`)
 }

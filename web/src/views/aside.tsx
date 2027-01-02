@@ -8,10 +8,11 @@ import { useNoAgent } from "./usage.tsx"
 import { Icon } from "./icons.tsx"
 import { IconPress } from "./parts.tsx"
 import { useApp, useWatched, useWide } from "./use.ts"
+import { Numbered } from "./lines.tsx"
 
 /** The message a topic is about: above its first question, and where it's begun. As the app's AsideCard. */
 export function AsideCard({ title, text, open }: { title: string; text: string; open?(): void }) {
-  const inside = <><div className="line violet">{title}{open && <Icon of="right" size={10} color="var(--muted)" />}</div>{text && <div className="muted aside-words">{preview(text)}</div>}</>
+  const inside = <><div className="line violet">{title}{open && <Icon of="right" size={10} color="var(--muted)" />}</div>{text && <div className="muted aside-words"><Numbered of={preview(text)} /></div>}</>
   return open ? <button className="aside" onClick={open}>{inside}</button> : <div className="aside">{inside}</div>
 }
 

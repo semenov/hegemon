@@ -94,6 +94,7 @@
 "Agent “*” was stopped": "O agente “{1}” foi parado",
 "Agent: *": "Agente: {1}",
 "Agent:…": "Agente:…",
+"Also does here: *": "Também faz aqui: {1}",
 "Also does here: *, *": "Também faz aqui: {1}, {2}",
 "Another agent works there by now, and you haven't agreed that it gets your words": "Agora outro agente trabalha ali, e você não concordou que ele receba suas palavras",
 "Another program has this port": "Outro programa está usando esta porta",

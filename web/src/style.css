@@ -161,7 +161,10 @@ td:first-child::before { content: ""; position: absolute; inset-inline: 12px; he
 .aside-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden } .aside-room { flex: 1; min-height: 0; height: auto; display: flex } .aside-in { width: 100%; max-width: 760px; margin: auto; display: flex; flex-direction: column; gap: 10px; font-size: calc(16 * var(--f)) } .aside-in h2 { font-size: calc(30 * var(--f)); font-weight: 700 } .aside-in .aside { margin-top: 14px }
 .output pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(12 * var(--f)) } .output.bad pre { color: var(--red) } .output.command pre { color: var(--code) } .more { padding: 4px 12px 11px; color: var(--accent); font-size: calc(13 * var(--f)); font-weight: 500 }
 .diff span { display: block; margin: 0 -12px; padding: 0 12px } .diff .gone { background: rgb(255 92 108 / .13); color: #FFA3AC } .diff .new { background: rgb(74 222 154 / .12); color: #9BEFC6 }
-.number { color: var(--violet); font: 500 calc(12 * var(--f))/1.3 Mono, ui-monospace, monospace; white-space: nowrap; font-variant-numeric: tabular-nums } .number:not(.inline) { word-spacing: -.3em } .number.inline { font-size: .9em; font-weight: 400; line-height: inherit; word-spacing: -.3em } button.number:hover { text-decoration: underline }
+.number { color: var(--violet); font: 500 calc(12 * var(--f))/1.3 Mono, ui-monospace, monospace; white-space: nowrap; font-variant-numeric: tabular-nums } .number:not(.inline) { word-spacing: -.3em } .number.inline { font-size: .9em; font-weight: 400; line-height: inherit; word-spacing: -.3em } :is(a, button).number:hover { text-decoration: underline } a.number { cursor: pointer }
+/* A title goes on in the next line as the words around it do, and a word longer than the line is broken */
+.number.named { font: inherit; font-weight: 500; white-space: normal; overflow-wrap: anywhere; word-spacing: normal }
+.opens { display: flex; align-items: baseline; gap: 8px; max-width: 100%; text-align: start }
 
 /* Cards */
 .card { display: flex; gap: 11px; width: 100%; background: var(--surface); border-radius: 18px; padding: 13px 16px; color: var(--text) } .card > div { flex: 1; min-width: 0 }

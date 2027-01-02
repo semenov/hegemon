@@ -53,12 +53,6 @@ final class TaskScreen: XCTestCase {
         app.swipeUp()
         sleep(1)
         Tasks.shot(app, "attached-done")
-        // The finished ones have no grip: with a picture or without, the ID ends at the same place.
-        let ends = ["hgm-m2xf7c", "hgm-c6hd2p"].map { key in
-            rows.staticTexts.matching(NSPredicate(format: "label == %@", key)).firstMatch.frame.maxX
-        }
-        XCTAssertGreaterThan(ends[0], 0)
-        XCTAssertEqual(ends[0], ends[1], accuracy: 1)
         Tasks.tapSeen(app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == %@", "Своё хранилище для задач")))
         XCTAssertTrue(app.staticTexts["1 picture"].waitForExistence(timeout: 5), "the page doesn't say it")
         sleep(1)

@@ -228,6 +228,7 @@ func notify(n pushNote) {
 	if f := onNotify.Load(); f != nil {
 		(*f)(n)
 	}
+	n.Body, n.BodyRu = keysNamed(n.Body), keysNamed(n.BodyRu)
 	keepNoted(n)
 	for _, d := range loadDevices() {
 		if d.PushToken != "" && !holds(d, n) {
