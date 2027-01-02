@@ -58,4 +58,6 @@ After landing, a task for the site: `lunokod task need lunokod-site --title "–û–
 `docs-site`: main with those pages, all eight languages of each, as they were before (`git checkout <commit> -- manual/*/command.md`), and `build.py docs docs-site` there.
 A new page is removed there, with its line in each `contents.md`. When nothing is held any more: build main, delete the branch.
 Held back for the release after 0.1.2: `attachments-and-secrets` and `settings`, the screen "Secrets" and those for all projects (hgm-cbcez4).
+Also `tasks` (the numbers `t-`, titles in their place, hgm-nxkxb5), the paragraph on iPhone Duo in `mac-and-ipad`, and the pages with the command `lunokod` (hgm-pywwxs).
+So the branch `docs-site` keeps the old `tasks.md` in every language until that release, and the release needs a task for the site.
 Small corrections can wait for the next one. The user agreed to the section being public (Dec 31).
