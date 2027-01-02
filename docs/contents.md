@@ -27,6 +27,7 @@
 - `docs/site.md`: a project's site or HTML page opened on the phone from a chat or a report: which ports may be, `lunokod site`, starting and ending it, the way of the bytes, what it can't do.
 - `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
 - `docs/places.md`: projects from other folders, only by `lunokod add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
+- `docs/hosts.md`: several computers and people: the words (host, runner, slot, labels, member), a project's permanent ID and where it lies, members and refused access, who did a task and where, what's put off.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/workshop.md`: projects around clean repositories (work, public ones) in `repos/`, "Around repositories" in the app: `lunokod.json`, `lunokod repos`, how one is made, tasks over several of them, whose work stays on branches there, and goes from there for review (a pull or merge request)
   by one yes.

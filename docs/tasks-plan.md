@@ -87,3 +87,7 @@ a list of runs, not one session. Projects are mostly one git repository, but a f
 
 ~~A matter that takes several projects is finished by itself: moved work reports back, a task asks another project's chat, asks for a task there and waits for it.~~ Built Dec 25
 (`docs/other-projects.md`, Work for one another).
+
+## Several computers, several people (agreed Jan 2, 2027)
+
+The scheme, its words, what's laid down for it and what's put off: `docs/hosts.md`.

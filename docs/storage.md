@@ -71,6 +71,7 @@ the last moment of `shutdown` (`lastTry`) know of it. Memory has the newest mean
 - A file that makes no sense is kept in `damaged/`, and the newest good one from the daily copies takes its place (`mend`): keys, devices, a task, a chat (which then says from which day it is). Only the server does that (`ownsState`).
 - **The keys**: new ones only where there's no `identity.json`. Damaged and with no copy, or unreadable: the server doesn't start, says why in the log and in a macOS notification, and leaves the file. Before, it quietly made new ones, and every device was untied.
 - `devices.json` that can't be read is never written over.
+- `project_ids.json` and `members.json` (`docs/hosts.md`): damaged or gone, back from the daily copy. Unreadable, the first gives no IDs, the second lets no device in.
 
 ## The daily copy (`backend/backup.go`)
 

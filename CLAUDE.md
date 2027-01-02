@@ -50,7 +50,7 @@ What each holds in full: `docs/contents.md`.
 - `topics.md`: chats outside the projects
 - `places.md`: projects from other folders (`lunokod add`); a project's path is `dirOf(name)`, not `~/Dev` + name
 - `workshop.md`: projects around repositories in `repos/`
-- `tasks-plan.md`: where tasks are going
+- `tasks-plan.md`: where tasks are going; `hosts.md`: several computers, people; project IDs
 - `engines.md`: the agents: models, compaction, queued messages, switching, who does a task
 - `starting.md`: the server's locks, an agent that hangs or is starting; before anything that waits for an agent
 - `opencode.md`, `codex.md`, `antigravity.md`: each agent's own: chats, tasks, sandbox, trying it
@@ -79,7 +79,7 @@ What each holds in full: `docs/contents.md`.
 - `web-app.md`: the page, `web/`, built by `tools/web.sh` into `backend/web`; `web-calls.md`: who may come in; `web/host/`, for other devices; `web-parity.md`: beside the app, `tools/pairs.py`; `web-inbox.md`; `web-speech.md`: why no speech model; `web-dictation.md`
 - `android.md`: the app for Android; `android-attach.md`: attachments, the model, "Share"; `android-secrets.md`: secrets, Linux too; `android-chat.md`: search, quotes, signing an agent in there; `android-dictation.md`: dictation there; `android-consent.md`: consent there; `android-release.md`: its file, signing, updating itself; `android-files.md`: files, changes, sites there; `android-usage.md`: usage, pace, charts there; `android-cases.md`: hard cases, sizes, the real phone
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)
-- `friends-plan.md`, `similar-apps.md`: Lunokod for friends; other apps like it; `letters.md`: mail, invitations, the first friend
+- `friends-plan.md`, `similar-apps.md`; `letters.md`: mail, invitations, the first friend
 - `architecture.html`: slides for the user on how it all works; changes with what it tells of
 
 ## Easy to break without knowing

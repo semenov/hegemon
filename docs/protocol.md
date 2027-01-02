@@ -185,7 +185,7 @@ What the computer sends by itself has `t` and no `id`.
 | `busy` | 409 | the agent is at work on it: stop it first, or try again |
 | `refused` | 409 | not now, or not here; `error` says why |
 | `bad_request` | 400 | |
-| `forbidden` | 403 | a file that may hold keys, or that may not be read |
+| `forbidden` | 403 | a file that may hold keys, or that may not be read; to everything but `/api/unpair`, a device whose access is limited (`docs/hosts.md`) |
 | `already_read` | 409 | the agent has the message, so it can't be taken back (`takeback`): say so |
 | `no_consent` | 409 | the words would go to an agent the user hasn't agreed to (`POST /api/inbox/answer` with `agents`): nothing was passed on, keep them and ask |
 | `over` | 409 | the question was answered or taken back before this answer from a notification came: say so, don't repeat |
@@ -204,9 +204,9 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/version` | → `{api, name, system, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?}` (Versions; Directly). Also the check that all is well |
+| `GET /api/version` | → `{api, name, system, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api, can, app_version?, relay?, direct?, host?, member?}` (Versions; Directly). `host`: this computer's ID, `member`: whose the asking device is (People and computers). Also the check that all is well |
 | `GET /api/log` | → `{log}`: the server's log for a report of a problem, without names, paths and words, up to 50 KB (`can`: `log`) |
-| `GET /api/devices` | → `{computer, kind, account: {mail?, computers?, erase?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
+| `GET /api/devices` | → `{computer, kind, account: {mail?, computers?, erase?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?, member?}]}`: `me` is the one that asks, `old` its app is to be updated |
 | `PATCH /api/devices/:id` | `{name}` |
 | `DELETE /api/devices/:id` | takes it off; its connection ends at once |
 | `POST /api/device` | `{kind, can: [names]}`, after each connection: what it runs on, and what this app can (Versions) |
@@ -233,7 +233,7 @@ A message under the ID of one that's there and `failed` is sent anew, in its pla
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/projects` | → `[{name, description?, modified, last_chat, chats, git, archived?, pinned?, chat?, path?, connected?, folder?}]`. Ask again when the list's `projects` changes |
+| `GET /api/projects` | → `[{name, project_id?, description?, modified, last_chat, chats, git, archived?, pinned?, chat?, path?, connected?, folder?}]`. `project_id`: People and computers. Ask again when the list's `projects` changes |
 | `POST /api/projects/:id/pin`, `POST /api/projects/:id/archive`, `POST /api/projects/:id/rename` | `{pinned}`, `{archived}`, `{name}`. Here and below `:id` is the project's name, percent-encoded |
 | `POST /api/projects/:id/describe` | → `{description}`, written by an agent |
 | `GET /api/projects/:id/folder` | → what deleting would take: `{path, trash?, exists, deletable, bytes, git, changed, unpushed, no_remote?, connected?, closed?, repos?}` |
@@ -458,7 +458,7 @@ One thing in a conversation. `id`, `kind`, `ts` always.
 
 | `kind` | What, with its fields |
 |---|---|
-| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values), `takeable?` (while `queued`: it can be taken back, `takeback`; not every agent can); `state`: `queued`, `sent`, or `failed` with `error`. `role`, `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
+| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values), `takeable?` (while `queued`: it can be taken back, `takeback`; not every agent can); `state`: `queued`, `sent`, or `failed` with `error`. `role`, `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words; `member?`: which person wrote it (People and computers) |
 | `text` | the agent's words, Markdown. `state`: `streaming`, `done`. `settled?`: the task in which the question it ends with was answered. Once it's done and ends with ready answers: `question?`, `replies`, `tail`, How a question is shown |
 | `thinking` | `text?` may be empty; `state` as above, `duration_ms?` |
 | `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |
@@ -500,7 +500,7 @@ A `user` item isn't always the user's: `role` says whose it is.
 
 A role the app doesn't know: as `letter`.
 
-`by?` (Author) says who, for the name and the icon: `{kind, name?, engine?, key?}`, `kind` one of `user`, `agent`, `chat`, `topic`, `hq`, `task`, `project`, `program`, `app`, `unknown`.
+`by?` (Author) says who, for the name and the icon: `{kind, name?, engine?, key?, member?}`, `kind` one of `user`, `agent`, `chat`, `topic`, `hq`, `task`, `project`, `program`, `app`, `unknown`. `member`: of an answer, which person gave it.
 
 ## Chat's state
 
@@ -509,7 +509,7 @@ A role the app doesn't know: as `letter`.
 
 ## Chat
 
-`meta` of a chat. For an app: `id`, `project` ("" over all projects; `topic/…` a topic; else the project's name), `title`, `created`, `updated`, `model?` ("" the default), `model_id?` (what really answers), `effort?`, `engine` (which agent, always: `claude`, `codex`, `opencode`, `antigravity`), `context_tokens?` of `context_window?`,
+`meta` of a chat. For an app: `id`, `project` ("" over all projects; `topic/…` a topic; else the project's name), `project_id?`, `title`, `created`, `updated`, `model?` ("" the default), `model_id?` (what really answers), `effort?`, `engine` (which agent, always: `claude`, `codex`, `opencode`, `antigravity`), `context_tokens?` of `context_window?`,
 `session_cost?`, `session_turns?`, `session_since?`, `cost_usd?`, `archived?`, `pinned?`, `auto?` (Queue), `task_rules?`, `topic_of?`, `questions?`, `holds?`, `answered_at?`, `read_at?` (unix ms), `of?` and `task?` (a task's talk: whose), `read_only?`.
 
 `questions?`: `[{id, text, replies, brief?, pictures?}]`, those the person hasn't answered; `id` is the item that ends with it. `holds:true` says that the server keeps them, so buttons go by this list alone.
@@ -518,11 +518,22 @@ A role the app doesn't know: as `letter`.
 
 **Which agent** it is, a chat, a task and `start` say in `engine`. Where there's a model alone, one of the list to choose from: `cx:…` Codex, `go:…` and `or:…` OpenCode (by subscription, by money), `ag:…` Antigravity, else Claude.
 
+## People and computers
+
+For several computers and people, later (`docs/hosts.md`); an app for one person shows none of it.
+
+- `project_id` (`p-…`) stands beside a project's name. It's the same after a rename and for good, and unlike a name never another project's. Requests go by the name, as before.
+  None: the chat over all projects, a topic, or it can't be told now.
+- `host` in `GET /api/version`: the computer's ID, the one of pairing.
+- `member` (`m-…`): a person with access to this computer. Of `GET /api/version`, of a device, of a message, an answer and a task. For now it's always the owner.
+- **None means not known**: what's from before Jan 2, 2027, or what nobody in particular wrote. Don't take it for the owner.
+- The server tells who it is by the device that asks. An app never sends it.
+
 ## Task
 
 `id`, `text` (Markdown), `created`, `auto`, `readonly`, `alone`, `model`, `engine` (whose model that is, by name), `stage` always.
 
-- **What it is**: `key?` (`hgm-k7f3xq`), `title?`, `pictures?`, `thumb?`, `files?`, `secrets?`, `by?` (who added it: `claude`, `codex`, `opencode`, `antigravity`, `chat`, `script`; none, the user), `effort?`, `chosen?` (the model was named for it), `cost?` in dollars.
+- **What it is**: `key?` (`hgm-k7f3xq`), `title?`, `pictures?`, `thumb?`, `files?`, `secrets?`, `by?` (who added it: `claude`, `codex`, `opencode`, `antigravity`, `chat`, `script`; none, the user), `member?` (which person set it), `effort?`, `chosen?` (the model was named for it), `cost?` in dollars.
 - **How it stands**: `stage`, one of `new` (nobody has begun it), `running`, `waiting` (begun, and waits: for a long command, for others' work, for its merge), `needs_you`, `done`, `review` (done, and its branch is with the reviewers; counted as done), `cancelled`. Lists and counts go by it alone. One the app doesn't know: as `running`, or `done` if there's `done?`.
   With `needs_you`: `skipped` is all the agent said, or with `failed?` what broke; `question?` the end of it that is the question itself, `replies?` possible answers, `signin?` the agent that has to be signed in to first, `pay?` with `failed`, as in a `turn`. `result?` with `done` and `cancelled`, there the reason. When it ended: `done?`.
   What a waiting one waits for: `parked?`, `finished?` (only the merge is left), `long?`, `merge?`. `running?`: an agent is at it, also in some that wait. `sent?`: an agent had it once.
@@ -536,7 +547,7 @@ A role the app doesn't know: as `letter`.
 - **What it made outside the project**, on its page only: `made?` `[{kind, id, name?, state?, why?, trouble?, at, ended?, stopped?}]`. `kind`: `container`, `image`, `volume`, `network`, `simulator`, `vm`, `process`, `elsewhere` (in a cloud, `name` says what and where; the server never removes it).
   `state`: none, it's there; `gone`; `removed` by the server; `kept` on purpose, with `why`; `used` by somebody since, `unsure` (a virtual machine that can't tell whether anybody has), or `other` (something else has its name now): all stay. `stopped`: when the server turned it off, unix ms; it goes a week later if nobody starts it. `trouble`: why removing it didn't work.
 - `talk?`: from before Dec 24, a conversation kept for its question.
-- **Outside its chat** (the list, `/api/tasks…`) also `chat` and `project`, whose it is; in the history `found?`, the words around what was searched for; by its key `status` and `updated` (unix ms), as it's stored.
+- **Outside its chat** (the list, `/api/tasks…`) also `chat`, `project` and `project_id?`, whose it is; in the history `found?`, the words around what was searched for; by its key `status` and `updated` (unix ms), as it's stored.
 
 **Task's event**: `at`, `kind`, `text?`, `with?`, `who?`, `place?`, `by?`, `was?` (an edited text before). `kind`: `added`, `edited`, `started`, `step`, `asked`, `failed`, `answered`, `said`, `replied`, `silent`, `merged`, `joined`, `done`, `reopened`, `cancelled`, `restored`,
 `needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `sorted` (the project's chat has read its report; `who` is what came of it: `nothing`, `added` with the new tasks' keys in `text`, `later` with what was put off, `told`, `said` with its words), `passed`, `agreed`, `chat`, `undone` and `returned` (its changes taken out of the project and put back; `text` is the commit, `who` is `agent` or nobody: the person), `review` (its branch: `who` is `sent`, `open`, `update`, `remarks`, `merged`, `closed` or `over`, `text` the repository and the address). An unknown one: its text, if there's any.
@@ -637,7 +648,7 @@ The rules, in force since Dec 31, and how long what's old is kept: `docs/version
 **Two things**: a number for "too old", names for "has it".
 
 - **Names**: `can` in `GET /api/version` is what the server can, `can` in `POST /api/device` what the app can: lists of names, `a-z0-9_`. Told inside the encrypted connection, so nobody on the way changes them. A name nobody knows is passed over. Hide what the server doesn't name, or say "Update the computer" where one looks for it.
-- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review), `deleted` (`GET /api/deleted`), `screen` (`POST /api/screen`, Notifications), `note_answers`, `glance` (Notifications), `chat_search` (`GET /api/chats/:id/search`, `around`), `task_names` (`GET /api/tasks/names`), `question_pictures` (`GET /api/inbox/picture`), `notes` (`SUB /notes`, Notifications), `secrets` (`GET /api/secrets`, `shared_secrets` in a message), `secret_cards` (Cards with a secret). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
+- The server's: `repeat` (3), `places` (4), `agent_setup` (5), `task_talk` (6), `cancel` (7), `topics` (8), `speech` (9), `repos` (10), `files` (11), `naming` (12), `task_changes` (13), `usage` (14), `sites` (15), `undo` (16), and without a number: `worked_out` (`role`, `fold`, `question`, `replies` and `tail` of an item, `stage` and `question` of a task, `engine` everywhere), `hearing`, `hearing_models` (Dictation on the computer), `log` (`GET /api/log`), `requests` (Review), `deleted` (`GET /api/deleted`), `screen` (`POST /api/screen`, Notifications), `note_answers`, `glance` (Notifications), `chat_search` (`GET /api/chats/:id/search`, `around`), `task_names` (`GET /api/tasks/names`), `question_pictures` (`GET /api/inbox/picture`), `notes` (`SUB /notes`, Notifications), `secrets` (`GET /api/secrets`, `shared_secrets` in a message), `secret_cards` (Cards with a secret), `project_ids` and `members` (People and computers). An app that relies on these, as one for Android does, says "Update the computer" to a server without `worked_out`.
   In brackets the `api` it came with: a server from before Dec 31 gives no `can`, and it can all up to its number. New things have only a name.
 - An app's, for what it shows and does: the same names where they are the same things, `inbox`, and `unknown_items` (it shows what it doesn't know, by the rule of Item). The server keeps them with the device, for what it does by itself. It may hear them after a `SUB`:
   so what an answer hangs on is said in the request itself, as `changes`. Say only what's really there; nothing is lost by a short list.

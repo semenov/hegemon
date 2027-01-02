@@ -43,3 +43,5 @@ The first look into one hangs until somebody answers at the computer. So `look(d
 
 In the virtual Mac, before the app's part was taken out: macOS's question comes in lunokod's name for a folder on the Desktop, and the server goes on after Allow; Don't Allow for one in Downloads.
 UI test `ConnectedProject` with `tools/stage-places.sh` (`docs/testing.md`); `places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).
+
+A project's permanent ID (`project_ids.json`, beside `places.json`) goes along with a rename and a move: `docs/hosts.md`.
