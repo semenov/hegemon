@@ -67,6 +67,16 @@ One place in the app now: `AppStore.windows(<pool>)` gives the windows, `UsageFo
 The forecast comes with the list (`forecast`, `journal.views`), so a panel has it at once; `recordLimits` tells the apps when it changed. Where the words don't name the reset it has a line of its own under them, and the 5 hours say how long till then.
 The rings (a chat's button, the panel over the list) take the bar's color when there is a forecast; without one they warn as before, yellow from 50% of the 5 hours, pink from 80%. A server before it, or no reading yet: `untold`, only what's used and when it resets.
 
+## For the agents: `lunokod limits`
+
+t-r34v66, Jan 2, 2027. The user: the chats that lead projects are to see "how much is left of the limits, the five hours, the week and so on". `backend/limits_say.go`, `TestLimits*`; live the probe `limits`.
+
+- The same readings and forecast as on the screen (`journal.views`, rounded as the app does), in words. Beside them what an agent can't see on a screen: how old the reading is, at what percent tasks stop (95, 98 or the user's ceiling, `tasksStop`, as `lowOf` has it) and whether they stand now.
+- It asks the agents first, as the screen does when opened, unless they were asked in the last 2 minutes; after 25 s it goes by the last reading.
+- A limit the account doesn't have is said to be missing, never 0%. An agent that isn't installed is left out, unless asked for by name; signed out, paid by use or with no data says so.
+- `limitsPrompt`, one item in the instructions of every project's chat and the general one; chats already going hear of it by `limitsRev`. Topics and tasks aren't told, but the command works there, and in a terminal.
+- Little left is no reason for the agent to hold work back: tasks wait for the reset by themselves. The text says so.
+
 ## What a task's session carries along
 
 (`backend/room_context.go`; hgm-4x59s7, Dec 31.) Each request reads the whole conversation again, so what lies in it is paid for hundreds of times.

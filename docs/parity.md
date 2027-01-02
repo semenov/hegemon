@@ -70,6 +70,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Server restarted in the middle of an answer | yes | yes | yes | yes |
 | Server restarted while it waited for the background | yes | new | yes | - (7) |
 | Limits in the ring and the agents' screen | yes | yes | yes | yes |
+| Asked how much is left, the chat looks with `lunokod limits` and tells it (probe `limits`, t-r34v66, Jan 2; Haiku, GPT-6 Luna, DeepSeek Flash, Gemini Helium) | yes | yes | yes | yes |
 | Default for new projects, from the settings (12) | yes | yes | yes | yes |
 
 ## Tasks

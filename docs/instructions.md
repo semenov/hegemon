@@ -35,6 +35,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 | Putting right what hangs in the tasks: stopping, starting (`managePrompt`; `manageHere` for HQ) | everybody |
 | The order of the tasks: moving them (`orderPrompt`; `orderHere` for HQ) | everybody |
 | The line for shared things, changing its order (`linePrompt`; `lineHere` for HQ) | everybody |
+| How much is left of the limits (`limitsPrompt`, `lunokod limits`; told to going chats by `limitsRev`) | everybody |
 | Cancelling a task and taking it up again (`cancelPrompt`; `cancelHere` for HQ) | everybody |
 | How things stand in all projects, work for any of them (`planningPrompt`) | HQ, the chat over all projects, there from the second project on |
 | Moving work to another project, `lunokod projects`, `task need`, work done in other projects | with another project, not archived. Else `focusAlone` (offer a new project), `linksAlone`, `managerAlone`, `agreedAlone` |

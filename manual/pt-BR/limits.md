@@ -10,6 +10,8 @@ Na tela principal, cada agente tem um anel com a porcentagem usada das cinco hor
 
 Toque em **Uso** para ver tudo. A porcentagem vem da empresa do agente e, por isso, inclui tudo o que foi gasto nessa assinatura, também fora do Lunokod.
 
+Ou pergunte no chat de um projeto quanto resta. Ele vê os mesmos números de todos os seus agentes.
+
 ## Vai dar?
 
 A previsão considera a velocidade com que o limite foi gasto desde a última renovação:

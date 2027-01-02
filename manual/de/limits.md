@@ -10,6 +10,8 @@ Auf dem Hauptbildschirm hat jeder Agent einen Ring. Er zeigt, wie viel Prozent v
 
 Tippe auf **Nutzung**, um alles zu sehen. Die Prozentzahl kommt vom Anbieter des Agenten. Sie umfasst also alles, was über dieses Abo läuft, auch außerhalb von Lunokod.
 
+Oder frag im Chat eines Projekts, wie viel noch übrig ist. Er sieht dieselben Zahlen für alle deine Agenten.
+
 ## Reicht es?
 
 Die Prognose richtet sich danach, wie schnell das Limit seit dem letzten Reset verbraucht wurde:

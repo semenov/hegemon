@@ -10,6 +10,8 @@ En la pantalla principal, cada agente tiene un anillo con el porcentaje usado de
 
 Toca **Uso** para verlo todo. El porcentaje viene de la empresa del agente, así que cuenta todo lo que se hace con esa suscripción, también fuera de Lunokod.
 
+O pregunta en el chat de un proyecto cuánto queda. Ve los mismos números de todos tus agentes.
+
 ## ¿Alcanzará?
 
 El pronóstico mira a qué ritmo se ha gastado el límite desde la última renovación:

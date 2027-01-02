@@ -10,6 +10,8 @@ On the main screen each agent has a ring with the percent used of its five hours
 
 Tap **Usage** for the whole picture. The percent comes from the agent's company, so it counts everything on that subscription, outside Lunokod too.
 
+Or ask in a project's chat how much is left. It sees the same numbers for all your agents.
+
 ## Will it last?
 
 The forecast looks at how fast the limit has gone since the last reset:

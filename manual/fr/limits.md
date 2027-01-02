@@ -10,6 +10,8 @@ Sur l’écran principal, chaque agent a un anneau avec le pourcentage utilisé 
 
 Touchez **Utilisation** pour tout voir. Le pourcentage vient de l’entreprise qui édite l’agent : il compte donc tout ce qui passe par cet abonnement, y compris en dehors de Lunokod.
 
+Ou demandez dans le chat d'un projet combien il reste. Il voit les mêmes chiffres pour tous vos agents.
+
 ## Est-ce que ça suffira ?
 
 La prévision se fonde sur la vitesse à laquelle la limite s’est épuisée depuis la dernière réinitialisation :
